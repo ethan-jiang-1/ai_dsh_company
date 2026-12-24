@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { planPrePush } from '../../../tools/lib/core/asset-lanes.ts'
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { buildReplaySeal, replaySealProblems } from '../../../checks/lib/replay-seal.ts'
 
 // 覆盖率补测 2026-12-22：tools/dev 入口的属主单测路由（BUG-831 之后的剩余分支）。
 describe('pre-push 计划：tools/dev 入口的属主单测路由', () => {
@@ -51,5 +55,35 @@ describe('BUG-1137 contract data surface and refresh-flag ban', () => {
       ])
       expect(dirty.length).toBeGreaterThanOrEqual(3)
     }
+  })
+})
+
+describe('BUG-1137 replay fixture content seal (blind-review blocker)', () => {
+  // 负例留证 2026-12-25：篡改 replay 下 tool-schemas.expected.json 或会话模型回复内容时，pre-push 跑的 verify 必须红 → 修复前红，修复后绿。
+  it('F3-B2：篡改 replay 夹具内容（sidecar 或会话 jsonl）触发 seal 判据失败，未篡改时通过', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'r8-replay-seal-'))
+    try {
+      const replayDir = join(root, 'snapshots/replay/scene-a/replay')
+      mkdirSync(replayDir, { recursive: true })
+      writeFileSync(join(replayDir, 'tool-schemas.expected.json'), JSON.stringify({ initial: [{ name: 'present', description: 'orig' }] }))
+      writeFileSync(join(replayDir, 'session.v4.jsonl'), '{"type":"assistant/message","text":"original model reply"}\n')
+      writeFileSync(join(root, 'snapshots/replay/seal.json'), JSON.stringify(buildReplaySeal(root)))
+
+      expect(replaySealProblems(root)).toEqual([])
+
+      // 1. 篡改 tool-schemas 描述 → 必须报 seal 不一致
+      writeFileSync(join(replayDir, 'tool-schemas.expected.json'), JSON.stringify({ initial: [{ name: 'present', description: 'TAMPERED' }] }))
+      expect(replaySealProblems(root).length).toBeGreaterThan(0)
+
+      // 恢复后再篡改会话模型回复正文 → 也必须报
+      writeFileSync(join(replayDir, 'tool-schemas.expected.json'), JSON.stringify({ initial: [{ name: 'present', description: 'orig' }] }))
+      expect(replaySealProblems(root)).toEqual([])
+      writeFileSync(join(replayDir, 'session.v4.jsonl'), '{"type":"assistant/message","text":"TAMPERED_ASSISTANT_REPLY"}\n')
+      expect(replaySealProblems(root).length).toBeGreaterThan(0)
+
+      // 2. seal 文件缺失也 fail-closed
+      rmSync(join(root, 'snapshots/replay/seal.json'))
+      expect(replaySealProblems(root).length).toBeGreaterThan(0)
+    } finally { rmSync(root, { recursive: true, force: true }) }
   })
 })

@@ -32,7 +32,7 @@
 //      「C1 布局…」都折成同一个域名——记录见 --describe-map）。
 //   显式传 `--describe-map a=b,c=d` 可覆盖默认表；未登记的 describe 标题原样保留（不猜）。
 import { readFileSync } from 'node:fs'
-import { exitOnUnknownFlags } from '../../tools/drivers/cli-args.ts'
+import { exitOnHelp, exitOnUnknownFlags } from '../../tools/drivers/cli-args.ts'
 import {
   diffManifests,
   manifestFromReport,
@@ -43,6 +43,8 @@ import {
 } from '../lib/refactor-drift.ts'
 
 const argv = process.argv.slice(2)
+const USAGE_TEXT = '用法：tsx checks/audit/refactor-drift-audit.ts --names <vitest.json> | --hashes <vitest.json> [--allow-unresolved] | --compare <before> <after> [--describe-map a=b,c=d]'
+exitOnHelp(argv, USAGE_TEXT)
 exitOnUnknownFlags(argv, {
   label: 'refactor-drift-audit',
   booleanFlags: ['--allow-unresolved'],
@@ -54,7 +56,7 @@ const flag = (name: string): string | undefined => {
   return i === -1 ? undefined : argv[i + 1]
 }
 const USAGE =
-  'refactor-drift: --names <vitest.json> | --hashes <vitest.json> | --compare <before> <after> [--describe-map a=b,c=d]'
+  'refactor-drift: --names <vitest.json> | --hashes <vitest.json> [--allow-unresolved] | --compare <before> <after> [--describe-map a=b,c=d]'
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
@@ -83,9 +85,8 @@ if (argv.includes('--names')) {
 if (argv.includes('--hashes')) {
   const report = readReport(flag('hashes'))
   const manifest = manifestFromReport(report)
-  process.stdout.write(renderManifest(manifest.entries))
   const total = manifest.resolvedCount + manifest.unresolvedCount
-  if (manifest.unresolvedCount > 0) {
+  if (manifest.unresolvedCount > 0 && !argv.includes('--allow-unresolved')) {
     console.error(
       `refactor-drift: ${String(manifest.unresolvedCount)}/${String(total)} 条测试体未定位`
       + '（参数化/非字面量标题/读不到源码），退回标题指纹——这批不等于「测试体已证」',
@@ -97,13 +98,12 @@ if (argv.includes('--hashes')) {
       console.error(`refactor-drift:   …共 ${String(manifest.unresolvedSource.length)} 处`)
     }
     // BUG-1178：退回标题指纹不是测试体等价证明——默认非零退出，只有显式 --allow-unresolved 才放行。
-    if (!argv.includes('--allow-unresolved')) {
-      console.error('refactor-drift: 存在未定位条目，拒绝以退回指纹交付（临时调试用 --allow-unresolved 显式放行）')
-      process.exit(1)
-    }
+    console.error('refactor-drift: 存在未定位条目，拒绝输出退回指纹到 stdout（临时调试用 --allow-unresolved 显式放行）')
+    process.exit(1)
   } else {
     console.error(`refactor-drift: ${String(total)}/${String(total)} 条测试体指纹已定位`)
   }
+  process.stdout.write(renderManifest(manifest.entries))
   process.exit(0)
 }
 

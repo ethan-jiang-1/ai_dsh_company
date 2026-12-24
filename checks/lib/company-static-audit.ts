@@ -61,6 +61,7 @@ export interface StaticAuditBaselines {
   clientTopLevelCollectionAllowlist?: Record<string, number>
   allowlistMeta?: Record<string, ExemptionGovernanceRecord>
   unknownCastExemptionMeta?: Record<string, ExemptionGovernanceRecord>
+  ratchetExemptionMeta?: Record<string, Record<string, ExemptionGovernanceRecord>>
 }
 
 export interface StaticAuditMetrics {
@@ -104,6 +105,7 @@ export interface StaticAuditOptions {
   failOnBaselineSurplus?: boolean
   checkAllowlistMeta?: boolean
   unknownCastExemptionMeta?: Record<string, ExemptionGovernanceRecord>
+  ratchetExemptionMeta?: Record<string, Record<string, ExemptionGovernanceRecord>>
   today?: string
 }
 
@@ -2063,6 +2065,11 @@ function tightenNumericBaselineMap(
   return next
 }
 
+const GOVERNED_RATCHET_MAP_KEYS = [
+  'srcAsUnknownAs', 'srcRecordUnknown', 'testAsNever', 'testAsUnknownAs',
+  'srcSilentCatchReturn', 'srcUnfilteredFallbackCatch', 'srcFailOpenUndefined',
+] as const
+
 function pruneStaticAuditBaselinesFile(
   absPath: string,
   srcEscapeCounts: SrcEscapeCounts,
@@ -2115,6 +2122,20 @@ function pruneStaticAuditBaselinesFile(
       if (activeAllowlistFiles.has(file)) prunedMeta[file] = meta
     }
     updated.allowlistMeta = prunedMeta
+  }
+  if (raw.ratchetExemptionMeta !== undefined) {
+    const prunedRatchetMeta: Record<string, Record<string, ExemptionGovernanceRecord>> = {}
+    for (const mapKey of GOVERNED_RATCHET_MAP_KEYS) {
+      const perMap = raw.ratchetExemptionMeta[mapKey]
+      if (perMap === undefined) continue
+      const activeKeys = new Set(Object.keys((updated as Record<string, unknown>)[mapKey] as Record<string, unknown> | undefined ?? {}))
+      const kept: Record<string, ExemptionGovernanceRecord> = {}
+      for (const [file, record] of Object.entries(perMap)) {
+        if (activeKeys.has(file)) kept[file] = record
+      }
+      prunedRatchetMeta[mapKey] = kept
+    }
+    updated.ratchetExemptionMeta = prunedRatchetMeta
   }
   writeFileSync(absPath, `${JSON.stringify(updated, null, 2)}\n`, 'utf8')
 }
@@ -2324,6 +2345,40 @@ export function runStaticAudit(root: string, options: StaticAuditOptions = {}): 
             col: 1,
             message: `Stale allowlistMeta entry for ${relFile} (no longer in any allowlist — remove from checks/lib/static-audit-baselines.json)`,
           })
+        }
+      }
+    }
+    const ratchetMeta = options.ratchetExemptionMeta ?? baselines.ratchetExemptionMeta
+    if (ratchetMeta !== undefined) {
+      for (const mapKey of GOVERNED_RATCHET_MAP_KEYS) {
+        const capMap = (baselines as Record<string, unknown>)[mapKey] as Record<string, number> | undefined
+        const capKeys = Object.keys(capMap ?? {})
+        const perMapMeta = ratchetMeta[mapKey] ?? {}
+        for (const file of capKeys) {
+          if (!Object.hasOwn(perMapMeta, file)) {
+            violations.push({
+              rule: 'R5:ratchet-metadata',
+              file,
+              line: 1,
+              col: 1,
+              message: `缺少 ratchetExemptionMeta.${mapKey} 记录（逐文件棘轮豁免同样须登记 reason/approver/expiresAt）`,
+            })
+            continue
+          }
+          for (const msg of validateExemptionRecord(`${mapKey} ${file}`, perMapMeta[file], options.today)) {
+            violations.push({ rule: 'R5:ratchet-metadata', file, line: 1, col: 1, message: msg })
+          }
+        }
+        for (const metaFile of Object.keys(perMapMeta)) {
+          if (!Object.hasOwn(capMap ?? {}, metaFile)) {
+            violations.push({
+              rule: 'R5:ratchet-metadata',
+              file: metaFile,
+              line: 1,
+              col: 1,
+              message: `陈旧 ratchetExemptionMeta.${mapKey} 条目（该文件已不在棘轮图中，请删除或跑 --prune-baselines 同步）`,
+            })
+          }
         }
       }
     }
@@ -2617,39 +2672,6 @@ function checkUnknownCastRatchet(
     return
   }
   const baseline = readUnknownCastBaseline(absBaseline)
-  // BUG-1175：no-unknown-casts 的逐文件指纹豁免与 allowlist 同属豁免——必须带未过期 reason/approver/expiresAt 并双向对齐。
-  if (unknownCastMeta !== undefined) {
-    const metaMap = unknownCastMeta
-    const baselineFiles = Object.keys(baseline).sort()
-    const metaKeys = Object.keys(metaMap).sort()
-    for (const file of baselineFiles) {
-      if (!Object.hasOwn(metaMap, file)) {
-        violations.push({
-          rule: 'R3:no-unknown-casts-meta',
-          file,
-          line: 1,
-          col: 1,
-          message: '缺少 unknownCastExemptionMeta 豁免记录（须在 checks/lib/static-audit-baselines.json 登记 reason/approver/expiresAt）',
-        })
-        continue
-      }
-      for (const msg of validateExemptionRecord(`no-unknown-casts ${file}`, metaMap[file], today)) {
-        violations.push({ rule: 'R3:no-unknown-casts-meta', file, line: 1, col: 1, message: msg })
-      }
-    }
-    for (const key of metaKeys) {
-      if (!Object.hasOwn(baseline, key)) {
-        violations.push({
-          rule: 'R3:no-unknown-casts-meta',
-          file: key,
-          line: 1,
-          col: 1,
-          message: '陈旧 unknownCastExemptionMeta 条目（基线中已无该文件，请删除或同步 --prune）',
-        })
-      }
-    }
-
-  }
   const casts = scanUnknownCasts(root)
   const current = countUnknownCasts(casts)
   const remaining = structuredClone(baseline)
@@ -2689,6 +2711,38 @@ function checkUnknownCastRatchet(
         col: 1,
         message: `Retired unknown cast entry (${entry.fingerprint}) — run \`tsx checks/audit/company-static-audit.ts --prune\``,
       })
+    }
+  }
+  // BUG-1175：no-unknown-casts 的逐文件指纹豁免与 allowlist 同属豁免——必须带未过期 reason/approver/expiresAt 并双向对齐。
+  if (unknownCastMeta !== undefined) {
+    const metaMap = unknownCastMeta
+    const baselineFiles = Object.keys(baseline).sort()
+    const metaKeys = Object.keys(metaMap).sort()
+    for (const file of baselineFiles) {
+      if (!Object.hasOwn(metaMap, file)) {
+        violations.push({
+          rule: 'R3:no-unknown-casts-meta',
+          file,
+          line: 1,
+          col: 1,
+          message: '缺少 unknownCastExemptionMeta 豁免记录（须在 checks/lib/static-audit-baselines.json 登记 reason/approver/expiresAt）',
+        })
+        continue
+      }
+      for (const msg of validateExemptionRecord(`no-unknown-casts ${file}`, metaMap[file], today)) {
+        violations.push({ rule: 'R3:no-unknown-casts-meta', file, line: 1, col: 1, message: msg })
+      }
+    }
+    for (const key of metaKeys) {
+      if (!Object.hasOwn(baseline, key)) {
+        violations.push({
+          rule: 'R3:no-unknown-casts-meta',
+          file: key,
+          line: 1,
+          col: 1,
+          message: '陈旧 unknownCastExemptionMeta 条目（基线中已无该文件；--prune 只清指纹基线不改元数据，请手动删除对应元数据键）',
+        })
+      }
     }
   }
 }

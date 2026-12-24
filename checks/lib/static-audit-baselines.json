@@ -847,5 +847,1576 @@
       "approver": "maintainer",
       "expiresAt": "2027-06-30"
     }
+  },
+  "ratchetExemptionMeta": {
+    "srcAsUnknownAs": {
+      "packages/company-pack/src/client/contract/attention-history.ts": {
+        "reason": "src as unknown 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/client/index.ts": {
+        "reason": "src as unknown 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/client/startup/StrategyButton.tsx": {
+        "reason": "src as unknown 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/client/tabs/company-tabs.tsx": {
+        "reason": "src as unknown 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/client/ux/ambient-chrome.tsx": {
+        "reason": "src as unknown 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/client/ux/company-hq.tsx": {
+        "reason": "src as unknown 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/client/ux/company-resources.tsx": {
+        "reason": "src as unknown 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/client/ux/company-turn-tail.tsx": {
+        "reason": "src as unknown 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/client/ux/contextual-actions.tsx": {
+        "reason": "src as unknown 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/client/ux/session-chrome.tsx": {
+        "reason": "src as unknown 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/client/wiring/attention-observers.ts": {
+        "reason": "src as unknown 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/client/wiring/error-ring.ts": {
+        "reason": "src as unknown 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/host/commands/localized-command.ts": {
+        "reason": "src as unknown 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/host/cultivation/cultivation-context-read.ts": {
+        "reason": "src as unknown 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/host/cultivation/cultivation.ts": {
+        "reason": "src as unknown 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/host/delegation/delegation-terminal.ts": {
+        "reason": "src as unknown 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/host/delegation/subagent-retry.ts": {
+        "reason": "src as unknown 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/host/delegation/workflow-runs.ts": {
+        "reason": "src as unknown 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/host/language/company-language.ts": {
+        "reason": "src as unknown 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/host/ledger/catalog-state.ts": {
+        "reason": "src as unknown 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/host/ledger/presented-domain.ts": {
+        "reason": "src as unknown 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/host/ledger/presented-ledger.ts": {
+        "reason": "src as unknown 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/host/logging/host-observability.ts": {
+        "reason": "src as unknown 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/host/prompt/contracts.ts": {
+        "reason": "src as unknown 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/host/prompt/handbook.ts": {
+        "reason": "src as unknown 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/host/run-bundle/lease.ts": {
+        "reason": "src as unknown 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/host/run-bundle/runtime-guard.ts": {
+        "reason": "src as unknown 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/host/startup/preset-health.ts": {
+        "reason": "src as unknown 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/host/startup/startup-watch.ts": {
+        "reason": "src as unknown 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/lib/cultivation/cultivation-record.ts": {
+        "reason": "src as unknown 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      }
+    },
+    "srcRecordUnknown": {
+      "packages/company-pack/src/client/contract/attention-history.ts": {
+        "reason": "src Record<string, unknown> 弱类型 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/client/contract/attention-source.ts": {
+        "reason": "src Record<string, unknown> 弱类型 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/client/contract/cultivation-context-data.ts": {
+        "reason": "src Record<string, unknown> 弱类型 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/client/contract/float-geometry.ts": {
+        "reason": "src Record<string, unknown> 弱类型 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/client/contract/workspace-text.ts": {
+        "reason": "src Record<string, unknown> 弱类型 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/client/index.ts": {
+        "reason": "src Record<string, unknown> 弱类型 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/client/tabs/AttentionTab.tsx": {
+        "reason": "src Record<string, unknown> 弱类型 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/client/ux/ambient-chrome.tsx": {
+        "reason": "src Record<string, unknown> 弱类型 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/client/ux/company-turn-tail.tsx": {
+        "reason": "src Record<string, unknown> 弱类型 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/client/ux/company-user-text.tsx": {
+        "reason": "src Record<string, unknown> 弱类型 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/client/ux/contextual-actions.tsx": {
+        "reason": "src Record<string, unknown> 弱类型 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/client/ux/signoff-card.tsx": {
+        "reason": "src Record<string, unknown> 弱类型 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/client/wiring/error-ring.ts": {
+        "reason": "src Record<string, unknown> 弱类型 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/host/commands/client-diagnostics.ts": {
+        "reason": "src Record<string, unknown> 弱类型 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/host/delegation/compliance-guards.ts": {
+        "reason": "src Record<string, unknown> 弱类型 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/host/workspace/workspace-resolution.ts": {
+        "reason": "src Record<string, unknown> 弱类型 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/lib/cultivation/cultivation-context.ts": {
+        "reason": "src Record<string, unknown> 弱类型 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/lib/cultivation/cultivation-feedback.ts": {
+        "reason": "src Record<string, unknown> 弱类型 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/lib/cultivation/cultivation-record.ts": {
+        "reason": "src Record<string, unknown> 弱类型 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/lib/docs/prd-check.ts": {
+        "reason": "src Record<string, unknown> 弱类型 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/lib/presence/attention.ts": {
+        "reason": "src Record<string, unknown> 弱类型 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/lib/presence/session-events.ts": {
+        "reason": "src Record<string, unknown> 弱类型 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/lib/presence/tool-card.ts": {
+        "reason": "src Record<string, unknown> 弱类型 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/lib/shared/guards.ts": {
+        "reason": "src Record<string, unknown> 弱类型 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/lib/startup/startup-settings.ts": {
+        "reason": "src Record<string, unknown> 弱类型 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      }
+    },
+    "testAsNever": {
+      "tests/client/company-client-lifecycle-and-surface.spec.ts": {
+        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/client/company-panel-contract-generator.spec.ts": {
+        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/client/company-slot-interactions.spec.ts": {
+        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/client/contract/attention-history.spec.ts": {
+        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/client/contract/attention-parity.property.spec.ts": {
+        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/client/contract/catalog-contract.spec.ts": {
+        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/client/contract/company-data-lifecycle.spec.ts": {
+        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/client/contract/workspace-text.spec.ts": {
+        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/client/cultivation/cultivation-board-actions.spec.ts": {
+        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/client/cultivation/cultivation-context-data.spec.ts": {
+        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/client/cultivation/cultivation-context-picker.spec.ts": {
+        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/client/cultivation/cultivation-context.spec.ts": {
+        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/client/cultivation/cultivation-data.spec.ts": {
+        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/client/i18n/default-locale-runtime.spec.ts": {
+        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/client/startup/command-scope-hint.spec.ts": {
+        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/client/startup/startup-handlers.spec.ts": {
+        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/client/startup/strategy-panel.spec.ts": {
+        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/client/tabs/company-panels.spec.ts": {
+        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/client/tabs/company-tab-registration.spec.ts": {
+        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/client/tabs/company-tabs-body.spec.ts": {
+        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/client/tabs/dag-panel.spec.ts": {
+        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/client/tabs/ledger-tab.spec.ts": {
+        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/client/tabs/panel-frame.spec.ts": {
+        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/client/ui/team-tool-card.spec.ts": {
+        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/client/ux/company-hq.spec.ts": {
+        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/client/ux/company-resources.spec.ts": {
+        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/client/ux/company-turn-tail.spec.ts": {
+        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/client/ux/contextual-actions.spec.ts": {
+        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/client/ux/register-s2-ux.spec.ts": {
+        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/client/ux/session-chrome.spec.ts": {
+        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/client/wiring/attention-observers.spec.ts": {
+        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/client/wiring/attention.spec.ts": {
+        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/client/wiring/client-face.spec.ts": {
+        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/client/wiring/company-session-adapters.spec.ts": {
+        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/client/wiring/member-navigation.spec.ts": {
+        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/host/commands/client-diagnostics.spec.ts": {
+        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/host/commands/command-language.spec.ts": {
+        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/host/commands/deliverables-command.spec.ts": {
+        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/host/commands/delivery-command.spec.ts": {
+        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/host/commands/delivery-mode-scenarios.spec.ts": {
+        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/host/commands/prd-command.spec.ts": {
+        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/host/commands/prd-gate.spec.ts": {
+        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/host/commands/product-type-scenarios.spec.ts": {
+        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/host/commands/req-command.spec.ts": {
+        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/host/commands/settings-command.spec.ts": {
+        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/host/commands/signoff-language.spec.ts": {
+        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/host/cultivation/cultivation-command.spec.ts": {
+        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/host/cultivation/cultivation-maintenance.spec.ts": {
+        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/host/cultivation/fs-record-sandbox.spec.ts": {
+        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/host/cultivation/revoke-journal.spec.ts": {
+        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/host/delegation/company-session-pulse.spec.ts": {
+        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/host/delegation/compliance-guards.spec.ts": {
+        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/host/delegation/delegation-terminal.spec.ts": {
+        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/host/delegation/seat.spec.ts": {
+        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/host/delegation/subagent-retry.spec.ts": {
+        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/host/delegation/workflow-runs.spec.ts": {
+        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/host/index/apply-lifecycle.spec.ts": {
+        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/host/index/config.spec.ts": {
+        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/host/index/cultivation-propose-guards.spec.ts": {
+        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/host/index/host-composition.spec.ts": {
+        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/host/index/host-loader-and-testkit.spec.ts": {
+        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/host/index/host-loader-composition.spec.ts": {
+        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/host/index/inject-reentrancy.spec.ts": {
+        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/host/index/signoff-tool.spec.ts": {
+        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/host/language/company-language.spec.ts": {
+        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/host/ledger/catalog-wiring.spec.ts": {
+        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/host/ledger/presented-domain-real.spec.ts": {
+        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/host/ledger/presented-domain.spec.ts": {
+        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/host/logging/host-observability-real-persistence.spec.ts": {
+        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/host/prompt/contracts.spec.ts": {
+        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/host/prompt/delegation-contracts.spec.ts": {
+        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/host/run-bundle/bootstrap.spec.ts": {
+        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/host/run-bundle/for-each-agent.spec.ts": {
+        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/host/startup/preset-health.spec.ts": {
+        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/host/startup/startup-prompt.spec.ts": {
+        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/host/workspace/workspace-doors.spec.ts": {
+        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/lib/cultivation/cultivation.spec.ts": {
+        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/lib/presence/presence-board.spec.ts": {
+        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/repo/structure/prune-policy.spec.ts": {
+        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/session/motion-trajectory-oracle.spec.ts": {
+        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/session/motion-trajectory-vendor-bridge.spec.ts": {
+        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/support/company-slot-runtime.ts": {
+        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/support/cordis-agent-harness.ts": {
+        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/support/cultivation-harness.ts": {
+        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/tools/candidate-scan-assignments.spec.ts": {
+        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/tools/repository-layout.spec.ts": {
+        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/tools/workspace-oracle.spec.ts": {
+        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      }
+    },
+    "testAsUnknownAs": {
+      "tests/client/company-client-composition.spec.ts": {
+        "reason": "tests as unknown as 双重断言 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/client/company-client-lifecycle-and-surface.spec.ts": {
+        "reason": "tests as unknown as 双重断言 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/client/contract/attention-history.spec.ts": {
+        "reason": "tests as unknown as 双重断言 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/client/contract/company-stream.spec.ts": {
+        "reason": "tests as unknown as 双重断言 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/client/contract/workspace-text.spec.ts": {
+        "reason": "tests as unknown as 双重断言 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/client/cultivation/cultivation-actions.spec.ts": {
+        "reason": "tests as unknown as 双重断言 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/client/cultivation/cultivation-compose-context.spec.ts": {
+        "reason": "tests as unknown as 双重断言 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/client/startup/startup-handlers.spec.ts": {
+        "reason": "tests as unknown as 双重断言 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/client/tabs/company-panels.spec.ts": {
+        "reason": "tests as unknown as 双重断言 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/client/tabs/panel-frame.spec.ts": {
+        "reason": "tests as unknown as 双重断言 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/client/ui/delegation-card.spec.ts": {
+        "reason": "tests as unknown as 双重断言 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/client/ui/team-tool-card.spec.ts": {
+        "reason": "tests as unknown as 双重断言 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/client/ux/command-views.spec.ts": {
+        "reason": "tests as unknown as 双重断言 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/client/ux/company-guide.spec.ts": {
+        "reason": "tests as unknown as 双重断言 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/client/ux/company-hq.spec.ts": {
+        "reason": "tests as unknown as 双重断言 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/client/ux/company-hub-tabs.spec.ts": {
+        "reason": "tests as unknown as 双重断言 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/client/ux/company-resources.spec.ts": {
+        "reason": "tests as unknown as 双重断言 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/client/ux/company-turn-tail.spec.ts": {
+        "reason": "tests as unknown as 双重断言 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/client/ux/company-user-text.spec.ts": {
+        "reason": "tests as unknown as 双重断言 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/client/ux/contextual-actions.spec.ts": {
+        "reason": "tests as unknown as 双重断言 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/client/ux/session-chrome.spec.ts": {
+        "reason": "tests as unknown as 双重断言 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/client/ux/signoff-card.spec.ts": {
+        "reason": "tests as unknown as 双重断言 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/client/wiring/attention-source.spec.ts": {
+        "reason": "tests as unknown as 双重断言 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/client/wiring/error-ring.spec.ts": {
+        "reason": "tests as unknown as 双重断言 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/contract/delegation-depth-truth-table.spec.ts": {
+        "reason": "tests as unknown as 双重断言 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/contract/session-persistence-terminal.spec.ts": {
+        "reason": "tests as unknown as 双重断言 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/contract/workflow-result-budget.spec.ts": {
+        "reason": "tests as unknown as 双重断言 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/host/delegation/compliance-guards.spec.ts": {
+        "reason": "tests as unknown as 双重断言 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/host/delegation/subagent-retry.spec.ts": {
+        "reason": "tests as unknown as 双重断言 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/host/delegation/workflow-runs.spec.ts": {
+        "reason": "tests as unknown as 双重断言 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/host/index/host-loader-and-testkit.spec.ts": {
+        "reason": "tests as unknown as 双重断言 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/host/index/host-loader-composition.spec.ts": {
+        "reason": "tests as unknown as 双重断言 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/host/language/company-language.spec.ts": {
+        "reason": "tests as unknown as 双重断言 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/host/ledger/catalog-wiring.spec.ts": {
+        "reason": "tests as unknown as 双重断言 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/host/logging/host-observability-real-persistence.spec.ts": {
+        "reason": "tests as unknown as 双重断言 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/host/logging/host-observability.spec.ts": {
+        "reason": "tests as unknown as 双重断言 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/host/run-bundle/for-each-agent.spec.ts": {
+        "reason": "tests as unknown as 双重断言 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/host/workspace/workspace-doors.spec.ts": {
+        "reason": "tests as unknown as 双重断言 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/lib/cultivation/cultivation.spec.ts": {
+        "reason": "tests as unknown as 双重断言 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/lib/presence/presence-board.spec.ts": {
+        "reason": "tests as unknown as 双重断言 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/presets/delegation-capabilities.spec.ts": {
+        "reason": "tests as unknown as 双重断言 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/presets/delegation-composition.spec.ts": {
+        "reason": "tests as unknown as 双重断言 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/presets/delegation-model.spec.ts": {
+        "reason": "tests as unknown as 双重断言 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/presets/delegation-retry.spec.ts": {
+        "reason": "tests as unknown as 双重断言 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/session/feedback-trace.spec.ts": {
+        "reason": "tests as unknown as 双重断言 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/support/company-slot-runtime.ts": {
+        "reason": "tests as unknown as 双重断言 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/support/cordis-agent-harness.ts": {
+        "reason": "tests as unknown as 双重断言 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/tools/behavior-eval-cases.spec.ts": {
+        "reason": "tests as unknown as 双重断言 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "tests/tools/deliverables-audit.spec.ts": {
+        "reason": "tests as unknown as 双重断言 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      }
+    },
+    "srcSilentCatchReturn": {
+      "packages/company-pack/src/client/contract/cultivation-data.ts": {
+        "reason": "src 静默 catch 返回兜底 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/client/contract/float-geometry.ts": {
+        "reason": "src 静默 catch 返回兜底 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/client/contract/resource-addresses.ts": {
+        "reason": "src 静默 catch 返回兜底 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/client/ux/company-triggers-shortcuts.ts": {
+        "reason": "src 静默 catch 返回兜底 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/client/ux/hq-state.ts": {
+        "reason": "src 静默 catch 返回兜底 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/client/ux/subagent-chat-title.tsx": {
+        "reason": "src 静默 catch 返回兜底 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/client/wiring/instance-guard.ts": {
+        "reason": "src 静默 catch 返回兜底 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/host/commands/delivery-command.ts": {
+        "reason": "src 静默 catch 返回兜底 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/host/commands/localized-command.ts": {
+        "reason": "src 静默 catch 返回兜底 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/host/commands/prd-gate.ts": {
+        "reason": "src 静默 catch 返回兜底 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/host/company-node/notice-router.ts": {
+        "reason": "src 静默 catch 返回兜底 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/host/cultivation/cultivation.ts": {
+        "reason": "src 静默 catch 返回兜底 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/host/cultivation/revoke-journal.ts": {
+        "reason": "src 静默 catch 返回兜底 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/host/delegation/compliance-guards.ts": {
+        "reason": "src 静默 catch 返回兜底 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/host/delegation/seat.ts": {
+        "reason": "src 静默 catch 返回兜底 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/host/delegation/workflow-runs.ts": {
+        "reason": "src 静默 catch 返回兜底 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/host/fs/safe-file.ts": {
+        "reason": "src 静默 catch 返回兜底 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/host/fs/workspace-fence.ts": {
+        "reason": "src 静默 catch 返回兜底 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/host/language/company-language.ts": {
+        "reason": "src 静默 catch 返回兜底 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/host/ledger/governance-export.ts": {
+        "reason": "src 静默 catch 返回兜底 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/host/ledger/presented-domain.ts": {
+        "reason": "src 静默 catch 返回兜底 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/host/prompt/contracts.ts": {
+        "reason": "src 静默 catch 返回兜底 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/host/prompt/delegation-contracts.ts": {
+        "reason": "src 静默 catch 返回兜底 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/host/run-bundle/bootstrap.ts": {
+        "reason": "src 静默 catch 返回兜底 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/host/run-bundle/lease.ts": {
+        "reason": "src 静默 catch 返回兜底 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/host/startup/startup-store.ts": {
+        "reason": "src 静默 catch 返回兜底 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/lib/accounting/board-decision.ts": {
+        "reason": "src 静默 catch 返回兜底 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/lib/company/collaboration-seats.ts": {
+        "reason": "src 静默 catch 返回兜底 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/lib/cultivation/cultivation-record.ts": {
+        "reason": "src 静默 catch 返回兜底 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/lib/deliverables/deliverables-catalog.ts": {
+        "reason": "src 静默 catch 返回兜底 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/lib/docs/delivery-check.ts": {
+        "reason": "src 静默 catch 返回兜底 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/lib/presence/attention.ts": {
+        "reason": "src 静默 catch 返回兜底 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/lib/presence/session-events.ts": {
+        "reason": "src 静默 catch 返回兜底 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      }
+    },
+    "srcUnfilteredFallbackCatch": {
+      "packages/company-pack/src/client/contract/cultivation-actions.ts": {
+        "reason": "src 未过滤错误码回退 catch 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/client/contract/float-geometry.ts": {
+        "reason": "src 未过滤错误码回退 catch 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/client/contract/workshop-sessions.ts": {
+        "reason": "src 未过滤错误码回退 catch 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/client/index.ts": {
+        "reason": "src 未过滤错误码回退 catch 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/client/tabs/AttentionTab.tsx": {
+        "reason": "src 未过滤错误码回退 catch 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/client/tabs/live-matter-desk.tsx": {
+        "reason": "src 未过滤错误码回退 catch 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/client/ui/TeamToolCard.tsx": {
+        "reason": "src 未过滤错误码回退 catch 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/client/ux/board-decision-card.tsx": {
+        "reason": "src 未过滤错误码回退 catch 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/client/ux/company-guide.tsx": {
+        "reason": "src 未过滤错误码回退 catch 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/client/ux/company-triggers-shortcuts.ts": {
+        "reason": "src 未过滤错误码回退 catch 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/client/ux/hq-state.ts": {
+        "reason": "src 未过滤错误码回退 catch 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/client/ux/hq-workshop.tsx": {
+        "reason": "src 未过滤错误码回退 catch 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/client/ux/huddle-ribbon.tsx": {
+        "reason": "src 未过滤错误码回退 catch 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/client/ux/signoff-card.tsx": {
+        "reason": "src 未过滤错误码回退 catch 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/client/wiring/error-ring.ts": {
+        "reason": "src 未过滤错误码回退 catch 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/client/wiring/instance-guard.ts": {
+        "reason": "src 未过滤错误码回退 catch 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/host/commands/client-diagnostics.ts": {
+        "reason": "src 未过滤错误码回退 catch 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/host/commands/localized-command.ts": {
+        "reason": "src 未过滤错误码回退 catch 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/host/commands/prd-gate.ts": {
+        "reason": "src 未过滤错误码回退 catch 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/host/commands/settings-command.ts": {
+        "reason": "src 未过滤错误码回退 catch 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/host/commands/signoff-tool.ts": {
+        "reason": "src 未过滤错误码回退 catch 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/host/commands/verdict-hash-tool.ts": {
+        "reason": "src 未过滤错误码回退 catch 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/host/company-node/duty-shell.ts": {
+        "reason": "src 未过滤错误码回退 catch 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/host/company-node/duty-tools.ts": {
+        "reason": "src 未过滤错误码回退 catch 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/host/company-node/hub-docs.ts": {
+        "reason": "src 未过滤错误码回退 catch 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/host/company-node/hub-duty.ts": {
+        "reason": "src 未过滤错误码回退 catch 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/host/company-node/hub-pulse-sync.ts": {
+        "reason": "src 未过滤错误码回退 catch 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/host/company-node/notice-router.ts": {
+        "reason": "src 未过滤错误码回退 catch 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/host/company-node/provider.ts": {
+        "reason": "src 未过滤错误码回退 catch 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/host/cultivation/cultivation-context-read.ts": {
+        "reason": "src 未过滤错误码回退 catch 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/host/cultivation/cultivation-hub-dispatch.ts": {
+        "reason": "src 未过滤错误码回退 catch 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/host/cultivation/cultivation-storage.ts": {
+        "reason": "src 未过滤错误码回退 catch 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/host/cultivation/cultivation.ts": {
+        "reason": "src 未过滤错误码回退 catch 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/host/delegation/compliance-guards.ts": {
+        "reason": "src 未过滤错误码回退 catch 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/host/delegation/seat.ts": {
+        "reason": "src 未过滤错误码回退 catch 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/host/delegation/subagent-retry.ts": {
+        "reason": "src 未过滤错误码回退 catch 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/host/fs/safe-file.ts": {
+        "reason": "src 未过滤错误码回退 catch 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/host/fs/workspace-fence.ts": {
+        "reason": "src 未过滤错误码回退 catch 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/host/hub/hub-store.ts": {
+        "reason": "src 未过滤错误码回退 catch 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/host/ledger/governance-export.ts": {
+        "reason": "src 未过滤错误码回退 catch 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/host/ledger/presented-ledger.ts": {
+        "reason": "src 未过滤错误码回退 catch 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/host/logging/host-observability.ts": {
+        "reason": "src 未过滤错误码回退 catch 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/host/logging/rotating-log.ts": {
+        "reason": "src 未过滤错误码回退 catch 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/host/run-bundle/bootstrap.ts": {
+        "reason": "src 未过滤错误码回退 catch 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/host/run-bundle/bundle-manifest.ts": {
+        "reason": "src 未过滤错误码回退 catch 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/host/run-bundle/company-root.ts": {
+        "reason": "src 未过滤错误码回退 catch 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/host/run-bundle/for-each-agent.ts": {
+        "reason": "src 未过滤错误码回退 catch 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/host/run-bundle/lease.ts": {
+        "reason": "src 未过滤错误码回退 catch 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/host/run-bundle/profiles.ts": {
+        "reason": "src 未过滤错误码回退 catch 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/host/startup/client-readiness.ts": {
+        "reason": "src 未过滤错误码回退 catch 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/host/startup/startup-prompt.ts": {
+        "reason": "src 未过滤错误码回退 catch 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/host/startup/startup-store.ts": {
+        "reason": "src 未过滤错误码回退 catch 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/host/startup/startup-watch.ts": {
+        "reason": "src 未过滤错误码回退 catch 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/index.ts": {
+        "reason": "src 未过滤错误码回退 catch 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/lib/presence/attention.ts": {
+        "reason": "src 未过滤错误码回退 catch 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/lib/presence/tool-card.ts": {
+        "reason": "src 未过滤错误码回退 catch 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      }
+    },
+    "srcFailOpenUndefined": {
+      "packages/company-pack/src/client/contract/attention-history.ts": {
+        "reason": "src fail-open undefined 返回 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/client/contract/cultivation-actions.ts": {
+        "reason": "src fail-open undefined 返回 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/client/contract/cultivation-data.ts": {
+        "reason": "src fail-open undefined 返回 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/client/contract/sidebar-right-guard.ts": {
+        "reason": "src fail-open undefined 返回 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/client/index.ts": {
+        "reason": "src fail-open undefined 返回 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/client/ux/company-hq.tsx": {
+        "reason": "src fail-open undefined 返回 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/client/ux/company-turn-tail.tsx": {
+        "reason": "src fail-open undefined 返回 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/client/ux/contextual-actions.tsx": {
+        "reason": "src fail-open undefined 返回 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/client/ux/cultivation-selection-action.tsx": {
+        "reason": "src fail-open undefined 返回 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/client/ux/hq-workshop.tsx": {
+        "reason": "src fail-open undefined 返回 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/client/wiring/error-ring.ts": {
+        "reason": "src fail-open undefined 返回 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/host/commands/blocked-text.ts": {
+        "reason": "src fail-open undefined 返回 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/host/commands/prd-gate.ts": {
+        "reason": "src fail-open undefined 返回 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/host/company-node/hub-docs.ts": {
+        "reason": "src fail-open undefined 返回 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/host/cultivation/cultivation-command-parse.ts": {
+        "reason": "src fail-open undefined 返回 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/host/cultivation/cultivation.ts": {
+        "reason": "src fail-open undefined 返回 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/host/delegation/company-team-mode.ts": {
+        "reason": "src fail-open undefined 返回 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/host/delegation/tool-diet.ts": {
+        "reason": "src fail-open undefined 返回 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/host/delegation/workflow-runs.ts": {
+        "reason": "src fail-open undefined 返回 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/host/prompt/contracts.ts": {
+        "reason": "src fail-open undefined 返回 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/host/prompt/language-policy.ts": {
+        "reason": "src fail-open undefined 返回 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/host/startup/startup-watch.ts": {
+        "reason": "src fail-open undefined 返回 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/lib/cultivation/cultivation-context.ts": {
+        "reason": "src fail-open undefined 返回 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/lib/cultivation/cultivation-record.ts": {
+        "reason": "src fail-open undefined 返回 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/lib/docs/prd-check.ts": {
+        "reason": "src fail-open undefined 返回 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/lib/docs/prd-legacy-json-adapter.ts": {
+        "reason": "src fail-open undefined 返回 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/lib/docs/requirements-check.ts": {
+        "reason": "src fail-open undefined 返回 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/lib/docs/verdict-hash.ts": {
+        "reason": "src fail-open undefined 返回 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/lib/presence/dag.ts": {
+        "reason": "src fail-open undefined 返回 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/lib/presence/presence-status.ts": {
+        "reason": "src fail-open undefined 返回 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      },
+      "packages/company-pack/src/lib/startup/startup-settings.ts": {
+        "reason": "src fail-open undefined 返回 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
+        "approver": "maintainer",
+        "expiresAt": "2027-06-30"
+      }
+    }
   }
 }

@@ -71,7 +71,7 @@ export function refreshFlagProblems(entries: readonly { readonly rel: string; re
       try {
         const pkg = JSON.parse(entry.text) as { scripts?: Record<string, unknown> }
         for (const [name, val] of Object.entries(pkg.scripts ?? {})) {
-          if (typeof val === 'string' && TOKEN_RE.test(val)) {
+          if (typeof val === 'string' && TOKEN_RE.test(val.replaceAll('""', '').replaceAll("''", ''))) {
             problems.push(`package.json scripts.${name} 不得绑定快照刷新开关（${val}）`)
           }
         }
@@ -84,7 +84,7 @@ export function refreshFlagProblems(entries: readonly { readonly rel: string; re
     for (let i = 0; i < lines.length; i += 1) {
       const line = lines[i] ?? ''
       if (line.trim().startsWith('#')) continue
-      if (TOKEN_RE.test(line)) problems.push(`${entry.rel}:${String(i + 1)} 不得绑定快照刷新开关/自动更新环境变量`)
+      if (TOKEN_RE.test(line.replaceAll('""', '').replaceAll("''", ''))) problems.push(`${entry.rel}:${String(i + 1)} 不得绑定快照刷新开关/自动更新环境变量`)
     }
   }
   return problems

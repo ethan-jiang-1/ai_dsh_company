@@ -5,7 +5,7 @@
 // 负例留证 2026-11-28：回退 deliverables-check --only 0 命中 exit 1 / 日期前缀归一、
 //   authorship-audit v3 双根+bucket+bash 检测，或 journal-audit --workspace 自定义盘支持 ⇒ 本组用例子进程退化失败；修复后全绿。BUG-422
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import assert from 'node:assert/strict'
@@ -373,6 +373,16 @@ ${wide.stdout.slice(-300)} ${wide.stderr.slice(-300)}`)
     assert.ok(typeof script === 'string' && script.includes(target), `package.json 缺脚本 ${name} → ${target}（实际 ${String(script)}）`)
     assert.ok(commandsDoc.includes(`pnpm ${name}`), `docs/reference/commands.md 未登记 pnpm ${name}`)
   }
+
+  // 通用目录派生接线守卫：任一 checks/audit/*.ts 都必须在 package.json scripts、CI 工作流或 lint 包装器里被引用
+  const wfDir = join(ROOT, '.github/workflows')
+  const wfText = readdirSync(wfDir).map(n => readFileSync(join(wfDir, n), 'utf8')).join('\n')
+  const pkgScriptsText = Object.values(pkg.scripts ?? {}).join('\n')
+  const oxlintText = readFileSync(join(ROOT, 'checks/audit/oxlint-check.ts'), 'utf8')
+  for (const f of readdirSync(join(ROOT, 'checks/audit')).filter(n => n.endsWith('.ts')).sort()) {
+    const covered = pkgScriptsText.includes(f) || wfText.includes(f) || oxlintText.includes(f)
+    assert.ok(covered, `审计 ${f} 没有任何执行通道（package.json / CI workflow / lint 包装器均未引用）`)
+  }
 })
 
 test('BUG-1177：generative lane 默认执行热点变异体（仅显式关闭才跳过）', async () => {
@@ -394,6 +404,7 @@ test('BUG-1178：refactor-drift-audit --hashes 有未定位条目时默认非零
     const strict = runScript('checks/audit/refactor-drift-audit.ts', ['--hashes', reportPath])
     assert.notEqual(strict.code, 0, `有未定位条目时默认必须非零退出：${strict.stdout} ${strict.stderr}`)
     assert.match(strict.stderr, /未定位/)
+    assert.equal(strict.stdout, '', '未定位拒收时不得把退回指纹写进 stdout 产物')
 
     const relaxed = runScript('checks/audit/refactor-drift-audit.ts', ['--hashes', reportPath, '--allow-unresolved'])
     assert.equal(relaxed.code, 0, `--allow-unresolved 显式放行应 exit 0：${relaxed.stderr}`)

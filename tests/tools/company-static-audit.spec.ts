@@ -2000,10 +2000,60 @@ describe('BUG-1175 unknown-cast baseline exemption metadata governance', () => {
       }
       const realBase = JSON.parse(readFileSync(join(ROOT, 'checks/lib/no-unknown-casts-baseline.json'), 'utf8')) as Record<string, unknown>
       expect(Object.keys(realMeta.unknownCastExemptionMeta ?? {}).sort()).toEqual(Object.keys(realBase).sort())
-      const realRun = runStaticAudit(ROOT, { programs: [], checkUnknownCasts: true, today: '2026-12-24' })
+      const realRun = runStaticAudit(ROOT, { programs: [], baselinesPath: 'checks/lib/static-audit-baselines.json', checkUnknownCasts: true, today: '2026-12-24' })
+      expect(realMeta.unknownCastExemptionMeta !== undefined).toBe(true)
       expect(realRun.violations.filter(v => v.rule === 'R3:no-unknown-casts-meta')).toEqual([])
     } finally {
       rmSync(tmpDir, { recursive: true, force: true })
+    }
+  })
+})
+
+type RatchetMetaMap = Record<string, Record<string, { reason: string; approver: string; expiresAt: string }>>
+
+describe('F3 blind-review blocker: 7 numeric ratchet maps exemption governance', () => {
+  // 负例留证 2026-12-25：7 张棘轮图文件条目无 reason/approver/expiresAt 或过期 → F3-B1 修复前无 R5:ratchet-metadata 违规，修复后必报。
+  it('F3-B1：7 张棘轮图每个文件条目都有未过期 ratchetExemptionMeta，缺/过期/多键均报红', () => {
+    const basePath = join(ROOT, 'checks/lib/static-audit-baselines.json')
+    const raw = JSON.parse(readFileSync(basePath, 'utf8')) as Record<string, unknown> & {
+      ratchetExemptionMeta?: RatchetMetaMap
+    }
+    const sevenKeys = [
+      'srcAsUnknownAs', 'srcRecordUnknown', 'testAsNever', 'testAsUnknownAs',
+      'srcSilentCatchReturn', 'srcUnfilteredFallbackCatch', 'srcFailOpenUndefined',
+    ]
+    const realMeta = raw.ratchetExemptionMeta ?? {}
+    let totalRatchetFiles = 0
+    for (const k of sevenKeys) {
+      const map = (raw[k] ?? {}) as Record<string, unknown>
+      const keys = Object.keys(map)
+      totalRatchetFiles += keys.length
+      expect(Object.keys(realMeta[k] ?? {}).sort(), `${k} meta 键集须与棘轮图相等`).toEqual(keys.sort())
+    }
+    expect(totalRatchetFiles).toBeGreaterThan(100)
+
+    {
+      const goodEntry = { reason: '存量类型逃逸棘轮待收口', approver: 'maintainer', expiresAt: '2027-06-30' }
+      const runWith = (meta: RatchetMetaMap) => runStaticAudit(ROOT, {
+        programs: [],
+        baselines: {
+          srcAsUnknownAs: { 'packages/company-pack/src/lib/demo.ts': 2 },
+          ratchetExemptionMeta: meta,
+        },
+        today: '2026-12-25',
+      }).violations.filter(v => v.rule === 'R5:ratchet-metadata')
+
+      expect(runWith({ srcAsUnknownAs: { 'packages/company-pack/src/lib/demo.ts': goodEntry } })).toEqual([])
+      expect(runWith({}).length).toBeGreaterThan(0)
+      const expired: RatchetMetaMap = { srcAsUnknownAs: { 'packages/company-pack/src/lib/demo.ts': { ...goodEntry, expiresAt: '2026-01-01' } } }
+      expect(runWith(expired).some(v => v.message.includes('过期'))).toBe(true)
+      const extra: RatchetMetaMap = {
+        srcAsUnknownAs: {
+          'packages/company-pack/src/lib/demo.ts': goodEntry,
+          'packages/company-pack/src/lib/stale.ts': goodEntry,
+        },
+      }
+      expect(runWith(extra).some(v => v.message.includes('陈旧') || v.message.includes('stale'))).toBe(true)
     }
   })
 })

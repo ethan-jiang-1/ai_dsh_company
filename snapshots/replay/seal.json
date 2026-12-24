@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "files": {
+    "company-cfo-signoff-surface/replay/cordis.snapshot.yml": "6f795662cc56bf023ec65db016cfa2f5bfaefc2f109575c31307916febc70d88",
+    "company-cfo-signoff-surface/replay/session.v4.jsonl": "b521a61f208fc6d0ab2da2d637fe2919cd63a12f709833f80ff4f9d8f294091b",
+    "company-cfo-signoff-surface/replay/system-prompt.expected.md": "810ef455120f0a5cd6e4cde9a3590aab4d3457cb8372f21056bb7938380e1ed1",
+    "company-cfo-signoff-surface/replay/tool-schemas.expected.json": "e37bb2557614c2dd4664feef81edbcf6a785538821a4a340cee982d390a1eb4f",
+    "company-handbook-smoke/replay/cordis.snapshot.yml": "69a697c104e3bb1078b145e28d7971c1ca454d6db8e51f5ddaaba974b3d637a1",
+    "company-handbook-smoke/replay/session.v4.jsonl": "8a895167ac08e42b75088c6ef221250c78331b50aa2c934138da4352865da449",
+    "company-handbook-smoke/replay/system-prompt.expected.md": "8da0b44f9037f0cee6ce2bd6882417a4f76e10246cc9eb17d20ba01256434409",
+    "company-handbook-smoke/replay/tool-schemas.expected.json": "4d21dd73e4c657e59d1f34bd0bc909559a694e15ba99372709e523aecb84bcb0",
+    "company-support-isolation/replay/cordis.snapshot.yml": "636b30a548ccf510e9091585f37162b0367cf98423ee73b0158f98a12f04da3c",
+    "company-support-isolation/replay/session.v4.jsonl": "b6762c103aad9fa741ec8a29628332e587aae66bf7a9955766c941f234423f9c",
+    "company-support-isolation/replay/system-prompt.expected.md": "e482616dad9349620cdb5369bdb50036032ba518e6f01dbcb5ac93883bf39dc0",
+    "company-support-isolation/replay/tool-schemas.expected.json": "2d0ea21f9d030026f1a96fc93f2d60762bed2f403c94607aa00f9a6be627d5e0",
+    "company-vp-eng-prd-gate/replay/cordis.snapshot.yml": "d1c33ba7bededf756f0e203457b07e338a8bba175efb06121a22aa3f127d0523",
+    "company-vp-eng-prd-gate/replay/session.v4.jsonl": "0ce6099ac30741b1229bdc0eb788b77db291f7bd1ce11611398e7bc4ef62dd8f",
+    "company-vp-eng-prd-gate/replay/system-prompt.expected.md": "c3ed6dbaad0907613fdc49fb646c071559bc1115cae4ac1b4787d2dd89e7fac1",
+    "company-vp-eng-prd-gate/replay/tool-schemas.expected.json": "abdd699a577b0aa61b7ebd25f7d94a1061a5f5cb56ba92e0eca4da07a2fff101",
+    "company-vp-eng-prd-gate/workspace.expected/.dsh-company/deliverables/2026-11-29-m1/drafts/mrd.md": "febfb344ba0829bdb45a5f2dbcd150724390dafb2a5d8a3401feeedacf8629bc",
+    "company-vp-eng-prd-gate/workspace.expected/.dsh-company/deliverables/2026-11-29-m1/drafts/prd.md": "280a603a7e7755b00c5f7c0c39e660fbf01f136977956e8df7eb79dde2c0b71f",
+    "company-vp-eng-prd-gate/workspace.expected/.dsh-company/deliverables/2026-11-29-m1/drafts/strs.md": "141ec4dec38671ae4c5e528f51bd265ac581023da07868d16ccab0d042c73152",
+    "company-vp-eng-prd-gate/workspace.expected/.dsh-company/deliverables/2026-11-29-m1/final.md": "22f35f9ad61ec6810947f0ce52ebe2b4fe2ef7ff2cfe725410f806b263460cf4",
+    "company-vp-eng-prd-gate/workspace.expected/.dsh-company/deliverables/2026-11-29-m1/meta.md": "bc48089425c798acf35f2f698bb70a58eefc9ed652106207a60779c129deb772",
+    "foundation-workspace/replay/cordis.snapshot.yml": "649c4ab59ef52add555187865847d6a0ffa3feda8889cb8f430d3f7d28219bb7",
+    "foundation-workspace/replay/raw/lead.jsonl": "524cde2c5b736ce2fdb5c56fd86aad336b455348f9956a316ae7a8a471e2ce59",
+    "foundation-workspace/replay/session.v4.jsonl": "fab278d04c42eb73a3a1668d184b96cb868e149d683bd0d5d6c522bf682163d8",
+    "foundation-workspace/replay/system-prompt.expected.md": "0606e80b03e05f8efa2e5794743b630a88d7790cd430cde86db8c2ccc3c4ec68",
+    "foundation-workspace/replay/tool-schemas.expected.json": "582b0f264990eb9714bc2f25f1cff139a7715b4f0a33bb77976d9a3e477310f5",
+    "foundation-workspace/workspace.expected/keep.txt": "798500202189da1d7e850c4c927fdb851e61a4683d05109a819d104649602894",
+    "foundation-workspace/workspace.expected/result.txt": "2f794b77ceedfcfb09678e8105f751476ebf1ac5cad158a236a49d5fc04f1aee"
+  }
+}

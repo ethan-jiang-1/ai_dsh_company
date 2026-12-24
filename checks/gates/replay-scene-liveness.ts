@@ -1,4 +1,7 @@
-// 状态：常驻（门禁模块，由 run-gates.ts 装配；跑法 = pnpm verify）
+// 状态：常驻
+// 负例留证 2026-12-25（BUG-1137）：篡改 replay/tool-schemas.expected.json 而不更新 seal.json
+//   → `FAIL replay-scene-liveness: …内容哈希与封印不符…`；还原 seal → 绿。（门禁模块，由 run-gates.ts 装配；跑法 = pnpm verify）
+import { replaySealProblems } from '../lib/replay-seal.ts'
 import { existsSync, lstatSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { COMPANY_SUPPORT_PRESET_IDS } from '../../tools/lib/company/company-roles.ts'
@@ -208,6 +211,7 @@ export function run(ctx: GateContext): void {
       }
       tally[state] += 1
     }
+    problems.push(...replaySealProblems(root).map(p => `封印核验：${p}`))
     if (problems.length === 0) {
       ok(
         `replay-scene-liveness ×${String(scenes.length)}（声明↔磁盘与世代号一致；`

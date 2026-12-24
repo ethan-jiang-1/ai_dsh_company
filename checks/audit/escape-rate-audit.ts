@@ -29,7 +29,7 @@ if (args.includes('--help') || args.includes('-h')) {
 }
 
 let windowDays = 30
-// BUG-1176（2026-12-24）：默认熔断阈值取当前 30d 实测基线 10（只降不升棘轮）——此前缺省 undefined 让熔断检查形同虚设。
+// BUG-1176（2026-12-24）：默认熔断阈值取 30d 未截断实测基线 227（只降不升棘轮；另修 Top-10 截断后比长度恒 ≤10 的判据 bug）。
 const DEFAULT_MAX_CIRCUIT_BREAKERS = 227
 let maxCircuitBreakers: number = DEFAULT_MAX_CIRCUIT_BREAKERS
 let jsonFlag = false
