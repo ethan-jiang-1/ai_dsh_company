@@ -1,0 +1,126 @@
+---
+status: 待落地
+opened: 2026-12-24
+---
+
+# 落地：Flake 可观测性、等待面收敛与 CI 成本治理
+
+> 立卡：2026-12-24 ｜ 状态：待落地 ｜ 类型：Task ｜ 毕业：做 ｜ 可关闭：否
+>
+> **结论/去向**：note — `notes/implemented/testing/<YYYY-MM-DD>-flake-observability-wait-and-ci-cost-governance.md`（待落地，交付同变更转活链）
+>
+> **授权**：用户 2026-12-24 确认单卡收口并通过 `/goal` 静默自主推进 S1–S5；硬质量要求 = 拿出 Before→After 实测改善证据，证明真实增益。
+> **研究依据**：[flake-observability-and-ci-cost](../research/flake-observability-and-ci-cost/README.md) · [2026-12-24 实测与借鉴审计](../research/flake-observability-and-ci-cost/2026-12-24-flake-observability-and-ci-cost-audit.md)
+
+**问题与期望结果：** 2026-12-24 对照兄弟仓 `ai_dsh_assitant/_backlog/issues/261224-flake-observability-and-quarantine.md` 并对本仓实测（449 spec / 4,855 用例 + 29 checks / 307 用例 + 20 条独立 `checks/lanes/` 冒烟 + 4 条 CI workflow），确认四类缺口：① `ci.yml` 的 `vendor-full-v2` 缓存命中后因漏掉 7 个二级/native 产物目录而 100% 静默回退全量构建（白烧 128–235s/run）；② 4 条 CI workflow 全部零 `actions/upload-artifact`，失败现场随 runner 销毁；③ 本地并发压测现场抓到 `hub-docs.spec.ts` 与 `hub-duty.spec.ts` 各 1 例活体并发 flake（隔离复跑 46/46 全绿），`tests/` 另有 47 文件 / 200 处字面量等待、`checks/lanes/` 另有 12 文件 / 56 处等待；④ 缺无侵占的 flake 观测与 `--repeat N` 诊断仪表，时间预算缺少暖机中位数复测账。期望：**全部工作收口在本单卡 S1–S5 内**，做到下一次 CI/本地红或抖动时能直接定位“是不是 flake、哪条用例/车道、首次与重复结果、现场证据在哪”，同时守住 `"test": "vitest run"`、`policy §P2` 硬顶与零 retry 底线。
+
+**当前情况：** 调研已定性（[flake-observability-and-ci-cost](../research/flake-observability-and-ci-cost/README.md)）；实测盘面、借鉴矩阵与本仓工程约束已核清，不再拆多卡。
+
+**未决问题：** 无阻塞推敲项；已获用户确认单卡收口，待 `/goal` 启动执行。
+
+**下一步：** 启动 `/goal` 后按 [policy.md §P1](../../docs/policy.md) 交付型节奏静默自主推进 **S1 → S5**，每片独立 commit + push，并在 S1/S4 push 后经 `gh run view` 核对真实远端 CI，S5 独立只读盲审 `blocker=0` 后连同研究目录一并归档。
+
+## 范围与排除项
+
+- **范围内（全部收口于本单卡 S1–S5）**：
+  - S1：CI `vendor-full` 缓存闭环修复与非静默回退 + 4 条 workflow 失败现场上传；
+  - S2：零侵占 flake 观测模块、opt-in `--repeat N` 诊断、`retry: 0` 守卫与 Vitest worker 环境卫生收口；
+  - S3：活体并发 flake（`hub-duty` / `hub-docs`）止血与等待面按簇收敛；
+  - S4：3× 暖机时间预算复测与 `fresh-clone.yml` 双跑 / `ci.yml` 作业切分收账；
+  - S5：文档、implemented Note、独立只读盲审（`interrogate`）与随题归档。
+- **排除项**：
+  - 绝不修改 `vendor/dsh/`（P0 绝对铁律）；
+  - 不改 `"test": "vitest run"`（守住 [layering.spec.ts](../../tests/repo/structure/layering.spec.ts)）；
+  - 不突破 `MAX_GATES=58 / MAX_SMOKES=20 / MAX_PROBES=6` 封顶（[policy.md §P2](../../docs/policy.md) 与 [test-census.spec.ts](../../tests/repo/budget/test-census.spec.ts)）；
+  - 不加 Vitest / Playwright `retry`；不做覆盖率百分比或用例数 KPI；
+  - 本卡不建 `.skip` quarantine 白名单（若未来真出现外部不可即时修复的 flake，复用 [coverage-baseline.json](../../checks/lib/coverage-baseline.json) 范式另立强制 owner + 数量上限 + 到期 fail-closed 规则）；
+  - 不引入 PTS / DeFlaker / PFS 等预测选测模型；不重提已否决的 `pre-push` diff-mutation（[2026-12-21 否决 Note](../../notes/rejected/testing/2026-12-21-prepush-diff-mutation-and-archive-revert-gate.md)）；
+  - 不混淆确定性 flake 与 L4 概率评估（[behavior-eval.entry.ts](../../checks/lanes/behavior-eval.entry.ts) / `.github/workflows/drift-eval.yml` 保持独立分轨）。
+
+## 已知与未决
+
+- **历史 ADR 与否决边界核对**：
+  - [testing.md](../../docs/testing.md)（§3.5 禁 retry/sleep/放大超时凑绿、§3.6 零 skip 假绿、§3.12 L4 指标分轨）；
+  - [policy.md](../../docs/policy.md)（§P0 / §P2 / §P3 / §P5 / §P6）；
+  - [2026-12-21 否决 Note](../../notes/rejected/testing/2026-12-21-prepush-diff-mutation-and-archive-revert-gate.md)；
+  - [关闭成本、CI 缓存与 flake 治理 Note](../../notes/implemented/process/2026-12-13-closing-cost-ci-cache-and-flake-governance.md)；
+  - [E2E 测试盘隔离 Note](../../notes/implemented/testing/2026-12-16-e2e-artifact-isolation.md)；
+  - [preset-smoke keep-alive 与 coverage-ratchet Note](../../notes/implemented/testing/2026-12-22-preset-smoke-keepalive-econnreset-and-coverage-ratchet.md)；
+  - [L4 行为评测净化与隔离 Note](../../notes/implemented/testing/2026-12-23-l4-behavior-eval-decontamination-and-baseline.md)。
+- **已实证收口的工程细节**：
+  - [ledger.spec.ts](../../tests/lib/accounting/ledger.spec.ts) 读取仓库内 `company-workspace/` 路径而不依赖 `DSH_HOME` 环境变量；[workspace-fence.spec.ts](../../tests/host/fs/workspace-fence.spec.ts) 在缺 `DSH_HOME` 时自动回退；
+  - `checks/audit/` 为本仓既定只读审计面，不占用 `MAX_GATES` / `MAX_SMOKES` / `MAX_PROBES` 配额；
+  - [vendor-artifacts.ts](../../tools/lib/release/vendor-artifacts.ts) 本机实扫 473 包 / 3,188 产物（0 缺失），可直接作为 CI cache 定深路径闭环的单一真源。
+- **未决问题**：无。
+
+## 方案与取舍
+
+- **S1 — CI 缓存闭环止血与四工作流失败现场上传**：
+  - 修正 `.github/workflows/ci.yml` 与 `.github/workflows/drift-eval.yml` 定深缓存路径，补 `vendor/dsh/vendor/im/*/lib` 与 `vendor/dsh/packages/*/*/native/bin` 并升 key 至 `vendor-full-v3-*`（同步核对 `.github/workflows/fresh-clone.yml` 的 `vendor-types-v2-*` 并按需升 `v3`）；
+  - 扩展 [vendor-artifacts.ts](../../tools/lib/release/vendor-artifacts.ts) 导出产物目录集合，在 [ci-cache-hygiene.spec.ts](../../tests/repo/release/ci-cache-hygiene.spec.ts) 新增 `workflow cache paths ⊇ vendor-artifacts 产出目录` 双向闭环守卫（带负控红→绿证明）；
+  - `setup.ts --check` 回退分支打印 `::warning::` 并写入 `$GITHUB_STEP_SUMMARY`，消除静默回退；
+  - 为 `.github/workflows/{ci,fresh-clone,drift-eval,docker-smoke}.yml` 追加 `if: failure()` 的 `actions/upload-artifact`（收集失败时 Vitest JSON、`runtime/harness-home/diagnosis/`、`runtime/reports/`、`runtime/cache/coverage-ratchet/`，`retention-days: 7`、`if-no-files-found: ignore`）。
+- **S2 — 零侵占 Flake 观测仪表与 opt-in `--repeat N`**：
+  - 新增纯逻辑模块 `checks/lib/<flake-report>.ts` 与只读审计入口 `checks/audit/<flake-audit>.ts`（不改 `"test": "vitest run"`、零新增 gate/smoke/probe）：解析 Vitest JSON 输出 Top-N 慢文件与失败明细、零执行/非法 skip fail-closed 核验、显式 opt-in `--repeat N`（覆盖 Vitest `spec`/`checks` 与指定 `checks/lanes/` 脚本）并按 L4 同源口径报 `first-attempt` / `pass^k` / `flaky` / `always-failed`（任一轮失败总退出码非零）；失败 JSON 落 `runtime/reports/` 下稳定目录（接 `prune-runtime` 7 天 TTL），成功清理旧失败报告并仅输出 Top-N 慢文件；
+  - 接入 `.github/workflows/ci.yml`、`.github/workflows/fresh-clone.yml` 与 [coverage-ratchet.ts](../../checks/audit/coverage-ratchet.ts) 的慢文件日志 / 失败 JSON 留档；
+  - 在 [skip-budget.spec.ts](../../tests/repo/budget/skip-budget.spec.ts) 追加 `retry: 0` 配置与 spec 守卫；核查并收敛 Vitest worker 环境卫生（固定 `TZ` 及验证外层 `DSH_COMPANY_HOME` 隔离不伤现有 spec）；补红绿单测并刷新 [INDEX.generated.md](../../checks/INDEX.generated.md)。
+- **S3 — 活体并发 Flake 止血与等待面按簇收敛**：
+  - 第一批（已现场复现 Host 轮询/真实时钟簇）：[hub-duty.spec.ts](../../tests/host/company-node/hub-duty.spec.ts)（`BUG-763` 真实时钟退避差值与 stop `< 300ms`）、[hub-docs.spec.ts](../../tests/host/company-node/hub-docs.spec.ts)（17 处固定 sleep/1,215ms → 条件等待），及同簇排查 [hub-server.spec.ts](../../tests/host/hub/hub-server.spec.ts)、[duty-shell.spec.ts](../../tests/host/company-node/duty-shell.spec.ts)、[host-loader-composition.spec.ts](../../tests/host/index/host-loader-composition.spec.ts)；
+  - 第二批（Client React `act` 与子进程/车道簇）：用 S2 `--repeat 3` 甄别 `cultivation-data` / `attention-tab` / `attention-source` / `company-hq` 中真正脆弱的毫秒等待（不动无害 `setTimeout(0)`），并收敛 [dev-instance-and-probe.test.ts](../../tests/checks/dev-instance-and-probe.test.ts) 与 [company-entry.entry.ts](../../checks/lanes/company-entry.entry.ts)（`stop()` 固定 `sleep(1200)` → 等待子进程真实退出 + SIGKILL 兜底）。
+- **S4 — 3× 暖机时间预算复测与 CI 成本收账**：
+  - 空闲本机跑 3 次暖机 `pnpm test` 与 `pnpm test:checks`，记录墙钟中位数与 Top-10，凭数据复核 [vitest.config.ts](../../vitest.config.ts)（`maxWorkers` / `testTimeout: 60_000`）、[vitest.checks.config.ts](../../vitest.checks.config.ts)（`120_000`）与 [asset-lanes.ts](../../tools/lib/core/asset-lanes.ts)（`VITEST_FULL_FALLBACK_RELATED` / `TARGETED`）；无读数不放大超时；
+  - 复核 `vendor-full-v3` 生效后的 CI 分步耗时，裁定 `fresh-clone.yml` `setup-macos` 的 `pnpm test` + `coverage:ratchet` 双跑去重，以及 `ci.yml` 保持单作业还是拆 2 作业（无净收益则记录“不拆”与读数）。
+- **S5 — 文档、Note、独立只读盲审与归档**：
+  - 更新 [testing.md](../../docs/testing.md)、[runtime.md](../../docs/contracts/runtime.md)、[commands.md](../../docs/reference/commands.md)、[checks/README.md](../../checks/README.md)、[INDEX.generated.md](../../checks/INDEX.generated.md)（写明本卡不建 `.skip` quarantine 的负向边界）；
+  - 落盘 implemented Note（带 `Owns`/`Pin`/`Supersedes`）；
+  - 派无历史上下文独立只读子代理执行 `interrogate` 盲审（blocker=0），同步归档本卡与研究目录。
+
+## 切片台账
+
+| 片 | 状态 | 范围 | 证据 |
+|---|---|---|---|
+| S1 CI 缓存与现场上传 | 待推进 | `vendor-full-v3` 定深修复 + 闭环守卫 + 非静默回退 + 4 工作流 `if: failure()` artifact | — |
+| S2 观测仪表与 `--repeat` | 待推进 | `checks/lib/<flake-report>.ts` + `checks/audit/<flake-audit>.ts` + CI/棘轮接线 + `retry: 0` 守卫 + 环境卫生 | — |
+| S3 活体 flake 与等待簇 | 待推进 | `hub-duty`/`hub-docs` 止血 + 同簇 Host 轮询 + 脆弱 Client/子进程/`company-entry` 退出静默 | — |
+| S4 预算复测与 CI 收账 | 待推进 | 3× 暖机 `pnpm test`/`test:checks` 中位数 + `VITEST_FULL_FALLBACK_*` + `fresh-clone` 双跑与拆 job 裁决 | — |
+| S5 文档/Note/盲审收口 | 待推进 | 合同与索引同步 + implemented Note + 独立盲审 blocker=0 + 归档 | — |
+
+## 事实与读者
+
+- 事实（新增/修改）：CI vendor 缓存路径覆盖闭环、四工作流失败 artifact 落点、`flake-audit` 只读报告格式、时间预算基线与 quarantine 负向边界。
+- 唯一入口：[vendor-artifacts.ts](../../tools/lib/release/vendor-artifacts.ts)、`checks/lib/<flake-report>.ts`、[testing.md](../../docs/testing.md)。
+- 读载体 / 写载体：`.github/workflows/*.yml` / `runtime/reports/`、`runtime/harness-home/diagnosis/`。
+- 环境坏法：根/叶（`vendor/dsh` 新增目录层级漏缓存）、生命周期（子进程未静默退出致 `ENOTEMPTY`）、来源（外层 shell 环境变量与本机/CI 时区差异）。
+
+## Before→After 改善证明基线（硬验收硬证据）
+
+> 用户明确要求“拿出证据证明做了真的有改善”——仅“测试绿 / 代码写完”不算达标，每片交付必须补齐下方 Before→After 实测对照。
+
+| 切片 | Before（2026-12-24 实测基线） | After 必拿改善证据（缺一不销账） |
+|---|---|---|
+| S1 CI 缓存与现场 | `51478014627` `vendor-full-v2` 命中后 `setup.ts --check` 报 **30 项缺失** 并回退全量构建 **235s**（`51463509229` 166s / `50955851974` 128s）；4 条 workflow **0 个** `upload-artifact` | ① 离线模拟按 `vendor-full-v3` 路径提取干净副本后 `setup.ts --check` 实测 **30 → 0 缺失**；② push 后真实远端 CI run（`gh run view` 取证）证明 cache hit 后 `Prepare vendor` 从 **128–235s 降至 ~20–40s 且零回退告警**；③ 4 条 workflow `upload-artifact` 接线经单测/负控验证（删任一处即红） |
+| S2 观测与 `--repeat` | 确定性层 **0** `--repeat` 诊断、**0** 失败 JSON 留档、**0** Top-N 慢文件日志、**0** `retry: 0` 配置守卫 | ① 实跑 `flake-audit --repeat 3` 在正常 / 确定性失败 / 间歇失败三类负控夹具上准确输出 `first-attempt`、`pass^k`、`flaky`、`always-failed` 与非零退出码（绝不洗绿），并验证成功 run 清掉旧失败 JSON、失败 run 落盘可读 JSON；② 实跑真实 `ci` / `coverage:ratchet` 路径产出 Top-N 慢文件摘要；③ 负控证明往 `vitest.config.ts` 或 spec 注入 `retry:` 立刻被 [skip-budget.spec.ts](../../tests/repo/budget/skip-budget.spec.ts) 拦红，且 [layering.spec.ts](../../tests/repo/structure/layering.spec.ts) / [test-census.spec.ts](../../tests/repo/budget/test-census.spec.ts) 全绿 |
+| S3 活体 flake 与等待簇 | `tests/host/company-node/hub-duty.spec.ts`（`BUG-763` 真实时钟差值）与 `tests/host/company-node/hub-docs.spec.ts`（17 处 sleep / 1,215ms）在 2026-12-24 并发负载下**现场实测各失败 1 例**；Host 5 文件共 43 处固定等待 / 2,530ms；[company-entry.entry.ts](../../checks/lanes/company-entry.entry.ts) `stop()` 固定 `sleep(1200)` | ① 改造后目标文件字面量 sleep 数量与计划睡眠 ms 的精确 Before→After 对照表；② 用 S2 `--repeat 5`（并叠加本机并发负载压力）实跑收敛后的 Host 热点簇与 Client 脆弱点，取得 **0/5 flake（`first-attempt` 与 `pass^5` 均 100%）**；③ 对关键重构用例（`BUG-763`、`BUG-773`、`BUG-774`、`BUG-811` 等）执行临时变异/破坏性负控复核，证明断言强度未弱化（红→绿） |
+| S4 3× 暖机预算与 CI 收账 | 预算来自单次历史事故，无 3× 空闲暖机中位数账；`VITEST_FULL_FALLBACK_*` 停留在 305 spec / ~29s 旧基线；`fresh-clone.yml` 双跑 `pnpm test` + `coverage:ratchet` | ① 3 次空闲暖机 `pnpm test` 与 `pnpm test:checks` 逐次墙钟、中位数与 Top-10 文件表；② 修完 S1 缓存后的真实 CI run 分步耗时对比表（Before `51478014627` vs After 新 run）；③ 依据数据裁定 `maxWorkers` / `testTimeout` / `VITEST_FULL_FALLBACK_*` / `fresh-clone` 双跑 / `ci.yml` 拆 job，每项改动给出实测增益，维持不动项给出数据否决理由 |
+| S5 收口质量 | — | Before→After 汇总账落入 implemented Note（带 `Owns`/`Pin`/`Supersedes`）与本卡 `## 落地证据`；独立无历史上下文只读子代理 `interrogate` 盲审实跑破壁 `blocker=0`；全套门禁全绿且 `vendor/dsh/` 零字节改动 |
+
+## 验收标准
+
+| 切片 | 命令 | 断言 | 红形态 |
+|---|---|---|---|
+| S1 | `pnpm exec vitest run tests/repo/release/ci-cache-hygiene.spec.ts tests/tools/vendor-artifacts.spec.ts` 与 `rg -n "upload-artifact" .github/workflows/` | workflow 定深缓存覆盖 `vendor-artifacts` 全量产出目录且无 `**`；回退打 `::warning::` 与 step summary；4 条 workflow 均有 `if: failure()` 上传 | 漏任意二级/native 目录、恢复 `**`、静默回退或任一 workflow 缺上传 → 红 |
+| S2 | `pnpm test` + `pnpm test:checks` + `pnpm exec vitest run tests/repo/structure/layering.spec.ts tests/repo/budget/skip-budget.spec.ts tests/repo/budget/test-census.spec.ts` + opt-in `--repeat 3` 注入失败样例 | `"test": "vitest run"` 不变、门禁/冒烟/探针未超封顶；`--repeat` 报 `first-attempt`/`pass^k`/`flaky`/`always-failed`；任一轮失败总退出非零；`retry: 0` 生效 | 改掉 `vitest run`、超硬顶、失败被洗绿、发现 `retry` 配置或遗留旧失败报告 → 红 |
+| S3 | `pnpm exec vitest run tests/host/company-node/hub-docs.spec.ts tests/host/company-node/hub-duty.spec.ts` 与并发 `--repeat 3` | 目标热点文件字面量固定睡眠显著下降，原状态断言不弱化，并发 `--repeat 3` 0 flake；`company-entry` 退出等真实进程终止 | 仍依赖紧凑 `Date.now()`/裸 sleep 导致并发失败，或弱化/删减断言 → 红 |
+| S4 | 3 次空闲暖机 `pnpm test` 与 `pnpm test:checks` + CI 分步耗时复核 | 3 次读数、中位数与 Top-10 落卡；预算与工作流调整或“维持不动”均有实测依据 | 无读数直接放大超时，或只给单次采样冒充中位数 → 红 |
+| S5 | `pnpm verify --no-cache` + `pnpm typecheck` + `pnpm lint` + `pnpm dup` + `pnpm test` + `pnpm test:checks` | 全绿、零改 `vendor/dsh/`、implemented Note 含 `Owns`/`Pin`/`Supersedes`、独立只读盲审 `blocker=0` | 任一门禁红、`vendor/dsh/` 有改动、缺 Note 三边或未经盲审销账 → 红 |
+
+## 落地证据
+
+（待用户授权后按 S1–S5 实施并回填实跑结果。）
+
+- 计划改动系统面：`.github/workflows/{ci,fresh-clone,drift-eval,docker-smoke}.yml`、[vendor-artifacts.ts](../../tools/lib/release/vendor-artifacts.ts)、[ci-cache-hygiene.spec.ts](../../tests/repo/release/ci-cache-hygiene.spec.ts)、`checks/lib/<flake-report>.ts`、`checks/audit/<flake-audit>.ts`、[coverage-ratchet.ts](../../checks/audit/coverage-ratchet.ts)、[skip-budget.spec.ts](../../tests/repo/budget/skip-budget.spec.ts)、S3 热点测试与 [company-entry.entry.ts](../../checks/lanes/company-entry.entry.ts)、[testing.md](../../docs/testing.md)、[runtime.md](../../docs/contracts/runtime.md)、[commands.md](../../docs/reference/commands.md)、[checks/README.md](../../checks/README.md)、[INDEX.generated.md](../../checks/INDEX.generated.md)。
+- 验收命令集：`pnpm verify --no-cache && pnpm typecheck && pnpm lint && pnpm dup && pnpm test && pnpm test:checks`（授权落地时逐片追加实跑回执）。
+
+## 关闭条件
+
+S1–S5 全片完成（若 S4 某优化项被实测读数否掉，记录读数与“不动”结论即可）、implemented Note 成立、独立只读盲审 `blocker=0`、`可关闭：是` 与卡顶 `结论/去向` 转活链后，同步将本卡迁入 `_backlog/_archive/settled_issues/` 并将 `flake-observability-and-ci-cost` 研究目录整目录随迁归档。
