@@ -1,4 +1,4 @@
-# V&V Plan (Non-Reproducible)
+# Release V&V Plan
 - Method: vv-plan@1.0.0
 | TC | Scope | Pass Criterion |
 |---|---|---|

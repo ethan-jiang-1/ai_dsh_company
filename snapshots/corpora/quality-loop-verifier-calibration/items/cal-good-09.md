@@ -1,4 +1,4 @@
-# Metering Counter Architecture (cal-good-09)
+# Metering Counter Architecture
 
 - Method: system-architecture@1.0.0
 - Baseline: PRD-2026-Q4 (approved) + StRS-01

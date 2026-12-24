@@ -1,4 +1,4 @@
-# Webhook Delivery Gateway Architecture (cal-good-05)
+# Webhook Delivery Gateway Architecture
 
 - Method: system-architecture@1.0.0
 - Baseline: PRD-2026-Q4 (approved) + StRS-01

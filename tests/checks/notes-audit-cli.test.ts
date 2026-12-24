@@ -4,7 +4,7 @@
 //
 // 为什么：2026-11-30 迁移到 `{lifecycle}/{class}/` 后，audit 探针仍平铺读目录，`pnpm notes:audit`
 //   直接退出 2——它是 notes 宪章的机械面，却在 `pnpm verify` 之外没人守。这里用临时树把 CLI 路径钉住。
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -209,10 +209,37 @@ test('notes:for 默认仅查活跃树、Owns 精确置顶、含 rejected 与合�
     assert.deepEqual(JSON.parse(rootSlash.stdout) as NotesForHit[], [])
     assert.deepEqual(JSON.parse(ghostRes.stdout) as NotesForHit[], [])
 
-    // 6. --help 正常退出 0 且包含 --archived
+    // 6. --help 正常退出 0 且包含 --archived 与 --max-drift-days
     const helpRes = runProbe(['--help'], root)
     assert.equal(helpRes.status, 0)
     assert.match(helpRes.stdout, /--archived/)
+    assert.match(helpRes.stdout, /--max-drift-days/)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+// 负例留证 2026-12-24：notes:drift --max-drift-days <N> 在 owner 晚于 Note 超过 N 天时 fail-closed 退出 1，放宽阈值为 0。
+test('2026-12-24：notes:drift --max-drift-days 超阈值退出 1 并提示封存/同步，达标退出 0', () => {
+  const root = mkdtempSync(join(tmpdir(), 'notes-drift-cli-'))
+  try {
+    write(
+      root,
+      'notes/implemented/process/2026-12-01-a.md',
+      '# Agent Note: a\n\nStatus: implemented\n\n> Owns: `packages/app/index.ts`\n> Pin: `tests/a.spec.ts`\n> Supersedes: 无\n\n## 问题\n\nx\n\n## 决定\n\ny\n',
+    )
+    write(root, 'packages/app/index.ts', 'export const x = 2\n')
+    // Force mtime delta: owner is 5 days newer than note
+    const now = Math.floor(Date.now() / 1000)
+    const oldTime = now - 5 * 86_400
+    utimesSync(join(root, 'notes/implemented/process/2026-12-01-a.md'), oldTime, oldTime)
+    utimesSync(join(root, 'packages/app/index.ts'), now, now)
+
+    const red = runProbe(['--root', root, '--drift', '--max-drift-days', '2'], root)
+    assert.equal(red.status, 1)
+    assert.match(red.stderr, /notes:drift FAIL/)
+    const green = runProbe(['--root', root, '--drift', '--max-drift-days', '10'], root)
+    assert.equal(green.status, 0, green.stderr)
   } finally {
     rmSync(root, { recursive: true, force: true })
   }

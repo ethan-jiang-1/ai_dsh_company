@@ -45,17 +45,39 @@ const t = ((key: keyof typeof zh, params?: Record<string, string | number>) => {
   return params === undefined ? template : template.replace(/\{(\w+)\}/g, (_m, name: string) => String(params[name] ?? ''))
 }) as CompanyT
 
-function props(over: Record<string, unknown> = {}) {
+function props(over: Partial<Parameters<typeof DeliverablesTab>[0]> = {}): Parameters<typeof DeliverablesTab>[0] {
+  type TabProps = Parameters<typeof DeliverablesTab>[0]
+  type TabInfoResult = ReturnType<TabProps['useTabInfo']>
+  const controller = new AbortController()
+  const tabInfo: TabInfoResult = {
+    sidebar: { expanded: true, fullscreen: false },
+    panel: { id: 'pane-1' as TabInfoResult['panel']['id'], isFloating: false },
+    tab: {
+      id: 'tab-1' as TabInfoResult['tab']['id'],
+      kind: 'dsh-company-pack/deliverables',
+      title: 'Deliverables',
+      contentId: 'dsh-company-pack/deliverables',
+      visible: true,
+      navigation: { address: 'dsh-company-pack/deliverables', params: undefined, revision: 1 },
+      signal: controller.signal,
+      actions: {
+        bindCommands: () => () => {},
+        openResource: () => {},
+        openTab: () => {},
+        close: () => {},
+      },
+    },
+  }
   return {
-    sessionId: 'session-test',
+    sessionId: asSessionId('session-test'),
     readCatalog: async () => ({ ok: true as const, eof: true, text: '{}' }),
-    useTabInfo: () => ({ tab: { id: 'tab-1', contentId: 'dsh-company-pack/deliverables' } }),
+    useTabInfo: () => tabInfo,
     floatTab: () => {},
     unfloatTab: () => {},
-    openFinal: async () => ({ ok: true }),
+    openFinal: () => {},
     t,
     ...over,
-  } as never
+  }
 }
 
 async function mount(element: ReturnType<typeof createElement>): Promise<HTMLElement> {
@@ -128,7 +150,7 @@ describe('DeliverablesTab：截断 ≠ 形状不符', () => {
     })
     const host = await mount(createElement(DeliverablesView, {
       catalog: makeCatalog(true),
-      sessionId: 'session-1' as never,
+      sessionId: asSessionId('session-1'),
       openFinal: () => {},
       t,
     }))
@@ -139,7 +161,7 @@ describe('DeliverablesTab：截断 ≠ 形状不符', () => {
     await act(async () => {
       mounted?.render(createElement(DeliverablesView, {
         catalog: makeCatalog(false),
-        sessionId: 'session-1' as never,
+        sessionId: asSessionId('session-1'),
         openFinal: () => {},
         t,
       }))
@@ -173,7 +195,7 @@ describe('DeliverablesTab：截断 ≠ 形状不符', () => {
     const openFinal = vi.fn()
     const host = await mount(createElement(DeliverablesView, {
       catalog,
-      sessionId: 'session-1' as never,
+      sessionId: asSessionId('session-1'),
       openFinal,
       focusStore: deliverablesFocusStore,
       t,
@@ -192,7 +214,7 @@ describe('DeliverablesTab：截断 ≠ 形状不符', () => {
     await act(async () => {
       mounted?.render(createElement(DeliverablesView, {
         catalog,
-        sessionId: 'session-1' as never,
+        sessionId: asSessionId('session-1'),
         openFinal,
         openMotion,
         t,
@@ -254,7 +276,7 @@ describe('DeliverablesTab：截断 ≠ 形状不符', () => {
     deliverablesFocusStore.publish('slug-match')
     const h2 = await mount(createElement(DeliverablesView, {
       catalog: makeUnpresented(false),
-      sessionId: 'session-1' as never,
+      sessionId: asSessionId('session-1'),
       openFinal,
       focusStore: deliverablesFocusStore,
       t,
@@ -265,7 +287,7 @@ describe('DeliverablesTab：截断 ≠ 形状不符', () => {
     await act(async () => {
       mounted?.render(createElement(DeliverablesView, {
         catalog: makeUnpresented(true),
-        sessionId: 'session-1' as never,
+        sessionId: asSessionId('session-1'),
         openFinal,
         t,
       }))
@@ -279,7 +301,7 @@ describe('DeliverablesTab：截断 ≠ 形状不符', () => {
     await act(async () => {
       mounted?.render(createElement(DeliverablesView, {
         catalog: { schema: 1, generatedAt: '', skipped: 0, entries: [] },
-        sessionId: 'session-1' as never,
+        sessionId: asSessionId('session-1'),
         openFinal,
         t,
       }))
@@ -325,7 +347,7 @@ describe('DeliverablesTab：截断 ≠ 形状不符', () => {
     }
     const host = await mount(createElement(DeliverablesView, {
       catalog,
-      sessionId: 'session-1' as never,
+      sessionId: asSessionId('session-1'),
       openFinal: () => {},
       focusStore: deliverablesFocusStore,
       t,
@@ -367,7 +389,7 @@ describe('DeliverablesTab：截断 ≠ 形状不符', () => {
           metaProblem: null,
         }],
       },
-      sessionId: 'session-1' as never,
+      sessionId: asSessionId('session-1'),
       openFinal: () => {},
       openMotion,
       t,
@@ -420,7 +442,7 @@ describe('DeliverablesTab：截断 ≠ 形状不符', () => {
     deliverablesFocusStore.publish('REQ-010')
     const host = await mount(createElement(DeliverablesView, {
       catalog,
-      sessionId: 'session-1' as never,
+      sessionId: asSessionId('session-1'),
       openFinal: () => {},
       focusStore: deliverablesFocusStore,
       t,
@@ -444,7 +466,7 @@ describe('DeliverablesTab：截断 ≠ 形状不符', () => {
       await act(async () => {
         mounted?.render(createElement(DeliverablesView, {
           catalog,
-          sessionId: 'session-2' as never,
+          sessionId: asSessionId('session-2'),
           openFinal: () => {},
           focusStore: deliverablesFocusStore,
           t,
@@ -466,7 +488,7 @@ describe('DeliverablesTab：截断 ≠ 形状不符', () => {
       await act(async () => {
         mounted?.render(createElement(DeliverablesView, {
           catalog: { schema: 1, generatedAt: '2026-11-28T01:00:00Z', skipped: 0, entries: [] },
-          sessionId: 'session-3' as never,
+          sessionId: asSessionId('session-3'),
           openFinal: () => {},
           focusStore: deliverablesFocusStore,
           t,
@@ -563,7 +585,7 @@ describe('Deliverables 目录解析、筛选、地址与契约（含 BUG-298 / B
   it('DeliverablesView 静态渲染（统计、折叠审计说明、按月分组、可访问性与 en 字典）', () => {
     const emptyHtml = renderToStaticMarkup(createElement(DeliverablesView, {
       catalog: { schema: 1, generatedAt: '', entries: [], skipped: 0 },
-      sessionId: 'session-empty' as never,
+      sessionId: asSessionId('session-empty'),
       openFinal: () => {},
     }))
     expect(emptyHtml).toContain(zh['deliverables.emptyAll'])
@@ -571,7 +593,7 @@ describe('Deliverables 目录解析、筛选、地址与契约（含 BUG-298 / B
 
     const html = renderToStaticMarkup(createElement(DeliverablesView, {
       catalog: SAMPLE_CATALOG,
-      sessionId: 'session-test' as never,
+      sessionId: asSessionId('session-test'),
       openFinal: () => {},
     }))
     expect(html).toContain('共 <strong>3</strong> 份成品')
@@ -591,7 +613,7 @@ describe('Deliverables 目录解析、筛选、地址与契约（含 BUG-298 / B
 
     const enHtml = renderToStaticMarkup(createElement(DeliverablesView, {
       catalog: SAMPLE_CATALOG,
-      sessionId: 's1' as never,
+      sessionId: asSessionId('s1'),
       openFinal: () => {},
       t: tEn,
     }))
@@ -627,7 +649,7 @@ describe('Deliverables 目录解析、筛选、地址与契约（含 BUG-298 / B
     expect(catalog?.entries).toHaveLength(2)
     expect(catalog?.skipped).toBe(2)
     const html = renderToStaticMarkup(createElement(DeliverablesView, {
-      catalog: catalog!, sessionId: 'session-1' as never, openFinal: () => {},
+      catalog: catalog!, sessionId: asSessionId('session-1'), openFinal: () => {},
     }))
     expect(html).toContain('已被跳过')
     expect(html).toContain('2')
@@ -642,25 +664,27 @@ describe('Deliverables 目录解析、筛选、地址与契约（含 BUG-298 / B
         { slug: 'broken-item', path: '' },
       ],
     })
-    const baseProps = {
-      sessionId: 's1',
+    const host = await mount(createElement(DeliverablesTab, props({
+      sessionId: asSessionId('s1'),
       readCatalog: async () => ({ ok: true as const, eof: true, text: catalogJson }),
-      useTabInfo: () => ({ tab: { id: 'tab-1', contentId: 'dsh-company-pack/deliverables' } }),
-      floatTab: () => {},
-      unfloatTab: () => {},
-      openFinal: () => {},
-    }
-    const host = await mount(createElement(DeliverablesTab, { ...baseProps, t: tZh } as never))
+      t: tZh,
+    })))
     expect(host.textContent).toContain('日期未记')
-    await act(async () => { mounted?.render(createElement(DeliverablesTab, { ...baseProps, t: tEn } as never)) })
+    await act(async () => {
+      mounted?.render(createElement(DeliverablesTab, props({
+        sessionId: asSessionId('s1'),
+        readCatalog: async () => ({ ok: true as const, eof: true, text: catalogJson }),
+        t: tEn,
+      })))
+    })
     expect(host.textContent).toContain('Date missing')
     expect(host.textContent).not.toContain('日期未记')
     assertEnglishUiClean(host.textContent ?? '', 'DeliverablesTab switched en')
 
     const stableCatalog = parseCatalog(catalogJson)!
-    const viewHost = await mount(createElement(DeliverablesView, { catalog: stableCatalog, sessionId: 's1' as never, openFinal: () => {}, t: tZh }))
+    const viewHost = await mount(createElement(DeliverablesView, { catalog: stableCatalog, sessionId: asSessionId('s1'), openFinal: () => {}, t: tZh }))
     expect(viewHost.textContent).toContain('日期未记')
-    await act(async () => { mounted?.render(createElement(DeliverablesView, { catalog: stableCatalog, sessionId: 's1' as never, openFinal: () => {}, t: tEn })) })
+    await act(async () => { mounted?.render(createElement(DeliverablesView, { catalog: stableCatalog, sessionId: asSessionId('s1'), openFinal: () => {}, t: tEn })) })
     expect(viewHost.textContent).toContain('Date missing')
     expect(viewHost.textContent).not.toContain('日期未记')
   })
@@ -673,7 +697,7 @@ describe('Deliverables 目录解析、筛选、地址与契约（含 BUG-298 / B
         { slug: 'single-brief', kickoff: '2026-12-04', type: 'production', result: 'completed', root: RUN_BUNDLE_PATHS.deliverables, path: 'deliverables/single-brief/final.md', summary: 'One item', ledgered: true, presented: true, metaProblem: null },
       ],
     }))!
-    const html = renderToStaticMarkup(createElement(DeliverablesView, { catalog: singleCatalog, sessionId: 's1' as never, openFinal: () => {}, t: tEn }))
+    const html = renderToStaticMarkup(createElement(DeliverablesView, { catalog: singleCatalog, sessionId: asSessionId('s1'), openFinal: () => {}, t: tEn }))
     expect(html).toContain('Total <strong>1</strong> deliverable')
     expect(html).not.toContain('<strong>1</strong> deliverables')
   })
@@ -704,22 +728,22 @@ describe('Deliverables 目录解析、筛选、地址与契约（含 BUG-298 / B
       ],
     }))!
 
-    const host = await mount(createElement(DeliverablesView, { catalog: catA, sessionId: 'sA' as never, openFinal: () => {}, t: tZh }))
+    const host = await mount(createElement(DeliverablesView, { catalog: catA, sessionId: asSessionId('sA'), openFinal: () => {}, t: tZh }))
     const archiveChip = [...host.querySelectorAll(`.${tabsCss['wk-catalog-filters']} button`)].find(b => b.textContent?.includes(zh['deliverables.filter.archive'])) as HTMLButtonElement | undefined
     expect(archiveChip).toBeDefined()
     await act(async () => { archiveChip!.click() })
     expect(host.textContent).not.toContain('live-a')
 
     // 1. 同会话目录更新（archived 从 1 归 0）→ 自动回到「全部」展现 live-b
-    await act(async () => { mounted?.render(createElement(DeliverablesView, { catalog: catB, sessionId: 'sA' as never, openFinal: () => {}, t: tZh })) })
+    await act(async () => { mounted?.render(createElement(DeliverablesView, { catalog: catB, sessionId: asSessionId('sA'), openFinal: () => {}, t: tZh })) })
     expect(host.textContent).toContain('live-b')
 
     // 2. 在 archive 选中时切换新会话 sB（sB 有两种条目）→ sessionId 切换重置为全部，live-b2 可见
-    await act(async () => { mounted?.render(createElement(DeliverablesView, { catalog: catA, sessionId: 'sA' as never, openFinal: () => {}, t: tZh })) })
+    await act(async () => { mounted?.render(createElement(DeliverablesView, { catalog: catA, sessionId: asSessionId('sA'), openFinal: () => {}, t: tZh })) })
     const archiveChipAgain = [...host.querySelectorAll(`.${tabsCss['wk-catalog-filters']} button`)].find(b => b.textContent?.includes(zh['deliverables.filter.archive'])) as HTMLButtonElement
     await act(async () => { archiveChipAgain.click() })
     expect(host.textContent).not.toContain('live-a')
-    await act(async () => { mounted?.render(createElement(DeliverablesView, { catalog: catBWithBoth, sessionId: 'sB' as never, openFinal: () => {}, t: tZh })) })
+    await act(async () => { mounted?.render(createElement(DeliverablesView, { catalog: catBWithBoth, sessionId: asSessionId('sB'), openFinal: () => {}, t: tZh })) })
     expect(host.textContent).toContain('live-b2')
     expect(host.textContent).toContain('arch-b')
 

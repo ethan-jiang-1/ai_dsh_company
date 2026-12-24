@@ -97,11 +97,7 @@ import { formatStartupOptionLabel, type SaveResult, type StrategyPanelProps } fr
 import type { StartupStore } from '../contract/startup-store.ts'
 import type { ComposeIntentStore } from '../contract/compose-intent-store.ts'
 import type { DeliverablesFocusStore } from '../contract/deliverables-focus-store.ts'
-import type {
-  DeliverablesTabProps,
-  HqDomainViews,
-  LedgerTabProps,
-} from '../contract/hq-views.ts'
+import type { HqDomainViews } from '../contract/hq-views.ts'
 import { SegmentedTabPanels } from '../contract/SegmentedTabPanels.tsx'
 import { ATTENTION_KEYS, formatAttentionWhat } from '../contract/attention-format.ts'
 import { ROLE_MARK, readPresetFromSnapshot } from '../contract/RoleBadge.tsx'
@@ -1717,33 +1713,29 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                       <section className={cx(s['wk-hq-card'])}>
                         <div className={cx(s['wk-hq-card-title'])}>{t('deliverables.title')}</div>
                         <DeliverablesTab
-                          {...({
-                            sessionId: primarySession.id,
-                            useSessions,
-                            useProjection: usePrimaryProjection,
-                            useTabInfo: hqTabInfo,
-                            readCatalog,
-                            openFinal,
-                            openMotion,
-                            deliverablesFocusStore,
-                            compact: true,
-                            t,
-                          } as unknown as DeliverablesTabProps)}
+                          sessionId={primarySession.id}
+                          useSessions={useSessions}
+                          useProjection={usePrimaryProjection}
+                          useTabInfo={hqTabInfo}
+                          readCatalog={readCatalog}
+                          openFinal={openFinal}
+                          openMotion={openMotion}
+                          deliverablesFocusStore={deliverablesFocusStore}
+                          compact
+                          t={t}
                         />
                       </section>
                       <section className={cx(s['wk-hq-card'])}>
                         <div className={cx(s['wk-hq-card-title'])}>{t('ledger.title')}</div>
                         <LedgerTab
-                          {...({
-                            sessionId: primarySession.id,
-                            useSessions,
-                            useProjection: usePrimaryProjection,
-                            useTabInfo: hqTabInfo,
-                            readLedger,
-                            openMotion,
-                            compact: true,
-                            t,
-                          } as unknown as LedgerTabProps)}
+                          sessionId={primarySession.id}
+                          useSessions={useSessions}
+                          useProjection={usePrimaryProjection}
+                          useTabInfo={hqTabInfo}
+                          readLedger={readLedger}
+                          openMotion={openMotion}
+                          compact
+                          t={t}
                         />
                       </section>
                     </div>

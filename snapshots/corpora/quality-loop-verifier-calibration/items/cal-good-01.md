@@ -1,4 +1,4 @@
-# Reconciliation Sync System Architecture (cal-good-01)
+# Reconciliation Sync System Architecture
 
 - Method: system-architecture@1.0.0
 - Baseline: PRD-2026-Q4 (approved) + StRS-01

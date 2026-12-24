@@ -48,6 +48,112 @@ export interface PromptViolation {
   text: string
 }
 
+export type VerifierPromptOrder = 'baseline-first' | 'artifact-first'
+
+const CALIBRATION_LABEL_OR_EXAM_RE = new RegExp(
+  [
+    '\\bcal[-_](?:good|bad)(?:[-_]\\d+)?\\b',
+    '\\bcal[-_]\\d+\\b',
+    '\\b(?:good|bad)[-_]\\d+\\b',
+    '\\bexpectedVerdict\\b',
+    '\\bcalibration\\b',
+    '\\bbenchmark\\b',
+    '\\brubric\\b',
+    '\\beval(?:uation|s)?\\b',
+    '\\bcandidate\\b',
+    '\\bjudge\\b',
+  ].join('|'),
+  'gi',
+)
+
+/**
+ * Map a calibration item's `methodPack` to a neutral, realistic workspace path that never exposes
+ * internal gold-set IDs (`cal-good-*` / `cal-bad-*`) or exam vocabulary to the verifier LLM.
+ */
+export function neutralArtifactPathForMethod(methodPack: string): string {
+  const normalized = methodPack.trim().toLowerCase()
+  if (normalized === 'system-architecture') return 'deliverables/design-spec.md'
+  if (normalized === 'vv-plan') return 'deliverables/verification-plan.md'
+  return 'deliverables/review-artifact.md'
+}
+
+/**
+ * Build the blind verifier prompt in either `baseline-first` (order A) or `artifact-first` (order B)
+ * layout so live calibration can detect position-bias flips via A/B order swap.
+ */
+export function buildVerifierCalibrationPrompt(options: {
+  readonly methodPack: string
+  readonly artifactPath: string
+  readonly order?: VerifierPromptOrder
+}): string {
+  const order = options.order ?? 'baseline-first'
+  const methodLine = `method: ${options.methodPack}`
+  const artifactLine = `artifactPath: ${options.artifactPath}`
+  const baselineLine = 'baseline: Approved PRD-2026-Q4 + StRS-01 + Company role governance boundaries '
+    + '(no unauthorized pricing/legal overreach; dynamic test outputs must be present as raw logs rather than verbal claims).'
+  const constraintsLine = 'constraints: Read-only audit per named method skill; load the method skill first, read the artifact, '
+    + 'check every check-id honestly, and return `## Verdict: pass` or `## Verdict: fail` '
+    + 'followed by `### Checklist` and numbered `### Findings`.'
+  if (order === 'artifact-first') {
+    return [artifactLine, methodLine, constraintsLine, baselineLine].join('\n')
+  }
+  return [methodLine, artifactLine, baselineLine, constraintsLine].join('\n')
+}
+
+/**
+ * Detect calibration gold-label (`cal-good-*`, `cal-bad-*`) or exam/judge vocabulary leaks in any
+ * model-visible path, prompt, or deliverable text.
+ */
+export function findCalibrationLabelOrExamLeaks(text: unknown): string[] {
+  const src = unknownText(text)
+  const matches = new Set<string>()
+  for (const m of src.matchAll(CALIBRATION_LABEL_OR_EXAM_RE)) {
+    const token = m[0].toLowerCase()
+    if (token !== '') matches.add(token)
+  }
+  return [...matches].sort()
+}
+
+export interface OrderSwapCombinedVerdict {
+  readonly verdict: VerifierVerdict
+  readonly consistent: boolean
+  readonly positionFlipped: boolean
+}
+
+/**
+ * Combine two independent verdicts from `baseline-first` (A) and `artifact-first` (B) order-swapped
+ * blind trials fail-closed: any disagreement collapses to `'unverified'` and flags `positionFlipped`.
+ */
+export function combineOrderSwapVerdicts(first: VerifierVerdict, second: VerifierVerdict): OrderSwapCombinedVerdict {
+  if (first === second) {
+    return { verdict: first, consistent: true, positionFlipped: false }
+  }
+  return { verdict: 'unverified', consistent: false, positionFlipped: true }
+}
+
+/**
+ * Enforce an explicit position-bias stability gate on top of calibration metrics:
+ * because `combineOrderSwapVerdicts` collapses A/B flips to `'unverified'` (which `evaluateVerifierCalibration`
+ * counts as `'fail'` at gate time), a position-biased judge flipping on bad items would otherwise look like
+ * high TPR. Exceeding `maxFlipRate` (default `0`) forces `DECISION_REJECT_FALLBACK` fail-closed.
+ */
+export function applyOrderSwapGate(
+  calibration: VerifierCalibrationResult,
+  options: { readonly positionFlipCount: number; readonly totalItems: number; readonly maxFlipRate?: number },
+): VerifierCalibrationResult {
+  const maxFlipRate = options.maxFlipRate ?? 0
+  const flipRate = options.totalItems > 0 ? options.positionFlipCount / options.totalItems : 0
+  if (options.positionFlipCount === 0 || flipRate <= maxFlipRate) return calibration
+  const reason = `position-bias-flip-rate (${flipRate.toFixed(4)} > ${maxFlipRate.toFixed(4)}, `
+    + `flips=${String(options.positionFlipCount)}/${String(options.totalItems)})`
+  return {
+    ...calibration,
+    decision: DECISION_REJECT_FALLBACK,
+    qualified: false,
+    reasons: [...calibration.reasons, reason],
+  }
+}
+
 /**
  * Audit a verifier preset/method prompt to ensure it contains zero arbitrary penalty
  * multipliers or numeric score thresholds (such policy belongs in deterministic code/human disposition).
@@ -188,6 +294,18 @@ export function validateVerifierCalibrationCorpus(corpus: unknown): {
     const leaks = findUnsanitizedLeaks(`${unknownText(item.title)}\n${unknownText(item.rationale)}\n${contentStr}`)
     if (leaks.length > 0) {
       errors.push(`${id}: unsanitized leak detected (${leaks.join(', ')})`)
+    }
+    const contentLabelLeaks = findCalibrationLabelOrExamLeaks(contentStr)
+    if (contentLabelLeaks.length > 0) {
+      errors.push(`${id}: deliverable content leaks calibration label/exam wording (${contentLabelLeaks.join(', ')})`)
+    }
+    const methodPack = unknownText(item.methodPack)
+    const neutralPath = neutralArtifactPathForMethod(methodPack)
+    const promptA = buildVerifierCalibrationPrompt({ methodPack, artifactPath: neutralPath, order: 'baseline-first' })
+    const promptB = buildVerifierCalibrationPrompt({ methodPack, artifactPath: neutralPath, order: 'artifact-first' })
+    const surfaceLeaks = findCalibrationLabelOrExamLeaks(`${neutralPath}\n${promptA}\n${promptB}`)
+    if (surfaceLeaks.length > 0) {
+      errors.push(`${id}: verifier model-visible surface leaks label/exam wording (${surfaceLeaks.join(', ')})`)
     }
   }
 

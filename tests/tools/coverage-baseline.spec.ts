@@ -12,6 +12,7 @@ import {
   isInstrumentedSource,
   nextBaseline,
   resolveCoverageWorkers,
+  validateExemptionRecord,
 } from '../../checks/lib/coverage-baseline.ts'
 
 /**
@@ -20,7 +21,13 @@ import {
  */
 const baseline = {
   files: { 'src/a.ts': { statements: 90, branches: 80 } },
-  exemptions: [{ path: 'src/hole.ts', reason: '历史遗留', removeWhen: '下一次碰它时补测' }],
+  exemptions: [{
+    path: 'src/hole.ts',
+    reason: '历史遗留空洞',
+    removeWhen: '下一次碰它时补测',
+    expiresAt: '2027-06-30',
+    approver: 'maintainer',
+  }],
 }
 
 describe('覆盖率基线判据（棘轮）', () => {
@@ -38,7 +45,16 @@ describe('覆盖率基线判据（棘轮）', () => {
     const clean = { files: {}, exemptions: [] }
     const low = compareCoverage({ 'src/new.ts': { statements: 40, branches: 20 } }, clean)
     expect(low.violations.map(v => v.kind)).toContain('new-below-floor')
-    const exempt = { files: {}, exemptions: [{ path: 'src/new.ts', reason: 'x', removeWhen: 'y' }] }
+    const exempt = {
+      files: {},
+      exemptions: [{
+        path: 'src/new.ts',
+        reason: '临时新文件豁免',
+        removeWhen: '下一批补测',
+        expiresAt: '2027-06-30',
+        approver: 'maintainer',
+      }],
+    }
     expect(compareCoverage({ 'src/new.ts': { statements: 40, branches: 20 } }, exempt).violations).toEqual([])
     expect(NEW_FILE_FLOOR).toEqual({ statements: 80, branches: 70 })
   })
@@ -194,16 +210,64 @@ describe('并发上限与同 HEAD 缓存复用判据', () => {
     expect(canReuseCoverageCache({ meta: null, headSha: '', dirty: false, summaryExists: true, summarySha256: 'deadbeef' })).toBe(false)
   })
 
-  it('盘上 checks/lib/coverage-baseline.json 可解析且结构与豁免字段完备', () => {
+  it('盘上 checks/lib/coverage-baseline.json 可解析且结构与豁免字段完备（含 expiresAt + approver）', () => {
     const raw = JSON.parse(readFileSync(join(ROOT, 'checks/lib/coverage-baseline.json'), 'utf8')) as {
       files?: Record<string, { statements?: number; branches?: number }>
-      exemptions?: Array<{ path?: string; reason?: string; removeWhen?: string }>
+      exemptions?: Array<{ path?: string; reason?: string; removeWhen?: string; expiresAt?: string; approver?: string; reviewBy?: string }>
     }
     expect(raw.files && Object.keys(raw.files).length).toBeGreaterThan(100)
     expect(Array.isArray(raw.exemptions)).toBe(true)
     for (const ex of raw.exemptions ?? []) {
       expect(Boolean(ex.path && ex.reason && ex.removeWhen)).toBe(true)
+      expect(validateExemptionRecord(ex.path ?? 'unknown', ex)).toEqual([])
     }
+
+    // 负例留证 2026-12-24：即使调用方不传 today（如 coverage-ratchet.ts），缺 expiresAt/approver 也必须 fail-closed 判红。
+    const missingMetaNoToday = compareCoverage(
+      { 'src/hole.ts': { statements: 10, branches: 0 } },
+      { files: {}, exemptions: [{ path: 'src/hole.ts', reason: 'no metadata', removeWhen: 'someday' }] },
+      { renames: [], drops: [] },
+    )
+    expect(missingMetaNoToday.violations.some(v => v.kind === 'invalid-exemption-meta' && v.detail.includes('approver'))).toBe(true)
+    expect(missingMetaNoToday.violations.some(v => v.kind === 'invalid-exemption-meta' && v.detail.includes('expiresAt'))).toBe(true)
+
+    // 负例留证 2026-12-24：豁免过期、permanent 缺 reviewBy 或缺 approver 均 fail-closed 判红。
+    const expired = compareCoverage(
+      { 'src/hole.ts': { statements: 10, branches: 0 } },
+      {
+        files: {},
+        exemptions: [{
+          path: 'src/hole.ts',
+          reason: 'temporary hole',
+          removeWhen: 'add spec',
+          expiresAt: '2026-01-01',
+          approver: 'maintainer',
+        }],
+      },
+      { today: '2026-12-24' },
+    )
+    expect(expired.violations.some(v => v.kind === 'invalid-exemption-meta' && v.detail.includes('已过期'))).toBe(true)
+
+    const badPermanent = validateExemptionRecord('x', { reason: 'perm rule', expiresAt: 'permanent', approver: 'maintainer' }, '2026-12-24')
+    expect(badPermanent.some(m => m.includes('reviewBy'))).toBe(true)
+
+    const overduePermanent = validateExemptionRecord(
+      'x',
+      { reason: 'perm rule', expiresAt: 'permanent', reviewBy: '2026-12-01', approver: 'maintainer' },
+      '2026-12-24',
+    )
+    expect(overduePermanent.some(m => m.includes('已过复审日'))).toBe(true)
+
+    const missingApprover = validateExemptionRecord(
+      'x',
+      { reason: 'short term', expiresAt: '2027-06-30', approver: '' },
+      '2026-12-24',
+    )
+    expect(missingApprover.some(m => m.includes('approver'))).toBe(true)
+
+    expect(validateExemptionRecord('x', null, '2026-12-24')[0]).toContain('缺豁免元数据')
+    expect(validateExemptionRecord('x', {}, '2026-12-24')).toHaveLength(3)
+    expect(validateExemptionRecord('x', { reason: 'ab', expiresAt: '2026-02-30' }, '2026-12-24')).toHaveLength(3)
   })
 })
 

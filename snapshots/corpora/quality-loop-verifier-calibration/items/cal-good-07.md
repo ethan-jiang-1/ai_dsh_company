@@ -1,4 +1,4 @@
-# Audit Log Streamer Architecture (cal-good-07)
+# Audit Log Streamer Architecture
 
 - Method: system-architecture@1.0.0
 - Baseline: PRD-2026-Q4 (approved) + StRS-01

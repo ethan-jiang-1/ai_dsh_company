@@ -123,3 +123,52 @@ test('过渡清零负例：transitional 为空时，checks/tools/probes/tests/pa
     assert.doesNotMatch(problems, /tools\/dev\/hooks-install\.mjs/)
   } finally { rmSync(closedRoot, { recursive: true, force: true }) }
 })
+
+// 负例留证 2026-12-24：js-mjs-allowlist.json 豁免元数据（reason + expiresAt/reviewBy + approver）缺失或过期即红。
+test('2026-12-24：js-mjs-allowlist metadata 缺审批人/过期/陈旧键判红，合法 metadata 判绿', () => {
+  const rootBad = fixture({
+    'tools/dev/hooks-install.mjs': '',
+    'checks/gates/lib/js-mjs-allowlist.json': JSON.stringify({
+      permanent: ['tools/dev/hooks-install.mjs'],
+      transitional: [],
+      metadata: {
+        'tools/dev/hooks-install.mjs': {
+          reason: 'pure node hook',
+          expiresAt: 'permanent',
+          reviewBy: '2026-01-01',
+          approver: '',
+        },
+        'tools/dev/ghost.mjs': {
+          reason: 'stale entry',
+          expiresAt: '2027-06-30',
+          approver: 'maintainer',
+        },
+      },
+    }),
+  })
+  try {
+    const problems = gate(rootBad)
+    assert.match(problems, /缺少 approver/)
+    assert.match(problems, /已过复审日 reviewBy=2026-01-01/)
+    assert.match(problems, /陈旧 metadata 条目 tools\/dev\/ghost\.mjs/)
+  } finally { rmSync(rootBad, { recursive: true, force: true }) }
+
+  const rootGood = fixture({
+    'tools/dev/hooks-install.mjs': '',
+    'checks/gates/lib/js-mjs-allowlist.json': JSON.stringify({
+      permanent: ['tools/dev/hooks-install.mjs'],
+      transitional: [],
+      metadata: {
+        'tools/dev/hooks-install.mjs': {
+          reason: 'pure node prepare hook',
+          expiresAt: 'permanent',
+          reviewBy: '2027-06-30',
+          approver: 'maintainer',
+        },
+      },
+    }),
+  })
+  try {
+    assert.equal(gate(rootGood), '')
+  } finally { rmSync(rootGood, { recursive: true, force: true }) }
+})

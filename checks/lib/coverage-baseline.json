@@ -1214,22 +1214,30 @@
   {
    "path": "checks/lib/carrier-registry.ts",
    "reason": "写入口登记表：由 company-root-carriers 门禁间接消费，尚无直接 spec",
-   "removeWhen": "改这个文件时同 diff 补 spec，或删除/合并进 safe-file"
+   "removeWhen": "改这个文件时同 diff 补 spec，或删除/合并进 safe-file",
+   "expiresAt": "2027-06-30",
+   "approver": "maintainer"
   },
   {
    "path": "tools/lib/probe/diagnosis.ts",
    "reason": "诊断工具的纯逻辑，当前只被 probes/analyze/diagnose-probe.ts 调用，无直接 spec",
-   "removeWhen": "下一次改诊断面时补 spec"
+   "removeWhen": "下一次改诊断面时补 spec",
+   "expiresAt": "2027-06-30",
+   "approver": "maintainer"
   },
   {
    "path": "probes/lib/probe-window.ts",
    "reason": "探针窗口 helpers，当前无直接 spec",
-   "removeWhen": "下一次动 probe 基础设施时补 spec 或删掉该文件"
+   "removeWhen": "下一次动 probe 基础设施时补 spec 或删掉该文件",
+   "expiresAt": "2027-06-30",
+   "approver": "maintainer"
   },
   {
    "path": "probes/lib/session-drive.ts",
    "reason": "真模型驱动库：只有真 web 实例 + 真模型才跑得动，keyless 单测覆盖不到接线（同 probe-window 的先例）",
-   "removeWhen": "出现 fake provider 可在 keyless 面驱动完整 searchSessions 等价链路时"
+   "removeWhen": "出现 fake provider 可在 keyless 面驱动完整 searchSessions 等价链路时",
+   "expiresAt": "2027-06-30",
+   "approver": "maintainer"
   }
  ]
 }

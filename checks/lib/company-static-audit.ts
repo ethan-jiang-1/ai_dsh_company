@@ -36,6 +36,7 @@ import { existsSync, lstatSync, readdirSync, readFileSync, writeFileSync } from 
 import { dirname, join, posix, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
+import { validateExemptionRecord, type ExemptionGovernanceRecord } from './coverage-baseline.ts'
 
 export interface StaticAuditViolation {
   rule: string
@@ -48,6 +49,9 @@ export interface StaticAuditViolation {
 export interface StaticAuditBaselines {
   srcAsUnknownAs?: Record<string, number>
   srcRecordUnknown?: Record<string, number>
+  srcSilentCatchReturn?: Record<string, number>
+  srcUnfilteredFallbackCatch?: Record<string, number>
+  srcFailOpenUndefined?: Record<string, number>
   testAsNever?: Record<string, number>
   testAsUnknownAs?: Record<string, number>
   hostDirectFsAllowlist?: string[]
@@ -55,6 +59,7 @@ export interface StaticAuditBaselines {
   frozenHeaderReadAllowlist?: Record<string, number>
   clientRawSlotRegisterAllowlist?: Record<string, number>
   clientTopLevelCollectionAllowlist?: Record<string, number>
+  allowlistMeta?: Record<string, ExemptionGovernanceRecord>
 }
 
 export interface StaticAuditMetrics {
@@ -96,10 +101,21 @@ export interface StaticAuditOptions {
   baselinesPath?: string
   pruneBaselines?: boolean
   failOnBaselineSurplus?: boolean
+  checkAllowlistMeta?: boolean
+  today?: string
 }
 
 export interface StaticAuditBaselineSurplusEntry {
-  readonly metric: 'srcAsUnknownAs' | 'srcRecordUnknown' | 'testAsNever' | 'testAsUnknownAs' | 'hostDirectFsAllowlist' | 'hostRawFsMutatorAllowlist'
+  readonly metric:
+    | 'srcAsUnknownAs'
+    | 'srcRecordUnknown'
+    | 'srcSilentCatchReturn'
+    | 'srcUnfilteredFallbackCatch'
+    | 'srcFailOpenUndefined'
+    | 'testAsNever'
+    | 'testAsUnknownAs'
+    | 'hostDirectFsAllowlist'
+    | 'hostRawFsMutatorAllowlist'
   readonly file: string
   readonly baseline: number
   readonly actual: number
@@ -142,6 +158,9 @@ interface SeamState {
 interface SrcEscapeCounts {
   asUnknownAs: Map<string, number>
   recordUnknown: Map<string, number>
+  silentCatchReturn: Map<string, number>
+  unfilteredFallbackCatch: Map<string, number>
+  failOpenUndefined: Map<string, number>
   silentPromiseCatches: Array<{ file: string; line: number; col: number }>
 }
 
@@ -182,7 +201,7 @@ export function loadStaticAuditBaselines(filePath = DEFAULT_BASELINES_PATH): Sta
  */
 export const R4_RATCHET_CAPS = Object.freeze({
   silentCatch: 0,
-  silentCatchReturn: 57,
+  silentCatchReturn: 51,
   silentPromiseCatch: 0,
   // 2026-12-23：新代码带 intentional-fallback 的 catch 须绑定 error 并显式校验错误码谓词（如 isEnoent），防误吞 EACCES/ELOOP。
   unfilteredFallbackCatch: 105,
@@ -985,10 +1004,11 @@ function isJsonParseCall(expr: ts.Expression): boolean {
 }
 
 function isAsUnknownAsExpr(node: ts.Node): boolean {
-  if (!ts.isAsExpression(node)) return false
+  if (!ts.isAsExpression(node) && !ts.isTypeAssertionExpression(node)) return false
   let inner = node.expression
   while (ts.isParenthesizedExpression(inner)) inner = inner.expression
-  return ts.isAsExpression(inner) && inner.type.kind === ts.SyntaxKind.UnknownKeyword
+  return (ts.isAsExpression(inner) || ts.isTypeAssertionExpression(inner))
+    && inner.type.kind === ts.SyntaxKind.UnknownKeyword
 }
 
 function isRecordUnknownType(node: ts.Node): boolean {
@@ -1007,7 +1027,59 @@ function isTrivialFallbackReturnExpr(expr: ts.Expression | undefined): boolean {
   if (cur.kind === ts.SyntaxKind.NullKeyword || cur.kind === ts.SyntaxKind.FalseKeyword) return true
   if (ts.isIdentifier(cur) && cur.text === 'undefined') return true
   if (ts.isVoidExpression(cur)) return true
+  if (ts.isStringLiteralLike(cur) && cur.text === '') return true
+  if (ts.isNumericLiteral(cur) && Number(cur.text) === 0) return true
   return false
+}
+
+function isTrivialNoopCatchStmt(stmt: ts.Statement | undefined): boolean {
+  if (stmt === undefined || !ts.isExpressionStatement(stmt)) return false
+  let cur: ts.Expression = stmt.expression
+  while (ts.isParenthesizedExpression(cur)) cur = cur.expression
+  let wasVoid = false
+  if (ts.isVoidExpression(cur)) {
+    wasVoid = true
+    cur = cur.expression
+    while (ts.isParenthesizedExpression(cur)) cur = cur.expression
+  }
+  return ts.isLiteralExpression(cur)
+    || (ts.isIdentifier(cur) && (wasVoid || cur.text === 'undefined'))
+    || cur.kind === ts.SyntaxKind.NullKeyword
+    || cur.kind === ts.SyntaxKind.TrueKeyword
+    || cur.kind === ts.SyntaxKind.FalseKeyword
+}
+
+function collectBindingNames(binding: ts.BindingName, out: Set<string>): void {
+  if (ts.isIdentifier(binding)) {
+    out.add(binding.text)
+    return
+  }
+  for (const el of binding.elements) {
+    if (ts.isBindingElement(el)) collectBindingNames(el.name, out)
+  }
+}
+
+function isIdentifierReference(node: ts.Identifier): boolean {
+  const parent = node.parent
+  if (ts.isTypeReferenceNode(parent) && parent.typeName === node) return false
+  return ts.isShorthandPropertyAssignment(parent) || Reflect.get(parent, 'name') !== node
+}
+
+function catchBindingReferencedInBlock(decl: ts.VariableDeclaration, block: ts.Block): boolean {
+  const names = new Set<string>()
+  collectBindingNames(decl.name, names)
+  if (names.size === 0) return false
+  let used = false
+  const walk = (node: ts.Node): void => {
+    if (used) return
+    if (ts.isIdentifier(node) && names.has(node.text) && isIdentifierReference(node)) {
+      used = true
+      return
+    }
+    ts.forEachChild(node, walk)
+  }
+  ts.forEachChild(block, walk)
+  return used
 }
 
 function isSilentEmptyFallbackExpr(expr: ts.Expression): boolean {
@@ -1050,9 +1122,13 @@ function checkTypeEscapesAndSmells(
   const fullText = sf.getFullText()
   let fileAsUnknownAs = 0
   let fileRecordUnknown = 0
+  let fileSilentCatchReturn = 0
+  let fileUnfilteredFallbackCatch = 0
+  let fileFailOpenUndefined = 0
 
   function visit(node: ts.Node): void {
-    // R3: `as never`, `as (never)`, `as never & T`, `<never>x`, `as unknown as`, `Record<string, unknown>`, & `JSON.parse(...) as T`
+    // R3: `as never`, `as (never)`, `as never & T`, `<never>x`, `as unknown as`, `<T><unknown>x`,
+    // `Record<string, unknown>`, & `JSON.parse(...) as T`
     if (ts.isAsExpression(node) || ts.isTypeAssertionExpression(node)) {
       if (containsNeverType(node.type)) {
         metrics.asNever += 1
@@ -1064,7 +1140,7 @@ function checkTypeEscapesAndSmells(
           col,
           message: 'Forbidden `as never` / `<never>` in src/ — align the structural interface or narrow with a type guard instead of erasing types',
         })
-      } else if (ts.isAsExpression(node) && isAsUnknownAsExpr(node)) {
+      } else if (isAsUnknownAsExpr(node)) {
         fileAsUnknownAs += 1
         metrics.asUnknownAs += 1
       } else if (ts.isAsExpression(node) && isJsonParseCall(node.expression)) {
@@ -1081,8 +1157,11 @@ function checkTypeEscapesAndSmells(
       const stmts = node.block.statements
       const rawBlock = fullText.slice(node.block.getStart(sf), node.block.getEnd())
       const hasFallbackTag = rawBlock.includes('intentional-fallback:')
-      // BUG-1117：无 intentional-fallback 标注的空 catch 或单条早返字面量（return undefined/null/false/[]/{}）均计入 silentCatch。
+      // BUG-1117 & 2026-12-24 破壁收口：空 catch、单条无副作用表达式（void 0 等）计 silentCatch；
+      // 单条早返字面量（undefined/null/false/''/0/[]/{}）计 silentCatchReturn；
+      // 带 intentional-fallback 但未绑定 error 或绑定变量从未在块内引用（catch (_e)）计 unfilteredFallbackCatch。
       const onlyStmt = stmts[0]
+      const isNoopCatch = stmts.length === 0 || (stmts.length === 1 && isTrivialNoopCatchStmt(onlyStmt))
       const isTrivialReturn = stmts.length === 1
         && onlyStmt !== undefined
         && ts.isReturnStatement(onlyStmt)
@@ -1090,12 +1169,17 @@ function checkTypeEscapesAndSmells(
           || isTrivialFallbackReturnExpr(onlyStmt.expression)
           || (ts.isArrayLiteralExpression(onlyStmt.expression) && onlyStmt.expression.elements.length === 0)
           || (ts.isObjectLiteralExpression(onlyStmt.expression) && onlyStmt.expression.properties.length === 0))
-      if (stmts.length === 0 && !hasFallbackTag) {
+      if (isNoopCatch && !hasFallbackTag) {
         metrics.silentCatch += 1
       } else if (isTrivialReturn && !hasFallbackTag) {
+        fileSilentCatchReturn += 1
         metrics.silentCatchReturn += 1
       }
-      if (hasFallbackTag && node.variableDeclaration === undefined) {
+      if (
+        hasFallbackTag
+        && (node.variableDeclaration === undefined || !catchBindingReferencedInBlock(node.variableDeclaration, node.block))
+      ) {
+        fileUnfilteredFallbackCatch += 1
         metrics.unfilteredFallbackCatch += 1
       }
     }
@@ -1115,6 +1199,7 @@ function checkTypeEscapesAndSmells(
         && ((ts.isIdentifier(left.right) && left.right.text === 'undefined')
           || (ts.isIdentifier(left.left) && left.left.text === 'undefined'))
       ) {
+        fileFailOpenUndefined += 1
         metrics.failOpenUndefined += 1
       }
     }
@@ -1124,6 +1209,9 @@ function checkTypeEscapesAndSmells(
   ts.forEachChild(sf, visit)
   if (fileAsUnknownAs > 0) srcEscapeCounts.asUnknownAs.set(relFile, fileAsUnknownAs)
   if (fileRecordUnknown > 0) srcEscapeCounts.recordUnknown.set(relFile, fileRecordUnknown)
+  if (fileSilentCatchReturn > 0) srcEscapeCounts.silentCatchReturn.set(relFile, fileSilentCatchReturn)
+  if (fileUnfilteredFallbackCatch > 0) srcEscapeCounts.unfilteredFallbackCatch.set(relFile, fileUnfilteredFallbackCatch)
+  if (fileFailOpenUndefined > 0) srcEscapeCounts.failOpenUndefined.set(relFile, fileFailOpenUndefined)
 }
 
 const AGENT_INJECT_OWNER = 'packages/company-pack/src/host/run-bundle/for-each-agent.ts'
@@ -1896,13 +1984,13 @@ function scanTestsTypeEscapes(
   for (const absPath of files) {
     const relFile = toPosix(relative(root, absPath))
     const text = readFileSync(absPath, 'utf8')
-    if (!/\bas\b/.test(text)) continue
+    if (!/\bas\b|<never>|<unknown>/.test(text)) continue
     const sf = ts.createSourceFile(absPath, text, ts.ScriptTarget.Latest, false)
     const asNeverNodes: ts.Node[] = []
     const asUnknownAsNodes: ts.Node[] = []
     function visit(node: ts.Node): void {
-      if (ts.isAsExpression(node)) {
-        if (node.type.kind === ts.SyntaxKind.NeverKeyword) {
+      if (ts.isAsExpression(node) || ts.isTypeAssertionExpression(node)) {
+        if (containsNeverType(node.type)) {
           asNeverNodes.push(node)
         } else if (isAsUnknownAsExpr(node)) {
           asUnknownAsNodes.push(node)
@@ -1989,6 +2077,15 @@ function pruneStaticAuditBaselinesFile(
   if (raw.srcRecordUnknown !== undefined) {
     updated.srcRecordUnknown = tightenNumericBaselineMap(raw.srcRecordUnknown, srcEscapeCounts.recordUnknown)
   }
+  if (raw.srcSilentCatchReturn !== undefined) {
+    updated.srcSilentCatchReturn = tightenNumericBaselineMap(raw.srcSilentCatchReturn, srcEscapeCounts.silentCatchReturn)
+  }
+  if (raw.srcUnfilteredFallbackCatch !== undefined) {
+    updated.srcUnfilteredFallbackCatch = tightenNumericBaselineMap(raw.srcUnfilteredFallbackCatch, srcEscapeCounts.unfilteredFallbackCatch)
+  }
+  if (raw.srcFailOpenUndefined !== undefined) {
+    updated.srcFailOpenUndefined = tightenNumericBaselineMap(raw.srcFailOpenUndefined, srcEscapeCounts.failOpenUndefined)
+  }
   if (testEscapeCounts !== undefined) {
     if (raw.testAsNever !== undefined) {
       updated.testAsNever = tightenNumericBaselineMap(raw.testAsNever, testEscapeCounts.asNever)
@@ -2002,6 +2099,20 @@ function pruneStaticAuditBaselinesFile(
   }
   if (pruneAllowlists && raw.hostRawFsMutatorAllowlist !== undefined && seamState !== undefined) {
     updated.hostRawFsMutatorAllowlist = raw.hostRawFsMutatorAllowlist.filter(f => seamState.usedHostRawFsMutators.has(f))
+  }
+  if (pruneAllowlists && raw.allowlistMeta !== undefined) {
+    const activeAllowlistFiles = new Set<string>([
+      ...(updated.hostDirectFsAllowlist ?? []),
+      ...(updated.hostRawFsMutatorAllowlist ?? []),
+      ...Object.keys(updated.frozenHeaderReadAllowlist ?? {}),
+      ...Object.keys(updated.clientRawSlotRegisterAllowlist ?? {}),
+      ...Object.keys(updated.clientTopLevelCollectionAllowlist ?? {}),
+    ])
+    const prunedMeta: Record<string, ExemptionGovernanceRecord> = {}
+    for (const [file, meta] of Object.entries(raw.allowlistMeta)) {
+      if (activeAllowlistFiles.has(file)) prunedMeta[file] = meta
+    }
+    updated.allowlistMeta = prunedMeta
   }
   writeFileSync(absPath, `${JSON.stringify(updated, null, 2)}\n`, 'utf8')
 }
@@ -2051,6 +2162,9 @@ export function runStaticAudit(root: string, options: StaticAuditOptions = {}): 
   const srcEscapeCounts: SrcEscapeCounts = {
     asUnknownAs: new Map(),
     recordUnknown: new Map(),
+    silentCatchReturn: new Map(),
+    unfilteredFallbackCatch: new Map(),
+    failOpenUndefined: new Map(),
     silentPromiseCatches: [],
   }
 
@@ -2138,6 +2252,79 @@ export function runStaticAudit(root: string, options: StaticAuditOptions = {}): 
         })
       }
     }
+    const perFileR4Specs: ReadonlyArray<{
+      readonly map: Readonly<Record<string, number>> | undefined
+      readonly actual: ReadonlyMap<string, number>
+      readonly label: string
+      readonly hint: string
+    }> = [
+      {
+        map: baselines.srcSilentCatchReturn,
+        actual: srcEscapeCounts.silentCatchReturn,
+        label: 'silentCatchReturn',
+        hint: 'log via ctx.logger or guard the caught error with an explicit predicate (e.g. isEnoent)',
+      },
+      {
+        map: baselines.srcUnfilteredFallbackCatch,
+        actual: srcEscapeCounts.unfilteredFallbackCatch,
+        label: 'unfilteredFallbackCatch',
+        hint: 'bind the caught error AND inspect it inside catch (e.g. isEnoent(error)) rather than unused/missing binding',
+      },
+      {
+        map: baselines.srcFailOpenUndefined,
+        actual: srcEscapeCounts.failOpenUndefined,
+        label: 'failOpenUndefined',
+        hint: 'avoid fail-open `x === undefined || ...`; narrow explicitly before permitting access',
+      },
+    ]
+    for (const spec of perFileR4Specs) {
+      if (spec.map === undefined) continue
+      for (const [relFile, count] of spec.actual.entries()) {
+        const cap = spec.map[relFile] ?? 0
+        if (count > cap) {
+          violations.push({
+            rule: 'R4:hygiene-ratchet',
+            file: relFile,
+            line: 1,
+            col: 1,
+            message: `Per-file ${spec.label} count (${String(count)}) exceeds ratchet cap (${String(cap)}; new files must be 0) — ${spec.hint}`,
+          })
+        }
+      }
+    }
+    const shouldCheckAllowlistMeta = options.checkAllowlistMeta ?? (options.programs === undefined || baselines.allowlistMeta !== undefined)
+    if (shouldCheckAllowlistMeta) {
+      const governedAllowlistFiles = new Set<string>([
+        ...(baselines.hostDirectFsAllowlist ?? []),
+        ...(baselines.hostRawFsMutatorAllowlist ?? []),
+        ...Object.keys(baselines.frozenHeaderReadAllowlist ?? {}),
+        ...Object.keys(baselines.clientRawSlotRegisterAllowlist ?? {}),
+        ...Object.keys(baselines.clientTopLevelCollectionAllowlist ?? {}),
+      ])
+      const metaMap = baselines.allowlistMeta ?? {}
+      for (const relFile of [...governedAllowlistFiles].sort()) {
+        for (const msg of validateExemptionRecord(`static-audit allowlist ${relFile}`, metaMap[relFile], options.today)) {
+          violations.push({
+            rule: 'R5:allowlist-metadata',
+            file: relFile,
+            line: 1,
+            col: 1,
+            message: `${msg}（在 checks/lib/static-audit-baselines.json 的 allowlistMeta 登记或消除豁免后跑 --prune-baselines）`,
+          })
+        }
+      }
+      for (const relFile of Object.keys(metaMap).sort()) {
+        if (!governedAllowlistFiles.has(relFile)) {
+          violations.push({
+            rule: 'R5:allowlist-metadata',
+            file: relFile,
+            line: 1,
+            col: 1,
+            message: `Stale allowlistMeta entry for ${relFile} (no longer in any allowlist — remove from checks/lib/static-audit-baselines.json)`,
+          })
+        }
+      }
+    }
   }
 
   const shouldScanTests = options.scanTests ?? (options.programs === undefined)
@@ -2149,6 +2336,9 @@ export function runStaticAudit(root: string, options: StaticAuditOptions = {}): 
   if (baselines !== undefined) {
     collectMapSurplus('srcAsUnknownAs', baselines.srcAsUnknownAs, srcEscapeCounts.asUnknownAs, baselineSurplus)
     collectMapSurplus('srcRecordUnknown', baselines.srcRecordUnknown, srcEscapeCounts.recordUnknown, baselineSurplus)
+    collectMapSurplus('srcSilentCatchReturn', baselines.srcSilentCatchReturn, srcEscapeCounts.silentCatchReturn, baselineSurplus)
+    collectMapSurplus('srcUnfilteredFallbackCatch', baselines.srcUnfilteredFallbackCatch, srcEscapeCounts.unfilteredFallbackCatch, baselineSurplus)
+    collectMapSurplus('srcFailOpenUndefined', baselines.srcFailOpenUndefined, srcEscapeCounts.failOpenUndefined, baselineSurplus)
     if (testEscapeCounts !== undefined) {
       collectMapSurplus('testAsNever', baselines.testAsNever, testEscapeCounts.asNever, baselineSurplus)
       collectMapSurplus('testAsUnknownAs', baselines.testAsUnknownAs, testEscapeCounts.asUnknownAs, baselineSurplus)
@@ -2169,7 +2359,10 @@ export function runStaticAudit(root: string, options: StaticAuditOptions = {}): 
   }
 
   const hasRatchetOverflow = violations.some(
-    v => v.rule === 'R3:src-type-escape-ratchet' || v.rule === 'R3:test-type-escape-ratchet' || v.rule === 'R3:no-type-escape',
+    v => v.rule === 'R3:src-type-escape-ratchet'
+      || v.rule === 'R3:test-type-escape-ratchet'
+      || v.rule === 'R3:no-type-escape'
+      || v.rule === 'R4:hygiene-ratchet',
   )
   if (options.pruneBaselines === true && baselineSurplus.length > 0 && !hasRatchetOverflow) {
     pruneStaticAuditBaselinesFile(resolvedBaselinesPath, srcEscapeCounts, testEscapeCounts, seamState, options.programs === undefined)

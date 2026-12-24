@@ -53,7 +53,10 @@ export interface DeliverablesTabInjected {
   readonly leadOf?: ((sessionId: SessionId) => SessionId) | undefined
 }
 
-export type DeliverablesTabProps = PropsRuntime<'sidebar.right.pane.tab'> & DeliverablesTabInjected & {
+type SidebarTabSlotProps = Pick<PropsRuntime<'sidebar.right.pane.tab'>, 'sessionId' | 'useTabInfo'>
+  & Partial<Pick<PropsRuntime<'sidebar.right.pane.tab'>, 'useProjection' | 'useSessions'>>
+
+export type DeliverablesTabProps = SidebarTabSlotProps & DeliverablesTabInjected & {
   readonly t: CompanyT
   readonly compact?: boolean | undefined
 }
@@ -67,7 +70,7 @@ export interface LedgerTabInjected {
   readonly leadOf?: ((sessionId: SessionId) => SessionId) | undefined
 }
 
-export type LedgerTabProps = PropsRuntime<'sidebar.right.pane.tab'> & LedgerTabInjected & {
+export type LedgerTabProps = SidebarTabSlotProps & LedgerTabInjected & {
   readonly t: CompanyT
   readonly compact?: boolean | undefined
 }

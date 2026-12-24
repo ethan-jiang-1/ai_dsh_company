@@ -293,6 +293,10 @@ export const EXEMPT: ExemptCarrierEntry[] = [
     module: 'packages/company-pack/src/host/workspace/workspace-resolution.ts',
     reason: '写 <DSH_HOME>/company/settings.json 的 saved workspace，不在 workspace 公司盘',
   },
+  {
+    module: 'packages/company-pack/src/host/hub/hub-store.ts',
+    reason: '写 hub SQLite 同目录的 seq watermark 旁路文件，不在 workspace 公司盘',
+  },
 ]
 
 /** 矩阵未覆盖的已知入口；每条的 `bug` 必须是 _backlog（活跃或归档）里真实存在的卡。 */

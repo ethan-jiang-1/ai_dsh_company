@@ -1,4 +1,4 @@
-# Batch Settlement Importer V&V (cal-good-06)
+# Batch Settlement Importer V&V
 
 - Method: vv-plan@1.0.0
 - Baseline: PRD-2026-Q4 + SyRS-01 + IRS-01

@@ -22,13 +22,14 @@ const args = process.argv.slice(2)
 if (args.includes('--help') || args.includes('-h')) {
   console.log([
     '用法：',
-    '  tsx checks/audit/escape-rate-audit.ts [--window-days 30] [--json]',
+    '  tsx checks/audit/escape-rate-audit.ts [--window-days 30] [--max-circuit-breakers <N>] [--json]',
     '  tsx checks/audit/escape-rate-audit.ts --self-test [--json]',
   ].join('\n'))
   process.exit(0)
 }
 
 let windowDays = 30
+let maxCircuitBreakers: number | undefined
 let jsonFlag = false
 let selfTest = false
 
@@ -43,6 +44,16 @@ for (let i = 0; i < args.length; i += 1) {
       process.exit(2)
     }
     windowDays = val
+    i += 1
+    continue
+  }
+  if (token === '--max-circuit-breakers') {
+    const val = Number(args[i + 1])
+    if (!Number.isInteger(val) || val < 0) {
+      console.error('escape-rate-audit: --max-circuit-breakers requires a non-negative integer')
+      process.exit(2)
+    }
+    maxCircuitBreakers = val
     i += 1
     continue
   }
@@ -183,4 +194,12 @@ else {
     + `denominator excludes merges (--no-merges) over inclusive window [${sinceDate}..today]; `
     + 'use structural-debt-top (multi-wave distinct dates) to prioritize architectural deepening',
   )
+}
+if (maxCircuitBreakers !== undefined && ledger.circuitBreakers.length > maxCircuitBreakers) {
+  const top = ledger.circuitBreakers.slice(0, 5).map(row => `${row.key}(waves=${String(row.distinctDates)},bugs=${String(row.count)})`).join(', ')
+  console.error(
+    `escape-rate-audit: CIRCUIT_BREAKER count ${String(ledger.circuitBreakers.length)} exceeds --max-circuit-breakers ${String(maxCircuitBreakers)}`
+    + ` — stop adding local patches and land an L1 premise-attack refactor Note for: ${top}`,
+  )
+  process.exit(1)
 }

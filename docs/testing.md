@@ -66,7 +66,7 @@
 - 不默认全量：按 §2 选最小证据；CI = 门禁 + 干净环境；pre-push = 免浏览器/免 `DSH_HOME` 安全网（`verify` + `tools/lib/core/asset-lanes.ts`）。
 - **真入口面**（`client-load`/`preset`/`ui-scene`/`replay`）：不拦 `push`，归 `pnpm smoke:surface`/CI/`release --verify`。
 - **容器**：`verify-docker.ts` 不进 `pre-push`，冷建归 `docker-smoke.yml`（[Note](../notes/implemented/architecture/2026-12-21-docker-verification-tiering-and-build-caching.md)）。
-- **执行下限** = `vitest.config.ts`/`vitest.checks.config.ts` + `pre-push` 增量覆盖（[Note](../notes/implemented/process/2026-12-03-prepush-incremental-coverage-and-dev-discipline.md)）+ `coverage-baseline.json`（只升不降，新 80/70）。
+- **执行下限** = `vitest*.config.ts` + `pre-push` 增量覆盖（[Note](../notes/implemented/process/2026-12-03-prepush-incremental-coverage-and-dev-discipline.md)）+ `coverage-baseline.json`（只升不降，新 80/70）。
 - **前道**：[防逃逸](../notes/implemented/testing/2026-12-03-front-loaded-escape-prevention.md) · [探针](../notes/implemented/testing/2026-12-03-probe-dirty-fixtures-and-ux-redlines.md)。
 - **演进**：[W1](../notes/implemented/testing/2026-12-05-defense-wave1-true-renderer-browser-ci-doc-as-test.md) ·
   [W2](../notes/implemented/testing/2026-12-05-defense-wave2-dsh-contract-fidelity-and-static-fitness.md) ·
@@ -80,7 +80,8 @@
   [破壁](../notes/implemented/process/2026-12-23-deterministic-bug-escape-and-interrogate-review.md) ·
   [L4](../notes/implemented/testing/2026-12-23-l4-behavior-eval-decontamination-and-baseline.md) ·
   [Flake/CI](../notes/implemented/testing/2026-12-24-flake-observability-wait-and-ci-cost-governance.md) ·
+  [盲校](../notes/implemented/testing/2026-12-24-blind-verifier-calibration-and-ratchet-hardening.md) ·
   [否决变异](../notes/rejected/testing/2026-12-21-prepush-diff-mutation-and-archive-revert-gate.md)。
-- **矩阵**：`host-world-matrix`/`company-panel-contract-generator`/`company-ui-journeys`、`escape-rate-audit.ts`。
-- **覆盖**：`coverage:ratchet`；[failure-classes](../tests/failure-classes.md)；`tsconfig.*`/`lint`/`dup`；预算 [§P3](./policy.md)。
+- **矩阵**：`host-world-matrix`/`company-panel-contract-generator`/`company-ui-journeys`、`escape-rate-audit`。
+- **覆盖**：`coverage:ratchet`；[failure-classes](../tests/failure-classes.md)；`tsconfig.*`/`lint`/`dup`；[§P3](./policy.md)。
 - **未覆盖**：多人 UX（[evidence](../notes/archived/testing/2026-10-09-collaboration-probe-evidence.md)，并发归 `company-root-process.e2e`）。

@@ -341,3 +341,34 @@ test('company-root-carriers 识别 safe-file.ts 写入包装器（ensureHostDir 
     assert.match(gate(root).problems.join(), /wrapper-atomic\.ts:2 → 未登记的公司盘写入口/)
   } finally { rmSync(root, { recursive: true, force: true }) }
 })
+
+// 负例留证 2026-12-24：取消 COMPANY_REF 文本预筛后，间接传参写盘（不含 `.dsh-company`/RUN_BUNDLE_PATHS）
+// 无论走 safe-file 还是 node:fs/promises 均被拦，且非 fs 的 `.rename()`/`.open()` 不误报。
+test('2026-12-24：无 COMPANY_REF 字面量的间接传参 host 写入口仍被拦，非 fs 的 rename/open 不误红', () => {
+  const root = fixture()
+  try {
+    writeFileSync(join(root, 'packages/company-pack/src/host/indirect-safe.ts'), [
+      "import { writeTextInside } from './fs/safe-file.ts'",
+      "export function save(base: string, rel: string) { return writeTextInside(base, rel, 'ok') }",
+    ].join('\n'))
+    writeFileSync(join(root, 'packages/company-pack/src/host/indirect-fsp.ts'), [
+      "import { writeFile } from 'node:fs/promises'",
+      "export async function save(target: string) { await writeFile(target, 'ok') }",
+    ].join('\n'))
+    writeFileSync(join(root, 'packages/company-pack/src/host/nested-alias.ts'), [
+      "import * as fsp from 'node:fs/promises'",
+      "export async function save(target: string) { const { writeFile } = fsp; await writeFile(target, 'ok') }",
+    ].join('\n'))
+    writeFileSync(join(root, 'packages/company-pack/src/host/non-fs-calls.ts'), [
+      'export async function touch(svc: { rename(a: string, b: string): void; open(id: string): Promise<void> }) {',
+      "  svc.rename('s1', 'title')",
+      "  await svc.open('s1')",
+      '}',
+    ].join('\n'))
+    const joined = gate(root, { carriers: [makeCarrier(MODULE)] }).problems.join('；')
+    assert.match(joined, /indirect-safe\.ts:2 → 未登记的公司盘写入口.*writeCompanyAtomic/)
+    assert.match(joined, /indirect-fsp\.ts:2 → 未登记的公司盘写入口.*carrier-registry\.ts/)
+    assert.match(joined, /nested-alias\.ts:2 → 未登记的公司盘写入口/)
+    assert.doesNotMatch(joined, /non-fs-calls\.ts/)
+  } finally { rmSync(root, { recursive: true, force: true }) }
+})

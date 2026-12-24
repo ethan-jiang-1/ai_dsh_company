@@ -1807,3 +1807,158 @@ describe('company-static-audit 覆盖率补钉：for..of 解构、JSX CJK、静�
     expect(report.metrics.silentPromiseCatch).toBeGreaterThanOrEqual(1)
   })
 })
+
+// 负例留证 2026-12-24：R4 静默吞错破壁收口（return '' / 0、void 0、未用 _e 的 intentional-fallback、逐文件棘轮）、
+// R3 `<T><unknown>x` 尖括号强转、以及 R5 allowlistMeta 到期与审批人门禁。
+describe('2026-12-24：R4 静默吞错破壁收口、逐文件棘轮、尖括号强转与 allowlistMeta 治理', () => {
+  it('拦截 catch { void 0 }、catch { return "" / 0 }、catch (_e) 未用变量与 <T><unknown>x', () => {
+    const report = runVirtual(
+      'packages/company-pack/src/host/r4-bypass-probe.ts',
+      `
+      export function a(): void { try { throw new Error('x') } catch { void 0 } }
+      export function a2(): void { try { throw new Error('x') } catch { 'noop' } }
+      export function b(): string { try { throw new Error('x') } catch { return '' } }
+      export function c(): number { try { throw new Error('x') } catch { return 0 } }
+      export function d(): void { try { throw new Error('x') } catch (_e) { /* intentional-fallback: swallow */ } }
+      export function d2(): number {
+        try { throw new Error('x') } catch ({ code }: { code: number }) {
+          /* intentional-fallback: shadow property name */
+          const o = { code: 1 }
+          return o.code
+        }
+      }
+      export function d3(): { code: number } {
+        try { throw new Error('x') } catch ({ code }: { code: number }) {
+          /* intentional-fallback: shorthand reference */
+          return { code }
+        }
+      }
+      export function e(x: { a: number }): string { return <string><unknown>x }
+      export function f(x: Error): boolean {
+        try { throw x } catch (err) {
+          /* intentional-fallback: filtered by code */
+          return err instanceof Error
+        }
+      }
+      `,
+      {
+        baselines: {
+          srcAsUnknownAs: {},
+          srcSilentCatchReturn: {},
+          srcUnfilteredFallbackCatch: {},
+          srcFailOpenUndefined: {},
+        },
+        r4Caps: { silentCatch: 0, silentCatchReturn: 0, unfilteredFallbackCatch: 0 },
+      },
+    )
+    expect(report.metrics.silentCatch).toBe(2)
+    expect(report.metrics.silentCatchReturn).toBe(2)
+    expect(report.metrics.unfilteredFallbackCatch).toBe(2)
+    expect(report.metrics.asUnknownAs).toBe(1)
+    const messages = report.violations.map(v => `${v.rule}:${v.message}`).join('\n')
+    expect(messages).toContain('R3:src-type-escape-ratchet')
+    expect(messages).toContain('Per-file silentCatchReturn count (2) exceeds ratchet cap (0')
+    expect(messages).toContain('Per-file unfilteredFallbackCatch count (2) exceeds ratchet cap (0')
+  })
+
+  it('pruneBaselines 同步收缩 R4 逐文件基线，且在 R4 超标时不覆写基线', () => {
+    const tmpDir = mkdtempSync(join(tmpdir(), 'dsh-r4-prune-'))
+    try {
+      const baselinesFile = join(tmpDir, 'baselines.json')
+      const rel = 'packages/company-pack/src/host/clean-r4.ts'
+      writeFileSync(baselinesFile, JSON.stringify({
+        srcSilentCatchReturn: { [rel]: 2 },
+        srcUnfilteredFallbackCatch: { [rel]: 1 },
+        srcFailOpenUndefined: { [rel]: 1 },
+      }, null, 2), 'utf8')
+      const cleanReport = runStaticAudit(tmpDir, {
+        programs: [createVirtualProgram({ [resolve(tmpDir, rel)]: 'export const ok = 1\n' })],
+        baselinesPath: baselinesFile,
+        pruneBaselines: true,
+        scanTests: false,
+      })
+      expect(cleanReport.violations).toEqual([])
+      const after = JSON.parse(readFileSync(baselinesFile, 'utf8')) as Record<string, Record<string, number>>
+      expect(after.srcSilentCatchReturn).toEqual({})
+      expect(after.srcUnfilteredFallbackCatch).toEqual({})
+      expect(after.srcFailOpenUndefined).toEqual({})
+
+      // Also verify pruneAllowlists drops stale allowlistMeta alongside unused allowlist entries.
+      const allowlistFile = join(tmpDir, 'baselines-allowlist.json')
+      writeFileSync(allowlistFile, JSON.stringify({
+        hostDirectFsAllowlist: [rel],
+        allowlistMeta: {
+          [rel]: { reason: 'temporary fs helper', expiresAt: '2027-06-30', approver: 'maintainer' },
+        },
+      }, null, 2), 'utf8')
+      const pruneAllowReport = runStaticAudit(tmpDir, {
+        tsconfigs: [],
+        baselinesPath: allowlistFile,
+        pruneBaselines: true,
+        scanTests: false,
+        today: '2026-12-24',
+      })
+      expect(pruneAllowReport.violations).toEqual([])
+      const afterAllow = JSON.parse(readFileSync(allowlistFile, 'utf8')) as {
+        hostDirectFsAllowlist?: string[]
+        allowlistMeta?: Record<string, unknown>
+      }
+      expect(afterAllow.hostDirectFsAllowlist).toEqual([])
+      expect(afterAllow.allowlistMeta).toEqual({})
+    } finally {
+      rmSync(tmpDir, { recursive: true, force: true })
+    }
+  })
+
+  it('校验 static-audit allowlistMeta：缺失、过期或陈旧条目即红，合规元数据即绿', () => {
+    const rel = 'packages/company-pack/src/host/meta-ok.ts'
+    const bad = runVirtual(rel, 'export const ok = 1\n', {
+      checkAllowlistMeta: true,
+      today: '2026-12-24',
+      baselines: {
+        hostDirectFsAllowlist: [rel],
+        frozenHeaderReadAllowlist: { 'packages/company-pack/src/host/frozen-gap.ts': 1 },
+        clientRawSlotRegisterAllowlist: { 'packages/company-pack/src/client/raw-slot-gap.ts': 1 },
+        allowlistMeta: {
+          [rel]: { reason: 'expired item', expiresAt: '2026-12-01', approver: 'maintainer' },
+          'packages/company-pack/src/host/ghost.ts': { reason: 'stale item', expiresAt: '2027-06-30', approver: 'maintainer' },
+        },
+      },
+    })
+    const badMsgs = bad.violations.filter(v => v.rule === 'R5:allowlist-metadata').map(v => v.message).join('\n')
+    expect(badMsgs).toContain('已过期 expiresAt=2026-12-01')
+    expect(badMsgs).toContain('frozen-gap.ts')
+    expect(badMsgs).toContain('raw-slot-gap.ts')
+    expect(badMsgs).toContain('Stale allowlistMeta entry')
+
+    // Suggestion-3 regression: tests/ angle-bracket casts (<never>x / <T><unknown>x) must be caught even without `as`.
+    const tmpDir = mkdtempSync(join(tmpdir(), 'dsh-test-angle-cast-'))
+    try {
+      const testFile = join(tmpDir, 'angle.spec.ts')
+      writeFileSync(testFile, 'export const a = <never>1\nexport const b = <string><unknown>2\n', 'utf8')
+      const testReport = runStaticAudit(tmpDir, {
+        programs: [],
+        scanTests: true,
+        testFiles: [testFile],
+        baselines: { testAsNever: {}, testAsUnknownAs: {} },
+      })
+      expect(testReport.metrics.testAsNever).toBe(1)
+      expect(testReport.metrics.testAsUnknownAs).toBe(1)
+      expect(testReport.violations.filter(v => v.rule === 'R3:test-type-escape-ratchet')).toHaveLength(2)
+    } finally {
+      rmSync(tmpDir, { recursive: true, force: true })
+    }
+
+    const good = runVirtual(rel, 'export const ok = 1\n', {
+      checkAllowlistMeta: true,
+      today: '2026-12-24',
+      baselines: {
+        hostDirectFsAllowlist: [rel],
+        allowlistMeta: {
+          [rel]: { reason: 'low-level host fs kernel', expiresAt: 'permanent', reviewBy: '2027-06-30', approver: 'maintainer' },
+        },
+      },
+    })
+    expect(good.violations.filter(v => v.rule === 'R5:allowlist-metadata')).toEqual([])
+  })
+})

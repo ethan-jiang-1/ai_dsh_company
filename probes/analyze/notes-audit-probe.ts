@@ -17,21 +17,21 @@ import { parseMarkdownAst } from '../../tools/lib/core/markdown-links.ts'
 import { structuralLines } from '../../tools/lib/core/repo-markdown.ts'
 import { auditNotes, collectCurrentDocs, lifecycleOf, noteLinks, noteStatus, noteTitle, type NoteDocument } from '../../tools/lib/session/notes-audit.ts'
 
-const USAGE = '用法：pnpm exec tsx probes/analyze/notes-audit-probe.ts [--root <仓库根>] [--json] [--strict] [--for <path>] [--archived] [--drift]'
+const USAGE = '用法：pnpm exec tsx probes/analyze/notes-audit-probe.ts [--root <仓库根>] [--json] [--strict] [--for <path>] [--archived] [--drift] [--max-drift-days <N>]'
 const argv = process.argv.slice(2)
 if (argv.includes('--help') || argv.includes('-h')) {
   console.log(USAGE)
   process.exit(0)
 }
-const KNOWN = new Set(['--json', '--strict', '--root', '--for', '--archived', '--drift', '--help'])
+const KNOWN = new Set(['--json', '--strict', '--root', '--for', '--archived', '--drift', '--max-drift-days', '--help'])
 for (let i = 0; i < argv.length; i++) {
   const token = argv[i]
   if (token === undefined || !token.startsWith('--')) continue
   if (!KNOWN.has(token)) {
-    console.error(`未知旗标 ${token}——认识：--root <仓库根> / --json / --strict / --for <path> / --archived / --drift`)
+    console.error(`未知旗标 ${token}——认识：--root <仓库根> / --json / --strict / --for <path> / --archived / --drift / --max-drift-days <N>`)
     process.exit(2)
   }
-  if (token === '--root' || token === '--for') {
+  if (token === '--root' || token === '--for' || token === '--max-drift-days') {
     const next = argv[i + 1]
     if (next === undefined || next.startsWith('--')) {
       console.error(USAGE)
@@ -48,6 +48,12 @@ const forAt = argv.indexOf('--for')
 const forPath = forAt === -1 ? undefined : argv[forAt + 1]
 const includeArchived = argv.includes('--archived')
 const drift = argv.includes('--drift')
+const maxDriftAt = argv.indexOf('--max-drift-days')
+const maxDriftDays = maxDriftAt === -1 ? undefined : Number(argv[maxDriftAt + 1])
+if (maxDriftDays !== undefined && (!Number.isInteger(maxDriftDays) || maxDriftDays < 0)) {
+  console.error(`notes-audit: --max-drift-days 需要非负整数，收到 ${String(argv[maxDriftAt + 1])}`)
+  process.exit(2)
+}
 
 /** 递归收集某 lifecycle 下的 Note（class 目录深度 = 2）。 */
 function readNotes(dir: string, { required = false }: { readonly required?: boolean } = {}): NoteDocument[] {
@@ -325,8 +331,9 @@ if (drift) {
   }
   rows.sort((left, right) => right.days - left.days)
   const withOwns = notes.filter(note => note.file.includes('/implemented/') && edgesOf(note.text).owns !== undefined).length
+  const overLimit = maxDriftDays === undefined ? [] : rows.filter(row => row.days > maxDriftDays)
   if (asJson) {
-    process.stdout.write(`${JSON.stringify({ withOwns, skipped, rows }, null, 2)}\n`)
+    process.stdout.write(`${JSON.stringify({ withOwns, skipped, rows, ...(maxDriftDays === undefined ? {} : { maxDriftDays, overLimit }) }, null, 2)}\n`)
   } else {
     process.stdout.write(
       `notes:drift — ${String(rows.length)} 篇 owner 面晚于 Note 最后编辑`
@@ -337,8 +344,14 @@ if (drift) {
       process.stdout.write(`  · ${String(row.days)}d ${row.source === 'mtime' ? '[mtime] ' : ''}${row.file}\n      → ${row.owns}\n`)
     }
     if (rows.length > 30) process.stdout.write(`  … 另有 ${String(rows.length - 30)} 条\n`)
+    if (overLimit.length > 0) {
+      process.stderr.write(
+        `notes:drift FAIL — ${String(overLimit.length)} 篇活跃 Note 漂移超过 ${String(maxDriftDays)} 天`
+        + '（同步事实落点或封存归档：`pnpm notes:seal --write`）\n',
+      )
+    }
   }
-  process.exit(0)
+  process.exit(overLimit.length > 0 ? 1 : 0)
 }
 
 interface ReportDetailRow {

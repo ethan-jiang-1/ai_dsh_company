@@ -1,4 +1,4 @@
-# Multi-Currency Matcher Architecture (cal-good-03)
+# Multi-Currency Matcher Architecture
 
 - Method: system-architecture@1.0.0
 - Baseline: PRD-2026-Q4 (approved) + StRS-01

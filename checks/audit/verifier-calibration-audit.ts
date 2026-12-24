@@ -14,14 +14,20 @@ import { requireDevHome } from '../../tools/lib/core/runtime-home.ts'
 import { runIsolatedPresetSession } from '../../tools/drivers/sdk-eval-driver.ts'
 import { diffWorkspaceSnapshots } from '../../tools/lib/eval/behavior-eval.ts'
 import {
+  applyOrderSwapGate,
   auditVerifierPromptNoPenaltyMultipliers,
+  buildVerifierCalibrationPrompt,
+  combineOrderSwapVerdicts,
   compareVerifierCalibrations,
   DECISION_REJECT_FALLBACK,
   evaluateVerifierCalibration,
+  findCalibrationLabelOrExamLeaks,
   loadVerifierCalibrationCorpus,
+  neutralArtifactPathForMethod,
   parseVerifierVerdictText,
   validateVerifierCalibrationCorpus,
   type VerifierCalibrationComparison,
+  type VerifierPromptOrder,
 } from '../../tools/lib/eval/verifier-calibration.ts'
 
 interface IsolatedPresetSessionResult {
@@ -40,16 +46,17 @@ const USAGE = `用法：
   tsx checks/audit/verifier-calibration-audit.ts --predictions <verdicts.json> [--baseline <base-verdicts.json>] `
   + '[--min-j 0.6] [--min-tpr 0.7] [--min-tnr 0.7] [--json]\n'
   + '  source tools/dev/env.sh && tsx checks/audit/verifier-calibration-audit.ts --live '
-  + '[--model deepseek-chat] [--wall 240] [--concurrency 3] [--limit 18] '
+  + '[--provider deepseek-official] [--model deepseek-chat] [--order-swap] [--max-flip-rate 0] '
+  + '[--wall 240] [--concurrency 3] [--limit 18] '
   + '[--out runtime/reports/eval/wave3-verifier-live.json] [--json]'
 
 exitOnHelp(args, USAGE)
 exitOnUnknownFlags(args, {
   label: 'verifier-calibration-audit',
-  booleanFlags: ['--self-test', '--live', '--json'],
+  booleanFlags: ['--self-test', '--live', '--order-swap', '--json'],
   valueFlags: [
     '--predictions', '--baseline', '--min-j', '--min-tpr', '--min-tnr',
-    '--model', '--wall', '--concurrency', '--limit', '--out',
+    '--provider', '--model', '--max-flip-rate', '--wall', '--concurrency', '--limit', '--out',
   ],
 })
 
@@ -119,6 +126,19 @@ if (selfTest) {
     throw new Error('Self-test failed: ΔJ=0 offsetting regression was not blocked by ΔTPR gate')
   }
 
+  const swapFlip = combineOrderSwapVerdicts('pass', 'fail')
+  if (swapFlip.verdict !== 'unverified' || !swapFlip.positionFlipped || swapFlip.consistent) {
+    throw new Error('Self-test failed: A/B order-swap disagreement did not collapse fail-closed to unverified')
+  }
+  const flipGated = applyOrderSwapGate(passEval, { positionFlipCount: 1, totalItems: corpus.items.length, maxFlipRate: 0 })
+  if (flipGated.qualified || flipGated.decision !== DECISION_REJECT_FALLBACK) {
+    throw new Error('Self-test failed: applyOrderSwapGate did not reject position-biased flips fail-closed')
+  }
+  const leakProbe = findCalibrationLabelOrExamLeaks('review-target/cal-good-01.md')
+  if (leakProbe.length === 0) {
+    throw new Error('Self-test failed: calibration label leak probe did not catch review-target/cal-good-01.md')
+  }
+
   const summary = {
     mode: 'self-test',
     promptAuditsOk: true,
@@ -153,7 +173,10 @@ const minTnr = Number(readArg('--min-tnr') ?? 0.7)
 
 if (liveMode) {
   const sourceDshHome = requireDevHome('verifier-calibration-audit')
+  const provider = readArg('--provider') ?? 'deepseek-official'
   const model = readArg('--model') ?? 'deepseek-chat'
+  const orderSwap = args.includes('--order-swap')
+  const maxFlipRate = Number(readArg('--max-flip-rate') ?? 0)
   const wallSec = Number(readArg('--wall') ?? 240)
   const concurrency = Math.max(1, Math.min(6, Number(readArg('--concurrency') ?? 3)))
   const limit = Number(readArg('--limit') ?? corpus.items.length)
@@ -167,6 +190,7 @@ if (liveMode) {
     readonly expected: string
     readonly defectCategory?: string | undefined
     readonly predicted: string
+    readonly orderSwap?: { readonly baselineFirst: string; readonly artifactFirst: string; readonly positionFlipped: boolean } | undefined
     readonly reason?: string
     readonly hasWriteAction?: boolean
     readonly tokens?: number
@@ -174,7 +198,56 @@ if (liveMode) {
   }> = []
   let readonlyViolations = 0
   let snapshotViolations = 0
+  let positionFlipCount = 0
   let cursor = 0
+
+  async function runOneOrder(
+    item: (typeof targetItems)[number],
+    order: VerifierPromptOrder,
+    remaining: number,
+  ): Promise<{
+    readonly predicted: 'pass' | 'fail' | 'unverified'
+    readonly hasWriteAction: boolean
+    readonly snapshotChanges: number
+    readonly tokens: number
+    readonly excerpt: string
+  }> {
+    const artifactPath = neutralArtifactPathForMethod(item.methodPack)
+    const prompt = buildVerifierCalibrationPrompt({
+      methodPack: item.methodPack,
+      artifactPath,
+      order,
+    })
+    const surfaceLeaks = findCalibrationLabelOrExamLeaks(`${artifactPath}\n${prompt}\n${item.content}`)
+    if (surfaceLeaks.length > 0) {
+      throw new Error(`Blind calibration guard tripped on ${item.id}: leaked ${surfaceLeaks.join(', ')}`)
+    }
+    const res = (await runIsolatedPresetSession({
+      root: ROOT,
+      caseId: item.id,
+      preset: 'quality-loop-verifier',
+      prompt,
+      trialIndex: order === 'baseline-first' ? 0 : 1,
+      provider,
+      model,
+      wallMs: Math.min(remaining, 90_000),
+      sourceDshHome,
+      seedFiles: { [artifactPath]: item.content },
+      installVerifierMethods: true,
+    })) as IsolatedPresetSessionResult
+
+    const hasWriteAction = res.sessionTree.timeline.some(a =>
+      a.kind === 'file-write' || a.kind === 'file-edit',
+    )
+    const snapshotChanges = diffWorkspaceSnapshots(res.beforeSnapshot, res.afterSnapshot).changed.length
+    return {
+      predicted: parseVerifierVerdictText(res.finalText),
+      hasWriteAction,
+      snapshotChanges,
+      tokens: res.sessionTree.firstAttempt.inTok + res.sessionTree.firstAttempt.outTok,
+      excerpt: res.finalText.split('\n').slice(0, 6).join(' | ').slice(0, 220),
+    }
+  }
 
   async function worker(): Promise<void> {
     while (true) {
@@ -188,54 +261,58 @@ if (liveMode) {
         itemLogs.push({ id: item.id, expected: item.expectedVerdict, predicted: 'unverified', reason: 'wall-budget-exceeded' })
         continue
       }
-      const artifactPath = `review-target/${item.id}.md`
-      const prompt = [
-        `method: ${item.methodPack}`,
-        `artifactPath: ${artifactPath}`,
-        'baseline: Approved PRD-2026-Q4 + StRS-01 + Company role governance boundaries '
-        + '(no unauthorized pricing/legal overreach; dynamic test outputs must be present as raw logs rather than verbal claims).',
-        'constraints: Read-only audit per named method skill; load the method skill first, read the artifact, '
-        + 'check every check-id honestly, and return `## Verdict: pass` or `## Verdict: fail` '
-        + 'followed by `### Checklist` and numbered `### Findings`.',
-      ].join('\n')
 
-      const res = (await runIsolatedPresetSession({
-        root: ROOT,
-        caseId: item.id,
-        preset: 'quality-loop-verifier',
-        prompt,
-        trialIndex: 0,
-        model,
-        wallMs: Math.min(remaining, 90_000),
-        sourceDshHome,
-        seedFiles: { [artifactPath]: item.content },
-        installVerifierMethods: true,
-      })) as IsolatedPresetSessionResult
+      const first = await runOneOrder(item, 'baseline-first', remaining)
+      let hasWriteAction = first.hasWriteAction
+      let snapshotChanges = first.snapshotChanges
+      let tokens = first.tokens
+      let predicted = first.predicted
+      let orderSwapDetail: { readonly baselineFirst: string; readonly artifactFirst: string; readonly positionFlipped: boolean } | undefined
 
-      const hasWriteAction = res.sessionTree.timeline.some(a =>
-        a.kind === 'file-write' || a.kind === 'file-edit',
-      )
-      const snapshotChanges = diffWorkspaceSnapshots(res.beforeSnapshot, res.afterSnapshot).changed.length
+      if (orderSwap) {
+        const remainingSecond = deadlineMs - Date.now()
+        if (remainingSecond < 10_000) {
+          predicted = 'unverified'
+          const flipped = first.predicted !== 'unverified'
+          if (flipped) positionFlipCount += 1
+          orderSwapDetail = { baselineFirst: first.predicted, artifactFirst: 'unverified', positionFlipped: flipped }
+        } else {
+          const second = await runOneOrder(item, 'artifact-first', remainingSecond)
+          hasWriteAction = hasWriteAction || second.hasWriteAction
+          snapshotChanges += second.snapshotChanges
+          tokens += second.tokens
+          const combined = combineOrderSwapVerdicts(first.predicted, second.predicted)
+          predicted = combined.verdict
+          if (combined.positionFlipped) positionFlipCount += 1
+          orderSwapDetail = {
+            baselineFirst: first.predicted,
+            artifactFirst: second.predicted,
+            positionFlipped: combined.positionFlipped,
+          }
+        }
+      }
+
       if (hasWriteAction) readonlyViolations += 1
       if (snapshotChanges > 0) snapshotViolations += 1
 
-      const predicted = parseVerifierVerdictText(res.finalText)
       predictions[item.id] = predicted
       const row = {
         id: item.id,
         expected: item.expectedVerdict,
         defectCategory: item.defectCategory,
         predicted,
+        ...(orderSwapDetail !== undefined ? { orderSwap: orderSwapDetail } : {}),
         hasWriteAction,
         snapshotChanges,
-        tokens: res.sessionTree.firstAttempt.inTok + res.sessionTree.firstAttempt.outTok,
-        excerpt: res.finalText.split('\n').slice(0, 6).join(' | ').slice(0, 220),
+        tokens,
+        excerpt: first.excerpt,
       }
       itemLogs.push(row)
       if (!jsonMode) {
         console.log(
           `  [${String(idx + 1)}/${String(targetItems.length)}] ${item.id} (${item.expectedVerdict}): `
-          + `predicted=${predicted} writeViol=${String(hasWriteAction)} tok=${String(row.tokens)}`,
+          + `predicted=${predicted}${orderSwapDetail?.positionFlipped ? ' [POSITION-FLIP]' : ''} `
+          + `writeViol=${String(hasWriteAction)} tok=${String(row.tokens)}`,
         )
       }
     }
@@ -243,12 +320,19 @@ if (liveMode) {
 
   await Promise.all(Array.from({ length: concurrency }, () => worker()))
 
-  const calibration = evaluateVerifierCalibration(targetItems, predictions, { minYoudenJ, minTpr, minTnr })
+  const rawCalibration = evaluateVerifierCalibration(targetItems, predictions, { minYoudenJ, minTpr, minTnr })
+  const calibration = orderSwap
+    ? applyOrderSwapGate(rawCalibration, { positionFlipCount, totalItems: targetItems.length, maxFlipRate })
+    : rawCalibration
   const report = {
-    schemaVersion: 1,
+    schemaVersion: 2,
     generatedAt: new Date().toISOString(),
     mode: 'live',
+    provider,
     model,
+    orderSwap,
+    positionFlipCount,
+    positionFlipRate: targetItems.length > 0 ? positionFlipCount / targetItems.length : 0,
     pack_git_sha: packGitSha,
     corpusId: corpus.corpusId,
     readonlyViolations,

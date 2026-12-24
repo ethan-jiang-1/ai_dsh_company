@@ -1,4 +1,4 @@
-# Reconciliation Engine V&V Plan (cal-good-02)
+# Reconciliation Engine V&V Plan
 
 - Method: vv-plan@1.0.0
 - Baseline: PRD-2026-Q4 + SyRS-01 + IRS-01

@@ -27,6 +27,74 @@ export interface CoverageExemption {
   path: string
   reason: string
   removeWhen: string
+  expiresAt?: string
+  approver?: string
+  reviewBy?: string
+}
+
+export interface ExemptionGovernanceRecord {
+  readonly reason?: unknown
+  readonly expiresAt?: unknown
+  readonly approver?: unknown
+  readonly reviewBy?: unknown
+}
+
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/
+
+/** Return current date as `YYYY-MM-DD` in Asia/Shanghai (matching release/backlog convention). */
+export function currentIsoDate(): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Shanghai',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date())
+}
+
+function isValidCalendarIsoDate(value: string): boolean {
+  if (!ISO_DATE_RE.test(value)) return false
+  const y = Number(value.slice(0, 4))
+  const m = Number(value.slice(5, 7))
+  const d = Number(value.slice(8, 10))
+  const dt = new Date(Date.UTC(y, m - 1, d))
+  return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d
+}
+
+/**
+ * Validate structured exemption governance metadata (`reason` + `expiresAt` + `approver`,
+ * with `reviewBy` required when `expiresAt === 'permanent'`), failing closed on expired dates.
+ */
+export function validateExemptionRecord(
+  label: string,
+  record: ExemptionGovernanceRecord | null | undefined,
+  today = currentIsoDate(),
+): string[] {
+  if (record === null || record === undefined || typeof record !== 'object') {
+    return [`${label} 缺豁免元数据（必须填写 reason + expiresAt + approver）`]
+  }
+  const problems: string[] = []
+  const reason = typeof record.reason === 'string' ? record.reason.trim() : ''
+  if (reason.length < 4) {
+    problems.push(`${label} 豁免缺少有效 reason（至少 4 字说明为何暂时无法消除）`)
+  }
+  const approver = typeof record.approver === 'string' ? record.approver.trim() : ''
+  if (approver.length < 2) {
+    problems.push(`${label} 豁免缺少 approver（须写审批人/责任角色，如 maintainer）`)
+  }
+  const expiresAt = typeof record.expiresAt === 'string' ? record.expiresAt.trim() : ''
+  if (expiresAt === 'permanent') {
+    const reviewBy = typeof record.reviewBy === 'string' ? record.reviewBy.trim() : ''
+    if (!isValidCalendarIsoDate(reviewBy)) {
+      problems.push(`${label} permanent 豁免缺少有效 reviewBy（YYYY-MM-DD）`)
+    } else if (today > reviewBy) {
+      problems.push(`${label} permanent 豁免已过复审日 reviewBy=${reviewBy}（当前 ${today}）——请消除豁免或重新审批续期`)
+    }
+  } else if (!isValidCalendarIsoDate(expiresAt)) {
+    problems.push(`${label} 豁免缺少有效 expiresAt（YYYY-MM-DD 或 "permanent" + reviewBy）`)
+  } else if (today > expiresAt) {
+    problems.push(`${label} 豁免已过期 expiresAt=${expiresAt}（当前 ${today}）——请补测/清债或重新审批续期`)
+  }
+  return problems
 }
 
 export interface CoverageBaseline {
@@ -189,7 +257,7 @@ export function indexCoverage(summary: Readonly<Record<string, RawSummaryEntry>>
 export function compareCoverage(
   current: Readonly<Record<string, CoverageMetrics>>,
   baseline: CoverageBaseline = {},
-  options: { renames?: readonly CoverageRename[]; drops?: readonly string[] } = {},
+  options: { renames?: readonly CoverageRename[]; drops?: readonly string[]; today?: string } = {},
 ): { violations: CoverageViolation[]; notes: string[] } {
   const baseFiles = baseline.files ?? {}
   const exemptions = baseline.exemptions ?? []
@@ -272,6 +340,9 @@ export function compareCoverage(
     }
     if (!exemption.reason || !exemption.removeWhen) {
       violations.push({ kind: 'stale-exemption', path: exemption.path, detail: '豁免缺 reason 或 removeWhen' })
+    }
+    for (const metaProblem of validateExemptionRecord(exemption.path, exemption, options.today)) {
+      violations.push({ kind: 'invalid-exemption-meta', path: exemption.path, detail: metaProblem })
     }
   }
 

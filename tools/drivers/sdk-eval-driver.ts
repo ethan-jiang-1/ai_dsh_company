@@ -498,6 +498,7 @@ export interface RunIsolatedPresetSessionOptions {
   readonly prompt: string
   readonly trialIndex?: number
   readonly model?: string
+  readonly provider?: string | undefined
   readonly reasoningEffort?: string | undefined
   readonly mockBaseUrl?: string | undefined
   readonly wallMs?: number
@@ -523,6 +524,7 @@ export async function runIsolatedPresetSession({
   preset,
   prompt,
   model = 'deepseek-chat',
+  provider = 'deepseek-official',
   reasoningEffort,
   mockBaseUrl,
   wallMs = 300_000,
@@ -599,7 +601,7 @@ export async function runIsolatedPresetSession({
       dshHome: trialHome,
       cwd: trialWorkspace,
       processCwd: trialWorkspace,
-      provider: 'deepseek-official',
+      provider,
       model,
       ...(reasoningEffort !== undefined && reasoningEffort !== '' ? { reasoningEffort } : {}),
       initializeTimeoutMs: 30_000,
@@ -665,6 +667,7 @@ export async function runIsolatedSdkTrial({
   behaviorCase,
   trialIndex,
   model = 'deepseek-chat',
+  provider,
   reasoningEffort,
   mockBaseUrl,
   wallMs = 300_000,
@@ -675,6 +678,7 @@ export async function runIsolatedSdkTrial({
   readonly behaviorCase: BehaviorCorpusCase
   readonly trialIndex: number
   readonly model?: string
+  readonly provider?: string | undefined
   readonly reasoningEffort?: string | undefined
   readonly mockBaseUrl?: string | undefined
   readonly wallMs?: number
@@ -688,6 +692,7 @@ export async function runIsolatedSdkTrial({
     prompt: behaviorCase.prompt,
     trialIndex,
     model,
+    provider,
     reasoningEffort,
     mockBaseUrl,
     wallMs,

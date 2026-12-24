@@ -16,9 +16,7 @@
     "84bb801ff4291e51cff6db8c533bb01db0b446a989b26848b675a3739c5fb66b": 1
   },
   "packages/company-pack/src/client/ux/company-hq.tsx": {
-    "145448b0c5fd9bf570454bdb79c56b123a4959dd7157b9d05225d7a98b11c0c1": 1,
     "3ff708880b7d29d54b662b5fc560775762ec7ac798f70d358071c8242ec6a349": 1,
-    "c17da5d6c3b166502f4589410056e95095de95645d7f2e745512cc6e59ce04ba": 1,
     "d2de1fce74566ecf94ae314dddc192e097864b2431dea382bfb23532cf2b897e": 1
   },
   "packages/company-pack/src/client/ux/company-resources.tsx": {
@@ -85,10 +83,6 @@
   "packages/company-pack/src/host/prompt/handbook.ts": {
     "38a7cf3dfd5da2f739390f5b233b97731f3bfa1ac3a51fdb8e1594735764bb80": 1
   },
-  "packages/company-pack/src/host/run-bundle/for-each-agent.ts": {
-    "38a7cf3dfd5da2f739390f5b233b97731f3bfa1ac3a51fdb8e1594735764bb80": 6,
-    "3df433b11bfdd2353f3d8bc2a33eeb3156007bc573c8dd03f583aa127e9bbacb": 2
-  },
   "packages/company-pack/src/host/run-bundle/lease.ts": {
     "fb31e068f035238c35251421e782629f963514233451cd2aa8ea62ef076d1fff": 1
   },
@@ -100,9 +94,6 @@
   },
   "packages/company-pack/src/host/startup/startup-watch.ts": {
     "fb31e068f035238c35251421e782629f963514233451cd2aa8ea62ef076d1fff": 1
-  },
-  "packages/company-pack/src/index.ts": {
-    "38a7cf3dfd5da2f739390f5b233b97731f3bfa1ac3a51fdb8e1594735764bb80": 5
   },
   "packages/company-pack/src/lib/cultivation/cultivation-record.ts": {
     "8ee471fb77bb09de1d1a431a74dbb6ebfeacc43e3f233dc32efa449b85295d91": 1
@@ -258,9 +249,6 @@
   "tests/client/wiring/attention-source.spec.ts": {
     "66726226d985e83f790e61add5323ae5784ef2714268ce30289bde87d4d5dcf7": 1,
     "730a24098ff57e101985a16ebc7cc5f4a93f966cdbbf1649b8329f94f95661e6": 1
-  },
-  "tests/client/wiring/company-context-wiring.spec.ts": {
-    "71fd567399d331dafe7fa775a813270a7df8f63cee577490e5a369e989bbf3c8": 1
   },
   "tests/client/wiring/error-ring.spec.ts": {
     "4ce9a0e1e506e6483cba7b8c5df900fa27d5e2a7b16886ec0d21e140833ea00d": 2,

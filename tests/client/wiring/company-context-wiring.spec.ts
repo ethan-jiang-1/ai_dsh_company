@@ -11,56 +11,66 @@
  */
 import { describe, expect, it, vi } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
-import { RemoteError, TestRemote } from '@deepseek-ai/dsh-client-test-runtime'
-import { makeContextWiring } from '../../../packages/company-pack/src/client/contract/context-wiring.ts'
+import { RemoteError } from '@deepseek-ai/dsh-client-test-runtime'
+import { makeContextWiring, type ContextWiringScoped } from '../../../packages/company-pack/src/client/contract/context-wiring.ts'
+import type { WorkspaceTextRead } from '../../../packages/company-pack/src/client/contract/cultivation-data.ts'
 import { openOnSessionSurface, trackReturnToMain } from '../../../packages/company-pack/src/client/contract/sidebar-right-guard.ts'
+import type { CultivationContext } from '../../../packages/company-pack/src/lib/cultivation/cultivation-context.ts'
 import { sessionFileAddress } from '../../../packages/company-pack/src/lib/deliverables/deliverables-address.ts'
+import { asSessionId } from '../../support/dsh-contract-fixtures.ts'
 
-function makeScoped(over: Record<string, unknown> = {}) {
-  const ctx = new Context()
+interface TestScopedBundle extends ContextWiringScoped {
+  readonly openSessionSpy: ReturnType<typeof vi.fn>
+  readonly openResourceSpy: ReturnType<typeof vi.fn>
+}
+
+function makeScoped(over: Partial<ContextWiringScoped> = {}): TestScopedBundle {
   const stat = vi.fn(async () => ({ ok: true }))
-  const remote = new TestRemote(ctx, { workspaceFiles: { stat } })
+  const openSessionSpy = vi.fn()
+  const openResourceSpy = vi.fn()
   return {
     sessions: {
       list: { getSnapshot: () => ({ byId: { 'session-1': { id: 'session-1' } } }) },
       subagentAddress: vi.fn(() => undefined),
     },
-    uiWorkspace: { openSession: vi.fn() },
-    sidebarRight: { openResource: vi.fn() },
-    remote,
+    uiWorkspace: { openSession: openSessionSpy },
+    sidebarRight: { openResource: openResourceSpy },
+    remote: { workspaceFiles: { stat } },
+    openSessionSpy,
+    openResourceSpy,
     ...over,
   }
 }
 
-const leadOf = () => 'lead-session'
+const SESSION_1 = asSessionId('session-1')
+const leadOf = () => asSessionId('lead-session')
 const rawFollow = async function* () {}
-const readCatalog = async () => null
+const readCatalog = async (): Promise<WorkspaceTextRead> => ({ ok: false, reason: 'ENOENT' })
 
-const wiringFor = (scoped: ReturnType<typeof makeScoped>) =>
-  makeContextWiring(scoped as never, leadOf as never, rawFollow as never, readCatalog as never) as unknown as {
-    readonly openContext: (sessionId: string, context: unknown) => Promise<{ readonly ok: boolean; readonly problem?: string }>
-    readonly contextSources: (sessionId: string) => {
-      readonly listSessions: (id: string, role?: string) => { readonly ok: boolean; readonly value: readonly unknown[] }
-    }
-  }
+const wiringFor = (scoped: ContextWiringScoped) =>
+  makeContextWiring(scoped, leadOf, rawFollow, readCatalog)
 
-const sessionContext = (over = {}) => ({ kind: 'session', ref: 'session-1', title: 't', excerpt: '', ...over })
-const fileContext = (over = {}) => ({ kind: 'deliverable', ref: 'kb/x.md', title: 't', excerpt: '', ...over })
+const sessionContext = (over: Partial<CultivationContext> = {}): CultivationContext => (
+  { kind: 'session', ref: 'session-1', title: 't', excerpt: '', ...over }
+)
+const fileContext = (over: Partial<CultivationContext> = {}): CultivationContext => (
+  { kind: 'deliverable', ref: 'kb/x.md', title: 't', excerpt: '', ...over }
+)
 
 describe('makeContextWiring / openContext', () => {
   it('会话在列表里 → openSession(ref)', async () => {
     const scoped = makeScoped()
     const wiring = wiringFor(scoped)
-    await expect(wiring.openContext('session-1', sessionContext())).resolves.toEqual({ ok: true })
-    expect(scoped.uiWorkspace.openSession).toHaveBeenCalledWith('session-1')
+    await expect(wiring.openContext(SESSION_1, sessionContext())).resolves.toEqual({ ok: true })
+    expect(scoped.openSessionSpy).toHaveBeenCalledWith('session-1')
   })
 
   it('会话不在 → 可操作 problem，不导航', async () => {
     const scoped = makeScoped()
     const wiring = wiringFor(scoped)
-    const result = await wiring.openContext('session-1', sessionContext({ ref: 'gone' }))
+    const result = await wiring.openContext(SESSION_1, sessionContext({ ref: 'gone' }))
     expect(result).toEqual({ ok: false, problem: '这个会话现在打不开了（可能已删除）。' })
-    expect(scoped.uiWorkspace.openSession).not.toHaveBeenCalled()
+    expect(scoped.openSessionSpy).not.toHaveBeenCalled()
   })
 
   it('subagent child：不在 byId 但 subagentAddress 认识 → parent/child/mode 导航', async () => {
@@ -71,10 +81,10 @@ describe('makeContextWiring / openContext', () => {
       },
     })
     const wiring = wiringFor(scoped)
-    await expect(wiring.openContext('session-1', sessionContext({
+    await expect(wiring.openContext(SESSION_1, sessionContext({
       ref: 'child', parentSessionId: 'parent', mode: 'continuable',
     }))).resolves.toEqual({ ok: true })
-    expect(scoped.uiWorkspace.openSession).toHaveBeenCalledWith({
+    expect(scoped.openSessionSpy).toHaveBeenCalledWith({
       parentSessionId: 'parent', childSessionId: 'child', mode: 'continuable',
     })
   })
@@ -87,8 +97,8 @@ describe('makeContextWiring / openContext', () => {
       },
     })
     const wiring = wiringFor(scoped)
-    await wiring.openContext('session-1', sessionContext({ ref: 'child', parentSessionId: 'parent' }))
-    expect(scoped.uiWorkspace.openSession).toHaveBeenCalledWith({
+    await wiring.openContext(SESSION_1, sessionContext({ ref: 'child', parentSessionId: 'parent' }))
+    expect(scoped.openSessionSpy).toHaveBeenCalledWith({
       parentSessionId: 'parent', childSessionId: 'child', mode: 'unknown',
     })
   })
@@ -96,26 +106,28 @@ describe('makeContextWiring / openContext', () => {
   it('成品/文件 stat ok → openResource(sessionFileAddress(lead, ref))', async () => {
     const scoped = makeScoped()
     const wiring = wiringFor(scoped)
-    await expect(wiring.openContext('session-1', fileContext() as never)).resolves.toEqual({ ok: true })
-    expect(scoped.sidebarRight.openResource).toHaveBeenCalledWith(sessionFileAddress('lead-session', 'kb/x.md'))
+    await expect(wiring.openContext(SESSION_1, fileContext())).resolves.toEqual({ ok: true })
+    expect(scoped.openResourceSpy).toHaveBeenCalledWith(sessionFileAddress('lead-session', 'kb/x.md'))
   })
 
   it('文件 stat !ok → 原文不在 problem', async () => {
     const scoped = makeScoped({
-      remote: new TestRemote(new Context(), { workspaceFiles: { stat: vi.fn(async () => ({ ok: false })) } }),
+      remote: { workspaceFiles: { stat: vi.fn(async () => ({ ok: false })) } },
     })
     const wiring = wiringFor(scoped)
-    await expect(wiring.openContext('session-1', fileContext()))
+    await expect(wiring.openContext(SESSION_1, fileContext()))
       .resolves.toEqual({ ok: false, problem: '原文不在了（文件可能已归档/移动）。' })
-    expect(scoped.sidebarRight.openResource).not.toHaveBeenCalled()
+    expect(scoped.openResourceSpy).not.toHaveBeenCalled()
   })
 
   it('stat 抛 RemoteError → 打不开原文，保留错误原话', async () => {
     const scoped = makeScoped({
-      remote: new TestRemote(new Context(), { workspaceFiles: { stat: vi.fn(async () => { throw new RemoteError('gateway/internal', 'boom', {}) }) } }),
+      remote: {
+        workspaceFiles: { stat: vi.fn(async () => { throw new RemoteError('gateway/internal', 'boom', {}) }) },
+      },
     })
     const wiring = wiringFor(scoped)
-    await expect(wiring.openContext('session-1', fileContext()))
+    await expect(wiring.openContext(SESSION_1, fileContext()))
       .resolves.toEqual({ ok: false, problem: '打不开原文：boom' })
   })
 
@@ -138,8 +150,8 @@ describe('makeContextWiring / openContext', () => {
         openResource,
       },
     })
-    const wiring = makeContextWiring(scoped as never, leadOf as never, rawFollow as never, readCatalog as never, returnToMain)
-    await expect(wiring.openContext('session-1' as never, fileContext() as never)).resolves.toEqual({ ok: true })
+    const wiring = makeContextWiring(scoped, leadOf, rawFollow, readCatalog, returnToMain)
+    await expect(wiring.openContext(SESSION_1, fileContext())).resolves.toEqual({ ok: true })
     expect(returnToMain).toHaveBeenCalledOnce()
     expect(openResource).toHaveBeenCalledWith(sessionFileAddress('lead-session', 'kb/x.md'))
   })
@@ -150,8 +162,8 @@ describe('makeContextWiring / openContext', () => {
         openResource: () => { throw new Error('openResource failed') },
       },
     })
-    const wiring = makeContextWiring(scoped as never, leadOf as never, rawFollow as never, readCatalog as never)
-    await expect(wiring.openContext('session-1' as never, fileContext() as never))
+    const wiring = makeContextWiring(scoped, leadOf, rawFollow, readCatalog)
+    await expect(wiring.openContext(SESSION_1, fileContext()))
       .resolves.toEqual({ ok: false, problem: '打不开原文：openResource failed' })
   })
 })
@@ -162,7 +174,7 @@ describe('makeContextWiring / contextSources', () => {
   it('listSessions：当前会话不在快照里 ⇒ ok:false + 原因（fail-closed，BUG-366）', () => {
     const scoped = makeScoped({ sessions: { list: { getSnapshot: () => ({ byId: {} }) }, subagentAddress: vi.fn() } })
     const wiring = wiringFor(scoped)
-    const result = wiring.contextSources('session-1').listSessions('session-1')
+    const result = wiring.contextSources(SESSION_1).listSessions('session-1')
     expect(result.ok).toBe(false)
     expect((result as { readonly problem?: string }).problem).toBeTruthy()
   })
@@ -175,9 +187,9 @@ describe('makeContextWiring / contextSources', () => {
       uiWorkspace: { openSession },
     })
     const wiring = wiringFor(scoped)
-    const res = await wiring.openContext('session-1', { kind: 'session', ref: 'constructor' })
+    const res = await wiring.openContext(SESSION_1, sessionContext({ ref: 'constructor' }))
     expect(res.ok).toBe(false)
-    const resToString = await wiring.openContext('session-1', { kind: 'session', ref: 'toString' })
+    const resToString = await wiring.openContext(SESSION_1, sessionContext({ ref: 'toString' }))
     expect(resToString.ok).toBe(false)
     expect(openSession).not.toHaveBeenCalled()
   })
@@ -245,7 +257,9 @@ describe('sidebar-right-guard / openOnSessionSurface & trackReturnToMain', () =>
     const fiber = ctx.plugin({
       name: 'test-track-return',
       apply(subCtx) {
-        returnToMain = trackReturnToMain(subCtx as never)
+        returnToMain = trackReturnToMain({
+          inject: (deps, cb) => subCtx.inject(deps, (s) => { cb(s) }),
+        })
       },
     })
     await fiber.await()
@@ -260,19 +274,19 @@ describe('sidebar-right-guard / openOnSessionSurface & trackReturnToMain', () =>
     let lang: 'zh' | 'en' = 'en'
     const scoped = makeScoped()
     const wiring = makeContextWiring(
-      scoped as never,
-      leadOf as never,
-      rawFollow as never,
-      readCatalog as never,
+      scoped,
+      leadOf,
+      rawFollow,
+      readCatalog,
       undefined,
       () => lang,
     )
-    const enResult = await wiring.openContext('session-1' as never, sessionContext({ ref: 'gone' }) as never)
+    const enResult = await wiring.openContext(SESSION_1, sessionContext({ ref: 'gone' }))
     expect(enResult.ok).toBe(false)
     if (!enResult.ok) expect(enResult.problem).not.toMatch(/[\u4e00-\u9fff]/)
 
     lang = 'zh'
-    const zhResult = await wiring.openContext('session-1' as never, sessionContext({ ref: 'gone' }) as never)
+    const zhResult = await wiring.openContext(SESSION_1, sessionContext({ ref: 'gone' }))
     expect(zhResult).toEqual({ ok: false, problem: '这个会话现在打不开了（可能已删除）。' })
   })
 
@@ -295,14 +309,14 @@ describe('sidebar-right-guard / openOnSessionSurface & trackReturnToMain', () =>
         },
       })
       const wiringThrow = makeContextWiring(
-        scopedThrow as never,
-        leadOf as never,
-        rawFollow as never,
-        readCatalog as never,
+        scopedThrow,
+        leadOf,
+        rawFollow,
+        readCatalog,
         vi.fn(),
         () => 'zh',
       )
-      const throwPromise = wiringThrow.openContext('session-1' as never, fileContext() as never)
+      const throwPromise = wiringThrow.openContext(SESSION_1, fileContext())
       await Promise.resolve()
       await Promise.resolve()
       mounted = 's-ready'
@@ -326,14 +340,14 @@ describe('sidebar-right-guard / openOnSessionSurface & trackReturnToMain', () =>
         },
       })
       const wiringTimeout = makeContextWiring(
-        scopedTimeout as never,
-        leadOf as never,
-        rawFollow as never,
-        readCatalog as never,
+        scopedTimeout,
+        leadOf,
+        rawFollow,
+        readCatalog,
         vi.fn(),
         () => 'en',
       )
-      const timeoutPromise = wiringTimeout.openContext('session-1' as never, fileContext() as never)
+      const timeoutPromise = wiringTimeout.openContext(SESSION_1, fileContext())
       await Promise.resolve()
       await Promise.resolve()
       await vi.advanceTimersByTimeAsync(1_550)
@@ -355,15 +369,15 @@ describe('sidebar-right-guard / openOnSessionSurface & trackReturnToMain', () =>
       },
     })
     const wiring = makeContextWiring(
-      scoped as never,
-      leadOf as never,
-      rawFollow as never,
-      readCatalog as never,
+      scoped,
+      leadOf,
+      rawFollow,
+      readCatalog,
       returnToMain,
       () => 'zh',
     )
-    await expect(wiring.openContext('session-1' as never, sessionContext() as never)).resolves.toEqual({ ok: true })
-    expect(scoped.uiWorkspace.openSession).toHaveBeenCalledWith('session-1')
+    await expect(wiring.openContext(SESSION_1, sessionContext())).resolves.toEqual({ ok: true })
+    expect(scoped.openSessionSpy).toHaveBeenCalledWith('session-1')
     expect(returnToMain).toHaveBeenCalledTimes(1)
   })
 

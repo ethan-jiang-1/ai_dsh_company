@@ -3,6 +3,7 @@ import { existsSync, lstatSync, readFileSync, readdirSync } from 'node:fs'
 import { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { errorMessage } from '../../tools/lib/core/window-contract.ts'
+import { validateExemptionRecord, type ExemptionGovernanceRecord } from '../lib/coverage-baseline.ts'
 import { worktreeFiles, type GateContext } from './lib/worktree-files.ts'
 
 const defaultRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
@@ -19,10 +20,11 @@ const defaultRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 //      golden/util/misc/helper/common/tmp/temp/new/old/copy/backup。
 //   ⑤ **零新增 .mjs/.js 闭集守卫**：全仓工作树 `.mjs`/`.js`/`.cjs`（排除 vendor/node_modules/runtime/_dist/lib/归档）
 //      必须与 js-mjs-allowlist.json（permanent ∪ transitional）双向相等：新增红，已迁/已删未清理同样红。
-// 负例留证 2026-11-13（造红→还原→绿）：
+// 负例留证 2026-11-13 / 2026-12-24（造红→还原→绿）：
 //   ① checks/lanes/foo-oracle.mjs → `FAIL naming-contract: … 期望 .e2e.{mjs,ts} / .entry.{mjs,ts} 或 -lane.{mjs,ts}`；
 //   ② probes/bar-e2e.mjs → `FAIL naming-contract: … 期望 -probe.{mjs,ts}`；
-//   ③ checks/lanes/golden-thing-smoke.mjs → `FAIL naming-contract: … 含禁用词 golden`。
+//   ③ checks/lanes/golden-thing-smoke.mjs → `FAIL naming-contract: … 含禁用词 golden`；
+//   ④ 2026-12-24：js-mjs-allowlist.json 条目缺 metadata 或 reviewBy/expiresAt 过期 → 红。
 const BANNED = new Set(['golden', 'util', 'misc', 'helper', 'common', 'tmp', 'temp', 'new', 'old', 'copy', 'backup'])
 const ALLOWLIST_REL = 'checks/gates/lib/js-mjs-allowlist.json'
 const JS_EXT_RE = /\.(?:m?js|cjs)$/
@@ -57,8 +59,8 @@ function walkJsFiles(base: string, dir = base, acc: string[] = []): string[] {
   return acc
 }
 
-/** 校验工作树 `.mjs/.js/.cjs` 与闭集白名单 `js-mjs-allowlist.json` 双向对齐（禁新增 + 已删/已迁须摘除）。 */
-export function checkJsMjsAllowlist(base: string): string[] {
+/** 校验工作树 `.mjs/.js/.cjs` 与闭集白名单 `js-mjs-allowlist.json` 双向对齐（禁新增 + 已删/已迁须摘除 + 豁免元数据有效未过期）。 */
+export function checkJsMjsAllowlist(base: string, today?: string): string[] {
   const allowlistPath = join(base, ALLOWLIST_REL)
   if (!existsSync(allowlistPath)) {
     return resolve(base) === defaultRoot
@@ -66,9 +68,13 @@ export function checkJsMjsAllowlist(base: string): string[] {
       : []
   }
   const problems: string[] = []
-  let parsed: { permanent?: unknown; transitional?: unknown }
+  let parsed: { permanent?: unknown; transitional?: unknown; metadata?: unknown }
   try {
-    parsed = JSON.parse(readFileSync(allowlistPath, 'utf8')) as { permanent?: unknown; transitional?: unknown }
+    parsed = JSON.parse(readFileSync(allowlistPath, 'utf8')) as {
+      permanent?: unknown
+      transitional?: unknown
+      metadata?: unknown
+    }
   } catch (error: unknown) {
     return [`${ALLOWLIST_REL} → JSON 解析失败（${errorMessage(error)}）`]
   }
@@ -83,6 +89,22 @@ export function checkJsMjsAllowlist(base: string): string[] {
   for (const rel of [...permanent, ...transitional]) {
     if (allowed.has(rel)) problems.push(`${ALLOWLIST_REL} → 重复登记 ${rel}`)
     allowed.add(rel)
+  }
+  const requireMeta = resolve(base) === defaultRoot || parsed.metadata !== undefined
+  if (requireMeta) {
+    const metaMap = parsed.metadata !== null && typeof parsed.metadata === 'object' && !Array.isArray(parsed.metadata)
+      ? parsed.metadata as Record<string, ExemptionGovernanceRecord | undefined>
+      : {}
+    for (const rel of [...allowed].sort()) {
+      for (const msg of validateExemptionRecord(`${ALLOWLIST_REL} ${rel}`, metaMap[rel], today)) {
+        problems.push(msg)
+      }
+    }
+    for (const rel of Object.keys(metaMap).sort()) {
+      if (!allowed.has(rel)) {
+        problems.push(`${ALLOWLIST_REL} → 陈旧 metadata 条目 ${rel} 不在白名单中，须移除`)
+      }
+    }
   }
   const discovered = (
     existsSync(join(base, '.git'))

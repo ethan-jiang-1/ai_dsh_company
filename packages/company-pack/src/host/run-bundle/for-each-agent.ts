@@ -45,21 +45,29 @@ function disposeFiberSafely(fiber: DisposableFiber | undefined): void {
   }
 }
 
+function hasCallable<K extends string>(obj: object, key: K): obj is Record<K, (...args: never[]) => unknown> {
+  return typeof Reflect.get(obj, key) === 'function'
+}
+
 function readAgentRegistry<A>(ctx: Context): AgentRegistryLike<A> | undefined {
-  const get = (ctx as unknown as { get?: (name: string) => unknown }).get
-  if (typeof get === 'function') {
-    return get.call(ctx, 'agents') as AgentRegistryLike<A> | undefined
+  if (hasCallable(ctx, 'get')) {
+    const raw: unknown = ctx.get('agents')
+    if (raw !== null && typeof raw === 'object') return raw
+    return undefined
   }
-  return (ctx as unknown as { agents?: AgentRegistryLike<A> }).agents
+  const direct: unknown = Reflect.get(ctx, 'agents')
+  return direct !== null && typeof direct === 'object' ? direct : undefined
 }
 
 type PresetLookup = { readonly ok: true; readonly preset: string | undefined } | { readonly ok: false }
 
 function readAgentPreset(agent: AgentWithContext): PresetLookup {
   try {
-    const get = (agent.ctx as unknown as { get?: (name: string) => unknown }).get
-    if (typeof get !== 'function') return { ok: true, preset: undefined }
-    const presets = get.call(agent.ctx, 'agentPresets') as { composedPreset?(ctx: Context): string | undefined } | undefined
+    if (!hasCallable(agent.ctx, 'get')) return { ok: true, preset: undefined }
+    const raw: unknown = agent.ctx.get('agentPresets')
+    const presets = raw !== null && typeof raw === 'object'
+      ? raw as { composedPreset?(ctx: Context): string | undefined }
+      : undefined
     return { ok: true, preset: presets?.composedPreset?.(agent.ctx) }
   } catch {
     return { ok: false }
@@ -95,11 +103,12 @@ export function injectEachAgent<A extends AgentWithContext>(
     if (options.filter !== undefined && !options.filter(agent)) return
     attaching.add(agent)
     let fiber: DisposableFiber | undefined
-    const rawInject = (agent.ctx as unknown as {
-      inject: (names: readonly string[], fn: (scope: Context) => void) => DisposableFiber | undefined
-    }).inject
     try {
-      fiber = rawInject.call(agent.ctx, deps, (scope: Context) => {
+      const injectFn = Reflect.get(agent.ctx, 'inject') as (
+        names: readonly string[],
+        fn: (scope: Context) => void,
+      ) => DisposableFiber | undefined
+      fiber = injectFn.call(agent.ctx, deps, (scope: Context) => {
         if (disposed) return
         callback(scope, agent)
       })
@@ -159,9 +168,11 @@ export function injectEachAgent<A extends AgentWithContext>(
     }
   }
 
-  const rawOn = (ctx as unknown as {
-    on: (event: string, listener: (payload: { agent?: A } | undefined) => void) => (() => void) | undefined
-  }).on
+  type DynamicEventRegistrar = (
+    event: string,
+    listener: (payload: { agent?: A } | undefined) => void,
+  ) => (() => void) | undefined
+  const rawOn = Reflect.get(ctx, 'on') as DynamicEventRegistrar
 
   const offCreated = rawOn.call(ctx, 'agent/created', (payload: { agent?: A } | undefined) => {
     if (payload?.agent === undefined) return
@@ -186,15 +197,12 @@ export function injectEachAgent<A extends AgentWithContext>(
   const existing = readAgentRegistry<A>(ctx)?.list?.()
   if (existing !== undefined) {
     for (const agent of existing) attach(agent)
-  } else {
-    const inject = (ctx as unknown as { inject?: (names: readonly string[], fn: (scope: Context) => void) => unknown }).inject
-    const effect = (ctx as unknown as { effect?: unknown }).effect
-    if (typeof inject === 'function' && typeof effect === 'function') {
-      inject.call(ctx, ['agents'], (scope: Context) => {
-        if (disposed) return
-        for (const agent of readAgentRegistry<A>(scope)?.list?.() ?? []) attach(agent)
-      })
-    }
+  } else if (hasCallable(ctx, 'inject') && hasCallable(ctx, 'effect')) {
+    const injectFn = Reflect.get(ctx, 'inject') as (names: readonly string[], fn: (scope: Context) => void) => unknown
+    injectFn.call(ctx, ['agents'], (scope: Context) => {
+      if (disposed) return
+      for (const agent of readAgentRegistry<A>(scope)?.list?.() ?? []) attach(agent)
+    })
   }
 
   const disposeAll = (): void => {
@@ -211,9 +219,8 @@ export function injectEachAgent<A extends AgentWithContext>(
     for (const fiber of active) disposeFiberSafely(fiber)
   }
 
-  const effect = (ctx as unknown as { effect?: (fn: () => () => void) => unknown }).effect
-  if (typeof effect === 'function') {
-    effect.call(ctx, () => () => { disposeAll() })
+  if (hasCallable(ctx, 'effect')) {
+    ctx.effect(() => () => { disposeAll() })
   }
 
   return disposeAll

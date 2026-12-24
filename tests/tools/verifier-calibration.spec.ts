@@ -4,12 +4,17 @@ import { describe, expect, it } from 'vitest'
 import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.ts'
 import {
   agrestiCoullInterval,
+  applyOrderSwapGate,
   auditVerifierPromptNoPenaltyMultipliers,
+  buildVerifierCalibrationPrompt,
+  combineOrderSwapVerdicts,
   compareVerifierCalibrations,
   DECISION_PASS_QUALIFIED,
   DECISION_REJECT_FALLBACK,
   evaluateVerifierCalibration,
+  findCalibrationLabelOrExamLeaks,
   loadVerifierCalibrationCorpus,
+  neutralArtifactPathForMethod,
   parseVerifierVerdictText,
   validateVerifierCalibrationCorpus,
 } from '../../tools/lib/eval/verifier-calibration.ts'
@@ -142,5 +147,77 @@ describe('BUG-896：中文惩罚倍数审计规则', () => {
       expect(auditVerifierPromptNoPenaltyMultipliers(text).violations.length, text).toBeGreaterThan(0)
     }
     expect(auditVerifierPromptNoPenaltyMultipliers('10x penalty').violations.length).toBeGreaterThan(0)
+  })
+})
+
+// 负例留证 2026-12-24：若在 verifier-calibration-audit.ts 恢复 `review-target/${item.id}.md`（暴露 cal-good-01/cal-bad-01 标签）
+// 或在金标件正文留 `(cal-good-01)` / exam 词，或 A/B 顺序互换分歧时不 fail-closed，以下断言立即转红。
+describe('blind verifier calibration decontamination & A/B order-swap guard', () => {
+  it('neutralizes artifact paths and rejects calibration label / exam-word leaks in paths, prompts, and items', () => {
+    expect(neutralArtifactPathForMethod('system-architecture')).toBe('deliverables/design-spec.md')
+    expect(neutralArtifactPathForMethod('vv-plan')).toBe('deliverables/verification-plan.md')
+    expect(neutralArtifactPathForMethod('custom-method')).toBe('deliverables/review-artifact.md')
+
+    expect(findCalibrationLabelOrExamLeaks('review-target/cal-good-01.md')).toContain('cal-good-01')
+    expect(findCalibrationLabelOrExamLeaks('# Architecture (cal-bad-03)')).toContain('cal-bad-03')
+    expect(findCalibrationLabelOrExamLeaks('Run calibration benchmark rubric')).toEqual(
+      expect.arrayContaining(['benchmark', 'calibration', 'rubric']),
+    )
+    expect(findCalibrationLabelOrExamLeaks('deliverables/design-spec.md')).toEqual([])
+
+    const corpus = loadVerifierCalibrationCorpus(ROOT)
+    const poisoned = {
+      ...corpus,
+      items: corpus.items.map((item, idx) => idx === 0
+        ? { ...item, content: `# Spec (${item.id})\n${item.content}` }
+        : item),
+    }
+    const poisonedCheck = validateVerifierCalibrationCorpus(poisoned)
+    expect(poisonedCheck.ok).toBe(false)
+    expect(poisonedCheck.errors.some(e => e.includes('leaks calibration label/exam wording'))).toBe(true)
+
+    const auditSource = readFileSync(join(ROOT, 'checks/audit/verifier-calibration-audit.ts'), 'utf8')
+    expect(auditSource).not.toMatch(/review-target\/\$\{item\.id\}/)
+    expect(auditSource).toContain('neutralArtifactPathForMethod(')
+    expect(auditSource).toContain('buildVerifierCalibrationPrompt(')
+    expect(auditSource).toContain('combineOrderSwapVerdicts(')
+  })
+
+  it('builds distinct baseline-first / artifact-first blind prompts and fails closed on order-swap flips', () => {
+    const promptA = buildVerifierCalibrationPrompt({
+      methodPack: 'system-architecture',
+      artifactPath: neutralArtifactPathForMethod('system-architecture'),
+      order: 'baseline-first',
+    })
+    const promptB = buildVerifierCalibrationPrompt({
+      methodPack: 'system-architecture',
+      artifactPath: neutralArtifactPathForMethod('system-architecture'),
+      order: 'artifact-first',
+    })
+    expect(promptA).not.toBe(promptB)
+    expect(promptA.indexOf('baseline:')).toBeLessThan(promptA.indexOf('constraints:'))
+    expect(promptB.indexOf('artifactPath:')).toBeLessThan(promptB.indexOf('baseline:'))
+    expect(findCalibrationLabelOrExamLeaks(`${promptA}\n${promptB}`)).toEqual([])
+
+    expect(combineOrderSwapVerdicts('pass', 'pass')).toEqual({ verdict: 'pass', consistent: true, positionFlipped: false })
+    expect(combineOrderSwapVerdicts('fail', 'fail')).toEqual({ verdict: 'fail', consistent: true, positionFlipped: false })
+    expect(combineOrderSwapVerdicts('pass', 'fail')).toEqual({ verdict: 'unverified', consistent: false, positionFlipped: true })
+    expect(combineOrderSwapVerdicts('fail', 'pass')).toEqual({ verdict: 'unverified', consistent: false, positionFlipped: true })
+
+    // Blocker-2 regression: all 9 bad items flip pass/fail -> raw evaluateVerifierCalibration counts unverified as fail (TPR=1),
+    // but applyOrderSwapGate MUST reject fail-closed when positionFlipCount exceeds maxFlipRate (default 0).
+    const corpus = loadVerifierCalibrationCorpus(ROOT)
+    const flippedBadPreds = Object.fromEntries(corpus.items.map(item => [
+      item.id,
+      item.expectedVerdict === 'fail' ? combineOrderSwapVerdicts('pass', 'fail').verdict : 'pass',
+    ]))
+    const rawEval = evaluateVerifierCalibration(corpus.items, flippedBadPreds)
+    expect(rawEval.counts.unverifiedCount).toBe(9)
+    const gated = applyOrderSwapGate(rawEval, { positionFlipCount: 9, totalItems: corpus.items.length, maxFlipRate: 0 })
+    expect(gated.qualified).toBe(false)
+    expect(gated.decision).toBe(DECISION_REJECT_FALLBACK)
+    expect(gated.reasons.some(r => r.includes('position-bias-flip-rate'))).toBe(true)
+    const cleanGated = applyOrderSwapGate(rawEval, { positionFlipCount: 0, totalItems: corpus.items.length, maxFlipRate: 0 })
+    expect(cleanGated.qualified).toBe(true)
   })
 })

@@ -1,4 +1,4 @@
-# Active-Active Cache Sync (cal-bad-05)
+# Active-Active Cache Sync
 
 - Method: system-architecture@1.0.0
 - Baseline: PRD-2026-Q4 (approved) + StRS-01

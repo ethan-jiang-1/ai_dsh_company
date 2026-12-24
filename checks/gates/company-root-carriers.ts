@@ -27,16 +27,18 @@ import type { GateContext } from './lib/worktree-files.ts'
 //   B) 治理文档/门禁面：BUG-175..183 同源——门禁与 tools/lib 各自手写 `/^---\r?\n/` 与 `/^##\s+/` 裸切分，
 //      绕过 `repo-markdown.ts` / `markdown-shape-core.ts` 原语（门禁文件总数不净增，并入本载体垄断门）。
 // 机械对账：
-//   ① src/host 里同时出现「公司盘路径特征」与「写调用」（AST，`WRITE_CALLS` = sync + promises；只 import 写原语不算）
-//      的模块，必须在 CARRIERS / EXEMPT / KNOWN_GAP 三档之一；
+//   ① src/host 里任何出现 AST 写调用（`UNAMBIGUOUS_WRITE_CALLS` 或从 `node:fs*` 导入的 `AMBIGUOUS_FS_WRITE_CALLS`；
+//      不再用 `COMPANY_REF` 文本预筛，防间接传参写盘逃逸；只 import 写原语不算）的模块，必须在 CARRIERS / EXEMPT / KNOWN_GAP 三档之一；
 //   ② 登记项自身必须可解析：module 存在、CARRIERS 的 symbol 在文件里出现、KNOWN_GAP 的 bug 卡存在；
 //   ③ checks/gates/、checks/lib/、probes/lib/、tools/lib/（排除 MARKDOWN_PRIMITIVES）的 AST 正则字面量与 RegExp 构造
 //      不得出现裸 YAML frontmatter 正则或裸 Markdown `##` 节切分正则（精确报 file:line）。
 //   ④ checks/gates/、checks/lib/、probes/lib/、tools/lib/（排除登记表与已登记的 WORKSPACE_TOOLING 成员）里，
 //      写调用的路径实参把 `.dsh-company` 当路径段用 → 必须在 WORKSPACE_TOOLING 登记 module + symbol + reason。
 //   ⑤ session-store 键派生单一家（2026-11-21，BUG-286 F3）：`sessions/<键>` 只许经 `tools/lib/session/session-store-key.ts`。
-// 负例留证 2026-11-13 / 2026-11-14 / 2026-11-21：
+// 负例留证 2026-11-13 / 2026-11-14 / 2026-11-21 / 2026-12-24：
 //   - 新建未登记 host writer → `FAIL company-root-carriers: … → 未登记的公司盘写入口`；
+//   - 2026-12-24 破壁复现：新建不含 `.dsh-company`/`RUN_BUNDLE_PATHS` 字面量的间接传参 `writeTextInside`/`node:fs/promises` 写入口
+//     → 红并指路 `writeCompanyAtomic` / `carrier-registry.ts`；非 fs 同名 `sessionTitle.rename`/`persistence.open` 不误红；
 //   - 在任一非原语门禁植入 `/^##\s+/` 或 `/^---\r?\n/` → `FAIL company-root-carriers: … → 禁止手写裸 …`；
 //   - 把 `checks/lanes/snapshot-motion.e2e.ts` 的 `sessionStoreKey(cwd)` 还原成手写 → 红，接回 → 绿。
 
@@ -44,7 +46,6 @@ const HOST = 'packages/company-pack/src/host'
 const GOVERNANCE_DIRS = ['checks/gates', 'checks/lib', 'probes/lib', 'tools/lib']
 const SRC_FRONTMATTER_DIR = 'packages/company-pack/src'
 const SRC_FRONTMATTER_OWNER = 'packages/company-pack/src/lib/docs/markdown-shape-core.ts'
-const COMPANY_REF = /\.dsh-company|companyHomeOf|companyFilePath|RUN_BUNDLE_PATHS|RUN_BUNDLE_DIR|runBundleRel/
 const RAW_FRONTMATTER_RE = new RegExp(
   String.raw`^\^(?:\(\?:(?:\\uFEFF|\\ufeff|\\xEF\\xBB\\xBF|\uFEFF)\)\?`
   + String.raw`|(?:\\uFEFF|\\ufeff|\\xEF\\xBB\\xBF|\uFEFF)\?)?---(?:\\r\?\\n|\\n|\\s|\s|\$)`,
@@ -73,15 +74,24 @@ function walkMatching(dir: string, matches: (name: string) => boolean): string[]
   return out.sort()
 }
 
-/** 写调用集合（sync + promises + safe-file 写入包装，按 callee 名判、不看 import 行）。开放集合：新 API 由盲审补入。 */
-const WRITE_CALLS = new Set([
+/** 明确属于 FS/safe-file 的写调用（无需模块来源消歧，任意 host 文件出现即须登记）。 */
+const UNAMBIGUOUS_WRITE_CALLS = new Set([
   'writeFileSync', 'appendFileSync', 'renameSync', 'mkdirSync', 'rmSync', 'cpSync', 'unlinkSync', 'linkSync', 'writeCompanyAtomic',
-  'writeFile', 'appendFile', 'rename', 'mkdir', 'rm', 'cp', 'unlink', 'link',
-  'createWriteStream', 'openSync', 'open', 'copyFileSync', 'copyFile', 'writeSync', 'truncateSync', 'truncate',
+  'createWriteStream', 'openSync', 'copyFileSync', 'writeSync', 'truncateSync',
   'ensureHostDir', 'writeFileExclusive', 'publishFileExclusive', 'renameHostPath', 'unlinkHostPath',
   'removeHostPath', 'removeEmptyDir', 'writeHostAtomic', 'copyHostFile', 'copyHostDirTree',
   'touchHostPath', 'writeTextInside', 'removeTextInside', 'writeHostLocalText',
 ])
+
+/** 易与业务服务方法同名的短写调用（如 `sessionTitle.rename` / `persistence.open`）：仅当来自 `node:fs*` 导入或命名空间时才判写调用。 */
+const AMBIGUOUS_FS_WRITE_CALLS = new Set([
+  'writeFile', 'appendFile', 'rename', 'mkdir', 'rm', 'cp', 'unlink', 'link', 'open', 'copyFile', 'truncate',
+])
+
+const FS_MODULE_SPECIFIERS = new Set(['node:fs', 'node:fs/promises', 'fs', 'fs/promises'])
+
+/** 写调用总集（供工具盘 `.dsh-company` 路径参数扫描共用）。 */
+const WRITE_CALLS = new Set([...UNAMBIGUOUS_WRITE_CALLS, ...AMBIGUOUS_FS_WRITE_CALLS])
 
 /** session-store 键派生的唯一家（BUG-286 / F3「根与键各自派生」同族）。 */
 const SESSION_KEY_HOME = 'tools/lib/session/session-store-key.ts'
@@ -169,16 +179,117 @@ function callName(node: ts.Node, aliases?: ReadonlyMap<string, string>): string 
   return undefined
 }
 
-/** 首个写调用所在行（1-based）；没有写调用 = undefined（只读模块不误判）。 */
+interface HostFsBindings {
+  readonly aliases: ReadonlyMap<string, string>
+  readonly fsAmbiguousAliases: ReadonlyMap<string, string>
+  readonly fsNamespaces: ReadonlySet<string>
+}
+
+function isFsImportSpecifier(spec: string): boolean {
+  return FS_MODULE_SPECIFIERS.has(spec)
+}
+
+function collectHostFsBindings(sf: ts.SourceFile): HostFsBindings {
+  const aliases = new Map<string, string>()
+  const fsAmbiguousAliases = new Map<string, string>()
+  const fsNamespaces = new Set<string>()
+
+  for (const stmt of sf.statements) {
+    if (!ts.isImportDeclaration(stmt) || !ts.isStringLiteral(stmt.moduleSpecifier)) continue
+    const fromFs = isFsImportSpecifier(stmt.moduleSpecifier.text)
+    const clause = stmt.importClause
+    if (clause === undefined) continue
+    if (fromFs && clause.name !== undefined) fsNamespaces.add(clause.name.text)
+    const bindings = clause.namedBindings
+    if (bindings === undefined) continue
+    if (ts.isNamespaceImport(bindings)) {
+      if (fromFs) fsNamespaces.add(bindings.name.text)
+    } else if (ts.isNamedImports(bindings)) {
+      for (const el of bindings.elements) {
+        const imported = el.propertyName?.text ?? el.name.text
+        if (fromFs && imported === 'promises') {
+          fsNamespaces.add(el.name.text)
+        } else if (UNAMBIGUOUS_WRITE_CALLS.has(imported)) {
+          aliases.set(el.name.text, imported)
+        } else if (fromFs && AMBIGUOUS_FS_WRITE_CALLS.has(imported)) {
+          fsAmbiguousAliases.set(el.name.text, imported)
+        }
+      }
+    }
+  }
+
+  const collectDecl = (node: ts.Node): void => {
+    if (ts.isVariableDeclaration(node) && node.initializer !== undefined) {
+      const init = node.initializer
+      if (ts.isIdentifier(node.name)) {
+        if (ts.isPropertyAccessExpression(init)) {
+          const prop = init.name.text
+          const baseIsFs = ts.isIdentifier(init.expression) && fsNamespaces.has(init.expression.text)
+          if (baseIsFs && prop === 'promises') {
+            fsNamespaces.add(node.name.text)
+          } else if (UNAMBIGUOUS_WRITE_CALLS.has(prop)) {
+            aliases.set(node.name.text, prop)
+          } else if (baseIsFs && AMBIGUOUS_FS_WRITE_CALLS.has(prop)) {
+            fsAmbiguousAliases.set(node.name.text, prop)
+          }
+        } else if (ts.isIdentifier(init)) {
+          const mapped = aliases.get(init.text)
+          if (mapped !== undefined) aliases.set(node.name.text, mapped)
+          else if (UNAMBIGUOUS_WRITE_CALLS.has(init.text)) aliases.set(node.name.text, init.text)
+          const amb = fsAmbiguousAliases.get(init.text)
+          if (amb !== undefined) fsAmbiguousAliases.set(node.name.text, amb)
+        }
+      } else if (ts.isObjectBindingPattern(node.name)) {
+        const fromFsInit = (ts.isIdentifier(init) && fsNamespaces.has(init.text))
+          || (ts.isPropertyAccessExpression(init) && init.name.text === 'promises'
+            && ts.isIdentifier(init.expression) && fsNamespaces.has(init.expression.text))
+        for (const el of node.name.elements) {
+          if (!ts.isIdentifier(el.name)) continue
+          const prop = el.propertyName && ts.isIdentifier(el.propertyName) ? el.propertyName.text : el.name.text
+          if (UNAMBIGUOUS_WRITE_CALLS.has(prop)) aliases.set(el.name.text, prop)
+          else if (fromFsInit && AMBIGUOUS_FS_WRITE_CALLS.has(prop)) fsAmbiguousAliases.set(el.name.text, prop)
+        }
+      }
+    }
+    ts.forEachChild(node, collectDecl)
+  }
+  ts.forEachChild(sf, collectDecl)
+  return { aliases, fsAmbiguousAliases, fsNamespaces }
+}
+
+function isFsNamespaceExpr(expr: ts.Expression, fsNamespaces: ReadonlySet<string>): boolean {
+  if (ts.isIdentifier(expr)) return fsNamespaces.has(expr.text)
+  if (ts.isPropertyAccessExpression(expr) && expr.name.text === 'promises') {
+    return ts.isIdentifier(expr.expression) && fsNamespaces.has(expr.expression.text)
+  }
+  return false
+}
+
+/** 首个 host 写调用所在行（1-based）；明确写原语全量拦，短名仅从 `node:fs*` 导入时拦（避免 `sessionTitle.rename` / `persistence.open` 误报）。 */
 function firstWriteCallLine(sf: ts.SourceFile): number | undefined {
-  const aliases = collectWriteAliases(sf)
+  const { aliases, fsAmbiguousAliases, fsNamespaces } = collectHostFsBindings(sf)
   let line: number | undefined
   const visit = (node: ts.Node): void => {
     if (line !== undefined) return
-    const name = callName(node, aliases)
-    if (name !== undefined && WRITE_CALLS.has(name)) {
-      line = sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1
-      return
+    if (ts.isCallExpression(node)) {
+      const callee = node.expression
+      let matched = false
+      if (ts.isIdentifier(callee)) {
+        const mapped = aliases.get(callee.text) ?? callee.text
+        matched = UNAMBIGUOUS_WRITE_CALLS.has(mapped) || fsAmbiguousAliases.has(callee.text)
+      } else if (ts.isPropertyAccessExpression(callee) && ts.isIdentifier(callee.name)) {
+        const prop = callee.name.text
+        matched = UNAMBIGUOUS_WRITE_CALLS.has(prop)
+          || (AMBIGUOUS_FS_WRITE_CALLS.has(prop) && isFsNamespaceExpr(callee.expression, fsNamespaces))
+      } else if (ts.isElementAccessExpression(callee) && ts.isStringLiteralLike(callee.argumentExpression)) {
+        const prop = callee.argumentExpression.text
+        matched = UNAMBIGUOUS_WRITE_CALLS.has(prop)
+          || (AMBIGUOUS_FS_WRITE_CALLS.has(prop) && isFsNamespaceExpr(callee.expression, fsNamespaces))
+      }
+      if (matched) {
+        line = sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1
+        return
+      }
     }
     ts.forEachChild(node, visit)
   }
@@ -402,14 +513,13 @@ export function run({
   for (const absolute of files) {
     const rel = absolute.slice(root.length + 1)
     const text = readFileSync(absolute, 'utf8')
-    if (!COMPANY_REF.test(text)) continue
     const sf = ts.createSourceFile(rel, text, ts.ScriptTarget.Latest, true)
     const line = firstWriteCallLine(sf)
     if (line === undefined) continue
     writers += 1
     if (!registered.has(rel)) {
       problems.push(
-        `${rel}:${String(line)} → 未登记的公司盘写入口（登记到 checks/lib/carrier-registry.ts 的 CARRIERS / EXEMPT / KNOWN_GAP）`,
+        `${rel}:${String(line)} → 未登记的公司盘写入口（写公司盘改走 writeCompanyAtomic 并登记 CARRIERS，写盘外登记 EXEMPT — checks/lib/carrier-registry.ts）`,
       )
     }
   }

@@ -23,16 +23,20 @@ import { join } from 'node:path'
 import { createHash } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 import ts from 'typescript'
+import { validateExemptionRecord, type ExemptionGovernanceRecord } from '../../../checks/lib/coverage-baseline.ts'
 import { repositoryRoot as ROOT } from '../../../tools/lib/core/repository-layout.ts'
 
 // ── 钉住的天花板（只降不升；改动必须写日期 + 理由）──────────────────────────────
-// 2026-12-23 收紧至实测值（消除原 2026-12-09/14 松弛：srcAsUnknownAs -23、srcRecordUnknown -17、testAsNever -123、testAsUnknownAs -30、unknownCast -14）。
+// 2026-12-24 收紧至实测值并纳管 R4 逐文件棘轮（srcAsUnknownAs 59->44、testAsNever 470->400、testAsUnknownAs 156->155、unknownCast 220->204；新增 R4 三项逐文件基线）。
 /** 计数型 metric：file → count，聚合量上限。 */
 const STATIC_AUDIT_CEILINGS = {
-  srcAsUnknownAs: 59,
+  srcAsUnknownAs: 44,
   srcRecordUnknown: 53,
-  testAsNever: 470,
-  testAsUnknownAs: 156,
+  srcSilentCatchReturn: 51,
+  srcUnfilteredFallbackCatch: 105,
+  srcFailOpenUndefined: 52,
+  testAsNever: 400,
+  testAsUnknownAs: 155,
   frozenHeaderReadAllowlist: 0,
   clientRawSlotRegisterAllowlist: 0,
   clientTopLevelCollectionAllowlist: 3,
@@ -42,7 +46,7 @@ const STATIC_AUDIT_LIST_CEILINGS = {
   hostDirectFsAllowlist: 3,
   hostRawFsMutatorAllowlist: 11,
 } as const
-const UNKNOWN_CAST_CEILING = 220
+const UNKNOWN_CAST_CEILING = 204
 const COVERAGE_EXEMPTION_CEILING = 4
 /** 覆盖率地板总和的下限（2026-12-09 实测）：单个文件地板被下调会让总和下降 → 红；
  *  删除/合并源文件带来的合法下降 = 一次性改这里并写理由。 */
@@ -241,8 +245,38 @@ describe('债务天花板（只降不升）', () => {
   it('static-audit 各 metric 的聚合量不超天花板，且 metric 清单不漂移', () => {
     const baseline = readJson('checks/lib/static-audit-baselines.json')
     const expectedMetrics = [...Object.keys(STATIC_AUDIT_CEILINGS), ...Object.keys(STATIC_AUDIT_LIST_CEILINGS)].sort()
-    const metrics = Object.keys(baseline).filter(key => typeof baseline[key] === 'object' && baseline[key] !== null).sort()
+    const metrics = Object.keys(baseline)
+      .filter(key => key !== 'allowlistMeta' && typeof baseline[key] === 'object' && baseline[key] !== null)
+      .sort()
     expect(metrics, 'static-audit 的 metric 清单变了：新增债务族必须显式更新本 spec 的天花板').toEqual(expectedMetrics)
+    const rawAllowlistMeta = baseline.allowlistMeta
+    const allowlistMeta: Record<string, unknown> = (
+      rawAllowlistMeta !== null && typeof rawAllowlistMeta === 'object' && !Array.isArray(rawAllowlistMeta)
+        ? Object.fromEntries(Object.entries(rawAllowlistMeta))
+        : {}
+    )
+    const governedAllowlist = new Set<string>([
+      ...((baseline.hostDirectFsAllowlist ?? []) as string[]),
+      ...((baseline.hostRawFsMutatorAllowlist ?? []) as string[]),
+      ...Object.keys(baseline.frozenHeaderReadAllowlist ?? {}),
+      ...Object.keys(baseline.clientRawSlotRegisterAllowlist ?? {}),
+      ...Object.keys(baseline.clientTopLevelCollectionAllowlist ?? {}),
+    ])
+    for (const rel of [...governedAllowlist].sort()) {
+      const entry = allowlistMeta[rel]
+      const record: ExemptionGovernanceRecord | undefined = (
+        entry !== null && typeof entry === 'object' && !Array.isArray(entry)
+          ? {
+            reason: typeof Reflect.get(entry, 'reason') === 'string' ? String(Reflect.get(entry, 'reason')) : undefined,
+            expiresAt: typeof Reflect.get(entry, 'expiresAt') === 'string' ? String(Reflect.get(entry, 'expiresAt')) : undefined,
+            reviewBy: typeof Reflect.get(entry, 'reviewBy') === 'string' ? String(Reflect.get(entry, 'reviewBy')) : undefined,
+            approver: typeof Reflect.get(entry, 'approver') === 'string' ? String(Reflect.get(entry, 'approver')) : undefined,
+          }
+          : undefined
+      )
+      expect(validateExemptionRecord(rel, record), `${rel} allowlistMeta 必须合规且未过期`).toEqual([])
+    }
+    expect(Object.keys(allowlistMeta).sort()).toEqual([...governedAllowlist].sort())
     for (const [metric, ceiling] of Object.entries(STATIC_AUDIT_CEILINGS)) {
       // 形状守卫：本 spec 只认「file → count」两层的 number 叶子；嵌套或非数值会让聚合量归零而静默变绿。
       const malformed = Object.entries((baseline[metric] ?? {}) as Json)

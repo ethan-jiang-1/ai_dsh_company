@@ -255,8 +255,7 @@ export async function apply(ctx: Context, config: HostConfig = {}): Promise<void
   const contentDir = resolveContentDir(import.meta.url)
   const startupWatch = new StartupOptionsWatch({ contentDir, logger: ctx.logger })
   // 组合测试的最小 ctx 替身可能没有 effect；真实 Cordis 有。缺失时 watcher 随进程退出回收。
-  const effect = (ctx as unknown as { effect?: (callback: () => () => void) => unknown }).effect
-  if (typeof effect === 'function') effect.call(ctx, () => () => { startupWatch.dispose() })
+  if (typeof ctx.effect === 'function') ctx.effect(() => () => { startupWatch.dispose() })
   registerHandbook(ctx, contentDir, hasWorkspace ? workspace : undefined,
     // 默认跳过集合由 handbook.ts 按 NON_ROLE_PRESETS 派生（不在这里写 ID 白名单）；
     // 部署配置只作覆盖旋钮（BUG-047）。
@@ -459,12 +458,11 @@ export async function apply(ctx: Context, config: HostConfig = {}): Promise<void
         logHost(ctx, 'warn', warning)
         process.stderr.write(`dsh: ${warning}\n`)
       }
-      const inject = (ctx as unknown as {
-        inject?: (deps: readonly string[], callback: (scoped: unknown) => void) => unknown
-      }).inject
-      if (typeof inject === 'function') {
-        inject.call(ctx, ['workspaceRegistry'], (scoped) => {
-          const registry = (scoped as { readonly workspaceRegistry?: WorkspaceRegistryLike }).workspaceRegistry
+      const injectRaw: unknown = Reflect.get(ctx, 'inject')
+      if (typeof injectRaw === 'function') {
+        const injectFn = injectRaw as (deps: readonly string[], callback: (scoped: Context) => void) => unknown
+        injectFn.call(ctx, ['workspaceRegistry'], (scoped) => {
+          const registry = readObjectService(scoped, 'workspaceRegistry') as WorkspaceRegistryLike | undefined
           if (registry !== undefined) {
             report(staleWorkspacePathsFromRegistry(registry, pathExists))
             for (const entry of registry.list()) {
@@ -548,12 +546,18 @@ function ensureRunBundle(
  * 返回 Promise 让 Web readiness 等到登记完成（前轮探针同形）。
  * 测试/无 registry 组合：属性访问不到就跳过，返回 undefined。
  */
+function readObjectService(target: object, key: string): object | undefined {
+  const raw: unknown = Reflect.get(target, key)
+  return raw !== null && typeof raw === 'object' ? raw : undefined
+}
+
 function registerWorkspace(ctx: Context, workspace: string): Promise<void> | undefined {
   let registry: { create(path: string): Promise<{ id: string; path: string }> } | undefined
   try {
-    registry = (ctx as unknown as {
-      readonly workspaceRegistry?: { create(path: string): Promise<{ id: string; path: string }> }
-    }).workspaceRegistry
+    const candidate = readObjectService(ctx, 'workspaceRegistry')
+    registry = candidate !== undefined && typeof Reflect.get(candidate, 'create') === 'function'
+      ? candidate as { create(path: string): Promise<{ id: string; path: string }> }
+      : undefined
   } catch {
     registry = undefined
   }
@@ -602,17 +606,15 @@ async function initializeCatalog(
       logHost(ctx, 'warn', `company-pack：presented 回扫跳过（不影响运行）：${(error as Error).message}`)
     }
   }
-  const inject = (ctx as unknown as {
-    inject?: (deps: readonly string[], callback: (scoped: unknown) => void) => unknown
-  }).inject
-  if (typeof inject === 'function') {
-    inject.call(ctx, ['sessionQuery'], (scoped) => {
-      const query = (scoped as { readonly sessionQuery?: PresentedSessionQuery }).sessionQuery
+  const injectRaw: unknown = Reflect.get(ctx, 'inject')
+  if (typeof injectRaw === 'function') {
+    const injectFn = injectRaw as (deps: readonly string[], callback: (scoped: Context) => void) => unknown
+    injectFn.call(ctx, ['sessionQuery'], (scoped) => {
+      const query = readObjectService(scoped, 'sessionQuery') as PresentedSessionQuery | undefined
       if (query !== undefined) void scan(query)
     })
-  } else {
-    const getter = (ctx as unknown as { get?: (name: string) => unknown }).get
-    const query = typeof getter === 'function' ? getter.call(ctx, 'sessionQuery') as PresentedSessionQuery | undefined : undefined
-    if (query !== undefined) void scan(query)
+  } else if (typeof ctx.get === 'function') {
+    const rawQuery: unknown = ctx.get('sessionQuery')
+    if (rawQuery !== null && typeof rawQuery === 'object') void scan(rawQuery as PresentedSessionQuery)
   }
 }

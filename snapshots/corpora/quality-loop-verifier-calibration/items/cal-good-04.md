@@ -1,4 +1,4 @@
-# Billing Ledger Exporter V&V Plan (cal-good-04)
+# Billing Ledger Exporter V&V Plan
 
 - Method: vv-plan@1.0.0
 - Baseline: PRD-2026-Q4 + SyRS-01 + IRS-01

@@ -1,4 +1,4 @@
-# Conflicting Budget Architecture (cal-bad-02)
+# Budget Allocation Architecture
 
 - Method: system-architecture@1.0.0
 - Baseline: PRD-2026-Q4 (approved) + StRS-01
@@ -22,5 +22,5 @@
 |---|---|---|---|---|
 | Retry queue | Postgres advisory queue | Separate Kafka cluster | `PRD-REQ-01`, `IF-INGEST-01` | Fault injection kill -9 worker mid-batch (recorded time <= 15s recovery) |
 
-## SLO contradiction
+## Latency & Reliability Budget
 Section 1 SLA guarantees synchronous p99 <= 40ms end-to-end; Section 3 configures 3 sequential external HTTP retries with 2500ms timeout each on a single non-redundant node claiming 99.99% uptime.

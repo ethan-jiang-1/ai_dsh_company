@@ -293,4 +293,11 @@ test('Eval Wave 4 CLI：tool-usage-audit --self-test & escape-rate-audit --self-
   assert.ok(Array.isArray(liveWindow.recurrenceHotspots))
   assert.ok(Array.isArray(liveWindow.structuralDebtTop))
   assert.ok((liveWindow.typeEscapeInventory?.totalTestEscapes ?? 0) > 0)
+
+  // 负例留证 2026-12-24：--max-circuit-breakers 0 在存在跨波次复发热点时 fail-closed 退出 1 并点名模块；放宽上限时绿。
+  const cbFail = runScript('checks/audit/escape-rate-audit.ts', ['--window-days', '30', '--max-circuit-breakers', '0'])
+  assert.equal(cbFail.code, 1)
+  assert.match(cbFail.stderr, /CIRCUIT_BREAKER count .* exceeds --max-circuit-breakers 0/)
+  const cbPass = runScript('checks/audit/escape-rate-audit.ts', ['--window-days', '30', '--max-circuit-breakers', '999'])
+  assert.equal(cbPass.code, 0, cbPass.stdout + cbPass.stderr)
 })
