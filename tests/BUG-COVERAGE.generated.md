@@ -7,8 +7,8 @@
 
 | 指标 | 数量 |
 |---|---|
-| 已修卡 | 1113 |
-| 有具名守卫 | 1008 |
+| 已修卡 | 1116 |
+| 有具名守卫 | 1011 |
 | 无具名守卫 | 105 |
 | 覆盖率 | 90.6% |
 
@@ -39,12 +39,12 @@
 | tests/host/company-node/hub-duty.spec.ts | 14 | 763、777、791、793、820、821、858、883、894、908、932、970、977、1015 |
 | tests/lib/docs/requirements-check.spec.ts | 14 | 160、169、338、370、382、420、491、492、504、505、543、900、939、942 |
 | tests/checks/round7-gate-hardening.test.ts | 13 | 1071、1111、1112、1113、1114、1115、1116、1117、1118、1119、1120、1121、1122 |
+| tests/host/ledger/presented-domain.spec.ts | 12 | 346、457、466、477、478、479、576、652、1032、1065、1093、1159 |
 | tests/checks/gates-negative.test.ts | 11 | 816、831、849、867、910、923、1053、1056、1133、1135、1136 |
 | tests/client/cultivation/cultivation-compose-context.spec.ts | 11 | 350、396、397、468、485、490、541、562、958、959、1103 |
 | tests/host/commands/deliverables-command.spec.ts | 11 | 058、465、477、552、654、656、677、781、782、794、826 |
 | tests/host/commands/req-command.spec.ts | 11 | 057、058、060、343、374、420、513、543、661、685、930 |
 | tests/host/hub/hub-store.spec.ts | 11 | 764、770、771、804、820、842、855、871、969、1014、1076 |
-| tests/host/ledger/presented-domain.spec.ts | 11 | 346、457、466、477、478、479、576、652、1032、1065、1093 |
 | tests/checks/ci-security-gates-round2.test.ts | 10 | 878、879、890、891、992、993、994、1057、1058、1059 |
 | tests/checks/fix-evidence.test.ts | 10 | 177、178、181、182、867、873、925、995、1055、1134 |
 | tests/client/contract/attention-history.spec.ts | 10 | 292、304、323、332、450、458、473、540、621、624 |
@@ -130,6 +130,7 @@
 | tests/repo/release/docs-only.spec.ts | 4 | 280、281、282、866 |
 | tests/session/session-diagnose.spec.ts | 4 | 030、352、423、1150 |
 | tests/tools/browser-audit.spec.ts | 4 | 631、638、655、666 |
+| tests/tools/meta-shape-parity.spec.ts | 4 | 371、1140、1142、1159 |
 | tests/tools/quality-loop.spec.ts | 4 | 056、059、682、705 |
 | tests/tools/team.spec.ts | 4 | 830、865、877、1128 |
 | tests/client/company-client-composition.spec.ts | 3 | 341、544、844 |
@@ -285,7 +286,6 @@
 | tests/tools/hub-backup.spec.ts | 1 | 830 |
 | tests/tools/markdown-lines-parity.spec.ts | 1 | 381 |
 | tests/tools/markdown-table-parity.spec.ts | 1 | 356 |
-| tests/tools/meta-shape-parity.spec.ts | 1 | 371 |
 | tests/tools/question-stop.spec.ts | 1 | 022 |
 | tests/tools/refactor-drift.spec.ts | 1 | 202 |
 | tests/tools/retired-paths.spec.ts | 1 | 207 |
@@ -1393,7 +1393,9 @@
 | 1136 | 2026-12-24 | tests/checks/gates-negative.test.ts |
 | 1137 | 2026-12-24 | tests/repo/budget/asset-lanes-routing.spec.ts |
 | 1138 | 2026-12-24 | tests/repo/release/ci-cache-hygiene.spec.ts；tests/ui/ui-expected.spec.ts |
+| 1140 | 2026-12-24 | tests/tools/meta-shape-parity.spec.ts |
 | 1141 | 2026-12-24 | tests/checks/company-root-carriers.test.ts |
+| 1142 | 2026-12-24 | tests/tools/meta-shape-parity.spec.ts |
 | 1148 | 2026-12-24 | tests/checks/audit-scripts.test.ts；tests/tools/verifier-calibration.spec.ts |
 | 1149 | 2026-12-24 | tests/session/feedback-trace.spec.ts |
 | 1150 | 2026-12-24 | tests/session/session-diagnose.spec.ts |
@@ -1404,6 +1406,7 @@
 | 1155 | 2026-12-24 | tests/lib/docs/prd-check.spec.ts |
 | 1157 | 2026-12-24 | tests/lib/shared/path-sanitize.spec.ts |
 | 1158 | 2026-12-24 | tests/host/contract/tool-output-sanitizer.spec.ts |
+| 1159 | 2026-12-24 | tests/host/ledger/presented-domain.spec.ts；tests/tools/meta-shape-parity.spec.ts |
 | 1166 | 2026-12-24 | tests/tools/verifier-calibration.spec.ts |
 | 1167 | 2026-12-24 | tests/tools/verifier-calibration.spec.ts |
 | 1168 | 2026-12-24 | tests/tools/verifier-calibration.spec.ts |

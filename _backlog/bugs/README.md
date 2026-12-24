@@ -11,15 +11,12 @@
 | 缺陷卡 | 严重级 | 状态 | 一句话 |
 |---|---|---|---|
 | [BUG-1139-dev-process-lease-holder-sigterm-without-liveness-check](BUG-1139-dev-process-lease-holder-sigterm-without-liveness-check.md) | P1 | 调查中 | dev-process 用过期 lease 文件合成 holder 并直接 SIGT… |
-| [BUG-1140-metaproblemsof-twin-diverges-on-impossible-dates](BUG-1140-metaproblemsof-twin-diverges-on-impossible-dates.md) | P1 | 调查中 | metaProblemsOf 双实现分裂——不可能日历日期上产品面板判红、仓库审计与… |
-| [BUG-1142-parsemeta-twin-diverges-on-quotes-comments-frontmatter](BUG-1142-parsemeta-twin-diverges-on-quotes-comments-frontmatter.md) | P1 | 调查中 | parseMeta 双实现分裂——带引号值 / 行内 # 注释 / frontmat… |
 | [BUG-1143-prune-runtime-unregistered-days-zero-and-substring-protection](BUG-1143-prune-runtime-unregistered-days-zero-and-substring-protection.md) | P1 | 调查中 | prune-runtime --prune-unregistered 删除集无年龄门… |
 | [BUG-1144-release-stamp-writes-dirty-false-and-no-flag-allowlist](BUG-1144-release-stamp-writes-dirty-false-and-no-flag-allowlist.md) | P1 | 调查中 | release --stamp 无条件写 manifest.dirty = fals… |
 | [BUG-1145-attention-question-content-key-collides-after-summary-fold](BUG-1145-attention-question-content-key-collides-after-summary-fold.md) | P1 | 调查中 | attention 跨源去重用 160 字折叠后的 what 当键 → 两条不同挂起… |
 | [BUG-1146-subagent-history-invalidation-key-omits-address](BUG-1146-subagent-history-invalidation-key-omits-address.md) | P1 | 调查中 | 子代理历史扫描的失效键只编 target.id，漏 parentSessionId … |
 | [BUG-1147-live-pending-cwd-never-populated-cross-workspace-bleed](BUG-1147-live-pending-cwd-never-populated-cross-workspace-bleed.md) | P1 | 调查中 | LivePending.cwd 永不填充 → 工作区过滤对 byId 缺席会话 fa… |
 | [BUG-1156-canonicaljson-deep-nesting-stack-overflow-drops-tool-result](BUG-1156-canonicaljson-deep-nesting-stack-overflow-drops-tool-result.md) | P1 | 调查中 | no-progress-gate 的 canonicalJson 深嵌套栈溢出 → … |
-| [BUG-1159-parsemeta-bad-quote-keeps-raw-value-and-siblings-ignore-problems](BUG-1159-parsemeta-bad-quote-keeps-raw-value-and-siblings-ignore-problems.md) | P1 | 调查中 | parseMeta 坏引号改为「保留原文」→ slug 变带引号垃圾串，两个兄弟消费… |
 | [BUG-1160-for-each-agent-pendingreconcile-dead-code-in-reconcile-path](BUG-1160-for-each-agent-pendingreconcile-dead-code-in-reconcile-path.md) | P1 | 调查中 | for-each-agent 的 pendingReconcile 兜底在 reco… |
 | [BUG-1161-rotating-log-backupsafe-disables-rotation-unbounded-growth](BUG-1161-rotating-log-backupsafe-disables-rotation-unbounded-growth.md) | P1 | 调查中 | rotating-log 的 backupSafe 把「<log>.1 是软链」从安… |
 | [BUG-1162-cultivation-reject-reason-yaml-truncation-and-field-loss](BUG-1162-cultivation-reject-reason-yaml-truncation-and-field-loss.md) | P1 | 调查中 | /cultivation reject 的理由未经 YAML 标量校验写入 fron… |
@@ -27,7 +24,7 @@
 | [BUG-1164-parsemotionledger-silently-drops-all-dash-data-rows](BUG-1164-parsemotionledger-silently-drops-all-dash-data-rows.md) | P1 | 调查中 | parseMotionLedger 把「全 - 单元格的数据行」当分隔行静默丢弃，不… |
 | [BUG-1165-cultivation-actions-throw-at-unprotected-ui-call-sites](BUG-1165-cultivation-actions-throw-at-unprotected-ui-call-sites.md) | P1 | 调查中 | cultivation-actions 把拒绝实现成 throw，4 处 UI 调用… |
 
-> 第八轮（2026-12-24，48 张 `BUG-1133..1180`：6 P0 + 42 P1；已修归档 32/48，剩余活跃 16）：见 [bug-hunt-round8](../research/bug-hunt-round8/README.md) 与 [分批修复计划](../research/bug-hunt-round8/2026-12-24-round8-fix-plan.md)。
+> 第八轮（2026-12-24，48 张 `BUG-1133..1180`：6 P0 + 42 P1；已修归档 35/48，剩余活跃 13）：见 [bug-hunt-round8](../research/bug-hunt-round8/README.md) 与 [分批修复计划](../research/bug-hunt-round8/2026-12-24-round8-fix-plan.md)。
 > 第七轮（2026-12-23，70 张 `BUG-1063..1132`：12 P0 + 58 P1，已修归档）：见 [bug-hunt-round7](../_archive/research/bug-hunt-round7/README.md) 与 [计划与聚类](../_archive/research/bug-hunt-round7/2026-12-23-round7-bug-hunt-plan.md)。
 > 第六轮（2026-12-23，64/64 已修归档）：见 [bug-hunt-round6](../_archive/research/bug-hunt-round6/README.md)；历史见 [`_archive/fixed_bugs/`](../_archive/fixed_bugs/README.md) / [`_archive/suspended_bugs/`](../_archive/suspended_bugs/README.md) / `pnpm backlog:history -- BUG-NNN+`。
 

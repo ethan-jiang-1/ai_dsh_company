@@ -1,6 +1,6 @@
 # fixed_bugs/ · 已修复缺陷卡（L0 热池）
 
-从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 92 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN+`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
+从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 95 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN+`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
 
 ## L0 热池清单（按编号倒序）
 
@@ -21,6 +21,7 @@
 | [BUG-1168](BUG-1168-neutralartifactpathformethod-dead-mapping-in-production.md) | 已修 | 2026-12-24 | BUG-1168：neutralArtifactPathForMethod 是死映射——生产永远传 name@version，spec 只测裸名 |
 | [BUG-1167](BUG-1167-calibration-gold-set-contradicts-its-own-rationale.md) | 已修 | 2026-12-24 | BUG-1167：校准集 9 份坏稿里 2 份的缺陷在验证侧 checklist 无对应 check-id、1 份引用另一方法包、1 份把「隐瞒的风险」用 HTML 注释自曝 |
 | [BUG-1166](BUG-1166-blind-calibration-prompt-baseline-names-planted-defects.md) | 已修 | 2026-12-24 | BUG-1166：盲校准提示词的 baseline 行自带答案提示，泄漏守卫只拦标签词 → verifier 的 TPR / Youden J 被系统性高估 |
+| [BUG-1159](BUG-1159-parsemeta-bad-quote-keeps-raw-value-and-siblings-ignore-problems.md) | 已修 | 2026-12-24 | BUG-1159：parseMeta 坏引号改为「保留原文」→ slug 变带引号垃圾串，两个兄弟消费者不消费 problems |
 | [BUG-1158](BUG-1158-model-visible-tool-output-has-no-credential-redaction.md) | 已修 | 2026-12-24 | BUG-1158：模型可见的工具输出完全没有凭据脱敏（URL_SHIELD 原样保留 URL userinfo） |
 | [BUG-1157](BUG-1157-sanitizehostpath-lookbehind-leaks-ansi-and-prefixed-host-paths.md) | 已修 | 2026-12-24 | BUG-1157：sanitizeHostPath 的前视断言让 ANSI 彩色 / - 前缀 / 词字符前缀的宿主绝对路径完全漏脱敏 |
 | [BUG-1155](BUG-1155-parseheader-parseprdheader-drift-hard-red-on-valid-yaml.md) | 已修 | 2026-12-24 | BUG-1155：parseHeader / parsePrdHeader 换原语后 layer:PRD（无空格）与缩进键从「通过」变「缺头」硬红 |
@@ -31,7 +32,9 @@
 | [BUG-1150](BUG-1150-session-diagnose-child-edges-narrower-than-session-evidence.md) | 已修 | 2026-12-24 | BUG-1150：summarizeSessionTree 的子代来源比 session-evidence.childLinks 窄 → 未链接子会话被静默丢弃，判官对其写盘不可见 |
 | [BUG-1149](BUG-1149-feedback-trace-redaction-misses-cli-jwt-multword-userinfo.md) | 已修 | 2026-12-24 | BUG-1149：feedback-trace 脱敏仍漏 4 类格式，且 findUnsanitizedLeaks 对它们全盲 |
 | [BUG-1148](BUG-1148-verifier-calibration-audit-budget-exhaustion-counts-unverified-as-tp.md) | 已修 | 2026-12-24 | BUG-1148：校准审计墙钟预算耗尽把坏半集整体记 unverified → 计入 TP → qualified + exit 0 |
+| [BUG-1142](BUG-1142-parsemeta-twin-diverges-on-quotes-comments-frontmatter.md) | 已修 | 2026-12-24 | BUG-1142：parseMeta 双实现分裂——带引号值 / 行内 # 注释 / frontmatter 上两侧结论相反 |
 | [BUG-1141](BUG-1141-company-root-carriers-blind-to-createRequire-and-dynamic-import.md) | 已修 | 2026-12-24 | BUG-1141：company-root-carriers 只认静态 import 的 fs 绑定 → createRequire / 动态 import() 写盘逃逸「未登记公司盘写入口」 |
+| [BUG-1140](BUG-1140-metaproblemsof-twin-diverges-on-impossible-dates.md) | 已修 | 2026-12-24 | BUG-1140：metaProblemsOf 双实现分裂——不可能日历日期上产品面板判红、仓库审计与索引判绿 |
 | [BUG-1138](BUG-1138-ui-golden-shape-check-only-non-empty.md) | 已修 | 2026-12-24 | BUG-1138：UI 金样形状判据只查「非空」→ 每页签文本改成 x 门禁仍绿 |
 | [BUG-1137](BUG-1137-snapshots-contract-data-unlocked-and-refresh-flags-unbanned.md) | 已修 | 2026-12-24 | BUG-1137：契约数据面（UI 金样 / replay 夹具 / 评测语料）零写锁且刷新开关无封禁 → 回归网可被一条命令洗白 |
 | [BUG-1136](BUG-1136-roster-consistency-first-match-regex-shadow-false-green.md) | 已修 | 2026-12-24 | BUG-1136：roster-consistency 用正则取首处匹配 → canonical 清单被注释遮蔽时新增角色静默漏检 |
