@@ -303,3 +303,23 @@ describe('BUG-1149 feedback-trace four extra secret carriers and independent det
     }
   })
 })
+
+// 负例留证 2026-12-25：脱敏器 {4,} 与探测器无最小长度不一致导致 password:"a b" 脱敏后仍自检报错；探测器漏 --access-token → 修复前不一致，修复后零自相矛盾。
+describe('BUG-1149 redactor vs independent-detector consistency', () => {
+  it('F5-NB5：多词短口令不会自报泄露，且 CLI access-token/passwd/6位值原文自检一致', async () => {
+    const { sanitizeFeedbackText, findUnsanitizedLeaks } = await import('../../tools/lib/eval/feedback-trace.ts')
+    for (const input of [
+      'password: "a b"',
+      'my password: "ab cd"',
+      'password: "abcd efgh"',
+      'CLI --access-token 123456789012345',
+      'CLI --token abcdef',
+      'CLI --passwd 123456',
+    ]) {
+      const out = sanitizeFeedbackText(input)
+      expect(findUnsanitizedLeaks(out), `脱敏结果不得再被自检判为泄露：${input} -> ${out}`).toEqual([])
+    }
+    expect(findUnsanitizedLeaks('CLI --access-token 123456789012345').length).toBeGreaterThan(0)
+    expect(findUnsanitizedLeaks('CLI --token abcdef').length).toBeGreaterThan(0)
+  })
+})

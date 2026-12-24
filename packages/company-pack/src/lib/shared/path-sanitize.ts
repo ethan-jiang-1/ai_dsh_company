@@ -85,12 +85,17 @@ const WIN_HOST_PATH_RE = new RegExp(
  */
 /** URL 内 userinfo（`user:pass@`）脱敏——保留主机与路径，不把口令带进模型可见面。 */
 function cleanShieldedUrl(url: string): string {
-  return url.replace(/^(https?:\/\/)[^\s/?#@]+@/i, '$1<redacted>@')
+  // 占位用纯词 redacted（不含 <>），避免后续 URL_SHIELD 因遇 < 截断而不再保护 URL 其余路径。
+  return url.replace(/^(https?:\/\/)[^\s/?#@]+@/i, '$1redacted@')
 }
 
 export function sanitizeHostPath(text: string): string {
-  return text
-    .replace(/\\\/(Users|home|opt|etc|var)\//g, '/$1/')
+  // JSON 转义斜杠 `\/Users\/...`：命中宿主根时整段把 `\/` 归一为 `/`，交由后续统一路径正则替换（保留外层引号）。
+  const ESCAPE_ROOT_RE = /\\\/(?:Users|home|opt|etc|var|usr|srv|tmp|root)(?:\/|\\)/
+  const src = ESCAPE_ROOT_RE.test(text)
+    ? text.replaceAll('\\/', '/')
+    : text
+  return src
     .replace(ANCHOR_QUOTED_COMPANY_RE, (_m, quote: string) => `${quote}${RUN_BUNDLE_DIR}/`)
     .replace(ANCHOR_POSIX_COMPANY_RE, (_m, url: string | undefined) => (url !== undefined ? cleanShieldedUrl(url) : `${RUN_BUNDLE_DIR}/`))
     .replace(ANCHOR_QUOTED_METHODS_RE, (_m, quote: string) => `${quote}company/methods/`)
@@ -103,15 +108,23 @@ export function sanitizeHostPath(text: string): string {
     .replace(POSIX_HOST_PATH_RE, (_m, url: string | undefined, scheme: string | undefined) => (
       url !== undefined ? cleanShieldedUrl(url) : `${scheme ?? ''}<host-path>`
     ))
+    .replace(UNC_HOST_PATH_RE, '<host-path>')
     .replace(WIN_HOST_PATH_RE, (_m, url: string | undefined) => (url !== undefined ? cleanShieldedUrl(url) : '<host-path>'))
 }
 
+// UNC 共享路径与 Windows 扩展长度前缀（`\\server\share\...`、`\\?\C:\...`、`\\?\UNC\...`）。
+const UNC_HOST_PATH_RE = /(?<![A-Za-z0-9\\])\\\\[^\s'"()<>;\\]{1,80}(?:\\[^\s'"()<>;]+)+/g
+
 const CRED_URL_USERINFO_RE = /([a-z][a-z0-9+.-]*:\/\/)[^\s/?#"'<>@]+@/gi
-const CRED_BEARER_RE = /\b(Bearer\s+)[^\s\"'<>]{8,}/gi
-const CRED_BASIC_RE = /\b(Basic\s+)(?=[A-Za-z0-9+/=_-]*[0-9+/=])[A-Za-z0-9+/=_-]{6,}/g
+const CRED_BEARER_RE = /\b(Bearer\s+)[^\s"'<>]{8,}/gi
+const CRED_BASIC_RE = /\b([Bb]asic\s+)(?=[A-Za-z0-9+/=_-]*[A-Z0-9+/=])[A-Za-z0-9+/=_-]{4,}/g
 const CRED_PREFIX_TOKEN_RE = /\b(?:sk-[A-Za-z0-9_-]{8,}|gh[pousr]_[A-Za-z0-9_]{12,}|npm_[A-Za-z0-9]{16,})\b/g
-const CRED_ENV_ASSIGN_RE = /((?:[a-z0-9_-]*(?:api[_-]?key|token|secret|password|passwd|_authToken))\s*=\s*)[^\s"',;}\]]{3,}/gi
-const CRED_JSON_ASSIGN_RE = /((?:password|passwd|secret|token|api[_-]?key|_authToken)\s*:\s*)"[^"\r\n]{3,}"/gi
+const CRED_DQ_RE = /((?:[a-z0-9_\-]*(?:api[_-]?key|token|secret|password|_authToken))["']?\s*[=:]\s*)"(?:\\.|[^"\\\r\n])*?"/gi
+const CRED_SQ_RE = /((?:[a-z0-9_\-]*(?:api[_-]?key|token|secret|password|_authToken))["']?\s*[=:]\s*)'(?:\\.|[^'\\\r\n])*?'/gi
+const CRED_UQ_RE = new RegExp(
+  String.raw`((?:[a-z0-9_\-]*(?:api[_-]?key|token|secret|password|_authToken))\s*[=:]\s*)`
+  + String.raw`(?!(?:process\.env|os\.environ|env\.|getenv\b))[^\s&"',;}\]]{3,}`, 'gi',
+)
 
 /**
  * 模型可见文本的凭据脱敏（BUG-1158，纯函数零依赖）：URL userinfo、Bearer/Basic、常见密钥前缀、
@@ -123,8 +136,9 @@ export function redactCredentialsInText(text: string): string {
     .replace(CRED_BEARER_RE, '$1<redacted>')
     .replace(CRED_BASIC_RE, '$1<redacted>')
     .replace(CRED_PREFIX_TOKEN_RE, '<redacted>')
-    .replace(CRED_ENV_ASSIGN_RE, '$1<redacted>')
-    .replace(CRED_JSON_ASSIGN_RE, '$1"<redacted>"')
+    .replace(CRED_DQ_RE, '$1"<redacted>"')
+    .replace(CRED_SQ_RE, "$1'<redacted>'")
+    .replace(CRED_UQ_RE, '$1<redacted>')
 }
 
 /**

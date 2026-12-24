@@ -209,9 +209,9 @@ export function findUnsanitizedLeaks(text: unknown): string[] {
   if (EMAIL_RE.test(input)) leaks.push('email')
   EMAIL_RE.lastIndex = 0
   // BUG-1149：独立探测器（不依赖脱敏替换函数）——对四类载体独立反向探针。
-  if (/(--(?:api[-_]?key|token|auth[-_]?token|password|secret))\s+(?!<redacted)[^\s"'<>]{8,}/i.test(input)) leaks.push('cli-flag-secret')
+  if (/(--(?:api[-_]?key|token|auth[-_]?token|access[-_]?token|password|passwd|secret))\s+(?!<redacted)[^\s"'<>]{6,}/i.test(input)) leaks.push('cli-flag-secret')
   if (/\beyJ[A-Za-z0-9_-]{6,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{8,}\b/.test(input)) leaks.push('bare-jwt')
-  if (/(?:password|passwd|secret|token)\s*[:=]\s*"(?!<redacted)[^"\r\n]*[ \t][^"\r\n]*"/i.test(input)) leaks.push('multiword-secret')
+  if (/(?:password|passwd|secret|token)\s*[:=]\s*"(?!<redacted)(?=[^"\r\n]{4,})[^"\r\n]*[ \t][^"\r\n]*"/i.test(input)) leaks.push('multiword-secret')
   if (/[a-z][a-z0-9+.-]*:\/\/[^\s/:?'"]+:[^\s/@'"]+@/i.test(input)) leaks.push('url-userinfo')
   return leaks
 }

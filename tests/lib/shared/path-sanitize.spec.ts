@@ -89,3 +89,23 @@ describe('BUG-1157 sanitizeHostPath adversarial prefixes', () => {
     }
   })
 })
+
+describe('F5 blind-review blockers B1/B2 (JSON-escaped and UNC host paths)', () => {
+  // 负例留证 2026-12-25：JSON 转义 \/Users\/ 与 UNC \\server\share、\\?\C:\ 原样返回 → BUG-1157 修复前泄露，修复后均不含宿主路径。
+  it('F5-B1/B2：JSON 转义斜杠与 UNC/扩展盘符路径形态均须脱敏', async () => {
+    const { sanitizeHostPath } = await import('../../../packages/company-pack/src/lib/shared/path-sanitize.ts')
+    const cases = [
+      '"\\/Users\\/bowhead\\/secret.md"',
+      '"\\/usr\\/local\\/bin"',
+      '"\\/opt\\/brew"',
+      '\\\\server\\share\\Users\\bowhead\\secret.md',
+      '\\\\?\\C:\\Users\\bowhead\\secret.md',
+      '\\\\?\\UNC\\server\\share\\bowhead\\secret.txt',
+    ]
+    for (const input of cases) {
+      const out = sanitizeHostPath(input)
+      expect(out, `不得保留宿主路径：${input}`).not.toContain('bowhead')
+      expect(out, `不得保留用户目录名：${input}`).not.toContain('secret.md')
+    }
+  })
+})

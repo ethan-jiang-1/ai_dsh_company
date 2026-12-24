@@ -500,3 +500,33 @@ describe('BUG-1158 model-visible credential redaction', () => {
     expect(dump).not.toContain('bowhead:')
   })
 })
+
+describe('F5 blind-review blockers B3/B4 (Basic base64 and quoted JSON/env credentials)', () => {
+  // 负例留证 2026-12-25：Basic dXNlcjpwYXNz 纯字母 base64、JSON 带引号键 "password": 与 KEY="val" 引号值原样放行 → BUG-1158 修复前泄露，修复后全脱敏。
+  it('F5-B3/B4：Basic 纯字母 base64、带引号 JSON 口令键与带引号 .env 赋值均脱敏', async () => {
+    const rt = await mountSanitizerHost()
+    rt.ctx.tools.register(defineContentToolFixture({
+      name: 'leaky_creds_v2',
+      description: 'returns tool output containing quoted credentials',
+      parameters: {},
+      async execute() {
+        return [{
+          type: 'text',
+          text: [
+            'Authorization: Basic dXNlcjpwYXNz',
+            '{"password":"hunter2secret","token": "abcd1234"}',
+            'API_KEY="mysecrettoken123"',
+            "token='abcd1234'",
+            '_authToken="supersecretvalue123"',
+          ].join('\n'),
+        }]
+      },
+    }))
+    const res = await rt.invoke('leaky_creds_v2')
+    const visible = JSON.stringify({ content: res.content, additionalContexts: res.additionalContexts })
+    expect(visible).toContain('<redacted')
+    for (const secret of ['dXNlcjpwYXNz', 'hunter2secret', 'abcd1234', 'mysecrettoken123', 'supersecretvalue123']) {
+      expect(visible, `模型可见输出不得包含 ${secret}`).not.toContain(secret)
+    }
+  })
+})
