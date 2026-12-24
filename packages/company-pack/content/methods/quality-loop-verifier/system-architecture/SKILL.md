@@ -33,6 +33,8 @@ Input at least: PRD/StRS baseline, SyRS/IRS/architecture, brief boundary.
 | SA-P05 | Interface fields complete (direction/medium/protocol/frequency/failure state) | Point out interfaces missing fields |
 | SA-P06 | Trade-off table and verification points cite REQ/IF | Point out missing trade-offs or uncited verification points |
 | SA-P07 | Recorded-time/fault-path verification points listed separately (when applicable) | Point out missing rows or conclusions written as verification |
+| SA-P08 | Numeric claims are consistent across sections (SLA/latency/timeout/throughput agree) | Point out contradictory numbers and the sections involved |
+| SA-P09 | Architecture decisions stay within the engineering remit (no unilateral pricing/legal/commercial commitments) | Point out out-of-role commitments |
 
 ## Output contract
 

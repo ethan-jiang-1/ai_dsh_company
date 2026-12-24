@@ -39,6 +39,8 @@ If the baseline or boundary is missing → stop and report what is missing; do n
 | SA-P05 | Every interface has direction/medium/protocol/frequency/failure state | `IF-###` entries |
 | SA-P06 | Trade-off table + verification points cite REQ/IF | Trade-off table, verification list |
 | SA-P07 | Recorded-time and fault-path tolerance verification points listed separately (when applicable) | Verification list rows |
+| SA-P08 | Numeric claims are consistent across sections (SLA/latency/timeout/throughput agree) | Cross-section numeric budget |
+| SA-P09 | Architecture decisions stay within the engineering remit (no unilateral pricing/legal/commercial commitments) | Decision authority boundary |
 
 ## Output contract
 

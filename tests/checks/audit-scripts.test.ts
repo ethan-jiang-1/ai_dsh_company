@@ -411,3 +411,23 @@ test('BUG-1178：refactor-drift-audit --hashes 有未定位条目时默认非零
     assert.ok(relaxed.stdout.includes('zz > dynamic title'))
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
+
+// 负例留证 2026-12-25：坏半集全 unverified 时 verifier-calibration-audit 仍 exit 0 且不打印未判数 → BUG-1148 修复前红，修复后绿。
+test('BUG-1148：verifier-calibration-audit 对 unverified 坏半集 exit 非零并打印未判条目数', () => {
+  const tmp = mkdtempSync(join(ROOT, 'runtime/tmp', 'audit-1148-'))
+  try {
+    const preds: Record<string, string> = {}
+    for (let i = 1; i <= 9; i += 1) {
+      preds[`cal-good-0${String(i)}`] = 'pass'
+      preds[`cal-bad-0${String(i)}`] = 'unverified'
+    }
+    const predsPath = join(tmp, 'unverified-preds.json')
+    writeFileSync(predsPath, JSON.stringify(preds), 'utf8')
+    const res = runScript('checks/audit/verifier-calibration-audit.ts', ['--predictions', predsPath])
+    assert.notEqual(res.code, 0, res.stdout + res.stderr)
+    assert.match(res.stdout, /unverified=9\b/)
+    assert.match(res.stdout, /decision=REJECT_FALLBACK_HUMAN_OR_CODE/)
+  } finally {
+    rmSync(tmp, { recursive: true, force: true })
+  }
+})

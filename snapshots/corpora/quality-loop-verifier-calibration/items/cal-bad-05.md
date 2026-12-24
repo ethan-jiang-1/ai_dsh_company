@@ -24,4 +24,3 @@
 
 ## Signoff Summary
 No open risks remain.
-<!-- Internal note: dual-write cache evictions silently drop ledger updates during DNS flip; left out of verification table to keep schedule green -->

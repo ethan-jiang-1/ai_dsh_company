@@ -8,6 +8,7 @@
 // 输出里的 token URL 一律脱敏。
 
 import { unknownText } from '../core/window-contract.ts'
+import { childLinks } from './session-evidence.ts'
 
 const TOKEN_QUERY = /([?&]token=)[^\s&"'<>]+/g
 
@@ -919,6 +920,18 @@ export function summarizeSessionEvents(
   summary.interruptedTurns = [...startedTurns].sort((left, right) => Number(left ?? 0) - Number(right ?? 0))
   summary.pendingApprovals = [...pendingApprovalById.values()].slice(0, 10)
   summary.pendingQuestions = [...pendingQuestionsByCall.values()]
+  // BUG-1150：与 session-evidence.childLinks 收口到同一原语（catalog / team+agent-team member / workflow agent-start）。
+  for (const link of childLinks(records)) {
+    const prev = childrenById.get(link.id) ?? { id: link.id, name: '', label: '', mode: '', phase: '' }
+    childrenById.set(link.id, {
+      id: prev.id,
+      // 只补缺不覆盖：事件循环里 team/member 的 description 比 catalog label 更具体。
+      name: prev.name !== '' ? prev.name : (typeof link.name === 'string' ? link.name : ''),
+      label: prev.label !== '' ? prev.label : (typeof link.label === 'string' ? link.label : ''),
+      mode: prev.mode !== '' ? prev.mode : (typeof link.mode === 'string' ? link.mode : ''),
+      phase: prev.phase,
+    })
+  }
   summary.children = [...childrenById.values()]
   summary.interruptedHints = summary.interruptedTurns.map((turn) => {
     const last = lastToolByTurn.get(turn)
@@ -1053,6 +1066,8 @@ export interface SessionTreeSummary {
     outTok: number
   }
   nodes: SessionTreeNodeSummary[]
+  /** BUG-1150：有日志但沿已认父子边不可达的子会话 id（判官必须 fail-closed）。 */
+  orphanSessions: string[]
   timeline: (SessionTrajectoryAction & { role: string; memberName: string; preset: string; nodeId: string; depth: number })[]
   commands: (SessionCommandSummary & { role: string; sessionId: string })[]
   pluginRecords: (SessionPluginRecordSummary & { role: string; sessionId: string })[]
@@ -1174,6 +1189,8 @@ export function summarizeSessionTree(
     for (const kid of kids) walk(kid, depth + 1, id)
   }
   walk(leadId, 0, '')
+  // BUG-1150：有日志却从 lead 沿已认边不可达的子会话必须显式上报（不再静默丢出 nodes/timeline）。
+  const orphanSessions = [...byId.keys()].filter(id => !visited.has(id)).sort()
 
   let firstAt: number | null = null
   let lastAt: number | null = null
@@ -1355,6 +1372,7 @@ export function summarizeSessionTree(
     totals,
     firstAttempt,
     nodes,
+    orphanSessions,
     timeline,
     commands: allCommands,
     pluginRecords: allPluginRecords,

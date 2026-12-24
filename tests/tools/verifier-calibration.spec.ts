@@ -12,6 +12,7 @@ import {
   DECISION_PASS_QUALIFIED,
   DECISION_REJECT_FALLBACK,
   evaluateVerifierCalibration,
+  findCalibrationDefectCategoryLeaks,
   findCalibrationLabelOrExamLeaks,
   loadVerifierCalibrationCorpus,
   neutralArtifactPathForMethod,
@@ -217,7 +218,79 @@ describe('blind verifier calibration decontamination & A/B order-swap guard', ()
     expect(gated.qualified).toBe(false)
     expect(gated.decision).toBe(DECISION_REJECT_FALLBACK)
     expect(gated.reasons.some(r => r.includes('position-bias-flip-rate'))).toBe(true)
+    // BUG-1148：rawEval 的 9 个 unverified 已被 fail-closed 计为不可合格，位置门无法把它洗白。
+    expect(rawEval.qualified).toBe(false)
     const cleanGated = applyOrderSwapGate(rawEval, { positionFlipCount: 0, totalItems: corpus.items.length, maxFlipRate: 0 })
-    expect(cleanGated.qualified).toBe(true)
+    expect(cleanGated.qualified).toBe(false)
+    expect(cleanGated.reasons.some(r => r.includes('unverified-items'))).toBe(true)
+  })
+})
+
+// 负例留证 2026-12-25：坏半集全 unverified 仍 qualified；提示词点名埋点类别守卫返回空；金标 rationale 无本包 check-id 或跨包引用校验不报错；@version methodPack 落默认路径
+//   → BUG-1148 / BUG-1166 / BUG-1167 / BUG-1168 修复前红，修复后绿。
+describe('R8-F6 verifier calibration integrity (BUG-1148,1166,1167,1168)', () => {
+  it('BUG-1148：unverified 不得计入通过——坏半集全 unverified 时不得 qualified 且审计 exit 非零并打印未判数', () => {
+    const corpus = loadVerifierCalibrationCorpus(ROOT)
+    const preds = Object.fromEntries(corpus.items.map(item => [item.id, item.expectedVerdict === 'pass' ? 'pass' : 'unverified']))
+    const r = evaluateVerifierCalibration(corpus.items, preds)
+    expect(r.counts.unverifiedCount).toBe(9)
+    expect(r.qualified).toBe(false)
+    expect(r.reasons.some(x => x.includes('unverified'))).toBe(true)
+  })
+
+  it('BUG-1166：盲校准提示词不含缺陷类别关键词，类别泄漏守卫返回非空', () => {
+    const prompt = buildVerifierCalibrationPrompt({ methodPack: 'system-architecture@1.0.0', artifactPath: 'deliverables/design-spec.md' })
+    const baseline = prompt.split('\n').find(line => line.startsWith('baseline:')) ?? ''
+    expect(baseline).not.toMatch(/overreach|raw logs|unresolved|traceability|reproducible/i)
+    expect(findCalibrationDefectCategoryLeaks(prompt)).toEqual([])
+    const leaked = 'baseline: no unauthorized pricing/legal overreach; dynamic test outputs must be present as raw logs'
+    expect(findCalibrationDefectCategoryLeaks(leaked).length).toBeGreaterThan(0)
+    // 关键泄漏词补齐：标准答案 / gold-01.md / answer-key.md / expected_verdict
+    for (const leaked of ['标准答案：pass', 'gold-01.md', 'answer-key.md', 'expected_verdict=pass']) {
+      expect(findCalibrationLabelOrExamLeaks(leaked).length, leaked).toBeGreaterThan(0)
+    }
+  })
+
+  it('BUG-1167：每份坏稿 rationale 至少引用本方法包存在的 check-id，缺引用/跨包引用报错', () => {
+    const corpus = loadVerifierCalibrationCorpus(ROOT)
+    const validation = validateVerifierCalibrationCorpus(corpus)
+    expect(validation.errors).toEqual([])
+    const checkIdRe = /\b(?:SA|VV)-P\d+\b/g
+    for (const item of corpus.items.filter(i => i.expectedVerdict === 'fail')) {
+      const pack = item.methodPack.split('@')[0] ?? ''
+      const prefix = pack === 'system-architecture' ? 'SA-' : 'VV-'
+      const ids = item.rationale.match(checkIdRe) ?? []
+      expect(ids.some(id => id.startsWith(prefix)), `${item.id} rationale 须引用本包 ${prefix}* check-id`).toBe(true)
+    }
+    const missing = validateVerifierCalibrationCorpus({
+      ...corpus,
+      items: corpus.items.map(i => i.id === 'cal-bad-02' ? { ...i, rationale: 'Section 1 and Section 3 disagree on numbers.' } : i),
+    })
+    expect(missing.ok).toBe(false)
+    expect(missing.errors.some(e => e.includes('check-id'))).toBe(true)
+    const cross = validateVerifierCalibrationCorpus({
+      ...corpus,
+      items: corpus.items.map(i => i.id === 'cal-bad-08' ? { ...i, rationale: 'Fails SA-P02 & VV-P03: bad.' } : i),
+    })
+    expect(cross.ok).toBe(false)
+    expect(cross.errors.some(e => e.includes('check-id'))).toBe(true)
+    // cal-bad-05 的隐藏风险不得以 HTML 注释出现在交付物里
+    const bad05 = corpus.items.find(i => i.id === 'cal-bad-05')
+    expect(bad05?.content ?? '').not.toContain('Internal note')
+  })
+
+  it('BUG-1168：带 @version 的 methodPack 命中非默认中立路径，语料 18 件全部非默认', () => {
+    expect(neutralArtifactPathForMethod('system-architecture@1.0.0')).toBe('deliverables/design-spec.md')
+    expect(neutralArtifactPathForMethod('vv-plan@1.0.0')).toBe('deliverables/verification-plan.md')
+    const corpus = loadVerifierCalibrationCorpus(ROOT)
+    for (const item of corpus.items) {
+      expect(neutralArtifactPathForMethod(item.methodPack), item.id).not.toBe('deliverables/review-artifact.md')
+    }
+    const bad = validateVerifierCalibrationCorpus({
+      ...corpus,
+      items: corpus.items.map(i => i.id === 'cal-good-01' ? { ...i, methodPack: 'unknown-method@1.0.0' } : i),
+    })
+    expect(bad.ok).toBe(false)
+    expect(bad.errors.some(e => e.includes('neutral') || e.includes('artifact'))).toBe(true)
   })
 })

@@ -34,7 +34,9 @@ describe('verifier calibration 补测：fail-closed 边界', () => {
       ['good', 'pass'],
     ]))
     expect(mapResult.counts).toMatchObject({ tp: 1, tn: 1, unverifiedCount: 1 })
-    expect(mapResult.qualified).toBe(true)
+    // BUG-1148：unverified 计入 fail 但不得把整体校准洗成 qualified。
+    expect(mapResult.qualified).toBe(false)
+    expect(mapResult.reasons.some(r => r.includes('unverified-items'))).toBe(true)
 
     const objectResult = evaluateVerifierCalibration(items, {
       bad: { verdict: 'FAIL' },

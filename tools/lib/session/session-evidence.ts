@@ -475,12 +475,15 @@ export function childLinks(records: unknown): ChildLinkEntry[] {
     const data = asObj(event?.data)
     if (event?.type === 'subagent/catalog') {
       put(data?.childId, { id: data?.childId, kind: 'named', mode: data?.mode, label: data?.label })
-    } else if (event?.type === 'team/member') {
+    } else if (event?.type === 'team/member' || event?.type === 'agent-team/member') {
       const member = asObj(data?.member)
-      put(member?.id, { id: member?.id, kind: 'member', name: member?.name })
+      const id = member?.id ?? data?.sessionId ?? data?.childId ?? data?.id
+      put(id, { id, kind: 'member', name: member?.name ?? data?.name })
     } else if (event?.type === 'tool-workflow/agent-start') {
+      // BUG-1150：vendor 真实形状是 data.childId（顶层）；旧 data.info.childId 作退化兼容。
       const info = asObj(data?.info)
-      put(info?.childId, { id: info?.childId, kind: 'workflow' })
+      const id = info?.childId ?? data?.childId
+      put(id, { id, kind: 'workflow', label: data?.label ?? info?.label })
     }
   }
   return [...links.values()]

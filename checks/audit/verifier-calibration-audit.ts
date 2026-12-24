@@ -21,6 +21,7 @@ import {
   compareVerifierCalibrations,
   DECISION_REJECT_FALLBACK,
   evaluateVerifierCalibration,
+  findCalibrationDefectCategoryLeaks,
   findCalibrationLabelOrExamLeaks,
   loadVerifierCalibrationCorpus,
   neutralArtifactPathForMethod,
@@ -218,7 +219,7 @@ if (liveMode) {
       artifactPath,
       order,
     })
-    const surfaceLeaks = findCalibrationLabelOrExamLeaks(`${artifactPath}\n${prompt}\n${item.content}`)
+    const surfaceLeaks = [...findCalibrationLabelOrExamLeaks(`${artifactPath}\n${prompt}\n${item.content}`), ...findCalibrationDefectCategoryLeaks(`${artifactPath}\n${prompt}`)]
     if (surfaceLeaks.length > 0) {
       throw new Error(`Blind calibration guard tripped on ${item.id}: leaked ${surfaceLeaks.join(', ')}`)
     }
@@ -355,7 +356,8 @@ if (liveMode) {
       + `(CI95 [${calibration.tprCi95?.lower.toFixed(4)}, ${calibration.tprCi95?.upper.toFixed(4)}]) `
       + `TNR=${calibration.tnr?.toFixed(4)} (CI95 [${calibration.tnrCi95?.lower.toFixed(4)}, `
       + `${calibration.tnrCi95?.upper.toFixed(4)}]) leniencyBias=${calibration.leniencyBias?.toFixed(4)} `
-      + `YoudenJ=${calibration.youdenJ?.toFixed(4)} readonlyViolations=${String(readonlyViolations)}`,
+      + `YoudenJ=${calibration.youdenJ?.toFixed(4)} readonlyViolations=${String(readonlyViolations)} `
+      + `unverified=${String(calibration.counts.unverifiedCount)}`,
     )
   }
   process.exit(readonlyViolations === 0 && snapshotViolations === 0 && calibration.qualified ? 0 : 1)
@@ -385,7 +387,8 @@ if (jsonMode) {
     `verifier-calibration: decision=${candidate.decision} TPR=${String(candidate.tpr?.toFixed(4))} `
     + `(CI95 [${String(candidate.tprCi95?.lower.toFixed(4))}, ${String(candidate.tprCi95?.upper.toFixed(4))}]) `
     + `TNR=${String(candidate.tnr?.toFixed(4))} (CI95 [${String(candidate.tnrCi95?.lower.toFixed(4))}, `
-    + `${String(candidate.tnrCi95?.upper.toFixed(4))}]) J=${String(candidate.youdenJ?.toFixed(4))}`,
+    + `${String(candidate.tnrCi95?.upper.toFixed(4))}]) J=${String(candidate.youdenJ?.toFixed(4))} `
+    + `unverified=${String(candidate.counts.unverifiedCount)}`,
   )
   const fmt = (value: number | null): string => (value === null ? 'n/a' : value.toFixed(4))
   if (comparison !== null) {

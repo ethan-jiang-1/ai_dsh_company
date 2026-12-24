@@ -567,3 +567,41 @@ describe('session-diagnose 纯逻辑（BUG-030 审批判读守卫）', () => {
     ])
   })
 })
+
+// 负例留证 2026-12-25：tool-workflow/agent-start 子代边漏认且未链接子会话静默丢弃、轨迹判官仍 pass → BUG-1150 修复前红，修复后绿。
+describe('R8-F6 BUG-1150 session tree child links and orphan visibility', () => {
+  it('BUG-1150：tool-workflow/agent-start 子代可入树；未链接子会话上报 orphanSessions 且轨迹判官不得 pass', async () => {
+    const { evaluateMotionTrajectory } = await import('../../tools/lib/session/motion-trajectory-oracle.ts')
+    const leadRecords = [
+      { type: 'session', id: 'lead-wf', cwd: '/ws', agentPreset: 'ceo', createdAt: 1_000 },
+      { type: 'tool-workflow/agent-start', time: 1_100, data: { runId: 'run-1', seq: 1, label: 'wf-worker', childId: 'wf-child' } },
+      { type: 'step/start', time: 1_200, data: { turn: 1, step: 1 } },
+      { type: 'assistant/message', time: 1_300, data: { turn: 1, step: 1, message: { content: [] }, usage: { inputTokens: 10, outputTokens: 5 } } },
+      { type: 'step/end', time: 1_310, data: { turn: 1, step: 1 } },
+      { type: 'turn/end', time: 1_400, data: { turn: 1, reason: { kind: 'completed' } } },
+    ]
+    const wfChild = [
+      { type: 'session', id: 'wf-child', cwd: '/ws', agentPreset: 'worker', delegationDepth: 1, createdAt: 1_150 },
+      { type: 'step/start', time: 1_160, data: { turn: 1, step: 1 } },
+      { type: 'assistant/message', time: 1_170, data: { turn: 1, step: 1, message: { content: [] }, usage: { inputTokens: 3, outputTokens: 2 } } },
+      { type: 'step/end', time: 1_175, data: { turn: 1, step: 1 } },
+      { type: 'turn/end', time: 1_180, data: { turn: 1, reason: { kind: 'completed' } } },
+    ]
+    const linked = summarizeTree(leadRecords, [{ id: 'wf-child', records: wfChild }])
+    expect(linked.nodes.map(n => n.id)).toContain('wf-child')
+    expect(linked.orphanSessions ?? []).toEqual([])
+    expect(evaluateMotionTrajectory(linked, {}).pass).toBe(true)
+
+    const orphan = [
+      { type: 'session', id: 'ghost-child', cwd: '/ws', agentPreset: 'worker', delegationDepth: 1, createdAt: 1_150 },
+      { type: 'step/start', time: 1_160, data: { turn: 1, step: 1 } },
+      { type: 'assistant/message', time: 1_170, data: { turn: 1, step: 1, message: { content: [] }, usage: { inputTokens: 3, outputTokens: 2 } } },
+      { type: 'step/end', time: 1_175, data: { turn: 1, step: 1 } },
+      { type: 'turn/end', time: 1_180, data: { turn: 1, reason: { kind: 'completed' } } },
+    ]
+    const withOrphan = summarizeTree(leadRecords, [{ id: 'ghost-child', records: orphan }])
+    expect(withOrphan.orphanSessions ?? []).toContain('ghost-child')
+    const verdict = evaluateMotionTrajectory(withOrphan, {})
+    expect(verdict.pass).toBe(false)
+  })
+})

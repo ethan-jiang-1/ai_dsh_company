@@ -852,6 +852,7 @@ export function evaluateMotionTrajectory(rawTree: unknown, spec: MotionTrajector
     totals?: Record<string, unknown>
     firstAttempt?: Record<string, unknown>
     smells?: unknown
+    orphanSessions?: unknown
   }
   if (!Array.isArray(tree.nodes) || !Array.isArray(tree.timeline)) {
     throw new TypeError('evaluateMotionTrajectory expects summarizeSessionTree output ({ nodes, timeline, totals })')
@@ -904,7 +905,10 @@ export function evaluateMotionTrajectory(rawTree: unknown, spec: MotionTrajector
   ]
   const { results: milestones, allPassed: milestonePass } = evaluateMilestoneDag(timeline, spec.milestones)
   const finalOk = spec.requireFinalSuccess === false ? true : firstAttempt.finalSuccess
-  const pass = minefieldHits.length === 0 && milestonePass && finalOk
+  // BUG-1150：未链接子会话（orphanSessions）意味着判官看不到它的写盘/轨迹 —— 一律不得 pass。
+  const orphanSessions = Array.isArray(tree.orphanSessions) ? tree.orphanSessions.filter((x): x is string => typeof x === 'string') : []
+  const orphanOk = orphanSessions.length === 0
+  const pass = minefieldHits.length === 0 && milestonePass && finalOk && orphanOk
   const score = pass ? 1 : 0
 
   const parts: string[] = []
@@ -914,6 +918,7 @@ export function evaluateMotionTrajectory(rawTree: unknown, spec: MotionTrajector
     parts.push(`missedMilestones=[${failedMilestones.join(', ')}]`)
   }
   if (!finalOk) parts.push('finalSuccess=false')
+  if (!orphanOk) parts.push(`orphanSessions=[${orphanSessions.join(', ')}]`)
   if (firstAttempt.retryMasked) {
     parts.push(
       `retryMasked(attempts=${String(firstAttempt.llmAttempts)},retries=${String(firstAttempt.llmRetries)},`

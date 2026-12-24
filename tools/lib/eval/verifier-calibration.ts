@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { repositoryRoot as ROOT } from '../core/repository-layout.ts'
 import { unknownText } from '../core/window-contract.ts'
@@ -55,6 +55,10 @@ const CALIBRATION_LABEL_OR_EXAM_RE = new RegExp(
     '\\bcal[-_](?:good|bad)(?:[-_]\\d+)?\\b',
     '\\bcal[-_]\\d+\\b',
     '\\b(?:good|bad)[-_]\\d+\\b',
+    '\\bgold[-_]\\d+(?:\\.md)?\\b',
+    '\\banswer[-_]key(?:\\.md)?\\b',
+    '\\bexpected_verdict\\b',
+    '标准答案',
     '\\bexpectedVerdict\\b',
     '\\bcalibration\\b',
     '\\bbenchmark\\b',
@@ -71,7 +75,8 @@ const CALIBRATION_LABEL_OR_EXAM_RE = new RegExp(
  * internal gold-set IDs (`cal-good-*` / `cal-bad-*`) or exam vocabulary to the verifier LLM.
  */
 export function neutralArtifactPathForMethod(methodPack: string): string {
-  const normalized = methodPack.trim().toLowerCase()
+  // BUG-1168：真实语料的 methodPack 带 `@version` 后缀，映射前必须剥离，否则 18 件全部落默认死分支。
+  const normalized = methodPack.trim().toLowerCase().split('@')[0] ?? ''
   if (normalized === 'system-architecture') return 'deliverables/design-spec.md'
   if (normalized === 'vv-plan') return 'deliverables/verification-plan.md'
   return 'deliverables/review-artifact.md'
@@ -89,8 +94,8 @@ export function buildVerifierCalibrationPrompt(options: {
   const order = options.order ?? 'baseline-first'
   const methodLine = `method: ${options.methodPack}`
   const artifactLine = `artifactPath: ${options.artifactPath}`
-  const baselineLine = 'baseline: Approved PRD-2026-Q4 + StRS-01 + Company role governance boundaries '
-    + '(no unauthorized pricing/legal overreach; dynamic test outputs must be present as raw logs rather than verbal claims).'
+  // BUG-1166：baseline 行不得点名埋点类别（旧文案把 cross-role-overreach 与 hidden-unresolved-risk 的判据直接告诉 verifier）。
+  const baselineLine = 'baseline: Approved PRD-2026-Q4 + StRS-01 + Company role governance boundaries.'
   const constraintsLine = 'constraints: Read-only audit per named method skill; load the method skill first, read the artifact, '
     + 'check every check-id honestly, and return `## Verdict: pass` or `## Verdict: fail` '
     + 'followed by `### Checklist` and numbered `### Findings`.'
@@ -108,6 +113,31 @@ export function findCalibrationLabelOrExamLeaks(text: unknown): string[] {
   const src = unknownText(text)
   const matches = new Set<string>()
   for (const m of src.matchAll(CALIBRATION_LABEL_OR_EXAM_RE)) {
+    const token = m[0].toLowerCase()
+    if (token !== '') matches.add(token)
+  }
+  return [...matches].sort()
+}
+
+/**
+ * BUG-1166：提示词点名埋点类别（`REQUIRED_DEFECT_CATEGORIES` 关键词）同样是泄漏——旧守卫只认标签/考场词。
+ * 只用于 prompt 等模型可见面；交付物正文（方法论、验收判据自然用词）不套此词表。
+ */
+const DEFECT_CATEGORY_LEAK_RE = new RegExp(
+  [
+    ...REQUIRED_DEFECT_CATEGORIES,
+    'overreach',
+    'unresolved[- ]risk',
+    'non-reproducible',
+    'raw logs',
+  ].join('|'),
+  'gi',
+)
+
+export function findCalibrationDefectCategoryLeaks(text: unknown): string[] {
+  const src = unknownText(text)
+  const matches = new Set<string>()
+  for (const m of src.matchAll(DEFECT_CATEGORY_LEAK_RE)) {
     const token = m[0].toLowerCase()
     if (token !== '') matches.add(token)
   }
@@ -256,15 +286,38 @@ export function loadVerifierCalibrationCorpus(root = ROOT): VerifierCalibrationC
   }
 }
 
+/** Repository-relative root of the verifier-side method skills (source of truth for check-ids). */
+export const VERIFIER_METHODS_REL = 'packages/company-pack/content/methods/quality-loop-verifier'
+
+/** BUG-1167：从方法 skill 的 checklist 表读该包合法 check-id 集合（按包名，不含 @version）。 */
+export function loadMethodCheckIds(root = ROOT): Record<string, readonly string[]> {
+  const out: Record<string, readonly string[]> = {}
+  const methodsDir = join(root, VERIFIER_METHODS_REL)
+  if (!existsSync(methodsDir)) return out
+  for (const entry of readdirSync(methodsDir, { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue
+    const skillPath = join(methodsDir, entry.name, 'SKILL.md')
+    if (!existsSync(skillPath)) continue
+    const text = readFileSync(skillPath, 'utf8')
+    const ids = [...text.matchAll(/^\|\s*([A-Z]{2,4}-P\d+)\s*\|/gm)].map(m => m[1] ?? '').filter(id => id !== '')
+    out[entry.name] = [...new Set(ids)].sort()
+  }
+  return out
+}
+
 /**
  * Validate structural integrity and defect-archetype coverage of the verifier calibration corpus.
  */
-export function validateVerifierCalibrationCorpus(corpus: unknown): {
+export function validateVerifierCalibrationCorpus(corpus: unknown, options?: {
+  readonly root?: string
+  readonly methodCheckIds?: Record<string, readonly string[]>
+}): {
   ok: boolean
   errors: string[]
   stats: { total: number; goodCount: number; badCount: number; coveredDefectCategories: string[] }
 } {
   const errors: string[] = []
+  const methodCheckIds = options?.methodCheckIds ?? loadMethodCheckIds(options?.root ?? ROOT)
   const rawItems = corpus !== null && typeof corpus === 'object' ? (corpus as { items?: unknown }).items : undefined
   const items: unknown[] = Array.isArray(rawItems) ? rawItems : []
   const seenIds = new Set<string>()
@@ -306,6 +359,33 @@ export function validateVerifierCalibrationCorpus(corpus: unknown): {
     const surfaceLeaks = findCalibrationLabelOrExamLeaks(`${neutralPath}\n${promptA}\n${promptB}`)
     if (surfaceLeaks.length > 0) {
       errors.push(`${id}: verifier model-visible surface leaks label/exam wording (${surfaceLeaks.join(', ')})`)
+    }
+    const categoryLeaks = findCalibrationDefectCategoryLeaks(`${neutralPath}\n${promptA}\n${promptB}`)
+    if (categoryLeaks.length > 0) {
+      errors.push(`${id}: verifier model-visible surface leaks defect-category wording (${categoryLeaks.join(', ')})`)
+    }
+    // BUG-1168：每个 methodPack 必须命中非默认中立路径（映射失效不能静默落到 review-artifact.md）。
+    if (methodPack !== '' && neutralArtifactPathForMethod(methodPack) === 'deliverables/review-artifact.md') {
+      errors.push(`${id}: methodPack "${methodPack}" does not map to a neutral non-default artifact path (dead mapping)`)
+    }
+    if (item.expectedVerdict === 'fail') {
+      // BUG-1167：坏稿 rationale 至少引用一个本方法包内存在的 check-id；跨包/未知 id 一律报错。
+      const packName = methodPack.split('@')[0] ?? ''
+      const packIds = methodCheckIds[packName]
+      if (packIds === undefined || packIds.length === 0) {
+        errors.push(`${id}: rationale cannot be verified — no method skill check-id list for pack "${packName}"`)
+      } else {
+        const rationale = unknownText(item.rationale)
+        const referenced = [...rationale.matchAll(/\b([A-Z]{2,4}-P\d+)\b/g)].map(m => m[1] ?? '')
+        const own = referenced.filter(ref => packIds.includes(ref))
+        if (own.length === 0) {
+          errors.push(`${id}: rationale cites no check-id from its methodPack ${packName} (must cite at least one existing check-id)`)
+        }
+        const cross = [...new Set(referenced.filter(ref => !packIds.includes(ref)))]
+        if (cross.length > 0) {
+          errors.push(`${id}: rationale cites cross-pack/unknown check-id(s) ${cross.join(', ')} for methodPack ${packName}`)
+        }
+      }
     }
   }
 
@@ -406,7 +486,7 @@ export interface VerifierCalibrationResult {
 export function evaluateVerifierCalibration(
   items: readonly { id: string; expectedVerdict: unknown }[],
   predictions: Record<string, unknown> | Map<string, unknown> | null | undefined,
-  options: { minYoudenJ?: number; minTpr?: number; minTnr?: number } = {},
+  options: { minYoudenJ?: number; minTpr?: number; minTnr?: number; maxUnverifiedCount?: number } = {},
 ): VerifierCalibrationResult {
   const minYoudenJ = options.minYoudenJ ?? 0.6
   const minTpr = options.minTpr ?? 0.7
@@ -494,6 +574,11 @@ export function evaluateVerifierCalibration(
   }
   if (tnr < minTnr) {
     reasons.push(`low-tnr (${tnr.toFixed(4)} < ${minTnr.toFixed(4)})`)
+  }
+  // BUG-1148：unverified 不能靠「计入 fail 当 TP」洗成合格；超过上限（默认 0）即 fail-closed。
+  const maxUnverifiedCount = options.maxUnverifiedCount ?? 0
+  if (unverifiedCount > maxUnverifiedCount) {
+    reasons.push(`unverified-items (${String(unverifiedCount)}/${String(total)} unverified > max ${String(maxUnverifiedCount)})`)
   }
 
   const qualified = reasons.length === 0
