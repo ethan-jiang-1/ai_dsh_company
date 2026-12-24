@@ -1,6 +1,6 @@
 # fixed_bugs/ · 已修复缺陷卡（L0 热池）
 
-从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 103 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN+`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
+从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 108 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN+`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
 
 ## L0 热池清单（按编号倒序）
 
@@ -25,10 +25,12 @@
 | [BUG-1164](BUG-1164-parsemotionledger-silently-drops-all-dash-data-rows.md) | 已修 | 2026-12-24 | BUG-1164：parseMotionLedger 把「全 - 单元格的数据行」当分隔行静默丢弃，不进 badRows |
 | [BUG-1163](BUG-1163-verdict-preamble-not-covered-by-body-sha256.md) | 已修 | 2026-12-24 | BUG-1163：裁决头行之前的内容不计入 body-sha256 → 完整性缺口 |
 | [BUG-1162](BUG-1162-cultivation-reject-reason-yaml-truncation-and-field-loss.md) | 已修 | 2026-12-24 | BUG-1162：/cultivation reject 的理由未经 YAML 标量校验写入 frontmatter → # 开头整条丢失、块标量指示符让字段消失 |
+| [BUG-1161](BUG-1161-rotating-log-backupsafe-disables-rotation-unbounded-growth.md) | 已修 | 2026-12-24 | BUG-1161：rotating-log 的 backupSafe 把「<log>.1 是软链」从安全轮转变成永不轮转 + 无界追加 |
 | [BUG-1160](BUG-1160-for-each-agent-pendingreconcile-dead-code-in-reconcile-path.md) | 已修 | 2026-12-24 | BUG-1160：for-each-agent 的 pendingReconcile 兜底在 reconcile 路径被 reconciling 短路 → 重挂期间到达的 「tools/change」 静默丢弃 |
 | [BUG-1159](BUG-1159-parsemeta-bad-quote-keeps-raw-value-and-siblings-ignore-problems.md) | 已修 | 2026-12-24 | BUG-1159：parseMeta 坏引号改为「保留原文」→ slug 变带引号垃圾串，两个兄弟消费者不消费 problems |
 | [BUG-1158](BUG-1158-model-visible-tool-output-has-no-credential-redaction.md) | 已修 | 2026-12-24 | BUG-1158：模型可见的工具输出完全没有凭据脱敏（URL_SHIELD 原样保留 URL userinfo） |
 | [BUG-1157](BUG-1157-sanitizehostpath-lookbehind-leaks-ansi-and-prefixed-host-paths.md) | 已修 | 2026-12-24 | BUG-1157：sanitizeHostPath 的前视断言让 ANSI 彩色 / - 前缀 / 词字符前缀的宿主绝对路径完全漏脱敏 |
+| [BUG-1156](BUG-1156-canonicaljson-deep-nesting-stack-overflow-drops-tool-result.md) | 已修 | 2026-12-24 | BUG-1156：no-progress-gate 的 canonicalJson 深嵌套栈溢出 → post-execute 抛错，已提交副作用的工具结果被静默丢弃 |
 | [BUG-1155](BUG-1155-parseheader-parseprdheader-drift-hard-red-on-valid-yaml.md) | 已修 | 2026-12-24 | BUG-1155：parseHeader / parsePrdHeader 换原语后 layer:PRD（无空格）与缩进键从「通过」变「缺头」硬红 |
 | [BUG-1154](BUG-1154-client-strict-scalar-vs-host-lenient-two-conclusions.md) | 已修 | 2026-12-24 | BUG-1154：同一份 company.md，client（strictScalar）与 host（宽松）结论相反 |
 | [BUG-1153](BUG-1153-company-identity-column-anchor-and-colon-whitespace-drift.md) | 已修 | 2026-12-24 | BUG-1153：parseCompanyIdentity 换用严格原语后 company:Acme / 缩进键整份身份作废 → HQ 静默回退出厂词标 |
@@ -40,9 +42,12 @@
 | [BUG-1147](BUG-1147-live-pending-cwd-never-populated-cross-workspace-bleed.md) | 已修 | 2026-12-24 | BUG-1147：LivePending.cwd 永不填充 → 工作区过滤对 byId 缺席会话 fail-open，别盘活体待办泄进本盘 |
 | [BUG-1146](BUG-1146-subagent-history-invalidation-key-omits-address.md) | 已修 | 2026-12-24 | BUG-1146：子代理历史扫描的失效键只编 target.id，漏 parentSessionId / mode → catalog 迟到后用过期地址扫历史 |
 | [BUG-1145](BUG-1145-attention-question-content-key-collides-after-summary-fold.md) | 已修 | 2026-12-24 | BUG-1145：attention 跨源去重用 160 字折叠后的 what 当键 → 两条不同挂起问询被静默抵消 |
+| [BUG-1144](BUG-1144-release-stamp-writes-dirty-false-and-no-flag-allowlist.md) | 已修 | 2026-12-24 | BUG-1144：release --stamp 无条件写 manifest.dirty = false 且全脚本零 flag 校验 → 脏树可拿到 READY |
+| [BUG-1143](BUG-1143-prune-runtime-unregistered-days-zero-and-substring-protection.md) | 已修 | 2026-12-24 | BUG-1143：prune-runtime --prune-unregistered 删除集无年龄门槛，保护只靠 tracked markdown 的子串巧合 |
 | [BUG-1142](BUG-1142-parsemeta-twin-diverges-on-quotes-comments-frontmatter.md) | 已修 | 2026-12-24 | BUG-1142：parseMeta 双实现分裂——带引号值 / 行内 # 注释 / frontmatter 上两侧结论相反 |
 | [BUG-1141](BUG-1141-company-root-carriers-blind-to-createRequire-and-dynamic-import.md) | 已修 | 2026-12-24 | BUG-1141：company-root-carriers 只认静态 import 的 fs 绑定 → createRequire / 动态 import() 写盘逃逸「未登记公司盘写入口」 |
 | [BUG-1140](BUG-1140-metaproblemsof-twin-diverges-on-impossible-dates.md) | 已修 | 2026-12-24 | BUG-1140：metaProblemsOf 双实现分裂——不可能日历日期上产品面板判红、仓库审计与索引判绿 |
+| [BUG-1139](BUG-1139-dev-process-lease-holder-sigterm-without-liveness-check.md) | 已修 | 2026-12-24 | BUG-1139：dev-process 用过期 lease 文件合成 holder 并直接 SIGTERM → PID 复用时误杀无关进程 |
 | [BUG-1138](BUG-1138-ui-golden-shape-check-only-non-empty.md) | 已修 | 2026-12-24 | BUG-1138：UI 金样形状判据只查「非空」→ 每页签文本改成 x 门禁仍绿 |
 | [BUG-1137](BUG-1137-snapshots-contract-data-unlocked-and-refresh-flags-unbanned.md) | 已修 | 2026-12-24 | BUG-1137：契约数据面（UI 金样 / replay 夹具 / 评测语料）零写锁且刷新开关无封禁 → 回归网可被一条命令洗白 |
 | [BUG-1136](BUG-1136-roster-consistency-first-match-regex-shadow-false-green.md) | 已修 | 2026-12-24 | BUG-1136：roster-consistency 用正则取首处匹配 → canonical 清单被注释遮蔽时新增角色静默漏检 |

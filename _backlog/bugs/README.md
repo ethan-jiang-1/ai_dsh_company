@@ -10,13 +10,8 @@
 
 | 缺陷卡 | 严重级 | 状态 | 一句话 |
 |---|---|---|---|
-| [BUG-1139-dev-process-lease-holder-sigterm-without-liveness-check](BUG-1139-dev-process-lease-holder-sigterm-without-liveness-check.md) | P1 | 调查中 | dev-process 用过期 lease 文件合成 holder 并直接 SIGT… |
-| [BUG-1143-prune-runtime-unregistered-days-zero-and-substring-protection](BUG-1143-prune-runtime-unregistered-days-zero-and-substring-protection.md) | P1 | 调查中 | prune-runtime --prune-unregistered 删除集无年龄门… |
-| [BUG-1144-release-stamp-writes-dirty-false-and-no-flag-allowlist](BUG-1144-release-stamp-writes-dirty-false-and-no-flag-allowlist.md) | P1 | 调查中 | release --stamp 无条件写 manifest.dirty = fals… |
-| [BUG-1156-canonicaljson-deep-nesting-stack-overflow-drops-tool-result](BUG-1156-canonicaljson-deep-nesting-stack-overflow-drops-tool-result.md) | P1 | 调查中 | no-progress-gate 的 canonicalJson 深嵌套栈溢出 → … |
-| [BUG-1161-rotating-log-backupsafe-disables-rotation-unbounded-growth](BUG-1161-rotating-log-backupsafe-disables-rotation-unbounded-growth.md) | P1 | 调查中 | rotating-log 的 backupSafe 把「<log>.1 是软链」从安… |
 
-> 第八轮（2026-12-24，48 张 `BUG-1133..1180`：6 P0 + 42 P1；已修归档 43/48，剩余活跃 5）：见 [bug-hunt-round8](../research/bug-hunt-round8/README.md) 与 [分批修复计划](../research/bug-hunt-round8/2026-12-24-round8-fix-plan.md)。
+> 第八轮（2026-12-24，48 张 `BUG-1133..1180`：6 P0 + 42 P1，48/48 已全部修复并归档至 [fixed_bugs](../_archive/fixed_bugs/README.md)）：修复计划与记录见 [归档研究题名页](../_archive/research/bug-hunt-round8/README.md)。
 > 第七轮（2026-12-23，70 张 `BUG-1063..1132`：12 P0 + 58 P1，已修归档）：见 [bug-hunt-round7](../_archive/research/bug-hunt-round7/README.md) 与 [计划与聚类](../_archive/research/bug-hunt-round7/2026-12-23-round7-bug-hunt-plan.md)。
 > 第六轮（2026-12-23，64/64 已修归档）：见 [bug-hunt-round6](../_archive/research/bug-hunt-round6/README.md)；历史见 [`_archive/fixed_bugs/`](../_archive/fixed_bugs/README.md) / [`_archive/suspended_bugs/`](../_archive/suspended_bugs/README.md) / `pnpm backlog:history -- BUG-NNN+`。
 
