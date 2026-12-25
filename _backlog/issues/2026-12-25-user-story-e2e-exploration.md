@@ -1,11 +1,13 @@
 ---
-status: 推敲中
+status: 待落地
 opened: 2026-12-25
 ---
 
 # 推敲：用户故事驱动的轻量端到端探索——Story Charter 输入 + 最低层下沉 + no_claim
 
-> 立卡：2026-12-25 ｜ 状态：推敲中 ｜ 类型：Task ｜ 毕业：未定 ｜ 可关闭：否
+> 立卡：2026-12-25 ｜ 状态：待落地 ｜ 类型：Task ｜ 毕业：做 ｜ 可关闭：否
+>
+> **结论/去向**：implementation — 模板 + 方法 + 回顾（见 `## 落地证据`）
 
 **问题与期望结果：** 现在每次「启动测 bug」都靠临场发挥（八路读代码侦察），缺陷发现不沉淀成探索输入，端到端也不断长慢资产。用户 2026-12-25 读完 `lightweight-user-story-e2e.md` 后要求：以 owner 身份判断采纳什么、给出计划，并**真的报出 BUG**。期望结果：用只读手册/需求写出的 Story Charter 驱动一次真实端到端探索，产出可复现的缺陷卡与最低层沉淀方案；决定是否把「Story Charter → 干净上下文探索 → Repro-First → 最低层」作为常规找 bug 方式。
 
@@ -16,9 +18,9 @@ opened: 2026-12-25
 - `pnpm test` 全量：`Tests 2 failed | 4921 passed (4923)`；`pnpm verify` ALL PASS。
 - 未定性观察（不立卡）：台账/HQ 首开 6–9 秒；切工作区后 HQ 仍显示旧盘；AttentionTab cwd 过滤仍 fail-open 但上游已 fail-closed；归档会话点击未生效。
 
-**未决问题：** ① 这批 Story Charter 的「故事可发现率」是否高于读代码侦察（待做回顾抽样）？② 「最低层三问」要不要写进 bug 卡形状（`backlog-liveness` 已有 owner）？③ no_claim 清单放 `docs/testing.md` 还是留在研究材料？④ BUG-1181 的根因是探针缺一步还是产品侧缺默认工作区？
+**未决问题：** ① BUG-1181 的根因是探针缺一步还是产品侧缺默认工作区（另卡调查中）？② no_claim 清单是否还要单独立表（本轮未做，留待以后）？
 
-**下一步：** 先做「故事可发现率」回顾（抽 R7/R8 的 20–30 张卡逐张问 Charter 能否发现），再决定是否升格为 RFC/Note；不新增门禁文件、不新增常驻 E2E 车道。
+**下一步：** 已做「故事可发现率」回顾（[材料](../research/user-story-e2e-exploration/2026-12-25-story-discoverability-retrospective.md)：抽 30 张已修卡，Y 2/30、含 P 7/30）→ **不铺开**，只保留为「用户可见面」的低频探索输入。落地两件小事：bug 模板加 `## 最低层下沉`、写 `_backlog/methods/story-charter-exploration.md`。
 
 ## 范围与排除项
 
@@ -47,7 +49,22 @@ opened: 2026-12-25
 
 - 采纳：Story Charter 作探索输入（研究材料，放 `_backlog/research/`，不进 `tests/`、不进 CI）；bug 卡新增 `## 最低层下沉` 栏（本轮三张已带）；「黑盒定预期 / 灰盒找路 + Repro-First」用于后续探索。
 - 不采纳：不新增 gate 文件（`MAX_GATES=58`）；不把 Story Charter 做成测试资产；不照搬 brief 的五层重资产 / 100 次 CI 复跑。
-- 下一轮：做「故事可发现率」回顾（抽 R7/R8 的 20–30 张卡），据此决定是否升格 Note 并铺开。
+- 回顾结论（2026-12-25）：R7/R8 抽 30 张已修卡，故事可发现 2/30（6.7%），含对抗 7/30（23.3%）；76.7% 在门禁/解析/审计/工具链 → **不铺开**，只保留为「用户可见面」低频探索输入。
+- 落地：`_backlog/bugs/README.md` 模板加 `## 最低层下沉`；新增 `_backlog/methods/story-charter-exploration.md` 并挂 methods 索引。不新增 gate。
+
+## 验收标准
+
+| 命令 | 断言 | 红形态 |
+|---|---|---|
+| `grep -c '^## 最低层下沉' _backlog/bugs/README.md` | ≥1：bug 模板已含该节 | 删该行 → 0 |
+| `test -f _backlog/methods/story-charter-exploration.md && grep -q 'story-charter-exploration.md' _backlog/methods/README.md` | 方法文件在且已挂索引 | 删文件/删索引行 → 失败 |
+| `test -f _backlog/research/user-story-e2e-exploration/2026-12-25-story-discoverability-retrospective.md` | 回顾材料在 | 删文件 → 失败 |
+| `pnpm verify` | ALL PASS | 任一 gate 红 |
+
+## 落地证据
+
+- 改了哪些系统面（路径）：`_backlog/bugs/README.md`（模板加 `## 最低层下沉`）；`_backlog/methods/story-charter-exploration.md`（新方法）；`_backlog/methods/README.md`（索引）；`_backlog/research/user-story-e2e-exploration/2026-12-25-story-discoverability-retrospective.md`（故事可发现率回顾）；研究题结论更新。
+- 实跑命令与结果：`grep -c '^## 最低层下沉' _backlog/bugs/README.md` → 1；`pnpm verify` → ALL PASS；`pnpm test` → 2 failed（= BUG-1182/1183，已知未修，按用户要求暂不修）。
 
 ## 关闭条件
 
