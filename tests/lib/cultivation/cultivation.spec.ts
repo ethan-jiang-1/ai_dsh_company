@@ -355,7 +355,10 @@ describe('recordInbox：自己提自己拒只进 mine（BUG-309）', () => {
   })
 
   // 负例留证 2026-12-07：BUG-629 —— SUBMITTED_RECORD_ID_RE 使用 \\S+ 在全角 `（` 前不断开 ⇒ 中文回执整句被吞进 ID 致 justSaved 高亮失效红；收紧正则捕获组后绿。BUG-629
-  it('BUG-629：extractSubmittedRecordId 从紧凑中文提交回执精确抽出记录 ID（不吞全角括号后缀）', async () => {
+  // 负例留证 2026-12-25：BUG-1183 —— 旧夹具含 no-colon-line / bad-key，R8-F4 收紧 splitFrontmatter 后
+  // 整块 present:false → parseRecord null → `pnpm exec vitest run tests/lib/cultivation/cultivation.spec.ts`
+  // 1 failed（expected undefined to be 'corrupt'）；改夹具后绿。
+  it('BUG-629 / BUG-1183：extractSubmittedRecordId 从紧凑中文提交回执精确抽出记录 ID（不吞全角括号后缀）', async () => {
     const { extractSubmittedRecordId, methodSkillProblem } = await import('../../../packages/company-pack/src/lib/cultivation/cultivation-record.ts')
     expect(extractSubmittedRecordId('已提交培养记录 20261207-050214-ab12（纠正，待你采纳）。培养页可查收件箱。')).toBe('20261207-050214-ab12')
     expect(extractSubmittedRecordId('Submitted cultivation record 20261207-050214-cd34 (correction). Check Inbox.')).toBe('20261207-050214-cd34')
@@ -363,8 +366,10 @@ describe('recordInbox：自己提自己拒只进 mine（BUG-309）', () => {
     expect(methodSkillProblem('---\nname: m1\nextra: x\ndescription: "exp"\n---\n', 'm1', 'exp')).toBe('frontmatter-shape')
     const badVhRec = parseRecord(
       'bad-vh',
-      `---\nno-colon-line\nbad-key: skip\nkind: correction\ntargetRole: ceo\nproposerRole: cfo\nproposerKind: human\nexpectation: ok\nverificationHistory: ${encodeURIComponent('[123]')}\n---\nbody`,
+      `---\nkind: correction\ntargetRole: ceo\nproposerRole: cfo\nproposerKind: human\nexpectation: ok\nverificationHistory: ${encodeURIComponent('[123]')}\n---\nbody`,
     )
     expect(badVhRec?.verificationHistoryProblem).toBe('corrupt')
+    // BUG-1183：R8-F4 收紧 frontmatter 信封后，非映射块（无冒号行 / 带连字符键）整条记录被拒 → parseRecord null。
+    expect(parseRecord('bad-envelope', '---\nno-colon-line\nbad-key: skip\nkind: correction\n---\nbody')).toBeNull()
   })
 })

@@ -619,6 +619,39 @@ try {
     )
   }
   verdict.composerReady = composerReady
+  // BUG-1181：全新浏览器上下文没有已选工作区时，从 HQ「返回对话」后聊天 hero 停在「选择工作区」，
+  // [data-composer-input][contenteditable="true"] 不存在 → composerReady=false（window --restart 自检
+  // 与 ui-scene --isolated 偶发 FAIL）。像用户一样：点工作区 chip → 选一个工作区 → 点「新会话」。
+  const pickWorkspaceWhenUnselected = async (): Promise<boolean> => {
+    const bodyText = await evaluate('document.body.innerText').catch(() => '')
+    if (typeof bodyText !== 'string' || !/选择工作区|Choose a? ?workspace/i.test(bodyText)) return false
+    const opened = await evaluate(`(() => {
+      const chip = document.querySelector('button[aria-label="选择工作区"], button[aria-label="Choose workspace"]');
+      if (chip === null) return false;
+      chip.click();
+      return true;
+    })()`) === true
+    if (!opened) return false
+    await waitForCondition('document.querySelectorAll(\'[role="menuitem"]\').length > 0', 2000, 80)
+    const chosen = await evaluate(`(() => {
+      const items = [...document.querySelectorAll('[role="menuitem"]')].filter(e => (e.textContent ?? '').trim() !== '');
+      if (items.length === 0) return false;
+      const preferred = items.find(e => (e.textContent ?? '').includes('company-workspace')) ?? items[0];
+      preferred.click();
+      return true;
+    })()`) === true
+    if (!chosen) return false
+    await waitForCondition('document.querySelectorAll(\'[role="menuitem"]\').length === 0', 2000, 80)
+    await evaluate(`(() => {
+      const btn = [...document.querySelectorAll('button')].find(b => /^(新会话|New Session)/.test((b.textContent ?? '').trim()));
+      if (btn !== undefined) btn.click();
+    })()`)
+    return await waitForCondition('document.querySelector(\'[data-composer-input][contenteditable="true"]\') !== null', 8000, 200)
+  }
+  if (!composerReady && attachPort === undefined) {
+    composerReady = await pickWorkspaceWhenUnselected()
+    verdict.composerReady = composerReady
+  }
 
   // 未登录/未配凭据的 home 会停在 onboarding（add API key / sign in）——那是**环境未就绪**，
   // 不是页面渲染坏（R3-23：盘上 2026-10-26 的现场就是 0/9 页签 + blank console）。判成 exit 2，

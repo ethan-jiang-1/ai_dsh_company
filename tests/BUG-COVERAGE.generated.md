@@ -7,8 +7,8 @@
 
 | 指标 | 数量 |
 |---|---|
-| 已修卡 | 1129 |
-| 有具名守卫 | 1024 |
+| 已修卡 | 1132 |
+| 有具名守卫 | 1027 |
 | 无具名守卫 | 105 |
 | 覆盖率 | 90.7% |
 
@@ -157,6 +157,7 @@
 | tests/host/run-bundle/for-each-agent.spec.ts | 3 | 523、1095、1160 |
 | tests/host/startup/startup-prompt.spec.ts | 3 | 119、470、532 |
 | tests/host/startup/startup-watch.spec.ts | 3 | 532、912、1086 |
+| tests/lib/cultivation/cultivation.spec.ts | 3 | 309、629、1183 |
 | tests/lib/docs/delivery-check.spec.ts | 3 | 914、915、1035 |
 | tests/presets/delegation-model.spec.ts | 3 | 047、049、051 |
 | tests/repo/structure/built-path-literals.spec.ts | 3 | 185、197、198 |
@@ -198,7 +199,6 @@
 | tests/host/logging/rotating-log.spec.ts | 2 | 1077、1161 |
 | tests/host/workspace/company-disk-independence.spec.ts | 2 | 757、859 |
 | tests/lib/company/shared-doc-paths.spec.ts | 2 | 839、1033 |
-| tests/lib/cultivation/cultivation.spec.ts | 2 | 309、629 |
 | tests/lib/deliverables/deliverables-catalog.spec.ts | 2 | 502、1068 |
 | tests/lib/presence/board.spec.ts | 2 | 027、277 |
 | tests/lib/presence/pending-sources.spec.ts | 2 | 1038、1067 |
@@ -259,6 +259,7 @@
 | tests/presets/quality-loop.spec.ts | 1 | 428 |
 | tests/presets/tuning-skill.spec.ts | 1 | 671 |
 | tests/repo/budget/asset-lanes-routing.spec.ts | 1 | 1137 |
+| tests/repo/budget/debt-ceiling.spec.ts | 1 | 1182 |
 | tests/repo/ci-en-lane-coverage.spec.ts | 1 | 646 |
 | tests/repo/pack/shipped-comments.spec.ts | 1 | 210 |
 | tests/repo/release/dev-install.spec.ts | 1 | 424 |
@@ -279,6 +280,7 @@
 | tests/tools/cdp-probe-company-session-pick.spec.ts | 1 | 642 |
 | tests/tools/cdp-probe-phase-b-preflight.spec.ts | 1 | 634 |
 | tests/tools/cdp-probe-session-menu-assertion.spec.ts | 1 | 633 |
+| tests/tools/cdp-probe-workspace-recovery.spec.ts | 1 | 1181 |
 | tests/tools/client-bundle.spec.ts | 1 | 296 |
 | tests/tools/coverage-baseline.spec.ts | 1 | 203 |
 | tests/tools/coverage-ratchet-retry.spec.ts | 1 | 665 |
@@ -1436,3 +1438,6 @@
 | 1178 | 2026-12-24 | tests/checks/audit-scripts.test.ts |
 | 1179 | 2026-12-24 | tests/repo/release/ci-cache-hygiene.spec.ts |
 | 1180 | 2026-12-24 | tests/checks/meta-gate-fail-closed.test.ts |
+| 1181 | 2026-12-25 | tests/tools/cdp-probe-workspace-recovery.spec.ts |
+| 1182 | 2026-12-25 | tests/repo/budget/debt-ceiling.spec.ts |
+| 1183 | 2026-12-25 | tests/lib/cultivation/cultivation.spec.ts |

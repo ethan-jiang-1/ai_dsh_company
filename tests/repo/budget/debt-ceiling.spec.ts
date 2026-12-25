@@ -242,11 +242,16 @@ function scanSuppressions(): SuppressionScan {
 }
 
 describe('债务天花板（只降不升）', () => {
-  it('static-audit 各 metric 的聚合量不超天花板，且 metric 清单不漂移', () => {
+  // 负例留证 2026-12-25：BUG-1182 —— R8-F3 在 static-audit-baselines.json 新增
+  // ratchetExemptionMeta / unknownCastExemptionMeta 两族，未同步本 spec 的 metric 清单 →
+  // `pnpm exec vitest run tests/repo/budget/debt-ceiling.spec.ts` 1 failed（14 vs 12）；排除元数据族后绿。
+  it('BUG-1182：static-audit 各 metric 的聚合量不超天花板，且 metric 清单不漂移', () => {
     const baseline = readJson('checks/lib/static-audit-baselines.json')
     const expectedMetrics = [...Object.keys(STATIC_AUDIT_CEILINGS), ...Object.keys(STATIC_AUDIT_LIST_CEILINGS)].sort()
+    // BUG-1182：豁免治理元数据族不是计数型 metric——R8-F3 新增的两族也要排除（否则 14 ≠ 12）。
+    const metadataKeys = new Set(['allowlistMeta', 'unknownCastExemptionMeta', 'ratchetExemptionMeta'])
     const metrics = Object.keys(baseline)
-      .filter(key => key !== 'allowlistMeta' && typeof baseline[key] === 'object' && baseline[key] !== null)
+      .filter(key => !metadataKeys.has(key) && typeof baseline[key] === 'object' && baseline[key] !== null)
       .sort()
     expect(metrics, 'static-audit 的 metric 清单变了：新增债务族必须显式更新本 spec 的天花板').toEqual(expectedMetrics)
     const rawAllowlistMeta = baseline.allowlistMeta
