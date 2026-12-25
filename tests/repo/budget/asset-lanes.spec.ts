@@ -278,3 +278,21 @@ describe('BUG-867：pre-push 计划补齐 typecheck/lint 与 .spec.tsx', () => {
     expect(tsxSteps).toContain('test:spec')
   })
 })
+
+// 2026-12-25 覆盖率补齐：snapshots/visual 路径要路由到 ui-expected.spec（此前未覆盖的 else-if 分支）。
+describe('snapshots/visual 路由到 UI 金样 spec', () => {
+  it('snapshots/visual 改动触发 tests/ui/ui-expected.spec.ts', () => {
+    const plan = planPrePush(['snapshots/visual/company-shell/ui.expected.json'])
+    expect(plan.steps).toContain('test:spec')
+    expect(plan.targetedSpecs).toContain('tests/ui/ui-expected.spec.ts')
+  })
+})
+
+// 2026-12-25 覆盖率补齐：未匹配子类的 snapshots/ 路径走 docs-only 兜底（if 链的隐式 else）。
+describe('snapshots 其它子路径 docs-only 兜底', () => {
+  it('未匹配 corpora/replay/visual 的 snapshots/ 路径不触发测试步骤', () => {
+    const plan = planPrePush(['snapshots/probes/entry-probe/sample.json'])
+    expect(plan.steps).toEqual([])
+    expect(plan.docsOnly).toBe(true)
+  })
+})

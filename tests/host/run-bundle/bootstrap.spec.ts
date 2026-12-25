@@ -794,3 +794,10 @@ describe('BUG-1151 bootstrap productType resolution fallback', () => {
     } finally { rmSync(root, { recursive: true, force: true }) }
   })
 })
+
+// 2026-12-25 覆盖率补齐：validateCompanyHome 空白 workspace 分支。
+describe('validateCompanyHome 空白 workspace', () => {
+  it('空白 workspace 直接拒绝并给出可读错误', () => {
+    expect(validateCompanyHome('/tmp/dsh-home', '   ')).toEqual({ ok: false, error: '未指定 workspace' })
+  })
+})

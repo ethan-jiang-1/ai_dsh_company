@@ -86,3 +86,16 @@ describe('R8-F10 BUG-1143 unregistered runtime prune gates', () => {
     expect(selectPrunable([recent], { now, days: 7 }).drop).toEqual([])
   })
 })
+
+// 2026-12-25 覆盖率补齐：无 tier 的候选与空 relPath。
+describe('runtime prune policy edge cases', () => {
+  it('可删条目没有 tier 时只回 path；空 relPath 不构成引用', () => {
+    const now = Date.parse('2026-10-23T00:00:00Z')
+    const old = { path: 'runtime/tmp/no-tier', mtimeMs: now - 10 * 86_400_000 }
+    expect(selectPrunable([old], { now, days: 7 })).toEqual({
+      drop: [{ path: 'runtime/tmp/no-tier' }],
+      keep: [],
+    })
+    expect(markdownReferencesPath('see runtime/tmp/anything', '')).toBe(false)
+  })
+})

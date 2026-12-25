@@ -138,10 +138,10 @@ cwd 会自动迁移。
 
 ## 手动分发（`tsx tools/release/export-dist.ts`）
 
-一条命令产出仓库外可装的两件套到 `_dist/`：`dsh-company-pack-<version>.tgz` + 生成式《安装手册》。
-`_dist/` 是导出目的地不是源：tgz 全 gitignore；手册是唯一 tracked 例外，由脚本生成、永不手改；
-`dist-manual` 门禁核对手册表头版本 == package、关键安装形状与 sha256。版本 bump 必须同 diff 重导。
-**导出先 build**：`tsc -b` + `tsdown`（`lib/` 是 gitignored；直接 `npm pack` 会打旧产物）；打包步 = 与
-`release-smoke` 相同的 `npm pack`（npm cache 钉 scratch）。**产物身份**：`export-dist` 算 tgz sha256，
-写 sidecar 并注入手册；`dist-manual` 在本体在场时逐字节核对，未导出时只查形状。**导出 ≠ 发布**：不 bump、
-不跑认证档、不进 registry；真实发布按上文。
+`export-dist` 产出 `_dist/` 两件套：`dsh-company-pack-<version>.tgz` + 生成式《安装手册》。
+tgz 全 gitignore；手册是唯一 tracked 例外，由脚本生成、永不手改；`dist-manual` 逐字节核对手册
+表头版本、安装形状与 sha256；bump 同 diff 重导。**先 build**：`tsc -b` + `tsdown`（`lib/` 是
+gitignored；直接 `npm pack` 会打旧产物）；打包 = 与 `release-smoke` 同一 `npm pack`。**产物身份**：
+`export-dist` 算 tgz sha256、写 sidecar 并注入手册。**导出 ≠ 发布**：不 bump、不认证、不进 registry；
+发布按上文。`export-dist` 不写 manifest；要 `pnpm verify`/`release --check`，改用
+`pnpm release --prepare --force`（或删同版 tgz 后 `--prepare`）。

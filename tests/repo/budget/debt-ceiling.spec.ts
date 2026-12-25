@@ -76,6 +76,14 @@ const LINT_CONFIG_PINS = {
 
 const SUPPRESSION_SCAN_ROOTS = ['packages', 'checks', 'tools', 'probes', 'tests'] as const
 const SUPPRESSION_SKIP_DIRS = new Set(['node_modules', '.git', 'dist', 'build', 'vendor'])
+const EXPECTED_INLINE_CEILINGS: Readonly<Record<string, number>> = {
+  archiveReadmeExempt: 3,
+  flakeAllowedSkipFiles: 1,
+  retiredPathAutoAllow: 7,
+  testsLiteralsAllow: 4,
+  toolTimeoutExemptFiles: 1,
+  trackedPortabilityAllowPrefixes: 3,
+}
 
 type Json = Record<string, unknown>
 
@@ -341,14 +349,19 @@ describe('债务天花板（只降不升）', () => {
     ])
     let total = 0
     for (const [group, block] of Object.entries(INLINE_EXEMPTION_REGISTRY)) {
+      // 钉住当前上限；新增条目必须同 diff 改这里的预期（一次显式审查）。
+      expect(block.ceiling, `${group} 的 ceiling 被改动——inline 豁免只能降，不能靠上调放行`)
+        .toBe(EXPECTED_INLINE_CEILINGS[group])
       expect(block.entries.length, `${group} 的 inline 豁免数超过了 ceiling`).toBeLessThanOrEqual(block.ceiling)
       const values = new Set<string>()
       for (const record of block.entries) {
         expect(values.has(record.value), `${group} 重复登记 ${record.value}`).toBe(false)
         values.add(record.value)
-        expect(validateExemptionRecord(`${group}:${record.value}`, record, '2026-12-25')).toEqual([])
+        // 不传 today：使用当前日期，到期后这条会红（不能用写死的 2026-12-25 让过期闸失效）。
+        expect(validateExemptionRecord(`${group}:${record.value}`, record)).toEqual([])
       }
-      expect(inlineExemptionValues(group as keyof typeof INLINE_EXEMPTION_REGISTRY).sort()).toEqual([...values].sort())
+      expect([...inlineExemptionValues(group as keyof typeof INLINE_EXEMPTION_REGISTRY)].sort())
+        .toEqual([...values].sort())
       total += block.entries.length
     }
     expect(total, 'inline 豁免总数只能下降；新增必须显式改 registry ceiling 并审查').toBeLessThanOrEqual(19)

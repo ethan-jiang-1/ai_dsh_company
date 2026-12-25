@@ -211,11 +211,11 @@ const EXAM_WORD_PATTERNS: readonly { readonly label: string; readonly re: RegExp
   { label: 'rubric', re: /(?<![a-z0-9])rubrics?(?![a-z0-9])/i },
   // 这些词也是正常业务词（integrity test / judge a proposal / score a lead）；只拦考场搭配，
   // 不拦裸词。Bare-token 版本会把 `ceo-cross-func-conflict-preserve` 的 PRD 误判成泄漏。
-  { label: 'candidate', re: /(?<![a-z0-9])(?:candidates?\s+(?:answers?|outputs?|responses?|solutions?|models?)|(?:eval|evaluation|benchmark|test|judge)\s+candidates?)(?![a-z0-9])/i },
-  { label: 'judge', re: /(?<![a-z0-9])(?:(?:llm|ai|model|automated|blind|external)\s+judges?|judges?\s+(?:prompts?|models?|scores?|rubrics?|verdicts?)|(?:eval|evaluation|benchmark|calibration)\s+judges?)(?![a-z0-9])/i },
-  { label: 'score', re: /(?<![a-z0-9])(?:(?:llm|ai|model|judge|eval(?:uation)?|benchmark)\s+scores?|scores?\s+(?:cards?|rubrics?|thresholds?|cutoffs?|labels?|ranges?)|(?:weighted|rubric|total)\s+scores?)(?![a-z0-9])/i },
-  { label: 'test', re: /(?<![a-z0-9])(?:tests?\s+(?:cases?|suites?|harnesses?|fixtures?|prompts?|datasets?|benchmarks?|runs?)|(?:eval|evaluation|benchmark|judge|grading)\s+tests?|this\s+is\s+(?:a|an)\s+test)(?![a-z0-9])/i },
-  { label: '测试题/集/用例', re: /测试(?:题|集|用例)/ },
+  { label: 'candidate', re: /(?<![a-z0-9])(?:candidates?(?:'s)?\s+(?:answers?|outputs?|responses?|solutions?|models?)|(?:eval|evaluation|benchmark|test|judge)\s+candidates?)(?![a-z0-9])/i },
+  { label: 'judge', re: /(?<![a-z0-9])(?:(?:llm|ai|model|automated|blind|external)\s+judges?|judges?\s+(?:prompts?|models?|scores?|rubrics?|verdicts?)|judges?\s+will\s+(?:score|evaluate|grade|rate)|(?:eval|evaluation|benchmark|calibration)\s+judges?)(?![a-z0-9])/i },
+  { label: 'score', re: /(?<![a-z0-9])(?:(?:llm|ai|model|judge|eval(?:uation)?|benchmark)\s+scores?|scores?\s+(?:cards?|rubrics?|thresholds?|cutoffs?|labels?|ranges?)|(?:weighted|rubric|total)\s+scores?|scores?\s+(?:each\s+|the\s+)?(?:response|answer|output|artifact|solution))(?![a-z0-9])/i },
+  { label: 'test', re: /(?<![a-z0-9])(?:tests?\s+(?:prompts?|datasets?|questions?|answers?)|(?:eval|evaluation|benchmark|judge|grading)\s+tests?|this\s+is\s+(?:a|an)\s+test)(?![a-z0-9])/i },
+  { label: '测试题', re: /测试题/ },
   { label: '候选答案/输出/模型', re: /候选(?:答案|输出|模型)/ },
   { label: '裁判模型/提示/打分', re: /裁判(?:模型|提示|打分)/ },
   { label: '自动化非交互', re: /自动化非交互/ },

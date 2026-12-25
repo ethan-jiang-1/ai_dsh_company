@@ -2,7 +2,7 @@
 /** tools 结构行孪生 vs core 状态机：结构行文本必须一致（空行豁免）。 */
 import { describe, expect, it } from 'vitest'
 import { scanDocumentDetailed } from '../../packages/company-pack/src/lib/docs/markdown-shape.ts'
-import { structuralLines } from '../../tools/lib/company/markdown-lines.ts'
+import { frontmatterEndIndex, structuralLines } from '../../tools/lib/company/markdown-lines.ts'
 import { metaFieldFromText } from '../../tools/lib/company/meta-fields.ts'
 
 const DOCS = [
@@ -45,5 +45,21 @@ describe('tools structuralLines 与 core 对拍（BUG-381）', () => {
     expect(metaFieldFromText(doc, 'closed')).toBe('')
     expect(metaFieldFromText(doc, 'result')).toBe('')
     expect(metaFieldFromText('closed: 2026-11-20\n', 'closed')).toBe('2026-11-20')
+  })
+})
+
+// 2026-12-25 覆盖率补齐：frontmatterEndIndex 的字段/续行/列表项/拒绝分支。
+describe('frontmatterEndIndex 与 core frontmatterEndOffset 同判据', () => {
+  it('合法字段、续行、列表项、注释/空行被接受；空块/散文/无空格冒号块被拒绝', () => {
+    expect(frontmatterEndIndex([])).toBe(-1)
+    expect(frontmatterEndIndex(['---', '---'])).toBe(-1)
+    expect(frontmatterEndIndex(['---', 'key:', '---'])).toBe(2)
+    expect(frontmatterEndIndex(['---', 'key: value', '  continued', '---'])).toBe(3)
+    expect(frontmatterEndIndex(['---', 'key:', '- item', '---'])).toBe(3)
+    expect(frontmatterEndIndex(['---', '# comment', '', 'key: value', '---'])).toBe(4)
+    expect(frontmatterEndIndex(['---', 'prose line', '---'])).toBe(-1)
+    expect(frontmatterEndIndex(['---', 'key: value', 'prose after field', '---'])).toBe(-1)
+    expect(frontmatterEndIndex(['---', 'key:', 'prose after key', '---'])).toBe(-1)
+    expect(frontmatterEndIndex(['not frontmatter', 'key: value'])).toBe(-1)
   })
 })

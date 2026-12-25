@@ -116,14 +116,14 @@ function unsafeScalarCodePoint(cp: number): boolean {
 export function encodeYamlScalar(value: string): string {
   let hasUnsafe = false
   for (const ch of value) {
-    if (unsafeScalarCodePoint(ch.codePointAt(0) ?? 0)) { hasUnsafe = true; break }
+    if (unsafeScalarCodePoint(Number(ch.codePointAt(0)))) { hasUnsafe = true; break }
   }
   if (!hasUnsafe && /^[A-Za-z0-9_./()\u4e00-\u9fff][^\n\r#:]*$/.test(value) && value === value.trim() && !value.includes(' #')) {
     return value
   }
   let out = '"'
   for (const ch of value) {
-    const cp = ch.codePointAt(0) ?? 0
+    const cp = Number(ch.codePointAt(0))
     if (ch === '\\') out += '\\\\'
     else if (ch === '"') out += '\\"'
     else if (ch === '\n') out += '\\n'

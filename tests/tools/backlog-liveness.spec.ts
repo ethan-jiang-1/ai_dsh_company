@@ -970,3 +970,15 @@ describe('backlog institution, migrated headers and recursive membership', () =>
     }
   })
 })
+
+// 2026-12-25 覆盖率补齐：两个 L0 热池目录都不存在时 backlogGcPressureWarnings 返回 []。
+describe('backlogGcPressureWarnings：空根', () => {
+  it('没有 _archive 热池目录时不抛错并返回空告警', () => {
+    const empty = mkdtempSync(join(scratch, 'empty-'))
+    try {
+      expect(backlogGcPressureWarnings(empty, 1)).toEqual([])
+    } finally {
+      rmSync(empty, { recursive: true, force: true })
+    }
+  })
+})

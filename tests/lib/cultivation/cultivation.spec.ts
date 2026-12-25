@@ -373,3 +373,36 @@ describe('recordInbox：自己提自己拒只进 mine（BUG-309）', () => {
     expect(parseRecord('bad-envelope', '---\nno-colon-line\nbad-key: skip\nkind: correction\n---\nbody')).toBeNull()
   })
 })
+
+// 2026-12-25 覆盖率补齐：recordFrontmatter 的非法键跳过、坏引号原样保留、recordBody 无 frontmatter 分支。
+describe('培养记录：frontmatter 非法键 / 坏引号 / recordBody 无 frontmatter', () => {
+  const base = {
+    kind: 'correction',
+    targetRole: 'ceo',
+    proposerRole: 'cfo',
+    proposerKind: 'human',
+    source: 's',
+    expectation: 'e',
+    body: 'body',
+  } as const
+
+  it('非字母键被跳过而记录仍可读；坏引号值原样保留', async () => {
+    const { recordBody } = await import('../../../packages/company-pack/src/lib/cultivation/cultivation-record.ts')
+    const withBadKey = recordText(base).replace('status: open', 'bad-key: skip\nstatus: open')
+    const parsed = parseRecord('bad-key', withBadKey)
+    expect(parsed).not.toBeNull()
+    expect(parsed?.expectation).toBe('e')
+
+    const withBadQuote = recordText(base).replace('expectation: e', 'expectation: "unterminated')
+    const quoted = parseRecord('bad-quote', withBadQuote)
+    expect(quoted?.expectation).toBe('"unterminated')
+
+    expect(recordBody('没有 frontmatter 的正文')).toBeNull()
+    expect(recordBody(recordText(base))).toBe('\nbody\n')
+  })
+
+  it('description 是合法 JSON 但与期望不一致 ⇒ description-mismatch', () => {
+    const good = methodSkillText({ slug: 'm-1', expectation: '正常期望', body: '' })
+    expect(methodSkillProblem(good.replace('"正常期望"', '"别的东西"'), 'm-1', '正常期望')).toBe('description-mismatch')
+  })
+})

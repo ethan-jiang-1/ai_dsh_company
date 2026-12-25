@@ -63,3 +63,14 @@ describe('timeLabel 与 feedbackItems 非法时间（BUG-955）', () => {
     ]).map(i => i.messageId)).toEqual(['m3'])
   })
 })
+
+// 2026-12-25 覆盖率补齐：date 分支的跨年文本（带年份）。
+describe('timeParts 跨年日期', () => {
+  it('不同年份的 date 片段带年份', () => {
+    const now = new Date(2026, 10, 22, 12, 0, 0).getTime()
+    expect(timeParts(new Date(2025, 0, 2, 3, 4, 0).getTime(), now)).toEqual({
+      kind: 'date',
+      text: '2025-01-02 03:04',
+    })
+  })
+})

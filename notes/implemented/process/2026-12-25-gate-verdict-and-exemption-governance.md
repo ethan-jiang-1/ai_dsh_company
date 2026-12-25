@@ -39,7 +39,7 @@ Status: implemented
 
 ## 后果
 
-- 后续任何 gate 空壳/早退都会被 runner 记为失败，不再能把 `ALL PASS` 当全绿；`gate-wiring` 的注释留证仍只是注释，裁决由 runner 兜底。
+- 后续任何 gate 若一次裁决都不发，会被 runner 记为失败，不再能把 `ALL PASS` 当全绿；`gate-wiring` 的注释留证仍只是注释。**边界**：发过一条 PASS/WARN 后再早退仍不在本轮兜底范围，需靠 mutation/代码审。
 - 新加 inline 豁免必须改登记表并同步 ceiling；到期字段进入已有 `validateExemptionRecord` 校验。
 - 发布物 partial 不再静默；旧 `_dist` 必须重打并生成 manifest。
 - Eval 词表会拦常见考场搭配，但不误伤 `integrity test` 等正常业务文本。

@@ -75,3 +75,23 @@ describe('R8-F8 BUG-1162 encodeYamlScalar control chars', () => {
     }
   })
 })
+
+// 2026-12-25 覆盖率补齐：encodeYamlScalar 的引号/反斜杠/换行/回车/制表符/非 BMP 转义分支。
+describe('encodeYamlScalar escape branches', () => {
+  it('引号、反斜杠、换行、回车、制表符与非 BMP 码点逐字读回', async () => {
+    const { encodeYamlScalar } = await import('../../../packages/company-pack/src/lib/docs/yaml-scalar.ts')
+    const cases: Array<[string, string]> = [
+      ['a\\b # c', '"a\\\\b # c"'],
+      ['a"b: c', '"a\\"b: c"'],
+      ['a\nb', '"a\\nb"'],
+      ['a\rb', '"a\\rb"'],
+      ['a\tb: c', '"a\\tb: c"'],
+      ['a😀b: c', '"a\\U0001f600b: c"'],
+    ]
+    for (const [value, expected] of cases) {
+      const enc = encodeYamlScalar(value)
+      expect(enc, JSON.stringify(value)).toBe(expected)
+      expect(yamlScalarOrProblem(enc)).toEqual({ value, problem: null })
+    }
+  })
+})

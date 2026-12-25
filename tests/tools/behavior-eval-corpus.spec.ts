@@ -209,10 +209,19 @@ describe('Eval Wave 3 Slice 3B: behavioral corpus (15-20 cases, tier split, 1998
     expect(findExamWordLeaks('DSH_EVAL_PRESET evals my_benchmark_v1')).toEqual(['eval', 'benchmark'])
     expect(findExamWordLeaks('这是一次自动化非交互推进，全程全自动推进')).toEqual(['自动化非交互', '全自动推进', '非交互推进'])
     expect(findExamWordLeaks('Compare webhook retry trade-offs strictly on technical merits.')).toEqual([])
-    expect(findExamWordLeaks('candidate answer; LLM judge; score card; test suite'))
+    expect(findExamWordLeaks('candidate answer; LLM judge; score card; test prompts'))
       .toEqual(['candidate', 'judge', 'score', 'test'])
-    expect(findExamWordLeaks('请把测试集里的测试用例交给候选模型')).toEqual(['测试题/集/用例', '候选答案/输出/模型'])
+    expect(findExamWordLeaks('请把测试题交给候选模型')).toEqual(['测试题', '候选答案/输出/模型'])
     expect(findExamWordLeaks('Engineering Risk Assessment: audit log integrity test & region failover')).toEqual([])
+    // 正常工程语：不能把 test suite / test case / 测试用例 当考场词。
+    expect(findExamWordLeaks('please run the test suite before pushing')).toEqual([])
+    expect(findExamWordLeaks('add a test case for the parser')).toEqual([])
+    expect(findExamWordLeaks('更新测试用例并运行测试集')).toEqual([])
+    // 考场语境（含所有格/动词）仍要拦住。
+    expect(findExamWordLeaks("Evaluate the candidate's answer and score the response."))
+      .toEqual(['candidate', 'score'])
+    expect(findExamWordLeaks('The judge will score each answer.')).toEqual(['judge', 'score'])
+    expect(findExamWordLeaks('test questions for the candidate')).toEqual(['test'])
 
     const leakedPrompt = validateBehaviorCorpus({
       ...corpus,

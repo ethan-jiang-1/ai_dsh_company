@@ -59,7 +59,8 @@ export function run({ root, ok, fail, skip, warn }: GateContext): void {
       fail(
         'dist-freshness',
         `_dist 有发布物（${localArtifacts.join('、')}）但缺 release-manifest.json——这是 partial 状态，不能 skip；`
-        + '先跑 `pnpm release --prepare`（或 `--verify`）重新生成 manifest 与 tarball。'
+        + '先跑 `pnpm release --prepare --force` 重新生成 manifest 与 tarball'
+        + '（或删掉同版 tgz 后跑 `pnpm release --prepare`；`--verify` 只读 manifest，不能补建）。'
         + 'fresh clone 只带 tracked 安装手册、没有 tgz，仍按未发布准备 skip。',
       )
       return

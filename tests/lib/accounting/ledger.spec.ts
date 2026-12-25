@@ -169,3 +169,18 @@ describe('R8-F8 BUG-1164 all-dash data row goes to badRows', () => {
     expect(ledgerStats(r.rows).total).toBe(2)
   })
 })
+
+// 2026-12-25 覆盖率补齐：表头后没有分隔行时，separatorPending 的 else 分支仍按数据行解析。
+describe('parseMotionLedger：表头后直接数据行（无分隔行）', () => {
+  it('表头后首行不是分隔行时按数据行读取，不吞行', () => {
+    const text = [
+      '| slug | date | type | participants | wallClock | deliverable | summary |',
+      '| a | 2026-10-13 | decision | CEO | 1h | ✅ | 结论 |',
+    ].join('\n')
+    expect(parseMotionLedger(text)).toEqual({
+      rows: [{ slug: 'a', date: '2026-10-13', kind: 'decision', roles: 'CEO', wallClock: '1h', final: '✅', summary: '结论' }],
+      badRows: [],
+      headerOk: true,
+    })
+  })
+})

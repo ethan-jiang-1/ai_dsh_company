@@ -424,3 +424,65 @@ describe('company-static-audit · walkTsFiles / test escape / baseline prune 边
     expect(withDoc[0]?.fingerprint).toBe(plain[0]?.fingerprint)
   })
 })
+
+// 2026-12-25 覆盖率补齐：括号包裹的 catch fallback/noop 语句。
+describe('company-static-audit · 括号包裹的 catch 回退语句', () => {
+  it('catch 的括号字面量回退与括号 void 语句都被识别为静默', () => {
+    const report = runVirtual('packages/company-pack/src/host/r4-catch-parenthesized.ts', `
+      export function a(): null { try { throw new Error('x') } catch { return (null) } }
+      export function b(): void { try { throw new Error('x') } catch { (void 0) } }
+      export function c(): void { try { throw new Error('x') } catch { void (0) } }
+    `, { r4Caps: {} })
+    expect(report.metrics.silentCatchReturn).toBe(1)
+    expect(report.metrics.silentCatch).toBe(2)
+  })
+})
+
+// 2026-12-25 覆盖率补齐：hostRawFsMutatorAllowlist 允许路径、client 集合变异、header 解构读。
+describe('company-static-audit · 允许路径与解构读', () => {
+  it('hostRawFsMutatorAllowlist 内的五种 safe-file 引用形态都放行', () => {
+    const rel = 'packages/company-pack/src/host/commands/allowlisted-mutators.ts'
+    const report = runVirtual(rel, `
+      import * as safe from '../fs/safe-file.ts'
+      import { removeHostPath } from '../fs/safe-file.ts'
+      export * from '../fs/safe-file.ts'
+      export { writeHostAtomic } from '../fs/safe-file.ts'
+      export async function run() { return import('../fs/safe-file.ts') }
+      export const touch = () => [safe, removeHostPath]
+    `, {
+      baselines: {
+        hostDirectFsAllowlist: ['packages/company-pack/src/host/fs/safe-file.ts'],
+        hostRawFsMutatorAllowlist: [rel],
+        frozenHeaderReadAllowlist: {},
+      },
+      r4Caps: {},
+    })
+    expect(report.violations.filter(v => v.rule === 'R5:host-direct-fs')).toEqual([])
+  })
+
+  it('client 只读集合类型放行；可变集合 .set/.add 计入顶层集合单例', () => {
+    const rel = 'packages/company-pack/src/client/collection-edges.ts'
+    const report = runVirtual(rel, `
+      export const readonlyMap: ReadonlyMap<string, number> = new Map([['a', 1]])
+      export const readonlySet: ReadonlySet<string> = new Set(['a'])
+      const mutated = new Map([['a', 1]])
+      mutated.set('b', 2)
+      export { mutated }
+      const empty = new Set()
+      empty.add(1)
+    `, { baselines: { clientTopLevelCollectionAllowlist: { [rel]: 0 } }, r4Caps: {} })
+    const singleton = report.violations.filter(v => v.rule === 'R5:no-client-module-singleton')
+    expect(singleton.some(v => v.message.includes('new Map()/Set()'))).toBe(true)
+  })
+
+  it('解构 .header 的 cwd / agentPreset 也计入冻结读', () => {
+    const rel = 'packages/company-pack/src/host/header-destructure-edge.ts'
+    const report = runVirtual(rel, `
+      declare const obj: { header: { cwd: string; agentPreset: string } }
+      export function headerRead() { const { cwd, agentPreset } = obj.header; return cwd + agentPreset }
+    `, { baselines: { frozenHeaderReadAllowlist: { [rel]: 0 } }, r4Caps: {} })
+    const headerViolations = report.violations.filter(v => v.rule === 'R5:frozen-header-read')
+    expect(headerViolations).toHaveLength(1)
+    expect(headerViolations[0]?.message).toContain('exceed allowlist cap (0)')
+  })
+})

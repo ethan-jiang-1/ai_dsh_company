@@ -8,7 +8,7 @@
  * 测试用普通临时目录（不走 `.dsh-company` 分支，避免依赖 run bundle 写闸）。
  * 不证明：多进程并发追加的原子性（append 是 O_APPEND，但轮转与追加之间没有锁）。
  */
-import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -201,5 +201,39 @@ describe('R8-F10 BUG-1161 rotating-log symlink backup still rotates', () => {
     expect(readFileSync(log, 'utf8')).toBe('line 1 padding padding\n')
     expect(lstatSync(`${log}.1`).isSymbolicLink()).toBe(false)
     expect(readFileSync(`${log}.1`, 'utf8')).toBe('0123456789\n')
+  })
+})
+
+
+// 2026-12-25 覆盖率补齐：backup 软链 unlink 的 ENOENT / EACCES 分支。
+describe('rotating-log backup symlink unlink 分支', () => {
+  it('lstat 报软链但 unlink 时已消失（ENOENT）→ 仍按上限轮转', () => {
+    const log = join(dir, 'enoent-backup.log')
+    writeFileSync(log, '0123456789\n')
+    appendRotatingLine(log, 'new\n', 1, {
+      lstatSync: (p: string) => {
+        if (p === `${log}.1`) return { isSymbolicLink: () => true, isDirectory: () => false, isFile: () => false, size: 0 }
+        return lstatSync(p)
+      },
+    })
+    expect(readFileSync(log, 'utf8')).toBe('new\n')
+    expect(readFileSync(`${log}.1`, 'utf8')).toBe('0123456789\n')
+  })
+
+  it('backup 软链 unlink 失败（EACCES）→ 跳过轮转但本次追加成功', () => {
+    const log = join(dir, 'eacces-unlink.log')
+    const victim = join(dir, 'victim-eacces.txt')
+    writeFileSync(log, '0123456789\n')
+    writeFileSync(victim, 'KEEP\n')
+    symlinkSync(victim, `${log}.1`)
+    chmodSync(dir, 0o500)
+    try {
+      appendRotatingLine(log, 'new\n', 1)
+      expect(readFileSync(log, 'utf8')).toBe('0123456789\nnew\n')
+      expect(lstatSync(`${log}.1`).isSymbolicLink()).toBe(true)
+      expect(readFileSync(victim, 'utf8')).toBe('KEEP\n')
+    } finally {
+      chmodSync(dir, 0o700)
+    }
   })
 })

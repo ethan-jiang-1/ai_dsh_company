@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildGolden, compareGolden, firstTextDiff, goldenProblems, normalizeText } from '../../checks/lib/ui-expected.ts'
+import { buildGolden, compareGolden, firstTextDiff, goldenProblems, normalizeText, refreshFlagProblems } from '../../checks/lib/ui-expected.ts'
 
 // 六维提分 D5：UI 金样纯逻辑（门禁与 ui-scene-smoke 共用；真页面车道另验）。
 describe('UI 金样：归一化、构造与比较', () => {
@@ -60,5 +60,15 @@ describe('BUG-1138 UI golden content invariants', () => {
       },
     }
     expect(goldenProblems(realShape, catalog)).toEqual([])
+  })
+})
+
+
+// 2026-12-25 覆盖率补齐：refreshFlagProblems 的 package.json 解析失败分支（RE-51）。
+describe('refreshFlagProblems（RE-51）', () => {
+  it('package.json 不可解析必须报问题，不得放行自动刷新锁', () => {
+    expect(refreshFlagProblems([{ rel: 'package.json', text: '{not json' }])).toEqual([
+      'package.json 不可解析，refresh-lock 拒绝放行',
+    ])
   })
 })

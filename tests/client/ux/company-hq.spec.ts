@@ -38,6 +38,7 @@ import {
   CompanyHqPage,
   createHqSectionStore,
   HqCultivationConversationSlot,
+  type HqFocusIntent,
   type HqSection,
 } from '../../../packages/company-pack/src/client/ux/company-hq.tsx'
 import { registerWaveS3Ux } from '../../../packages/company-pack/src/client/ux/register-s3-ux.ts'
@@ -5271,6 +5272,112 @@ describe('BUG-864：Bucket 3 路由到 self 席位', () => {
 
       await act(async () => { resolveRpc({ ok: true, text: 'ok' }); await Promise.resolve() })
       expect(signoffBtn.disabled).toBe(false)
+    } finally {
+      await act(async () => { root.unmount() })
+      host.remove()
+    }
+  })
+})
+
+// 2026-12-25 覆盖率补齐：HQ focus 意图在非 strategy 分区被清；无主会话时 strategy 锚点未挂载则保留意图；
+// readPolicyLines 在而 readCompanyDoc 缺席时 charter 走 unavailable 空态。
+describe('2026-12-25 coverage：focus 清理与 charter 缺失分支', () => {
+  it('focus 意图在非 strategy 分区被清；strategy 无主会话时锚点缺席不清意图', async () => {
+    const hqStore = createHqSectionStore()
+    hqStore.select('overview')
+    hqStore.requestFocus('strategy-panel')
+    const clearHqFocus = vi.fn(() => { hqStore.clearFocus() })
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    const props = () => hqPageProps({
+      t: makeT(zh),
+      useHqSection: <S>(sel: (v: HqSection) => S) => sel(hqStore.store.getSnapshot()),
+      useHqFocus: <S>(sel: (v: HqFocusIntent | null) => S) => sel(hqStore.focusTarget.getSnapshot()),
+      clearHqFocus,
+      useAttentionItems: <S>(sel: (v: readonly unknown[]) => S) => sel([]),
+      selectSection: (s: HqSection) => { hqStore.select(s) },
+      returnToChat: vi.fn(),
+      openSession: vi.fn(),
+      startRoleSession: vi.fn(),
+      useSessions: <S>(sel: (v: { byId: Record<string, unknown>; projectionsBySession: Record<string, unknown> }) => S) =>
+        sel({ byId: {}, projectionsBySession: {} }),
+      sessions: { retain: vi.fn(), create: vi.fn() },
+      cultivationFiles: emptyCultivationFiles(),
+      cultivationActions: () => ({ run: vi.fn(async () => ({ ok: true as const, text: 'ok' })) }),
+      followEvents: async function* () {},
+      readLedger: vi.fn(async () => ({ ok: true as const, text: '' })),
+      readCatalog: vi.fn(async () => ({ ok: true as const, text: '' })),
+      contextSources: vi.fn(emptyContextSources),
+      openContext: vi.fn(async () => ({ ok: true as const })),
+      openFinal: vi.fn(),
+      startupStore: createStartupStore(),
+      loadStartup: vi.fn(async () => {}),
+      saveStartup: vi.fn(async () => ({ ok: true as const })),
+      resetStartup: vi.fn(async () => ({ ok: true as const })),
+      renderSlot: () => null,
+      SessionProvider: passthroughSessionProvider,
+    })
+    try {
+      await act(async () => { root.render(createElement(CompanyHqPage, props())) })
+      expect(clearHqFocus).toHaveBeenCalled()
+      expect(hqStore.focusTarget.getSnapshot()).toBeNull()
+
+      hqStore.select('strategy')
+      hqStore.requestFocus('strategy-panel')
+      await act(async () => { root.render(createElement(CompanyHqPage, props())) })
+      expect(clearHqFocus).toHaveBeenCalledTimes(1)
+      expect(hqStore.focusTarget.getSnapshot()).not.toBeNull()
+    } finally {
+      await act(async () => { root.unmount() })
+      host.remove()
+    }
+  })
+
+  it('readPolicyLines 在而 readCompanyDoc 缺席 ⇒ charter 空态、红线仍加载', async () => {
+    const hqStore = createHqSectionStore()
+    hqStore.select('strategy')
+    const sessionsState = {
+      byId: { 'lead-a': { id: 'lead-a' as SessionId, origin: 'human', cwd: '/ws', updatedAt: 100, retainedBy: { mainView: 1 } } },
+      projectionsBySession: {},
+    }
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    try {
+      await act(async () => {
+        root.render(createElement(CompanyHqPage, hqPageProps({
+          t: makeT(zh),
+          useHqSection: <S>(sel: (v: HqSection) => S) => sel(hqStore.store.getSnapshot()),
+          useAttentionItems: <S>(sel: (v: readonly unknown[]) => S) => sel([]),
+          selectSection: (s: HqSection) => { hqStore.select(s) },
+          returnToChat: vi.fn(),
+          openSession: vi.fn(),
+          useSessions: <S>(sel: (v: typeof sessionsState) => S) => sel(sessionsState),
+          sessions: { retain: vi.fn(), create: vi.fn() },
+          cultivationFiles: emptyCultivationFiles(),
+          cultivationActions: () => ({ run: vi.fn(async () => ({ ok: true as const, text: 'ok' })) }),
+          followEvents: async function* () {},
+          readLedger: vi.fn(async () => ({ ok: true as const, text: '' })),
+          readCatalog: vi.fn(async () => ({ ok: true as const, text: '' })),
+          readPolicyLines: vi.fn(async () => ({ ok: true as const, text: '- **红线 1**：毛利不低于 25%\n', eof: true })),
+          contextSources: vi.fn(emptyContextSources),
+          openContext: vi.fn(async () => ({ ok: true as const })),
+          openFinal: vi.fn(),
+          startupStore: createStartupStore(),
+          loadStartup: vi.fn(async () => {}),
+          saveStartup: vi.fn(async () => ({ ok: true as const })),
+          resetStartup: vi.fn(async () => ({ ok: true as const })),
+          renderSlot: () => null,
+          SessionProvider: passthroughSessionProvider,
+        })))
+        await Promise.resolve()
+        await Promise.resolve()
+      })
+      const charter = host.querySelector('[data-hq-charter-card]')
+      expect(charter).not.toBeNull()
+      expect(charter?.textContent).toContain(zh['hq.charter.unreadable'])
+      expect(host.querySelector('[data-hq-policy-lines-card]')?.textContent).toContain('红线 1')
     } finally {
       await act(async () => { root.unmount() })
       host.remove()

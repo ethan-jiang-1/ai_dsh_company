@@ -5,7 +5,7 @@
  * 走查漏一类目录，坏文件就变成「走查不可见」——vendor 用三条 structure 报错专门防这个。
  */
 import { afterEach, describe, expect, it } from 'vitest'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
@@ -125,5 +125,23 @@ describe('hasIndexFile / toPosixPath', () => {
     const root = tree()
     expect(toPosixPath(root, join(root, 'notes/implemented/feature/2026-12-01-x.md')))
       .toBe('notes/implemented/feature/2026-12-01-x.md')
+  })
+})
+
+
+// 2026-12-25 覆盖率补齐：非文件非目录项（软链）与 hasIndexFile 的 ENOENT 分支。
+describe('walkAgentNoteTree：软链项与无 INDEX 的 notes 根', () => {
+  it('notes 根与 lifecycle 根的非文件非目录项都报结构错', () => {
+    const root = tree()
+    symlinkSync(join(root, 'notes/README.md'), join(root, 'notes/link.md'))
+    mkdirSync(join(root, 'notes/implemented'), { recursive: true })
+    symlinkSync(join(root, 'notes/README.md'), join(root, 'notes/implemented/link.md'))
+    const { errors } = walkAgentNoteTree(root)
+    expect(errors.join('\n')).toContain('notes/link.md — 只允许普通文件与 lifecycle 目录')
+    expect(errors.join('\n')).toContain('notes/implemented/link.md — 只允许普通文件与 class 目录')
+  })
+
+  it('notes/ 存在但没有 INDEX.md 时 hasIndexFile=false（lstat ENOENT 分支）', () => {
+    expect(hasIndexFile(tree())).toBe(false)
   })
 })

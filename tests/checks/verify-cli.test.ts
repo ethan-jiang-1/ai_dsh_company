@@ -185,7 +185,8 @@ test('runGateSelection：零裁决 gate 必须记入 failed，不得被当成全
 
 test('run-gates.ts 的两次 runGateSelection 都必须接入 verdictCount/noVerdict 守卫', () => {
   const source = readFileSync(RUNNER, 'utf8')
-  assert.match(source, /verdictCount:\s*\(\)\s*=>\s*verdicts\.count/)
+  assert.equal([...source.matchAll(/verdictCount:\s*\(\)\s*=>\s*verdicts\.count/g)].length, 2,
+    '两个 runGateSelection 调用点都必须接 verdictCount；只接一处会让另一条路径重新静默')
   assert.match(source, /selection\.noVerdict/)
   assert.match(source, /未产出任何 PASS\/FAIL\/SKIP\/WARN/)
 })
