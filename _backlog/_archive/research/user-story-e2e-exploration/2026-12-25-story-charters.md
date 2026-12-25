@@ -1,5 +1,6 @@
 ---
 topic: 用户故事驱动的轻量端到端探索第一轮 —— company-pack 的 Story Charter 集
+derived_from_sut_code: false
 intent: 只从手册/需求/公开契约写预期（derived_from_sut_code false），为 company-pack 核心主干提供可实跑的探索输入、对抗变体与 no_claim 边界
 ---
 
@@ -130,7 +131,7 @@ intent: 只从手册/需求/公开契约写预期（derived_from_sut_code false�
 - **后端真态**：`cdp-probe` verdict 与 diagnosis 目录。
 - **对抗变体**：重启后第一个浏览器上下文（没有历史 localStorage）——自检路径有没有替用户选工作区？
 - **no_claim**：不证明重启后业务数据完好。
-- **实跑**：异常（两次 `--restart` FAIL：composerReady=false；`--detach` 重试 PASS）→ [BUG-1181](../../bugs/BUG-1181-window-restart-selfcheck-composer-not-ready.md)；2026-12-25。
+- **实跑**：异常（两次 `--restart` FAIL：composerReady=false；`--detach` 重试 PASS）→ [BUG-1181](../../fixed_bugs/BUG-1181-window-restart-selfcheck-composer-not-ready.md)；2026-12-25。
 
 ## SC-12 · 空搜索与跨会话重置
 

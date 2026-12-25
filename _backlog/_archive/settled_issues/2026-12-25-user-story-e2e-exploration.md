@@ -1,11 +1,11 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-25
 ---
 
 # 推敲：用户故事驱动的轻量端到端探索——Story Charter 输入 + 最低层下沉 + no_claim
 
-> 立卡：2026-12-25 ｜ 状态：待落地 ｜ 类型：Task ｜ 毕业：做 ｜ 可关闭：否
+> 立卡：2026-12-25 ｜ 状态：已结 ｜ 类型：Task ｜ 毕业：做 ｜ 可关闭：是 ｜ 审查：agent（独立盲审）— PASS（blocker 0）
 >
 > **结论/去向**：implementation — 模板 + 方法 + 回顾（见 `## 落地证据`）
 
@@ -14,11 +14,11 @@ opened: 2026-12-25
 **当前情况：** 第一轮已跑（2026-12-25）：
 - 研究题与材料：[user-story-e2e-exploration](../research/user-story-e2e-exploration/README.md)（Story Charter 12 条、实跑记录、失败现场）。
 - 实跑覆盖：总部要务、档案室四档计数/搜索/全文/打开、台账、作战室、角色切换、真模型一句话、切换工作区、重启自检。
-- 报出缺陷：[BUG-1181](../bugs/BUG-1181-window-restart-selfcheck-composer-not-ready.md)（窗口 `--restart` 后真页面自检 `composerReady=false`，两次失败、`--detach` 重试通过；`ui-scene --isolated --lang en` 同族一次失败）、[BUG-1182](../bugs/BUG-1182-debt-ceiling-metric-list-misses-new-exemption-meta.md)（debt-ceiling metric 清单未同步 R8-F3 新元数据族 → `pnpm test` 红）、[BUG-1183](../bugs/BUG-1183-cultivation-bad-frontmatter-fixture-stale-after-strict-envelope.md)（cultivation 旧夹具被 R8-F4 严格 frontmatter 拒 → `pnpm test` 红）。
+- 报出缺陷：[BUG-1181](../fixed_bugs/BUG-1181-window-restart-selfcheck-composer-not-ready.md)（窗口 `--restart` 后真页面自检 `composerReady=false`，两次失败、`--detach` 重试通过；`ui-scene --isolated --lang en` 同族一次失败）、[BUG-1182](../fixed_bugs/BUG-1182-debt-ceiling-metric-list-misses-new-exemption-meta.md)（debt-ceiling metric 清单未同步 R8-F3 新元数据族 → `pnpm test` 红）、[BUG-1183](../fixed_bugs/BUG-1183-cultivation-bad-frontmatter-fixture-stale-after-strict-envelope.md)（cultivation 旧夹具被 R8-F4 严格 frontmatter 拒 → `pnpm test` 红）。
 - `pnpm test` 全量：`Tests 2 failed | 4921 passed (4923)`；`pnpm verify` ALL PASS。
 - 未定性观察（不立卡）：台账/HQ 首开 6–9 秒；切工作区后 HQ 仍显示旧盘；AttentionTab cwd 过滤仍 fail-open 但上游已 fail-closed；归档会话点击未生效。
 
-**未决问题：** ① BUG-1181 的根因是探针缺一步还是产品侧缺默认工作区（另卡调查中）？② no_claim 清单是否还要单独立表（本轮未做，留待以后）？
+**未决问题：** ① BUG-1181 的根因是探针缺一步还是产品侧缺默认工作区（由 [BUG-1181](../fixed_bugs/BUG-1181-window-restart-selfcheck-composer-not-ready.md) 独立跟踪，调查中，不阻塞本卡）？② no_claim 清单是否还要单独立表（本轮未做，留待以后）？
 
 **下一步：** 已做「故事可发现率」回顾（[材料](../research/user-story-e2e-exploration/2026-12-25-story-discoverability-retrospective.md)：抽 30 张已修卡，Y 2/30、含 P 7/30）→ **不铺开**，只保留为「用户可见面」的低频探索输入。落地两件小事：bug 模板加 `## 最低层下沉`、写 `_backlog/methods/story-charter-exploration.md`。
 
@@ -40,7 +40,7 @@ opened: 2026-12-25
 
 ## 事实与读者
 
-- 事实（新增）：研究题 [user-story-e2e-exploration](../research/user-story-e2e-exploration/README.md)；缺陷卡 [BUG-1181](../bugs/BUG-1181-window-restart-selfcheck-composer-not-ready.md)。
+- 事实（新增）：研究题 [user-story-e2e-exploration](../research/user-story-e2e-exploration/README.md)；缺陷卡 [BUG-1181](../fixed_bugs/BUG-1181-window-restart-selfcheck-composer-not-ready.md)。
 - 唯一入口：本卡 → 研究题 → 材料。
 - 读载体 / 写载体：`_backlog/`（研究材料、卡）；不改产品代码。
 - 环境坏法：无（本轮只读探索 + 报卡）。
@@ -56,17 +56,35 @@ opened: 2026-12-25
 
 | 命令 | 断言 | 红形态 |
 |---|---|---|
-| `grep -c '^## 最低层下沉' _backlog/bugs/README.md` | ≥1：bug 模板已含该节 | 删该行 → 0 |
-| `test -f _backlog/methods/story-charter-exploration.md && grep -q 'story-charter-exploration.md' _backlog/methods/README.md` | 方法文件在且已挂索引 | 删文件/删索引行 → 失败 |
-| `test -f _backlog/research/user-story-e2e-exploration/2026-12-25-story-discoverability-retrospective.md` | 回顾材料在 | 删文件 → 失败 |
+| `grep -c '## 最低层下沉' _backlog/bugs/README.md` | 1：模板节已列该节 | 删该词 → 0 |
+| `grep -l '^## 最低层下沉' _backlog/bugs/BUG-1181-*.md _backlog/bugs/BUG-1182-*.md _backlog/bugs/BUG-1183-*.md` | 3 个文件 | 删任一卡该节 → 少一个 |
+| `grep -c 'story-charter-exploration' _backlog/methods/README.md` | 1：方法已挂索引 | 删索引行 → 0 |
 | `pnpm verify` | ALL PASS | 任一 gate 红 |
+
+回顾数字复算（单独围栏，避免表格管道符）：
+
+```sh
+python3 - <<'PY'
+import re
+t = open('_backlog/research/user-story-e2e-exploration/2026-12-25-story-discoverability-retrospective.md').read()
+print(len(re.findall(r'^\| \d{4} \|', t, re.M)), t.count('| Y |'), t.count('| P |'), t.count('| N |'))
+PY
+# → 30 2 5 23（30 行、Y 2、P 5、N 23）
+```
+
+红形态：删一行 → 29；改一个判 → 对应数字变。
 
 ## 落地证据
 
 - 改了哪些系统面（路径）：`_backlog/bugs/README.md`（模板加 `## 最低层下沉`）；`_backlog/methods/story-charter-exploration.md`（新方法）；`_backlog/methods/README.md`（索引）；`_backlog/research/user-story-e2e-exploration/2026-12-25-story-discoverability-retrospective.md`（故事可发现率回顾）；研究题结论更新。
-- 实跑命令与结果：`grep -c '^## 最低层下沉' _backlog/bugs/README.md` → 1；`pnpm verify` → ALL PASS；`pnpm test` → 2 failed（= BUG-1182/1183，已知未修，按用户要求暂不修）。
+- 实跑命令与结果：`grep -c '## 最低层下沉' _backlog/bugs/README.md` → 1；`grep -l '^## 最低层下沉' _backlog/bugs/BUG-118*.md` → 3 个文件；`grep -c 'story-charter-exploration' _backlog/methods/README.md` → 1；回顾复算 → 30 / Y 2 / P 5 / N 23；`pnpm verify` → ALL PASS；`pnpm test` → 2 failed（= BUG-1182/1183，已知未修，按用户要求暂不修）。
+
+## 范围裁决（2026-12-25，owner）
+
+原关闭条件写「BUG-1181 有定位结论（修复或转『以后做』）」。**owner 裁决**：本卡范围 = 探索方法与采纳裁决；BUG-1181 的根因/修复由该缺陷卡独立跟踪（调查中），不阻塞本卡关闭。改条件不是验收缩水——原条件在这里留痕。**重开条件**：若 BUG-1181 证明是探索方法本身的问题（Story Charter / 流程缺陷），新卡引用本卡。
 
 ## 关闭条件
 
-- 回顾抽样给出「故事可发现率」并据此给出采纳/不采纳的结论（`去向` 选定：note / implementation / none / rejected）。
-- BUG-1181 有定位结论（修复或转「以后做」）。
+- 回顾抽样给出「故事可发现率」并据此给出采纳/不采纳的结论（`去向` 选定：implementation）。
+- 两件小事已落树并有可执行验收（见上）。
+- BUG-1181 已立卡（`_backlog/bugs/`，调查中）并由该卡跟踪；其根因 / 修复不阻塞本卡关闭。

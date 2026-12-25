@@ -1,6 +1,6 @@
 # research/ · 归档研究题（L0 热池）
 
-从活跃区迁入的题目录：slug 与题名页原样保留；触发条件与模型见[活跃页](../../research/README.md)。本页独占本目录 L0 题名索引（共 45 题）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- <slug>`。归档总枢见 [`../README.md`](../README.md)。
+从活跃区迁入的题目录：slug 与题名页原样保留；触发条件与模型见[活跃页](../../research/README.md)。本页独占本目录 L0 题名索引（共 46 题）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- <slug>`。归档总枢见 [`../README.md`](../README.md)。
 
 归档是冻结证据，**不是实施授权**；引用归档材料不使研究「复活」。跨卡、长期仍需使用的现行参考不住这里——登记在 [`docs/README.md`](../../../docs/README.md) 与其实际 owner。
 
@@ -14,6 +14,7 @@
 
 | 名头 | 材料 | 历史消费者 | 产出的卡 | 归档 |
 |---|---|---|---|---|
+| [user-story-e2e-exploration/](user-story-e2e-exploration/README.md) · 用户故事驱动的轻量端到端探索第一轮（12 条 Story Charter → 3 张 BUG 卡；故事可发现率 2/30 → 不铺开） | 4 份 | 用户 2026-12-25「用户故事驱动的轻量端到端探索」委托；[issue 卡](../settled_issues/2026-12-25-user-story-e2e-exploration.md) | [BUG-1181..1183（3 张，调查中）](../fixed_bugs/README.md) | 2026-12-25 |
 | [bug-hunt-round8/](bug-hunt-round8/README.md) · 第八轮全仓找 bug：RE-51 / RE-31 深化 × 第七轮后新代码未猎区 × 契约数据与测试自身完整性（八路侦察 → 48 张 P0/P1 缺陷卡） | 2 份 | 用户 2026-12-24 第八轮找 bug 与全量修复委托 | [BUG-1133..1180（48 张，已修）](../fixed_bugs/README.md) | 2026-12-24 |
 | [flake-observability-and-ci-cost/](flake-observability-and-ci-cost/README.md) · Flake 可观测性、等待面收敛与 CI 成本治理（对照兄弟仓并基于本仓实测盘面完成单卡 S1–S5 收口） | 1 份 | 用户 2026-12-24 调研与单卡 `/goal` 落地委托；[Flake/CI 治理卡](../settled_issues/2026-12-24-flake-observability-wait-and-ci-cost-governance.md) | 同卡（[implemented Note](../../../notes/implemented/testing/2026-12-24-flake-observability-wait-and-ci-cost-governance.md)） | 2026-12-24 |
 | [bug-hunt-round3/](bug-hunt-round3/README.md) · 第三轮全仓找 bug：修复回咬 × 复发热点 × 冷区纵深（W1–W12 矩阵 → 29 张 P1/P2 缺陷卡） | 2 份 | 用户 2026-12-21 第三轮找 bug 委托 | [BUG-897..925（29 张，已修）](../fixed_bugs/README.md) | 2026-12-23 |

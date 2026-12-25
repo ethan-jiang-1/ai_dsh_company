@@ -43,4 +43,4 @@ CEO · 首席执行官
 ## 推论（未定性）
 
 `cdp-probe` 的自检路径没有选工作区：全新浏览器上下文落 HQ → 返回对话后停在「选择工作区」，`composerReady=false`。
-旧窗口为什么 PASS、`--detach` 重试为什么 PASS，尚未定位（可能与服务端/浏览器状态或时序有关）。见 [BUG-1181](../../bugs/BUG-1181-window-restart-selfcheck-composer-not-ready.md)。
+旧窗口为什么 PASS、`--detach` 重试为什么 PASS，尚未定位（可能与服务端/浏览器状态或时序有关）。见 [BUG-1181](../../fixed_bugs/BUG-1181-window-restart-selfcheck-composer-not-ready.md)。

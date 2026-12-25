@@ -28,7 +28,7 @@ intent: 记下 2026-12-25 这一轮跑了哪些 Story Charter、哪些通过、�
 | SC-08 真模型一句话 | 通过 | 19 秒；回复自述 CEO 职责；新会话出现在侧栏 |
 | SC-09 切换工作区 | 部分 | chip 变 rehearsal-workspace；HQ 仍显示 company-workspace（未定性） |
 | SC-10 归档会话 | 未确认 | 点「归档会话」后会话仍在列表、`archivedSessionIds` 未增（疑点） |
-| SC-11 重启观察窗自检 | **异常** | 两次 `--restart` FAIL（composerReady=false）→ 立 [BUG-1181](../../bugs/BUG-1181-window-restart-selfcheck-composer-not-ready.md) |
+| SC-11 重启观察窗自检 | **异常** | 两次 `--restart` FAIL（composerReady=false）→ 立 [BUG-1181](../../fixed_bugs/BUG-1181-window-restart-selfcheck-composer-not-ready.md) |
 | SC-12 跨会话重置 | 未跑 | 下一轮 |
 
 ## 关键证据（gitignored 现场）
@@ -39,7 +39,7 @@ intent: 记下 2026-12-25 这一轮跑了哪些 Story Charter、哪些通过、�
 - 真模型：`ask-01-transcript.txt`（「已完成，用时 19 秒」）。
 - 自检失败：`runtime/harness-home/diagnosis/cdp-probe-2026-12-25T07-27-10-013Z/` 与 `…07-51-22-160Z/`（verdict.json / body.txt / page.png）。
 - 同族 flake：`ui-scene.entry.ts --isolated --lang en` 第一次 FAIL（`cdp-probe-2026-12-25T09-17-58-658Z/verdict.json`：`composerReady:false`、`tabsOpened:[]`、guide 缺失 War Room/Archives），同命令重跑 ALL PASS（`09-19-09-343Z`）。
-- `pnpm test`：`Test Files 2 failed | 449 passed (451)`、`Tests 2 failed | 4921 passed (4923)`（日志 `runtime/tmp/story-e2e/pnpm-test-2.log`）→ [BUG-1182](../../bugs/BUG-1182-debt-ceiling-metric-list-misses-new-exemption-meta.md)、[BUG-1183](../../bugs/BUG-1183-cultivation-bad-frontmatter-fixture-stale-after-strict-envelope.md)。
+- `pnpm test`：`Test Files 2 failed | 449 passed (451)`、`Tests 2 failed | 4921 passed (4923)`（日志 `runtime/tmp/story-e2e/pnpm-test-2.log`）→ [BUG-1182](../../fixed_bugs/BUG-1182-debt-ceiling-metric-list-misses-new-exemption-meta.md)、[BUG-1183](../../fixed_bugs/BUG-1183-cultivation-bad-frontmatter-fixture-stale-after-strict-envelope.md)。
 
 ## 全量回归（`pnpm test`）的两个红
 

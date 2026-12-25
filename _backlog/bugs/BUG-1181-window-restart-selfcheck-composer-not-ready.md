@@ -8,8 +8,8 @@ opened: 2026-12-25
 
 > 严重级别：P2（观察窗交付路径偶发失败，非数据损坏）｜发现：2026-12-25｜状态：调查中
 >
-> 来源：用户 2026-12-25「用户故事驱动的轻量端到端探索」委托；研究题 [user-story-e2e-exploration](../research/user-story-e2e-exploration/README.md)
-> 现场：[2026-12-25-window-restart-selfcheck-evidence.md](../research/user-story-e2e-exploration/2026-12-25-window-restart-selfcheck-evidence.md)
+> 来源：用户 2026-12-25「用户故事驱动的轻量端到端探索」委托；研究题 [user-story-e2e-exploration](../_archive/research/user-story-e2e-exploration/README.md)
+> 现场：[2026-12-25-window-restart-selfcheck-evidence.md](../_archive/research/user-story-e2e-exploration/2026-12-25-window-restart-selfcheck-evidence.md)
 
 ## 症状
 
