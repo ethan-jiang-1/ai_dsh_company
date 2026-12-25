@@ -14,6 +14,7 @@ Status: implemented
 2. `_dist` 已有 tarball 但缺 `release-manifest.json` 时，`dist-freshness` 以「未做发布准备」skip；旧交付物因此绕过「与当前源码同代」检查。
 3. 16 条 gate-local inline 豁免（`AUTO_ALLOW` / timeout / tests allow / archive README / flake skip）没有 reason、到期日或审批人，短视修改者可直接加一行静音。另有 3 个目录级 portability 前缀同样未登记。
 4. Plan Mode / 新根目录先商定 / 禁 `git clean -x` 三条常驻规则只有散文，没有规则↔强制器台账。
+5. 同源连续两次 `release --prepare` 的 tarball sha 不同：`meta.stylesheets` 按并行 CSS load 的 Map 插入序输出。
 
 同轮还发现活动文档硬编码的 unknown-cast 计数已从 59 漂到 44；Eval 考场词表没有覆盖 `candidate/judge/score/test` 的考场搭配（直接禁裸词会误伤 `integrity test` 这类正常业务文本）。
 
@@ -26,6 +27,7 @@ Status: implemented
 5. **Eval 词表只拦考场搭配**：在 `behavior-eval-corpus.ts` 增加 candidate/judge/score/test 的上下文正则与中文等价词；保留 `integrity test` 等业务句为绿，用假阳性负例钉住。
 6. **无强制器的规则显式登记**：`docs/policy.md` 增 P7 规则台账，只列 3 条 prose-only 常驻规则，逐条给当前观测、owner 与复审日；不冒充 gate，不在真强制前删除安全/运维红线。
 7. **两处负载敏感断言去抖动**：`dock-tab-strip-in-view` 的固定 5ms sleep 改 `vi.waitFor`；`hub-pulse-sync` 对 20ms 超时的墙钟上界从 1s 放宽到 4s（默认超时仍是 5s，仍能区分误用默认值）。
+8. **发布字节可复现**：`clientStylesheetMeta` 按 stylesheet path 排序后再生成 `meta.stylesheets`；同源重复构建不再因 tsdown 并行 load 顺序改变 `client.js` / tarball 字节。
 
 ## 备选方案
 
@@ -47,4 +49,5 @@ Status: implemented
 - `tests/checks/gates-negative.test.ts`：`_dist` 有 tarball 无 manifest → FAIL；只有 tracked 手册 → SKIP。
 - `tests/repo/budget/debt-ceiling.spec.ts`：inline registry 的组、ceiling、reason/expiresAt/approver 与总数。
 - `tests/tools/behavior-eval-corpus.spec.ts`：四种考场搭配被拦、`integrity test` 不误报。
+- `tests/client/ui/style-lifecycle.spec.ts`：反序插入的 styles Map 仍输出按 path 排序的 meta；若恢复 Map 插入序，断言转红。
 - `dist-freshness` 对 partial 恢复 skip、或空壳 gate 不再被记为 failed 时，`tests/checks/gates-negative.test.ts` / `tests/checks/verify-cli.test.ts` 立即转红。

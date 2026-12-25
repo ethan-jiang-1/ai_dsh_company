@@ -72,9 +72,13 @@ function stylePathOf(fileId: string): string {
 
 /** Render the DSH 0.3.0 client-module `meta.stylesheets` snippet for the styles collected during this build. */
 export function clientStylesheetMeta(styles: ReadonlyMap<string, string>): string {
-  const entries = [...styles.entries()].map(([path, css]) => (
+  // tsdown 的 CSS load 顺序随并行调度变化；meta.stylesheets 若按 Map 插入序输出，两个
+  // 同源构建会得到不同的 client.js/tarball（2026-12-25 实测）。按 path 排序，使发布字节可复现。
+  const entries = [...styles.entries()]
+    .sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0))
+    .map(([path, css]) => (
     `${JSON.stringify(path)}: { text: () => ${JSON.stringify(css)} }`
-  ))
+    ))
   return entries.length === 0 ? '' : `, meta: () => ({ stylesheets: {${entries.join(',')}} })`
 }
 

@@ -108,6 +108,9 @@ describe('company CSS registration lifetime', () => {
     const snippet = clientStylesheetMeta(build.styles)
     expect(snippet.startsWith(', meta: () => ({ stylesheets: {')).toBe(true)
     expect(snippet).not.toContain('data-plugin-css')
+    // 发布字节可复现：styles Map 的插入序受并行 load 影响，meta 必须按 path 排序输出。
+    const unsorted = clientStylesheetMeta(new Map([['z.css', '.z{}'], ['a.css', '.a{}']]))
+    expect(unsorted.indexOf('"a.css"')).toBeLessThan(unsorted.indexOf('"z.css"'))
     const holder = vm.runInNewContext(`({${snippet.slice(2)}})`) as {
       meta: () => { stylesheets: Record<string, { text: (context: { asset: (ref: string) => string }) => string }> }
     }
