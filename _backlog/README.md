@@ -7,9 +7,11 @@
 ## 一件事怎么走
 
 1. **记录问题。** 先找已有的 [问题卡](issues/README.md)，没有合适的再新建。写清触发、期望结果、怎么算完成、目前不知道什么。已经确认是缺陷但这次不修的，记在 [缺陷卡](bugs/README.md)；当场修掉的不建卡——**仅限非材料性**（材料性修复要请示授权并报留痕，见「缺陷的通道」），其同类横切排查一句话记在该轮轮次回执①行（有 Note 随 Note）。
-2. **弄清问题。** 缺事实就查资料、读代码或试原型；缺人的选择就说明依据、建议和要确认的问题。短结论回卡片，长依据进 [调研](research/README.md)。按当前缺口查 [方法导航](methods/README.md)，不必跑完整套。
+2. **先研究，再立卡。** 需要预研、调研或实验、心里还没数的，**缺省先在 [research](research/README.md) 起题**（题目录 + 题名页）；吃透到 `已定性` 才把它升格成 [issue](issues/README.md) 卡：issue 是显性化的「这一回要做这个」（Feature 或流程要求），两边互链。缺人的选择写清依据、建议和要确认的问题。短结论可只回卡，长依据进 research。按当前缺口查 [方法导航](methods/README.md)，不必跑完整套。
 3. **形成结论。** 回答做不做、什么时候做、先做什么、哪些不做。决定做的先写清 [验收标准](methods/validation-design.md)；延后或不做的，写清条件或理由。
 4. **申请下游处理；满足关闭条件后离场。** 完整申请留在卡上，默认在本轮回复中附卡片链接向用户提出；用户指定接收会话或去处时按指定去处提交。记录日期、接收方、申请类型和去向。[notes 入口](../notes/README.md) 是准入规则，不是收件箱；批准/裁定后的落点（`notes/proposed` RFC / `notes/implemented` Note / `notes/rejected` 否决护栏）与记录格式见 [交接说明](methods/issue-to-note.md)。不需要后续处理的，留下结论或已有决定的引用。
+
+**收尾是同一次变更的一部分。** 到离场条件就走：`去向=rfc` 在定性出口离场；`note` / `implementation` 交付落树时，同一次变更里补齐 `## 落地证据`、`审查：`，`git mv` 进 [已结区](_archive/settled_issues/README.md) 并改两边索引。它支持 / 消费的 [research](research/README.md) 在最后一张活卡离开时同次整目录迁 [研究归档](_archive/research/README.md)，不单独挂。用户说「告一段落收口」= 一次全量清扫：把已完成未归档的 issue / bug 和已无活消费者的 research 收干净，不等下一次提醒。理由 = [backlog 收束 Note](../notes/implemented/process/2026-12-25-backlog-closeout-is-part-of-the-change.md)。
 
 卡上的状态、方案、建议和交接都不授予实施权限。**限定例外（2026-10-12 立）**：`修复就绪` 的缺陷卡自带修复授权——该翻转即门票且授权；**材料性定义与修复自授权边界唯一家 = [docs/policy.md §P1-B](../docs/policy.md#p1-b-缺陷材料性与修复自授权边界唯一定义家)**，此处不复述。已由用户授权的工作按原授权继续，不重复请求批准；任务与实施入口见 [开发环 §1/§2](../docs/guides/dev-loop.md#1-任务入口与交接)。
 

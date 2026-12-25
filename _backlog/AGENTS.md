@@ -12,6 +12,10 @@
 | [methods/](methods/README.md) | 走卡方法（常驻 SOP，不归档） |
 | [_archive/](_archive/README.md) | 离开活跃区的卡（L0/L1/L2 三层代谢，契约见 [_archive/AGENTS.md](_archive/AGENTS.md)，默认不读，点名才开） |
 
+## 起手与收尾
+
+需要预研先 [research](research/README.md)、成熟才升格 [issue](issues/README.md)；落地 / 修好的卡与失活 research 同变更归档。规则细节 = [章程](README.md)「一件事怎么走」；用户说「收口」= 全量清扫。
+
 ## 手上有个 bug：先分诊
 
 **材料性** → 立缺陷卡 + 请示（同一份请示里报留痕）；**非材料性** → 当场修，commit 写根因与影响面，不建卡。判据唯一家 = [docs/policy.md §P1-B](../docs/policy.md#p1-b-缺陷材料性与修复自授权边界唯一定义家)。

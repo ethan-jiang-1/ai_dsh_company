@@ -2,6 +2,8 @@
 
 一文件一张卡。先找已有问题，用户点名后再推敲；缺陷记在 [bugs](../bugs/README.md)。流程与关闭条件在 [backlog 入口](../README.md)。
 
+issue 是「这一回要做这个」的显性化（Feature 或流程要求）：事实由 [research](../research/README.md) 吃透后升格而来。写卡按 [issue→note 方法](../methods/issue-to-note.md) 与 [notes 规则](../../notes/README.md) 的加工要求准备（问题、真实备选、验收、承载面、`去向`）——成 Note 要过三问，过不了就按 `implementation` / `none` 走，不是每张 issue 都成 Note。落地同变更归档，不留在活跃区。
+
 ## 活跃清单
 
 | 问题卡 | 状态 | 类型 | 毕业 | 摘要 |

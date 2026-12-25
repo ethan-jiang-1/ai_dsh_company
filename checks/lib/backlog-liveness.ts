@@ -20,8 +20,11 @@
 //   三边自 2026-11-30 收口后不按 Note 日期豁免；`notes/archived/` 冻结件判不了也改不了 → 豁免（在 noteEdgeProblems 内判）。
 // 2026-12-04（ADR 负知识闭环）：归档 `去向=rejected`、卡 `opened ≥ 2026-12-04`（不限于 `毕业：做`，覆盖 不做/消化/以后做/做）时，
 //   落点必须解析到 `notes/rejected/<class>/YYYY-MM-DD-<slug>.md` 真实文件（无链/inline code/自链/错目录均红；旧卡按 opened 豁免）。
+// 2026-12-25（backlog 收束）：活跃研究题 `> 消费者：` 的链接**全部**落在归档区（`_backlog/_archive/` 或
+//   `notes/archived/`）→ 红：最后一张活卡走了，研究题不能单独挂。负例留证：tests/tools/backlog-liveness.spec.ts
+//   「活跃 research 消费者全归档」用例；真树负例见 checks/gates/backlog-liveness.ts 头注。
 import { existsSync, lstatSync, readFileSync, readdirSync, statSync } from 'node:fs'
-import { basename, isAbsolute, join, relative, resolve } from 'node:path'
+import { basename, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { markdownLinkTargets } from '../../tools/lib/core/markdown-links.ts'
 import { headingSections, parseFrontmatter, sectionBody as readSectionBody, structuralLines } from '../../tools/lib/core/repo-markdown.ts'
 import { noteEdgeProblems } from '../../tools/lib/core/agent-note-edges.ts'
@@ -301,6 +304,25 @@ export function backlogLivenessProblems(backlogRoot: string, options: BacklogLiv
           const fieldRe = new RegExp(`^>\\s*${field}[：:]`)
           if (!bannerStructural.some(line => fieldRe.test(line)))
             problems.push(`${bannerWhere}:1 缺「> ${field}：」行——题名页要回答研究什么、服务谁、产出了什么`)
+        }
+        if (!pool.startsWith('_archive/')) {
+          const consumerStart = bannerStructural.findIndex(line => /^>\s*消费者[：:]/.test(line))
+          const consumerBlock: string[] = []
+          for (const line of consumerStart < 0 ? [] : bannerStructural.slice(consumerStart)) {
+            if (line.trim() === '') break
+            if (consumerBlock.length > 0 && /^>\s*(?:问题|产出的卡|结论|归档)\s*[：:]/.test(line)) break
+            if (consumerBlock.length > 0 && !line.trimStart().startsWith('>')) break
+            consumerBlock.push(line)
+          }
+          const consumerTargets = [...markdownLinkTargets(bannerFull, consumerBlock.join('\n'))]
+          const archivedPrefixes = [join(backlogRoot, '_archive') + sep, join(repoRoot, 'notes/archived') + sep]
+          if (consumerTargets.length > 0
+              && consumerTargets.every(target => archivedPrefixes.some(prefix => target.startsWith(prefix)))) {
+            problems.push(
+              `${bannerWhere}:${lineOf(banner, '消费者')} 活跃 research 的「> 消费者：」链接全部落在归档区——`
+              + '没有活跃消费者；若研究仍在服务活跃工作，把活跃消费者写进该行，否则整题目录同次迁入 _archive/research/，不单独挂',
+            )
+          }
         }
         if (pool.startsWith('_archive/') && !bannerStructural.some(line => /^>\s*归档[：:]\s*\d{4}-\d{2}-\d{2}/.test(line)))
           problems.push(`${bannerWhere}:1 缺「> 归档：YYYY-MM-DD」行——归档题名页要记下归档日`)

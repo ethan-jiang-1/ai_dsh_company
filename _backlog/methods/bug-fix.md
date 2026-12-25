@@ -80,7 +80,7 @@ Minimize before diagnosing: cut inputs, callers, config and data one at a time, 
 
 ## 3. Batch work: cluster by root cause
 
-A **batch** is the subset of open cards you choose to fix in this round, not all open cards. One bug, half a batch, or several root-cause groups in one round are all valid; the model is the same.
+A **batch** is the subset of open cards you choose to fix in this round, not all open cards. One bug, half a batch, or several root-cause groups in one round are all valid; the model is the same. Prefer the largest same-root-cause group one change can safely carry: one group → one change, and one card per change only when no shared cause exists.
 
 1. **Inventory before fixing.** For each candidate card write one line: symptom, DSH surface, mechanism hypothesis (not the symptom), severity, materiality, and whether a red loop exists. A card without a red loop stays `调查中` (or goes back to `调查中` if it was already `修复就绪`); it does not join the batch just because it is nearby.
 2. **Cluster by mechanism.** Group cards whose mechanism hypothesis is the same shared primitive, state, path rule, contract, recent change, or gate predicate. A pile of bugs often has one or two root causes; do not group by file name or by wording. Confirm the shared cause with one shared repro, a common code path, or a differential experiment. If a card does not fit, leave it independent; never force it into a group to make the batch look coherent.
@@ -122,7 +122,7 @@ Sequence matters:
 4. **Add the regression guard** when a correct seam exists. Follow the naming contract and `guard-red-record`: a `BUG-nnn` test title requires the `// 负例留证` line. If no correct seam exists, record that fact; it is a finding, not a pass.
 5. **Clean up.** Remove debug instrumentation and throwaway probes. Keep relied-on evidence under `runtime/tmp/` (gitignored) or a spec.
 6. **Commit code and test first; get the sha.** Then flip `修复已落地`. Do not archive yet.
-7. **Archive only when** `## 已修判定` is observed and the evidence is complete.
+7. **Archive in the same change** when `## 已修判定` is observed and the evidence is complete; no fixed card stays in the active pool.
 
 **Disproven:** if the fix fails the criterion or new evidence refutes the cause, revert the slice, return to `调查中`, and keep the refuted hypothesis. Do not keep a half-fix.
 

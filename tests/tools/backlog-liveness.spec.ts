@@ -34,18 +34,19 @@ const index = (pool: string, path: string) => {
 }
 // 题名页正例：三行名头 + 材料表；归档题名页另带 `> 归档：` 行。
 // 2026-11-02（五道门）：活跃题名页带 frontmatter（status 调研中|已定性 + opened）；归档题名页冻结、不回填。
-const banner = ({ archive, lines = [], status = '调研中', opened = '2026-10-09', head = !archive, conclusion }: {
+const banner = ({ archive, lines = [], status = '调研中', opened = '2026-10-09', head = !archive, conclusion, consumer = '—' }: {
   archive?: string
   lines?: string[]
   status?: string
   opened?: string
   head?: boolean
   conclusion?: string
+  consumer?: string
 } = {}) => [
   ...(head ? ['---', `status: ${status}`, `opened: ${opened}`, '---', ''] : []),
   '# Topic', '',
   '> 问题：这轮研究回答什么',
-  '> 消费者：—',
+  `> 消费者：${consumer}`,
   '> 产出的卡：—',
   ...(conclusion ? [`> 结论：${conclusion}`] : []),
   ...(archive ? [`> 归档：${archive}`] : []),
@@ -162,6 +163,47 @@ describe('backlog institution, migrated headers and recursive membership', () =>
     expect(problems).toContain('_backlog/research/no-banner/README.md 缺题名页')
     expect(problems).toContain('_backlog/research/missing-line/README.md:1 缺「> 产出的卡：」行')
     expect(problems).toContain('_backlog/_archive/research/no-archive-date/README.md:1 缺「> 归档：YYYY-MM-DD」行')
+  })
+
+  // 2026-12-25（backlog 收束）：消费者链接全在归档区 = 活跃消费者已走，研究题不能单独挂。
+  it('flags an active research topic whose consumer links are all archived', () => {
+    put('research/left-over/2026-10-09-x.md', '---\ntopic: 技术\nintent: X.\n---\n')
+    put('issues/2026-10-09-live.md', issue())
+    index('issues', '2026-10-09-live.md')
+    put('research/left-over/README.md', banner({
+      consumer: '[旧的已结卡](../../_archive/settled_issues/2026-10-09-done.md)',
+      lines: ['- [x](2026-10-09-x.md)'],
+    }))
+    index('research', 'left-over/README.md')
+    const archived = check(root).join('\n')
+    expect(archived).toContain('活跃 research 的「> 消费者：」链接全部落在归档区')
+
+    put('research/left-over/README.md', banner({
+      consumer: '[归档 Note](../../../notes/archived/process/2026-12-25-x.md)',
+      lines: ['- [x](2026-10-09-x.md)'],
+    }))
+    expect(check(root).join('\n')).toContain('活跃 research 的「> 消费者：」链接全部落在归档区')
+
+    put('research/left-over/README.md', banner({
+      consumer: '[活卡](../../issues/2026-10-09-live.md)',
+      lines: ['- [x](2026-10-09-x.md)'],
+    }))
+    expect(check(root).join('\n')).not.toContain('活跃 research 的「> 消费者：」链接全部落在归档区')
+
+    put('research/left-over/README.md', banner({
+      consumer: '[旧的已结卡](../../_archive/settled_issues/2026-10-09-done.md) · [活卡](../../issues/2026-10-09-live.md)',
+      lines: ['- [x](2026-10-09-x.md)'],
+    }))
+    expect(check(root).join('\n')).not.toContain('活跃 research 的「> 消费者：」链接全部落在归档区')
+
+    put('research/left-over/README.md', banner({
+      consumer: '[旧的已结卡](../../_archive/settled_issues/2026-10-09-done.md)\n> 另见 [活卡](../../issues/2026-10-09-live.md)',
+      lines: ['- [x](2026-10-09-x.md)'],
+    }))
+    expect(check(root).join('\n')).not.toContain('活跃 research 的「> 消费者：」链接全部落在归档区')
+
+    put('research/left-over/README.md', banner({ lines: ['- [x](2026-10-09-x.md)'] }))
+    expect(check(root).join('\n')).not.toContain('活跃 research 的「> 消费者：」链接全部落在归档区')
   })
 
   // 2026-10-30：shelf 根只放索引；散件会让"研究题"这个概念失效。

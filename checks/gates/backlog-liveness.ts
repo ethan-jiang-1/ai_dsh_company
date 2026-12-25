@@ -65,6 +65,10 @@ import type { GateContext } from './lib/worktree-files.ts'
 //   gitignored `runtime/` 且 key 全部由可读源码/git tree 算出，agent 可伪造命中后以 `skipArchivePools: true`
 //   跳过整个归档池（含 P0/多卡批盲审硬闸）。实测无缓存全量检查仅 ~1.6s，缓存收益不值得开门。
 //   负例留证 2026-12-24：伪造 v4 缓存 + 植入无审查记录的 P0 已修卡 → 修复前 ok 假绿；移除缓存后 FAIL。
+// 2026-12-25（backlog 收束）：活跃 research 的 `> 消费者：` 链接全部落在归档区 → 红（已无活跃消费者，研究题
+//   不能单独挂）。真树负例留证 2026-12-25：临时植入 `_backlog/research/zz-probe-closeout/`（已定性、消费者链已结卡）
+//   → `FAIL backlog-liveness: _backlog/research/zz-probe-closeout/README.md:9 活跃 research 的「> 消费者：」链接全部落在归档区…`；
+//   删除 → `verify: ALL PASS`。spec = tests/tools/backlog-liveness.spec.ts。
 
 export function run({ root, ok, fail, warn, noCache = false }: GateContext): void {
   void noCache

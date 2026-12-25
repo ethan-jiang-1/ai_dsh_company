@@ -779,6 +779,40 @@ test('backlog-liveness：删「待落地可执行标记」与「归档去向=not
   }
 })
 
+test('backlog-liveness：删「活跃 research 消费者全归档」拒绝分支 → 残留漏过', async () => {
+  const root = fixture(minimalBacklogFiles({
+    '_backlog/research/README.md': '# research\n\n[topic](<topic/README.md>)\n',
+    '_backlog/research/topic/README.md': [
+      '---', 'status: 已定性', 'opened: 2026-12-25', '---', '',
+      '# Topic', '',
+      '> 问题：q',
+      '> 消费者：[旧](../../_archive/settled_issues/2026-12-25-done.md)',
+      '> 产出的卡：—',
+      '> 结论：c',
+      '',
+      '## 材料', '',
+      '- [x](2026-12-25-x.md)', '',
+    ].join('\n'),
+    '_backlog/research/topic/2026-12-25-x.md': '---\ntopic: 技术\nintent: X.\n---\n',
+  }))
+  const mut = await libMutant(
+    'backlog-liveness',
+    '&& consumerTargets.every(target => archivedPrefixes.some(prefix => target.startsWith(prefix)))) {',
+    '&& false) {',
+  )
+  try {
+    assert.match(
+      backlogLivenessProblems(join(root, '_backlog')).join(),
+      /活跃 research 的「> 消费者：」链接全部落在归档区/,
+    )
+    assert.ok(mut.mod.backlogLivenessProblems)
+    assert.deepEqual(mut.mod.backlogLivenessProblems(join(root, '_backlog')), [])
+  } finally {
+    mut.cleanup()
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
 // ── 7. keyless-lane 零命中防假绿（真实子进程退出码断言）────────────────────────
 
 test('keyless-lane：--filter zz-none 选中 0 个资产必须非零退出（拒绝 0 命中假绿）', () => {
