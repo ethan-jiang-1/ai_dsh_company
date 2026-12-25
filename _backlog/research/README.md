@@ -63,6 +63,7 @@ opened: YYYY-MM-DD
 
 | 研究题 | 状态 | 一句话 |
 |---|---|---|
+| [user-story-e2e-exploration](user-story-e2e-exploration/README.md) | 调研中 | 用户故事驱动的轻量端到端探索第一轮：Story Charter 12 条、实跑记录、BUG-1181 |
 
 > 本页仅登记活跃研究题名与写作规范（受 `doc-budget` 活跃索引上限约束，不再堆叠历史归档迁移流水）。已归档研究题与 L1 冷账索引见 [研究归档](../_archive/research/README.md)，已剪枝 L2 原文按需运行 `pnpm backlog:history -- <slug>`；逐文件清单不在索引里重复。
 
