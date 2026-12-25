@@ -998,6 +998,26 @@ test('verify-preflight 与 dist-freshness 落后源码的 WARN（宿主无 warn 
   } finally { rmSync(staleRoot, { recursive: true, force: true }) }
 })
 
+// 负例留证 2026-12-25：_dist 已有 tarball 但 release-manifest.json 缺失，旧逻辑 skip 成绿。
+test('dist-freshness：有 tarball 无 manifest 的 partial 状态必须红；只有 tracked 手册仍 skip', () => {
+  const root = mkdtempSync(join(tmpdir(), 'gates-dist-partial-'))
+  try {
+    mkdirSync(join(root, '_dist'), { recursive: true })
+    writeFileSync(join(root, '_dist/dsh-company-pack-0.1.0.tgz'), 'not-a-real-tarball')
+    const partial = run(distFreshness, root)
+    assert.equal(partial.some(msg => msg.startsWith('FAIL dist-freshness:')), true, partial.join('\n'))
+    assert.match(partial.join('\n'), /partial 状态/)
+    assert.match(partial.join('\n'), /pnpm release --prepare/)
+    assert.equal(partial.some(msg => msg.startsWith('OK ')), false)
+
+    rmSync(join(root, '_dist/dsh-company-pack-0.1.0.tgz'))
+    writeFileSync(join(root, '_dist/安装手册.md'), '# 手册\n')
+    const freshClone = run(distFreshness, root)
+    assert.equal(freshClone.some(msg => msg.startsWith('SKIP ')), true, freshClone.join('\n'))
+    assert.equal(freshClone.some(msg => msg.startsWith('FAIL ')), false)
+  } finally { rmSync(root, { recursive: true, force: true }) }
+})
+
 test('gitignore-shape：同步守卫 .rgignore 屏蔽 /notes/archived/ 与 /_backlog/_archive/（含 CRLF 兼容）', () => {
   const rgRoot = mkdtempSync(join(tmpdir(), 'gates-rgignore-'))
   try {

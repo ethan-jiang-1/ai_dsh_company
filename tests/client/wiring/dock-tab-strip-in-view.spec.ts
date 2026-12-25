@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 // 负例留证 2026-12-05：删掉 `installDockTabStripInView` 的接管（或把 `activeChipScroll` 右越界分支改回 undefined）⇒ 本文件 BUG-569 的用例红。BUG-569
 /** 右栏页签条几何响应：活动 chip 在容器变窄后仍在可视区内（包内降级，vendor 零改动）。 */
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   activeChipScroll,
   installDockTabStripInView,
@@ -111,7 +111,10 @@ describe('installDockTabStripInView（BUG-569）', () => {
     const { strip, active } = buildStrip()
     strip.getBoundingClientRect = () => rect(0, 100)
     active.getBoundingClientRect = () => rect(200, 260)
-    await new Promise((resolve) => { window.setTimeout(resolve, 5) })
+    // BUG-569 的 MutationObserver 是异步的；固定 5ms 在满载 CI 上会被调度抖动误杀。
+    await vi.waitFor(() => {
+      expect(strip.getAttribute('data-company-tab-strip-bound')).toBe('true')
+    })
     expect(strip.getAttribute('data-company-tab-strip-bound')).toBe('true')
     expect(strip.scrollLeft).toBe(260 - 100 + TAB_STRIP_FADE)
     dispose()

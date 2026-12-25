@@ -1,7 +1,7 @@
 // 状态：常驻（门禁模块，由 run-gates.ts 装配；跑法 = pnpm verify）
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { releasePipelineFingerprint, sourceFingerprint } from '../../tools/lib/core/pack-source.ts'
 import { errorMessage, unknownText } from '../../tools/lib/core/window-contract.ts'
@@ -46,9 +46,24 @@ interface PackBundleShape {
   readonly dsh?: { readonly bundle?: { readonly patch?: unknown } }
 }
 
+// 负例留证 2026-12-25：tarball 在场而 `_dist/release-manifest.json` 被删/未生成 → 旧逻辑 skip 成绿；
+//   现在必须 FAIL 并指向 `pnpm release --prepare`（fresh clone 只有 tracked 安装手册 → 仍 skip，不得误杀 CI）。
 export function run({ root, ok, fail, skip, warn }: GateContext): void {
   const manifestPath = join(root, '_dist', 'release-manifest.json')
   if (!existsSync(manifestPath)) {
+    const distDir = join(root, '_dist')
+    const localArtifacts = existsSync(distDir)
+      ? readdirSync(distDir).filter(name => /\.tgz(?:\.sha256)?$/.test(name))
+      : []
+    if (localArtifacts.length > 0) {
+      fail(
+        'dist-freshness',
+        `_dist 有发布物（${localArtifacts.join('、')}）但缺 release-manifest.json——这是 partial 状态，不能 skip；`
+        + '先跑 `pnpm release --prepare`（或 `--verify`）重新生成 manifest 与 tarball。'
+        + 'fresh clone 只带 tracked 安装手册、没有 tgz，仍按未发布准备 skip。',
+      )
+      return
+    }
     skip?.('dist-freshness', '无 _dist/release-manifest.json（未做发布准备；CI/fresh clone 常态）')
     return
   }

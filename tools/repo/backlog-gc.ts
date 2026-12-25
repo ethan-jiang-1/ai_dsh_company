@@ -7,6 +7,7 @@ import { basename, dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { headingSections, parseFrontmatter, splitGfmTableCells, structuralLines } from '../lib/core/repo-markdown.ts'
 import { repositoryRoot as DEFAULT_ROOT } from '../lib/core/repository-layout.ts'
+import { inlineExemptionValues } from '../lib/core/inline-exemption-registry.ts'
 import { errorMessage, unknownText } from '../lib/core/window-contract.ts'
 import {
   BUG_COVERAGE_RATCHET_SINCE,
@@ -57,11 +58,7 @@ const SKIP_DIR_NAMES = new Set([
   'company-workspace',
 ])
 
-const EXEMPT_ARCHIVE_READMES = new Set([
-  '_backlog/_archive/suspended_bugs/README.md',
-  '_backlog/_archive/suspended_issues/README.md',
-  '_backlog/_archive/legacy/README.md',
-])
+const EXEMPT_ARCHIVE_READMES = new Set(inlineExemptionValues('archiveReadmeExempt'))
 
 export interface GitCommandResult {
   status: number

@@ -235,7 +235,9 @@ describe('2B-4 hub-pulse-sync', () => {
       workspace: ws, hubUrl: 'http://hub.local', hubToken: 'tok', fetchImpl: hang, timeoutMs: 20,
     })).rejects.toThrow()
     expect(calls).toBe(1)
-    expect(Date.now() - started).toBeLessThan(1000)
+    // 默认 timeout 是 5000ms；实测满载下 20ms 的计时器可被调度到 ~1.1s。留出调度余量，
+    // 仍能区分“用了自己的 20ms”与“误用默认 5000ms”。
+    expect(Date.now() - started).toBeLessThan(4000)
 
     const ws2 = workspace({ ...HUB_CONFIG, pulseOptIn: true })
     let gateResolve: (response: Response) => void = () => {}

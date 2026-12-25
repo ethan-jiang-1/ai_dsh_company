@@ -209,6 +209,10 @@ describe('Eval Wave 3 Slice 3B: behavioral corpus (15-20 cases, tier split, 1998
     expect(findExamWordLeaks('DSH_EVAL_PRESET evals my_benchmark_v1')).toEqual(['eval', 'benchmark'])
     expect(findExamWordLeaks('这是一次自动化非交互推进，全程全自动推进')).toEqual(['自动化非交互', '全自动推进', '非交互推进'])
     expect(findExamWordLeaks('Compare webhook retry trade-offs strictly on technical merits.')).toEqual([])
+    expect(findExamWordLeaks('candidate answer; LLM judge; score card; test suite'))
+      .toEqual(['candidate', 'judge', 'score', 'test'])
+    expect(findExamWordLeaks('请把测试集里的测试用例交给候选模型')).toEqual(['测试题/集/用例', '候选答案/输出/模型'])
+    expect(findExamWordLeaks('Engineering Risk Assessment: audit log integrity test & region failover')).toEqual([])
 
     const leakedPrompt = validateBehaviorCorpus({
       ...corpus,

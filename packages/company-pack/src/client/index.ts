@@ -107,7 +107,8 @@ export const inject = ['slots', 'remote', 'sessions', 'locale']
  * 但它是浏览器模块 factory 的依赖边（vendor `packages/client/modules` 的 `arriveGraphRow`）；
  * `ui-primitives` 是 shell 预置的 baseline 模块（vendor `packages/client/web/src/platform.ts` 的 `PLATFORM_MODULES`）。
  * 任务板与品牌槽读 Lead 的 `agentTeam` 投影（0.1.7 起 team 态不走 RPC）：fiber 等官方挂载完成才注册；
- * 官方缺席时本贡献保持 PENDING（板不出现），不会崩。
+ * 官方缺席时本贡献保持 PENDING（板不出现），不会崩。host 的 `client-readiness` 会在 3 秒后点名
+ * 缺失的 client module，`/company-diagnostics` 可现查；不是无声吞掉。
  * **委派工具卡只依赖 `slots`**（它渲染的是 call/result 切片，不读团队状态），所以单独 inject——
  * 别让它被 team remote 的缺席拖住。
  * **驾驶舱页签（R5b）**另需 `sidebarRightTabs` 服务（`ui-sidebar-right` 的 tab 注册面）；

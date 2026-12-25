@@ -7,6 +7,7 @@
 // 负例留证（建门时实跑）：把「梦之队」写进一个非 allowlist spec → 红；还原 → 绿。
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
+import { inlineExemptionValues } from '../../tools/lib/core/inline-exemption-registry.ts'
 import type { GateContext } from './lib/worktree-files.ts'
 
 const BANNED: ReadonlyArray<{ name: string; re: RegExp }> = [
@@ -15,15 +16,7 @@ const BANNED: ReadonlyArray<{ name: string; re: RegExp }> = [
 ]
 
 /** 例外：每条都是"产品词标"或"负向守卫"，不是把公司事实当期望值。 */
-const ALLOW = new Set([
-  // 产品词标（出厂 fallback）与"显示名不得带公司名"的反向断言。
-  'tests/client/ui/brand.spec.ts',
-  'tests/presets/presets.spec.ts',
-  // 负向守卫：证明"编码基线拒绝公司手册混入"必须写公司标题样本。
-  'tests/session/entry-probe.spec.ts',
-  // 安装手册标题是产品名（dsh-company-pack），不是部署公司名。
-  'tests/repo/release/install-manual.spec.ts',
-])
+const ALLOW = new Set(inlineExemptionValues('testsLiteralsAllow'))
 
 function specs(dir: string, prefix = ''): string[] {
   const out: string[] = []

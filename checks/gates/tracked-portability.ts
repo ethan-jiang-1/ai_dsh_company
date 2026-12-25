@@ -14,6 +14,7 @@
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync, statSync, type Stats } from 'node:fs'
 import { join } from 'node:path'
+import { inlineExemptionValues } from '../../tools/lib/core/inline-exemption-registry.ts'
 import { indexFiles, worktreeFiles, type GateContext } from './lib/worktree-files.ts'
 
 const MAX_BYTES = 2 * 1024 * 1024
@@ -27,11 +28,7 @@ const MACOS_ONLY_RE_A = /\bsed -i\b|\bstat -f\b|\bdate -j\b|\bxargs -r\b|\bgrep 
 const MACOS_ONLY_RE_B = /\bopen -a\b|\bpbcopy\b|\bpbpaste\b|security find-generic-password/
 const hasMacosOnlyCmd = (line: string): boolean => MACOS_ONLY_RE_A.test(line) || MACOS_ONLY_RE_B.test(line)
 const SELF = 'checks/gates/tracked-portability.ts'
-const ALLOW_PREFIXES = [
-  'notes/archived/',
-  '_backlog/_archive/',
-  'checks/lib/ci-security-gates/fixtures/',
-]
+const ALLOW_PREFIXES = inlineExemptionValues('trackedPortabilityAllowPrefixes')
 /** 合成 fixture 里允许的占位用户名（不是真实机器）。 */
 const ALLOW_PATH_RE = /^\/Users\/someone\//
 

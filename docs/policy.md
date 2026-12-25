@@ -114,3 +114,15 @@ blocker 未清零禁归档。**归位改动**：换公司/产品/方法要改吗
   - **生命周期**：头注 `状态：已耗` → 非面（归档候选），由 `script-triggers` 门禁强制。
   - **管道件**：lib / driver / fixture / runner / reporter / 纯查询 / support → 非面，跟消费者住（跨面 `tools/lib/`；judge-wide `checks/lib/`；gate-local `checks/gates/lib/`；lane-local `checks/lanes/lib/`；show `probes/lib/`；test-only `tests/support/`）。方向：共享地基不得 import 面库；judge ↛ show/test；show ↛ judge/test；local 只许子树消费。索引生成器纯逻辑跟消费者，写盘命令归 operate（`tools/repo/*`）。
 - **判定顺序**：1. 已耗 → 非面；2. 管道件 → 非面，跟消费者；3. 主要产出 → 裁决/证据/状态；4. 混合件按终端产物、双模件按主产物、被 judge 调用不改变面；5. 仍冲突按 **产物 > 失败语义 > 名字**。
+
+## P7 规则↔强制器台账（无机械强制器的常驻规则）
+
+有 gate/test 的规则只在各自唯一家登记，不在此复制。下表只列仍依赖 Agent 自觉、没有机械强制器的规则；每条必须有 owner 与复审日，到期前决定补强制器、收窄或删除。安全/运维红线在真强制落地前保留散文，不得以“删规则”代修。
+
+| 规则 | 出处 | 当前强制/观测 | 复审 |
+|---|---|---|---|
+| feature 类任务先 Plan Mode 并呈批 | `AGENTS.md` §开工最小路径 | 无 gate；`plan-mode` 工具与 entry-probe Q9 只作观测，不证明每会话先计划 | 2027-06-30 · maintainer |
+| 新增根部目录须先与维护者商定 | `AGENTS.md` §布局 | `layout-block` 只强制已登记，不证明“先商定” | 2027-06-30 · maintainer |
+| 禁 `git clean -x` | `AGENTS.md` §纪律 | 无 gate/hook；运维红线保留散文 | 2027-06-30 · maintainer |
+
+[决定 Note](../notes/implemented/process/2026-12-25-gate-verdict-and-exemption-governance.md)。

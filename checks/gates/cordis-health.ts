@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url'
 import { Script } from 'node:vm'
 import ts from 'typescript'
 import { type GateContext } from './lib/worktree-files.ts'
+import { inlineExemptionValues } from '../../tools/lib/core/inline-exemption-registry.ts'
 import {
   UPSTREAM_CLIENT_SEAMS,
   UPSTREAM_DOM_ANCHORS,
@@ -34,9 +35,7 @@ const SLOT_MODULE_NAMES = new Set([
 const COMPACTION_BASIC = '@deepseek-ai/dsh-compaction-basic'
 const COMPACTION_PRUNER = '@deepseek-ai/dsh-compaction-tool-result-pruner'
 const PLAYWRIGHT_MCP = '@deepseek-ai/dsh-experimental-browser-use-playwright-mcp'
-const TOOL_TIMEOUT_EXEMPT_FILES = new Set([
-  'packages/company-pack/src/host/commands/signoff-tool.ts',
-])
+const TOOL_TIMEOUT_EXEMPT_FILES = new Set(inlineExemptionValues('toolTimeoutExemptFiles'))
 
 interface JsonObject {
   readonly [key: string]: unknown

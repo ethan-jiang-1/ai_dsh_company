@@ -25,6 +25,7 @@ import { describe, expect, it } from 'vitest'
 import ts from 'typescript'
 import { validateExemptionRecord, type ExemptionGovernanceRecord } from '../../../checks/lib/coverage-baseline.ts'
 import { repositoryRoot as ROOT } from '../../../tools/lib/core/repository-layout.ts'
+import { INLINE_EXEMPTION_REGISTRY } from '../../../tools/lib/core/inline-exemption-registry.ts'
 
 // ── 钉住的天花板（只降不升；改动必须写日期 + 理由）──────────────────────────────
 // 2026-12-24 收紧至实测值并纳管 R4 逐文件棘轮（srcAsUnknownAs 59->44、testAsNever 470->400、testAsUnknownAs 156->155、unknownCast 220->204；新增 R4 三项逐文件基线）。
@@ -326,6 +327,30 @@ describe('债务天花板（只降不升）', () => {
     const linkDebt = readJson('checks/gates/lib/link-debt.json')
     expect(Number(linkDebt.moved ?? 0)).toBeLessThanOrEqual(0)
     expect(Number(linkDebt.live ?? 0), '活层死链必须为 0').toBeLessThanOrEqual(0)
+  })
+
+  it('inline 豁免登记表：组集合、ceiling、reason/expiresAt/approver 全部合规且只降不升', () => {
+    const groups = Object.keys(INLINE_EXEMPTION_REGISTRY).sort()
+    expect(groups).toEqual([
+      'archiveReadmeExempt',
+      'flakeAllowedSkipFiles',
+      'retiredPathAutoAllow',
+      'testsLiteralsAllow',
+      'toolTimeoutExemptFiles',
+      'trackedPortabilityAllowPrefixes',
+    ])
+    let total = 0
+    for (const [group, block] of Object.entries(INLINE_EXEMPTION_REGISTRY)) {
+      expect(block.entries.length, `${group} 的 inline 豁免数超过了 ceiling`).toBeLessThanOrEqual(block.ceiling)
+      const values = new Set<string>()
+      for (const record of block.entries) {
+        expect(values.has(record.value), `${group} 重复登记 ${record.value}`).toBe(false)
+        values.add(record.value)
+        expect(validateExemptionRecord(`${group}:${record.value}`, record, '2026-12-25')).toEqual([])
+      }
+      total += block.entries.length
+    }
+    expect(total, 'inline 豁免总数只能下降；新增必须显式改 registry ceiling 并审查').toBeLessThanOrEqual(19)
   })
 
   it('lint 规则集指纹与 override 规则数（改规则必须显式更新指纹）', () => {

@@ -8,6 +8,8 @@
 // 输出四行语义（2026-12-09 加 WARN；判据与理由住各门禁头注，这里只给读者地图）：
 //   PASS = 该门自洽；FAIL = 有硬缺陷（exit 1）；SKIP = 本该有对象但盘上没有（须登记 EXPECTED_SKIPS）；
 //   WARN = 自洽但交付/环境面有待办，**必进汇总行**——`ALL PASS` 不等于可以交付，点态权威 = `pnpm release --check`。
+// 零裁决 = FAIL：每个被选中的 gate 至少须发一条 PASS/FAIL/SKIP/WARN；没有发任何一条的 gate
+//   是空壳/早退（见 `GateSelectionResult.noVerdict`），不能以 `failures.length===0` 冒充全绿。
 // 切分（2026-10-14，兑现 2026-10-05 立的触发线「>800 行或 >30 个门禁时，切成 gates/*.ts +
 // 本文件做薄 runner」）：每道门禁 = checks/gates/<名>.ts 一个文件，注释与判据逐字随门禁搬走
 // （跨门禁共享的常量由后来的门禁 import 先到的门禁模块，如 pin 常量 = tools/lib/core/pin.ts）；
@@ -140,6 +142,8 @@ export interface GateSelectionResult {
   readonly ran: readonly string[]
   /** 自己那轮里产出过 FAIL 的门禁 id（顺序 = 执行顺序）。 */
   readonly failed: readonly string[]
+  /** 自己那轮没有产出任何 PASS/FAIL/SKIP/WARN 的门禁 id；它们也计入 failed。 */
+  readonly noVerdict: readonly string[]
   readonly stoppedByFailFast: string | undefined
 }
 
@@ -150,20 +154,24 @@ export interface GateSelectionResult {
 export async function runGateSelection<Ctx>(
   gates: ReadonlyArray<readonly [string, { run(ctx: Ctx): void | Promise<void> }]>,
   ctx: Ctx,
-  options: { readonly only: ReadonlySet<string>; readonly failFast: boolean },
+  options: { readonly only: ReadonlySet<string>; readonly failFast: boolean; readonly verdictCount: () => number },
   failureCount: () => number,
 ): Promise<GateSelectionResult> {
   const selected = options.only.size === 0 ? gates : gates.filter(([id]) => options.only.has(id))
   const ran: string[] = []
   const failed: string[] = []
+  const noVerdict: string[] = []
   for (const [id, gate] of selected) {
     const before = failureCount()
+    const beforeVerdicts = options.verdictCount()
     await gate.run(ctx)
     ran.push(id)
-    if (failureCount() > before) failed.push(id)
-    if (options.failFast && failed.length > 0) return { ran, failed, stoppedByFailFast: id }
+    const emittedNothing = options.verdictCount() === beforeVerdicts
+    if (emittedNothing) noVerdict.push(id)
+    if (failureCount() > before || emittedNothing) failed.push(id)
+    if (options.failFast && failed.length > 0) return { ran, failed, noVerdict, stoppedByFailFast: id }
   }
-  return { ran, failed, stoppedByFailFast: undefined }
+  return { ran, failed, noVerdict, stoppedByFailFast: undefined }
 }
 
 export interface VerifyWarn {
@@ -381,10 +389,15 @@ async function main(): Promise<void> {
   lowerProcessPriority()
 
   const failures: string[] = []
+  // 一个 gate 至少须发一条可读裁决（PASS/FAIL/SKIP/WARN）；否则它可能是空壳/早退，
+  // 不能把 failures.length===0 误读成“全绿”。计数与输出函数放在同一处，避免第二本账。
+  const verdicts = { count: 0 }
   const ok = (name: string): void => {
+    verdicts.count += 1
     console.log(`  PASS ${name}`)
   }
   const fail = (name: string, detail: string): void => {
+    verdicts.count += 1
     failures.push(`${name}: ${detail}`)
     console.log(`  FAIL ${name}: ${detail}`)
   }
@@ -396,6 +409,7 @@ async function main(): Promise<void> {
   //   防止「静默全跳」变成新的假绿（testing.md §3.6 的零 skip 规矩由此适配）。
   const skips: Array<{ name: string; reason: string }> = []
   const skip = (name: string, reason: string): void => {
+    verdicts.count += 1
     skips.push({ name, reason })
     console.log(`  SKIP ${name}: ${reason}`)
   }
@@ -410,6 +424,7 @@ async function main(): Promise<void> {
   // 纪律：警告必须出现在最终汇总行（`formatVerifySummary`），只印在中间行 = 等于没提示。
   const warns: Array<{ name: string; detail: string }> = []
   const warn = (name: string, detail: string): void => {
+    verdicts.count += 1
     warns.push({ name, detail })
     console.log(`  WARN ${name}: ${detail}`)
   }
@@ -421,7 +436,7 @@ async function main(): Promise<void> {
       && selected.length > 1
       && selected.some(([id]) => id === 'security-scan')
     if (!overlapSecurity) {
-      return runGateSelection(selected, ctx, args, () => failures.length)
+      return runGateSelection(selected, ctx, { ...args, verdictCount: () => verdicts.count }, () => failures.length)
     }
     const bufferedSec: Array<() => void> = []
     let secError: Error | undefined
@@ -445,7 +460,7 @@ async function main(): Promise<void> {
         },
       }]
     })
-    return runGateSelection(effective, ctx, args, () => failures.length)
+    return runGateSelection(effective, ctx, { ...args, verdictCount: () => verdicts.count }, () => failures.length)
   })
   if (selection.stoppedByFailFast !== undefined) {
     console.log(`  --fail-fast：${selection.stoppedByFailFast} 失败即停（已跑 ${String(selection.ran.length)}/${String(selected.length)} 门）`)
@@ -457,6 +472,12 @@ async function main(): Promise<void> {
   const unexpected = skips.filter(entry => !EXPECTED_SKIPS.has(entry.name))
   for (const entry of unexpected) {
     failures.push(`skip ${entry.name}: ${entry.reason}（不在 EXPECTED_SKIPS——新增跳过必须显式登记）`)
+  }
+  for (const id of selection.noVerdict) {
+    const detail = `gate ${id}: 未产出任何 PASS/FAIL/SKIP/WARN（零裁决 gate 不得静默通过；`
+      + `在 checks/gates/${id}.ts 的 run() 调 ok/fail 或删除该门）`
+    failures.push(`gate-verdict: ${detail}`)
+    console.log(`  FAIL gate-verdict: ${detail}`)
   }
   // 单门复跑提示（2026-12-08）：按「失败来自哪个门禁模块」给出复制即用的窄命令，
   // 而不是让实施者自己把 FAIL 行里的 check 名猜成模块 id（pack-files → pack-shape）。

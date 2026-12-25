@@ -138,26 +138,56 @@ test('runGateSelection：--fail-fast 在该门失败后停，不把后续门算�
   }
   const calls: string[] = []
   let failures = 0
+  let verdicts = 0
   const ctx: StubContext = {
-    ok: () => {},
-    fail: () => { failures += 1 },
+    ok: () => { verdicts += 1 },
+    fail: () => { failures += 1; verdicts += 1 },
   }
   const gates: ReadonlyArray<readonly [string, { run(context: StubContext): void }]> = [
-    ['ok-gate', { run: () => { calls.push('ok-gate') } }],
+    ['ok-gate', { run: (context) => { calls.push('ok-gate'); context.ok('ok-gate') } }],
     ['bad-gate', { run: (context) => { calls.push('bad-gate'); context.fail('bad', 'boom') } }],
     ['never-gate', { run: () => { calls.push('never-gate') } }],
   ]
-  const stopped = await runGateSelection(gates, ctx, { only: new Set<string>(), failFast: true }, () => failures)
+  const stopped = await runGateSelection(gates, ctx, {
+    only: new Set<string>(), failFast: true, verdictCount: () => verdicts,
+  }, () => failures)
   assert.deepEqual(calls, ['ok-gate', 'bad-gate'])
   assert.deepEqual([...stopped.ran], ['ok-gate', 'bad-gate'])
   assert.deepEqual([...stopped.failed], ['bad-gate'])
+  assert.deepEqual([...stopped.noVerdict], [])
   assert.equal(stopped.stoppedByFailFast, 'bad-gate')
 
   calls.length = 0
-  const full = await runGateSelection(gates, ctx, { only: new Set<string>(), failFast: false }, () => failures)
+  const full = await runGateSelection(gates, ctx, {
+    only: new Set<string>(), failFast: false, verdictCount: () => verdicts,
+  }, () => failures)
   assert.deepEqual(calls, ['ok-gate', 'bad-gate', 'never-gate'])
-  assert.deepEqual([...full.failed], ['bad-gate'])
+  assert.deepEqual([...full.failed], ['bad-gate', 'never-gate'])
+  assert.deepEqual([...full.noVerdict], ['never-gate'])
   assert.equal(full.stoppedByFailFast, undefined)
+})
+
+test('runGateSelection：零裁决 gate 必须记入 failed，不得被当成全绿', async () => {
+  const failures = 0
+  const verdicts = 0
+  const selection = await runGateSelection(
+    [['silent-noop', { run() {} }]],
+    {},
+    { only: new Set<string>(), failFast: false, verdictCount: () => verdicts },
+    () => failures,
+  )
+  assert.deepEqual([...selection.ran], ['silent-noop'])
+  assert.deepEqual([...selection.noVerdict], ['silent-noop'])
+  assert.deepEqual([...selection.failed], ['silent-noop'])
+  assert.equal(failures, 0, 'runner 不能伪造 fail 计数；主流程会把 noVerdict 合成失败')
+  assert.equal(verdicts, 0)
+})
+
+test('run-gates.ts 的两次 runGateSelection 都必须接入 verdictCount/noVerdict 守卫', () => {
+  const source = readFileSync(RUNNER, 'utf8')
+  assert.match(source, /verdictCount:\s*\(\)\s*=>\s*verdicts\.count/)
+  assert.match(source, /selection\.noVerdict/)
+  assert.match(source, /未产出任何 PASS\/FAIL\/SKIP\/WARN/)
 })
 
 test('fail-closed：未知参数与未知 id 退出 2，绝不静默跑满', () => {

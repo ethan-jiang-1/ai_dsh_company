@@ -16,6 +16,7 @@ import { exitOnHelp } from '../../tools/drivers/cli-args.ts'
 import { runTsxAsset } from '../../tools/drivers/tsx-runner.ts'
 import { assetByName, suffixOf } from '../../tools/lib/core/asset-lanes.ts'
 import { lowerProcessPriority } from '../../tools/lib/core/cpu-budget.ts'
+import { inlineExemptionValues } from '../../tools/lib/core/inline-exemption-registry.ts'
 import {
   evaluateVitestJsonReport,
   formatRepeatSummary,
@@ -29,7 +30,7 @@ import {
 const here = dirname(fileURLToPath(import.meta.url))
 const defaultRoot = resolve(here, '../..')
 const defaultVitestBin = join(defaultRoot, 'node_modules/vitest/vitest.mjs')
-const ALLOWED_SKIP_FILES = new Set(['tests/lib/accounting/ledger.spec.ts'])
+const ALLOWED_SKIP_FILES = new Set(inlineExemptionValues('flakeAllowedSkipFiles'))
 
 const argv = process.argv.slice(2)
 exitOnHelp(

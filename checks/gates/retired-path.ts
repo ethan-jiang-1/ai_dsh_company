@@ -6,6 +6,7 @@ import { collectNowFiles, RETIRED_PATHS } from './bare-path.ts'
 import { parseNameStatus, retiredDirectoryPrefixes } from '../lib/retired-paths.ts'
 import { gitIgnoredRelPaths, isActiveRuntimePath, normalizeRelPath, worktreeDirSet, worktreeFileSet } from './lib/repo-closed.ts'
 import { derivePrunedIds, isPrunedArchiveRelPath, readBacklogArchiveLedger } from '../../tools/lib/repo/backlog-ledger.ts'
+import { inlineExemptionValues } from '../../tools/lib/core/inline-exemption-registry.ts'
 import type { GateContext } from './lib/worktree-files.ts'
 
 // ── 2d-ter. 退役路径门禁（retired-path，2026-10-10 立；2026-11-17 加自动推导；2026-12-08 加配置面）──
@@ -44,15 +45,7 @@ const RETIRED_PATH_PREFIXES: ReadonlyArray<readonly [string, string]> = [
 ]
 
 // 自动推导面的显式豁免：历史引文/事故原话，不是活指针。键 = `${脚本相对路径}\0${旧路径 token}`。
-const AUTO_ALLOW = new Set([
-  'checks/gates/preset-required-config.ts\0scripts/verify.mjs',
-  'checks/gates/nav-count-claims.ts\0docs/design/architecture.md',
-  'checks/gates/spec-duplicates.ts\0tests/company/dag.spec.ts',
-  'checks/gates/bare-path.ts\0docs/design',
-  'checks/gates/bare-path.ts\0notes/research',
-  'checks/gates/bare-path.ts\0notes/postmortem',
-  'checks/gates/doc-taxonomy.ts\0docs/design',
-])
+const AUTO_ALLOW = new Set(inlineExemptionValues('retiredPathAutoAllow'))
 
 const FROZEN_MD = /^(?:_backlog\/|notes\/archived\/|snapshots\/)/
 const TOKEN = /[A-Za-z0-9_.@+-]+(?:\/[A-Za-z0-9_.@+-]+)+/g
