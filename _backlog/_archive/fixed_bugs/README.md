@@ -1,11 +1,14 @@
 # fixed_bugs/ · 已修复缺陷卡（L0 热池）
 
-从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 108 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN+`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
+从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 111 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN+`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
 
 ## L0 热池清单（按编号倒序）
 
 | BUG | 状态 | opened | 标题 |
 |---|---|---|---|
+| [BUG-1183](BUG-1183-cultivation-bad-frontmatter-fixture-stale-after-strict-envelope.md) | 已修 | 2026-12-25 | BUG-1183：R8-F4 收紧 frontmatter 后，cultivation 的旧负例夹具被整条拒 → `pnpm test` 红 |
+| [BUG-1182](BUG-1182-debt-ceiling-metric-list-misses-new-exemption-meta.md) | 已修 | 2026-12-25 | BUG-1182：R8-F3 新增两个 static-audit 豁免元数据族，未同步 debt-ceiling 的 metric 清单 → `pnpm test` 红 |
+| [BUG-1181](BUG-1181-window-restart-selfcheck-composer-not-ready.md) | 已修 | 2026-12-25 | BUG-1181：窗口 `--restart` 后真页面自检 `composerReady=false` → 不交付（cdp-probe 未选工作区） |
 | [BUG-1180](BUG-1180-script-triggers-ignores-ctx-root-module-level-snapshot.md) | 已修 | 2026-12-24 | BUG-1180：script-triggers 忽略 ctx.root——模块级 import.meta.url 快照，空树仍报 ×19 |
 | [BUG-1179](BUG-1179-ci-flake-audit-or-true-swallows-verdict.md) | 已修 | 2026-12-24 | BUG-1179：ci.yml 两处 flake-audit … // true 丢弃审计判词——「全跳」vitest 套件实测 exit 0 |
 | [BUG-1178](BUG-1178-refactor-drift-hashes-fallback-only-stderr-exit-zero.md) | 已修 | 2026-12-24 | BUG-1178：refactor-drift-audit --hashes 指纹退回标题只写 stderr、exit 0，stdout 产物与真指纹不可区分 |

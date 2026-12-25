@@ -1,14 +1,14 @@
 ---
-status: 调查中
+status: 已修
 severity: P1
 opened: 2026-12-25
 ---
 
 # BUG-1183：R8-F4 收紧 frontmatter 后，cultivation 的旧负例夹具被整条拒 → `pnpm test` 红
 
-> 严重级别：P1（HEAD 的 keyless 全量回归红）｜发现：2026-12-25｜状态：调查中
+> 严重级别：P1（HEAD 的 keyless 全量回归红）｜发现：2026-12-25｜状态：已修 ｜ 审查：agent（独立盲审）— PASS（blocker 0）
 >
-> 来源：用户 2026-12-25「用户故事驱动的轻量端到端探索」授权；研究题 [user-story-e2e-exploration](../_archive/research/user-story-e2e-exploration/README.md)
+> 来源：用户 2026-12-25「用户故事驱动的轻量端到端探索」授权；研究题 [user-story-e2e-exploration](../research/user-story-e2e-exploration/README.md)
 
 ## 症状
 
@@ -57,3 +57,10 @@ source tools/dev/env.sh && pnpm exec vitest run tests/lib/cultivation/cultivatio
 ## 已修判定
 
 `pnpm exec vitest run tests/lib/cultivation/cultivation.spec.ts` 绿；`pnpm test` 0 failed。
+
+## 修复证据
+
+- 改动面：`tests/lib/cultivation/cultivation.spec.ts`
+- 红：`pnpm exec vitest run tests/lib/cultivation/cultivation.spec.ts`（修前 1 failed | 26 passed）
+- 绿：`pnpm exec vitest run tests/lib/cultivation/cultivation.spec.ts`（修后 27 passed）
+- 提交：commit 140ce3e7

@@ -1,15 +1,15 @@
 ---
-status: 调查中
+status: 已修
 severity: P2
 opened: 2026-12-25
 ---
 
 # BUG-1181：窗口 `--restart` 后真页面自检 `composerReady=false` → 不交付（重跑 `--detach` 可过）
 
-> 严重级别：P2（观察窗交付路径偶发失败，非数据损坏）｜发现：2026-12-25｜状态：调查中
+> 严重级别：P2（观察窗交付路径偶发失败，非数据损坏）｜发现：2026-12-25｜状态：已修 ｜ 审查：agent（独立盲审）— PASS（blocker 0）
 >
-> 来源：用户 2026-12-25「用户故事驱动的轻量端到端探索」委托；研究题 [user-story-e2e-exploration](../_archive/research/user-story-e2e-exploration/README.md)
-> 现场：[2026-12-25-window-restart-selfcheck-evidence.md](../_archive/research/user-story-e2e-exploration/2026-12-25-window-restart-selfcheck-evidence.md)
+> 来源：用户 2026-12-25「用户故事驱动的轻量端到端探索」委托；研究题 [user-story-e2e-exploration](../research/user-story-e2e-exploration/README.md)
+> 现场：[2026-12-25-window-restart-selfcheck-evidence.md](../research/user-story-e2e-exploration/2026-12-25-window-restart-selfcheck-evidence.md)
 
 ## 症状
 
@@ -40,7 +40,9 @@ source tools/dev/env.sh && pnpm window --restart --detach
 
 ## 根因与证据
 
-**未定性。** 已观察：
+**根因**：`cdp-probe` 每次都开全新浏览器上下文（无已选工作区）。从 HQ「返回对话」后若聊天 hero 停在「选择工作区」，`[data-composer-input][contenteditable="true"]` 不存在 → `composerReady=false` → 自检 exit 1。探针的启动路径假设「一定已选工作区」，从不走用户的选择路径；旧窗口 / 重试 / 一次 `ui-scene --lang en` 恰好已选就 PASS，故呈偶发。
+
+已观察：
 
 - 自检是全新浏览器上下文：落 HQ（`hqLanding: true`）→「返回对话」后，聊天 hero 停在「选择工作区」，`composerReady=false`。
 - 旧窗口（12-20 启动）自检是 PASS 的（`tmp/window/probe.json`：`composerReady: true`）；本轮两次 `--restart` 后 FAIL，而 `--detach` 重试 PASS。
@@ -61,8 +63,16 @@ source tools/dev/env.sh && pnpm window --restart --detach
 
 ## 修复方案与范围
 
-待定位。候选修法：cdp-probe 在全新上下文先选工作区（与 UI 用户路径一致），或 window 启动器显式传默认工作区，或产品侧补默认工作区选择。
+已修（commit 140ce3e7）：`cdp-probe` 在 `composerReady=false` 且页面文本含「选择工作区 / Choose workspace」时走用户路径：点工作区 chip（aria-label `选择工作区` / `Choose workspace`）→ 选第一个 menuitem → 点「新会话 / New Session」→ 等 composer（8s）。新增 `tests/tools/cdp-probe-workspace-recovery.spec.ts`（源码形状守卫，修前红）。不改 window 启动器、不改产品默认工作区。
 
 ## 已修判定
 
 `pnpm window --restart --detach` 连续多次 PASS 真页面自检（`composerReady=true`、2 个公司页签、零 tabFailures）。
+
+## 修复证据
+
+- 改动面：`probes/browser-visual/cdp-probe.ts`、`tests/tools/cdp-probe-workspace-recovery.spec.ts`
+- 红：`pnpm exec vitest run tests/tools/cdp-probe-workspace-recovery.spec.ts`（修前 1 failed）
+- 绿：`pnpm exec vitest run tests/tools/cdp-probe-workspace-recovery.spec.ts`（修后 1 passed）
+- 提交：commit 140ce3e7
+- 另：`pnpm window --detach` → `window: PASS 真页面（品牌 · composer · 2 公司页签 …）`（修后实跑）

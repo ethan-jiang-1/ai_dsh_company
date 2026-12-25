@@ -1,14 +1,14 @@
 ---
-status: 调查中
+status: 已修
 severity: P1
 opened: 2026-12-25
 ---
 
 # BUG-1182：R8-F3 新增两个 static-audit 豁免元数据族，未同步 debt-ceiling 的 metric 清单 → `pnpm test` 红
 
-> 严重级别：P1（HEAD 的 keyless 全量回归红）｜发现：2026-12-25｜状态：调查中
+> 严重级别：P1（HEAD 的 keyless 全量回归红）｜发现：2026-12-25｜状态：已修 ｜ 审查：agent（独立盲审）— PASS（blocker 0）
 >
-> 来源：用户 2026-12-25「用户故事驱动的轻量端到端探索」授权；研究题 [user-story-e2e-exploration](../_archive/research/user-story-e2e-exploration/README.md)
+> 来源：用户 2026-12-25「用户故事驱动的轻量端到端探索」授权；研究题 [user-story-e2e-exploration](../research/user-story-e2e-exploration/README.md)
 
 ## 症状
 
@@ -55,3 +55,10 @@ spec 的过滤同法豁免两族元数据（或显式把它们纳入 expected）
 ## 已修判定
 
 `pnpm exec vitest run tests/repo/budget/debt-ceiling.spec.ts` 绿，`pnpm test` 0 failed。
+
+## 修复证据
+
+- 改动面：`tests/repo/budget/debt-ceiling.spec.ts`
+- 红：`pnpm exec vitest run tests/repo/budget/debt-ceiling.spec.ts`（修前 1 failed | 4 passed，14 vs 12）
+- 绿：`pnpm exec vitest run tests/repo/budget/debt-ceiling.spec.ts`（修后 5 passed）
+- 提交：commit 140ce3e7
