@@ -623,6 +623,8 @@ try {
   // [data-composer-input][contenteditable="true"] 不存在 → composerReady=false（window --restart 自检
   // 与 ui-scene --isolated 偶发 FAIL）。像用户一样：点工作区 chip → 选一个工作区 → 点「新会话」。
   const pickWorkspaceWhenUnselected = async (): Promise<boolean> => {
+    // 聊天 hero 可能还在渲染（高负载下 12s 预算不够）——先等「选择工作区」态出现。
+    await waitForCondition('/选择工作区|Choose a? ?workspace/i.test(document.body.innerText)', 5000, 100)
     const bodyText = await evaluate('document.body.innerText').catch(() => '')
     if (typeof bodyText !== 'string' || !/选择工作区|Choose a? ?workspace/i.test(bodyText)) return false
     const opened = await evaluate(`(() => {
@@ -632,7 +634,7 @@ try {
       return true;
     })()`) === true
     if (!opened) return false
-    await waitForCondition('document.querySelectorAll(\'[role="menuitem"]\').length > 0', 2000, 80)
+    await waitForCondition('document.querySelectorAll(\'[role="menuitem"]\').length > 0', 5000, 100)
     const chosen = await evaluate(`(() => {
       const items = [...document.querySelectorAll('[role="menuitem"]')].filter(e => (e.textContent ?? '').trim() !== '');
       if (items.length === 0) return false;
@@ -641,12 +643,15 @@ try {
       return true;
     })()`) === true
     if (!chosen) return false
-    await waitForCondition('document.querySelectorAll(\'[role="menuitem"]\').length === 0', 2000, 80)
-    await evaluate(`(() => {
-      const btn = [...document.querySelectorAll('button')].find(b => /^(新会话|New Session)/.test((b.textContent ?? '').trim()));
-      if (btn !== undefined) btn.click();
-    })()`)
-    return await waitForCondition('document.querySelector(\'[data-composer-input][contenteditable="true"]\') !== null', 8000, 200)
+    await waitForCondition('document.querySelectorAll(\'[role="menuitem"]\').length === 0', 4000, 100)
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      await evaluate(`(() => {
+        const btn = [...document.querySelectorAll('button')].find(b => /^(新会话|New Session)/.test((b.textContent ?? '').trim()));
+        if (btn !== undefined) btn.click();
+      })()`)
+      if (await waitForCondition('document.querySelector(\'[data-composer-input][contenteditable="true"]\') !== null', 4000, 200)) return true
+    }
+    return false
   }
   if (!composerReady && attachPort === undefined) {
     composerReady = await pickWorkspaceWhenUnselected()
