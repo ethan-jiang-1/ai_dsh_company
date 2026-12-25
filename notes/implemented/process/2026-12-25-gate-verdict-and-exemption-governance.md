@@ -44,6 +44,7 @@ Status: implemented
 - 发布物 partial 不再静默；旧 `_dist` 必须重打并生成 manifest。
 - Eval 词表会拦常见考场搭配，但不误伤 `integrity test` 等正常业务文本。
 - 未解决的边界：真模型异厂商盲评仍需第二厂商 provider；本轮只补同厂商校准与顺序互换，不把它冒充跨厂商证据。
+- 未闭合的发布缺口：`pnpm release --verify` 已跑到覆盖率档，但 `coverage:ratchet` 仍报 19 个既有文件回归（R8 之后基线未同步）；本轮只修新增 helper 的覆盖与超时/等待，不把基线下调冒充通过。
 
 ## 验证
 
