@@ -22,7 +22,7 @@ Status: implemented
 ## 决定
 
 1. **Gate 必须发声**：`runGateSelection` 现在接收 `verdictCount`，记录没有产出 PASS/FAIL/SKIP/WARN 的 gate，并把它计入 failed；主流程对每个零裁决 gate 追加可读失败并给 `--only <id>` 复跑提示。`verdictCount` 由 runner 的四个输出函数同一处递增，不建第二本账。新增单测证明空壳 gate 不再是全绿。
-2. **`_dist` partial 必红**：没有 manifest 但 `_dist` 存在 `.tgz` / `.tgz.sha256` 时，`dist-freshness` 直接 fail 并指向 `pnpm release --prepare`；fresh clone 只有 tracked 安装手册、没有 tgz，仍保持 skip，避免误杀 CI。
+2. **`_dist` partial 必红**：没有 manifest 但 `_dist` 存在 `.tgz` / `.tgz.sha256` 时，`dist-freshness` 直接 fail 并指向 `pnpm release --prepare --force`；fresh clone 只有 tracked 安装手册、没有 tgz，仍保持 skip，避免误杀 CI。
 3. **Inline 豁免统一登记**：新增 `tools/lib/core/inline-exemption-registry.ts`，19 条（16 条原 inline + 3 条目录前缀）逐条带 reason/expiresAt/approver 和分组 ceiling；原 gate 只消费值。`debt-ceiling.spec.ts` 校验组集合、ceiling、到期字段与去重，任何新增必须显式改 registry。
 4. **文档只留唯一家**：删除 `packages/company-pack/AGENTS.md` 的「现 59 个」，计数指向 baseline JSON；client 的 PENDING 注释改为指向已存在的 host `client-readiness` 诊断，不再把缺席描述成无声。
 5. **Eval 词表只拦考场搭配**：在 `behavior-eval-corpus.ts` 增加 candidate/judge/score/test 的上下文正则与中文等价词；保留 `integrity test` 等业务句为绿，用假阳性负例钉住。
@@ -44,7 +44,7 @@ Status: implemented
 - 发布物 partial 不再静默；旧 `_dist` 必须重打并生成 manifest。
 - Eval 词表会拦常见考场搭配，但不误伤 `integrity test` 等正常业务文本。
 - 未解决的边界：真模型异厂商盲评仍需第二厂商 provider；本轮只补同厂商校准与顺序互换，不把它冒充跨厂商证据。
-- 未闭合的发布缺口：`pnpm release --verify` 已跑到覆盖率档，但 `coverage:ratchet` 仍报 19 个既有文件回归（R8 之后基线未同步）；本轮只修新增 helper 的覆盖与超时/等待，不把基线下调冒充通过。
+- 覆盖率回归以新增测试补齐，未下调 `checks/lib/coverage-baseline.json`；`release --check` 的 READY 行是发布就绪的唯一证据。
 
 ## 验证
 
