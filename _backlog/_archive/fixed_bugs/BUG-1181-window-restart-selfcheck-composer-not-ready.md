@@ -63,7 +63,7 @@ source tools/dev/env.sh && pnpm window --restart --detach
 
 ## 修复方案与范围
 
-已修（commit 140ce3e7）：`cdp-probe` 在 `composerReady=false` 且页面文本含「选择工作区 / Choose workspace」时走用户路径：点工作区 chip（aria-label `选择工作区` / `Choose workspace`）→ 选第一个 menuitem → 点「新会话 / New Session」→ 等 composer（8s）。新增 `tests/tools/cdp-probe-workspace-recovery.spec.ts`（源码形状守卫，修前红）。不改 window 启动器、不改产品默认工作区。
+已修（commit 140ce3e7 + 615f2190）：`cdp-probe` 在 `composerReady=false` 且页面文本含「选择工作区 / Choose workspace」时走用户路径：点工作区 chip（aria-label `选择工作区` / `Choose workspace`）→ 选 `company-workspace`（没有就第一个 menuitem）→ 点「新会话 / New Session」→ 等 composer。`--attach` 只读档不触发（`attachPort === undefined` 才走）。615f2190 加了等待（等「选择工作区」出现、菜单 5s、新会话重试 3 次）应对高负载。新增 `tests/tools/cdp-probe-workspace-recovery.spec.ts`（源码形状守卫，修前红）。不改 window 启动器、不改产品默认工作区。
 
 ## 已修判定
 
@@ -75,4 +75,4 @@ source tools/dev/env.sh && pnpm window --restart --detach
 - 红：`pnpm exec vitest run tests/tools/cdp-probe-workspace-recovery.spec.ts`（修前 1 failed）
 - 绿：`pnpm exec vitest run tests/tools/cdp-probe-workspace-recovery.spec.ts`（修后 1 passed）
 - 提交：commit 140ce3e7
-- 另：`pnpm window --detach` → `window: PASS 真页面（品牌 · composer · 2 公司页签 …）`（修后实跑）
+- 另：修后 `pnpm window --restart --detach` 连续 3 次 PASS（`composerReady=true`、2 公司页签、tabFailures []；高负载下曾 1 次 composerReady=false → 615f2190 加等待/重试后 3 连过）
