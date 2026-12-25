@@ -19,6 +19,7 @@ opened: 2026-12-25
 - `window: FAIL 真页面自检（cdp-probe exit 1）`
 - verdict：`composerReady: false`、`hqLanding: true`；一次 `tabsOpened: []`，一次 `tabsOpened: [作战室, 档案室]` 且 `tabFailures: []`
 - 窗口不交付（已停）；紧接着 `pnpm window --detach` 一次通过（`composerReady: true`）。
+- 同族（2026-12-25）：`ui-scene.entry.ts --isolated --lang en` 第一次 FAIL（`composerReady:false`、`tabsOpened:[]`、guide 缺失 War Room/Archives；证据 `diagnosis/cdp-probe-2026-12-25T09-17-58-658Z/verdict.json`），同命令重跑 ALL PASS（`09-19-09-343Z`）——同一 `composerReady=false` 形态。
 
 ## 运行面
 
@@ -47,6 +48,10 @@ source tools/dev/env.sh && pnpm window --restart --detach
 - 失败 1 的 `body.txt` 尾部：`选择工作区 | C | CEO · 首席执行官 | 选择一个工作区开始`；console 有 `[connection] generation is still not ready after 3000ms`。
 
 候选根因：`cdp-probe` 的自检路径没有选工作区（或产品侧在全新上下文里应自动选一个默认工作区）；为何旧窗口与重试会 PASS 未明。
+
+## 最低层下沉
+
+最低可见层 = 真浏览器车道（`probes/browser-visual/cdp-probe.ts` 的全新上下文启动路径 / `tools/dev/window.ts` 自检）：「全新浏览器上下文未选工作区 → composerReady=false」只有真浏览器能看见，不下沉到 keyless。已有载体：`checks/lanes/ui-scene.entry.ts --isolated`（本轮复现同族）；若根因是探针缺一步，在 cdp-probe 加「先选工作区」并补负例。
 
 ## 失败类与同类排查
 

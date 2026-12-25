@@ -12,7 +12,8 @@ opened: 2026-12-25
 **当前情况：** 第一轮已跑（2026-12-25）：
 - 研究题与材料：[user-story-e2e-exploration](../research/user-story-e2e-exploration/README.md)（Story Charter 12 条、实跑记录、失败现场）。
 - 实跑覆盖：总部要务、档案室四档计数/搜索/全文/打开、台账、作战室、角色切换、真模型一句话、切换工作区、重启自检。
-- 报出缺陷：[BUG-1181](../bugs/BUG-1181-window-restart-selfcheck-composer-not-ready.md)（窗口 `--restart` 后真页面自检 `composerReady=false`，两次失败、`--detach` 重试通过）。
+- 报出缺陷：[BUG-1181](../bugs/BUG-1181-window-restart-selfcheck-composer-not-ready.md)（窗口 `--restart` 后真页面自检 `composerReady=false`，两次失败、`--detach` 重试通过；`ui-scene --isolated --lang en` 同族一次失败）、[BUG-1182](../bugs/BUG-1182-debt-ceiling-metric-list-misses-new-exemption-meta.md)（debt-ceiling metric 清单未同步 R8-F3 新元数据族 → `pnpm test` 红）、[BUG-1183](../bugs/BUG-1183-cultivation-bad-frontmatter-fixture-stale-after-strict-envelope.md)（cultivation 旧夹具被 R8-F4 严格 frontmatter 拒 → `pnpm test` 红）。
+- `pnpm test` 全量：`Tests 2 failed | 4921 passed (4923)`；`pnpm verify` ALL PASS。
 - 未定性观察（不立卡）：台账/HQ 首开 6–9 秒；切工作区后 HQ 仍显示旧盘；AttentionTab cwd 过滤仍 fail-open 但上游已 fail-closed；归档会话点击未生效。
 
 **未决问题：** ① 这批 Story Charter 的「故事可发现率」是否高于读代码侦察（待做回顾抽样）？② 「最低层三问」要不要写进 bug 卡形状（`backlog-liveness` 已有 owner）？③ no_claim 清单放 `docs/testing.md` 还是留在研究材料？④ BUG-1181 的根因是探针缺一步还是产品侧缺默认工作区？
@@ -41,6 +42,12 @@ opened: 2026-12-25
 - 唯一入口：本卡 → 研究题 → 材料。
 - 读载体 / 写载体：`_backlog/`（研究材料、卡）；不改产品代码。
 - 环境坏法：无（本轮只读探索 + 报卡）。
+
+## 采纳裁决（2026-12-25，owner）
+
+- 采纳：Story Charter 作探索输入（研究材料，放 `_backlog/research/`，不进 `tests/`、不进 CI）；bug 卡新增 `## 最低层下沉` 栏（本轮三张已带）；「黑盒定预期 / 灰盒找路 + Repro-First」用于后续探索。
+- 不采纳：不新增 gate 文件（`MAX_GATES=58`）；不把 Story Charter 做成测试资产；不照搬 brief 的五层重资产 / 100 次 CI 复跑。
+- 下一轮：做「故事可发现率」回顾（抽 R7/R8 的 20–30 张卡），据此决定是否升格 Note 并铺开。
 
 ## 关闭条件
 

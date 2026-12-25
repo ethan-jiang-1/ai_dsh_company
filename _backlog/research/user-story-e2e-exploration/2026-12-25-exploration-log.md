@@ -38,6 +38,15 @@ intent: 记下 2026-12-25 这一轮跑了哪些 Story Charter、哪些通过、�
 - 台账：`ledger-after-wait.txt`（统计 58/57/23 与文件一致）。
 - 真模型：`ask-01-transcript.txt`（「已完成，用时 19 秒」）。
 - 自检失败：`runtime/harness-home/diagnosis/cdp-probe-2026-12-25T07-27-10-013Z/` 与 `…07-51-22-160Z/`（verdict.json / body.txt / page.png）。
+- 同族 flake：`ui-scene.entry.ts --isolated --lang en` 第一次 FAIL（`cdp-probe-2026-12-25T09-17-58-658Z/verdict.json`：`composerReady:false`、`tabsOpened:[]`、guide 缺失 War Room/Archives），同命令重跑 ALL PASS（`09-19-09-343Z`）。
+- `pnpm test`：`Test Files 2 failed | 449 passed (451)`、`Tests 2 failed | 4921 passed (4923)`（日志 `runtime/tmp/story-e2e/pnpm-test-2.log`）→ [BUG-1182](../../bugs/BUG-1182-debt-ceiling-metric-list-misses-new-exemption-meta.md)、[BUG-1183](../../bugs/BUG-1183-cultivation-bad-frontmatter-fixture-stale-after-strict-envelope.md)。
+
+## 全量回归（`pnpm test`）的两个红
+
+1. `tests/repo/budget/debt-ceiling.spec.ts`：`static-audit 的 metric 清单变了` —— baseline 多了 `ratchetExemptionMeta` / `unknownCastExemptionMeta`（eaf34fd0，R8-F3），spec 的 expected 清单（12）没同步（14）。
+2. `tests/lib/cultivation/cultivation.spec.ts` BUG-629 用例：`expected undefined to be 'corrupt'` —— 夹具含 `no-colon-line`/`bad-key`，R8-F4 收紧 `splitFrontmatter` 后整块 `present:false`，`parseRecord` 返回 null。
+
+两者都是「R8 修完没同步旧 spec」的 HEAD 红灯，已各立一卡（P1）。
 
 ## 未立卡的观察（下一轮再判）
 

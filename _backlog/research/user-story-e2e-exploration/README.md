@@ -1,5 +1,5 @@
 ---
-status: 调研中
+status: 已定性
 opened: 2026-12-25
 ---
 
@@ -7,8 +7,8 @@ opened: 2026-12-25
 
 > 问题：能否把「Story Charter（只读手册/需求写预期）→ 干净上下文探索 → Repro-First → 最低层沉淀」跑成 company-pack 的常规找 bug 方式，并真的报出可复现的缺陷？
 > 消费者：用户 2026-12-25「读 brief、作为 owner 自主推进」委托；[issue 卡](../../issues/2026-12-25-user-story-e2e-exploration.md)
-> 产出的卡：[BUG-1181](../../bugs/BUG-1181-window-restart-selfcheck-composer-not-ready.md)（窗口 `--restart` 后真页面自检 composerReady=false）
-> 结论：（调研中——本轮先出 Charter、实跑记录与一张缺陷卡，未定性）
+> 产出的卡：[BUG-1181](../../bugs/BUG-1181-window-restart-selfcheck-composer-not-ready.md)（窗口 `--restart` 后真页面自检 composerReady=false）、[BUG-1182](../../bugs/BUG-1182-debt-ceiling-metric-list-misses-new-exemption-meta.md)（debt-ceiling metric 清单漂移）、[BUG-1183](../../bugs/BUG-1183-cultivation-bad-frontmatter-fixture-stale-after-strict-envelope.md)（cultivation 旧夹具被严格 frontmatter 拒）
+> 结论：第一轮可行——12 条 Story Charter（只读手册写预期）实跑出 3 张新 BUG 卡（BUG-1181/1182/1183，后两张是 HEAD 的 `pnpm test` 红灯）；采纳 Story Charter 作探索输入（研究材料，不进 tests）与「最低层下沉」栏，不新开门禁；下一轮做「故事可发现率」回顾再决定铺开。
 
 ## 材料
 
