@@ -15,6 +15,7 @@ Status: implemented
 3. 16 条 gate-local inline 豁免（`AUTO_ALLOW` / timeout / tests allow / archive README / flake skip）没有 reason、到期日或审批人，短视修改者可直接加一行静音。另有 3 个目录级 portability 前缀同样未登记。
 4. Plan Mode / 新根目录先商定 / 禁 `git clean -x` 三条常驻规则只有散文，没有规则↔强制器台账。
 5. 同源连续两次 `release --prepare` 的 tarball sha 不同：`meta.stylesheets` 按并行 CSS load 的 Map 插入序输出。
+6. `coverage:ratchet` 的 60s 单测超时在覆盖率 instrumentation 下误杀重用例；hub-docs 的 3s/5s 轮询在满载下也偏短。
 
 同轮还发现活动文档硬编码的 unknown-cast 计数已从 59 漂到 44；Eval 考场词表没有覆盖 `candidate/judge/score/test` 的考场搭配（直接禁裸词会误伤 `integrity test` 这类正常业务文本）。
 
@@ -28,6 +29,7 @@ Status: implemented
 6. **无强制器的规则显式登记**：`docs/policy.md` 增 P7 规则台账，只列 3 条 prose-only 常驻规则，逐条给当前观测、owner 与复审日；不冒充 gate，不在真强制前删除安全/运维红线。
 7. **两处负载敏感断言去抖动**：`dock-tab-strip-in-view` 的固定 5ms sleep 改 `vi.waitFor`；`hub-pulse-sync` 对 20ms 超时的墙钟上界从 1s 放宽到 4s（默认超时仍是 5s，仍能区分误用默认值）。
 8. **发布字节可复现**：`clientStylesheetMeta` 按 stylesheet path 排序后再生成 `meta.stylesheets`；同源重复构建不再因 tsdown 并行 load 顺序改变 `client.js` / tarball 字节。
+9. **覆盖率档的测试预算**：`coverage-ratchet` 只在覆盖率子进程加 `--testTimeout=300000 --hookTimeout=300000`；hub-docs 的轮询窗口从 3s/5s 提到 15s/20s，host-loader BUG-509 的目录等待从 3s 提到 20s。`pnpm test` 的 60s 快速反馈不变。
 
 ## 备选方案
 

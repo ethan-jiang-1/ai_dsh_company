@@ -136,6 +136,11 @@ const runCoverage = (workers: number): number | null => spawnSync(
   [
     '-s', 'exec', 'vitest', 'run',
     `--maxWorkers=${String(workers)}`,
+    // 覆盖率 instrumentation 会把重 client/PBT 用例放大数倍；默认 60s 在满载时误杀
+    // （2026-12-25 实测 220-trial PBT 233s、bootstrap/world-matrix 60s timeout）。
+    // 只在覆盖率档放宽，`pnpm test` 仍守 60s 的快速反馈。
+    '--testTimeout=300000',
+    '--hookTimeout=300000',
     '--reporter=default',
     '--reporter=json',
     `--outputFile.json=${jsonReportPath}`,

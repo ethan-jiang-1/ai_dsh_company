@@ -371,7 +371,7 @@ describe('dsh-company-pack host entry through the real Loader (台阶四 level 1
         data: { files: [{ path: join(secondaryCompany, finalRel) }] },
       } as never)
       const secCatalogPath = join(secondaryCompany, '.dsh-company', 'kb', 'deliverables-index.json')
-      const deadline = Date.now() + 3_000
+      const deadline = Date.now() + 20_000
       let secPresented: boolean | null | undefined
       while (Date.now() < deadline) {
         const secCatalog = JSON.parse(readFileSync(secCatalogPath, 'utf8')) as {
