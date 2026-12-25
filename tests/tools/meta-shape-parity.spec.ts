@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { metaProblemsOf as metaProblemsTs, parseMeta as parseMetaTs } from '../../packages/company-pack/src/lib/deliverables/deliverables-catalog.ts'
 import { metaProblemsOf as metaProblemsJs } from '../../tools/lib/company/deliverables-catalog.ts'
 import { validateMeta } from '../../tools/lib/company/deliverables.ts'
+import { yamlScalarOrProblem } from '../../tools/lib/company/yaml-scalar.ts'
 
 const bodies = {
   'ok': 'slug: foo\nkickoff: 2026-11-20\ntype: decision\nresult: accepted\n',
@@ -105,5 +106,33 @@ describe('R8-F7 meta twin parity: calendar dates, scalar parsing and bad-quote s
     })
     expect(cat.entries[0]?.slug).toBe('alpha')
     expect(JSON.stringify(cat.entries.map(e => e.slug))).not.toContain('\\"alpha')
+  })
+})
+
+describe('tools/lib/company/yaml-scalar.ts：与产品侧标量判据同口径', () => {
+  it('plain/quoted/comment/escape/坏引号分支', () => {
+    const ok = (raw: string, value: string): void => {
+      expect(yamlScalarOrProblem(raw)).toEqual({ value, problem: null })
+    }
+    ok('', '')
+    ok('# only comment', '')
+    ok('plain # trailing', 'plain')
+    ok('plain#not-comment', 'plain#not-comment')
+    ok('"a\\nb"', 'a\nb')
+    ok('"a\\tb"', 'a\tb')
+    ok('"a\\"b"', 'a"b')
+    ok("'it''s'", "it's")
+    ok('"\\x41"', 'A')
+    ok('"\\u0041"', 'A')
+    ok('"\\U00000041"', 'A')
+    ok('"a" # note', 'a')
+    expect(yamlScalarOrProblem('"abc')).toEqual({ value: '"abc', problem: 'unbalanced-quote' })
+    expect(yamlScalarOrProblem("'abc")).toEqual({ value: "'abc", problem: 'unbalanced-quote' })
+    expect(yamlScalarOrProblem('"abc" x')).toEqual({ value: 'abc', problem: 'trailing-after-quote' })
+    expect(yamlScalarOrProblem('"abc"#no-space')).toEqual({ value: 'abc', problem: 'trailing-after-quote' })
+    expect(yamlScalarOrProblem('"\\q"').problem).toBe('invalid-escape')
+    expect(yamlScalarOrProblem('"\\x4"').problem).toBe('invalid-escape')
+    expect(yamlScalarOrProblem('"\\uD800"').problem).toBe('invalid-escape')
+    expect(yamlScalarOrProblem('"\\U00110000"').problem).toBe('invalid-escape')
   })
 })

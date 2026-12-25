@@ -25,7 +25,7 @@ import { describe, expect, it } from 'vitest'
 import ts from 'typescript'
 import { validateExemptionRecord, type ExemptionGovernanceRecord } from '../../../checks/lib/coverage-baseline.ts'
 import { repositoryRoot as ROOT } from '../../../tools/lib/core/repository-layout.ts'
-import { INLINE_EXEMPTION_REGISTRY } from '../../../tools/lib/core/inline-exemption-registry.ts'
+import { INLINE_EXEMPTION_REGISTRY, inlineExemptionValues } from '../../../tools/lib/core/inline-exemption-registry.ts'
 
 // ── 钉住的天花板（只降不升；改动必须写日期 + 理由）──────────────────────────────
 // 2026-12-24 收紧至实测值并纳管 R4 逐文件棘轮（srcAsUnknownAs 59->44、testAsNever 470->400、testAsUnknownAs 156->155、unknownCast 220->204；新增 R4 三项逐文件基线）。
@@ -348,6 +348,7 @@ describe('债务天花板（只降不升）', () => {
         values.add(record.value)
         expect(validateExemptionRecord(`${group}:${record.value}`, record, '2026-12-25')).toEqual([])
       }
+      expect(inlineExemptionValues(group as keyof typeof INLINE_EXEMPTION_REGISTRY).sort()).toEqual([...values].sort())
       total += block.entries.length
     }
     expect(total, 'inline 豁免总数只能下降；新增必须显式改 registry ceiling 并审查').toBeLessThanOrEqual(19)
