@@ -44,6 +44,8 @@ source tools/dev/env.sh && pnpm exec vitest run tests/lib/cultivation/cultivatio
 
 最低可见层 = keyless 单测（就是对应 spec 本身）；不需要新资产——改 spec 的过滤/expected（1182）或更新夹具（1183）即可。
 
+去重：归档区检索 `verificationHistoryProblem` / `no-colon-line` 无命中（2026-12-25）。
+
 ## 失败类与同类排查
 
 失败类 1（纯逻辑）—— 判据收紧后旧夹具未更新。同类：其它用「坏 frontmatter」夹具断言旧 `parseRecord` 行为的 spec（可 grep `no-colon-line` / `bad-key`）。

@@ -42,6 +42,8 @@ source tools/dev/env.sh && pnpm exec vitest run tests/repo/budget/debt-ceiling.s
 
 最低可见层 = keyless 单测（就是对应 spec 本身）；不需要新资产——改 spec 的过滤/expected（1182）或更新夹具（1183）即可。
 
+去重：归档区检索 `debt-ceiling` / `metric 清单` 无命中（2026-12-25）。
+
 ## 失败类与同类排查
 
 失败类 12（文档 / 生成物 / 契约）或 1（纯逻辑）—— 判据清单漂移。同类：baseline 的 `allowlistMeta` 已被 spec 过滤豁免；新元数据族没有。

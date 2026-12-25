@@ -17,3 +17,11 @@ opened: 2026-12-25
 | [2026-12-25-story-charters.md](2026-12-25-story-charters.md) | Story Charter 集（只读手册/需求写预期；含对抗变体与 no_claim） | 2026-12-25 |
 | [2026-12-25-exploration-log.md](2026-12-25-exploration-log.md) | 本轮实跑：跑过哪些故事、通过/异常、证据路径与未立卡观察 | 2026-12-25 |
 | [2026-12-25-window-restart-selfcheck-evidence.md](2026-12-25-window-restart-selfcheck-evidence.md) | BUG-1181 的失败现场、命令与复现判据 | 2026-12-25 |
+
+## 复核清单（2026-12-25）
+
+- 证据材料：[story-charters](2026-12-25-story-charters.md) · [exploration-log](2026-12-25-exploration-log.md) · [window-restart-selfcheck-evidence](2026-12-25-window-restart-selfcheck-evidence.md)
+- 缺陷卡：BUG-1181（P2，窗口自检 flake）· BUG-1182（P1，debt-ceiling metric 清单）· BUG-1183（P1，cultivation 旧夹具）
+- 实跑：`pnpm verify` ALL PASS；`pnpm test` `Tests 2 failed | 4921 passed (4923)`（= BUG-1182/1183 的两条）；`ui-scene --isolated` PASS；`ui-scene --isolated --lang en` 一次 FAIL 重跑 PASS（= BUG-1181 同族）
+- 提交：`3b0702b5`（研究题 + issue + BUG-1181）、`b8e19715`（BUG-1182/1183 + 采纳裁决）
+- 去重：三张卡在 `_backlog/_archive/fixed_bugs` 无同题命中（检索词见各卡「失败类与同类排查」）

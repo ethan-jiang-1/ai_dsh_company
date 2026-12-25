@@ -53,6 +53,8 @@ source tools/dev/env.sh && pnpm window --restart --detach
 
 最低可见层 = 真浏览器车道（`probes/browser-visual/cdp-probe.ts` 的全新上下文启动路径 / `tools/dev/window.ts` 自检）：「全新浏览器上下文未选工作区 → composerReady=false」只有真浏览器能看见，不下沉到 keyless。已有载体：`checks/lanes/ui-scene.entry.ts --isolated`（本轮复现同族）；若根因是探针缺一步，在 cdp-probe 加「先选工作区」并补负例。
 
+去重：归档区（`_backlog/_archive/fixed_bugs`）检索 `composerReady` 无命中（2026-12-25）。
+
 ## 失败类与同类排查
 
 失败类 9（client UI / 浏览器）或 10（配置 / profile / 组合）——未定；同类：窗口自检里依赖「已选工作区」的 `composerReady` 判据（`window.ts` → `cdp-probe`）。
