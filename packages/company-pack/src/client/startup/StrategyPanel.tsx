@@ -312,6 +312,8 @@ export function StrategyPanel(props: StrategyPanelProps): ReactNode {
       const result = await action()
       if (!mountedRef.current || commitEpochRef.current !== epoch) return
       if (!result.ok) {
+        // 盲审 blocker：保存失败时丢弃排队动作（不能让它自动执行并清掉失败提示）。
+        pendingCommitRef.current = null
         setErrorState({ sessionId: targetSession, message: result.message })
         return
       }
@@ -321,6 +323,7 @@ export function StrategyPanel(props: StrategyPanelProps): ReactNode {
       await load(targetSession, controller.signal)
     } catch (cause) {
       if (!mountedRef.current || commitEpochRef.current !== epoch) return
+      pendingCommitRef.current = null
       setErrorState({ sessionId: targetSession, message: errorMessage(cause) })
     } finally {
       if (mountedRef.current && commitEpochRef.current === epoch) {

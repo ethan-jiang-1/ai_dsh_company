@@ -1039,4 +1039,34 @@ describe('B4 · StrategyPanel 交互状态机（BUG-1192 / BUG-1211）', () => {
     expect(input().disabled).toBe(true)
     await act(async () => { resolvers[1]?.({ ok: true }); await Promise.resolve() })
   })
+
+  // 盲审 blocker：保存失败时不得自动执行排队的 select 动作并清掉失败提示。
+  it('BUG-1192 盲审：wiki 保存失败后排队动作不自动执行，失败提示保留', async () => {
+    const store = makeStore()
+    const resolvers: Array<(v: { ok: boolean; message?: string }) => void> = []
+    const save = vi.fn(
+      (_sid: string, _field: string, _value: string | null) =>
+        new Promise<{ ok: boolean; message?: string }>((resolve) => { resolvers.push(resolve) }),
+    )
+    const host = await mountPanel(store, save)
+    const input = host.querySelector('[data-field="wiki"] input') as HTMLInputElement
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, '/new/wiki')
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    await act(async () => { input.dispatchEvent(new FocusEvent('focusout', { bubbles: true })) })
+    const select = host.querySelector('[data-strategy-select="productType"]') as HTMLButtonElement
+    await act(async () => { select.click() })
+    const alpha = [...document.body.querySelectorAll('[role="menuitem"]')].find(el => el.textContent?.trim() === 'alpha') as HTMLElement | undefined
+    await act(async () => { alpha?.click() })
+    expect(save).toHaveBeenCalledTimes(1)
+
+    await act(async () => {
+      resolvers[0]?.({ ok: false, message: 'disk busy' })
+      await Promise.resolve(); await Promise.resolve()
+    })
+    await act(async () => { await Promise.resolve() })
+    expect(save).toHaveBeenCalledTimes(1)
+    expect(host.textContent).toContain('disk busy')
+  })
 })

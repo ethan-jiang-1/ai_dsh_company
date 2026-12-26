@@ -2,7 +2,8 @@
 /**
  * 证明什么（Failure Classes #1 / #2 / #9，keyless，~300ms）：
  * 1. 纯逻辑 `filterCuratedOptions` 按白名单顺序精确过滤（仅留 6 位高管，过滤 5 内部 support + 4 出厂模式 + broken），并保留完整 `allById` 只读回退索引。
- * 2. `CuratedPresetSeatController` 与 `CuratedPresetSettingsController` 守住 6 条原生交互不变量（冷启 stage->apply、仅 blank 可切、started 会话锁定、
+ * 2. `CuratedPresetSeatController` 与 `CuratedPresetSettingsController` 守住 6 条原生交互不变量（冷启 stage->apply、
+ *    blank 或 agentPresetSelectable 可切、started 会话锁定、
  * loadGeneration+busy 竞态、拒绝 Toast 回滚、Settings 同步空白会话）。
  * 3. 真 DSH `SlotTestRuntime` + `SlotRenderer` + `LocaleRuntime` 下，`priority: -1` 在 `conversation.hero.agentPreset`、
  * `conversation.session.header.actions`（id='agent-preset'）与 `settings.section`（id='agent-presets'）原位遮蔽 `priority: 0` 占坑者；
@@ -618,5 +619,44 @@ describe('B4 · preset picker selectable / composed / 空 roster（BUG-1208 / BU
     } as ComponentProps<typeof CuratedPresetSettingsSection>))
     expect(html).toContain('当前部署未加载可用的公司角色')
     expect(html).not.toContain('<ul')
+  })
+
+  it('BUG-1209 盲审：idle/loading 显示加载文案，error 只显示错误（不误报 settingsEmpty）', () => {
+    const render = (snap: unknown): string => renderToStaticMarkup(createElement(CuratedPresetSettingsSection, {
+      useCuratedPresetSettings: (sel: (s: unknown) => unknown) => sel(snap),
+      load: () => Promise.resolve(),
+      makeDefault: () => Promise.resolve(),
+      resolveDisplay: (id: string) => ({ name: id }),
+      t: translator(zh),
+    } as ComponentProps<typeof CuratedPresetSettingsSection>))
+    const idle = render({ status: 'idle', error: null, saving: false, options: [], defaultId: '' })
+    expect(idle).not.toContain('当前部署未加载可用的公司角色')
+    expect(idle).toContain('正在加载公司角色')
+    const loading = render({ status: 'loading', error: null, saving: false, options: [], defaultId: '' })
+    expect(loading).not.toContain('当前部署未加载可用的公司角色')
+    expect(loading).toContain('正在加载公司角色')
+    const error = render({ status: 'error', error: 'boom', saving: false, options: [], defaultId: '' })
+    expect(error).toContain('boom')
+    expect(error).not.toContain('当前部署未加载可用的公司角色')
+  })
+
+  it('BUG-1210 盲审：等待 composed 期间的 selection refusal 不被 load 的旧 error 快照抹掉', async () => {
+    let resolveComposed!: (value: { ok: true; value: string | null }) => void
+    const composed = vi.fn(() => new Promise<{ ok: true; value: string | null }>((resolve) => { resolveComposed = resolve }))
+    const select = vi.fn(async () => ({ ok: false as const, error: { message: 'This session has already started' } }))
+    const session: CuratedPresetSessionLike = { id: 's-race', blank: true, projectionValues: {} }
+    const c = new CuratedPresetSeatController(
+      { list: async () => ({ ok: true as const, value: { presets: ALL_15_PRESETS } }), select, composed },
+      COMPANY_PRESET_PICKER_CONFIG,
+      () => session,
+    )
+    const loading = c.load()
+    await flushMicrotasks()
+    expect(composed).toHaveBeenCalled()
+    const outcome = await c.select('cfo')
+    expect(outcome).toEqual({ kind: 'refused', reason: 'This session has already started' })
+    resolveComposed({ ok: true, value: 'ceo' })
+    await loading
+    expect(c.store.getSnapshot().error).toEqual(expect.objectContaining({ reason: 'This session has already started' }))
   })
 })

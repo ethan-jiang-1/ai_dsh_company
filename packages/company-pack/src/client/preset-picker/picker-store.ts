@@ -3,7 +3,7 @@
  *
  * Preserves all 6 interaction invariants from DSH's `ui-agent-preset`:
  * 1. Two-phase `stage -> apply` (stages when unbound, applies on blank session).
- * 2. Only blank sessions accept `remote.agentPresets.select`; started sessions stay immutable.
+ * 2. `remote.agentPresets.select` is for blank sessions or started ones Host still marks `agentPresetSelectable`.
  * 3. Monotonic `loadGeneration` + `busy` / `pendingSelection` fence against race conditions.
  * 4. Excludes `broken !== undefined` presets from selectable menus.
  * 5. Selection refusal surfaces explicit error state for `Toast` and rolls display back.
@@ -187,11 +187,13 @@ export class CuratedPresetSeatController {
       if (generation !== this.loadGeneration) return
       this.composed = composedPreset === undefined ? undefined : { sessionId: session.id, preset: composedPreset }
     }
+    // 盲审 blocker：await composed 之后重读 error 快照——等待期间发生的 selection refusal 不能被旧快照抹掉。
+    const currentError = this.store.getSnapshot().error
     this.set({
       options,
       allById,
       current: this.staged.id ?? (session === undefined ? this.fallback : this.presetOfSession(session) ?? ''),
-      error: typeof previousError === 'object' && previousError !== null ? previousError : null,
+      error: typeof currentError === 'object' && currentError !== null ? currentError : null,
     })
     await this.apply()
   }

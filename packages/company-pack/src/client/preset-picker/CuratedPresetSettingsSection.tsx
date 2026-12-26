@@ -44,8 +44,13 @@ export function CuratedPresetSettingsSection({
         <p className={cx(s['wk-preset-settings-error'])} role="alert">{state.error}</p>
       )}
       {state.options.length === 0 ? (
-        // BUG-1209：unavailable/空 roster 也要有解释文案，不能渲染一个空 <ul>（连 settingsEmpty 都到不了）。
-        <p className={cx(s['wk-preset-settings-empty'])}>{t('presetPicker.settingsEmpty')}</p>
+        // BUG-1209：只有 unavailable / ready-but-empty 说「未加载可用公司角色」；idle/loading 说加载中，
+        // error 只留错误提示（盲审 blocker：不能把 loading/error 也当成空 roster 文案）。
+        state.status === 'unavailable' || state.status === 'ready' ? (
+          <p className={cx(s['wk-preset-settings-empty'])}>{t('presetPicker.settingsEmpty')}</p>
+        ) : state.status === 'idle' || state.status === 'loading' ? (
+          <p className={cx(s['wk-preset-settings-empty'])} data-preset-settings-loading="">{t('presetPicker.settingsLoading')}</p>
+        ) : null
       ) : (
         <ul className={cx(s['wk-preset-settings-list'])}>
           {state.options.flatMap((option, index) => {
