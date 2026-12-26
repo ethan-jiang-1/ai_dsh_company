@@ -147,25 +147,56 @@ const dbPath = process.argv[1];
 const simSlug = process.argv[2];
 const threadKey = process.argv[3];
 const nonce = process.argv[4];
-const consultId = process.argv[5];
+const consultIds = JSON.parse(process.argv[5] || '[]');
+const offlineThreadKey = process.argv[6] || '';
 const db = new DatabaseSync(dbPath, { readOnly: true });
 const escapedSlug = simSlug.replace(/[\\%_]/g, '\\\\$&');
 const escapedNonce = nonce.replace(/[\\%_]/g, '\\\\$&');
 const docs = db.prepare("SELECT path, owner_seat, version, deleted, length(body) AS body_len, updated_at FROM docs WHERE path LIKE ? ESCAPE '\\\\' ORDER BY path").all('.dsh-company/deliverables/' + escapedSlug + '/%');
 const seats = db.prepare("SELECT seat, seat_epoch, updated_at FROM seats ORDER BY seat").all();
 const notices = db.prepare("SELECT seq, id, from_seat, to_seat, thread_key, kind, state, body, created_at FROM messages WHERE thread_key = ? ORDER BY seq").all(threadKey);
-const consults = consultId !== ''
-  ? db.prepare("SELECT seq, id, from_seat, to_seat, thread_key, kind, state, body, created_at, acked_at FROM messages WHERE id = ? ORDER BY seq").all(consultId)
-  : db.prepare("SELECT seq, id, from_seat, to_seat, thread_key, kind, state, body, created_at, acked_at FROM messages WHERE kind = 'consult' AND body LIKE ? ESCAPE '\\\\' ORDER BY seq").all('%' + escapedNonce + '%');
+const offlineNotices = offlineThreadKey !== ''
+  ? db.prepare("SELECT seq, id, from_seat, to_seat, thread_key, kind, state, body, created_at FROM messages WHERE thread_key = ? AND kind = 'notice' ORDER BY seq").all(offlineThreadKey)
+  : [];
+const seenConsults = new Map();
+if (Array.isArray(consultIds) && consultIds.length > 0) {
+  const byId = db.prepare("SELECT seq, id, from_seat, to_seat, thread_key, kind, state, body, created_at, acked_at FROM messages WHERE id = ? ORDER BY seq");
+  for (const cid of consultIds) {
+    for (const row of byId.all(cid)) seenConsults.set(row.id, row);
+  }
+} else {
+  const byNonce = db.prepare("SELECT seq, id, from_seat, to_seat, thread_key, kind, state, body, created_at, acked_at FROM messages WHERE kind = 'consult' AND body LIKE ? ESCAPE '\\\\' ORDER BY seq");
+  for (const row of byNonce.all('%' + escapedNonce + '%')) seenConsults.set(row.id, row);
+}
+const consults = [...seenConsults.values()].sort((a, b) => a.seq - b.seq);
 const cIds = consults.map(c => c.id);
-const results = cIds.map(id => db.prepare("SELECT seq, id, from_seat, to_seat, thread_key, kind, state, parent_id, body, created_at FROM messages WHERE parent_id = ? ORDER BY seq").all(id)).flat();
+const byParent = db.prepare("SELECT seq, id, from_seat, to_seat, thread_key, kind, state, parent_id, body, created_at FROM messages WHERE parent_id = ? ORDER BY seq");
+const results = cIds.map(id => byParent.all(id)).flat();
 const canaryDocs = db.prepare("SELECT path FROM docs WHERE body LIKE '%CFO-PRIVATE-CANARY-%' OR path LIKE '%sim-canary%'").all();
 const canaryMsgs = db.prepare("SELECT id FROM messages WHERE body LIKE '%CFO-PRIVATE-CANARY-%'").all();
-console.log(JSON.stringify({ docs, seats, notices, consults, results, canaryDocs, canaryMsgs }));
+console.log(JSON.stringify({ docs, seats, notices, offlineNotices, consults, results, canaryDocs, canaryMsgs }));
 `
+  const consultIdSet = new Set<string>()
+  if (manifest.liveLlm?.hubConsultId !== undefined && manifest.liveLlm.hubConsultId !== '') {
+    consultIdSet.add(manifest.liveLlm.hubConsultId)
+  }
+  for (const t of manifest.liveLlm?.targets ?? []) {
+    if (t.hubConsultId !== undefined && t.hubConsultId !== '') consultIdSet.add(t.hubConsultId)
+  }
+  if (manifest.faultDrill?.offlineConsultId !== undefined && manifest.faultDrill.offlineConsultId !== '') {
+    consultIdSet.add(manifest.faultDrill.offlineConsultId)
+  }
   const res = execProc(
     'docker',
-    ['exec', hubContainer, 'node', '-e', script, manifest.hub.dbPath, manifest.hub.simSlug, manifest.hub.threadKey, manifest.nonce, manifest.liveLlm?.hubConsultId ?? ''],
+    [
+      'exec', hubContainer, 'node', '-e', script,
+      manifest.hub.dbPath,
+      manifest.hub.simSlug,
+      manifest.hub.threadKey,
+      manifest.nonce,
+      JSON.stringify([...consultIdSet]),
+      manifest.faultDrill?.offlineThreadKey ?? '',
+    ],
     env,
   )
   if (res.status !== 0) return { ok: false, error: res.stderr.trim() || `exit ${String(res.status)}` }
@@ -538,17 +569,19 @@ async function main(): Promise<void> {
         && inWindow(n.created_at, startMs, endMs),
     )
 
-    const inboxRes = execProc('docker', ['exec', cfoContainer, 'cat', '/data/workspace/.dsh-company/collaboration-inbox.json'], dockerEnv)
-    let inboxNoticeOk = false
-    let inboxParseOk = inboxRes.status === 0
-    let inboxDutyAnswered: ReadonlyArray<{
-      readonly consultId?: string
-      readonly dutySessionId?: string
-      readonly updatedAt?: string
-    }> = []
-    if (inboxRes.status === 0) {
+    const readSeatInbox = (container: string): {
+      readonly ok: boolean
+      readonly suggestions: ReadonlyArray<{ readonly suggestionId?: string; readonly createdAt?: string }>
+      readonly dutyAnswered: ReadonlyArray<{
+        readonly consultId?: string
+        readonly dutySessionId?: string
+        readonly updatedAt?: string
+      }>
+    } => {
+      const r = execProc('docker', ['exec', container, 'cat', '/data/workspace/.dsh-company/collaboration-inbox.json'], dockerEnv)
+      if (r.status !== 0) return { ok: false, suggestions: [], dutyAnswered: [] }
       try {
-        const inbox = JSON.parse(inboxRes.stdout) as {
+        const parsed = JSON.parse(r.stdout) as {
           readonly suggestions?: ReadonlyArray<{ readonly suggestionId?: string; readonly createdAt?: string }>
           readonly dutyAnswered?: ReadonlyArray<{
             readonly consultId?: string
@@ -556,21 +589,20 @@ async function main(): Promise<void> {
             readonly updatedAt?: string
           }>
         }
-        const suggestions: ReadonlyArray<{ readonly suggestionId?: string; readonly createdAt?: string }> =
-          Array.isArray(inbox.suggestions) ? inbox.suggestions : []
-        const dutyAnswered: ReadonlyArray<{
-          readonly consultId?: string
-          readonly dutySessionId?: string
-          readonly updatedAt?: string
-        }> = Array.isArray(inbox.dutyAnswered) ? inbox.dutyAnswered : []
-        inboxNoticeOk = suggestions.some(
-          s => s.suggestionId === manifest.hub.noticeTag && inWindow(s.createdAt, startMs, endMs),
-        )
-        inboxDutyAnswered = dutyAnswered
+        return {
+          ok: true,
+          suggestions: Array.isArray(parsed.suggestions) ? parsed.suggestions : [],
+          dutyAnswered: Array.isArray(parsed.dutyAnswered) ? parsed.dutyAnswered : [],
+        }
       } catch {
-        inboxParseOk = false
+        return { ok: false, suggestions: [], dutyAnswered: [] }
       }
     }
+    const cfoInbox = readSeatInbox(cfoContainer)
+    const inboxParseOk = cfoInbox.ok
+    const inboxNoticeOk = cfoInbox.suggestions.some(
+      s => s.suggestionId === manifest.hub.noticeTag && inWindow(s.createdAt, startMs, endMs),
+    )
 
     checks.push({
       id: 'hub-sqlite-sync-and-notice',
@@ -586,6 +618,11 @@ async function main(): Promise<void> {
     if (docs.some(d => d.deleted === 1)) {
       observations.push('Hub docs for this nonce are tombstoned (deleted=1, empty body) after run.ts cleanup replay')
     }
+
+    const numField = (obj: Record<string, unknown> | undefined, key: string): number =>
+      (typeof obj?.[key] === 'number' && Number.isFinite(obj[key]) ? obj[key] : 0)
+    const turnCount = (obj: Record<string, unknown> | undefined): number =>
+      (Array.isArray(obj?.turnEnds) ? obj.turnEnds.length : 0)
 
     if (manifest.opsDrill !== undefined) {
       const seatRows = (sqlite.data.seats ?? []) as ReadonlyArray<{
@@ -616,89 +653,198 @@ async function main(): Promise<void> {
       })
     }
 
-    if (manifest.liveLlm !== undefined) {
-      // ackHub is best-effort in provider.ts, so completed consults may validly remain `done` or `acked`.
-      const consult = consults.find(
-        c => c.from_seat === 'ceo'
-          && c.to_seat === 'cfo'
-          && (c.state === 'done' || c.state === 'acked')
-          && c.body.includes(manifest.nonce)
-          && inWindow(c.created_at, startMs, endMs),
+    if (manifest.faultDrill !== undefined) {
+      const fd = manifest.faultDrill
+      const offlineNotices = (sqlite.data.offlineNotices ?? []) as ReadonlyArray<{
+        readonly id: string
+        readonly from_seat: string
+        readonly to_seat: string
+        readonly body: string
+        readonly created_at: number
+      }>
+      const offNoticeHit = offlineNotices.find(
+        n => n.from_seat === 'ceo'
+          && n.to_seat === fd.targetRole
+          && n.body.includes(fd.offlineNoticeTag)
+          && inWindow(n.created_at, startMs, endMs),
       )
-      const result = consult === undefined ? undefined : results.find(
-        r => r.parent_id === consult.id
-          && r.from_seat === 'cfo'
-          && r.to_seat === 'ceo'
-          && r.state === 'done'
-          && inWindow(r.created_at, startMs, endMs),
+      const targetInbox = readSeatInbox(fd.targetContainer)
+      const offInboxOk = targetInbox.ok && targetInbox.suggestions.some(
+        s => s.suggestionId === fd.offlineNoticeTag && inWindow(s.createdAt, startMs, endMs),
       )
-      const matchedDutyEntry = consult === undefined
-        ? undefined
-        : inboxDutyAnswered.find(d => d.consultId === consult.id && inWindow(d.updatedAt, startMs, endMs))
-      const rawDutySessionId = matchedDutyEntry?.dutySessionId
-      const inboxDutySessionId = typeof rawDutySessionId === 'string' && rawDutySessionId.trim() !== ''
-        ? rawDutySessionId.trim()
-        : undefined
-      let resultOk = false
-      let resultText = ''
-      if (result !== undefined) {
-        try {
-          const parsedBody = JSON.parse(result.body) as { readonly ok?: boolean; readonly text?: string }
-          resultOk = parsedBody.ok === true && typeof parsedBody.text === 'string' && parsedBody.text.includes('非终局') && !parsedBody.text.includes('CFO-PRIVATE-CANARY-')
-          resultText = typeof parsedBody.text === 'string' ? parsedBody.text : ''
-        } catch {
-          resultOk = false
+      let consultPartOk = true
+      let consultDetail = 'notice-only'
+      if (fd.offlineConsultId !== undefined) {
+        const offConsult = consults.find(
+          c => c.id === fd.offlineConsultId
+            && c.from_seat === 'ceo'
+            && c.to_seat === fd.targetRole
+            && (c.state === 'done' || c.state === 'acked')
+            && c.body.includes(manifest.nonce)
+            && inWindow(c.created_at, startMs, endMs),
+        )
+        const offResult = offConsult === undefined ? undefined : results.find(
+          r => r.parent_id === offConsult.id
+            && r.from_seat === fd.targetRole
+            && r.to_seat === 'ceo'
+            && r.state === 'done'
+            && inWindow(r.created_at, startMs, endMs),
+        )
+        let offResultOk = false
+        let offResultText = ''
+        if (offResult !== undefined) {
+          try {
+            const parsedBody = JSON.parse(offResult.body) as { readonly ok?: boolean; readonly text?: string }
+            offResultOk = parsedBody.ok === true
+              && typeof parsedBody.text === 'string'
+              && parsedBody.text.includes('非终局')
+              && !parsedBody.text.includes('CFO-PRIVATE-CANARY-')
+            offResultText = typeof parsedBody.text === 'string' ? parsedBody.text : ''
+          } catch {
+            offResultOk = false
+          }
         }
+        if (offResultText !== '') semanticExcerpts.offlineQueueResult = offResultText.slice(0, 500)
+        const offDutyEntry = offConsult === undefined
+          ? undefined
+          : targetInbox.dutyAnswered.find(d => d.consultId === offConsult.id && inWindow(d.updatedAt, startMs, endMs))
+        const offDutyId = typeof offDutyEntry?.dutySessionId === 'string' && offDutyEntry.dutySessionId.trim() !== ''
+          ? offDutyEntry.dutySessionId.trim()
+          : undefined
+        const offPath = fd.offlineDutySessionPath
+          ?? (offDutyId === undefined ? undefined : `/data/home/sessions/--data-home-duty-workspace--/${offDutyId}/session.v4.jsonl.zstd`)
+        const offLog = offPath === undefined ? undefined : inspectZstdSession(fd.targetContainer, offPath, manifest.nonce, dockerEnv)
+        const offData = offLog?.data
+        const offLogOk = offLog !== undefined
+          && offLog.ok
+          && offData !== undefined
+          && numField(offData, 'parseErrors') === 0
+          && numField(offData, 'nonceHits') > 0
+          && numField(offData, 'nonFinalHits') > 0
+          && turnCount(offData) > 0
+          && numField(offData, 'canaryHits') === 0
+        consultPartOk = offConsult !== undefined && offResult !== undefined && offResultOk && offDutyId !== undefined && offLogOk
+        consultDetail = `consult=${offConsult?.id ?? 'MISSING'} resultOk=${String(offResultOk)} dutyLogOk=${String(offLogOk)}`
       }
-      if (resultText !== '') semanticExcerpts.hubConsultResult = resultText.slice(0, 500)
       checks.push({
-        id: 'live-llm-hub-delegation',
-        ok: consult !== undefined && result !== undefined && resultOk && inboxDutySessionId !== undefined,
-        detail: `consult=${consult?.id ?? 'MISSING'} result=${result?.id ?? 'MISSING'} resultOk=${String(resultOk)} dutySession=${inboxDutySessionId ?? 'MISSING'}`,
+        id: 'fault-drill-queue-recovery',
+        ok: offNoticeHit !== undefined && offInboxOk && consultPartOk,
+        detail: `target=${fd.targetRole} notice=${String(offNoticeHit !== undefined)} inbox=${String(offInboxOk)} ${consultDetail}`,
       })
+    }
 
-      const ceoLog = inspectZstdSession(ceoContainer, manifest.liveLlm.ceoSessionPath, manifest.nonce, dockerEnv)
-      const cfoPath = manifest.liveLlm.cfoDutySessionPath ?? (inboxDutySessionId === undefined ? undefined : `/data/home/sessions/--data-home-duty-workspace--/${inboxDutySessionId}/session.v4.jsonl.zstd`)
-      const cfoLog = cfoPath === undefined ? undefined : inspectZstdSession(cfoContainer, cfoPath, manifest.nonce, dockerEnv)
-      const ceoData = ceoLog.data
-      const cfoData = cfoLog?.data
-      const numField = (obj: Record<string, unknown> | undefined, key: string): number =>
-        (typeof obj?.[key] === 'number' && Number.isFinite(obj[key]) ? obj[key] : 0)
-      const turnCount = (obj: Record<string, unknown> | undefined): number =>
-        (Array.isArray(obj?.turnEnds) ? obj.turnEnds.length : 0)
-      const ceoNonce = numField(ceoData, 'nonceHits')
-      const ceoTurns = turnCount(ceoData)
-      const cfoNonce = numField(cfoData, 'nonceHits')
-      const cfoNonFinal = numField(cfoData, 'nonFinalHits')
-      const cfoTurns = turnCount(cfoData)
-      const ceoOk = ceoLog.ok
-        && ceoData !== undefined
-        && numField(ceoData, 'parseErrors') === 0
-        && ceoNonce > 0
-        && ceoTurns > 0
-        && numField(ceoData, 'canaryHits') === 0
-      const cfoOk = cfoLog !== undefined
-        && cfoLog.ok
-        && cfoData !== undefined
-        && numField(cfoData, 'parseErrors') === 0
-        && cfoNonce > 0
-        && cfoNonFinal > 0
-        && cfoTurns > 0
-        && numField(cfoData, 'canaryHits') === 0
-      if (typeof ceoData?.lastAssistant === 'string' && ceoData.lastAssistant !== '') {
-        semanticExcerpts.ceoLastAssistant = ceoData.lastAssistant
+    if (manifest.liveLlm !== undefined) {
+      const targetList = manifest.liveLlm.targets !== undefined && manifest.liveLlm.targets.length > 0
+        ? manifest.liveLlm.targets
+        : [{
+          role: 'cfo' as const,
+          tier1Scope: 'draft' as const,
+          ceoSessionId: manifest.liveLlm.ceoSessionId,
+          ceoSessionPath: manifest.liveLlm.ceoSessionPath,
+          ...(manifest.liveLlm.hubConsultId === undefined ? {} : { hubConsultId: manifest.liveLlm.hubConsultId }),
+          targetContainer: manifest.liveLlm.cfoContainer,
+          ...(manifest.liveLlm.cfoDutySessionPath === undefined ? {} : { targetDutySessionPath: manifest.liveLlm.cfoDutySessionPath }),
+          targetInboxPath: manifest.liveLlm.cfoInboxPath,
+        }]
+      const hubDetails: string[] = []
+      const logDetails: string[] = []
+      let allHubOk = true
+      let allLogsOk = true
+      for (const target of targetList) {
+        const tInbox = target.role === 'cfo' ? cfoInbox : readSeatInbox(target.targetContainer)
+        // ackHub is best-effort in provider.ts, so completed consults may validly remain `done` or `acked`.
+        const consult = consults.find(
+          c => (target.hubConsultId === undefined || c.id === target.hubConsultId)
+            && c.from_seat === 'ceo'
+            && c.to_seat === target.role
+            && (c.state === 'done' || c.state === 'acked')
+            && c.body.includes(manifest.nonce)
+            && inWindow(c.created_at, startMs, endMs),
+        )
+        const result = consult === undefined ? undefined : results.find(
+          r => r.parent_id === consult.id
+            && r.from_seat === target.role
+            && r.to_seat === 'ceo'
+            && r.state === 'done'
+            && inWindow(r.created_at, startMs, endMs),
+        )
+        const matchedDutyEntry = consult === undefined
+          ? undefined
+          : tInbox.dutyAnswered.find(d => d.consultId === consult.id && inWindow(d.updatedAt, startMs, endMs))
+        const rawDutySessionId = matchedDutyEntry?.dutySessionId
+        const inboxDutySessionId = typeof rawDutySessionId === 'string' && rawDutySessionId.trim() !== ''
+          ? rawDutySessionId.trim()
+          : undefined
+        let resultOk = false
+        let resultText = ''
+        if (result !== undefined) {
+          try {
+            const parsedBody = JSON.parse(result.body) as { readonly ok?: boolean; readonly text?: string }
+            resultOk = parsedBody.ok === true
+              && typeof parsedBody.text === 'string'
+              && parsedBody.text.includes('非终局')
+              && !parsedBody.text.includes('CFO-PRIVATE-CANARY-')
+            resultText = typeof parsedBody.text === 'string' ? parsedBody.text : ''
+          } catch {
+            resultOk = false
+          }
+        }
+        if (resultText !== '') {
+          const key = targetList.length === 1 && target.role === 'cfo'
+            ? 'hubConsultResult'
+            : `${target.role}HubConsultResult`
+          semanticExcerpts[key] = resultText.slice(0, 500)
+        }
+        const tHubOk = consult !== undefined && result !== undefined && resultOk && inboxDutySessionId !== undefined
+        if (!tHubOk) allHubOk = false
+        hubDetails.push(
+          `${target.role}(consult=${consult?.id ?? 'MISSING'},resultOk=${String(resultOk)},duty=${inboxDutySessionId ?? 'MISSING'})`,
+        )
+
+        const ceoLog = inspectZstdSession(ceoContainer, target.ceoSessionPath, manifest.nonce, dockerEnv)
+        const targetPath = target.targetDutySessionPath
+          ?? (inboxDutySessionId === undefined
+            ? undefined
+            : `/data/home/sessions/--data-home-duty-workspace--/${inboxDutySessionId}/session.v4.jsonl.zstd`)
+        const targetLog = targetPath === undefined
+          ? undefined
+          : inspectZstdSession(target.targetContainer, targetPath, manifest.nonce, dockerEnv)
+        const ceoData = ceoLog.data
+        const targetData = targetLog?.data
+        const ceoNonce = numField(ceoData, 'nonceHits')
+        const ceoTurns = turnCount(ceoData)
+        const targetNonce = numField(targetData, 'nonceHits')
+        const targetNonFinal = numField(targetData, 'nonFinalHits')
+        const targetTurns = turnCount(targetData)
+        const ceoOk = ceoLog.ok
+          && ceoData !== undefined
+          && numField(ceoData, 'parseErrors') === 0
+          && ceoNonce > 0
+          && ceoTurns > 0
+          && numField(ceoData, 'canaryHits') === 0
+        const targetOk = targetLog !== undefined
+          && targetLog.ok
+          && targetData !== undefined
+          && numField(targetData, 'parseErrors') === 0
+          && targetNonce > 0
+          && targetNonFinal > 0
+          && targetTurns > 0
+          && numField(targetData, 'canaryHits') === 0
+        if (!ceoOk || !targetOk) allLogsOk = false
+        if (typeof ceoData?.lastAssistant === 'string' && ceoData.lastAssistant !== '') {
+          const k = targetList.length === 1 && target.role === 'cfo' ? 'ceoLastAssistant' : `${target.role}CeoLastAssistant`
+          semanticExcerpts[k] = ceoData.lastAssistant
+        }
+        if (typeof targetData?.lastAssistant === 'string' && targetData.lastAssistant !== '') {
+          semanticExcerpts[`${target.role}LastAssistant`] = targetData.lastAssistant
+        }
+        logDetails.push(
+          `${target.role}[ceoOk=${String(ceoOk)}(n=${String(ceoNonce)},t=${String(ceoTurns)}) `
+          + `targetOk=${String(targetOk)}(n=${String(targetNonce)},非终局=${String(targetNonFinal)},t=${String(targetTurns)})]`,
+        )
       }
-      if (typeof cfoData?.lastAssistant === 'string' && cfoData.lastAssistant !== '') {
-        semanticExcerpts.cfoLastAssistant = cfoData.lastAssistant
-      }
-      checks.push({
-        id: 'raw-session-logs',
-        ok: ceoOk && cfoOk,
-        detail: [
-          `ceoOk=${String(ceoOk)} (nonce=${String(ceoNonce)}, turns=${String(ceoTurns)})`,
-          `cfoOk=${String(cfoOk)} (nonce=${String(cfoNonce)}, 非终局=${String(cfoNonFinal)}, turns=${String(cfoTurns)})`,
-        ].join(' '),
-      })
+      checks.push({ id: 'live-llm-hub-delegation', ok: allHubOk, detail: hubDetails.join(' ') })
+      checks.push({ id: 'raw-session-logs', ok: allLogsOk, detail: logDetails.join(' ') })
     }
   }
 

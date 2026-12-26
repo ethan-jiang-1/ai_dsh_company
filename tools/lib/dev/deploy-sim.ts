@@ -21,6 +21,14 @@ export const SHARED_SIM_COMPOSE_PROJECT = 'company-s4-local'
 export const SHARED_SIM_CONTAINER_PREFIX = 'company-s4'
 export const SHARED_SIM_NETWORK_NAME = 'company-s4-net'
 export const ISOLATED_SIM_PREFIX_BASE = 'company-s4-sim-'
+export const CONSULT_ONLY_SEATS: readonly DockerSeatRole[] = ['cmo', 'vp-eng', 'vp-sales', 'coo']
+export const CEO_TOOL_FOR_SEAT: Readonly<Record<Exclude<DockerSeatRole, 'ceo'>, string>> = {
+  cfo: 'cfo',
+  cmo: 'vp_cmo',
+  'vp-eng': 'vp_eng',
+  'vp-sales': 'vp_sales',
+  coo: 'coo',
+}
 export const SIM_MANIFEST_BANNED_KEYS: readonly string[] = [
   'passed', 'verdict', 'summary', 'token', 'secret', 'apiKey', 'api_key', 'authorization',
   'hubToken', 'nodeToken', 'adminToken', 'hub_token', 'node_token', 'admin_token',
@@ -50,6 +58,8 @@ export interface DeploySimOptions {
   readonly build: boolean
   readonly liveLlm: boolean
   readonly opsDrill: boolean
+  readonly faultDrill: boolean
+  readonly targetSeats: readonly DockerSeatRole[]
   readonly nonce?: string
   readonly manifestPath?: string
   readonly cleanupManifest?: string
@@ -80,6 +90,17 @@ export interface DeploySimContainerCoord {
   readonly mounts: readonly DeploySimMountCoord[]
 }
 
+export interface DeploySimLiveLlmTargetCoord {
+  readonly role: DockerSeatRole
+  readonly tier1Scope: 'draft' | 'consult-only'
+  readonly ceoSessionId: string
+  readonly ceoSessionPath: string
+  readonly hubConsultId?: string
+  readonly targetContainer: string
+  readonly targetDutySessionPath?: string
+  readonly targetInboxPath: string
+}
+
 export interface DeploySimLiveLlmCoord {
   readonly ceoContainer: string
   readonly ceoSessionId: string
@@ -88,6 +109,16 @@ export interface DeploySimLiveLlmCoord {
   readonly cfoContainer: string
   readonly cfoDutySessionPath?: string
   readonly cfoInboxPath: string
+  readonly targets?: readonly DeploySimLiveLlmTargetCoord[]
+}
+
+export interface DeploySimFaultDrillCoord {
+  readonly targetRole: DockerSeatRole
+  readonly targetContainer: string
+  readonly offlineNoticeTag: string
+  readonly offlineThreadKey: string
+  readonly offlineConsultId?: string
+  readonly offlineDutySessionPath?: string
 }
 
 export interface DeploySimOpsDrillCoord {
@@ -124,6 +155,7 @@ export interface DeploySimTraceManifestInput {
   readonly containers: readonly DeploySimContainerCoord[]
   readonly hub: DeploySimHubCoord
   readonly opsDrill?: DeploySimOpsDrillCoord
+  readonly faultDrill?: DeploySimFaultDrillCoord
   readonly liveLlm?: DeploySimLiveLlmCoord
 }
 
@@ -308,12 +340,16 @@ export function findManifestNeutralityViolations(rawJson: string): readonly stri
     if (path === '$.hub.container' || path === '$.liveLlm.ceoContainer' || path === '$.liveLlm.cfoContainer') {
       return SAFE_SIM_CONTAINER_RE.test(value)
     }
+    if (/^\$\.liveLlm\.targets\[\d+\]\.targetContainer$/u.test(path)) return SAFE_SIM_CONTAINER_RE.test(value)
+    if (path === '$.faultDrill.targetContainer') return SAFE_SIM_CONTAINER_RE.test(value)
     if (/^\$\.containers\[\d+\]\.name$/u.test(path)) return SAFE_SIM_CONTAINER_RE.test(value)
     if (/^\$\.containers\[\d+\]\.mounts\[\d+\]\.name$/u.test(path)) return SAFE_SIM_MOUNT_RE.test(value)
     if (expectedNonce === undefined) return false
     if (path === '$.hub.simSlug') return value === `sim-${expectedNonce}`
     if (path === '$.hub.noticeTag') return value === `sim-notice-${expectedNonce}`
     if (path === '$.hub.threadKey') return value === `sim-thread-${expectedNonce}`
+    if (path === '$.faultDrill.offlineNoticeTag') return value === `sim-offline-notice-${expectedNonce}`
+    if (path === '$.faultDrill.offlineThreadKey') return value === `sim-offline-thread-${expectedNonce}`
     if (path === '$.opsDrill.anchorDocPath') return value === `.dsh-company/deliverables/sim-${expectedNonce}/drafts/ceo.md`
     if (path === '$.opsDrill.tamperPath') return value === `/data/workspace/.dsh-company/sim-ops-tamper-${expectedNonce}.txt`
     if (path === '$.opsDrill.backupDirRemoved') return value === `runtime/tmp/sim-ops-backup-${expectedNonce}`
@@ -388,6 +424,18 @@ export function buildDeploySimTraceManifest(input: DeploySimTraceManifestInput):
       expectedMinSeatEpoch: input.opsDrill.expectedMinSeatEpoch,
       backupDirRemoved: input.opsDrill.backupDirRemoved,
     }
+  const faultDrill: DeploySimFaultDrillCoord | undefined = input.faultDrill === undefined
+    ? undefined
+    : {
+      targetRole: input.faultDrill.targetRole,
+      targetContainer: input.faultDrill.targetContainer,
+      offlineNoticeTag: input.faultDrill.offlineNoticeTag,
+      offlineThreadKey: input.faultDrill.offlineThreadKey,
+      ...(input.faultDrill.offlineConsultId === undefined ? {} : { offlineConsultId: input.faultDrill.offlineConsultId }),
+      ...(input.faultDrill.offlineDutySessionPath === undefined
+        ? {}
+        : { offlineDutySessionPath: input.faultDrill.offlineDutySessionPath }),
+    }
   const liveLlm: DeploySimLiveLlmCoord | undefined = input.liveLlm === undefined
     ? undefined
     : {
@@ -398,6 +446,20 @@ export function buildDeploySimTraceManifest(input: DeploySimTraceManifestInput):
       cfoContainer: input.liveLlm.cfoContainer,
       ...(input.liveLlm.cfoDutySessionPath === undefined ? {} : { cfoDutySessionPath: input.liveLlm.cfoDutySessionPath }),
       cfoInboxPath: input.liveLlm.cfoInboxPath,
+      ...(input.liveLlm.targets === undefined
+        ? {}
+        : {
+          targets: input.liveLlm.targets.map(t => ({
+            role: t.role,
+            tier1Scope: t.tier1Scope,
+            ceoSessionId: t.ceoSessionId,
+            ceoSessionPath: t.ceoSessionPath,
+            ...(t.hubConsultId === undefined ? {} : { hubConsultId: t.hubConsultId }),
+            targetContainer: t.targetContainer,
+            ...(t.targetDutySessionPath === undefined ? {} : { targetDutySessionPath: t.targetDutySessionPath }),
+            targetInboxPath: t.targetInboxPath,
+          })),
+        }),
     }
   return {
     schemaVersion: 2,
@@ -424,6 +486,7 @@ export function buildDeploySimTraceManifest(input: DeploySimTraceManifestInput):
     })),
     hub,
     ...(opsDrill === undefined ? {} : { opsDrill }),
+    ...(faultDrill === undefined ? {} : { faultDrill }),
     ...(liveLlm === undefined ? {} : { liveLlm }),
   }
 }
@@ -516,6 +579,76 @@ function parseOpsDrill(raw: unknown, nonce: string): DeploySimOpsDrillCoord | un
   return { anchorDocPath, tamperPath, rotatedRole, expectedMinSeatEpoch, backupDirRemoved }
 }
 
+function parseFaultDrill(raw: unknown, nonce: string): DeploySimFaultDrillCoord | undefined {
+  if (raw === undefined) return undefined
+  if (!isPlainRecord(raw)) throw new Error('deploy_sim: manifest.faultDrill must be an object')
+  const targetRole = readStringField(raw, 'targetRole', 'manifest.faultDrill')
+  if (!isDockerSeatRole(targetRole) || !CONSULT_ONLY_SEATS.includes(targetRole)) {
+    throw new Error(`deploy_sim: invalid manifest.faultDrill.targetRole=${JSON.stringify(targetRole)} (expected consult-only seat)`)
+  }
+  const offlineNoticeTag = readStringField(raw, 'offlineNoticeTag', 'manifest.faultDrill')
+  if (offlineNoticeTag !== `sim-offline-notice-${nonce}`) {
+    throw new Error(`deploy_sim: invalid manifest.faultDrill.offlineNoticeTag=${JSON.stringify(offlineNoticeTag)}`)
+  }
+  const offlineThreadKey = readStringField(raw, 'offlineThreadKey', 'manifest.faultDrill')
+  if (offlineThreadKey !== `sim-offline-thread-${nonce}`) {
+    throw new Error(`deploy_sim: invalid manifest.faultDrill.offlineThreadKey=${JSON.stringify(offlineThreadKey)}`)
+  }
+  const offlineConsultId = raw.offlineConsultId
+  if (offlineConsultId !== undefined && typeof offlineConsultId !== 'string') {
+    throw new Error('deploy_sim: manifest.faultDrill.offlineConsultId must be a string')
+  }
+  const offlineDutySessionPath = raw.offlineDutySessionPath
+  if (offlineDutySessionPath !== undefined && typeof offlineDutySessionPath !== 'string') {
+    throw new Error('deploy_sim: manifest.faultDrill.offlineDutySessionPath must be a string')
+  }
+  return {
+    targetRole,
+    targetContainer: readStringField(raw, 'targetContainer', 'manifest.faultDrill'),
+    offlineNoticeTag,
+    offlineThreadKey,
+    ...(offlineConsultId === undefined ? {} : { offlineConsultId }),
+    ...(offlineDutySessionPath === undefined ? {} : { offlineDutySessionPath }),
+  }
+}
+
+function parseLiveLlmTargets(raw: unknown): readonly DeploySimLiveLlmTargetCoord[] | undefined {
+  if (raw === undefined) return undefined
+  if (!Array.isArray(raw) || raw.length === 0) {
+    throw new Error('deploy_sim: manifest.liveLlm.targets must be a non-empty array')
+  }
+  return raw.map((item, idx) => {
+    const label = `manifest.liveLlm.targets[${String(idx)}]`
+    if (!isPlainRecord(item)) throw new Error(`deploy_sim: ${label} must be an object`)
+    const role = readStringField(item, 'role', label)
+    if (!isDockerSeatRole(role) || role === 'ceo') {
+      throw new Error(`deploy_sim: invalid ${label}.role=${JSON.stringify(role)}`)
+    }
+    const scope = readStringField(item, 'tier1Scope', label)
+    if (scope !== 'draft' && scope !== 'consult-only') {
+      throw new Error(`deploy_sim: invalid ${label}.tier1Scope=${JSON.stringify(scope)}`)
+    }
+    const hubConsultId = item.hubConsultId
+    if (hubConsultId !== undefined && typeof hubConsultId !== 'string') {
+      throw new Error(`deploy_sim: ${label}.hubConsultId must be a string`)
+    }
+    const targetDutySessionPath = item.targetDutySessionPath
+    if (targetDutySessionPath !== undefined && typeof targetDutySessionPath !== 'string') {
+      throw new Error(`deploy_sim: ${label}.targetDutySessionPath must be a string`)
+    }
+    return {
+      role,
+      tier1Scope: scope,
+      ceoSessionId: readStringField(item, 'ceoSessionId', label),
+      ceoSessionPath: readStringField(item, 'ceoSessionPath', label),
+      ...(hubConsultId === undefined ? {} : { hubConsultId }),
+      targetContainer: readStringField(item, 'targetContainer', label),
+      ...(targetDutySessionPath === undefined ? {} : { targetDutySessionPath }),
+      targetInboxPath: readStringField(item, 'targetInboxPath', label),
+    }
+  })
+}
+
 function parseLiveLlm(raw: unknown): DeploySimLiveLlmCoord | undefined {
   if (raw === undefined) return undefined
   if (!isPlainRecord(raw)) throw new Error('deploy_sim: manifest.liveLlm must be an object')
@@ -527,6 +660,7 @@ function parseLiveLlm(raw: unknown): DeploySimLiveLlmCoord | undefined {
   if (cfoDutySessionPath !== undefined && typeof cfoDutySessionPath !== 'string') {
     throw new Error('deploy_sim: manifest.liveLlm.cfoDutySessionPath must be a string')
   }
+  const targets = parseLiveLlmTargets(raw.targets)
   return {
     ceoContainer: readStringField(raw, 'ceoContainer', 'manifest.liveLlm'),
     ceoSessionId: readStringField(raw, 'ceoSessionId', 'manifest.liveLlm'),
@@ -535,6 +669,7 @@ function parseLiveLlm(raw: unknown): DeploySimLiveLlmCoord | undefined {
     cfoContainer: readStringField(raw, 'cfoContainer', 'manifest.liveLlm'),
     ...(cfoDutySessionPath === undefined ? {} : { cfoDutySessionPath }),
     cfoInboxPath: readStringField(raw, 'cfoInboxPath', 'manifest.liveLlm'),
+    ...(targets === undefined ? {} : { targets }),
   }
 }
 
@@ -569,6 +704,7 @@ export function parseDeploySimTraceManifest(rawJson: string): DeploySimTraceMani
     simSlug,
   }
   const opsDrill = parseOpsDrill(parsed.opsDrill, nonce)
+  const faultDrill = parseFaultDrill(parsed.faultDrill, nonce)
   const liveLlm = parseLiveLlm(parsed.liveLlm)
 
   let mode: DeploySimMode
@@ -631,6 +767,7 @@ export function parseDeploySimTraceManifest(rawJson: string): DeploySimTraceMani
     containers,
     hub,
     ...(opsDrill === undefined ? {} : { opsDrill }),
+    ...(faultDrill === undefined ? {} : { faultDrill }),
     ...(liveLlm === undefined ? {} : { liveLlm }),
   }
 }
@@ -651,6 +788,29 @@ function parsePortBaseValue(raw: string): number {
   return parsed
 }
 
+function defaultTargetSeats(seats: readonly DockerSeatRole[]): readonly DockerSeatRole[] {
+  const out: DockerSeatRole[] = ['cfo']
+  if (seats.includes('cmo')) out.push('cmo')
+  else if (seats.includes('vp-eng')) out.push('vp-eng')
+  return out
+}
+
+function parseTargetSeatsList(raw: string, seats: readonly DockerSeatRole[]): readonly DockerSeatRole[] {
+  const items = raw.split(',').map(item => item.trim()).filter(item => item !== '')
+  if (items.length === 0) throw new Error('deploy_sim: --target-seats must name at least one seat')
+  const out: DockerSeatRole[] = []
+  const seen = new Set<string>()
+  for (const item of items) {
+    if (seen.has(item)) throw new Error(`deploy_sim: --target-seats contains duplicate role "${item}"`)
+    seen.add(item)
+    if (!isDockerSeatRole(item)) throw new Error(`deploy_sim: unknown role in --target-seats: "${item}"`)
+    if (item === 'ceo') throw new Error('deploy_sim: --target-seats cannot include "ceo"')
+    if (!seats.includes(item)) throw new Error(`deploy_sim: --target-seats role "${item}" is not included in --seats`)
+    out.push(item)
+  }
+  return out
+}
+
 export function parseDeploySimArgs(argv: readonly string[]): DeploySimOptions {
   if (argv.includes('--help') || argv.includes('-h')) {
     return {
@@ -661,6 +821,8 @@ export function parseDeploySimArgs(argv: readonly string[]): DeploySimOptions {
       build: false,
       liveLlm: false,
       opsDrill: false,
+      faultDrill: false,
+      targetSeats: defaultTargetSeats(DOCKER_CORE_SEATS),
       help: true,
     }
   }
@@ -674,6 +836,8 @@ export function parseDeploySimArgs(argv: readonly string[]): DeploySimOptions {
   let build = false
   let liveLlm = false
   let opsDrill = false
+  let faultDrill = false
+  let targetSeatsRaw: string | undefined
   let nonce: string | undefined
   let manifestPath: string | undefined
   let cleanupManifest: string | undefined
@@ -702,6 +866,11 @@ export function parseDeploySimArgs(argv: readonly string[]): DeploySimOptions {
       liveLlm = true
     } else if (arg === '--ops-drill') {
       opsDrill = true
+    } else if (arg === '--fault-drill') {
+      faultDrill = true
+    } else if (arg === '--target-seats') {
+      targetSeatsRaw = readNextValue(argv, i, '--target-seats')
+      i += 1
     } else if (arg === '--nonce') {
       nonce = validateSimNonce(readNextValue(argv, i, '--nonce'))
       i += 1
@@ -721,12 +890,12 @@ export function parseDeploySimArgs(argv: readonly string[]): DeploySimOptions {
   }
   if (cleanupManifest !== undefined) {
     if (
-      build || liveLlm || opsDrill || nonce !== undefined || manifestPath !== undefined
+      build || liveLlm || opsDrill || faultDrill || targetSeatsRaw !== undefined || nonce !== undefined || manifestPath !== undefined
       || sharedFlag || isolatedFlag || seatsExplicit || portBaseExplicit !== undefined
     ) {
       throw new Error(
         'deploy_sim: --cleanup cannot be combined with run flags '
-        + '(--build, --live-llm, --ops-drill, --nonce, --manifest, --seats, --isolated, --shared-stack, --port-base)',
+        + '(--build, --live-llm, --ops-drill, --fault-drill, --target-seats, --nonce, --manifest, --seats, --isolated, --shared-stack, --port-base)',
       )
     }
     return {
@@ -737,6 +906,8 @@ export function parseDeploySimArgs(argv: readonly string[]): DeploySimOptions {
       build: false,
       liveLlm: false,
       opsDrill: false,
+      faultDrill: false,
+      targetSeats: defaultTargetSeats(DOCKER_CORE_SEATS),
       cleanupManifest,
       help: false,
     }
@@ -747,6 +918,9 @@ export function parseDeploySimArgs(argv: readonly string[]): DeploySimOptions {
   if (mode === 'shared' && opsDrill) {
     throw new Error('deploy_sim: --ops-drill is only supported in isolated mode (not --shared-stack)')
   }
+  if (mode === 'shared' && faultDrill) {
+    throw new Error('deploy_sim: --fault-drill is only supported in isolated mode (not --shared-stack)')
+  }
   if (opsDrill) {
     if (!seatsExplicit) {
       seats = [...DOCKER_SEAT_ORDER]
@@ -754,9 +928,13 @@ export function parseDeploySimArgs(argv: readonly string[]): DeploySimOptions {
       throw new Error('deploy_sim: --ops-drill requires --seats all (or omit --seats) to cover all 13 backup volumes')
     }
   }
+  if (faultDrill && !CONSULT_ONLY_SEATS.some(role => seats.includes(role))) {
+    throw new Error('deploy_sim: --fault-drill requires at least one consult-only seat (e.g. cmo or vp-eng) in --seats')
+  }
   if (!seats.includes('ceo') || !seats.includes('cfo')) {
     throw new Error('deploy_sim: --seats must include both "ceo" and "cfo" for cross-seat collaboration proof')
   }
+  const targetSeats = targetSeatsRaw === undefined ? defaultTargetSeats(seats) : parseTargetSeatsList(targetSeatsRaw, seats)
   const portBase = portBaseExplicit ?? (mode === 'isolated' ? DEFAULT_ISOLATED_SIM_PORT_BASE : DEFAULT_SHARED_SIM_PORT_BASE)
   return {
     mode,
@@ -766,6 +944,8 @@ export function parseDeploySimArgs(argv: readonly string[]): DeploySimOptions {
     build,
     liveLlm,
     opsDrill,
+    faultDrill,
+    targetSeats,
     ...(nonce === undefined ? {} : { nonce }),
     ...(manifestPath === undefined ? {} : { manifestPath }),
     help: false,

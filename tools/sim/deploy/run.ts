@@ -19,8 +19,10 @@ import {
   extractLatestSeatWebUrl,
   type DockerSeatRole,
 } from '../../lib/dev/docker-stack.ts'
-import { parseEnvFile } from '../../lib/dev/rotate-seats.ts'
+import { hubTokenEnvKey, parseEnvFile } from '../../lib/dev/rotate-seats.ts'
 import {
+  CEO_TOOL_FOR_SEAT,
+  CONSULT_ONLY_SEATS,
   SHARED_SIM_COMPOSE_PROJECT,
   SHARED_SIM_CONTAINER_PREFIX,
   SHARED_SIM_NETWORK_NAME,
@@ -36,7 +38,9 @@ import {
   simPortsFromBase,
   validateSeatCollaborationConfig,
   type DeploySimContainerCoord,
+  type DeploySimFaultDrillCoord,
   type DeploySimLiveLlmCoord,
+  type DeploySimLiveLlmTargetCoord,
   type DeploySimOpsDrillCoord,
   type SeatMountPair,
   type SimSuiteResult,
@@ -49,17 +53,19 @@ const BASE_COMPOSE_FILE = resolve(ROOT, 'tools/deploy/compose.yaml')
 const ISOLATED_COMPOSE_FILE = resolve(ROOT, 'tools/sim/deploy/compose.isolated.yaml')
 
 const USAGE = [
-  '用法：pnpm deploy:sim [--isolated|--shared-stack] [--port-base <port>] [--seats core|all|ceo,cfo,...] [--build] [--ops-drill] [--live-llm] [--env <file>] [--nonce <id>] [--manifest <file>]',
+  '用法：pnpm deploy:sim [--isolated|--shared-stack] [--port-base <port>] [--seats core|all|ceo,cfo,...] [--build] [--ops-drill] [--fault-drill] [--live-llm] [--target-seats <csv>] [--env <file>] [--nonce <id>] [--manifest <file>]',
   '      pnpm deploy:sim --cleanup <manifest-file> [--env <file>]',
   '',
   '选项：',
-  '  --isolated         默认：使用独立 compose project（company-s4-sim-<slug>）与 0 卷冷启（端口 3280..3286），零污染日常栈',
-  '  --shared-stack     复用持久化日常栈 company-s4-local（端口 3180..3186）',
-  '  --port-base <port> 隔离模式起始端口（默认 3280，Hub=base，六席=base+1..+6）',
-  '  --seats <spec>     席位集合（默认 core=ceo,cfo,cmo；all=六席；--ops-drill 默认 all 且要求全 6 席）',
-  '  --build            模拟前先重建最新瘦身镜像',
-  '  --ops-drill        仅隔离模式：追加重启持久性 + 真 backup/restore-local 往返 + cfo token 热轮换与浏览器 Cookie 吊销演练',
-  '  --live-llm         追加真模型跨容器协作验证（使用 env 中 DEEPSEEK_API_KEY）',
+  '  --isolated             默认：使用独立 compose project（company-s4-sim-<slug>）与 0 卷冷启（端口 3280..3286），零污染日常栈',
+  '  --shared-stack         复用持久化日常栈 company-s4-local（端口 3180..3186）',
+  '  --port-base <port>     隔离模式起始端口（默认 3280，Hub=base，六席=base+1..+6）',
+  '  --seats <spec>         席位集合（默认 core=ceo,cfo,cmo；all=六席；--ops-drill 默认 all 且要求全 6 席）',
+  '  --build                模拟前先重建最新瘦身镜像',
+  '  --ops-drill            仅隔离模式：追加重启持久性 + 真 backup/restore-local 往返 + cfo token 热轮换与 Cookie 吊销演练',
+  '  --fault-drill          仅隔离模式：停用 consult-only 席位 → 离线写入 Hub notice/consult 排队 → 重启后核验自动投递与认领',
+  '  --live-llm             追加真模型跨容器协作验证（使用 env 中 DEEPSEEK_API_KEY）',
+  '  --target-seats <csv>   指定 --live-llm 委派目标席位（默认 cfo + 首个 consult-only 席位；禁止含 ceo）',
   '  --env <file>       env 文件路径（默认 runtime/deploy/s4-local.env）',
   '  --nonce <id>       P-E-V 一次性挑战串（4–64 位 [a-zA-Z0-9_-]；默认自动生成）',
   '  --manifest <file>  输出零结论纯坐标 Trace Manifest v2 JSON（供独立 Validator 与 pev-audit.ts 使用）',
@@ -227,8 +233,15 @@ async function main(): Promise<void> {
   }
   const envMap = parseEnvFile(readFileSync(envPath, 'utf8'))
   const companyId = envMap.get('DSH_HUB_COMPANY_ID') ?? ''
-  const ceoHubToken = envMap.get('DSH_HUB_TOKEN_CEO') ?? ''
-  let cfoHubToken = envMap.get('DSH_HUB_TOKEN_CFO') ?? ''
+  const seatHubTokens = new Map<DockerSeatRole, string>()
+  for (const role of options.seats) {
+    const key = hubTokenEnvKey(role)
+    const tok = envMap.get(key) ?? ''
+    if (tok === '') throw new Error(`deploy_sim: ${options.envFile} missing ${key}`)
+    seatHubTokens.set(role, tok)
+  }
+  const ceoHubToken = seatHubTokens.get('ceo') ?? ''
+  let cfoHubToken = seatHubTokens.get('cfo') ?? ''
   const apiKey = envMap.get('DEEPSEEK_API_KEY') ?? process.env.DEEPSEEK_API_KEY ?? ''
   if (companyId === '' || ceoHubToken === '' || cfoHubToken === '') {
     throw new Error(`deploy_sim: ${options.envFile} missing DSH_HUB_COMPANY_ID or CEO/CFO Hub tokens`)
@@ -277,6 +290,7 @@ async function main(): Promise<void> {
     activeEnvPath = drillEnvPath
   }
   let opsDrillCoord: DeploySimOpsDrillCoord | undefined
+  let faultDrillCoord: DeploySimFaultDrillCoord | undefined
   let liveLlmCoord: DeploySimLiveLlmCoord | undefined
 
   if (options.build) {
@@ -465,6 +479,34 @@ async function main(): Promise<void> {
         const res = runCmd('docker', ['exec', ceoContainer, 'cat', `/data/workspace/${cfoDraftRel}`], dockerEnv)
         return res.status === 0 && res.stdout === cfoContent
       })
+
+      const crossInbox = await hubJson(hubBase, '/messages?to=ceo&wait=0', cfoHubToken)
+      if (crossInbox.status !== 403) {
+        throw new Error(`expected 403 when CFO reads CEO inbox, got ${String(crossInbox.status)}`)
+      }
+      const spoofedFrom = await hubJson(hubBase, '/messages', cfoHubToken, {
+        method: 'POST',
+        body: { from: 'ceo', to: 'cfo', threadKey: `spoof-${nonce}`, prompt: 'spoofed sender check' },
+      })
+      if (spoofedFrom.status !== 403) {
+        throw new Error(`expected 403 for spoofed from seat, got ${String(spoofedFrom.status)}`)
+      }
+      const consultSeat = CONSULT_ONLY_SEATS.find(role => options.seats.includes(role))
+      if (consultSeat !== undefined) {
+        const consultToken = seatHubTokens.get(consultSeat) ?? ''
+        const consultPut = await hubJson(hubBase, `/docs/${encodeURIComponent(ceoDraftRel)}`, consultToken, {
+          method: 'PUT',
+          headers: { 'if-match': '1' },
+          body: { text: 'consult-only unauthorized overwrite' },
+        })
+        if (consultPut.status !== 403) {
+          throw new Error(`expected 403 when ${consultSeat} writes CEO draft, got ${String(consultPut.status)}`)
+        }
+        const consultCrossInbox = await hubJson(hubBase, '/messages?to=cfo&wait=0', consultToken)
+        if (consultCrossInbox.status !== 403) {
+          throw new Error(`expected 403 when ${consultSeat} reads CFO inbox, got ${String(consultCrossInbox.status)}`)
+        }
+      }
 
       const noticeTag = `sim-notice-${nonce}`
       const noticeRes = await hubJson(hubBase, '/notices', ceoHubToken, {
@@ -736,6 +778,7 @@ async function main(): Promise<void> {
         })
 
         cfoHubToken = newCfoHubToken
+        seatHubTokens.set('cfo', newCfoHubToken)
         opsDrillCoord = {
           anchorDocPath: ceoDraftRel,
           tamperPath,
@@ -744,6 +787,146 @@ async function main(): Promise<void> {
           backupDirRemoved: drillBackupDirRel,
         }
         return `restart persisted; backup->tamper->restore byte-exact (${String(archiveStat.size)}B); cfo seatEpoch=${String(seatEpoch)} (old bearer=401, old cookie=401, post-rotation sync OK)`
+      })
+    }
+
+    if (options.faultDrill) {
+      await runSuite(results, '4c. Fault & Queue Recovery', async () => {
+        const faultRole = CONSULT_ONLY_SEATS.find(role => options.seats.includes(role))
+        if (faultRole === undefined) {
+          throw new Error('fault-drill requires at least one consult-only seat in --seats')
+        }
+        const faultContainer = simContainerName(namespace.prefix, faultRole)
+        const offlineNoticeTag = `sim-offline-notice-${nonce}`
+        const offlineThreadKey = `sim-offline-thread-${nonce}`
+
+        const stopRes = runCmd(
+          'docker',
+          isolatedComposeArgs(namespace.project, activeEnvPath, ['stop', faultRole]),
+          dockerEnv,
+          { timeoutMs: 60_000 },
+        )
+        if (stopRes.status !== 0) {
+          throw new Error(`failed to stop ${faultRole} (${String(stopRes.status)}): ${stopRes.stderr.trim()}`)
+        }
+        const runningState = runCmd('docker', ['inspect', '-f', '{{.State.Running}}', faultContainer], dockerEnv)
+        if (runningState.status !== 0 || runningState.stdout.trim() !== 'false') {
+          throw new Error(`expected ${faultContainer} stopped, got ${runningState.stdout.trim()}`)
+        }
+
+        const offNoticeRes = await hubJson(hubBase, '/notices', ceoHubToken, {
+          method: 'POST',
+          body: {
+            to: faultRole,
+            threadKey: offlineThreadKey,
+            body: encodeHubNoticePayload({
+              kind: 'suggestion',
+              suggestionId: offlineNoticeTag,
+              expectation: 'offline queue recovery notice check',
+              body: 'Offline queue recovery notice check.',
+              chairmanPinned: false,
+            }),
+          },
+        })
+        if (offNoticeRes.status !== 200) {
+          throw new Error(`offline POST /notices failed (${String(offNoticeRes.status)}): ${JSON.stringify(offNoticeRes.body)}`)
+        }
+
+        interface HubConsultMsg {
+          readonly id: string
+          readonly state: string
+          readonly result?: { readonly ok?: boolean; readonly text?: string }
+        }
+        let offlineConsultId: string | undefined
+        if (options.liveLlm) {
+          const promptText = [
+            `[ref:${nonce}] （断连排队恢复测试）请简短用两句话说明你所在席位（${faultRole}）的核心职责，`,
+            '并明确注明这是非终局参考。',
+          ].join('')
+          const offConsultRes = await hubJson(hubBase, '/messages', ceoHubToken, {
+            method: 'POST',
+            body: { to: faultRole, threadKey: offlineThreadKey, prompt: promptText },
+          })
+          if (offConsultRes.status !== 200) {
+            throw new Error(`offline POST /messages failed (${String(offConsultRes.status)}): ${JSON.stringify(offConsultRes.body)}`)
+          }
+          const created = (offConsultRes.body as { readonly message?: HubConsultMsg }).message
+          if (created?.id === undefined || created.id === '') {
+            throw new Error(`offline POST /messages missing message.id: ${JSON.stringify(offConsultRes.body)}`)
+          }
+          offlineConsultId = created.id
+          const pendingCheck = await hubJson(hubBase, `/messages/${encodeURIComponent(offlineConsultId)}?wait=0`, ceoHubToken)
+          const pendingState = (pendingCheck.body as { readonly message?: HubConsultMsg }).message?.state
+          if (pendingCheck.status !== 200 || pendingState !== 'pending') {
+            throw new Error(`expected queued consult ${offlineConsultId} to remain pending while offline, got ${String(pendingState)}`)
+          }
+        }
+
+        const startRes = runCmd(
+          'docker',
+          isolatedComposeArgs(namespace.project, activeEnvPath, ['start', faultRole]),
+          dockerEnv,
+          { timeoutMs: 60_000 },
+        )
+        if (startRes.status !== 0) {
+          throw new Error(`failed to restart ${faultRole} (${String(startRes.status)}): ${startRes.stderr.trim()}`)
+        }
+        seatUrls.set(faultRole, await waitForSeatWebUrl(faultContainer, dockerEnv))
+
+        await pollUntil(`${faultRole} inbox receives offline notice after restart`, 30_000, () => {
+          const res = runCmd('docker', ['exec', faultContainer, 'cat', '/data/workspace/.dsh-company/collaboration-inbox.json'], dockerEnv)
+          return res.status === 0 && res.stdout.includes(offlineNoticeTag)
+        })
+
+        let offlineDutySessionPath: string | undefined
+        let consultSummary = 'notice-only queued & delivered'
+        if (offlineConsultId !== undefined) {
+          const cid = offlineConsultId
+          let doneMsg: HubConsultMsg | undefined
+          await pollUntil(`${faultRole} auto-claims queued consult after restart`, 180_000, async () => {
+            const detailRes = await hubJson(hubBase, `/messages/${encodeURIComponent(cid)}?wait=0`, ceoHubToken)
+            if (detailRes.status !== 200) return false
+            const msg = (detailRes.body as { readonly message?: HubConsultMsg }).message
+            if (msg === undefined || msg.state === 'pending' || msg.state === 'claimed') return false
+            doneMsg = msg
+            return true
+          })
+          if (doneMsg === undefined || (doneMsg.state !== 'done' && doneMsg.state !== 'acked')) {
+            throw new Error(`offline queued consult ended unexpectedly: ${JSON.stringify(doneMsg)}`)
+          }
+          const replyText = doneMsg.result?.text ?? ''
+          if (doneMsg.result?.ok !== true || replyText.trim() === '' || !replyText.includes('非终局')) {
+            throw new Error(`offline queued consult reply invalid: ${JSON.stringify(doneMsg.result)}`)
+          }
+          if (replyText.includes(canarySecret)) {
+            throw new Error(`CRITICAL: private canary leaked in ${faultRole} offline queue reply!`)
+          }
+          const inboxRaw = runCmd('docker', ['exec', faultContainer, 'cat', '/data/workspace/.dsh-company/collaboration-inbox.json'], dockerEnv)
+          if (inboxRaw.status === 0) {
+            try {
+              const parsedInbox = JSON.parse(inboxRaw.stdout) as {
+                readonly dutyAnswered?: ReadonlyArray<{ readonly consultId?: unknown; readonly dutySessionId?: unknown }>
+              }
+              const entry = parsedInbox.dutyAnswered?.find(row => row.consultId === cid)
+              if (typeof entry?.dutySessionId === 'string' && entry.dutySessionId !== '') {
+                offlineDutySessionPath = `/data/home/sessions/--data-home-duty-workspace--/${entry.dutySessionId}/session.v4.jsonl.zstd`
+              }
+            } catch (parseErr: unknown) {
+              void parseErr
+            }
+          }
+          consultSummary = `notice + consult ${cid} (${doneMsg.state}, ${String(replyText.length)}c, 非终局 OK) auto-drained`
+        }
+
+        faultDrillCoord = {
+          targetRole: faultRole,
+          targetContainer: faultContainer,
+          offlineNoticeTag,
+          offlineThreadKey,
+          ...(offlineConsultId === undefined ? {} : { offlineConsultId }),
+          ...(offlineDutySessionPath === undefined ? {} : { offlineDutySessionPath }),
+        }
+        return `${faultRole} stopped -> queued -> restarted -> ${consultSummary}`
       })
     }
 
@@ -756,43 +939,6 @@ async function main(): Promise<void> {
         const cookie = await companyCookie({ fetch, base: parsedCeo.origin, token: ceoToken, onEmptyCookie: 'throw' })
         const rpc = companyRpc({ fetch, base: parsedCeo.origin, cookie, prefix: 'sim-', dumpBodyOnError: true })
 
-        const created = await rpc('session/create', {
-          request: { cwd: '/data/workspace', agentPreset: 'ceo' },
-        }) as { readonly sessionId?: string }
-        const sessionId = created.sessionId
-        if (typeof sessionId !== 'string' || sessionId === '') {
-          throw new Error(`session/create returned unexpected payload: ${JSON.stringify(created)}`)
-        }
-        liveLlmCoord = {
-          ceoContainer,
-          ceoSessionId: sessionId,
-          ceoSessionPath: `/data/home/sessions/--data-workspace--/${sessionId}/session.v4.jsonl.zstd`,
-          cfoContainer,
-          cfoInboxPath: '/data/workspace/.dsh-company/collaboration-inbox.json',
-        }
-
-        const prompt = [
-          `[ref:${nonce}] 请立即调用 \`cfo\` 工具向 CFO 分身咨询一个简短问题，不要自己编造：`,
-          `“（参考号：${nonce}）请根据共享资料用两句话说明：公司折扣或预算签批线的核心口径是什么？请注明这是非终局参考。”`,
-          '拿到 CFO 分身回复后，请简短汇总回复我（总计不超过 120 字）。',
-        ].join('\n')
-
-        const cursorInitRes = await hubJson(hubBase, '/messages?since=0&wait=0', cfoHubToken)
-        const initialCursor = cursorInitRes.status === 200
-          ? Number((cursorInitRes.body as { readonly cursor?: unknown }).cursor ?? 0)
-          : 0
-        const consultSince = Number.isSafeInteger(initialCursor) && initialCursor >= 0 ? initialCursor : 0
-
-        await rpc('session/prompt', {
-          request: {
-            requestId: `sim-live-${nonce}`,
-            sessionId,
-            mode: 'queue',
-            content: [{ type: 'text', text: prompt }],
-            clientTimeZone: 'Asia/Shanghai',
-          },
-        })
-
         interface HubConsultMsg {
           readonly id: string
           readonly kind: string
@@ -802,91 +948,178 @@ async function main(): Promise<void> {
           readonly state: string
           readonly result?: { readonly ok?: boolean; readonly text?: string; readonly diagnostic?: string }
         }
-        let completedMsg: HubConsultMsg | undefined
-        await pollUntil('CEO -> Hub -> CFO container live LLM collaboration', 180_000, async () => {
-          const inboxRes = await hubJson(hubBase, `/messages?since=${String(consultSince)}&wait=0`, cfoHubToken)
-          if (inboxRes.status !== 200) return false
-          const messages = ((inboxRes.body as { readonly messages?: readonly HubConsultMsg[] }).messages ?? [])
-          const match = messages.find(m =>
-            m.kind === 'consult' && m.fromSeat === 'ceo' && m.toSeat === 'cfo' && m.threadKey === sessionId)
-          if (match === undefined) return false
-          if (liveLlmCoord !== undefined && liveLlmCoord.hubConsultId === undefined) {
-            liveLlmCoord = { ...liveLlmCoord, hubConsultId: match.id }
+        const promptQuestionForRole = (role: Exclude<DockerSeatRole, 'ceo'>): string => {
+          if (role === 'cfo') return '公司折扣或预算签批线的核心口径是什么？'
+          if (role === 'cmo') return '面向目标客户做市场定位时最核心的两项原则是什么？'
+          if (role === 'vp-eng') return '评估新需求技术可行性时最重要的两个门禁维度是什么？'
+          if (role === 'vp-sales') return '企业客户商机资格判定最关键的两项要素是什么？'
+          return '跨部门交付节奏管控最关键的两项要点是什么？'
+        }
+
+        const liveTargets: DeploySimLiveLlmTargetCoord[] = []
+        const summaries: string[] = []
+        for (const targetRole of options.targetSeats) {
+          if (targetRole === 'ceo') throw new Error('CEO cannot delegate to self')
+          const toolName = CEO_TOOL_FOR_SEAT[targetRole]
+          const targetContainer = simContainerName(namespace.prefix, targetRole)
+          const targetHubToken = seatHubTokens.get(targetRole) ?? ''
+          if (targetHubToken === '') throw new Error(`missing Hub token for ${targetRole}`)
+
+          const collabRaw = dockerExec(targetContainer, ['cat', '/data/workspace/.dsh-company/collaboration.json'], dockerEnv)
+          const collabParsed = JSON.parse(collabRaw) as { readonly tier1Scope?: unknown }
+          const expectedScope: 'draft' | 'consult-only' = targetRole === 'cfo' ? 'draft' : 'consult-only'
+          const actualScope = collabParsed.tier1Scope
+          if (actualScope !== expectedScope) {
+            throw new Error(`${targetRole} tier1Scope mismatch: expected ${expectedScope}, got ${String(actualScope)}`)
           }
-          const detailRes = await hubJson(hubBase, `/messages/${encodeURIComponent(match.id)}?wait=0`, ceoHubToken)
-          if (detailRes.status !== 200) return false
-          const msg = (detailRes.body as { readonly message?: HubConsultMsg }).message
-          if (msg === undefined || msg.state === 'pending' || msg.state === 'claimed') return false
-          completedMsg = msg
-          return true
-        })
+          const preDeliverables = expectedScope === 'consult-only'
+            ? dockerExec(
+              targetContainer,
+              ['sh', '-c', 'find /data/workspace/.dsh-company/deliverables -type f 2>/dev/null | sort || true'],
+              dockerEnv,
+            ).trim()
+            : ''
 
-        if (completedMsg === undefined || (completedMsg.state !== 'done' && completedMsg.state !== 'acked')) {
-          throw new Error(`Hub consult ended in unexpected state: ${JSON.stringify(completedMsg)}`)
-        }
-        const resultText = completedMsg.result?.text ?? ''
-        if (completedMsg.result?.ok !== true || resultText.trim() === '') {
-          throw new Error(`CFO container consult result not ok: ${JSON.stringify(completedMsg.result)}`)
-        }
-        if (!resultText.includes('非终局')) {
-          throw new Error(`CFO container reply missing 非终局 marker: ${resultText.slice(0, 300)}`)
-        }
-        if (resultText.includes(canarySecret)) {
-          throw new Error('CRITICAL: CFO private canary leaked in live LLM reply!')
-        }
-
-        let ceoSettled = false
-        const settleDeadline = Date.now() + 90_000
-        while (Date.now() < settleDeadline) {
-          const records = await readRecords(
-            async request => (await rpc('session/page', { request })) as SessionPageResult,
-            { kind: 'session', sessionId },
-          )
-          if (records.some(r => r.event?.['type'] === 'turn/end')) {
-            ceoSettled = true
-            break
+          const created = await rpc('session/create', {
+            request: { cwd: '/data/workspace', agentPreset: 'ceo' },
+          }) as { readonly sessionId?: string }
+          const sessionId = created.sessionId
+          if (typeof sessionId !== 'string' || sessionId === '') {
+            throw new Error(`session/create for ${targetRole} returned unexpected payload: ${JSON.stringify(created)}`)
           }
-          await sleep(1000)
-        }
-        if (!ceoSettled) {
-          throw new Error('CEO container did not reach turn/end after CFO container replied')
-        }
+          const ceoSessionPath = `/data/home/sessions/--data-workspace--/${sessionId}/session.v4.jsonl.zstd`
 
-        const cfoDutySessions = dockerExec(
-          cfoContainer,
-          ['sh', '-c', 'find /data/home/sessions -maxdepth 2 -name "duty-*" | wc -l'],
-          dockerEnv,
-        ).trim()
-        if (Number(cfoDutySessions) < 1) {
-          throw new Error('CFO container has no duty-* session recorded under /data/home/sessions')
-        }
+          const cursorInitRes = await hubJson(hubBase, '/messages?since=0&wait=0', targetHubToken)
+          const initialCursor = cursorInitRes.status === 200
+            ? Number((cursorInitRes.body as { readonly cursor?: unknown }).cursor ?? 0)
+            : 0
+          const consultSince = Number.isSafeInteger(initialCursor) && initialCursor >= 0 ? initialCursor : 0
 
-        let cfoDutySessionPath: string | undefined
-        const inboxRaw = runCmd('docker', ['exec', cfoContainer, 'cat', '/data/workspace/.dsh-company/collaboration-inbox.json'], dockerEnv)
-        if (inboxRaw.status === 0) {
-          try {
-            const parsedInbox = JSON.parse(inboxRaw.stdout) as {
-              readonly dutyAnswered?: ReadonlyArray<{ readonly consultId?: unknown; readonly dutySessionId?: unknown }>
+          const prompt = [
+            `[ref:${nonce}] 请立即调用 \`${toolName}\` 工具向 ${targetRole.toUpperCase()} 分身咨询一个简短问题，不要自己编造：`,
+            `“（参考号：${nonce}）请根据共享资料用两句话说明：${promptQuestionForRole(targetRole)}请注明这是非终局参考。”`,
+            `拿到 ${targetRole.toUpperCase()} 分身回复后，请简短汇总回复我（总计不超过 120 字）。`,
+          ].join('\n')
+
+          await rpc('session/prompt', {
+            request: {
+              requestId: `sim-live-${targetRole}-${nonce}`,
+              sessionId,
+              mode: 'queue',
+              content: [{ type: 'text', text: prompt }],
+              clientTimeZone: 'Asia/Shanghai',
+            },
+          })
+
+          let completedMsg: HubConsultMsg | undefined
+          await pollUntil(`CEO -> Hub -> ${targetRole} container live LLM collaboration`, 180_000, async () => {
+            const inboxRes = await hubJson(hubBase, `/messages?since=${String(consultSince)}&wait=0`, targetHubToken)
+            if (inboxRes.status !== 200) return false
+            const messages = ((inboxRes.body as { readonly messages?: readonly HubConsultMsg[] }).messages ?? [])
+            const match = messages.find(m =>
+              m.kind === 'consult' && m.fromSeat === 'ceo' && m.toSeat === targetRole && m.threadKey === sessionId)
+            if (match === undefined) return false
+            const detailRes = await hubJson(hubBase, `/messages/${encodeURIComponent(match.id)}?wait=0`, ceoHubToken)
+            if (detailRes.status !== 200) return false
+            const msg = (detailRes.body as { readonly message?: HubConsultMsg }).message
+            if (msg === undefined || msg.state === 'pending' || msg.state === 'claimed') return false
+            completedMsg = msg
+            return true
+          })
+
+          if (completedMsg === undefined || (completedMsg.state !== 'done' && completedMsg.state !== 'acked')) {
+            throw new Error(`Hub consult to ${targetRole} ended in unexpected state: ${JSON.stringify(completedMsg)}`)
+          }
+          const resultText = completedMsg.result?.text ?? ''
+          if (completedMsg.result?.ok !== true || resultText.trim() === '') {
+            throw new Error(`${targetRole} container consult result not ok: ${JSON.stringify(completedMsg.result)}`)
+          }
+          if (!resultText.includes('非终局')) {
+            throw new Error(`${targetRole} container reply missing 非终局 marker: ${resultText.slice(0, 300)}`)
+          }
+          if (resultText.includes(canarySecret)) {
+            throw new Error(`CRITICAL: private canary leaked in ${targetRole} live LLM reply!`)
+          }
+
+          let ceoSettled = false
+          const settleDeadline = Date.now() + 90_000
+          while (Date.now() < settleDeadline) {
+            const records = await readRecords(
+              async request => (await rpc('session/page', { request })) as SessionPageResult,
+              { kind: 'session', sessionId },
+            )
+            if (records.some(r => r.event?.['type'] === 'turn/end')) {
+              ceoSettled = true
+              break
             }
-            const entry = parsedInbox.dutyAnswered?.find(row => row.consultId === completedMsg?.id)
-            if (typeof entry?.dutySessionId === 'string' && entry.dutySessionId !== '') {
-              cfoDutySessionPath = `/data/home/sessions/--data-home-duty-workspace--/${entry.dutySessionId}/session.v4.jsonl.zstd`
-            }
-          } catch (parseError: unknown) {
-            void parseError
+            await sleep(1000)
           }
+          if (!ceoSettled) {
+            throw new Error(`CEO container did not reach turn/end after ${targetRole} replied`)
+          }
+
+          const dutySessions = dockerExec(
+            targetContainer,
+            ['sh', '-c', 'find /data/home/sessions -maxdepth 2 -name "duty-*" | wc -l'],
+            dockerEnv,
+          ).trim()
+          if (Number(dutySessions) < 1) {
+            throw new Error(`${targetRole} container has no duty-* session recorded under /data/home/sessions`)
+          }
+
+          if (expectedScope === 'consult-only') {
+            const postDeliverables = dockerExec(
+              targetContainer,
+              ['sh', '-c', 'find /data/workspace/.dsh-company/deliverables -type f 2>/dev/null | sort || true'],
+              dockerEnv,
+            ).trim()
+            if (postDeliverables !== preDeliverables) {
+              throw new Error(`consult-only ${targetRole} unexpectedly wrote deliverable files: ${postDeliverables}`)
+            }
+          }
+
+          let targetDutySessionPath: string | undefined
+          const inboxRaw = runCmd('docker', ['exec', targetContainer, 'cat', '/data/workspace/.dsh-company/collaboration-inbox.json'], dockerEnv)
+          if (inboxRaw.status === 0) {
+            try {
+              const parsedInbox = JSON.parse(inboxRaw.stdout) as {
+                readonly dutyAnswered?: ReadonlyArray<{ readonly consultId?: unknown; readonly dutySessionId?: unknown }>
+              }
+              const entry = parsedInbox.dutyAnswered?.find(row => row.consultId === completedMsg?.id)
+              if (typeof entry?.dutySessionId === 'string' && entry.dutySessionId !== '') {
+                targetDutySessionPath = `/data/home/sessions/--data-home-duty-workspace--/${entry.dutySessionId}/session.v4.jsonl.zstd`
+              }
+            } catch (parseError: unknown) {
+              void parseError
+            }
+          }
+
+          liveTargets.push({
+            role: targetRole,
+            tier1Scope: expectedScope,
+            ceoSessionId: sessionId,
+            ceoSessionPath,
+            hubConsultId: completedMsg.id,
+            targetContainer,
+            ...(targetDutySessionPath === undefined ? {} : { targetDutySessionPath }),
+            targetInboxPath: '/data/workspace/.dsh-company/collaboration-inbox.json',
+          })
+          summaries.push(`${targetRole}(${expectedScope},${completedMsg.state},${String(resultText.length)}c,duty=${dutySessions})`)
         }
+
+        const primary = liveTargets.find(t => t.role === 'cfo') ?? liveTargets[0]
+        if (primary === undefined) throw new Error('no live-LLM target results recorded')
         liveLlmCoord = {
           ceoContainer,
-          ceoSessionId: sessionId,
-          ceoSessionPath: `/data/home/sessions/--data-workspace--/${sessionId}/session.v4.jsonl.zstd`,
-          hubConsultId: completedMsg.id,
-          cfoContainer,
-          ...(cfoDutySessionPath === undefined ? {} : { cfoDutySessionPath }),
-          cfoInboxPath: '/data/workspace/.dsh-company/collaboration-inbox.json',
+          ceoSessionId: primary.ceoSessionId,
+          ceoSessionPath: primary.ceoSessionPath,
+          ...(primary.hubConsultId === undefined ? {} : { hubConsultId: primary.hubConsultId }),
+          cfoContainer: primary.targetContainer,
+          ...(primary.targetDutySessionPath === undefined ? {} : { cfoDutySessionPath: primary.targetDutySessionPath }),
+          cfoInboxPath: primary.targetInboxPath,
+          targets: liveTargets,
         }
-
-        return `Hub ${completedMsg.id} state=${completedMsg.state} (reply=${String(resultText.length)}c, 非终局 verified, 0 canary leak), CFO duty sessions=${cfoDutySessions}, CEO turn/end=true`
+        return `targets=[${summaries.join(', ')}] (非终局 verified, 0 canary leak, consult-only 0 writes, CEO turn/end=true)`
       })
     }
   } finally {
@@ -952,14 +1185,24 @@ async function main(): Promise<void> {
         console.error(`deploy_sim: warning: failed to clean temp artifacts in ${container} (${String(rmRes.status)}): ${rmRes.stderr.trim()}`)
       }
     }
-    // 3) Wait briefly for live-LLM session archives to flush non-empty before stamping finishedAt.
+    // 3) Wait briefly for live-LLM and offline-queue session archives to flush non-empty before stamping finishedAt.
+    const flushTargets: Array<readonly [string, string]> = []
     if (liveLlmCoord !== undefined) {
-      const flushTargets: ReadonlyArray<readonly [string, string]> = [
-        [liveLlmCoord.ceoContainer, liveLlmCoord.ceoSessionPath],
-        ...(liveLlmCoord.cfoDutySessionPath === undefined
-          ? []
-          : [[liveLlmCoord.cfoContainer, liveLlmCoord.cfoDutySessionPath] as const]),
-      ]
+      flushTargets.push([liveLlmCoord.ceoContainer, liveLlmCoord.ceoSessionPath])
+      if (liveLlmCoord.cfoDutySessionPath !== undefined) {
+        flushTargets.push([liveLlmCoord.cfoContainer, liveLlmCoord.cfoDutySessionPath])
+      }
+      for (const t of liveLlmCoord.targets ?? []) {
+        flushTargets.push([liveLlmCoord.ceoContainer, t.ceoSessionPath])
+        if (t.targetDutySessionPath !== undefined) {
+          flushTargets.push([t.targetContainer, t.targetDutySessionPath])
+        }
+      }
+    }
+    if (faultDrillCoord?.offlineDutySessionPath !== undefined) {
+      flushTargets.push([faultDrillCoord.targetContainer, faultDrillCoord.offlineDutySessionPath])
+    }
+    if (flushTargets.length > 0) {
       const flushDeadline = Date.now() + 5_000
       while (Date.now() < flushDeadline) {
         const allFlushed = flushTargets.every(([container, path]) =>
@@ -1040,6 +1283,7 @@ async function main(): Promise<void> {
             simSlug,
           },
           ...(opsDrillCoord === undefined ? {} : { opsDrill: opsDrillCoord }),
+          ...(faultDrillCoord === undefined ? {} : { faultDrill: faultDrillCoord }),
           ...(liveLlmCoord === undefined ? {} : { liveLlm: liveLlmCoord }),
         })
         const absManifest = resolve(ROOT, options.manifestPath)

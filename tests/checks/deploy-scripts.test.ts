@@ -789,7 +789,7 @@ it('tools/sim/deploy/run.ts supports --help and fails fast on missing env, missi
   const envNoKey = join(dir, 'no-key.env')
   writeFileSync(
     envNoKey,
-    'DSH_HUB_COMPANY_ID=co-sim\nDSH_HUB_TOKEN_CEO=tok-ceo\nDSH_HUB_TOKEN_CFO=tok-cfo\n',
+    'DSH_HUB_COMPANY_ID=co-sim\nDSH_HUB_TOKEN_CEO=tok-ceo\nDSH_HUB_TOKEN_CFO=tok-cfo\nDSH_HUB_TOKEN_CMO=tok-cmo\n',
     { mode: 0o600 },
   )
   const missingKeyRes = runSim(['--env', envNoKey, '--live-llm'])
@@ -822,6 +822,14 @@ it('tools/sim/deploy/run.ts supports --help and fails fast on missing env, missi
   const unsafeOps = runSim(['--env', envNoKey, '--shared-stack', '--ops-drill'])
   expect(unsafeOps.status).not.toBe(0)
   expect(unsafeOps.stderr).toContain('--ops-drill is only supported in isolated mode')
+
+  const unsafeFault = runSim(['--env', envNoKey, '--shared-stack', '--fault-drill'])
+  expect(unsafeFault.status).not.toBe(0)
+  expect(unsafeFault.stderr).toContain('--fault-drill is only supported in isolated mode')
+
+  const badTarget = runSim(['--env', envNoKey, '--target-seats', 'ceo'])
+  expect(badTarget.status).not.toBe(0)
+  expect(badTarget.stderr).toContain('cannot include "ceo"')
 })
 
 it('tools/sim/deploy/inspect.ts and tools/sim/pev-audit.ts support --help and fail-closed validation', () => {

@@ -33,6 +33,8 @@ describe('deploy-sim pure helpers', () => {
       build: false,
       liveLlm: false,
       opsDrill: false,
+      faultDrill: false,
+      targetSeats: ['cfo', 'cmo'],
       help: false,
     })
     expect(parseDeploySimArgs(['--shared-stack'])).toEqual({
@@ -43,6 +45,8 @@ describe('deploy-sim pure helpers', () => {
       build: false,
       liveLlm: false,
       opsDrill: false,
+      faultDrill: false,
+      targetSeats: ['cfo', 'cmo'],
       help: false,
     })
     expect(parseDeploySimArgs([
@@ -51,7 +55,9 @@ describe('deploy-sim pure helpers', () => {
       '--seats', 'all',
       '--build',
       '--ops-drill',
+      '--fault-drill',
       '--live-llm',
+      '--target-seats', 'cfo,vp-eng',
       '--env', '/tmp/e.env',
       '--nonce', 'pev-20261226-ab12',
       '--manifest', 'runtime/tmp/pev-manifest.json',
@@ -63,11 +69,14 @@ describe('deploy-sim pure helpers', () => {
       build: true,
       liveLlm: true,
       opsDrill: true,
+      faultDrill: true,
+      targetSeats: ['cfo', 'vp-eng'],
       nonce: 'pev-20261226-ab12',
       manifestPath: 'runtime/tmp/pev-manifest.json',
       help: false,
     })
     expect(parseDeploySimArgs(['--ops-drill']).seats).toEqual(['ceo', 'cfo', 'cmo', 'vp-eng', 'vp-sales', 'coo'])
+    expect(parseDeploySimArgs(['--seats', 'ceo,cfo']).targetSeats).toEqual(['cfo'])
     expect(parseDeploySimArgs(['--cleanup', 'runtime/tmp/m.json'])).toEqual({
       mode: 'isolated',
       seats: ['ceo', 'cfo', 'cmo'],
@@ -76,14 +85,23 @@ describe('deploy-sim pure helpers', () => {
       build: false,
       liveLlm: false,
       opsDrill: false,
+      faultDrill: false,
+      targetSeats: ['cfo', 'cmo'],
       cleanupManifest: 'runtime/tmp/m.json',
       help: false,
     })
     expect(() => parseDeploySimArgs(['--isolated', '--shared-stack'])).toThrow(/mutually exclusive/u)
     expect(() => parseDeploySimArgs(['--shared-stack', '--port-base', '3380'])).toThrow(/only supported in isolated mode/u)
     expect(() => parseDeploySimArgs(['--shared-stack', '--ops-drill'])).toThrow(/only supported in isolated mode/u)
+    expect(() => parseDeploySimArgs(['--shared-stack', '--fault-drill'])).toThrow(/only supported in isolated mode/u)
     expect(() => parseDeploySimArgs(['--ops-drill', '--seats', 'core'])).toThrow(/requires --seats all/u)
+    expect(() => parseDeploySimArgs(['--fault-drill', '--seats', 'ceo,cfo'])).toThrow(/at least one consult-only seat/u)
+    expect(() => parseDeploySimArgs(['--target-seats', 'ceo'])).toThrow(/cannot include "ceo"/u)
+    expect(() => parseDeploySimArgs(['--target-seats', 'cfo,cfo'])).toThrow(/duplicate role/u)
+    expect(() => parseDeploySimArgs(['--target-seats', 'vp-eng'])).toThrow(/not included in --seats/u)
     expect(() => parseDeploySimArgs(['--cleanup', 'm.json', '--ops-drill'])).toThrow(/cannot be combined/u)
+    expect(() => parseDeploySimArgs(['--cleanup', 'm.json', '--fault-drill'])).toThrow(/cannot be combined/u)
+    expect(() => parseDeploySimArgs(['--cleanup', 'm.json', '--target-seats', 'cfo'])).toThrow(/cannot be combined/u)
     expect(() => parseDeploySimArgs(['--cleanup', 'm.json', '--live-llm'])).toThrow(/cannot be combined/u)
     expect(() => parseDeploySimArgs(['--port-base', '80'])).toThrow(/invalid --port-base/u)
     expect(() => parseDeploySimArgs(['--seats', 'ceo,cmo'])).toThrow(/must include both "ceo" and "cfo"/u)
@@ -271,12 +289,40 @@ describe('deploy-sim pure helpers', () => {
         expectedMinSeatEpoch: 2,
         backupDirRemoved: 'runtime/tmp/sim-ops-backup-pev-sk-01',
       },
+      faultDrill: {
+        targetRole: 'cmo',
+        targetContainer: 'company-s4-sim-pev-sk-01-cmo',
+        offlineNoticeTag: 'sim-offline-notice-pev-sk-01',
+        offlineThreadKey: 'sim-offline-thread-pev-sk-01',
+        offlineConsultId: 'consult_off1',
+        offlineDutySessionPath: '/data/home/sessions/--data-home-duty-workspace--/duty-off/session.v4.jsonl.zstd',
+      },
       liveLlm: {
         ceoContainer: 'company-s4-sim-pev-sk-01-ceo',
         ceoSessionId: 'session-1',
         ceoSessionPath: '/data/home/sessions/--data-workspace--/session-1/session.v4.jsonl.zstd',
         cfoContainer: 'company-s4-sim-pev-sk-01-cfo',
         cfoInboxPath: '/data/workspace/.dsh-company/collaboration-inbox.json',
+        targets: [
+          {
+            role: 'cfo',
+            tier1Scope: 'draft',
+            ceoSessionId: 'session-1',
+            ceoSessionPath: '/data/home/sessions/--data-workspace--/session-1/session.v4.jsonl.zstd',
+            hubConsultId: 'consult_cfo1',
+            targetContainer: 'company-s4-sim-pev-sk-01-cfo',
+            targetInboxPath: '/data/workspace/.dsh-company/collaboration-inbox.json',
+          },
+          {
+            role: 'vp-eng',
+            tier1Scope: 'consult-only',
+            ceoSessionId: 'session-2',
+            ceoSessionPath: '/data/home/sessions/--data-workspace--/session-2/session.v4.jsonl.zstd',
+            hubConsultId: 'consult_eng1',
+            targetContainer: 'company-s4-sim-pev-sk-01-vp-eng',
+            targetInboxPath: '/data/workspace/.dsh-company/collaboration-inbox.json',
+          },
+        ],
       },
     })
     expect(findManifestNeutralityViolations(skNonceManifest)).toEqual([])
@@ -288,6 +334,26 @@ describe('deploy-sim pure helpers', () => {
       expectedMinSeatEpoch: 2,
       backupDirRemoved: 'runtime/tmp/sim-ops-backup-pev-sk-01',
     })
+    expect(parsedOps.faultDrill?.targetRole).toBe('cmo')
+    expect(parsedOps.liveLlm?.targets).toHaveLength(2)
+    expect(() => parseDeploySimTraceManifest(JSON.stringify({
+      ...manifest,
+      faultDrill: {
+        targetRole: 'cfo',
+        targetContainer: 'company-s4-sim-pev-20261226-ab12-cfo',
+        offlineNoticeTag: 'sim-offline-notice-pev-20261226-ab12',
+        offlineThreadKey: 'sim-offline-thread-pev-20261226-ab12',
+      },
+    }))).toThrow(/expected consult-only seat/u)
+    expect(() => parseDeploySimTraceManifest(JSON.stringify({
+      ...manifest,
+      faultDrill: {
+        targetRole: 'cmo',
+        targetContainer: 'company-s4-sim-pev-20261226-ab12-cmo',
+        offlineNoticeTag: 'sim-offline-notice-wrong',
+        offlineThreadKey: 'sim-offline-thread-pev-20261226-ab12',
+      },
+    }))).toThrow(/offlineNoticeTag/u)
     expect(() => parseDeploySimTraceManifest(JSON.stringify({
       ...manifest,
       opsDrill: {

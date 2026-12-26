@@ -61,8 +61,8 @@ pnpm deploy:sim
 # 2) 全量 6 席 + 隔离运维演练（重启持久性 + 真 backup/restore-local 往返 + cfo token 热轮换与 Cookie 吊销，零碰日常栈与 s4-local.env）
 pnpm deploy:sim --ops-drill --nonce pev-20261226-ops --manifest runtime/tmp/pev-manifest-pev-20261226-ops.json
 
-# 3) 全量 6 席 + 真模型协作 P-E-V 盲验执行（按需追加 --build / --ops-drill；导出 Manifest v2）
-pnpm deploy:sim --seats all --live-llm --nonce pev-20261226-demo --manifest runtime/tmp/pev-manifest-pev-20261226-demo.json
+# 3) 全量 6 席 + 故障排队恢复 + 多席位真模型协作（含 consult-only 席位零越权写盘；可追加 --ops-drill；导出 Manifest v2）
+pnpm deploy:sim --seats all --fault-drill --live-llm --target-seats cfo,vp-eng --nonce pev-20261226-demo --manifest runtime/tmp/pev-manifest-pev-20261226-demo.json
 
 # 4) 只读取证快照（Validator 使用；再补 ≥2 条独立直查与语义审查）
 pnpm exec tsx tools/sim/deploy/inspect.ts --manifest runtime/tmp/pev-manifest-pev-20261226-demo.json --window-start <T_START> --window-end <T_END>
@@ -103,7 +103,8 @@ pnpm deploy:sim --cleanup runtime/tmp/pev-manifest-pev-20261226-demo.json
 |---|---|---|
 | **1. Lean Runtime & Web UI Auth** | 镜像体积、零编译器、含 `bwrap`、Hub `/health` 200、各席 `401→303→200` 与内存 | 任一容器异常、残留编译器或认证失败 |
 | **2. Per-Seat Isolation & Privacy Canary** | 每席独立命名卷、`collaboration.json`、CFO 私有金丝雀对 CEO 与 CFO `duty-workspace` 零可见 | 卷复用、`self` 错乱或金丝雀泄漏 |
-| **3. Cross-Container Hub Sync & Auth** | 无效 token 401、跨席写 403、并发 CAS 409、CEO↔CFO 双向同步与通知收件箱送达 | 认证越权、CAS 失效或未同步落盘 |
+| **3. Cross-Container Hub Sync & Auth** | 无效 token 401、跨席写/跨席读收件箱/伪造 `from` 403、并发 CAS 409、CEO↔CFO 双向同步与通知收件箱送达 | 认证越权、CAS 失效或未同步落盘 |
 | **4. In-Container Sandbox & Ops CLI** | 容器内 `verify-sandbox.ts` 与 `rotate-seat-tokens.ts --revoke-browser-only` dry-run | 沙箱或运维脚本不可用 |
 | **4b. Ops Resilience Drill**（`--ops-drill`） | 重启持久性、参数化 `backup-local.sh`→篡改→`restore-local.sh --yes` 往返、及 `cfo` token 热轮换+浏览器 Cookie 吊销后继续同步（临时 env 副本，零碰 `s4-local.env`） | 丢状态、恢复错卷、旧 token/Cookie 未 401 或泄露 token |
-| **5. Live LLM Multi-Container Collaboration** | CEO 容器真会话委派 `cfo` → Hub → CFO 容器独立 `duty-*` 会话代答（带「非终局」）→ CEO `turn/end` | 未走 Hub/CFO、无「非终局」、未 `turn/end` 或泄漏 |
+| **4c. Fault & Queue Recovery**（`--fault-drill`） | 停用首个 `consult-only` 席位 → 离线写入 Hub `notice`（含 `--live-llm` 时再排队 `pending` `consult`）→ 重启后自动投递/认领并回填 `non-final` 答复 | 离线消息丢失、未保持 `pending` 或重启未自动认领 |
+| **5. Live LLM Multi-Container Collaboration** | CEO 容器依次委派 `--target-seats`（默认 `cfo` + 首个 `consult-only` 席位）→ Hub → 各目标独立 `duty-*` 会话代答（带「非终局」、`consult-only` 零新增 deliverables 写入）→ CEO `turn/end` | 未走 Hub、无「非终局」、越权写盘、未 `turn/end` 或泄漏 |
