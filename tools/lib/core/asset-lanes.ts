@@ -677,6 +677,7 @@ export function planPrePush(paths: readonly string[]): PrePushPlan {
       // BUG-831：部署与开发入口变动调度属主单测，避免跳过 deploy-assets / hub-backup / team / dev-instance。
       if (path.startsWith('tools/deploy/')) {
         targetedSpecs.add('tests/tools/deploy-assets.spec.ts')
+        targetedSpecs.add('tests/tools/docker-stack.spec.ts')
         targetedSpecs.add('tests/tools/docker-verify.spec.ts')
         targetedSpecs.add('tests/tools/hub-backup.spec.ts')
       } else if (path === 'tools/dev/team.ts') {

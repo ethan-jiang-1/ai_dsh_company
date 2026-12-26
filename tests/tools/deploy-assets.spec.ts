@@ -471,6 +471,66 @@ describe('BUG-815：S4 Docker 镜像干净构建排除宿主产物并跑完整 v
     expect(vendorPkg.scripts?.['build:artifacts']).toContain('scripts/build.ts --scope artifacts')
     expect(vendorPkg.scripts?.['build:native-system']).toContain('native/system/scripts/build.ts --host-addon-only')
   })
+
+  it('uses a two-stage bookworm -> bookworm-slim Dockerfile that keeps build toolchains out of runtime', () => {
+    const dockerfile = readFileSync(join(ROOT, 'tools/deploy/Dockerfile'), 'utf8')
+    const builderMarker = 'FROM node:24.23.0-bookworm AS builder'
+    const runtimeMarker = 'FROM node:24.23.0-bookworm-slim AS runtime'
+    const builderIdx = dockerfile.indexOf(builderMarker)
+    const runtimeIdx = dockerfile.indexOf(runtimeMarker)
+    expect(builderIdx).toBeGreaterThan(-1)
+    expect(runtimeIdx).toBeGreaterThan(builderIdx)
+
+    const runtimeStage = dockerfile.slice(runtimeIdx)
+    const builderStage = dockerfile.slice(builderIdx, runtimeIdx)
+    expect(builderStage).toContain("find vendor/dsh -name '*.tsbuildinfo' -delete")
+    expect(builderStage).toContain("find packages/company-pack -name '*.tsbuildinfo' -delete")
+    expect(builderStage.indexOf("find vendor/dsh -name '*.tsbuildinfo' -delete"))
+      .toBeLessThan(builderStage.indexOf('COPY packages ./packages'))
+    expect(runtimeStage).toContain('bubblewrap')
+    expect(runtimeStage).not.toContain('build-essential')
+    expect(runtimeStage).not.toContain('musl-tools')
+    expect(runtimeStage).toContain('ENV COREPACK_HOME=/root/.cache/node/corepack')
+    expect(runtimeStage).toContain('COPY --from=builder /root/.cache/node/corepack /root/.cache/node/corepack')
+
+    const vendorCopyIdx = runtimeStage.indexOf('COPY --from=builder /app/vendor/dsh ./vendor/dsh')
+    const packagesCopyIdx = runtimeStage.indexOf('COPY --from=builder /app/packages ./packages')
+    const toolsCopyIdx = runtimeStage.indexOf('COPY --from=builder /app/tools ./tools')
+    expect(vendorCopyIdx).toBeGreaterThan(-1)
+    expect(packagesCopyIdx).toBeGreaterThan(vendorCopyIdx)
+    expect(toolsCopyIdx).toBeGreaterThan(vendorCopyIdx)
+
+    const readme = readFileSync(join(ROOT, 'README.md'), 'utf8')
+    expect(readme).toContain('./tools/deploy/README.md')
+  })
+
+  it('pre-copies every transitive local import of tools/dev/setup.ts before vendor-runtime in Dockerfile and docker-smoke.yml', () => {
+    const dockerfile = readFileSync(join(ROOT, 'tools/deploy/Dockerfile'), 'utf8')
+    const vendorRuntimeIdx = dockerfile.indexOf('tools/dev/setup.ts --step vendor-runtime')
+    expect(vendorRuntimeIdx).toBeGreaterThan(-1)
+    const beforeVendorRuntime = dockerfile.slice(0, vendorRuntimeIdx)
+    const workflow = readFileSync(join(ROOT, '.github/workflows/docker-smoke.yml'), 'utf8')
+
+    const seen = new Set<string>()
+    const queue = ['tools/dev/setup.ts']
+    while (queue.length > 0) {
+      const rel = queue.shift()!
+      if (seen.has(rel)) continue
+      seen.add(rel)
+      const text = readFileSync(join(ROOT, rel), 'utf8')
+      for (const match of text.matchAll(/^import\s+[^'"]+from\s+['"](\.[^'"]+)['"]/gmu)) {
+        const spec = match[1]
+        if (spec === undefined) continue
+        const resolved = join(rel, '..', spec).replaceAll('\\', '/')
+        queue.push(resolved)
+      }
+    }
+    expect(seen.size).toBeGreaterThan(1)
+    for (const rel of seen) {
+      expect(beforeVendorRuntime, `Dockerfile missing pre-COPY for ${rel}`).toContain(rel)
+      expect(workflow, `docker-smoke.yml missing path trigger for ${rel}`).toContain(`'${rel}'`)
+    }
+  })
 })
 
 

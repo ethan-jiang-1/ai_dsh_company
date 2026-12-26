@@ -8,7 +8,7 @@ issue 是「这一回要做这个」的显性化（Feature 或流程要求）：
 
 | 问题卡 | 状态 | 类型 | 毕业 | 摘要 |
 |---|---|---|---|---|
-| [2026-12-26-multi-role-docker-usability-and-packaging.md](2026-12-26-multi-role-docker-usability-and-packaging.md) | 推敲中 | Feature | 未定 | 多角色 Docker 本地运行体验、按需起子集、镜像瘦身与文档入口收口（S4-cloud 上云认证已挂起至 [suspended_issues](../_archive/suspended_issues/README.md)） |
+| _当前无活跃问题卡_ | — | — | — | 本地多角色 Docker 卡已归档 [settled_issues](../_archive/settled_issues/README.md)；S4-cloud 上云认证已挂起 [suspended_issues](../_archive/suspended_issues/README.md)（触发器见 [triggers.md](../triggers.md)） |
 
 > 本页仅登记活跃问题卡与写卡规范（受 `doc-budget` 活跃索引上限约束，不再堆叠已结卡摘要或近期归档墙）。已结卡片与 L1 冷账索引见 [`_archive/settled_issues/`](../_archive/settled_issues/README.md)，叫停问题见 [`_archive/suspended_issues/`](../_archive/suspended_issues/README.md)，已剪枝 L2 原文按需运行 `pnpm backlog:history -- <stem>`；现行决策与合同索引见 [`docs/`](../../docs/README.md)。
 

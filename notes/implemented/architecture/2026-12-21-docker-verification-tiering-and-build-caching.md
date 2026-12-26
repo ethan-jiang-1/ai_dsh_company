@@ -7,6 +7,7 @@ Status: implemented
 > Supersedes: 无
 
 > （2026-12-21）
+> 后续演进：部分被 [S4-local 多席位栈 CLI、两阶段瘦身运行时与主文档入口](./2026-12-26-multi-role-docker-stack-cli-and-slim-runtime.md) 取代（单阶段 Dockerfile 升级为两阶段 `bookworm` → `bookworm-slim` 运行时镜像）。
 
 ## 问题
 

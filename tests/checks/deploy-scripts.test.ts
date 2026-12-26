@@ -659,3 +659,111 @@ it('S4 full node-entry layout: backup-local → wipe → restore-local --yes res
   expect(readFileSync(join(ceoWs, '.dsh-company', 'collaboration.json'), 'utf8')).toBe(collabContent)
   expect(readFileSync(join(dataRoot, 'company-s4-hub-data', 'hub.sqlite'))).toEqual(hubBytes)
 })
+
+it('stack.ts supports subset up, safe down, latest URL redaction, and missing-env fail-fast via docker stub', () => {
+  const dir = makeTemp()
+  const binDir = join(dir, 'bin')
+  mkdirSync(binDir)
+  const logFile = join(dir, 'stack-docker.log')
+  const envFile = join(dir, 's4-local.env')
+  writeFileSync(envFile, 'DSH_HUB_COMPANY_ID=co\n', { mode: 0o600 })
+  const dockerStub = join(binDir, 'docker')
+  writeFileSync(
+    dockerStub,
+    `#!/usr/bin/env bash
+set -euo pipefail
+echo "$*" >> "$FAKE_DOCKER_LOG"
+case "\${1:-}" in
+  compose)
+    exit 0
+    ;;
+  inspect)
+    if [[ "\${FAKE_DAEMON_DOWN:-0}" == "1" ]]; then
+      echo "Cannot connect to the Docker daemon at unix:///var/run/docker.sock" >&2
+      exit 1
+    fi
+    if [[ "\${4:-}" == "company-s4-ceo" ]]; then
+      echo "running"
+      echo "2026-12-26T00:10:05.000000000Z"
+      exit 0
+    fi
+    echo "Error: No such object: \${4:-}" >&2
+    exit 1
+    ;;
+  logs)
+    if [[ "\${FAKE_LOGS_FAIL:-0}" == "1" ]]; then
+      echo "log stream failed" >&2
+      exit 1
+    fi
+    echo "dsh web: http://127.0.0.1:3181/?token=old-stale-tok"
+    echo "dsh web: http://127.0.0.1:3181/?token=fresh-live-tok"
+    echo "stderr noise dsh web: http://evil.example/?token=hijack" >&2
+    exit 0
+    ;;
+esac
+echo "unexpected args: $*" >&2
+exit 99
+`,
+    { mode: 0o755 },
+  )
+  chmodSync(dockerStub, 0o755)
+  const stubEnv = { ...process.env, PATH: `${binDir}:${process.env.PATH ?? ''}`, FAKE_DOCKER_LOG: logFile }
+  const runStack = (args: readonly string[]) =>
+    spawnSync(process.execPath, ['--import', 'tsx/esm', join(ROOT, 'tools/deploy/stack.ts'), ...args], {
+      encoding: 'utf8',
+      env: stubEnv,
+    })
+
+  const helpRes = runStack(['--help'])
+  expect(helpRes.status).toBe(0)
+  expect(helpRes.stdout).toContain('--seats')
+
+  const missingEnvRes = runStack(['up', '--env', join(dir, 'does-not-exist.env')])
+  expect(missingEnvRes.status).not.toBe(0)
+  expect(missingEnvRes.stderr).toContain('prepare-env.ts')
+
+  const dryRes = runStack(['up', '--seats', 'ceo,cfo', '--env', envFile, '--dry-run'])
+  expect(dryRes.status, dryRes.stderr).toBe(0)
+  expect(dryRes.stdout).toContain('up -d hub ceo cfo')
+
+  const upRes = runStack(['up', '--seats', 'core', '--env', envFile])
+  expect(upRes.status, upRes.stderr).toBe(0)
+
+  const downRes = runStack(['down', '--env', envFile])
+  expect(downRes.status, downRes.stderr).toBe(0)
+
+  const logged = readFileSync(logFile, 'utf8')
+  expect(logged).toContain('up -d hub ceo cfo cmo')
+  expect(logged).toContain(' down\n')
+  expect(logged).not.toContain(' -v')
+
+  const urlsRedacted = runStack(['urls', '--seats', 'ceo,cfo'])
+  expect(urlsRedacted.status, urlsRedacted.stderr).toBe(0)
+  expect(urlsRedacted.stdout).toContain('http://127.0.0.1:3181/?token=<redacted>')
+  expect(urlsRedacted.stdout).not.toContain('fresh-live-tok')
+  expect(urlsRedacted.stdout).not.toContain('old-stale-tok')
+  expect(urlsRedacted.stdout).toContain('absent')
+
+  const urlsRaw = runStack(['urls', '--seats', 'ceo', '--show-token'])
+  expect(urlsRaw.status, urlsRaw.stderr).toBe(0)
+  expect(urlsRaw.stdout).toContain('http://127.0.0.1:3181/?token=fresh-live-tok')
+  expect(urlsRaw.stdout).not.toContain('old-stale-tok')
+  expect(urlsRaw.stdout).not.toContain('hijack')
+  expect(readFileSync(logFile, 'utf8')).toContain('logs --since 2026-12-26T00:10:04.000Z company-s4-ceo')
+
+  const daemonDown = spawnSync(
+    process.execPath,
+    ['--import', 'tsx/esm', join(ROOT, 'tools/deploy/stack.ts'), 'urls', '--seats', 'ceo'],
+    { encoding: 'utf8', env: { ...stubEnv, FAKE_DAEMON_DOWN: '1' } },
+  )
+  expect(daemonDown.status).not.toBe(0)
+  expect(daemonDown.stderr).toContain('Cannot connect to the Docker daemon')
+
+  const logsFail = spawnSync(
+    process.execPath,
+    ['--import', 'tsx/esm', join(ROOT, 'tools/deploy/stack.ts'), 'urls', '--seats', 'ceo'],
+    { encoding: 'utf8', env: { ...stubEnv, FAKE_LOGS_FAIL: '1' } },
+  )
+  expect(logsFail.status).not.toBe(0)
+  expect(logsFail.stderr).toContain('docker logs failed')
+})

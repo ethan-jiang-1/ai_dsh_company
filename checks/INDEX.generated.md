@@ -42,13 +42,14 @@
 
 [cdp-probe](../probes/browser-visual/cdp-probe.ts)
 
-## 维护工具（tools/，39 = 37 tools + 2 queries）
+## 维护工具（tools/，40 = 38 tools + 2 queries）
 
-### deploy/（6）
+### deploy/（7）
 
 [hub-entry](../tools/deploy/hub-entry.ts) · [node-entry](../tools/deploy/node-entry.ts)
 [prepare-env](../tools/deploy/prepare-env.ts) · [rotate-seat-tokens](../tools/deploy/rotate-seat-tokens.ts)
-[verify-docker](../tools/deploy/verify-docker.ts) · [verify-sandbox](../tools/deploy/verify-sandbox.ts)
+[stack](../tools/deploy/stack.ts) · [verify-docker](../tools/deploy/verify-docker.ts)
+[verify-sandbox](../tools/deploy/verify-sandbox.ts)
 
 ### dev/（14）
 

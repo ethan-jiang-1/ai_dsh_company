@@ -33,6 +33,7 @@ export const DOCKER_FULL_SURFACE_GLOBS = [
   'tools/dev/hooks-install.mjs',
   'tools/dev/setup.ts',
   'tools/lib/core/client-bundle.ts',
+  'tools/lib/core/cpu-budget.ts',
   'tools/lib/core/pin.ts',
   // BUG-911：容器入口的直接依赖（hub-entry/node-entry/verify-docker import）。
   'tools/lib/core/repository-layout.ts',

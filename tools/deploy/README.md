@@ -21,19 +21,31 @@
 | VP-Sales | `company-s4-vp-sales` | 3185 | `company-s4-vp-sales-home` / `company-s4-vp-sales-workspace` |
 | COO | `company-s4-coo` | 3186 | `company-s4-coo-home` / `company-s4-coo-workspace` |
 
-## 手动启动（四步）
+## 快捷启停与席位 URL（推荐：`tools/deploy/stack.ts`）
 
 ```sh
-# 1) 生成 gitignored env：随机 seat token；从 dev credentials 读 API key（不打印）
+# 1) 首次生成 gitignored env（随机 seat token + 从 dev credentials 读 API key，不打印）
 pnpm exec tsx tools/deploy/prepare-env.ts
 
-# 2) 构建 + 起 7 个容器
+# 2) 启动全部 6 席 + Hub（或按需只起核心 3 席 core=ceo,cfo,cmo / 指定子集 ceo,cfo）
+pnpm exec tsx tools/deploy/stack.ts up --build
+pnpm exec tsx tools/deploy/stack.ts up --seats core
+pnpm exec tsx tools/deploy/stack.ts up --seats ceo,cfo
+
+# 3) 汇总运行中席位最新的 dsh web URL（默认脱敏 token；--show-token 打印可直接打开的链接，不落盘）
+pnpm exec tsx tools/deploy/stack.ts urls
+pnpm exec tsx tools/deploy/stack.ts urls --show-token
+
+# 4) 查看状态 / 停止（保留全部 13 个命名数据卷；传 --dry-run 可先预览 compose 命令）
+pnpm exec tsx tools/deploy/stack.ts status
+pnpm exec tsx tools/deploy/stack.ts down
+```
+
+如需直接调原生 `docker compose`（与上面等价）：
+
+```sh
 docker compose --env-file runtime/deploy/s4-local.env -f tools/deploy/compose.yaml up -d --build
-
-# 3) 看名字 / 状态 / 端口（应为 hub + 六席）
 docker compose --env-file runtime/deploy/s4-local.env -f tools/deploy/compose.yaml ps
-
-# 4) 拿每个节点的带 token URL（分别打开新标签页）
 docker compose --env-file runtime/deploy/s4-local.env -f tools/deploy/compose.yaml logs ceo | grep 'dsh web:'
 ```
 
@@ -41,11 +53,9 @@ docker compose --env-file runtime/deploy/s4-local.env -f tools/deploy/compose.ya
 本角色是「我的席位 · 本节点」，其余五席是「其他席位 · 独立节点」；不在席位表的角色显示
 「不在名册」，不是「本节点」。
 
-停止 / 清数据：
+清全部本地席位卷（破坏性）：
 
 ```sh
-docker compose --env-file runtime/deploy/s4-local.env -f tools/deploy/compose.yaml down
-# 仅当确实要清空全部本地席位卷时：
 docker compose --env-file runtime/deploy/s4-local.env -f tools/deploy/compose.yaml down -v
 ```
 
@@ -102,9 +112,9 @@ pnpm exec tsx tools/deploy/verify-docker.ts --no-cache
   env 传入；节点入口拒绝 `0.0.0.0`。
 - 公司脉搏默认关；需要 Hub 元数据面时在 env 设 `DSH_HUB_PULSE_SEATS=ceo,cfo`（只返回白名单席位，
   不含正文）；不设则 `GET /pulse` 404。
-- `Dockerfile` 按变更频率分层：先复制根锁文件、`packages/company-pack/package.json`、`setup.ts` 最小依赖与 `vendor/dsh`，
-  以 BuildKit pnpm store cache mount 装依赖并跑 `tools/dev/setup.ts --step vendor-runtime`（无 `.git` 时自动注入 `pin.ts` 的 `expectedSha`）；
-  最后再复制完整 `packages/` 与 `tools/` 跑 `tools/dev/setup.ts --step pack && --check`，改动业务代码无需重编 `vendor/dsh`。
+- `Dockerfile` 采用两阶段构建（`node:24.23.0-bookworm` `builder` → `node:24.23.0-bookworm-slim` `runtime`；详见 [Note](../../notes/implemented/architecture/2026-12-26-multi-role-docker-stack-cli-and-slim-runtime.md)）：
+  `builder` 按变更频率分层并用 BuildKit pnpm store cache mount 装依赖、编译 `vendor/dsh` 与 `landlock-run`/`system.node`、执行 `setup.ts --step pack && --check`；
+  `runtime` 仅保留 `bubblewrap`、`ca-certificates`、corepack 缓存与运行产物，剥离完整 Debian 开发镜像、`build-essential`、`musl-tools` 及 `.tsbuildinfo`/构建缓存，改动业务代码仍命中上游层缓存。
   不复制 `node_modules` / `runtime` / `.git` 或宿主机已构建产物（见根 `.dockerignore`）。
 - 镜像名 `dsh-company-s4:local`；容器名固定为 `company-s4-*`，**看名字就知道是谁**。
 - 若 `docker pull` 报 `docker-credential-desktop` 缺失：本机可用空临时 config + Docker Desktop socket：
