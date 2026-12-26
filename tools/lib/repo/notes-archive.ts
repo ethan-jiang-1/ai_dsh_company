@@ -11,7 +11,9 @@
  *    or `_backlog/_archive/` files.
  */
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from 'node:fs'
-import { basename, dirname, join, posix } from 'node:path'
+import { basename, dirname, join, posix, relative } from 'node:path'
+import { isCalendarDate } from '../core/calendar-date.ts'
+import { sourceMarkdownFiles } from '../core/markdown-links.ts'
 import { rewriteInboundLinks } from './backlog-close.ts'
 
 export interface NotesArchiveOptions {
@@ -49,8 +51,8 @@ function collectLiveMarkdownFiles(root: string, relDir: string, skipDirs: Readon
 
 /** Insert `Archived: YYYY-MM-DD` at line 4 (0-indexed line 3) of an implemented Note. */
 export function stampArchivedHeader(text: string, date: string): string {
-  if (!/^\d{4}-\d{2}-\d{2}$/u.test(date)) {
-    throw new Error(`notes-archive: invalid date "${date}" (expected YYYY-MM-DD)`)
+  if (!isCalendarDate(date)) {
+    throw new Error(`notes-archive: invalid calendar date "${date}" (expected valid YYYY-MM-DD)`)
   }
   const lines = text.split('\n')
   if (lines[2] !== 'Status: implemented') {
@@ -87,17 +89,21 @@ export function planNotesArchive(root: string, options: NotesArchiveOptions): No
   const archivedText = stampArchivedHeader(rawText, options.date)
   const pathMap = new Map<string, string>([[fromRel, toRel]])
 
+  // Cover every live Markdown surface checked by `md-links` (`sourceMarkdownFiles`), plus `tests/`
+  // and `_backlog/_archive/settled_issues/` (enforced by `backlog-liveness` `去向=note`), while NEVER
+  // touching sealed `notes/archived/` files.
   const liveCandidates: string[] = [
-    ...collectLiveMarkdownFiles(root, 'docs', new Set()),
-    ...collectLiveMarkdownFiles(root, 'notes', new Set(['archived'])),
-    ...collectLiveMarkdownFiles(root, '_backlog', new Set(['_archive'])),
-    ...['AGENTS.md', 'README.md'].filter(f => existsSync(join(root, f))),
+    ...sourceMarkdownFiles(root).map(abs => normalizePosix(relative(root, abs))),
+    ...collectLiveMarkdownFiles(root, 'tests', new Set()),
+    ...collectLiveMarkdownFiles(root, '_backlog/_archive/settled_issues', new Set()),
   ]
 
   const inboundWrites: Array<{ readonly rel: string; readonly content: string }> = []
   for (const rel of [...new Set(liveCandidates)].sort()) {
-    if (rel === fromRel || basename(rel) === '.DS_Store') continue
-    const current = readFileSync(join(root, rel), 'utf8')
+    if (rel === fromRel || rel.startsWith('notes/archived/') || basename(rel) === '.DS_Store') continue
+    const abs = join(root, rel)
+    if (!existsSync(abs)) continue
+    const current = readFileSync(abs, 'utf8')
     const rewritten = rewriteInboundLinks(current, rel, pathMap)
     if (rewritten !== current) inboundWrites.push({ rel, content: rewritten })
   }

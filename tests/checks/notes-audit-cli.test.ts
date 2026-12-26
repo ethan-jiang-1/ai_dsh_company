@@ -281,7 +281,39 @@ test('W4-S1：notes:for-diff 按 git diff 批量汇总活跃 Owns Note 与 rejec
     ])
     assert.deepEqual(payload.hits[0]?.matchedPaths, ['packages/app/index.ts'])
 
-    // 验证 backlog-close 与 notes-archive CLI 对未知旗标 fail-closed (exit 2) 且 --help 退出 0
+    // 盲审回归（BLOCKER 3 + NIT 7）：非 ASCII 路径不被 quotepath 转义漏掉；--base=<ref> 支持等号；无效 --base 与非 git 目录 fail-closed 退出 2
+    write(root, 'docs/中文手册.md', '# v1\n')
+    write(
+      root,
+      'notes/implemented/process/2026-12-26-cn.md',
+      '# Agent Note: cn\n\nStatus: implemented\n\n> Owns: `docs/中文手册.md`\n> Pin: 无 — 测试\n> Supersedes: 无\n\n## 问题\n\nx\n',
+    )
+    assert.equal(git(['add', '-A']).status, 0)
+    assert.equal(git(['commit', '-m', 'add cn doc']).status, 0)
+    write(root, 'docs/中文手册.md', '# v2\n')
+    assert.equal(git(['add', 'docs/中文手册.md']).status, 0)
+    assert.equal(git(['commit', '-m', 'update cn doc']).status, 0)
+
+    const cnRes = runProbe(['--root', root, '--for-diff', '--base=HEAD~1', '--json'], root)
+    assert.equal(cnRes.status, 0, cnRes.stderr)
+    const cnPayload = JSON.parse(cnRes.stdout) as { changedFiles: string[]; hits: Array<{ file: string }> }
+    assert.deepEqual(cnPayload.changedFiles, ['docs/中文手册.md'])
+    assert.deepEqual(cnPayload.hits.map(h => h.file), ['notes/implemented/process/2026-12-26-cn.md'])
+
+    const badBase = runProbe(['--root', root, '--for-diff', '--base', 'refs/does-not-exist-999', '--json'], root)
+    assert.equal(badBase.status, 2)
+    assert.match(badBase.stderr, /git .* 失败/)
+
+    const nonGit = mkdtempSync(join(tmpdir(), 'notes-for-diff-nongit-'))
+    try {
+      write(nonGit, 'notes/implemented/process/2026-12-26-x.md', '# Agent Note: x\n\nStatus: implemented\n')
+      const nonGitRes = runProbe(['--root', nonGit, '--for-diff', '--json'], nonGit)
+      assert.equal(nonGitRes.status, 2)
+    } finally {
+      rmSync(nonGit, { recursive: true, force: true })
+    }
+
+    // 验证 backlog-close 与 notes-archive CLI 对未知旗标与非法日期 fail-closed (exit 2) 且 --help 退出 0
     for (const script of ['tools/repo/backlog-close.ts', 'tools/repo/notes-archive.ts']) {
       const absScript = join(process.cwd(), script)
       const help = spawnSync(process.execPath, ['--import', TSX_LOADER, absScript, '--help'], { cwd: root, encoding: 'utf8' })
@@ -289,6 +321,12 @@ test('W4-S1：notes:for-diff 按 git diff 批量汇总活跃 Owns Note 与 rejec
       const badFlag = spawnSync(process.execPath, ['--import', TSX_LOADER, absScript, '--unknown-flag'], { cwd: root, encoding: 'utf8' })
       assert.equal(badFlag.status, 2)
     }
+    const badDate = spawnSync(
+      process.execPath,
+      ['--import', TSX_LOADER, join(process.cwd(), 'tools/repo/notes-archive.ts'), '--note', 'notes/implemented/process/2026-12-26-cn.md', '--date', '2026-99-99', '--dry-run'],
+      { cwd: root, encoding: 'utf8' },
+    )
+    assert.equal(badDate.status, 2)
   } finally {
     rmSync(root, { recursive: true, force: true })
   }

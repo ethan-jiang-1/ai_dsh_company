@@ -24,37 +24,52 @@ if (argv.includes('--help') || argv.includes('-h')) {
   process.exit(0)
 }
 const KNOWN = new Set(['--json', '--strict', '--root', '--for', '--for-diff', '--base', '--archived', '--drift', '--max-drift-days', '--help'])
+const VALUE_FLAGS = new Set(['--root', '--for', '--base', '--max-drift-days'])
+const parsedValues = new Map<string, string>()
 for (let i = 0; i < argv.length; i++) {
   const token = argv[i]
   if (token === undefined || token === '--' || !token.startsWith('--')) continue
+  const eqAt = token.indexOf('=')
+  if (eqAt > 0) {
+    const flagName = token.slice(0, eqAt)
+    const inlineVal = token.slice(eqAt + 1)
+    if (!VALUE_FLAGS.has(flagName)) {
+      console.error(`未知旗标 ${token}——认识：--root <仓库根> / --json / --strict / --for <path> / --for-diff / --base <ref> / --archived / --drift / --max-drift-days <N>`)
+      process.exit(2)
+    }
+    if (inlineVal === '') {
+      console.error(USAGE)
+      process.exit(2)
+    }
+    parsedValues.set(flagName, inlineVal)
+    continue
+  }
   if (!KNOWN.has(token)) {
     console.error(`未知旗标 ${token}——认识：--root <仓库根> / --json / --strict / --for <path> / --for-diff / --base <ref> / --archived / --drift / --max-drift-days <N>`)
     process.exit(2)
   }
-  if (token === '--root' || token === '--for' || token === '--base' || token === '--max-drift-days') {
+  if (VALUE_FLAGS.has(token)) {
     const next = argv[i + 1]
     if (next === undefined || next.startsWith('--')) {
       console.error(USAGE)
       process.exit(2)
     }
+    parsedValues.set(token, next)
     i++
   }
 }
-const rootAt = argv.indexOf('--root')
-const root = rootAt === -1 ? process.cwd() : (argv[rootAt + 1] ?? process.cwd())
+const root = parsedValues.get('--root') ?? process.cwd()
 const asJson = argv.includes('--json')
 const strict = argv.includes('--strict')
-const forAt = argv.indexOf('--for')
-const forPath = forAt === -1 ? undefined : argv[forAt + 1]
+const forPath = parsedValues.get('--for')
 const forDiff = argv.includes('--for-diff')
-const baseAt = argv.indexOf('--base')
-const diffBase = baseAt === -1 ? undefined : argv[baseAt + 1]
+const diffBase = parsedValues.get('--base')
 const includeArchived = argv.includes('--archived')
 const drift = argv.includes('--drift')
-const maxDriftAt = argv.indexOf('--max-drift-days')
-const maxDriftDays = maxDriftAt === -1 ? undefined : Number(argv[maxDriftAt + 1])
+const maxDriftRaw = parsedValues.get('--max-drift-days')
+const maxDriftDays = maxDriftRaw === undefined ? undefined : Number(maxDriftRaw)
 if (maxDriftDays !== undefined && (!Number.isInteger(maxDriftDays) || maxDriftDays < 0)) {
-  console.error(`notes-audit: --max-drift-days 需要非负整数，收到 ${String(argv[maxDriftAt + 1])}`)
+  console.error(`notes-audit: --max-drift-days 需要非负整数，收到 ${String(maxDriftRaw)}`)
   process.exit(2)
 }
 
@@ -282,18 +297,20 @@ function queryNotesForPath(rawTarget: string) {
 function readGitDiffPaths(baseRef: string | undefined): string[] {
   const run = (gitArgs: readonly string[]): string[] => {
     try {
-      const out = execFileSync('git', ['-C', root, ...gitArgs], {
+      const out = execFileSync('git', ['-C', root, '-c', 'core.quotepath=false', ...gitArgs], {
         encoding: 'utf8',
-        stdio: ['ignore', 'pipe', 'ignore'],
+        stdio: ['ignore', 'pipe', 'pipe'],
       })
-      return out.split('\n').map(line => line.trim()).filter(Boolean)
-    } catch {
-      return []
+      return out.split('\0').map(line => line.trim()).filter(Boolean)
+    } catch (error: unknown) {
+      const detail = error instanceof Error ? error.message : String(error)
+      console.error(`notes-audit: --for-diff 执行 git ${gitArgs.join(' ')} 失败（请检查 --root 是否为 git 仓库、--base ref 是否存在）：${detail}`)
+      process.exit(2)
     }
   }
   const files = baseRef === undefined
-    ? [...run(['diff', '--name-only']), ...run(['diff', '--cached', '--name-only'])]
-    : run(['diff', '--name-only', `${baseRef}...HEAD`])
+    ? [...run(['diff', '--name-only', '-z']), ...run(['diff', '--cached', '--name-only', '-z'])]
+    : run(['diff', '--name-only', '-z', `${baseRef}...HEAD`])
   return [...new Set(files.map(normalizeRepoPath))].sort()
 }
 

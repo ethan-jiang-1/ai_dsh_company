@@ -12,7 +12,10 @@
  *    (and optionally plan archiving them into `_backlog/_archive/research/<topic>/`).
  */
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from 'node:fs'
-import { basename, dirname, join, posix } from 'node:path'
+import { basename, dirname, join, posix, relative } from 'node:path'
+import { isCalendarDate } from '../core/calendar-date.ts'
+import { sourceMarkdownFiles } from '../core/markdown-links.ts'
+import { headingSections, parseFrontmatter } from '../core/repo-markdown.ts'
 
 export type CloseOutcome = 'settled' | 'suspended' | 'fixed'
 
@@ -145,6 +148,30 @@ function extractOpenedDate(text: string, fallbackDate: string): string {
   return match?.[1] ?? fallbackDate
 }
 
+function splitCardHeaderAndBody(text: string): { readonly header: string; readonly body: string } {
+  const firstH2 = headingSections(text, { depth: 2 })[0]
+  if (firstH2 === undefined) return { header: text, body: '' }
+  const lines = text.split('\n')
+  const cut = Math.max(0, firstH2.startLine - 1)
+  return {
+    header: `${lines.slice(0, cut).join('\n')}\n`,
+    body: lines.slice(cut).join('\n'),
+  }
+}
+
+function replaceFrontmatterStatus(header: string, targetStatus: string): string {
+  const fm = parseFrontmatter(header)
+  if (!fm.present) return header
+  const lines = header.split('\n')
+  const fmEnd = Math.max(0, fm.bodyStartLine - 1)
+  const fmLines = lines.slice(0, fmEnd).map(line => (
+    /^(status:\s*)([^\n]+)$/u.test(line)
+      ? line.replace(/^(status:\s*)([^\n]+)$/u, (_m, prefix: string) => `${prefix}${targetStatus}`)
+      : line
+  ))
+  return [...fmLines, ...lines.slice(fmEnd)].join('\n')
+}
+
 function updateCardMetadata(
   text: string,
   outcome: CloseOutcome,
@@ -152,22 +179,48 @@ function updateCardMetadata(
   destination: string | undefined,
 ): string {
   const targetStatus = outcome === 'settled' ? '已结' : outcome === 'suspended' ? '叫停' : '已修'
-  let next = text.replace(/^(status:\s*)([^\n]+)$/mu, `$1${targetStatus}`)
-  next = next.replace(/状态：[^｜\n]+/u, `状态：${targetStatus}`)
-  next = next.replace(/可关闭：[否是]/u, '可关闭：是')
-  if (review !== undefined && review.trim() !== '') {
-    if (/审查：/u.test(next)) {
-      next = next.replace(/审查：[^\n]+/u, `审查：${review.trim()}`)
-    } else if (/^>[^\n]*可关闭：是/mu.test(next)) {
-      next = next.replace(/(^>[^\n]*可关闭：是[^\n]*)/mu, `$1 ｜ 审查：${review.trim()}`)
-    } else {
-      next = next.replace(/(^>[^\n]*状态：[^\n]*)/mu, `$1 ｜ 审查：${review.trim()}`)
+  const { header, body } = splitCardHeaderAndBody(text)
+  const fmUpdated = replaceFrontmatterStatus(header, targetStatus)
+  const trimmedReview = review?.trim() ?? ''
+  const trimmedDest = destination?.trim() ?? ''
+
+  let statusUpdated = false
+  let reviewUpdated = false
+  let destUpdated = false
+  let statusLineIdx = -1
+  const headerLines = fmUpdated.split('\n')
+
+  for (let i = 0; i < headerLines.length; i += 1) {
+    const rawLine = headerLines[i] ?? ''
+    if (!rawLine.startsWith('>')) continue
+    let line = rawLine
+    if (!statusUpdated && /状态：/u.test(line)) {
+      line = line.replace(/(状态：)([^｜|\n]*?)(?=\s*(?:[｜|]|$))/u, (_m, prefix: string) => `${prefix}${targetStatus}`)
+      statusUpdated = true
+      statusLineIdx = i
     }
+    if (outcome !== 'suspended' && /可关闭：[否是]/u.test(line)) {
+      line = line.replace(/可关闭：[否是]/u, () => '可关闭：是')
+      if (statusLineIdx < 0) statusLineIdx = i
+    }
+    if (trimmedReview !== '' && !reviewUpdated && /审查：/u.test(line)) {
+      line = line.replace(/(审查：)([^｜|\n]*?)(?=\s*(?:[｜|]|$))/u, (_m, prefix: string) => `${prefix}${trimmedReview}`)
+      reviewUpdated = true
+    }
+    if (trimmedDest !== '' && !destUpdated && /^>\s*\*\*结论\/去向\*\*：/u.test(line)) {
+      line = line.replace(/^(>\s*\*\*结论\/去向\*\*：)[^\n]*$/u, (_m, prefix: string) => `${prefix}${trimmedDest}`)
+      destUpdated = true
+    }
+    headerLines[i] = line
   }
-  if (destination !== undefined && destination.trim() !== '') {
-    next = next.replace(/^>\s*\*\*结论\/去向\*\*：[^\n]+$/mu, `> **结论/去向**：${destination.trim()}`)
+
+  if (trimmedReview !== '' && !reviewUpdated && statusLineIdx >= 0) {
+    const currentLine = headerLines[statusLineIdx] ?? ''
+    const sep = currentLine.includes('|') && !currentLine.includes('｜') ? ' | ' : ' ｜ '
+    headerLines[statusLineIdx] = `${currentLine}${sep}审查：${trimmedReview}`
   }
-  return next
+
+  return `${headerLines.join('\n')}${body}`
 }
 
 function removeTableRowForFile(readmeText: string, fileName: string): string {
@@ -234,6 +287,29 @@ function walkMarkdownFiles(root: string, relDir: string, skipDirs: ReadonlySet<s
   return out
 }
 
+function topicHasOtherActiveConsumer(
+  root: string,
+  topicRel: string,
+  movingCardRel: string,
+): boolean {
+  const bannerPath = join(root, topicRel, 'README.md')
+  if (!existsSync(bannerPath)) return false
+  const banner = readFileSync(bannerPath, 'utf8')
+  const consumerLine = /^>\s*消费者：(.+)$/mu.exec(banner)?.[1]
+  if (consumerLine === undefined) return false
+  for (const match of consumerLine.matchAll(MD_LINK_RE)) {
+    const href = match[2] ?? ''
+    if (isExternalHref(href)) continue
+    const { pathPart } = splitHref(href)
+    if (pathPart === '') continue
+    const resolved = normalizePosix(posix.join(topicRel, pathPart))
+    if (resolved === movingCardRel) continue
+    if (resolved.startsWith('_backlog/_archive/') || resolved.startsWith('notes/archived/')) continue
+    if (resolved.startsWith('_backlog/issues/') || resolved.startsWith('_backlog/bugs/')) return true
+  }
+  return false
+}
+
 function detectOrphanResearch(root: string, movingCardRel: string): string[] {
   const researchDir = join(root, '_backlog/research')
   if (!existsSync(researchDir)) return []
@@ -244,22 +320,28 @@ function detectOrphanResearch(root: string, movingCardRel: string): string[] {
   }
   if (referencedTopics.size === 0) return []
 
-  const activeIssueFiles = walkMarkdownFiles(root, '_backlog/issues', new Set())
-    .filter(rel => rel !== movingCardRel && basename(rel) !== 'README.md' && basename(rel) !== 'AGENTS.md')
-  const activeIssueContents = activeIssueFiles.map(rel => readFileSync(join(root, rel), 'utf8'))
+  const activeCardFiles = [
+    ...walkMarkdownFiles(root, '_backlog/issues', new Set()),
+    ...walkMarkdownFiles(root, '_backlog/bugs', new Set()),
+  ].filter(rel => rel !== movingCardRel && basename(rel) !== 'README.md' && basename(rel) !== 'AGENTS.md')
+  const activeCardContents = activeCardFiles.map(rel => readFileSync(join(root, rel), 'utf8'))
 
   const orphans: string[] = []
   for (const topic of [...referencedTopics].sort()) {
     const topicRel = `_backlog/research/${topic}`
     if (!existsSync(join(root, topicRel, 'README.md'))) continue
-    const stillUsed = activeIssueContents.some(text => text.includes(`research/${topic}/`))
-    if (!stillUsed) orphans.push(topicRel)
+    const referencedByOtherCard = activeCardContents.some(text => text.includes(`research/${topic}/`))
+    if (referencedByOtherCard || topicHasOtherActiveConsumer(root, topicRel, movingCardRel)) continue
+    orphans.push(topicRel)
   }
   return orphans
 }
 
 /** Build a deterministic close-out plan for an active backlog issue or bug card. */
 export function planBacklogClose(root: string, options: BacklogCloseOptions): BacklogClosePlan {
+  if (!isCalendarDate(options.date)) {
+    throw new Error(`backlog-close: invalid calendar date "${options.date}" (expected valid YYYY-MM-DD)`)
+  }
   const fromRel = normalizePosix(options.cardRel)
   const isIssue = fromRel.startsWith('_backlog/issues/') && fromRel.endsWith('.md')
   const isBug = fromRel.startsWith('_backlog/bugs/') && fromRel.endsWith('.md')
@@ -380,20 +462,21 @@ export function planBacklogClose(root: string, options: BacklogCloseOptions): Ba
     }
   }
 
-  // 5. Rewrite inbound links in live docs, active notes, and backlog (NEVER touch notes/archived/).
-  const scanRoots: Array<{ readonly dir: string; readonly skip: ReadonlySet<string> }> = [
-    { dir: '_backlog', skip: new Set() },
-    { dir: 'docs', skip: new Set() },
-    { dir: 'notes', skip: new Set(['archived']) },
-  ]
+  // 5. Rewrite inbound links across all md-links source trees, tests/*.md, and _backlog/_archive/ (NEVER touch notes/archived/).
   const movedOldSet = new Set(pathMap.keys())
-  for (const { dir, skip } of scanRoots) {
-    for (const rel of walkMarkdownFiles(root, dir, skip)) {
-      if (movedOldSet.has(rel) || rel === activeReadmeRel || rel === archiveReadmeRel) continue
-      const current = writes.get(rel) ?? readFileSync(join(root, rel), 'utf8')
-      const rewritten = rewriteInboundLinks(current, rel, pathMap)
-      if (rewritten !== current) writes.set(rel, rewritten)
-    }
+  const inboundCandidates = new Set<string>([
+    ...sourceMarkdownFiles(root).map(abs => normalizePosix(relative(root, abs))),
+    ...walkMarkdownFiles(root, 'tests', new Set()),
+    ...walkMarkdownFiles(root, '_backlog/_archive', new Set()),
+  ])
+  for (const rel of [...inboundCandidates].sort()) {
+    if (rel.startsWith('notes/archived/')) continue
+    if (movedOldSet.has(rel) || rel === activeReadmeRel || rel === archiveReadmeRel) continue
+    const abs = join(root, rel)
+    if (!existsSync(abs)) continue
+    const current = writes.get(rel) ?? readFileSync(abs, 'utf8')
+    const rewritten = rewriteInboundLinks(current, rel, pathMap)
+    if (rewritten !== current) writes.set(rel, rewritten)
   }
 
   return {

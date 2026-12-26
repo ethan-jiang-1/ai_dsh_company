@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { backlogLivenessProblems } from '../../checks/lib/backlog-liveness.ts'
+import { validateMarkdownLinks } from '../../tools/lib/core/markdown-links.ts'
 import { applyBacklogClosePlan, planBacklogClose } from '../../tools/lib/repo/backlog-close.ts'
 import { applyNotesArchivePlan, planNotesArchive, stampArchivedHeader } from '../../tools/lib/repo/notes-archive.ts'
 
@@ -288,10 +289,125 @@ describe('W4-S1：backlog-close 与 notes-archive 纯逻辑沙盒闭环', () => 
 
     // 负例 fail-closed
     expect(() => stampArchivedHeader('# bad\n\nStatus: proposed\n', '2026-12-26')).toThrow(/Status: implemented/)
-    expect(() => stampArchivedHeader('# bad\n\nStatus: implemented\n', 'bad-date')).toThrow(/invalid date/)
+    expect(() => stampArchivedHeader('# bad\n\nStatus: implemented\n', 'bad-date')).toThrow(/invalid calendar date/)
     expect(() => stampArchivedHeader('# bad\n\nStatus: implemented\nArchived: 2026-12-01\n', '2026-12-26')).toThrow(/already contains Archived/)
     expect(() => planNotesArchive(root, { noteRel: 'docs/policy.md', date: '2026-12-26' })).toThrow(/must match/)
     expect(() => planNotesArchive(root, { noteRel: 'notes/implemented/process/README.md', date: '2026-12-26' })).toThrow(/index file/)
     expect(() => planNotesArchive(root, { noteRel: 'notes/implemented/process/missing.md', date: '2026-12-26' })).toThrow(/not found/)
+    expect(() => stampArchivedHeader('# ok\n\nStatus: implemented\n', '2026-99-99')).toThrow(/invalid calendar date/)
+  })
+
+  it('盲审回归：正文含 审查： 不污染状态行、ASCII 竖线不截断、suspended 保留可关闭、活 bug 消费者保住 research、notes-archive 覆盖全 md-links 源树与 settled_issues', () => {
+    const root = mkdtempSync(join(tmpdir(), 'w4-interrogate-reg-'))
+    sandboxes.push(root)
+    seedBacklogSkeleton(root)
+
+    write(root, 'tests/tools/pin-target.spec.ts', '// pin\n')
+    write(root, 'notes/implemented/process/2026-12-26-reg.md', [
+      '# Agent Note: reg',
+      '',
+      'Status: implemented',
+      '',
+      '> Owns: `docs/policy.md`',
+      '> Pin: `tests/tools/pin-target.spec.ts`',
+      '> Supersedes: 无',
+      '',
+    ].join('\n'))
+    write(root, 'docs/policy.md', '# Policy\n')
+    write(root, '_backlog/issues/README.md', '| 问题卡 |\n|---|\n| [2026-12-26-body-review.md](2026-12-26-body-review.md) |\n| [2026-12-26-ascii-pipe.md](2026-12-26-ascii-pipe.md) |\n')
+    write(root, '_backlog/_archive/settled_issues/README.md', '# settled\n（共 0 张）\n| 日期 | 结论卡 | 状态 | 标题 |\n|---|---|---|---|\n')
+    write(root, '_backlog/_archive/suspended_issues/README.md', '# suspended\n| 问题卡 | 叫停日 | 一句话 |\n|---|---|---|\n')
+
+    // 1. BLOCKER 1: body prose contains `审查：` AND card uses ASCII `|` pipe — must NOT corrupt body or truncate status line
+    write(root, '_backlog/issues/2026-12-26-body-review.md', [
+      '---',
+      'status: 待落地',
+      'opened: 2026-12-26',
+      '---',
+      '',
+      '# 推敲：正文含审查字样',
+      '',
+      '> 立卡：2026-12-26 | 状态：待落地 | 类型：Task | 毕业：做 | 可关闭：否',
+      '>',
+      '> **结论/去向**：note — 待定',
+      '',
+      '## 关闭条件',
+      '状态行严禁写 `审查：跳过`，必须走独立盲审。',
+      '',
+    ].join('\n'))
+    const bodyPlan = planBacklogClose(root, {
+      cardRel: '_backlog/issues/2026-12-26-body-review.md',
+      review: 'agent — 独立只读盲审 BLOCKER=0',
+      destination: 'note — 已落于 [reg](../../../notes/implemented/process/2026-12-26-reg.md)',
+      date: '2026-12-26',
+    })
+    applyBacklogClosePlan(root, bodyPlan)
+    const closedBody = readFileSync(join(root, '_backlog/_archive/settled_issues/2026-12-26-body-review.md'), 'utf8')
+    expect(closedBody).toContain('> 立卡：2026-12-26 | 状态：已结 | 类型：Task | 毕业：做 | 可关闭：是 | 审查：agent — 独立只读盲审 BLOCKER=0')
+    expect(closedBody).toContain('状态行严禁写 `审查：跳过`，必须走独立盲审。')
+    expect(backlogLivenessProblems(join(root, '_backlog'))).toEqual([])
+
+    // 2. NIT 5: suspended outcome keeps 可关闭：否 intact & NIT 6 rejects invalid calendar date
+    write(root, '_backlog/issues/2026-12-26-ascii-pipe.md', '---\nstatus: 推敲中\nopened: 2026-12-26\n---\n\n# 叫停示例\n\n> 立卡：2026-12-26 | 状态：推敲中 | 类型：Task | 毕业：未定 | 可关闭：否\n')
+    expect(() => planBacklogClose(root, { cardRel: '_backlog/issues/2026-12-26-ascii-pipe.md', outcome: 'suspended', date: '2026-02-30' })).toThrow(/invalid calendar date/)
+    const suspPlan = planBacklogClose(root, {
+      cardRel: '_backlog/issues/2026-12-26-ascii-pipe.md',
+      outcome: 'suspended',
+      date: '2026-12-26',
+    })
+    applyBacklogClosePlan(root, suspPlan)
+    const suspendedText = readFileSync(join(root, '_backlog/_archive/suspended_issues/2026-12-26-ascii-pipe.md'), 'utf8')
+    expect(suspendedText).toContain('状态：叫停')
+    expect(suspendedText).toContain('可关闭：否')
+
+    // 3. WARNING 4: active bug in research > 消费者： prevents prematurely classifying research as orphan
+    write(root, '_backlog/bugs/README.md', '# bugs\n| [BUG-905](BUG-905-active.md) |\n')
+    write(root, '_backlog/bugs/BUG-905-active.md', '---\nstatus: 调查中\nseverity: P1\nopened: 2026-12-26\n---\n# BUG-905\n\n> 严重级别：P1 ｜ 发现：2026-12-26 ｜ 状态：调查中\n')
+    write(root, '_backlog/research/README.md', '# research\n| [shared-topic](shared-topic/README.md) |\n')
+    write(root, '_backlog/research/shared-topic/README.md', [
+      '---',
+      'status: 已定性',
+      'opened: 2026-12-26',
+      '---',
+      '# Shared Topic',
+      '> 问题：共享研究',
+      '> 消费者：[issue](../../issues/2026-12-26-shared.md) · [BUG-905](../../bugs/BUG-905-active.md)',
+      '> 产出的卡：—',
+      '> 结论：持续跟踪',
+      '',
+    ].join('\n'))
+    write(root, '_backlog/issues/README.md', '# issues\n| [2026-12-26-shared.md](2026-12-26-shared.md) |\n')
+    write(root, '_backlog/issues/2026-12-26-shared.md', [
+      '---',
+      'status: 推敲中',
+      'opened: 2026-12-26',
+      '---',
+      '# Shared Issue',
+      '> 立卡：2026-12-26 ｜ 状态：推敲中 ｜ 类型：Task ｜ 毕业：未定 ｜ 可关闭：否',
+      '> **来源研究**：[shared](../research/shared-topic/README.md)',
+      '',
+    ].join('\n'))
+    const sharedPlan = planBacklogClose(root, {
+      cardRel: '_backlog/issues/2026-12-26-shared.md',
+      date: '2026-12-26',
+      archiveResearch: true,
+    })
+    expect(sharedPlan.orphanResearch).toEqual([])
+
+    // 4. BLOCKER 2: notes-archive rewrites tools/, tests/, AND _backlog/_archive/settled_issues/
+    //    so md-links & backlogLivenessProblems both stay green
+    write(root, 'tools/sim/README.md', '# Sim\n\nSee [reg](../../notes/implemented/process/2026-12-26-reg.md).\n')
+    write(root, 'tests/README.md', '# Tests\n\nSee [reg](../notes/implemented/process/2026-12-26-reg.md).\n')
+    const notePlan = planNotesArchive(root, {
+      noteRel: 'notes/implemented/process/2026-12-26-reg.md',
+      date: '2026-12-26',
+    })
+    applyNotesArchivePlan(root, notePlan)
+    expect(readFileSync(join(root, 'tools/sim/README.md'), 'utf8')).toContain('../../notes/archived/process/2026-12-26-reg.md')
+    expect(readFileSync(join(root, 'tests/README.md'), 'utf8')).toContain('../notes/archived/process/2026-12-26-reg.md')
+    expect(readFileSync(join(root, '_backlog/_archive/settled_issues/2026-12-26-body-review.md'), 'utf8'))
+      .toContain('../../../notes/archived/process/2026-12-26-reg.md')
+    expect(validateMarkdownLinks(root).violations).toEqual([])
+    expect(backlogLivenessProblems(join(root, '_backlog'))).toEqual([])
   })
 })

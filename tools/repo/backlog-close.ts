@@ -3,6 +3,7 @@
 // 何时跑：结案归档一张活跃 `_backlog/issues/` 或 `_backlog/bugs/` 卡片时（支持 `--dry-run` 预览）；`pnpm backlog:close`。
 import { prepareKnownFlagsArgv, readOptionalFlagValue } from '../drivers/cli-args.ts'
 import { moveGitOrRename } from '../drivers/note-archive-git.ts'
+import { isCalendarDate } from '../lib/core/calendar-date.ts'
 import { repositoryRoot as DEFAULT_ROOT } from '../lib/core/repository-layout.ts'
 import {
   applyBacklogClosePlan,
@@ -35,8 +36,8 @@ if (rawOutcome !== undefined && rawOutcome !== 'settled' && rawOutcome !== 'susp
 }
 const outcome: CloseOutcome | undefined = rawOutcome
 const date = readOptionalFlagValue(args, '--date') ?? new Date().toISOString().slice(0, 10)
-if (!/^\d{4}-\d{2}-\d{2}$/u.test(date)) {
-  console.error(`backlog-close: --date 须为 YYYY-MM-DD，收到：${date}`)
+if (!isCalendarDate(date)) {
+  console.error(`backlog-close: --date 须为合法公历日期 YYYY-MM-DD，收到：${date}`)
   process.exit(2)
 }
 const root = readOptionalFlagValue(args, '--root') ?? DEFAULT_ROOT

@@ -5,6 +5,7 @@ import { spawnSync } from 'node:child_process'
 import { join } from 'node:path'
 import { prepareKnownFlagsArgv, readOptionalFlagValue } from '../drivers/cli-args.ts'
 import { moveGitOrRename } from '../drivers/note-archive-git.ts'
+import { isCalendarDate } from '../lib/core/calendar-date.ts'
 import { repositoryRoot as DEFAULT_ROOT } from '../lib/core/repository-layout.ts'
 import { applyNotesArchivePlan, planNotesArchive } from '../lib/repo/notes-archive.ts'
 
@@ -26,6 +27,10 @@ if (noteRel === undefined || noteRel.trim() === '') {
   process.exit(2)
 }
 const date = readOptionalFlagValue(args, '--date') ?? new Date().toISOString().slice(0, 10)
+if (!isCalendarDate(date)) {
+  console.error(`notes-archive: --date 须为合法公历日期 YYYY-MM-DD，收到：${date}`)
+  process.exit(2)
+}
 const root = readOptionalFlagValue(args, '--root') ?? DEFAULT_ROOT
 const dryRun = args.includes('--dry-run')
 const skipSeal = args.includes('--no-seal')
