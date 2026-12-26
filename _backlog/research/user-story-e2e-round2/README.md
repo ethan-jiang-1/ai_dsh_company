@@ -17,6 +17,7 @@ opened: 2026-12-27
 | [2026-12-27-story-charters.md](2026-12-27-story-charters.md) | 28 条 Story Charter（前置 / 跨步动作 / 可见 Oracle / 只读真值 / 对抗变体 / no_claim） | 2026-12-27 |
 | [2026-12-27-exploration-log.md](2026-12-27-exploration-log.md) | 实跑命令、结果、证据路径与证伪留痕 | 2026-12-27 |
 | [2026-12-27-e2e-tooling-investment.md](2026-12-27-e2e-tooling-investment.md) | E2E 能力版图 × 缺口 × 投资裁决（含不投资清单与 journey 薄格式提案） | 2026-12-27 |
+| [2026-12-27-defect-tally.md](2026-12-27-defect-tally.md) | 28 张缺陷总表（22 P1 + 6 P2）与聚类 | 2026-12-27 |
 
 ## 结论（草案）
 
