@@ -41,7 +41,7 @@ intent: 逐条记下「跑了什么命令、观察到什么、证据在哪」，
 
 | 卡 | 复核命令（在仓库根跑） | 观察 |
 |---|---|---|
-| BUG-1184/1186/1187 | `npx vitest run runtime/tmp/hunt-ops-attention-own.spec.ts runtime/tmp/hunt-ops-more.spec.ts --config runtime/tmp/hunt-ops-vitest.config.ts --reporter=verbose` | 5/5 通过（测试断言的是“正确行为”，即红态被复现）：AttentionTab 旧 pending 不出现且未对 lead 调 pageHistory；共享 attention-source 能读出同一条；seat unavailable→done；in-flight 假全清；resolveSignoffReason 返空 |
+| BUG-1184/1186/1187 | `npx vitest run runtime/tmp/hunt-ops-attention-own.spec.ts runtime/tmp/hunt-ops-more.spec.ts --config runtime/tmp/hunt-ops-vitest.config.ts --reporter=verbose` | 5/5 passed（探针断言**固化当前错误观察** → 通过 = 复现成立，**不是**回归门）：AttentionTab 旧 pending 不出现且未对 lead 调 pageHistory；共享 attention-source 能读出同一条；seat unavailable→done；in-flight 假全清；resolveSignoffReason 返空 |
 | BUG-1188/1189/1190/1191 | `npx vitest run --config runtime/tmp/hunt-hq-vitest.config.ts runtime/tmp/hunt-hq-candidate1.spec.ts runtime/tmp/hunt-hq-candidate2.spec.tsx` | 4 failed / 4（断言正确行为）：dated slug ledgered=false；bucket1 文本 `待你亲自回答ceoNeed owner...`；company.md eof=false 无截断提示；切盘后 `OLD WORKSPACE ITEM` 仍在 |
 | BUG-1192 | `npx tsx runtime/tmp/hunt-chrome-live-06b.ts` | 填 wiki → 第一次点 productType：`select.disabled=true expanded=false menu=0`；等 950ms 再点：`expanded=true menu=1`；wiki 已恢复 |
 | 实测 `/api/session/page` 窗口 | `runtime/tmp/hunt-ops-live-12.ts` | maxMessages=50 → records 343 hasMore=true；maxMessages=800 → 659 hasMore=false（lead session） |
