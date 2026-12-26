@@ -10,15 +10,8 @@
 
 | 缺陷卡 | 严重级 | 状态 | 一句话 |
 |---|---|---|---|
-| [BUG-1185](BUG-1185-seat-terminal-unavailable-shown-as-done.md) | P1 | 修复就绪 | delegation terminal=unavailable 的席位被显示成 done/已交稿 |
 | [BUG-1188](BUG-1188-catalog-ledgered-misses-dated-slug-basename-match.md) | P1 | 调查中 | 日期前缀 slug 不做基名归一，已有台账的成品误标「未入台账」 |
-| [BUG-1189](BUG-1189-hq-multinode-inbox-stale-after-workspace-switch.md) | P1 | 修复就绪 | 多节点四桶收件箱跨盘不立即清空：旧盘待答项挂在新盘 HQ |
-| [BUG-1190](BUG-1190-company-charter-truncation-silent.md) | P1 | 修复就绪 | company.md 读至 200 行上限（eof=false）无截断提示，半份底牌当完整 |
-| [BUG-1191](BUG-1191-hq-bucket1-fromseat-raw-role-id.md) | P2 | 修复就绪 | 多节点四桶第 1 桶 fromSeat 显示裸 `ceo` 而非本地化角色标签 |
 | [BUG-1192](BUG-1192-strategy-wiki-blur-swallows-next-click.md) | P1 | 修复就绪 | 改完 wiki 立刻点 productType，第一次点击被 blur 自动保存的 disabled 吞掉 |
-| [BUG-1194](BUG-1194-multinode-suggest-signoff-runs-in-main-session-not-self-seat.md) | P1 | 修复就绪 | 多节点「提建议/请求签字」用主视图会话而非 self 席位 → proposerRole 记错 |
-| [BUG-1195](BUG-1195-corrupt-collaboration-inbox-silently-renders-empty-buckets.md) | P1 | 修复就绪 | collaboration-inbox 坏 JSON 静默当空，四桶无告警 |
-| [BUG-1198](BUG-1198-hq-rules-role-filter-survives-scope-switch.md) | P1 | 修复就绪 | HQ 规矩 role 筛选跨 scope 残留 → 新盘有规矩却「暂无」 |
 | [BUG-1199](BUG-1199-deliverables-highlight-rescrolls-on-every-render.md) | P2 | 调查中 | highlightedTarget 从不清理 → 每次重渲染都 scrollIntoView 抢滚动 |
 | [BUG-1204](BUG-1204-motion-dossier-citations-drop-after-240-line-preview.md) | P1 | 调查中 | 卷宗附卷溯源只抽 240 行预览 → 截断后的引用被静默丢 |
 | [BUG-1205](BUG-1205-list-form-meta-parses-to-zero-fields.md) | P1 | 调查中 | 列表式 meta.md 解析为 0 字段：成品无日期/类型/摘要 |
@@ -29,7 +22,7 @@
 | [BUG-1210](BUG-1210-missing-agentpresets-composed-fallback-hides-role-chip.md) | P1 | 修复就绪 | 无 agentPresets.composed fallback → 无 preset 记录的会话看不到角色 chip |
 | [BUG-1211](BUG-1211-strategy-wiki-save-aba-guard-unlocks-new-save.md) | P1 | 修复就绪 | StrategyPanel wiki 保存 A→B→A 的 finally 解掉新 save 的 busy（ABA） |
 
-> 第九轮（2026-12-27，用户故事第二轮端到端探索；研究题名页 [user-story-e2e-round2](../research/user-story-e2e-round2/README.md)）：本轮已入账 28 张（22 P1 + 6 P2）；用户同日授权系统化扫描并分批修复 → [5 批修复计划](../research/user-story-e2e-round2/2026-12-27-round2-fix-plan.md) 与下方「修复交接」。B1/B2 已修归档 10 张，余 18 张活跃。
+> 第九轮（2026-12-27，用户故事第二轮端到端探索；研究题名页 [user-story-e2e-round2](../research/user-story-e2e-round2/README.md)）：本轮已入账 28 张（22 P1 + 6 P2）；用户同日授权系统化扫描并分批修复 → [5 批修复计划](../research/user-story-e2e-round2/2026-12-27-round2-fix-plan.md) 与下方「修复交接」。B1/B2/B3 已修归档 17 张，余 11 张活跃。
 >
 > 第八轮（2026-12-24，48 张 `BUG-1133..1180`：6 P0 + 42 P1，48/48 已全部修复并归档至 [fixed_bugs](../_archive/fixed_bugs/README.md)）：修复计划与记录见 [归档研究题名页](../_archive/research/bug-hunt-round8/README.md)。
 > 第七轮（2026-12-23，70 张 `BUG-1063..1132`：12 P0 + 58 P1，已修归档）：见 [bug-hunt-round7](../_archive/research/bug-hunt-round7/README.md) 与 [计划与聚类](../_archive/research/bug-hunt-round7/2026-12-23-round7-bug-hunt-plan.md)。
@@ -56,10 +49,10 @@
 | B2-a | 1193,1203 | signoff reason 解析的空串 / 空 line 边界判据 | 空串不进候选；`sepIndex===0` 剥前导分隔符 | 2 | commit ab74f2f8 |
 | B2-b | 1200 | attention approval 行绕过 signoff 解析，raw reason 优先 displayReason | signoff approval 走 displayReason + parseSignoffReason | 2 | commit ab74f2f8 |
 | B2-c | 1201,1202 | BoardDecisionCard 与 vendor ask_user_question 契约分裂 | recommended 三件套；skip 态 + 提交判据 | 2 | commit ab74f2f8 |
-| B3-a | 1189,1198,1194 | scope 切换不清旧 state / self 席位动作默认 primary | 切 scope 先清三 state + filter；self 席位动作统一 `selfSessionId` | 3 | 待回填 |
-| B3-b | 1190,1195 | 读截断 / parse 失败的边界事实没进 UI 判据 | charter eof 截断提示；inbox parse 失败设 inboxProblem 且不渲染空桶 | 3 | 待回填 |
-| B3-c | 1191 | bucket1 fromSeat 没走 roleText | `isRoleId ? roleText : raw` | 3 | 待回填 |
-| B3-d | 1185 | terminal→seat 状态映射缺白名单 | 只有明确成功终态才 done；unavailable → unknown | 3 | 待回填 |
+| B3-a | 1189,1198,1194 | scope 切换不清旧 state / self 席位动作默认 primary | 切 scope 先清三 state + filter；self 席位动作统一 `selfSessionId` | 3 | commit 8a4e7ea1 |
+| B3-b | 1190,1195 | 读截断 / parse 失败的边界事实没进 UI 判据 | charter eof 截断提示；inbox parse 失败设 inboxProblem 且不渲染空桶 | 3 | commit 8a4e7ea1 |
+| B3-c | 1191 | bucket1 fromSeat 没走 roleText | `isRoleId ? roleText : raw` | 3 | commit 8a4e7ea1 |
+| B3-d | 1185 | terminal→seat 状态映射缺白名单 | 只有明确成功终态才 done；unavailable → unknown | 3 | commit 8a4e7ea1 |
 | B4-a | 1208,1210,1209 | preset picker store 的 selectable / composed / 空 roster 分支缺失 | selectable 走 select RPC；composed fallback；unavailable 文案 | 4 | 待回填 |
 | B4-b | 1192,1211 | StrategyPanel autosave busy 状态机（blur 抢点击 / ABA） | blur autosave 不禁同级；save 用 generation token | 4 | 待回填 |
 | B5-a | 1188,1205 | deliverables meta/ledger 判据（slug 归一、列表式 meta） | 基名匹配；list-form 解析 + 空串兜底修正（双实现同步） | 5 | 待回填 |

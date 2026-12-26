@@ -10,20 +10,20 @@ intent: "一页看全本轮抓到的缺陷与聚类，逐条可点回卡；只�
 | 卡 | 严重级 | 一句话 |
 |---|---|---|
 | [BUG-1184-attention-tab-skips-current-lead-session-history](../../_archive/fixed_bugs/BUG-1184-attention-tab-skips-current-lead-session-history.md) | P1 | AttentionTab 扫描目标漏掉当前 lead 会话 → follow 窗口外的待答问询在「等你处理」里消失 |
-| [BUG-1185-seat-terminal-unavailable-shown-as-done](../../bugs/BUG-1185-seat-terminal-unavailable-shown-as-done.md) | P1 | delegation terminal=`unavailable` 的席位被显示为 done /「已交稿」 |
+| [BUG-1185-seat-terminal-unavailable-shown-as-done](../../_archive/fixed_bugs/BUG-1185-seat-terminal-unavailable-shown-as-done.md) | P1 | delegation terminal=`unavailable` 的席位被显示为 done /「已交稿」 |
 | [BUG-1186-attention-false-all-clear-during-history-scan](../../_archive/fixed_bugs/BUG-1186-attention-false-all-clear-during-history-scan.md) | P1 | AttentionTab 历史扫描在途时先渲染「暂无待你拍板的事项」全清态 |
 | [BUG-1187-attention-events-window-copy-1000-vs-follow-50](../../_archive/fixed_bugs/BUG-1187-attention-events-window-copy-1000-vs-follow-50.md) | P1 | AttentionTab 边界文案说「只保留最近 1000 条事件」，实际 follow 快照在 50 条消息处已截 |
 | [BUG-1188-catalog-ledgered-misses-dated-slug-basename-match](../../bugs/BUG-1188-catalog-ledgered-misses-dated-slug-basename-match.md) | P1 | 成品目录把「已入台账」的日期前缀 slug 误标「未入台账」（基名归一缺失） |
-| [BUG-1189-hq-multinode-inbox-stale-after-workspace-switch](../../bugs/BUG-1189-hq-multinode-inbox-stale-after-workspace-switch.md) | P1 | 多节点四桶收件箱跨盘不立即清空 → 上一盘的待答项挂在新盘 HQ |
-| [BUG-1190-company-charter-truncation-silent](../../bugs/BUG-1190-company-charter-truncation-silent.md) | P1 | company.md 读至 200 行上限（eof=false）无截断提示 → 半份底牌当完整显示 |
-| [BUG-1191-hq-bucket1-fromseat-raw-role-id](../../bugs/BUG-1191-hq-bucket1-fromseat-raw-role-id.md) | P2 | 多节点「待你亲自回答」的 fromSeat 渲染裸 role id（`ceo`），不是本地化角色标签 |
+| [BUG-1189-hq-multinode-inbox-stale-after-workspace-switch](../../_archive/fixed_bugs/BUG-1189-hq-multinode-inbox-stale-after-workspace-switch.md) | P1 | 多节点四桶收件箱跨盘不立即清空 → 上一盘的待答项挂在新盘 HQ |
+| [BUG-1190-company-charter-truncation-silent](../../_archive/fixed_bugs/BUG-1190-company-charter-truncation-silent.md) | P1 | company.md 读至 200 行上限（eof=false）无截断提示 → 半份底牌当完整显示 |
+| [BUG-1191-hq-bucket1-fromseat-raw-role-id](../../_archive/fixed_bugs/BUG-1191-hq-bucket1-fromseat-raw-role-id.md) | P2 | 多节点「待你亲自回答」的 fromSeat 渲染裸 role id（`ceo`），不是本地化角色标签 |
 | [BUG-1192-strategy-wiki-blur-swallows-next-click](../../bugs/BUG-1192-strategy-wiki-blur-swallows-next-click.md) | P1 | 改完 wiki 后立刻点另一个策略字段，第一次点击被 blur 自动保存的 disabled 吞掉 |
 | [BUG-1193-signoff-empty-localized-reason-shadows-english](../../_archive/fixed_bugs/BUG-1193-signoff-empty-localized-reason-shadows-english.md) | P2 | signoff displayReason 的 zh 为空串时遮住 en fallback，理由显示空白 |
-| [BUG-1194-multinode-suggest-signoff-runs-in-main-session-not-self-seat](../../bugs/BUG-1194-multinode-suggest-signoff-runs-in-main-session-not-self-seat.md) | P1 | 多节点「提建议 / 请求签字」走主视图会话而非 self 席位 → proposerRole 记错 |
-| [BUG-1195-corrupt-collaboration-inbox-silently-renders-empty-buckets](../../bugs/BUG-1195-corrupt-collaboration-inbox-silently-renders-empty-buckets.md) | P1 | collaboration-inbox.json 坏 JSON 被静默当空 → 四桶全空，无 inboxProblem 警告 |
+| [BUG-1194-multinode-suggest-signoff-runs-in-main-session-not-self-seat](../../_archive/fixed_bugs/BUG-1194-multinode-suggest-signoff-runs-in-main-session-not-self-seat.md) | P1 | 多节点「提建议 / 请求签字」走主视图会话而非 self 席位 → proposerRole 记错 |
+| [BUG-1195-corrupt-collaboration-inbox-silently-renders-empty-buckets](../../_archive/fixed_bugs/BUG-1195-corrupt-collaboration-inbox-silently-renders-empty-buckets.md) | P1 | collaboration-inbox.json 坏 JSON 被静默当空 → 四桶全空，无 inboxProblem 警告 |
 | [BUG-1196-attention-badge-drops-catalog-only-subagent-todo](../../_archive/fixed_bugs/BUG-1196-attention-badge-drops-catalog-only-subagent-todo.md) | P1 | 只在 subagentCatalog 里登记的 subagent 待办被合并角标源丢掉（角标 0，待办页签却有 1） |
 | [BUG-1197-hq-unknown-workspace-boundary-collapses-to-exact-zero](../../_archive/fixed_bugs/BUG-1197-hq-unknown-workspace-boundary-collapses-to-exact-zero.md) | P1 | HQ 把 historyCandidates=ok:false（工作区未就绪）压成 total=0 → 绝对「没有待办」+ 精确 0 角标 |
-| [BUG-1198-hq-rules-role-filter-survives-scope-switch](../../bugs/BUG-1198-hq-rules-role-filter-survives-scope-switch.md) | P1 | HQ 规矩库的 role 筛选跨主会话/工作区切换残留 → 新盘明明有规矩却显示「暂无已生效规矩」 |
+| [BUG-1198-hq-rules-role-filter-survives-scope-switch](../../_archive/fixed_bugs/BUG-1198-hq-rules-role-filter-survives-scope-switch.md) | P1 | HQ 规矩库的 role 筛选跨主会话/工作区切换残留 → 新盘明明有规矩却显示「暂无已生效规矩」 |
 | [BUG-1199-deliverables-highlight-rescrolls-on-every-render](../../bugs/BUG-1199-deliverables-highlight-rescrolls-on-every-render.md) | P2 | 成品目录 highlightedTarget 从不清理 → 任何一次重渲染都重新 scrollIntoView 抢回焦点的行 |
 | [BUG-1200-attention-rows-leak-request-signoff-markup-and-ignore-displayreason](../../_archive/fixed_bugs/BUG-1200-attention-rows-leak-request-signoff-markup-and-ignore-displayreason.md) | P1 | 待拍板行泄漏 request_signoff 的内部结构标记并忽略 displayReason（EN 界面仍中文） |
 | [BUG-1201-board-decision-card-breaks-recommended-option-contract](../../_archive/fixed_bugs/BUG-1201-board-decision-card-breaks-recommended-option-contract.md) | P1 | BoardDecisionCard 破坏 DSH ask_user_question 的「(Recommended)」选项契约（不预选、后缀泄漏进答案） |

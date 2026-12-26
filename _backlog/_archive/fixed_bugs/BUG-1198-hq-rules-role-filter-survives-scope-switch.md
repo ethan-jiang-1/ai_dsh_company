@@ -1,14 +1,16 @@
 ---
-status: 修复就绪
+status: 已修
 severity: P1
 opened: 2026-12-27
 ---
 
 # BUG-1198：HQ 规矩库的 role 筛选跨主会话/工作区切换残留 → 新盘明明有规矩却显示「暂无已生效规矩」
 
-> 严重级别：P1（跨 scope 残留：切盘后先前的角色筛选仍在，隐藏新盘所有角色规则；可能诱使重加重复规则）｜发现：2026-12-27｜状态：修复就绪
+> 严重级别：P1（跨 scope 残留：切盘后先前的角色筛选仍在，隐藏新盘所有角色规则；可能诱使重加重复规则）｜发现：2026-12-27｜状态：已修（8a4e7ea1）｜授权：用户 2026-12-27（系统化扫描并分批修复 _backlog/bugs 28 张）｜审查：agent（独立盲审 8a4e7ea1）— PASS（首轮 1 blocker 修复后复验 BLOCKER=0；4 条非阻断留痕）
 >
-> 来源：[用户故事第二轮](../research/user-story-e2e-round2/README.md) HQ 状态清空分支
+> 来源：[用户故事第二轮](../../research/user-story-e2e-round2/README.md) HQ 状态清空分支
+>
+> **留痕**：commit 8a4e7ea1c7975c73dac708a05f7e4b836a73ca05
 
 ## 症状
 
@@ -48,3 +50,10 @@ cd "$(git rev-parse --show-toplevel)" && npx vitest run --config runtime/tmp/hun
 ## 已修判定
 
 scope switch 后 filter 为 all（`aria-pressed=false`），新盘 CEO rule 可见。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/client/ux/company-hq.tsx`、`tests/client/ux/company-hq.spec.ts`
+- 红：修复前（未改产品代码、只加入带 BUG-1198 的回归测试）运行 `npx vitest run tests/client/ux/company-hq.spec.ts tests/client/ux/company-hub-tabs.spec.ts -t "BUG-1189|BUG-1198|BUG-1194|BUG-1190|BUG-1195|BUG-1191|BUG-1185"` 实测 7 failed（其中 BUG-1198：切盘后 cfo filter 仍 pressed=true、新盘 CEO 规矩不可见）；同一条命令修复后绿。
+- 绿：运行 `npx vitest run tests/client/ux/company-hq.spec.ts tests/client/ux/company-hub-tabs.spec.ts -t "BUG-1189|BUG-1198|BUG-1194|BUG-1190|BUG-1195|BUG-1191|BUG-1185"` 实测 7 passed；同批 3 套 84 用例全绿，typecheck/lint 绿。
+- 提交：commit 8a4e7ea1c7975c73dac708a05f7e4b836a73ca05

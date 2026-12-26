@@ -7,17 +7,17 @@
 
 | 指标 | 数量 |
 |---|---|
-| 已修卡 | 1142 |
-| 有具名守卫 | 1037 |
+| 已修卡 | 1149 |
+| 有具名守卫 | 1044 |
 | 无具名守卫 | 105 |
-| 覆盖率 | 90.8% |
+| 覆盖率 | 90.9% |
 
 ## 守卫 → 事故（反查，按承接事故数倒序）
 
 | 守卫资产 | 承接 BUG 数 | BUG |
 |---|---|---|
+| tests/client/ux/company-hq.spec.ts | 47 | 308、348、384、385、390、393、398、399、403、409、410、415、446、449、453、454、482、484、533、534、540、547、565、566、567、594、595、600、601、607、619、622、628、776、812、828、829、864、1047、1048、1189、1190、1191、1194、1195、1197、1198 |
 | tests/repo/release/shipped-shape.spec.ts | 42 | 213、214、215、216、217、218、219、220、221、222、223、224、225、226、227、228、233、234、235、236、237、243、244、245、246、247、248、249、250、251、252、253、256、261、262、263、264、265、271、272、866、909 |
-| tests/client/ux/company-hq.spec.ts | 41 | 308、348、384、385、390、393、398、399、403、409、410、415、446、449、453、454、482、484、533、534、540、547、565、566、567、594、595、600、601、607、619、622、628、776、812、828、829、864、1047、1048、1197 |
 | tests/client/ui/client-css.spec.ts | 28 | 386、387、398、402、403、411、412、419、440、441、487、488、516、545、551、559、560、561、587、588、590、591、611、613、614、615、632、644 |
 | tests/host/delegation/compliance-guards.spec.ts | 26 | 467、476、520、523、527、529、536、674、675、680、681、688、699、700、701、802、825、826、851、937、978、979、1008、1009、1010、1064 |
 | tests/host/cultivation/cultivation-command.spec.ts | 25 | 117、139、316、326、349、351、405、480、481、497、542、629、647、648、649、650、657、658、659、662、663、676、686、826、1162 |
@@ -55,8 +55,8 @@
 | tests/host/company-node/collaboration-inbox-store.spec.ts | 10 | 777、778、793、807、810、819、822、974、975、1016 |
 | tests/repo/structure/dev-entry-guards.spec.ts | 10 | 283、284、285、287、289、531、537、538、539、580 |
 | tests/client/ui/brand.spec.ts | 9 | 341、368、394、472、592、608、1110、1153、1154 |
+| tests/client/ux/company-hub-tabs.spec.ts | 9 | 387、403、583、585、596、603、622、863、1185 |
 | tests/client/tabs/deliverables-tab-states.spec.ts | 8 | 298、310、395、398、412、418、447、517 |
-| tests/client/ux/company-hub-tabs.spec.ts | 8 | 387、403、583、585、596、603、622、863 |
 | tests/client/ux/signoff-card.spec.ts | 8 | 389、392、401、419、516、626、985、1193 |
 | tests/host/commands/delivery-command.spec.ts | 8 | 373、375、380、421、512、660、685、930 |
 | tests/host/run-bundle/bootstrap.spec.ts | 8 | 128、143、507、918、991、1028、1072、1151 |
@@ -1441,11 +1441,18 @@
 | 1182 | 2026-12-25 | tests/repo/budget/debt-ceiling.spec.ts |
 | 1183 | 2026-12-25 | tests/lib/cultivation/cultivation.spec.ts |
 | 1184 | 2026-12-27 | tests/client/tabs/attention-tab.spec.ts |
+| 1185 | 2026-12-27 | tests/client/ux/company-hub-tabs.spec.ts |
 | 1186 | 2026-12-27 | tests/client/tabs/attention-tab.spec.ts |
 | 1187 | 2026-12-27 | tests/client/tabs/attention-tab.spec.ts |
+| 1189 | 2026-12-27 | tests/client/ux/company-hq.spec.ts |
+| 1190 | 2026-12-27 | tests/client/ux/company-hq.spec.ts |
+| 1191 | 2026-12-27 | tests/client/ux/company-hq.spec.ts |
 | 1193 | 2026-12-27 | tests/client/ux/signoff-card.spec.ts |
+| 1194 | 2026-12-27 | tests/client/ux/company-hq.spec.ts |
+| 1195 | 2026-12-27 | tests/client/ux/company-hq.spec.ts |
 | 1196 | 2026-12-27 | tests/client/wiring/attention-source.spec.ts |
 | 1197 | 2026-12-27 | tests/client/ux/company-hq.spec.ts |
+| 1198 | 2026-12-27 | tests/client/ux/company-hq.spec.ts |
 | 1200 | 2026-12-27 | tests/client/wiring/attention-observers.spec.ts |
 | 1201 | 2026-12-27 | tests/client/ux/board-decision-card.spec.ts |
 | 1202 | 2026-12-27 | tests/client/ux/board-decision-card.spec.ts |

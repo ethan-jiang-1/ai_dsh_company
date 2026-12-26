@@ -1,11 +1,18 @@
 # fixed_bugs/ · 已修复缺陷卡（L0 热池）
 
-从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 121 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN+`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
+从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 128 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN+`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
 
 ## L0 热池清单（按编号倒序）
 
 | BUG | 状态 | opened | 标题 |
 |---|---|---|---|
+| [BUG-1195](BUG-1195-corrupt-collaboration-inbox-silently-renders-empty-buckets.md) | 已修 | 2026-12-27 | BUG-1195：collaboration-inbox 坏 JSON 静默当空，四桶无告警 |
+| [BUG-1194](BUG-1194-multinode-suggest-signoff-runs-in-main-session-not-self-seat.md) | 已修 | 2026-12-27 | BUG-1194：多节点「提建议/请求签字」用主视图会话而非 self 席位 → proposerRole 记错 |
+| [BUG-1191](BUG-1191-hq-bucket1-fromseat-raw-role-id.md) | 已修 | 2026-12-27 | BUG-1191：多节点四桶第 1 桶 fromSeat 显示裸 `ceo` 而非本地化角色标签 |
+| [BUG-1190](BUG-1190-company-charter-truncation-silent.md) | 已修 | 2026-12-27 | BUG-1190：company.md 读至 200 行上限（eof=false）无截断提示，半份底牌当完整 |
+| [BUG-1189](BUG-1189-hq-multinode-inbox-stale-after-workspace-switch.md) | 已修 | 2026-12-27 | BUG-1189：多节点四桶收件箱跨盘不立即清空：旧盘待答项挂在新盘 HQ |
+| [BUG-1185](BUG-1185-seat-terminal-unavailable-shown-as-done.md) | 已修 | 2026-12-27 | BUG-1185：delegation terminal=unavailable 的席位被显示成 done/已交稿 |
+| [BUG-1198](BUG-1198-hq-rules-role-filter-survives-scope-switch.md) | 已修 | 2026-12-27 | BUG-1198：HQ 规矩 role 筛选跨 scope 残留 → 新盘有规矩却「暂无」 |
 | [BUG-1202](BUG-1202-board-decision-card-has-no-skip-path-for-question-batches.md) | 已修 | 2026-12-27 | BUG-1202：BoardDecisionCard 无 ask_user_question 的跳过路，多题批必须全答 |
 | [BUG-1201](BUG-1201-board-decision-card-breaks-recommended-option-contract.md) | 已修 | 2026-12-27 | BUG-1201：BoardDecisionCard 破坏 (Recommended) 契约：不预选、后缀进答案 |
 | [BUG-1200](BUG-1200-attention-rows-leak-request-signoff-markup-and-ignore-displayreason.md) | 已修 | 2026-12-27 | BUG-1200：待拍板行泄漏 request_signoff 内部标记并忽略 displayReason（EN 仍中文） |
