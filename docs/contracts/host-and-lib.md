@@ -3,7 +3,7 @@
 > **读法**：改宿主（host）与纯逻辑（lib）时读。上游 = [architecture.md](../architecture.md)；模块图 = [src](../../packages/company-pack/src/README.md) · [host](../../packages/company-pack/src/host/README.md)。
 > 核心决策 = [v65-dual-gate](../../notes/implemented/feature/2026-12-06-v65-slice3-dual-gate-decision-desk-resilience-and-dossier.md) · [command-slug](../../notes/implemented/architecture/2026-11-10-command-slug-boundary.md) · [delivery-v2](../../notes/implemented/feature/2026-11-11-delivery-check-v2.md) ·
 > [shape-layer](../../notes/implemented/architecture/2026-11-14-shape-layer-and-structure-semantics.md) · [dir-align](../../notes/implemented/architecture/2026-11-15-src-tests-dir-alignment.md) ·
-> [fuzz](../../notes/implemented/architecture/2026-11-23-fuzz-bounded-differential-guards.md) · [l1-减熵](../../notes/implemented/architecture/2026-12-23-l1-structural-subtraction-and-legacy-deletion.md)。
+> [fuzz](../../notes/implemented/architecture/2026-11-23-fuzz-bounded-differential-guards.md) · [l1-减熵](../../notes/implemented/architecture/2026-12-23-l1-structural-subtraction-and-legacy-deletion.md) · [左头单源](../../notes/implemented/architecture/2026-12-26-left-end-schema-single-source-and-write-safety.md)。
 
 ## 1. 分层与依赖方向
 
@@ -28,8 +28,8 @@ packages/company-pack/src/index.ts      ← 唯一 host 入口（只导出 apply
 
 | 关切域 | 核心目录 | 职责与架构边界 |
 |---|---|---|
-| **启动与盘** | `run-bundle/` · `workspace/` | `session-company-root.ts` 统一盘根解析（盘外 fail-closed）；首启补缺（`planBootstrap`）、编制回填、v3 `bundle-manifest`、单 writer `lease` 与登记体检 |
-| **提示词、策略与语言** | `prompt/` · `startup/` · `language/` | T0 手册与抗压缩不变量、`startup.json`→`options` watch、`createPresetHealth`、`createClientReadiness` 与语言桥 |
+| **启动与盘** | `run-bundle/` · `workspace/` | `session-company-root.ts` 盘根解析（盘外 fail-closed）；首启补缺（`planBootstrap`）、编制回填、v3 `bundle-manifest`、单 writer `lease` 与登记 |
+| **提示词、策略与语言** | `prompt/` · `startup/` · `language/` | T0 手册与抗压缩不变量、`startup.json` watch、`createPresetHealth`、`createClientReadiness` 与语言桥 |
 | **委派与座位** | `delegation/` · `workspace/company-seats` | team、workflow/重试、no-progress、turn 终态、seat、companySeats 席位路由 |
 | **账本、目录与培养** | `ledger/` · `cultivation/` | home 级 `presented` 账本、目录重建、`cultivation_propose`、`/cultivation` 与撤销日志 |
 | **命令、签字与件** | `commands/` · `fs/` · `logging/` | `/req` `/prd`（`prd-gate`）`/delivery` `/deliverables`、签字、`workspace-fence` 与轮转日志 |
@@ -38,20 +38,20 @@ packages/company-pack/src/index.ts      ← 唯一 host 入口（只导出 apply
 
 | 域 | 管什么 |
 |---|---|
-| `presence/` | 在场状态、看板（board）、依赖图（dag）、工卡状态推导、缺料（`pending-sources`）识别与工作区门投影 |
-| `cultivation/` | 培养记录解析、方法 slug 校验、上下文引用（`cultivation-context`）与状态汇总 |
-| `docs/` | MRD/PRD/StRS 标题与 JSON 台账解析、需求编号追溯与文档形状判据 |
+| `presence/` | 在场状态、看板、依赖图、工卡状态推导、缺料（`pending-sources`）与工作区门投影 |
+| `cultivation/` | 培养记录解析、方法 slug 校验、上下文引用（`cultivation-context`）与汇总 |
+| `docs/` | MRD/PRD/StRS 标题与 JSON 台账解析、需求追溯与形状判据 |
 | `deliverables/` | 成品目录索引解析、地址编码（`sessionFileAddress`）与交付物路径规范 |
 | `delegation/` | 委派能力面（`SUBAGENT_RETRY_SURFACE`）、工具键映射与重试策略 |
 | `startup/` | 启动策略字段校验（`productType` / `deliveryMode` / `wiki`）与选项模型 |
-| `accounting/` | 账本、预算、`request_signoff` 红线/立场（`signoff.ts`）与董事会分歧解析（`board-decision.ts`） |
-| `company/` | 公司底牌（`company.md`）、签字红线（`policy-lines.md`）解析与跨盘未决计数（`charter-docs.ts`） |
+| `accounting/` | 账本、预算、`request_signoff` 立场（`signoff.ts`）与董事会分歧（`board-decision.ts`） |
+| `company/` | `company.md`、`policy-lines.md` 与跨盘未决计数（`charter-docs.ts`） |
 | `shared/` | 跨域叶子（`run-bundle-paths.ts`/`role-copy.ts`/`text.ts`；准入 = 删后散回 ≥2 域） |
 
 ## 4. 关键不变量
 
 - **不写死用户盘事实**：`content/` 为只读源，`.dsh-company/` 只补缺不覆盖（[bootstrap-payload](../../notes/implemented/architecture/2026-11-20-bootstrap-plan-payload-contract.md)）；方法层与 `presented` 账本留 `$DSH_HOME/company/`（[data-model.md](./data-model.md)）。
-- **无证/坏盘零写入**：无盘时 `dataBlocked` 全阻断；次盘 `bundle.json` 损坏/高版本按[目标闸门](../../notes/implemented/architecture/2026-12-13-session-root-anchor-and-secondary-write-gate.md)统一拒写（`cultivation`/`verdict-hash` 同锚不可变根）。
-- **公司会话不出区**：owner 读限锚点或白名单（pack `content/`+`presets/` / 方法 / 附件 / wiki），duty 仅锚点+pack 公开面；写与 `cd` 限锚点内（[duty](../../notes/implemented/architecture/2026-12-18-duty-session-boundary.md) · [disk](../../notes/implemented/architecture/2026-12-18-company-disk-independence-gate.md)）。
+- **无证/坏盘零写入**：无盘时 `dataBlocked` 全阻断；次盘 `bundle.json` 损坏/高版本按[目标闸门](../../notes/implemented/architecture/2026-12-13-session-root-anchor-and-secondary-write-gate.md)拒写（`cultivation`/`verdict-hash` 同锚）。
+- **公司会话不出区**：owner 读限锚点或白名单（pack `content/`+`presets/` / 方法 / 附件 / wiki），duty 限锚点+公开面；写与 `cd` 限锚点内（[duty](../../notes/implemented/architecture/2026-12-18-duty-session-boundary.md) · [disk](../../notes/implemented/architecture/2026-12-18-company-disk-independence-gate.md)）。
 - **实时 preset 重挂**：`injectEachAgent` 随 'tools/change' 重挂（[recompose](../../notes/implemented/architecture/2026-12-05-inject-each-agent-live-recompose.md)）。
 - **双编译面**：`src/{index.ts,host/,lib/}` 经 `tsc -b` + `tsdown` 出 `lib/index.js`（[bootstrap.md](../guides/bootstrap.md)）。
