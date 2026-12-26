@@ -1660,40 +1660,40 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                                     </div>
                                   ) : null}
                                 </div>
-                                <div data-hq-pulse-controls="">
-                                  <div className={cx(s['wk-hq-row'])}>
-                                    <span className={cx(primitivesCss['wk-meta'])}>{t('hq.pulse.title')}</span>
-                                    <span className={cx(s['wk-hq-row-label'], primitivesCss['wk-meta'])}>{t('hq.pulse.subtitle')}</span>
-                                    <Button
-                                      size="sm"
-                                      variant="outline"
-                                      disabled={bucketBusyKey !== null || primaryId === undefined}
-                                      data-hq-pulse-toggle=""
-                                      onClick={() => { void handleTogglePulse(!collaborationPulse.enabled) }}
-                                    >
-                                      {collaborationPulse.enabled ? t('hq.pulse.optOut') : t('hq.pulse.optIn')}
-                                    </Button>
-                                  </div>
-                                  {collaborationPulse.enabled ? (
-                                    <div data-hq-company-pulse="">
-                                      <div className={cx(primitivesCss['wk-meta'], uxSharedCss['wk-tabular'])}>
-                                        {t('hq.pulse.finalDocs', { count: collaborationPulse.finalDocs })}
-                                      </div>
-                                      <div className={cx(s['wk-hq-list'])}>
-                                        {collaborationPulse.seats.map(row => (
-                                          <div key={row.seat} className={cx(s['wk-hq-row'])}>
-                                            <Tag tone="outline">{isRoleId(row.seat) ? roleText(row.seat, 'short', t) : row.seat}</Tag>
-                                            <span className={cx(primitivesCss['wk-meta'], uxSharedCss['wk-tabular'])}>
-                                              {t('hq.pulse.seatRow', { consults: row.consults, pending: row.pending })}
-                                            </span>
-                                          </div>
-                                        ))}
-                                      </div>
-                                    </div>
-                                  ) : null}
-                                </div>
                               </>
                             ) : null}
+                            <div data-hq-pulse-controls="">
+                              <div className={cx(s['wk-hq-row'])}>
+                                <span className={cx(primitivesCss['wk-meta'])}>{t('hq.pulse.title')}</span>
+                                <span className={cx(s['wk-hq-row-label'], primitivesCss['wk-meta'])}>{t('hq.pulse.subtitle')}</span>
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  disabled={bucketBusyKey !== null || primaryId === undefined}
+                                  data-hq-pulse-toggle=""
+                                  onClick={() => { void handleTogglePulse(!collaborationPulse.enabled) }}
+                                >
+                                  {collaborationPulse.enabled ? t('hq.pulse.optOut') : t('hq.pulse.optIn')}
+                                </Button>
+                              </div>
+                              {collaborationPulse.enabled ? (
+                                <div data-hq-company-pulse="">
+                                  <div className={cx(primitivesCss['wk-meta'], uxSharedCss['wk-tabular'])}>
+                                    {t('hq.pulse.finalDocs', { count: collaborationPulse.finalDocs })}
+                                  </div>
+                                  <div className={cx(s['wk-hq-list'])}>
+                                    {collaborationPulse.seats.map(row => (
+                                      <div key={row.seat} className={cx(s['wk-hq-row'])}>
+                                        <Tag tone="outline">{isRoleId(row.seat) ? roleText(row.seat, 'short', t) : row.seat}</Tag>
+                                        <span className={cx(primitivesCss['wk-meta'], uxSharedCss['wk-tabular'])}>
+                                          {t('hq.pulse.seatRow', { consults: row.consults, pending: row.pending })}
+                                        </span>
+                                      </div>
+                                    ))}
+                                  </div>
+                                </div>
+                              ) : null}
+                            </div>
                           </section>
                         ) : (
                           <section className={cx(s['wk-hq-card'])} data-hq-pending="">

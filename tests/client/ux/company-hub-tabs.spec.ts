@@ -1069,3 +1069,31 @@ describe('BUG-1185：terminal=unavailable 不再被当成 done', () => {
     expect(seats.find(seat => seat.id === 'child-completed')?.status).toBe('done')
   })
 })
+
+// 负例留证 2026-12-27：BUG-1185 盲审 blocker —— unknown 覆盖了 row/pulse 已明确报告的 failed，BUG-1185 用例红；unknown 只当「无成功证据」、保留 failed 后绿。BUG-1185
+describe('BUG-1185 盲审：unknown 不得盖掉 row/pulse 的 failed', () => {
+  it('tree inactive+unavailable 时，row 报 failed 或 pulse 报 failed 都保持 failed', () => {
+    const tree = [
+      { id: 'lead', parentId: null, depth: 0, preset: 'ceo', label: 'CEO', mode: null, status: 'inactive' as const, terminal: 'completed' as const },
+      { id: 'c-row', parentId: 'lead', depth: 1, preset: 'cfo', label: 'cfo', mode: 'continuable', status: 'inactive' as const, terminal: 'unavailable' as const },
+      { id: 'c-pulse', parentId: 'lead', depth: 1, preset: 'coo', label: 'coo', mode: 'continuable', status: 'inactive' as const, terminal: 'unavailable' as const },
+    ]
+    const withRow = mergeExecutiveSeats({
+      rows: [{ id: 'c-row', name: 'cfo', displayName: 'CFO', role: 'teammate', status: 'failed', statusLabel: 'failed', currentTasks: null }],
+      pulseSeats: [],
+      treeNodes: tree,
+      leadSessionId: 'lead',
+      t: t!,
+    })
+    expect(withRow.find(seat => seat.id === 'c-row')?.status).toBe('failed')
+
+    const withPulse = mergeExecutiveSeats({
+      rows: [],
+      pulseSeats: [{ id: 'c-pulse', childSessionId: 'c-pulse', roleId: 'coo', label: 'coo', status: 'failed', mode: 'continuable' }],
+      treeNodes: tree,
+      leadSessionId: 'lead',
+      t: t!,
+    })
+    expect(withPulse.find(seat => seat.id === 'c-pulse')?.status).toBe('failed')
+  })
+})

@@ -341,7 +341,10 @@ export function mergeExecutiveSeats(input: {
       displayName: roleId !== null ? roleText(roleId, 'label', input.t) : presenceRoleText(row, input.t),
       status: authStatus === undefined
         ? rowStatus
-        : (authStatus === 'done' && rowStatus === 'failed' ? 'failed' : authStatus),
+        : authStatus === 'unknown'
+          // BUG-1185 盲审：unknown 只表示「没有成功终态的证据」，不能盖掉 row 已明确报告的 failed。
+          ? (rowStatus === 'failed' ? 'failed' : 'unknown')
+          : (authStatus === 'done' && rowStatus === 'failed' ? 'failed' : authStatus),
       mode: isExternal ? 'unknown' : (nodeMode !== 'unknown' ? nodeMode : 'continuable'),
       task: row.currentTasks !== null && row.currentTasks.length > 0 ? row.currentTasks[0] ?? null : null,
       childSessionId: isExternal ? null : row.id,
@@ -364,13 +367,16 @@ export function mergeExecutiveSeats(input: {
         ? existing.mode
         : (nodeMode !== 'unknown' ? nodeMode : normalizeSeatMode(seat.mode))
     const authStatus = authoritativeTreeSeatStatus(node)
-    const mergedStatus: LiveExecutiveSeat['status'] = authStatus !== undefined
-      ? (authStatus === 'done' && (existing?.status === 'failed' || seat.status === 'failed') ? 'failed' : authStatus)
-      : existing?.status === 'running'
+    const mergedStatus: LiveExecutiveSeat['status'] = authStatus === undefined
+      ? (existing?.status === 'running'
         ? 'running'
         : existing?.status === 'failed' && seat.status !== 'running'
           ? 'failed'
-          : seat.status
+          : seat.status)
+      : authStatus === 'unknown'
+        // BUG-1185 盲审：unknown 不得盖掉 pulse / 已存在席位明确报告的 failed（否则重派入口消失）。
+        ? (existing?.status === 'failed' || seat.status === 'failed' ? 'failed' : 'unknown')
+        : (authStatus === 'done' && (existing?.status === 'failed' || seat.status === 'failed') ? 'failed' : authStatus)
     byKey.set(key, {
       id: key,
       roleId,
