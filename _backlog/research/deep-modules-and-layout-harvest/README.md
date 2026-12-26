@@ -8,7 +8,7 @@ opened: 2026-12-26
 > 问题：外部资料 `mattpocock-skills/_for_coding_agents/02-deep-modules-and-layout`（`INDEX` / `deepening` / `design-it-twice` / `directory-and-boundaries` / `hotspot-architecture-scan`）里，哪些内容本仓已有、哪些值得吸收、哪些不适合？深模块 / seam / deletion test / 路径深度入口门禁 / hotspot 巡检里，哪些有本仓局部证据，哪些只配停在纸上？
 > 消费者：用户 2026-12-26 委托（本会话直接输入，无独立卡）
 > 产出的卡：—（未立卡；[hotspot 候选](2026-12-26-hotspot-architecture-scan.md) 待用户选定后才升格）
-> 结论：**能汲取的是「深模块」判断透镜（leverage / locality / seam / deletion test）与一次热点限域的只读巡检，不是又一册目录入口门禁**：本仓 `src-layering` 已钉层方向 + client 7 域 0 跨域 / 0 环，包 `exports` 已封跨包深 import；实测 265 文件 / 1,335 相对 import / 0 环、同层跨组 282 条 / 121 文件、测试 955 条直引 241 源文件（90.9%）→「每域根入口 + 路径深度定公私 + dependency-cruiser」不照搬。2 个 fresh-context 子代理按该包协议扫出 6 个候选（3 Strong / 3 Worth exploring），唯一 Top = host 工具守卫装配 seam（7 处重写同一 Cordis 契约）；**未改生产代码，等用户选择**。
+> 结论：**能汲取的是「深模块」判断透镜（leverage / locality / seam / deletion test）与一次热点限域的只读巡检，不是又一册目录入口门禁**：本仓 `src-layering` 已钉层方向 + client 7 域 0 跨域 / 0 环，包 `exports` 已封跨包深 import；实测 265 文件 / 1,335 相对 import / 0 环、同层跨组 282 条 / 121 文件、测试 955 条直引 241 源文件（90.9%）→「每域根入口 + 路径深度定公私 + dependency-cruiser」不照搬。2 个 fresh-context 子代理按该包协议扫出 6 个候选（3 Strong / 3 Worth exploring），唯一 Top = host 工具守卫装配 seam（7 处重写同一 Cordis 契约）；**未改生产代码，等用户选择**。2026-12-27 深查：**仅 C2 达「可 promote」高置信**（真实删除探针后 typecheck / lint / verify / 5,019 tests 全绿，再还原）；其余待设计。
 > 归档：—
 
 ## 判断摘要
@@ -19,6 +19,7 @@ opened: 2026-12-26
 4. **只读实验的负结论**：全 src 0 环、只有 1 个 `index.ts`（`client/index.ts`）、re-export-only 文件 0、`vi.mock` 只有 3 处。这些数字否掉了「本仓缺目录入口门禁」的前提，也说明不该往 58/58 封顶的 gate 清单里再塞 `no-circular`。
 5. **下一步**：6 个热点候选见[扫描页](2026-12-26-hotspot-architecture-scan.md)（唯一 Top：H1 host 工具守卫装配 seam；另 C2 五只旧页签只剩测试消费者、H2 旧 workspace 文件账本状态机是两个 Strong 的纯删除）。按该包协议**停在人类拍板处**；你选 1 个才进 fresh 会话实施。
 6. **未做**：未改生产代码、合同、gate 或 docs；未把 02 包的想法写成新规则；也未把 hotspot 候选升格成 issue。
+7. **2026-12-27 深查**（[promotion 审计](2026-12-27-promotion-confidence-audit.md)）：C2 在真实树上做过删除探针（typecheck / lint / verify / 5,019 tests 全绿）后还原 → 唯一可 promote（高置信）；H1 / H2 / C1 / C3 / H3 事实重验成立但接口或 cut 未定，仍需设计 → 不 promote。
 
 ## 材料
 
@@ -28,6 +29,7 @@ opened: 2026-12-26
 | [2026-12-26-repo-baseline-and-import-graph.md](2026-12-26-repo-baseline-and-import-graph.md) | 本仓 import 图基线与 4 个只读实验：265 文件 / 1,335 边 / 0 环 / 282 跨组边 / 955 测试直引；目录入口门禁的适用性结论 | 2026-12-26 |
 | [2026-12-26-hotspot-architecture-scan.md](2026-12-26-hotspot-architecture-scan.md) | Hotspot Architecture Scan 只读巡检：6 个 6 字段候选、唯一 Top recommendation、已考察不合格项与限制 | 2026-12-26 |
 | [experiments/import-graph-audit.ts](experiments/import-graph-audit.ts) | 可复跑的只读证据脚本（复用 `checks/lib/src-layering.ts` 的解析器，不装新包、不写盘） | 2026-12-26 |
+| [2026-12-27-promotion-confidence-audit.md](2026-12-27-promotion-confidence-audit.md) | Promote 前深查：C2 真实删除探针全绿（唯一可 promote）；H1/H2/C1/C3/H3 的 blocker 与下一步 | 2026-12-27 |
 
 复跑：`pnpm exec tsx _backlog/research/deep-modules-and-layout-harvest/experiments/import-graph-audit.ts`
 
