@@ -69,17 +69,6 @@ const chromiumApi = await loadChromium(ROOT)
 // 启动块收成 tools/lib/probe/probe-web.ts（2026-10-10 卡）：本 smoke 只 boot——token 直接进浏览器 URL，
 // 不取 cookie、不发 RPC ⇒ 只走 startWeb 这一层；spawn 注入（tools/lib 是 keyless 纯逻辑缝）。
 let webChild: ChildProcess | undefined
-const { port, token, base } = await startWeb({
-  spawn: (cmd, args, opts) => {
-    const proc = spawnDetached(cmd, args, opts)
-    webChild = proc
-    return proc
-  },
-  root: ROOT,
-  home,
-  port: PORT,
-  profile: PROFILE,
-})
 let failures = 0
 const fail = (label: string, detail: string): void => {
   failures++
@@ -89,6 +78,17 @@ type Page = Awaited<ReturnType<Awaited<ReturnType<typeof launchChromium>>['newPa
 let page: Page | undefined
 const loaderErrors: string[] = []
 try {
+  const { port, token, base } = await startWeb({
+    spawn: (cmd, args, opts) => {
+      const proc = spawnDetached(cmd, args, opts)
+      webChild = proc
+      return proc
+    },
+    root: ROOT,
+    home,
+    port: PORT,
+    profile: PROFILE,
+  })
   const browser = await launchChromium(chromiumApi)
   try {
     page = await browser.newPage()

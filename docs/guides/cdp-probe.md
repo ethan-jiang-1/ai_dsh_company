@@ -37,7 +37,7 @@ tsx probes/browser-visual/cdp-probe.ts --attach 9222 --attach-url 127.0.0.1 --ev
 | 首屏与品牌 | 根页 · `DSH 梦之队/Dream Team` · `canvas[data-home-whale]=0` | 冷 profile 须两段导航（先 `origin` 再带 token）；首启连弹双模态逐个点 Continue | `client-load.entry.ts` · `ui-scene.entry.ts --isolated` |
 | 右栏公司页签 | `company-tab-registration.ts`（作战室 / 档案室）· `[data-company-tab-title]` | 开页签后 guide 被页签条替换，切下页签前先回 Start-chip；dock 前后台共存须 `.some()` | `ui-scene.entry.ts --isolated --expected` |
 | 角色选择与设置 | Hero chip · Settings `agent-presets` · `[data-curated-preset-id]` | `status='error'` 仍展示选项，并发点击须受 `savingInFlight` 保护；非公司 preset 禁漏公司槽 | `tests/client/preset-picker/` · `tests/client/company-client-composition.spec.ts` |
-| 会话输入与工具卡 | `[data-composer-input][contenteditable="true"]` · `tool.call.toolview` | `tool.call.toolview` 须 `priority: -1` 压过 vendor 0；切 `zh↔en` 不重载无残中 | `tests/client/wiring/client-face.spec.ts` · `ui-scene --lang en` |
+| 会话输入与工具卡 | `[data-composer-input][contenteditable="true"]` · `tool.call.toolview` | `tool.call.toolview` 须 `priority: -1` 压过 vendor 0；切 `zh↔en` 不重载无残中 | `tests/client/wiring/client-face.spec.ts` · `ui-scene.entry.ts --isolated --lang en` |
 
 ## 已踩平的环境坑（驱动 + 场景里已编码成规则）
 

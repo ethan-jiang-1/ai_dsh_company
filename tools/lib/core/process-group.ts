@@ -54,7 +54,7 @@ export function signalProcessGroup(
   killFn: ProcessKillFn = defaultKill,
 ): void {
   if (child === undefined) return
-  if (process.platform === 'win32' || child.pid === undefined) {
+  if (process.platform === 'win32' || child.pid === undefined || child.pid <= 0) {
     try { child.kill(signal) } catch { /* intentional-fallback: child already exited */ }
     return
   }
@@ -79,7 +79,7 @@ function isGroupAlive(
   child: Pick<ManagedChildLike, 'pid' | 'exitCode' | 'signalCode'>,
   killFn: ProcessKillFn,
 ): boolean {
-  if (child.pid === undefined || process.platform === 'win32') return !isMainExited(child)
+  if (child.pid === undefined || child.pid <= 0 || process.platform === 'win32') return !isMainExited(child)
   try {
     killFn(-child.pid, 0)
     return true

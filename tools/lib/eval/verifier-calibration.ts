@@ -141,7 +141,7 @@ export function auditVerifierReadEvidence(
   timeline: readonly VerifierReadEvidenceAction[],
   options: { readonly artifactPath: string; readonly methodPack: string },
 ): VerifierReadEvidenceResult {
-  const norm = (value: unknown): string => unknownText(value).replaceAll('\\', '/').replace(/^\.\//, '').trim()
+  const norm = (value: unknown): string => unknownText(value).trim().replaceAll('\\', '/').replace(/^\.\//, '')
   const targetRel = norm(options.artifactPath)
   const packName = options.methodPack.trim().toLowerCase().split('@')[0] ?? ''
   const skillSuffix = packName === '' ? '' : `${packName}/skill.md`

@@ -41,17 +41,22 @@ export async function startCompanyWeb(options: {
   readonly profile?: string
 }): Promise<{ readonly base: string; readonly token: string; readonly child: ChildProcess | undefined }> {
   let child: ChildProcess | undefined
-  const { base, token } = await startWeb({
-    spawn: (cmd, args, spawnOpts) => {
-      const proc = spawnDetached(cmd, args, spawnOpts)
-      child = proc
-      return proc
-    },
-    root: options.root,
-    home: options.home,
-    profile: options.profile ?? 'company',
-  })
-  return { base, token, child }
+  try {
+    const { base, token } = await startWeb({
+      spawn: (cmd, args, spawnOpts) => {
+        const proc = spawnDetached(cmd, args, spawnOpts)
+        child = proc
+        return proc
+      },
+      root: options.root,
+      home: options.home,
+      profile: options.profile ?? 'company',
+    })
+    return { base, token, child }
+  } catch (error) {
+    await terminateProcessGroup(child)
+    throw error
+  }
 }
 
 /**

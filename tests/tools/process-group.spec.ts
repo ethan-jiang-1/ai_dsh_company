@@ -106,5 +106,18 @@ describe('W2-S4：tools/lib/core/process-group POSIX 进程组清理原语', () 
       throw Object.assign(new Error('EINVAL'), { code: 'EINVAL' })
     }
     expect(() => { signalProcessGroup(makeFakeChild(5151), 'SIGTERM', boomKill) }).toThrow('EINVAL')
+
+    // pid <= 0 绝不向 -0 / 正数广播组信号，退回 child.kill
+    const zeroPidCalls: number[] = []
+    const zeroChild = makeFakeChild(0, (sig, self) => {
+      if (sig === 'SIGTERM') self.signalCode = 'SIGTERM'
+    })
+    await terminateProcessGroup(zeroChild, {
+      killFn: (pid) => { zeroPidCalls.push(pid) },
+      graceMs: 50,
+      pollMs: 5,
+    })
+    expect(zeroPidCalls).toEqual([])
+    expect(zeroChild.directKills).toEqual(['SIGTERM'])
   })
 })

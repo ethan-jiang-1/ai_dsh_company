@@ -248,23 +248,23 @@ const check = (label: string, fn: () => Promise<void> | void): Promise<void> => 
 // `smoke-` + 失败回退转储响应体（dumpBodyOnError）；rpc/boot 失败文案统一为模块款（卡内接受的
 // 文本统一：只进 FAIL 行的诊断后缀，判据标签与退出码不变）。
 let webChild: ChildProcess | undefined
-const { base, token } = await startWeb({
-  spawn: (cmd, args, opts) => {
-    const proc = spawnDetached(cmd, args, opts)
-    webChild = proc
-    return proc
-  },
-  // 诊断开关（BUG-667）：服务端 logger.warn（例如「响应头已发出后处理失败 ⇒ res.destroy()」）
-  // 默认被 startWeb 吞进 banner 缓冲里，车道红时看不到服务端为什么断连接。置 1 即透传 stderr。
-  ...(process.env.DSH_LANE_SERVER_LOG === '1'
-    ? { onOutput: (text: string) => { process.stderr.write(text) } }
-    : {}),
-  root: ROOT,
-  home,
-  port: PORT,
-  profile: PROFILE,
-})
 try {
+  const { base, token } = await startWeb({
+    spawn: (cmd, args, opts) => {
+      const proc = spawnDetached(cmd, args, opts)
+      webChild = proc
+      return proc
+    },
+    // 诊断开关（BUG-667）：服务端 logger.warn（例如「响应头已发出后处理失败 ⇒ res.destroy()」）
+    // 默认被 startWeb 吞进 banner 缓冲里，车道红时看不到服务端为什么断连接。置 1 即透传 stderr。
+    ...(process.env.DSH_LANE_SERVER_LOG === '1'
+      ? { onOutput: (text: string) => { process.stderr.write(text) } }
+      : {}),
+    root: ROOT,
+    home,
+    port: PORT,
+    profile: PROFILE,
+  })
   const cookie = await companyCookie({ fetch, base, token, onEmptyCookie: 'throw' })
   // 四参旧签名保留给下方既有调用点（base/cookie 已由工厂闭包持有），调用点一字不动。
   // 传输面：本车道在 `--dump-config-schema` 子进程（约 4.3s）之后马上并发 11 路 skills/list。

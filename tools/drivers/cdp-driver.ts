@@ -309,19 +309,25 @@ export async function launchCdpBrowser({
   const { chrome, cdpPort } = started
 
   let target: (CdpTargetEntry & { webSocketDebuggerUrl: string }) | undefined
-  for (let i = 0; i < 20 && target === undefined; i++) {
-    try {
-      const list = await (await fetch(`http://127.0.0.1:${String(cdpPort)}/json/list`)).json() as CdpTargetEntry[]
-      const matched = list.find(entry => entry.type === 'page' && entry.webSocketDebuggerUrl !== undefined)
-      if (matched !== undefined && matched.webSocketDebuggerUrl !== undefined) {
-        target = { ...matched, webSocketDebuggerUrl: matched.webSocketDebuggerUrl }
-      }
-    } catch { /* CDP HTTP endpoint not listening yet */ }
-    if (target === undefined) await sleep(500)
-  }
-  if (target === undefined) throw new Error('no CDP page target appeared')
+  let session: Awaited<ReturnType<typeof connectSession>>
+  try {
+    for (let i = 0; i < 20 && target === undefined; i++) {
+      try {
+        const list = await (await fetch(`http://127.0.0.1:${String(cdpPort)}/json/list`)).json() as CdpTargetEntry[]
+        const matched = list.find(entry => entry.type === 'page' && entry.webSocketDebuggerUrl !== undefined)
+        if (matched !== undefined && matched.webSocketDebuggerUrl !== undefined) {
+          target = { ...matched, webSocketDebuggerUrl: matched.webSocketDebuggerUrl }
+        }
+      } catch { /* CDP HTTP endpoint not listening yet */ }
+      if (target === undefined) await sleep(500)
+    }
+    if (target === undefined) throw new Error('no CDP page target appeared')
 
-  const session = await connectSession(target)
+    session = await connectSession(target)
+  } catch (error) {
+    await terminateProcessGroup(chrome, { graceMs: 800, postKillWaitMs: 500 })
+    throw error
+  }
 
   void bootTimeoutMs
   return {
