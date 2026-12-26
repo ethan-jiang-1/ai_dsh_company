@@ -49,7 +49,7 @@ export interface LiveExecutiveSeat {
   readonly id: string
   readonly roleId: RoleId | null
   readonly displayName: string
-  readonly status: 'running' | 'done' | 'failed'
+  readonly status: 'running' | 'done' | 'failed' | 'unknown'
   readonly mode: 'continuable' | 'one-shot' | 'unknown'
   readonly task: string | null
   readonly childSessionId: string | null
@@ -293,10 +293,14 @@ const FAILURE_TERMINALS = new Set(['failed', 'interrupted', 'aborted', 'lost', '
 
 function authoritativeTreeSeatStatus(
   node: { readonly status?: 'running' | 'inactive' | 'unknown'; readonly terminal?: string; readonly missing?: boolean } | undefined,
-): 'running' | 'done' | 'failed' | undefined {
+): 'running' | 'done' | 'failed' | 'unknown' | undefined {
   if (!node || node.missing || !node.status || node.status === 'unknown') return undefined
   if (node.status === 'running') return 'running'
-  return node.terminal !== undefined && FAILURE_TERMINALS.has(node.terminal) ? 'failed' : 'done'
+  // BUG-1185：只有明确成功终态 completed 才算 done；terminal=unavailable（缺终态）与未知终态一律 unknown，
+  // 不得把「没读到终态」当「已完成」。
+  if (node.terminal === 'completed') return 'done'
+  if (node.terminal !== undefined && FAILURE_TERMINALS.has(node.terminal)) return 'failed'
+  return 'unknown'
 }
 
 /**
@@ -384,7 +388,7 @@ export function mergeExecutiveSeats(input: {
     if (byKey.has(node.id)) continue
     const isExternal = node.mode === 'external'
     const roleId = toRoleIdOrNull(node.preset) ?? toRoleIdOrNull(node.label)
-    const fallbackStatus: LiveExecutiveSeat['status'] = authoritativeTreeSeatStatus(node) ?? 'done'
+    const fallbackStatus: LiveExecutiveSeat['status'] = authoritativeTreeSeatStatus(node) ?? 'unknown'
     byKey.set(node.id, {
       id: node.id,
       roleId,
@@ -400,9 +404,10 @@ export function mergeExecutiveSeats(input: {
   return Array.from(byKey.values())
 }
 
-function seatTone(status: LiveExecutiveSeat['status']): 'info' | 'success' | 'danger' {
+function seatTone(status: LiveExecutiveSeat['status']): 'info' | 'success' | 'danger' | 'neutral' {
   if (status === 'running') return 'info'
   if (status === 'failed') return 'danger'
+  if (status === 'unknown') return 'neutral'
   return 'success'
 }
 

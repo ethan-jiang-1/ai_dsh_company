@@ -1050,3 +1050,22 @@ describe('BUG-863：日期动议草稿不被无日期目录饿死', () => {
     }
   })
 })
+
+// 负例留证 2026-12-27：authoritativeTreeSeatStatus 把 inactive+terminal=unavailable 兜成 done（已交稿），BUG-1185 用例红；只有 completed 才算 done 后绿。BUG-1185
+describe('BUG-1185：terminal=unavailable 不再被当成 done', () => {
+  it('inactive+unavailable → unknown（不是 done）；inactive+completed 仍是 done（负控）', () => {
+    const seats = mergeExecutiveSeats({
+      rows: [],
+      pulseSeats: [],
+      leadSessionId: 'lead',
+      t: t!,
+      treeNodes: [
+        { id: 'lead', parentId: null, depth: 0, preset: 'ceo', label: 'CEO', mode: null, status: 'inactive', terminal: 'completed' },
+        { id: 'child-unavailable', parentId: 'lead', depth: 1, preset: 'cfo', label: 'cfo', mode: 'continuable', status: 'inactive', terminal: 'unavailable' },
+        { id: 'child-completed', parentId: 'lead', depth: 1, preset: 'coo', label: 'coo', mode: 'continuable', status: 'inactive', terminal: 'completed' },
+      ],
+    })
+    expect(seats.find(seat => seat.id === 'child-unavailable')?.status).toBe('unknown')
+    expect(seats.find(seat => seat.id === 'child-completed')?.status).toBe('done')
+  })
+})

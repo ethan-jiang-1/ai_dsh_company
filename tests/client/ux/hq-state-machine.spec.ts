@@ -31,6 +31,7 @@ describe('HQ discriminated-union state machines', () => {
       policyLines: [],
       policyFileTruncated: false,
       policyItemsTruncated: false,
+      charterTruncated: false,
     })
 
     const ready: CharterLoadState = {
@@ -46,11 +47,13 @@ describe('HQ discriminated-union state machines', () => {
       policyLines: [{ label: 'Budget', detail: '10k' }],
       policyFileTruncated: true,
       policyItemsTruncated: false,
+      charterTruncated: true,
     }
     expect(charterForScope(ready, 's1::/ws1')).toMatchObject({
       loaded: true,
       policyFileTruncated: true,
       policyItemsTruncated: false,
+      charterTruncated: true,
     })
     expect(charterForScope(ready, 's2::/ws2')).toEqual({
       loaded: false,
@@ -58,6 +61,7 @@ describe('HQ discriminated-union state machines', () => {
       policyLines: [],
       policyFileTruncated: false,
       policyItemsTruncated: false,
+      charterTruncated: false,
     })
   })
 

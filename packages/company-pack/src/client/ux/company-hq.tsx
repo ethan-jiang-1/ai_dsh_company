@@ -34,7 +34,7 @@ import { isDutySessionId } from '../../lib/company/duty-session.ts'
 import {
   deriveFourBuckets,
   EMPTY_COLLABORATION_INBOX,
-  parseCollaborationInbox,
+  parseCollaborationInboxResult,
   type CollaborationInboxSnapshot,
 } from '../../lib/company/collaboration-inbox.ts'
 import {
@@ -91,6 +91,7 @@ import {
 import {
   COLLABORATION_INBOX_READ_LIMIT,
   COLLABORATION_PULSE_READ_LIMIT,
+  CHARTER_READ_LIMIT,
   INTERFACE_CARD_READ_LIMIT,
   POLICY_LINES_READ_LIMIT,
 } from '../contract/read-limits.ts'
@@ -578,7 +579,8 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
   const [bucketAction, setBucketAction] = useState<CollaborationBucketActionState>({ kind: 'idle' })
   const [bucketFeedback, setBucketFeedback] = useState<string | null>(null)
   const [interfaceRefreshTick, setInterfaceRefreshTick] = useState(0)
-  const [inboxProblem, setInboxProblem] = useState<'truncated' | 'unreadable' | null>(null)
+  const inboxScopeRef = useRef<string | null>(null)
+  const [inboxProblem, setInboxProblem] = useState<'truncated' | 'unreadable' | 'malformed' | null>(null)
   const correctingConsultId = bucketAction.kind === 'correcting' ? bucketAction.consultId : null
   const correctionDraft = bucketAction.kind === 'correcting' ? bucketAction.draft : ''
   const rejectingSuggestionId = bucketAction.kind === 'rejecting' ? bucketAction.suggestionId : null
@@ -606,11 +608,20 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
   }, [primaryId, section, viewerSeats.mode])
   useEffect(() => {
     if (viewerSeats.mode !== 'multi-node' || primaryId === undefined || readWorkspaceFile === undefined) {
+      inboxScopeRef.current = charterScopeKey
       setInterfaceCards({})
       setCollaborationInbox(EMPTY_COLLABORATION_INBOX)
       setCollaborationPulse(EMPTY_COLLABORATION_PULSE)
       setInboxProblem(null)
       return
+    }
+    // BUG-1189：charterScopeKey 变化时先把上一盘的三份读模型清空，新读在途期间不得继续显示旧盘条目。
+    if (inboxScopeRef.current !== charterScopeKey) {
+      inboxScopeRef.current = charterScopeKey
+      setInterfaceCards({})
+      setCollaborationInbox(EMPTY_COLLABORATION_INBOX)
+      setCollaborationPulse(EMPTY_COLLABORATION_PULSE)
+      setInboxProblem(null)
     }
     const controller = new AbortController()
     void Promise.all([
@@ -633,8 +644,18 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
       }
       setInterfaceCards(next)
       if (inboxRes.ok && inboxRes.eof) {
-        setCollaborationInbox(parseCollaborationInbox(inboxRes.text))
-        setInboxProblem(null)
+        // BUG-1195：坏 JSON / 坏形状 / 不支持的版本不得静默折成空收件箱——用严格结果判别并显式报警。
+        const parsedInbox = parseCollaborationInboxResult(inboxRes.text)
+        if (parsedInbox.ok) {
+          setCollaborationInbox(parsedInbox.snapshot)
+          setInboxProblem(null)
+        } else if (parsedInbox.reason === 'empty') {
+          setCollaborationInbox(EMPTY_COLLABORATION_INBOX)
+          setInboxProblem(null)
+        } else {
+          setCollaborationInbox(EMPTY_COLLABORATION_INBOX)
+          setInboxProblem('malformed')
+        }
       } else if (inboxRes.ok) {
         setCollaborationInbox(EMPTY_COLLABORATION_INBOX)
         setInboxProblem('truncated')
@@ -681,6 +702,8 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
     setBucketFeedback(null)
     setRulesFeedback(null)
     setRulesAction(resetActionState())
+    // BUG-1198：role 筛选是 scope 内状态——跨主会话/工作区残留会把新盘规矩遮成「暂无」。
+    setRulesFilterRole('all')
   }, [charterScopeKey])
   // 回到首页或底牌页签、或浏览器重获焦点时刷新底牌与红线，确保用户盘上修改 company.md / policy-lines.md 后立即生效。
   useEffect(() => {
@@ -703,6 +726,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
         policyLines: [],
         policyFileTruncated: false,
         policyItemsTruncated: false,
+        charterTruncated: false,
       })
       return
     }
@@ -729,6 +753,8 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
         policyLines: parsedPolicy.items,
         policyFileTruncated: policyRes.ok && !policyRes.eof,
         policyItemsTruncated: policyRes.ok && parsedPolicy.truncated,
+        // BUG-1190：读至 200 行上限（eof=false）必须可见，不能把半份底牌当完整。
+        charterTruncated: companyRes.ok && !companyRes.eof,
       })
     })
     return () => { controller.abort() }
@@ -740,6 +766,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
   const activePolicyLines = charterView.policyLines
   const activePolicyFileTruncated = charterView.policyFileTruncated
   const activePolicyItemsTruncated = charterView.policyItemsTruncated
+  const activeCharterTruncated = charterView.charterTruncated
   const workspaceLabel = workspaceLabelOf(primaryCwd ?? mainViewCwd)
   const activeRulesByRole = useMemo(() => {
     const counts = new Map<RoleId, number>()
@@ -770,15 +797,17 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
     return counts
   }, [hqRulesData.records])
   const triggerInlineEnact = useCallback((defaultRole?: RoleId) => {
-    if (primaryId === undefined) return
+    // BUG-1194：多节点的「我（self）」席位动作必须以 self 席位会话为 target（不是主视图会话）。
+    const targetSessionId = viewerSeats.mode === 'multi-node' ? (selfSessionId ?? primaryId) : primaryId
+    if (targetSessionId === undefined) return
     const targetRole = defaultRole ?? viewerSeats.primarySeat
     if (openInlineCoaching !== undefined) {
-      openInlineCoaching({ sessionId: primaryId, defaultRole: targetRole })
+      openInlineCoaching({ sessionId: targetSessionId, defaultRole: targetRole })
       return
     }
     selectCultivationRole?.(targetRole)
     selectSection('cultivation')
-  }, [openInlineCoaching, primaryId, selectCultivationRole, selectSection, viewerSeats.primarySeat])
+  }, [openInlineCoaching, primaryId, selectCultivationRole, selectSection, selfSessionId, viewerSeats.mode, viewerSeats.primarySeat])
 
   const handleRevokeRule = useCallback(async (roleId: string, slug: string): Promise<void> => {
     if (primaryId == null || rulesBusyRef.current || rulesBusy) return
@@ -986,7 +1015,9 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
   const runBucketAction = useCallback(async (
     key: string,
     command: string,
-    targetSessionId: SessionId | undefined = primaryId,
+    // BUG-1194：multi-node 下缺省 target 必须是 self 席位会话（不是主视图 primary）—— adopt/reject 早已显式传，
+    // 其余同族 self 动作（duty-correct / request-signoff / pulse toggle）走这个缺省。
+    targetSessionId: SessionId | undefined = viewerSeats.mode === 'multi-node' ? (selfSessionId ?? primaryId) : primaryId,
   ): Promise<Awaited<ReturnType<ReturnType<typeof cultivationActions>['run']>> | undefined> => {
     if (!targetSessionId || bucketBusyRef.current || bucketBusyKey !== null) return undefined
     const capturedScope = charterScopeKey
@@ -1010,7 +1041,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
     }
     if (!mountedRef.current || activeScopeRef.current !== capturedScope) return undefined
     return outcome
-  }, [bucketBusyKey, charterScopeKey, cultivationActions, primaryId])
+  }, [bucketBusyKey, charterScopeKey, cultivationActions, primaryId, selfSessionId, viewerSeats.mode])
   const handleDutyCorrect = useCallback(async (consultId: string): Promise<void> => {
     if (!primaryId || bucketBusyRef.current || bucketBusyKey !== null) return
     const text = correctionDraft.trim()
@@ -1344,315 +1375,325 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                               </p>
                             ) : null}
                             {historyNotices}
-                            <div data-hq-bucket="pending-questions">
-                              <div className={cx(primitivesCss['wk-meta'])}>{t('hq.fourBuckets.bucket1')}</div>
-                              {fourBuckets.pendingQuestions.length === 0 ? (
-                                <div className={cx(s['wk-hq-empty'])}>{t('hq.fourBuckets.bucket1Empty')}</div>
-                              ) : (
-                                <div className={cx(s['wk-hq-list'])}>
-                                  {fourBuckets.pendingQuestions.map(item => (
-                                    <div key={item.key} className={cx(s['wk-hq-row'])}>
-                                      <Tag tone="warning">{item.fromSeat ?? t('hq.fourBuckets.bucket1')}</Tag>
-                                      <span className={cx(s['wk-hq-row-label'])} title={item.summary}>{item.summary}</span>
-                                      <Button
-                                        size="sm"
-                                        variant="ghost"
-                                        onClick={() => {
-                                          openSession(resolveAttentionOpenTarget(
-                                            {
-                                              jumpTo: item.dutySessionId,
-                                              ...(item.targetSession === undefined ? {} : { targetSession: item.targetSession }),
-                                            },
-                                            byId,
-                                            projectionsBySession,
-                                            primaryId,
-                                          ))
-                                        }}
-                                      >
-                                        {t('hq.openSession')}
-                                      </Button>
-                                    </div>
-                                  ))}
-                                </div>
-                              )}
-                            </div>
-                            <div data-hq-bucket="duty-answered">
-                              <div className={cx(primitivesCss['wk-meta'])}>{t('hq.fourBuckets.bucket2')}</div>
-                              <div className={cx(primitivesCss['wk-meta'])}>{t('hq.fourBuckets.bucket2Note')}</div>
-                              {fourBuckets.dutyAnswered.length === 0 ? (
-                                <div className={cx(s['wk-hq-empty'])}>{t('hq.fourBuckets.bucket2Empty')}</div>
-                              ) : (
-                                <div className={cx(s['wk-hq-list'])}>
-                                  {fourBuckets.dutyAnswered.map((item) => {
-                                    const isCorrecting = correctingConsultId === item.consultId
-                                    const statusKey: CompanyKey = item.status === 'corrected'
-                                      ? 'hq.fourBuckets.bucket2Status.corrected'
-                                      : item.status === 'owner-answered'
-                                        ? 'hq.fourBuckets.bucket2Status.owner'
-                                        : item.status === 'failed'
-                                          ? 'hq.fourBuckets.bucket2Status.failed'
-                                          : 'hq.fourBuckets.bucket2Status.tier1'
-                                    // BUG-893：失败时把 diagnostic 摆在前面，别被 promptSummary 盖住。
-                                    const summary = item.status === 'failed'
-                                      ? item.replySummary || item.promptSummary || item.dutySessionId
-                                      : item.promptSummary || item.replySummary || item.dutySessionId
-                                    return (
-                                      <div key={item.consultId} className={cx(s['wk-hq-rule-entry'])}>
-                                        <div className={cx(s['wk-hq-row'])}>
-                                          <Tag tone={item.status === 'corrected' ? 'info' : 'outline'}>{t(statusKey)}</Tag>
-                                          <span className={cx(s['wk-hq-row-label'])} title={summary}>{summary}</span>
+                            {inboxProblem === null ? (
+                              <>
+                                <div data-hq-bucket="pending-questions">
+                                  <div className={cx(primitivesCss['wk-meta'])}>{t('hq.fourBuckets.bucket1')}</div>
+                                  {fourBuckets.pendingQuestions.length === 0 ? (
+                                    <div className={cx(s['wk-hq-empty'])}>{t('hq.fourBuckets.bucket1Empty')}</div>
+                                  ) : (
+                                    <div className={cx(s['wk-hq-list'])}>
+                                      {fourBuckets.pendingQuestions.map(item => (
+                                        <div key={item.key} className={cx(s['wk-hq-row'])}>
+                                          <Tag tone="warning">
+                                            {item.fromSeat === undefined
+                                              ? t('hq.fourBuckets.bucket1')
+                                              : isRoleId(item.fromSeat)
+                                                ? roleText(item.fromSeat, 'label', t)
+                                                : item.fromSeat}
+                                          </Tag>
+                                          <span className={cx(s['wk-hq-row-label'])} title={item.summary}>{item.summary}</span>
                                           <Button
                                             size="sm"
                                             variant="ghost"
-                                            onClick={() => { openSession(item.dutySessionId as SessionId) }}
+                                            onClick={() => {
+                                              openSession(resolveAttentionOpenTarget(
+                                                {
+                                                  jumpTo: item.dutySessionId,
+                                                  ...(item.targetSession === undefined ? {} : { targetSession: item.targetSession }),
+                                                },
+                                                byId,
+                                                projectionsBySession,
+                                                primaryId,
+                                              ))
+                                            }}
                                           >
                                             {t('hq.openSession')}
                                           </Button>
-                                          <Button
-                                            size="sm"
-                                            variant="outline"
-                                            disabled={bucketBusyKey !== null}
-                                            data-hq-duty-correct-toggle={item.consultId}
-                                            onClick={() => {
-                                              if (bucketBusyRef.current || bucketBusyKey !== null) return
-                                              if (isCorrecting) {
-                                                setBucketAction(resetActionState())
-                                              } else {
-                                                setBucketAction(beginCorrectConsult(item.consultId, item.correctionText ?? ''))
-                                              }
-                                            }}
-                                          >
-                                            {t('hq.fourBuckets.correctSend')}
-                                          </Button>
                                         </div>
-                                        {isCorrecting ? (
-                                          <div className={cx(s['wk-hq-rule-verify-form'])}>
-                                            <Input
-                                              value={correctionDraft}
-                                              onChange={(e) => { setBucketAction(cur => updateBucketDraft(cur, e.target.value)) }}
-                                              placeholder={t('hq.fourBuckets.correctPlaceholder')}
-                                              data-hq-duty-correct-input={item.consultId}
-                                              disabled={bucketBusyKey !== null}
-                                              onKeyDown={(e) => {
-                                                if (isPlainEnterKey(e)) {
-                                                  e.preventDefault()
-                                                  void handleDutyCorrect(item.consultId)
-                                                }
-                                              }}
-                                            />
-                                            <Button
-                                              size="sm"
-                                              variant="primary"
-                                              disabled={bucketBusyKey !== null || correctionDraft.trim() === ''}
-                                              data-hq-duty-correct-send={item.consultId}
-                                              onClick={() => { void handleDutyCorrect(item.consultId) }}
-                                            >
-                                              {t('hq.fourBuckets.correctSend')}
-                                            </Button>
-                                          </div>
-                                        ) : null}
-                                      </div>
-                                    )
-                                  })}
-                                </div>
-                              )}
-                              {fourBuckets.corrections.length > 0 ? (
-                                <div className={cx(s['wk-hq-list'])} data-hq-received-corrections="">
-                                  <div className={cx(primitivesCss['wk-meta'])}>{t('hq.fourBuckets.correctionsReceived')}</div>
-                                  {fourBuckets.corrections.map(item => (
-                                    <div key={item.hubMessageId} className={cx(s['wk-hq-row'])}>
-                                      <Tag tone="info">{isRoleId(item.fromSeat) ? roleText(item.fromSeat, 'short', t) : item.fromSeat}</Tag>
-                                      <span className={cx(s['wk-hq-row-label'])} title={item.text}>{item.text}</span>
+                                      ))}
                                     </div>
-                                  ))}
+                                  )}
                                 </div>
-                              ) : null}
-                            </div>
-                            <div data-hq-bucket="suggestions">
-                              <div className={cx(primitivesCss['wk-meta'])}>{t('hq.fourBuckets.bucket3')}</div>
-                              {fourBuckets.colleagueSuggestions.length === 0 ? (
-                                <div className={cx(s['wk-hq-empty'])}>{t('hq.fourBuckets.bucket3Empty')}</div>
-                              ) : (
-                                <div className={cx(s['wk-hq-list'])}>
-                                  {fourBuckets.colleagueSuggestions.map((item) => {
-                                    const isRejecting = rejectingSuggestionId === item.localRecordId
-                                    const statusKey: CompanyKey = item.status === 'adopted'
-                                      ? 'hq.fourBuckets.suggestionStatus.adopted'
-                                      : item.status === 'rejected'
-                                        ? 'hq.fourBuckets.suggestionStatus.rejected'
-                                        : 'hq.fourBuckets.suggestionStatus.open'
-                                    const fromLabel = isRoleId(item.fromSeat) ? roleText(item.fromSeat, 'short', t) : item.fromSeat
-                                    return (
-                                      <div key={item.suggestionId} className={cx(s['wk-hq-rule-entry'])}>
-                                        <div className={cx(s['wk-hq-row'])}>
-                                          <Tag tone="outline">{fromLabel}</Tag>
-                                          {item.chairmanPinned ? (
-                                            <span data-hq-chairman-pinned="">
-                                              <Tag tone="info">{t('hq.fourBuckets.chairmanPinned')}</Tag>
-                                            </span>
-                                          ) : null}
-                                          <Tag tone={item.status === 'open' ? 'warning' : item.status === 'adopted' ? 'success' : 'outline'}>
-                                            {t(statusKey)}
-                                          </Tag>
-                                          <span className={cx(s['wk-hq-row-label'])} title={item.body ? `${item.expectation}\n${item.body}` : item.expectation}>
-                                            {item.expectation}
-                                          </span>
-                                          {item.status === 'open' ? (
-                                            <>
-                                              <Button
-                                                size="sm"
-                                                variant="primary"
-                                                disabled={bucketBusyKey !== null}
-                                                data-hq-suggestion-adopt={item.localRecordId}
-                                                onClick={() => { void handleSuggestionAdopt(item.localRecordId) }}
-                                              >
-                                                {t('hq.fourBuckets.adopt')}
-                                              </Button>
+                                <div data-hq-bucket="duty-answered">
+                                  <div className={cx(primitivesCss['wk-meta'])}>{t('hq.fourBuckets.bucket2')}</div>
+                                  <div className={cx(primitivesCss['wk-meta'])}>{t('hq.fourBuckets.bucket2Note')}</div>
+                                  {fourBuckets.dutyAnswered.length === 0 ? (
+                                    <div className={cx(s['wk-hq-empty'])}>{t('hq.fourBuckets.bucket2Empty')}</div>
+                                  ) : (
+                                    <div className={cx(s['wk-hq-list'])}>
+                                      {fourBuckets.dutyAnswered.map((item) => {
+                                        const isCorrecting = correctingConsultId === item.consultId
+                                        const statusKey: CompanyKey = item.status === 'corrected'
+                                          ? 'hq.fourBuckets.bucket2Status.corrected'
+                                          : item.status === 'owner-answered'
+                                            ? 'hq.fourBuckets.bucket2Status.owner'
+                                            : item.status === 'failed'
+                                              ? 'hq.fourBuckets.bucket2Status.failed'
+                                              : 'hq.fourBuckets.bucket2Status.tier1'
+                                        // BUG-893：失败时把 diagnostic 摆在前面，别被 promptSummary 盖住。
+                                        const summary = item.status === 'failed'
+                                          ? item.replySummary || item.promptSummary || item.dutySessionId
+                                          : item.promptSummary || item.replySummary || item.dutySessionId
+                                        return (
+                                          <div key={item.consultId} className={cx(s['wk-hq-rule-entry'])}>
+                                            <div className={cx(s['wk-hq-row'])}>
+                                              <Tag tone={item.status === 'corrected' ? 'info' : 'outline'}>{t(statusKey)}</Tag>
+                                              <span className={cx(s['wk-hq-row-label'])} title={summary}>{summary}</span>
                                               <Button
                                                 size="sm"
                                                 variant="ghost"
+                                                onClick={() => { openSession(item.dutySessionId as SessionId) }}
+                                              >
+                                                {t('hq.openSession')}
+                                              </Button>
+                                              <Button
+                                                size="sm"
+                                                variant="outline"
                                                 disabled={bucketBusyKey !== null}
-                                                data-hq-suggestion-reject-toggle={item.localRecordId}
+                                                data-hq-duty-correct-toggle={item.consultId}
                                                 onClick={() => {
                                                   if (bucketBusyRef.current || bucketBusyKey !== null) return
-                                                  if (isRejecting) {
+                                                  if (isCorrecting) {
                                                     setBucketAction(resetActionState())
                                                   } else {
-                                                    setBucketAction(beginRejectSuggestion(item.localRecordId, ''))
+                                                    setBucketAction(beginCorrectConsult(item.consultId, item.correctionText ?? ''))
                                                   }
                                                 }}
                                               >
-                                                {t('hq.fourBuckets.reject')}
+                                                {t('hq.fourBuckets.correctSend')}
                                               </Button>
-                                            </>
-                                          ) : null}
-                                        </div>
-                                        {isRejecting ? (
-                                          <div className={cx(s['wk-hq-rule-verify-form'])}>
-                                            <Input
-                                              value={rejectDraft}
-                                              onChange={(e) => { setBucketAction(cur => updateBucketDraft(cur, e.target.value)) }}
-                                              placeholder={t('hq.fourBuckets.rejectPlaceholder')}
-                                              data-hq-suggestion-reject-input={item.localRecordId}
-                                              disabled={bucketBusyKey !== null}
-                                              onKeyDown={(e) => {
-                                                if (isPlainEnterKey(e)) {
-                                                  e.preventDefault()
-                                                  void handleSuggestionReject(item.localRecordId)
-                                                }
-                                              }}
-                                            />
-                                            <Button
-                                              size="sm"
-                                              variant="outline"
-                                              disabled={bucketBusyKey !== null || rejectDraft.trim() === ''}
-                                              data-hq-suggestion-reject={item.localRecordId}
-                                              onClick={() => { void handleSuggestionReject(item.localRecordId) }}
-                                            >
-                                              {t('hq.fourBuckets.rejectConfirm')}
-                                            </Button>
+                                            </div>
+                                            {isCorrecting ? (
+                                              <div className={cx(s['wk-hq-rule-verify-form'])}>
+                                                <Input
+                                                  value={correctionDraft}
+                                                  onChange={(e) => { setBucketAction(cur => updateBucketDraft(cur, e.target.value)) }}
+                                                  placeholder={t('hq.fourBuckets.correctPlaceholder')}
+                                                  data-hq-duty-correct-input={item.consultId}
+                                                  disabled={bucketBusyKey !== null}
+                                                  onKeyDown={(e) => {
+                                                    if (isPlainEnterKey(e)) {
+                                                      e.preventDefault()
+                                                      void handleDutyCorrect(item.consultId)
+                                                    }
+                                                  }}
+                                                />
+                                                <Button
+                                                  size="sm"
+                                                  variant="primary"
+                                                  disabled={bucketBusyKey !== null || correctionDraft.trim() === ''}
+                                                  data-hq-duty-correct-send={item.consultId}
+                                                  onClick={() => { void handleDutyCorrect(item.consultId) }}
+                                                >
+                                                  {t('hq.fourBuckets.correctSend')}
+                                                </Button>
+                                              </div>
+                                            ) : null}
                                           </div>
-                                        ) : null}
-                                      </div>
-                                    )
-                                  })}
-                                </div>
-                              )}
-                            </div>
-                            <div data-hq-bucket="signoffs">
-                              <div className={cx(primitivesCss['wk-meta'])}>{t('hq.fourBuckets.bucket4')}</div>
-                              {fourBuckets.signoffRequests.length === 0 ? (
-                                <div className={cx(s['wk-hq-empty'])}>{t('hq.fourBuckets.bucket4Empty')}</div>
-                              ) : (
-                                <div className={cx(s['wk-hq-list'])}>
-                                  {fourBuckets.signoffRequests.map((item) => {
-                                    const fromLabel = isRoleId(item.fromSeat) ? roleText(item.fromSeat, 'short', t) : item.fromSeat
-                                    const label = item.deliverableSlug ? `[${item.deliverableSlug}] ${item.line}: ${item.summary}` : `${item.line}: ${item.summary}`
-                                    return (
-                                      <div key={item.requestId} className={cx(s['wk-hq-row'])}>
-                                        <Tag tone="outline">{fromLabel}</Tag>
-                                        <span className={cx(s['wk-hq-row-label'])} title={label}>{label}</span>
-                                        {item.status === 'open' ? (
-                                          <Button
-                                            size="sm"
-                                            variant="primary"
-                                            data-hq-signoff-open={item.requestId}
-                                            onClick={() => {
-                                              const slugTag = item.deliverableSlug ? `[deliverable: ${item.deliverableSlug}] ` : ''
-                                              const requestTag = `[signoff-request: ${item.requestId}] `
-                                              triggerCeoStarter(
-                                                `${requestTag}${slugTag}${item.line}: ${item.summary} (${fromLabel})\n${t('hq.fourBuckets.signoffPrefillInstruction')}`,
-                                              )
-                                            }}
-                                          >
-                                            {t('hq.fourBuckets.signoffOpen')}
-                                          </Button>
-                                        ) : (
-                                          <Tag tone="success">{t('hq.fourBuckets.signoffDecided')}</Tag>
-                                        )}
-                                      </div>
-                                    )
-                                  })}
-                                </div>
-                              )}
-                              {fourBuckets.outboundSignoffs.length > 0 ? (
-                                <div data-hq-outbound-signoffs="">
-                                  <div className={cx(primitivesCss['wk-meta'])}>{t('hq.fourBuckets.outboundSignoffsHeading')}</div>
-                                  <div className={cx(s['wk-hq-list'])}>
-                                    {fourBuckets.outboundSignoffs.map((item) => {
-                                      const toLabel = isRoleId(item.toSeat) ? roleText(item.toSeat, 'short', t) : item.toSeat
-                                      const base = item.deliverableSlug ? `[${item.deliverableSlug}] ${item.line}: ${item.summary}` : `${item.line}: ${item.summary}`
-                                      return (
-                                        <div key={item.requestId} className={cx(s['wk-hq-row'])} data-hq-outbound-signoff={item.requestId}>
-                                          <Tag tone="outline">{toLabel}</Tag>
-                                          <span className={cx(s['wk-hq-row-label'])} title={base}>{base}</span>
-                                          {item.status === 'decided' ? (
-                                            <span className={cx(primitivesCss['wk-meta'])}>
-                                              {t('hq.fourBuckets.outboundSignoffDecided', { decision: item.decision ?? '' })}
-                                              {item.signoffPath ? ` · ${item.signoffPath}` : ''}
-                                            </span>
-                                          ) : (
-                                            <Tag tone="info">{t('hq.fourBuckets.outboundSignoffSent')}</Tag>
-                                          )}
+                                        )
+                                      })}
+                                    </div>
+                                  )}
+                                  {fourBuckets.corrections.length > 0 ? (
+                                    <div className={cx(s['wk-hq-list'])} data-hq-received-corrections="">
+                                      <div className={cx(primitivesCss['wk-meta'])}>{t('hq.fourBuckets.correctionsReceived')}</div>
+                                      {fourBuckets.corrections.map(item => (
+                                        <div key={item.hubMessageId} className={cx(s['wk-hq-row'])}>
+                                          <Tag tone="info">{isRoleId(item.fromSeat) ? roleText(item.fromSeat, 'short', t) : item.fromSeat}</Tag>
+                                          <span className={cx(s['wk-hq-row-label'])} title={item.text}>{item.text}</span>
                                         </div>
-                                      )
-                                    })}
-                                  </div>
+                                      ))}
+                                    </div>
+                                  ) : null}
                                 </div>
-                              ) : null}
-                            </div>
-                            <div data-hq-pulse-controls="">
-                              <div className={cx(s['wk-hq-row'])}>
-                                <span className={cx(primitivesCss['wk-meta'])}>{t('hq.pulse.title')}</span>
-                                <span className={cx(s['wk-hq-row-label'], primitivesCss['wk-meta'])}>{t('hq.pulse.subtitle')}</span>
-                                <Button
-                                  size="sm"
-                                  variant="outline"
-                                  disabled={bucketBusyKey !== null || primaryId === undefined}
-                                  data-hq-pulse-toggle=""
-                                  onClick={() => { void handleTogglePulse(!collaborationPulse.enabled) }}
-                                >
-                                  {collaborationPulse.enabled ? t('hq.pulse.optOut') : t('hq.pulse.optIn')}
-                                </Button>
-                              </div>
-                              {collaborationPulse.enabled ? (
-                                <div data-hq-company-pulse="">
-                                  <div className={cx(primitivesCss['wk-meta'], uxSharedCss['wk-tabular'])}>
-                                    {t('hq.pulse.finalDocs', { count: collaborationPulse.finalDocs })}
-                                  </div>
-                                  <div className={cx(s['wk-hq-list'])}>
-                                    {collaborationPulse.seats.map(row => (
-                                      <div key={row.seat} className={cx(s['wk-hq-row'])}>
-                                        <Tag tone="outline">{isRoleId(row.seat) ? roleText(row.seat, 'short', t) : row.seat}</Tag>
-                                        <span className={cx(primitivesCss['wk-meta'], uxSharedCss['wk-tabular'])}>
-                                          {t('hq.pulse.seatRow', { consults: row.consults, pending: row.pending })}
-                                        </span>
+                                <div data-hq-bucket="suggestions">
+                                  <div className={cx(primitivesCss['wk-meta'])}>{t('hq.fourBuckets.bucket3')}</div>
+                                  {fourBuckets.colleagueSuggestions.length === 0 ? (
+                                    <div className={cx(s['wk-hq-empty'])}>{t('hq.fourBuckets.bucket3Empty')}</div>
+                                  ) : (
+                                    <div className={cx(s['wk-hq-list'])}>
+                                      {fourBuckets.colleagueSuggestions.map((item) => {
+                                        const isRejecting = rejectingSuggestionId === item.localRecordId
+                                        const statusKey: CompanyKey = item.status === 'adopted'
+                                          ? 'hq.fourBuckets.suggestionStatus.adopted'
+                                          : item.status === 'rejected'
+                                            ? 'hq.fourBuckets.suggestionStatus.rejected'
+                                            : 'hq.fourBuckets.suggestionStatus.open'
+                                        const fromLabel = isRoleId(item.fromSeat) ? roleText(item.fromSeat, 'short', t) : item.fromSeat
+                                        return (
+                                          <div key={item.suggestionId} className={cx(s['wk-hq-rule-entry'])}>
+                                            <div className={cx(s['wk-hq-row'])}>
+                                              <Tag tone="outline">{fromLabel}</Tag>
+                                              {item.chairmanPinned ? (
+                                                <span data-hq-chairman-pinned="">
+                                                  <Tag tone="info">{t('hq.fourBuckets.chairmanPinned')}</Tag>
+                                                </span>
+                                              ) : null}
+                                              <Tag tone={item.status === 'open' ? 'warning' : item.status === 'adopted' ? 'success' : 'outline'}>
+                                                {t(statusKey)}
+                                              </Tag>
+                                              <span className={cx(s['wk-hq-row-label'])} title={item.body ? `${item.expectation}\n${item.body}` : item.expectation}>
+                                                {item.expectation}
+                                              </span>
+                                              {item.status === 'open' ? (
+                                                <>
+                                                  <Button
+                                                    size="sm"
+                                                    variant="primary"
+                                                    disabled={bucketBusyKey !== null}
+                                                    data-hq-suggestion-adopt={item.localRecordId}
+                                                    onClick={() => { void handleSuggestionAdopt(item.localRecordId) }}
+                                                  >
+                                                    {t('hq.fourBuckets.adopt')}
+                                                  </Button>
+                                                  <Button
+                                                    size="sm"
+                                                    variant="ghost"
+                                                    disabled={bucketBusyKey !== null}
+                                                    data-hq-suggestion-reject-toggle={item.localRecordId}
+                                                    onClick={() => {
+                                                      if (bucketBusyRef.current || bucketBusyKey !== null) return
+                                                      if (isRejecting) {
+                                                        setBucketAction(resetActionState())
+                                                      } else {
+                                                        setBucketAction(beginRejectSuggestion(item.localRecordId, ''))
+                                                      }
+                                                    }}
+                                                  >
+                                                    {t('hq.fourBuckets.reject')}
+                                                  </Button>
+                                                </>
+                                              ) : null}
+                                            </div>
+                                            {isRejecting ? (
+                                              <div className={cx(s['wk-hq-rule-verify-form'])}>
+                                                <Input
+                                                  value={rejectDraft}
+                                                  onChange={(e) => { setBucketAction(cur => updateBucketDraft(cur, e.target.value)) }}
+                                                  placeholder={t('hq.fourBuckets.rejectPlaceholder')}
+                                                  data-hq-suggestion-reject-input={item.localRecordId}
+                                                  disabled={bucketBusyKey !== null}
+                                                  onKeyDown={(e) => {
+                                                    if (isPlainEnterKey(e)) {
+                                                      e.preventDefault()
+                                                      void handleSuggestionReject(item.localRecordId)
+                                                    }
+                                                  }}
+                                                />
+                                                <Button
+                                                  size="sm"
+                                                  variant="outline"
+                                                  disabled={bucketBusyKey !== null || rejectDraft.trim() === ''}
+                                                  data-hq-suggestion-reject={item.localRecordId}
+                                                  onClick={() => { void handleSuggestionReject(item.localRecordId) }}
+                                                >
+                                                  {t('hq.fourBuckets.rejectConfirm')}
+                                                </Button>
+                                              </div>
+                                            ) : null}
+                                          </div>
+                                        )
+                                      })}
+                                    </div>
+                                  )}
+                                </div>
+                                <div data-hq-bucket="signoffs">
+                                  <div className={cx(primitivesCss['wk-meta'])}>{t('hq.fourBuckets.bucket4')}</div>
+                                  {fourBuckets.signoffRequests.length === 0 ? (
+                                    <div className={cx(s['wk-hq-empty'])}>{t('hq.fourBuckets.bucket4Empty')}</div>
+                                  ) : (
+                                    <div className={cx(s['wk-hq-list'])}>
+                                      {fourBuckets.signoffRequests.map((item) => {
+                                        const fromLabel = isRoleId(item.fromSeat) ? roleText(item.fromSeat, 'short', t) : item.fromSeat
+                                        const label = item.deliverableSlug ? `[${item.deliverableSlug}] ${item.line}: ${item.summary}` : `${item.line}: ${item.summary}`
+                                        return (
+                                          <div key={item.requestId} className={cx(s['wk-hq-row'])}>
+                                            <Tag tone="outline">{fromLabel}</Tag>
+                                            <span className={cx(s['wk-hq-row-label'])} title={label}>{label}</span>
+                                            {item.status === 'open' ? (
+                                              <Button
+                                                size="sm"
+                                                variant="primary"
+                                                data-hq-signoff-open={item.requestId}
+                                                onClick={() => {
+                                                  const slugTag = item.deliverableSlug ? `[deliverable: ${item.deliverableSlug}] ` : ''
+                                                  const requestTag = `[signoff-request: ${item.requestId}] `
+                                                  triggerCeoStarter(
+                                                    `${requestTag}${slugTag}${item.line}: ${item.summary} (${fromLabel})\n${t('hq.fourBuckets.signoffPrefillInstruction')}`,
+                                                  )
+                                                }}
+                                              >
+                                                {t('hq.fourBuckets.signoffOpen')}
+                                              </Button>
+                                            ) : (
+                                              <Tag tone="success">{t('hq.fourBuckets.signoffDecided')}</Tag>
+                                            )}
+                                          </div>
+                                        )
+                                      })}
+                                    </div>
+                                  )}
+                                  {fourBuckets.outboundSignoffs.length > 0 ? (
+                                    <div data-hq-outbound-signoffs="">
+                                      <div className={cx(primitivesCss['wk-meta'])}>{t('hq.fourBuckets.outboundSignoffsHeading')}</div>
+                                      <div className={cx(s['wk-hq-list'])}>
+                                        {fourBuckets.outboundSignoffs.map((item) => {
+                                          const toLabel = isRoleId(item.toSeat) ? roleText(item.toSeat, 'short', t) : item.toSeat
+                                          const base = item.deliverableSlug ? `[${item.deliverableSlug}] ${item.line}: ${item.summary}` : `${item.line}: ${item.summary}`
+                                          return (
+                                            <div key={item.requestId} className={cx(s['wk-hq-row'])} data-hq-outbound-signoff={item.requestId}>
+                                              <Tag tone="outline">{toLabel}</Tag>
+                                              <span className={cx(s['wk-hq-row-label'])} title={base}>{base}</span>
+                                              {item.status === 'decided' ? (
+                                                <span className={cx(primitivesCss['wk-meta'])}>
+                                                  {t('hq.fourBuckets.outboundSignoffDecided', { decision: item.decision ?? '' })}
+                                                  {item.signoffPath ? ` · ${item.signoffPath}` : ''}
+                                                </span>
+                                              ) : (
+                                                <Tag tone="info">{t('hq.fourBuckets.outboundSignoffSent')}</Tag>
+                                              )}
+                                            </div>
+                                          )
+                                        })}
                                       </div>
-                                    ))}
-                                  </div>
+                                    </div>
+                                  ) : null}
                                 </div>
-                              ) : null}
-                            </div>
+                                <div data-hq-pulse-controls="">
+                                  <div className={cx(s['wk-hq-row'])}>
+                                    <span className={cx(primitivesCss['wk-meta'])}>{t('hq.pulse.title')}</span>
+                                    <span className={cx(s['wk-hq-row-label'], primitivesCss['wk-meta'])}>{t('hq.pulse.subtitle')}</span>
+                                    <Button
+                                      size="sm"
+                                      variant="outline"
+                                      disabled={bucketBusyKey !== null || primaryId === undefined}
+                                      data-hq-pulse-toggle=""
+                                      onClick={() => { void handleTogglePulse(!collaborationPulse.enabled) }}
+                                    >
+                                      {collaborationPulse.enabled ? t('hq.pulse.optOut') : t('hq.pulse.optIn')}
+                                    </Button>
+                                  </div>
+                                  {collaborationPulse.enabled ? (
+                                    <div data-hq-company-pulse="">
+                                      <div className={cx(primitivesCss['wk-meta'], uxSharedCss['wk-tabular'])}>
+                                        {t('hq.pulse.finalDocs', { count: collaborationPulse.finalDocs })}
+                                      </div>
+                                      <div className={cx(s['wk-hq-list'])}>
+                                        {collaborationPulse.seats.map(row => (
+                                          <div key={row.seat} className={cx(s['wk-hq-row'])}>
+                                            <Tag tone="outline">{isRoleId(row.seat) ? roleText(row.seat, 'short', t) : row.seat}</Tag>
+                                            <span className={cx(primitivesCss['wk-meta'], uxSharedCss['wk-tabular'])}>
+                                              {t('hq.pulse.seatRow', { consults: row.consults, pending: row.pending })}
+                                            </span>
+                                          </div>
+                                        ))}
+                                      </div>
+                                    </div>
+                                  ) : null}
+                                </div>
+                              </>
+                            ) : null}
                           </section>
                         ) : (
                           <section className={cx(s['wk-hq-card'])} data-hq-pending="">
@@ -1839,6 +1880,11 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                               <Tag tone="info">{t('hq.charter.sampleTag')}</Tag>
                             ) : null}
                           </div>
+                          {activeCharterTruncated ? (
+                            <div className={cx(primitivesCss['wk-meta'])} data-hq-charter-truncated="">
+                              {t('hq.charter.truncated', { limit: CHARTER_READ_LIMIT })}
+                            </div>
+                          ) : null}
                           {!charterLoaded ? (
                             <div className={cx(s['wk-hq-empty'])}>{t('hq.charter.loading')}</div>
                           ) : activeCharter === null ? (

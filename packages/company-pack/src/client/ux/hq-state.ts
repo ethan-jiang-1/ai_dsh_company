@@ -22,6 +22,8 @@ export type CharterLoadState =
     readonly policyLines: readonly PolicyLineSummary[]
     readonly policyFileTruncated: boolean
     readonly policyItemsTruncated: boolean
+    /** BUG-1190：company.md 读至 CHARTER_READ_LIMIT 行上限（eof=false）——底牌被截断必须可见。 */
+    readonly charterTruncated: boolean
   }
 
 /** Mutually exclusive action state for adopted rules (`idle` | `revoking` | `verifying`). */
@@ -65,6 +67,7 @@ export function charterForScope(state: CharterLoadState, scopeKey: string): {
   readonly policyLines: readonly PolicyLineSummary[]
   readonly policyFileTruncated: boolean
   readonly policyItemsTruncated: boolean
+  readonly charterTruncated: boolean
 } {
   if (state.kind !== 'ready' || state.scopeKey !== scopeKey) {
     return {
@@ -73,6 +76,7 @@ export function charterForScope(state: CharterLoadState, scopeKey: string): {
       policyLines: [],
       policyFileTruncated: false,
       policyItemsTruncated: false,
+      charterTruncated: false,
     }
   }
   return {
@@ -81,6 +85,7 @@ export function charterForScope(state: CharterLoadState, scopeKey: string): {
     policyLines: state.policyLines,
     policyFileTruncated: state.policyFileTruncated,
     policyItemsTruncated: state.policyItemsTruncated,
+    charterTruncated: state.charterTruncated,
   }
 }
 
