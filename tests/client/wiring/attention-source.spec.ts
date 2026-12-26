@@ -881,3 +881,56 @@ describe('shared historyObservable 与扫描键归一化（seeded-rpc-budget）'
     }
   })
 })
+
+// 负例留证 2026-12-27：computeMerged 只用 sessionCwdOf(byId, item.jumpTo) 取 cwd，catalog-only 子会话无 byId 行 ⇒ 同工作区待办被丢，
+// 角标 0 而页签 1（BUG-1196 用例红）；回退 targetSession 父会话 cwd 后绿。BUG-1196
+describe('BUG-1196：catalog-only 子代理（无 byId 行）的待办进入共享角标源', () => {
+  it('同快照下 shared merged observable 保留 catalog-only 子会话的待办，外盘 catalog 仍不进入', async () => {
+    const attention = createAttentionRegistry()
+    const sessionsList = createStubSessionsList({
+      byId: {
+        ceo: {
+          id: 'ceo', cwd: '/ws/company', updatedAt: 20, retainedBy: { mainView: 1 },
+          projectionValues: { agentPreset: 'ceo', subagentCatalog: [{ id: 'child-catalog-only', createdAt: 1, mode: 'continuable', label: '调研员' }] },
+        },
+        other: {
+          id: 'other', cwd: '/ws/other', updatedAt: 30,
+          projectionValues: { agentPreset: 'ceo', subagentCatalog: [{ id: 'child-other', createdAt: 1, mode: 'continuable', label: '外盘' }] },
+        },
+      },
+      projectionsBySession: {
+        ceo: { values: { agentPreset: 'ceo', subagentCatalog: [{ id: 'child-catalog-only', createdAt: 1, mode: 'continuable', label: '调研员' }] } },
+        other: { values: { agentPreset: 'ceo', subagentCatalog: [{ id: 'child-other', createdAt: 1, mode: 'continuable', label: '外盘' }] } },
+      },
+    })
+    const pageHistory = vi.fn<SessionPageFace>(async (req) => {
+      if (req.address.kind === 'subagent' && req.address.childSessionId === 'child-catalog-only') {
+        if (req.throughSeq === Number.MAX_SAFE_INTEGER) return okPage([{ event: { seq: 2, time: 100 } }])
+        return okPage([
+          { event: { seq: 1, type: 'tool/call', time: 100, data: { callId: 'q-cat-1', name: 'ask_user_question', arguments: JSON.stringify({ questions: [{ question: 'Catalog-only subagent question?' }] }) } } },
+          { event: { seq: 2, type: 'tool/result', time: 101, data: { message: { toolCallId: 'q-cat-1', content: [{ type: 'text', text: JSON.stringify({ pending: true }) }] } } } },
+        ])
+      }
+      if (req.address.kind === 'subagent' && req.address.childSessionId === 'child-other') {
+        return okPage([
+          { event: { seq: 1, type: 'approval/asked', time: 100, data: { id: 'q-other-1', toolName: 'bash', reason: '外盘待办' } } },
+        ])
+      }
+      if (req.throughSeq === Number.MAX_SAFE_INTEGER) return okPage([{ event: { seq: 1, time: 100 } }])
+      return okPage([])
+    })
+    const handle = createMergedAttentionObservable({ attention, sessionsList, pageHistory, refreshMs: 0 })
+    const off = handle.observable.subscribe(() => {})
+    try {
+      await vi.waitFor(() => {
+        expect(handle.observable.getSnapshot().map(item => item.id)).toContain('q-cat-1')
+      }, { timeout: 5000 })
+      const ids = handle.observable.getSnapshot().map(item => item.id)
+      expect(ids).not.toContain('q-other-1')
+      expect(handle.historyObservable.getSnapshot().items.map(item => item.id)).toContain('q-cat-1')
+    } finally {
+      off()
+      handle.dispose()
+    }
+  })
+})

@@ -870,7 +870,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
     return ids
   }, [byId, projectionsBySession, expandedArchivedSet, knownCultivationIds])
   const historyScan = useMemo(() => {
-    if (primaryId === undefined) return { targets: [] as readonly HistoryTarget[], idsKey: '', pulseKey: '', total: 0, capped: 0 }
+    if (primaryId === undefined) return { targets: [] as readonly HistoryTarget[], idsKey: '', pulseKey: '', total: 0, capped: 0, workspaceUnknown: false }
     const candidates = historyCandidates(
       byId,
       primaryId,
@@ -905,6 +905,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
       pulseKey: pulseSig,
       total: candidates.ok ? candidates.total : 0,
       capped: candidates.ok ? candidates.capped : 0,
+      workspaceUnknown: !candidates.ok,
     }
   }, [byId, primaryId, projectionsBySession, excludedSessionIds])
 
@@ -956,6 +957,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
       asksCapped: historyState.asksCapped,
       failed: historyState.failed,
       window: historyState.window,
+      workspaceUnknown: historyScan.workspaceUnknown,
     }
 
   const pendingItems = useMemo(
@@ -1106,6 +1108,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
     || effectiveHistoryBoundary.asksCapped > 0
     || effectiveHistoryBoundary.failed > 0
     || effectiveHistoryBoundary.window === 'some'
+    || effectiveHistoryBoundary.workspaceUnknown === true
   const triggerCeoStarter = useCallback((prompt: string): void => {
     const scopeOpts = primaryWorkspaceId === undefined ? undefined : { workspaceId: primaryWorkspaceId }
     const status = startStarterMotion?.(viewerSeats.primarySeat, prompt, scopeOpts)
@@ -1272,6 +1275,9 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                   )
                   const historyNotices = (
                     <>
+                      {effectiveHistoryBoundary.workspaceUnknown === true && (
+                        <div className={cx(primitivesCss['wk-meta'])}>{t('attention.historyWorkspaceUnknown')}</div>
+                      )}
                       {effectiveHistoryBoundary.candidatesCapped > 0 && effectiveHistoryBoundary.candidatesTotal > 0 && (
                         <div className={cx(primitivesCss['wk-meta'])}>
                           {t('attention.candidatesCapped', { count: effectiveHistoryBoundary.candidatesCapped })}

@@ -747,19 +747,18 @@ describe('AttentionTab i18n（空态 / 边界态 / 多源 token 填充态）', (
     expect(host.querySelector(`.${primitivesCss['wk-error']}`)).toBeNull()
     expect(host.querySelector('[data-attention-empty-bounded]')).toBeNull()
 
-    // Test out-of-order response inside B: visibilitychange triggers a fast second read that resolves BEFORE the slow first read
-    let slowCalled = false
-    let resolveFirstB!: (v: ReturnType<typeof makeSessionPageOk>) => void
-    let resolveFastB!: (v: ReturnType<typeof makeSessionPageOk>) => void
+    // Test out-of-order response inside B: visibilitychange triggers a fast second read that resolves BEFORE the slow first read.
+    // BUG-1184 起 scanTargets 同时含 lead 与兄弟会话 → 每一波有多个 full-page 请求，必须整波一起 resolve（否则 Promise.all 永挂）。
+    let wave: 'slow' | 'fast' = 'slow'
+    const slowResolvers: Array<(v: ReturnType<typeof makeSessionPageOk>) => void> = []
+    const fastResolvers: Array<(v: ReturnType<typeof makeSessionPageOk>) => void> = []
     const pageRaceB: SessionPageFace = vi.fn<SessionPageFace>(async (req) => {
       if (req.throughSeq === Number.MAX_SAFE_INTEGER) {
         return makeSessionPageOk([makeSessionHistoryRecord({ seq: 1, type: 'turn/start', time: 100, data: {} })])
       }
-      if (!slowCalled) {
-        slowCalled = true
-        return await new Promise<ReturnType<typeof makeSessionPageOk>>((r) => { resolveFirstB = r })
-      }
-      return await new Promise<ReturnType<typeof makeSessionPageOk>>((r) => { resolveFastB = r })
+      return await new Promise<ReturnType<typeof makeSessionPageOk>>((r) => {
+        (wave === 'slow' ? slowResolvers : fastResolvers).push(r)
+      })
     })
     await act(async () => {
       mounted?.render(createElement(AttentionTab, props({
@@ -771,30 +770,36 @@ describe('AttentionTab i18n（空态 / 边界态 / 多源 token 填充态）', (
       await Promise.resolve()
     })
     Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' })
+    wave = 'fast'
     await act(async () => {
       document.dispatchEvent(new Event('visibilitychange'))
       await Promise.resolve()
       await Promise.resolve()
     })
+    expect(fastResolvers.length).toBeGreaterThan(0)
     await act(async () => {
-      resolveFastB(makeSessionPageOk([makeSessionHistoryRecord({
-        seq: 1,
-        type: 'approval/asked',
-        time: 200,
-        data: { id: 'apr-fresh', toolName: 'request_signoff', reason: 'Fresh approval' },
-      })]))
+      for (const resolve of fastResolvers) {
+        resolve(makeSessionPageOk([makeSessionHistoryRecord({
+          seq: 1,
+          type: 'approval/asked',
+          time: 200,
+          data: { id: 'apr-fresh', toolName: 'request_signoff', reason: 'Fresh approval' },
+        })]))
+      }
       await Promise.resolve()
       await Promise.resolve()
     })
     expect(host.textContent).toContain('Fresh approval')
 
     await act(async () => {
-      resolveFirstB(makeSessionPageOk([makeSessionHistoryRecord({
-        seq: 1,
-        type: 'approval/asked',
-        time: 100,
-        data: { id: 'apr-stale', toolName: 'request_signoff', reason: 'Stale approval' },
-      })]))
+      for (const resolve of slowResolvers) {
+        resolve(makeSessionPageOk([makeSessionHistoryRecord({
+          seq: 1,
+          type: 'approval/asked',
+          time: 100,
+          data: { id: 'apr-stale', toolName: 'request_signoff', reason: 'Stale approval' },
+        })]))
+      }
       await Promise.resolve()
       await Promise.resolve()
     })
@@ -902,5 +907,84 @@ describe('BUG-922 / BUG-931：subagent 主视图的待办归属', () => {
     await waitUntil(() => { expect(host.textContent).toContain('stream-down-now') })
     expect(host.textContent).not.toContain(zh['attention.emptyWaiting'])
     expect(host.textContent).toContain(zh['attention.emptyWaitingBounded'])
+  })
+})
+
+// B1-a：AttentionTab 的覆盖范围与边界三件（BUG-1184 / BUG-1186 / BUG-1187）。
+// 负例留证 2026-12-27：AttentionTab 不把当前 lead 自身 page 纳入 scanTargets ⇒ follow 50 窗口外的旧 pending 失明，BUG-1184 用例红；纳入后绿。BUG-1184
+// 负例留证 2026-12-27：pageHistory 在途不设 loading 边界 ⇒ 先渲染「暂无待你拍板」全清空态，BUG-1186 用例红；加 loading 后绿。BUG-1186
+// 负例留证 2026-12-27：follow 快照 hasMore 仍宣称「只保留最近 1000 条事件」，BUG-1187 用例红；拆成两种边界文案后绿。BUG-1187
+describe('AttentionTab · 覆盖范围与边界三件（BUG-1184 / BUG-1186 / BUG-1187）', () => {
+  it('BUG-1184：follow 快照被截时，当前 lead 自己 page 里的旧 pending 仍在「等你处理」', async () => {
+    const oldQuestion = '旧问题：超过 50 条消息窗口的待答问询'
+    const useSessions = makeSessionsHook([
+      makeSessionSummary({ id: 'session-lead', cwd: '/ws', updatedAt: 2 }),
+    ])
+    const pageHistory = vi.fn<SessionPageFace>(async (request) => {
+      if (request.maxMessages === 1) {
+        return makeSessionPageOk([makeSessionHistoryRecord({ type: 'turn/start', seq: 3, time: 1002, data: {} })])
+      }
+      return makeSessionPageOk([
+        makeSessionHistoryRecord({
+          type: 'tool/call',
+          seq: 1,
+          time: 1000,
+          data: { name: 'ask_user_question', callId: 'q-old', arguments: JSON.stringify({ questions: [{ question: oldQuestion }] }) },
+        }),
+        makeSessionHistoryRecord({
+          type: 'tool/result',
+          seq: 2,
+          time: 1001,
+          data: { message: { toolCallId: 'q-old', content: [{ type: 'text', text: JSON.stringify({ pending: true }) }] } },
+        }),
+        makeSessionHistoryRecord({ type: 'turn/end', seq: 3, time: 1002, data: { reason: { kind: 'completed' } } }),
+      ])
+    })
+    const follow = async function* (): AsyncIterable<TeamStreamFrame> {
+      yield { kind: 'history', events: [{ type: 'turn/start', time: 5000, data: {} }], hasMore: true }
+    }
+    const host = await mount(createElement(AttentionTab, props({ useSessions, pageHistory, follow })))
+    await waitUntil(() => { expect(host.textContent).toContain(oldQuestion) })
+    expect(pageHistory.mock.calls.some(call => call[0].address.kind === 'session' && call[0].address.sessionId === 'session-lead')).toBe(true)
+  })
+
+  it('BUG-1186：历史扫描在途时显示 loading，而不是「暂无待你拍板」全清空态', async () => {
+    let resolveFull!: (value: ReturnType<typeof makeSessionPageOk>) => void
+    const pending = new Promise<ReturnType<typeof makeSessionPageOk>>((resolve) => { resolveFull = resolve })
+    const pageHistory = vi.fn<SessionPageFace>(async (request) => {
+      if (request.maxMessages === 1) {
+        return makeSessionPageOk([makeSessionHistoryRecord({ type: 'turn/start', seq: 9, time: 1, data: {} })])
+      }
+      return await pending
+    })
+    const useSessions = makeSessionsHook([
+      makeSessionSummary({ id: 'session-lead', cwd: '/ws', updatedAt: 2 }),
+      makeSessionSummary({ id: 'session-peer', cwd: '/ws', updatedAt: 1 }),
+    ])
+    const host = await mount(createElement(AttentionTab, props({ useSessions, pageHistory })))
+    await waitUntil(() => { expect(host.textContent).toContain(zh['attention.historyScanning']) })
+    expect(host.textContent).not.toContain(zh['attention.emptyWaiting'])
+    await act(async () => {
+      resolveFull(makeSessionPageOk([
+        makeSessionHistoryRecord({
+          type: 'approval/asked',
+          seq: 9,
+          time: 1000,
+          data: { id: 'x1', toolName: 'request_signoff', reason: '折扣线双签' },
+        }),
+      ]))
+      await Promise.resolve()
+    })
+    await waitUntil(() => { expect(host.textContent).toContain('折扣线双签') })
+    expect(host.textContent).not.toContain(zh['attention.historyScanning'])
+  })
+
+  it('BUG-1187：follow 快照 hasMore 不再宣称「只保留最近 1000 条事件」，但仍告警快照被截', async () => {
+    const follow = async function* (): AsyncIterable<TeamStreamFrame> {
+      yield { kind: 'history', events: [{ type: 'turn/start', time: 1, data: {} }], hasMore: true }
+    }
+    const host = await mount(createElement(AttentionTab, props({ follow })))
+    await waitUntil(() => { expect(host.textContent).toContain(zh['attention.snapshotWindow']) })
+    expect(host.textContent).not.toContain('本会话只保留最近 1000 条事件')
   })
 })

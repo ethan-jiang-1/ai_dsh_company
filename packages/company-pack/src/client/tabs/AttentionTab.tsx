@@ -80,6 +80,9 @@ export type AttentionTabProps = PropsRuntime<'sidebar.right.pane.tab'> & Attenti
 /** 流累计上限（防长会话撑爆内存与折算扫描）。 */
 const MAX_EVENTS = 1_000
 
+/** 还没有任何一次跨会话重建结果时的空值（BUG-1186：null 专表「在途」）。 */
+const EMPTY_PENDING_HISTORY: PendingAcrossSessions = { items: [], asksCapped: 0, scanned: 0, failed: 0, window: 'none' }
+
 /** 跨会话重建最多扫这么多份兄弟会话（每份一次探游标 + 一页历史）。 */
 const HISTORY_SCAN_CAP = 20
 
@@ -194,7 +197,8 @@ export function AttentionTab(props: AttentionTabProps) {
   // 结果态（BUG-304/305）：`[]` 分不清「没有」与「读不到/窗口外」，所以连边界一起存。
   // 本会话事件窗口（BUG-317）：`events` 只留最近 MAX_EVENTS 条，所以必须另外记住「一共来过多少条」，
   // 否则更早的挂起审批被截掉后面板还会说「没有等你的事」。
-  const [history, setHistory] = useState<PendingAcrossSessions>({ items: [], asksCapped: 0, scanned: 0, failed: 0, window: 'none' })
+  // BUG-1186：null = 该 historyKey 的历史扫描还没回来（在途），不得落「暂无待你拍板」全清空态。
+  const [history, setHistory] = useState<PendingAcrossSessions | null>(null)
   const loadSeqRef = useRef(0)
   // 候选挑选走纯函数（fail-closed，BUG-323）；主视图为 subagent 时先归一到 leadId（BUG-535），再纳同工作区子代理（BUG-450）。
   const candidates = useMemo(
@@ -203,6 +207,9 @@ export function AttentionTab(props: AttentionTabProps) {
   )
   const scanTargets = useMemo<readonly HistoryTarget[]>(() => {
     if (!candidates.ok) return []
+    // BUG-1184：当前 lead 自己的 page 也是扫描目标——follow 打开快照只有最近 50 条消息，
+    // 窗口外的旧 pending 只能靠 session/page 历史读回来（共享 attention 源早已如此）。
+    const baseIds = byId[leadId]?.blank === true ? [] : [String(leadId)]
     const rootParents = [...new Set([String(leadId), ...candidates.ids])].filter(id => !excludedSet.has(id))
     const subTargets = subagentHistoryTargets(
       byId,
@@ -210,8 +217,10 @@ export function AttentionTab(props: AttentionTabProps) {
       rootParents,
       excludedSet,
     )
-    return [...candidates.ids, ...subTargets]
+    return [...[...new Set([...baseIds, ...candidates.ids])].filter(id => !excludedSet.has(id)), ...subTargets]
   }, [candidates, byId, projectionsBySession, leadId, excludedSet])
+  const hist = history ?? EMPTY_PENDING_HISTORY
+  const historyLoading = history === null && scanTargets.length > 0 && pageHistory !== undefined
   const subagentLabels = useMemo(
     () => subagentCatalogLabels(byId, projectionsBySession),
     [byId, projectionsBySession],
@@ -237,8 +246,12 @@ export function AttentionTab(props: AttentionTabProps) {
   useEffect(() => {
     loadSeqRef.current += 1
     // BUG-624：切换工作区或扫描键变化立刻清空旧 boundaries，禁止旧盘失败/截断横幅贴到新盘。
-    setHistory({ items: [], asksCapped: 0, scanned: 0, failed: 0, window: 'none' })
-    if (scanTargets.length === 0 || pageHistory === undefined) return
+    // BUG-1186：清成 null（在途）→ 读回来才落结果，中间不许说「暂无待你拍板」。
+    setHistory(null)
+    if (scanTargets.length === 0 || pageHistory === undefined) {
+      setHistory(EMPTY_PENDING_HISTORY)
+      return
+    }
     const controller = new AbortController()
     const read = async (): Promise<void> => {
       const reqSeq = ++loadSeqRef.current
@@ -246,7 +259,8 @@ export function AttentionTab(props: AttentionTabProps) {
         const rebuilt = await readPendingAcrossSessions(pageHistory, scanTargets, controller.signal)
         if (!controller.signal.aborted && loadSeqRef.current === reqSeq) setHistory(rebuilt)
       } catch {
-        // intentional-fallback: 整体失败（罕见）：保留上一轮结果，不让面板闪成空。
+        // intentional-fallback: 整体失败（罕见）——落空值结束在途态，绝不永远卡「正在扫描」。
+        if (!controller.signal.aborted && loadSeqRef.current === reqSeq) setHistory(EMPTY_PENDING_HISTORY)
       }
     }
     void read()
@@ -268,7 +282,9 @@ export function AttentionTab(props: AttentionTabProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- scanTargets key encodes id/revision/catalog; avoids refetch loops
   }, [historyKey, pageHistory])
 
-  const eventsTruncated = eventsSeen > MAX_EVENTS || snapshotTruncated
+  // BUG-1187：两种截断不同源——内存事件窗（MAX_EVENTS）与 follow 打开快照的消息窗（hasMore），
+  // 不能拿「1000 条事件」的文案去描述一个 50 消息的快照。
+  const eventsTruncated = eventsSeen > MAX_EVENTS
   // 本会话的「待你处理」结果算一次：items 与 capped 都从它来（BUG-327：过去 capped 被丢）。
   // BUG-931（复核 BUG-922 的修法）：生产 follow(sessionId) 经 leadOf 归并到 lead，收到的是 lead 的事件流——
   // ownAsks 的 jumpTo 必须用 leadId（与 :277 的 streamAttention 同归属）；用 sessionId 会把 lead 的挂起审批错标成子代理。
@@ -276,21 +292,23 @@ export function AttentionTab(props: AttentionTabProps) {
   // **单一**边界对象（BUG-327/328/330）：一处算、一处渲染、一处决定空态。
   const boundaries: AttentionBoundaries = useMemo(() => ({
     eventsTruncated,
+    snapshotTruncated,
+    loading: historyLoading,
     candidates: candidates.ok ? { total: candidates.total, capped: candidates.capped } : null,
-    asksCapped: ownAsks.capped + history.asksCapped,
-    window: history.window,
-    failed: history.failed,
+    asksCapped: ownAsks.capped + hist.asksCapped,
+    window: hist.window,
+    failed: hist.failed,
     streamError: streamError !== null,
-  }), [eventsTruncated, candidates, ownAsks, history, streamError])
+  }), [eventsTruncated, snapshotTruncated, historyLoading, candidates, ownAsks, hist, streamError])
   const items = useMemo(
-    () => mergeAttention(scopedLive, [...ownAsks.items, ...history.items, ...streamAttention(events, leadId, 'CEO')])
+    () => mergeAttention(scopedLive, [...ownAsks.items, ...hist.items, ...streamAttention(events, leadId, 'CEO')])
       .filter(item => !excludedSet.has(item.jumpTo))
       .filter((item) => {
         if (item.kind === 'completion' || isDutySessionId(item.jumpTo) || typeof hostCwd !== 'string') return true
         const itemCwd = sessionCwdOf(byId, item.jumpTo)
         return typeof itemCwd !== 'string' || itemCwd === hostCwd
       }),
-    [scopedLive, ownAsks, events, leadId, history, excludedSet, hostCwd, byId],
+    [scopedLive, ownAsks, events, leadId, hist, excludedSet, hostCwd, byId],
   )
   const waiting = items.filter(item => item.kind !== 'completion')
   const completions = items.filter(item => item.kind === 'completion')
@@ -320,6 +338,7 @@ export function AttentionTab(props: AttentionTabProps) {
       {/* 边界只从**一个**对象渲染（BUG-327/328/330）：每一维都在，组合起来就不会漏。 */}
       {boundaries.candidates === null && <div className={cx(primitivesCss['wk-meta'])}>{t('attention.historyWorkspaceUnknown')}</div>}
       {boundaries.eventsTruncated && <div className={cx(primitivesCss['wk-meta'])}>{t('attention.eventsWindow', { count: MAX_EVENTS })}</div>}
+      {boundaries.snapshotTruncated === true && <div className={cx(primitivesCss['wk-meta'])}>{t('attention.snapshotWindow')}</div>}
       {boundaries.candidates !== null && boundaries.candidates.capped > 0 && (
         <div className={cx(primitivesCss['wk-meta'])}>{t('attention.candidatesCapped', { count: boundaries.candidates.capped })}</div>
       )}
@@ -337,9 +356,11 @@ export function AttentionTab(props: AttentionTabProps) {
         {waiting.length === 0
           // 只要**任一**边界存在就不能说「没有等你的事」（BUG-305/317/318/320/323/328）；
           // 但也不留空让用户误以为区域坏了——渲染带边界限定的占位说明（BUG-388）。
-          ? (hasBoundary(boundaries)
-            ? <div className={cx(primitivesCss['wk-meta'])} data-attention-empty-bounded="">{t('attention.emptyWaitingBounded')}</div>
-            : <div className={cx(primitivesCss['wk-meta'])}>{t('attention.emptyWaiting')}</div>)
+          ? (boundaries.loading === true
+            ? <div className={cx(primitivesCss['wk-meta'])} data-attention-scanning="">{t('attention.historyScanning')}</div>
+            : hasBoundary(boundaries)
+              ? <div className={cx(primitivesCss['wk-meta'])} data-attention-empty-bounded="">{t('attention.emptyWaitingBounded')}</div>
+              : <div className={cx(primitivesCss['wk-meta'])}>{t('attention.emptyWaiting')}</div>)
           : (
             <ul className={cx(primitivesCss['wk-activity'])} aria-label={t('attention.waitingList')}>
               {waiting.map((item) => {

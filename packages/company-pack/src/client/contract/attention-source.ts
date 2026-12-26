@@ -71,6 +71,8 @@ export interface MergedAttentionBoundary {
   readonly asksCapped: number
   readonly failed: number
   readonly window: 'none' | 'some'
+  /** BUG-1197：工作区未就绪（historyCandidates ok:false）——边界不得被压成「绝对 0」。 */
+  readonly workspaceUnknown?: boolean
 }
 
 export interface SharedHistorySnapshot {
@@ -310,8 +312,12 @@ export function createMergedAttentionObservable(options: MergedAttentionSourceOp
       if (typeof baseCwd !== 'string') return true
       const itemCwd = sessionCwdOf(snapshot.byId, item.jumpTo)
       if (isDutySessionId(item.jumpTo)) return true
-      // BUG-1147：cwd 未知不得 fail-open（否则别盘活体待办泄进本盘 HQ/角标）。
-      return typeof itemCwd === 'string' && itemCwd === baseCwd
+      // BUG-1196：catalog-only 子会话没有 byId 行，sessionCwdOf(jumpTo) 为 undefined——回退它声明的父会话 cwd，
+      // 与 AttentionTab（fail-open）保持一致；仍解析不到才按 BUG-1147 fail-closed。
+      const resolvedCwd = itemCwd ?? (item.targetSession === undefined
+        ? undefined
+        : sessionCwdOf(snapshot.byId, item.targetSession.parentSessionId))
+      return typeof resolvedCwd === 'string' && resolvedCwd === baseCwd
     })
   }
   let cached: readonly AttentionItem[] = computeMerged(readArchivedSet())

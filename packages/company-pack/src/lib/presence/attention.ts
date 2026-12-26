@@ -592,6 +592,10 @@ export function pendingAsks(events: readonly AttentionEventLike[], sessionId: st
 export interface AttentionBoundaries {
   /** 本会话事件流被 `MAX_EVENTS` 截断（窗口外的旧事项可能没被看见）。 */
   readonly eventsTruncated: boolean
+  /** BUG-1187：follow 打开快照被 vendor 的消息窗口截断（hasMore）——与内存事件窗是两种边界。 */
+  readonly snapshotTruncated?: boolean
+  /** BUG-1186：跨会话历史扫描在途——「没读到」不得说成「没有」。 */
+  readonly loading?: boolean
   /** 候选会话：`null` = 工作区未就绪（fail-closed，一个都没扫）；否则给出总数与被截掉多少。 */
   readonly candidates: { readonly total: number; readonly capped: number } | null
   /** 本会话 + 跨会话合计的「待你处理」被上限截掉多少条（审批与问询合计）。 */
@@ -613,6 +617,8 @@ export interface AttentionBoundaries {
  */
 export function hasBoundary(boundaries: AttentionBoundaries): boolean {
   return boundaries.eventsTruncated
+    || boundaries.snapshotTruncated === true
+    || boundaries.loading === true
     || boundaries.candidates === null
     || boundaries.candidates.capped > 0
     || boundaries.asksCapped > 0

@@ -77,7 +77,9 @@ describe('AttentionTab 边界补测', () => {
 
     expect(host.textContent).toContain('2 分钟前')
     expect(host.textContent).toContain(zh['attention.minutesAgo'].replace('{minutes}', '2'))
-    expect(host.textContent).toContain('本会话只保留最近 1000 条事件')
+    // BUG-1187：hasMore 是 follow 快照的消息窗截断，不是「内存事件窗 1000 条」。
+    expect(host.textContent).toContain(zh['attention.snapshotWindow'])
+    expect(host.textContent).not.toContain(zh['attention.eventsWindow'].replace('{count}', '1000'))
     expect(host.textContent).not.toContain(zh['attention.emptyWaiting'])
   })
 
@@ -122,7 +124,7 @@ describe('AttentionTab 边界补测', () => {
     expect(host.textContent).not.toContain('late transport failure')
   })
 
-  it('两个候选会话都读失败 ⇒ 复数「有 2 个会话的历史读不到」文案', async () => {
+  it('三个扫描目标（lead + 两个候选）都读失败 ⇒ 复数「有 3 个会话的历史读不到」文案', async () => {
     const useSessions = makeSessionsHook([
       makeSessionSummary({ id: 'session-lead', cwd: '/ws', updatedAt: 3 }),
       makeSessionSummary({ id: 'session-a', cwd: '/ws', updatedAt: 2 }),
@@ -135,7 +137,7 @@ describe('AttentionTab 边界补测', () => {
     const host = await mount(createElement(AttentionTab, props({ pageHistory, useSessions })))
     await act(async () => { await new Promise(resolve => setTimeout(resolve, 40)) })
 
-    expect(host.textContent).toContain(zh['attention.historyFailed'].replace('{count}', '2'))
+    expect(host.textContent).toContain(zh['attention.historyFailed'].replace('{count}', '3'))
     expect(host.textContent).not.toContain(zh['attention.historyFailedOne'])
   })
 
@@ -152,11 +154,11 @@ describe('AttentionTab 边界补测', () => {
     }
     const host = await mount(createElement(AttentionTab, props({ follow })))
     await act(async () => { await new Promise(resolve => setTimeout(resolve, 20)) })
-    expect(host.textContent).toContain('本会话只保留最近 1000 条事件')
+    expect(host.textContent).toContain(zh['attention.snapshotWindow'])
     await act(async () => {
       pushNext()
       await new Promise(resolve => setTimeout(resolve, 20))
     })
-    expect(host.textContent).not.toContain('本会话只保留最近 1000 条事件')
+    expect(host.textContent).not.toContain(zh['attention.snapshotWindow'])
   })
 })
