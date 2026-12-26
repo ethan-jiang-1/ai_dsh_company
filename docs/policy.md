@@ -23,11 +23,10 @@
 
 **Plan Mode（本仓政策）**：feature 类任务默认先进入 Plan Mode 并用 `exit_plan_mode` 呈批，获批后按批准范围实施；用户已明确批准具体计划时不重复求批。明确授权的机械单步修正可直接做。需 Plan Mode 时用 `/plan` 进入；仅在模式中调用 `exit_plan_mode`。
 
-**长程 goal 的目标写法（两形态 + 三类停止条件）**：
-- **交付型**：按用户指定的已批 RFC/条目逐条实施（空即收口）。
-- **打磨型**：限定预算 + 明确输入源（审计发现或用户点名的 `_backlog/issues/` 卡——产结论或阻塞，不擅自开工），枯竭即收口。
-- **三类停止条件**（须写进 objective）：① 预算耗尽 → 自评收口；② 输入源空 → 收口报告；③ 真卡住（机制证伪/验收不绿/需人裁决）→ 停报阻塞与证据。
-- **节奏与边界**：每条一个 commit + push，收尾简报附「资产增量」行（并入收尾六行回执）。objective 引用条目/授权原文，不自拟、不扩围；扩围须回授权。
+**长程 goal 目标写法（两形态 + 三类停止条件 + 每阶段拉停权）**：
+- **交付型**：按用户指定的已批 RFC/条目逐条实施（空即收口）；**打磨型**：限预算 + 明确输入源（审计发现或用户点名 `_backlog/issues/` 卡——产结论或阻塞，不擅自开工），枯竭即收口。
+- **三类停止条件**（写入 objective）：① 预算耗尽 → 自评收口；② 输入源空 → 收口报告；③ 真卡住（机制证伪/验收不绿/需人裁决）→ 停报阻塞与证据。
+- **节奏与拉停权**：每条一 commit，收尾简报附「资产增量」；**任一阶段验收/预算/红线异常即刻拉停产线并整片回退**。objective 引用授权原文，不自拟不扩围。
 
 ## P1-B 缺陷材料性与修复自授权边界（唯一定义家）
 
@@ -44,18 +43,14 @@
 
 ## P3 自动化只许是轻任务（硬上限，不许无限跑）
 
-**原则**：不为无预算无刹车的长跑开自动化（用户裁定：「自动化的任务都一定要变成轻任务，别跑得没完没了」）。
+**原则**：不为无预算无刹车的长跑开自动化（用户裁定：「自动化任务都要成轻任务，别跑得没完没了」）。
 
 **纪律（写进所有脚本/后台任务）**：
-
-- **先定预算再开跑**：每个自动化任务在启动前写下三个上限——**最长墙钟**、**最多轮次/工具调用**、
-  **最多输出量**；到限即停并汇报"跑到哪、还差什么"，不许"再跑一会儿看看"。
-- **能 ping 就别跑全套**：门禁默认连通档（[tests/README §验证分层与预算](../tests/README.md)）；只有明确需要内容结论时才升档，且升档也要带上限。
-- **可中断**：长任务必须能被取消（web 会话用 `session/cancel`；teammate 各自的 turn 要逐个取消），
-  取消后**用已有产物收口**，不重跑。
-- **一次一件事**：多智能体编排（spawn teammate / 多轮互审）只在人工在场、明确要求时启动；
-  绝不放进无人值守的自动流程。
-- **收口优先**：产关键证据后，余步用"只做收口"指令或交人，不重跑。
+- **Earn Trust 前置**：新自治循环先人工陪跑并以实跑 transcript 固化校准，再逐步放权，不一步上无人值守。
+- **先定预算再开跑**：启动前写明三上限——**最长墙钟 / 最多轮次与工具调用 / 最多输出量**；到限即停汇报进度与缺口，不许「再跑一会儿看看」。
+- **能 ping 不跑全套**：默认连通档（[tests/README §验证分层与预算](../tests/README.md)），仅需内容结论时带上限升档。
+- **可中断且收口优先**：长任务支持取消（`session/cancel` 与逐个 teammate turn），取消或产关键证据后用已有产物收口，不重跑。
+- **一次一件事**：多智能体编排仅在人工在场明确要求时启动，禁入无人值守自动流程。
 
 
 ## P4 工具态与越界写入
@@ -66,18 +61,13 @@
 - **极端例外**：① 停手并以业务语言请示，由人决定（HITL/Inbox）；② 人主动操作（安装/设置）。禁止无上下文弹卡。
 - **棘轮**：每次计划外（非人主动发起）的技术授权弹窗都是设计欠账，按缺陷登记；材料性按 [§P1-B](#p1-b-缺陷材料性与修复自授权边界唯一定义家) 判（本总纲属常设指令）。依据：[Note](../notes/implemented/process/2026-12-17-zero-prompt-iron-law.md)。
 
-**手段与分则（五条）**：工具默认把缓存/元数据写进 `$HOME`（如 `~/Library/Caches/pnpm`）会触发沙箱越界与离线恢复故障 ⇒ 必须提前在仓库内重定向。
+**手段与分则（五条）**：工具写 `$HOME`（如 `~/Library/Caches/pnpm`）会触发越界与离线故障 ⇒ 须重定向进仓内。
 
-1. **repo 内 = 自由区**：仓库及其 gitignored 运行态区（`runtime/harness-home/`、`.pnpm-store/`、
-   `runtime/rehearsal-workspace/`、`runtime/harness-home/cache/`）内的读写不需要任何授权。
-2. **越界需求优先用「重定向」消灭，而不是申请**：凡工具要把状态写到 HOME（缓存 / store / 配置），
-   **先配置重定向进仓库 gitignored 区，再首次使用**——落点表（`DSH_HOME` / pnpm store / dev pack / 排练 cwd）住
-   [bootstrap](./guides/bootstrap.md) 与 [run-ops](./guides/run-ops.md)。**新工具进工具链时，重定向配置必须在首次使用前完成**。
-3. **确需越界先问人**，一次说清「写哪个路径、为什么没有替代」；沙箱是最后防线（[run-ops §1](./guides/run-ops.md#1-运行环境双-home-与双-dsh-隔离)）。（反例：`~/Library/Caches/pnpm` `synthetic-from-store` 合成元数据。）
-4. **零审批纪律（2026-12-01 用户令）**：**会弹用户授权（sandbox 升级 / approval）的动作默认不做**——先找免审批通道（读写工具、`cordis_inspect_query`、`web_search`/`web_fetch`）；
-   没有就停手说「这条路要授权」，交人显式定档位（`/permission danger-full-access`）。**反复弹授权是严重设计失误**：批准后跑的多半还是同一条无围栏命令。
-   依据 = [Note](../notes/implemented/process/2026-12-01-network-never-via-bash.md)。
-5. **用户不裁决技术权限（产品面）**：公司角色不挂会弹审批的工具（shell 一类）；用户是业务负责人，不是运维——需要权限的事默认不做，记缺口交人。
+1. **repo 内 = 自由区**：仓库及 gitignored 运行态区（`runtime/harness-home/`、`.pnpm-store/`、`runtime/rehearsal-workspace/`、`runtime/harness-home/cache/`）内读写免授权。
+2. **越界优先用「重定向」消灭**：写 HOME 的工具状态须在**首次使用前**重定向进仓内 gitignored 区（落点见 [bootstrap](./guides/bootstrap.md) 与 [run-ops](./guides/run-ops.md)）。
+3. **确需越界先问人**：说清路径与无替代理由；沙箱是最后防线（[run-ops §1](./guides/run-ops.md#1-运行环境双-home-与双-dsh-隔离)）。
+4. **零审批纪律（2026-12-01 用户令）**：**会弹授权的动作默认不做**——优先免审批通道（读写工具、`cordis_inspect_query`、`web_search`/`web_fetch`）；无替代则停手交人显式定档（`/permission danger-full-access`）。**反复弹授权是设计失误**（[Note](../notes/implemented/process/2026-12-01-network-never-via-bash.md)）。
+5. **用户不裁决技术权限（产品面）**：公司角色不挂会弹审批的工具（shell 一类）；用户是业务负责人，需权限项默认不做并记缺口。
 
 
 ## P5 自主优先协议
@@ -124,5 +114,6 @@ blocker 未清零禁归档。**运行态模拟盲验（P-E-V）**：重型模拟
 | 新增根部目录须先与维护者商定 | `AGENTS.md` §布局 | `layout-block` 只强制已登记，不证明“先商定” | 2027-06-30 · maintainer |
 | 禁 `git clean -x` | `AGENTS.md` §纪律 | 无 gate/hook；运维红线保留散文 | 2027-06-30 · maintainer |
 | 重型模拟走 P-E-V 盲验 | `policy.md` §P5 | `tools/sim/pev-audit.ts` 查转录/清单；无口头拦闸 | 2027-06-30 · maintainer |
+| 自动化启动前写明墙钟/轮次/输出量三上限 | `policy.md` §P3 | 无全局机械强制器；靠脚本/任务前置声明与复审抽查 | 2027-06-30 · maintainer |
 
 [决定 Note](../notes/implemented/process/2026-12-25-gate-verdict-and-exemption-governance.md)。

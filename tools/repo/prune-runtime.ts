@@ -131,7 +131,7 @@ if (existsSync(join(ROOT, 'runtime/harness-home'))) {
 for (const rootRel of SHORT_TTL_ROOTS) collectChildren(rootRel, { days: TMP_DAYS, tier: 'tmp' }, candidates)
 
 // ② 中 TTL：输出/日志
-for (const rootRel of ['runtime/web-logs', 'runtime/reports/eval', 'runtime/reports/feedback-drafts', 'runtime/reports/test']) {
+for (const rootRel of ['runtime/web-logs', 'runtime/reports/eval', 'runtime/reports/feedback-drafts', 'runtime/reports/test', 'runtime/reports/goals']) {
   collectChildren(rootRel, { days: DAYS, tier: 'output' }, candidates)
 }
 
