@@ -19,14 +19,14 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
           submodules: false
       - name: Init vendor/dsh submodule (shallow at pinned commit)
         run: git submodule update --init --depth 1 vendor/dsh || git submodule update --init vendor/dsh
       - run: corepack enable pnpm
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: pnpm
@@ -41,14 +41,14 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
           submodules: false
       - name: Init vendor/dsh submodule (shallow at pinned commit)
         run: git submodule update --init --depth 1 vendor/dsh || git submodule update --init vendor/dsh
       - run: corepack enable pnpm
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: pnpm
@@ -92,7 +92,7 @@ jobs:
         timeout-minutes: 25
       - name: Upload failure diagnostics
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: fresh-clone-setup-macos-failure-${{ github.run_id }}-${{ github.run_attempt }}
           if-no-files-found: ignore
@@ -107,7 +107,7 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           submodules: false
       - id: vendor-pin
@@ -116,14 +116,14 @@ jobs:
           git submodule update --init --depth 1 vendor/dsh || git submodule update --init vendor/dsh
           echo "sha=$(git rev-parse HEAD:vendor/dsh)" >> "$GITHUB_OUTPUT"
       - run: corepack enable pnpm
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm -C vendor/dsh install --frozen-lockfile --ignore-scripts
       - id: vendor-types-cache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           key: vendor-types-v3-${{ runner.os }}-${{ runner.arch }}-node24-${{ steps.vendor-pin.outputs.sha }}-${{ hashFiles('tools/dev/setup.ts', 'vendor/dsh/pnpm-lock.yaml') }}
           path: |
@@ -155,7 +155,7 @@ jobs:
       - run: pnpm exec tsx checks/lanes/channel-matrix.entry.ts --channel global --browser auto
       - name: Upload failure diagnostics
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: fresh-clone-install-channel-failure-${{ github.run_id }}-${{ github.run_attempt }}
           if-no-files-found: ignore

@@ -59,7 +59,7 @@ jobs:
       && (github.event_name != 'pull_request' || !(github.event.pull_request.head.repo.fork || github.event.pull_request.user.login == 'dependabot[bot]'))
     timeout-minutes: 55
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           submodules: false
 
@@ -71,7 +71,7 @@ jobs:
 
       - run: corepack enable pnpm
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: pnpm
@@ -98,7 +98,7 @@ jobs:
       # Full setup builds vendor types, vendor host/client JS runtimes (needed by dsh-sdk-client
       # and vendor CLI), native/system, and company-pack (`lib/index.js`, `lib/client.js`).
       - id: vendor-full-cache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           key: vendor-full-v3-${{ runner.os }}-${{ runner.arch }}-node24-${{ steps.vendor-pin.outputs.sha }}-${{ hashFiles('tools/dev/setup.ts', 'vendor/dsh/pnpm-lock.yaml') }}
           path: |
@@ -168,7 +168,7 @@ jobs:
 
       - name: Upload drift-eval failure diagnostics
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: drift-eval-failure-${{ github.run_id }}-${{ github.run_attempt }}
           if-no-files-found: ignore

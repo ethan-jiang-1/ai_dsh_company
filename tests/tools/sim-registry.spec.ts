@@ -247,7 +247,7 @@ describe('.github/workflows/sim-deploy.yml L2 contract and security invariants',
     expect(cleanupStep?.run).toContain('--cleanup')
     expect(cleanupStep?.run).toContain('rm -f runtime/deploy/s4-local.env')
 
-    const uploadStep = steps.find(step => typeof step.uses === 'string' && step.uses.startsWith('actions/upload-artifact@v4'))
+    const uploadStep = steps.find(step => typeof step.uses === 'string' && step.uses.startsWith('actions/upload-artifact@v7'))
     expect(uploadStep?.if).toBe('failure()')
     expect(uploadStep?.with?.['if-no-files-found']).toBe('ignore')
     expect(uploadStep?.with?.['retention-days']).toBe(7)

@@ -24,7 +24,7 @@ Status: implemented
    - 保持 `.github/workflows/docker-smoke.yml`（L1）与 `.github/workflows/ci.yml`（macOS 宿主单一认证）职责不变；新工作流专职 L2 keyless 多容器模拟（`prepare-env.ts --force` → `pnpm deploy:sim --target github-actions` → `inspect.ts` 写入 `$GITHUB_STEP_SUMMARY` → `if: always()` `--cleanup` 与删临时 env）。
    - 触发策略：100% 显式按需——仅 `workflow_dispatch`（`seats` / `include_arm64` / `no_cache`）或极窄 `push.paths` 且提交消息显式含 `[sim-deploy]` / `[sim-arm64]` 时运行；常规 push / PR / `schedule` 零重型触发，严禁 `pull_request_target`、禁用宿主 `pnpm test` 与 `--live-llm`。
    - 缓存与多架构：使用 GHCR 专用滚动 tag 缓存（`type=registry,ref=ghcr.io/<repo>/s4-sim-cache:buildcache-<arch>`，`load: true`，`push: false`），禁止 `type=gha`；`cache-to` 仍对 `pull_request` 事件保持防御性关闭。显式 `[sim-deploy]` 或默认 `workflow_dispatch` 仅跑 `ubuntu-latest`（x64），勾选 `include_arm64` 或提交含 `[sim-arm64]` 时并发跑原生 `ubuntu-24.04-arm`（零 QEMU）。
-   - 脱敏与防注入：所有 `inputs.*` / `matrix.*` 经 `env:` 透传进 `run:`，日志经 `sed` 脱敏 `token=`，失败 `upload-artifact@v4` 严格限定 `runtime/reports/sim-deploy`。
+   - 脱敏与防注入：所有 `inputs.*` / `matrix.*` 经 `env:` 透传进 `run:`，日志经 `sed` 脱敏 `token=`，失败 `upload-artifact@v7` 严格限定 `runtime/reports/sim-deploy`。
 3. **演进归位约定**：`tools/lib/sim/` 承接专区级 keyless 纯逻辑（既有 `deploy-sim.ts` 与 `pev-audit.ts` 暂留 `tools/lib/dev/`，待模拟纯逻辑模块 ≥ 3 个时整体归拢）；跨主题共享有副作用驱动（如阶段 2 `multi-browser` 复用的隔离栈启停）届时下沉 `tools/drivers/`。
 
 ## 备选方案

@@ -16,7 +16,7 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 55
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
           submodules: false
@@ -26,7 +26,7 @@ jobs:
           git submodule update --init --depth 1 vendor/dsh || git submodule update --init vendor/dsh
           echo "sha=$(git rev-parse HEAD:vendor/dsh)" >> "$GITHUB_OUTPUT"
       - run: corepack enable pnpm
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: pnpm
@@ -102,7 +102,7 @@ jobs:
         run: pnpm bundle:init
       - id: vendor-full-cache
         if: steps.surface.outputs.docs_only != 'true'
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           key: vendor-full-v3-${{ runner.os }}-${{ runner.arch }}-node24-${{ steps.vendor-pin.outputs.sha }}-${{ hashFiles('tools/dev/setup.ts', 'vendor/dsh/pnpm-lock.yaml') }}
           path: |
@@ -170,7 +170,7 @@ jobs:
           pnpm exec tsx checks/lanes/company-entry.entry.ts
       - name: Upload failure diagnostics
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ci-macos-failure-${{ github.run_id }}-${{ github.run_attempt }}
           if-no-files-found: ignore

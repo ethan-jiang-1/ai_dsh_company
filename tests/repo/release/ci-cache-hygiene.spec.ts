@@ -118,7 +118,7 @@ describe('CI vendor cache 卫生与双源 docs-only 契约（Issue 1）', () => 
     expect(findUncoveredVendorCacheTargets(dtsTargets, typeLines), 'vendor-types-v3 缓存漏网 .d.ts').toEqual([])
   })
 
-  it('全部 4 条 workflow 均配 if: failure() 的 upload-artifact@v4 现场留档', () => {
+  it('全部 4 条 workflow 均配 if: failure() 的 upload-artifact@v7 现场留档', () => {
     for (const file of ['ci.yml', 'fresh-clone.yml', 'drift-eval.yml', 'docker-smoke.yml']) {
       const doc = loadWorkflow(file)
       const jobs = Object.entries(doc.jobs ?? {})
@@ -126,14 +126,45 @@ describe('CI vendor cache 卫生与双源 docs-only 契约（Issue 1）', () => 
       for (const [jobName, def] of jobs) {
         if (file === 'fresh-clone.yml' && jobName === 'install-verify') continue
         const upload = (def.steps ?? []).find(
-          step => typeof step.uses === 'string' && step.uses.startsWith('actions/upload-artifact@v4'),
+          step => typeof step.uses === 'string' && step.uses.startsWith('actions/upload-artifact@v7'),
         )
-        expect(upload, `${file}:${jobName} 缺 actions/upload-artifact@v4 失败现场上传`).toBeDefined()
+        expect(upload, `${file}:${jobName} 缺 actions/upload-artifact@v7 失败现场上传`).toBeDefined()
         expect(upload?.if, `${file}:${jobName} 必须为 if: failure()`).toBe('failure()')
         expect(upload?.with?.['if-no-files-found']).toBe('ignore')
         expect(upload?.with?.['retention-days']).toBe(7)
       }
     }
+  })
+
+  it('所有 workflow 均使用原生 Node.js 24 主版本 Action（禁回退至 node20 旧主版本）', () => {
+    const minNode24Major: Readonly<Record<string, number>> = {
+      'actions/checkout': 5,
+      'actions/setup-node': 5,
+      'actions/cache': 5,
+      'actions/upload-artifact': 6,
+      'docker/setup-buildx-action': 4,
+      'docker/login-action': 4,
+      'docker/build-push-action': 7,
+    }
+    const files = ['ci.yml', 'fresh-clone.yml', 'drift-eval.yml', 'docker-smoke.yml', 'sim-deploy.yml']
+    let checkedCount = 0
+    for (const file of files) {
+      const doc = loadWorkflow(file)
+      for (const [jobName, def] of Object.entries(doc.jobs ?? {})) {
+        for (const step of def.steps ?? []) {
+          if (typeof step.uses !== 'string') continue
+          const match = /^([^@]+)@v(\d+)(?:\.\d+)*$/u.exec(step.uses)
+          if (!match) continue
+          const actionName = match[1] ?? ''
+          const major = Number(match[2])
+          const minMajor = minNode24Major[actionName]
+          if (minMajor === undefined) continue
+          checkedCount += 1
+          expect(major, `${file}:${jobName} uses ${step.uses} (require >= v${String(minMajor)} for native node24)`).toBeGreaterThanOrEqual(minMajor)
+        }
+      }
+    }
+    expect(checkedCount).toBe(26)
   })
 
   it('ci.yml 使用 CI_DOCS_ONLY_PATTERNS 且 Fast docs-only lane 跑 budget 门禁', () => {
