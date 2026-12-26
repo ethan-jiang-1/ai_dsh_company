@@ -71,8 +71,6 @@ export interface MergedAttentionBoundary {
   readonly asksCapped: number
   readonly failed: number
   readonly window: 'none' | 'some'
-  /** BUG-1197：工作区未就绪（historyCandidates ok:false）——边界不得被压成「绝对 0」。 */
-  readonly workspaceUnknown?: boolean
 }
 
 export interface SharedHistorySnapshot {
@@ -282,6 +280,57 @@ export function createSwitchableAttentionObservable(
   return createSwitchableObservable(fallback)
 }
 
+/** 沿 byId / catalog 父链找 cwd 的深度上限（subagentHistoryTargets 同款 6 层；留余量）。 */
+const MAX_ATTENTION_CWD_DEPTH = 8
+
+/** catalog 里声明的 childId → parentId（catalog-only 子会话没有 byId 行，只能靠它找父）。 */
+function buildCatalogParentMap(snapshot: SessionsSnapshotLike): ReadonlyMap<string, string> {
+  const parents = new Map<string, string>()
+  const inspect = (parentId: string, catalogRaw: unknown): void => {
+    if (!Array.isArray(catalogRaw)) return
+    for (const rawEntry of catalogRaw) {
+      if (rawEntry === null || typeof rawEntry !== 'object') continue
+      const id = (rawEntry as { readonly id?: unknown }).id
+      if (typeof id === 'string' && id !== '' && !parents.has(id)) parents.set(id, parentId)
+    }
+  }
+  for (const [parentId, proj] of Object.entries(snapshot.projectionsBySession ?? {})) {
+    inspect(parentId, proj?.values?.subagentCatalog)
+  }
+  for (const [parentId, summary] of Object.entries(snapshot.byId)) {
+    inspect(parentId, summary?.projectionValues?.subagentCatalog)
+  }
+  return parents
+}
+
+/**
+ * 待办条目的工作区 cwd：byId 行 → targetSession 声明的父会话 → catalog 父链（catalog-only 中间层）→ 根。
+ * BUG-1196 盲审：一跳父会话不够——child1 若也只住 catalog（无 byId 行），grandchild 的 cwd 仍要能解析。
+ * @param snapshot - 会话快照（byId + projections）。
+ * @param item - 待办条目（jumpTo + 可选结构化 targetSession）。
+ * @param catalogParents - 可选的已构建 catalog 父表（批量调用时复用）。
+ * @returns cwd；链断或成环时 undefined（调用方仍 fail-closed）。
+ */
+export function attentionItemCwdOf(
+  snapshot: Pick<SessionsSnapshotLike, 'byId' | 'projectionsBySession'>,
+  item: Pick<AttentionItem, 'jumpTo' | 'targetSession'>,
+  catalogParents?: ReadonlyMap<string, string>,
+): string | undefined {
+  const parents = catalogParents ?? buildCatalogParentMap(snapshot)
+  const visited = new Set<string>()
+  let current: string | undefined = item.jumpTo
+  let firstHop = true
+  while (current !== undefined && current !== '' && !visited.has(current) && visited.size < MAX_ATTENTION_CWD_DEPTH) {
+    visited.add(current)
+    const entry: SessionsSnapshotLike['byId'][string] = snapshot.byId[current]
+    if (typeof entry?.cwd === 'string' && entry.cwd !== '') return entry.cwd
+    const fromTarget = firstHop ? item.targetSession?.parentSessionId : undefined
+    firstHop = false
+    current = fromTarget ?? (entry === undefined ? undefined : parentSessionIdOf(entry)) ?? parents.get(current)
+  }
+  return undefined
+}
+
 /** 创建合并活体与跨会话历史重建的注意力可观察对象。 */
 export function createMergedAttentionObservable(options: MergedAttentionSourceOptions): MergedAttentionHandle {
   const { attention, sessionsList, workspacesList, pageHistory } = options
@@ -307,17 +356,15 @@ export function createMergedAttentionObservable(options: MergedAttentionSourceOp
     // BUG-563：跨盘实时待办不得泄进当前工作区；工作区未知时保留（无法判定不冒充过滤）。
     const baseId = pickBaseSessionId(snapshot.byId, excludedIds, snapshot.projectionsBySession)
     const baseCwd = baseId === undefined ? undefined : sessionCwdOf(snapshot.byId, baseId)
+    const catalogParents = buildCatalogParentMap(snapshot)
     return mergeAttention(attention.snapshot(), historical).filter((item) => {
       if (item.kind === 'completion' || excludedIds.has(item.jumpTo)) return false
       if (typeof baseCwd !== 'string') return true
-      const itemCwd = sessionCwdOf(snapshot.byId, item.jumpTo)
       if (isDutySessionId(item.jumpTo)) return true
-      // BUG-1196：catalog-only 子会话没有 byId 行，sessionCwdOf(jumpTo) 为 undefined——回退它声明的父会话 cwd，
-      // 与 AttentionTab（fail-open）保持一致；仍解析不到才按 BUG-1147 fail-closed。
-      const resolvedCwd = itemCwd ?? (item.targetSession === undefined
-        ? undefined
-        : sessionCwdOf(snapshot.byId, item.targetSession.parentSessionId))
-      return typeof resolvedCwd === 'string' && resolvedCwd === baseCwd
+      // BUG-1196：catalog-only 子会话没有 byId 行——沿 targetSession + catalog 父链解析 cwd；
+      // 仍解析不到才按 BUG-1147 fail-closed（与 AttentionTab 的 fail-open 不同，这里必须保守）。
+      const itemCwd = attentionItemCwdOf(snapshot, item, catalogParents)
+      return typeof itemCwd === 'string' && itemCwd === baseCwd
     })
   }
   let cached: readonly AttentionItem[] = computeMerged(readArchivedSet())

@@ -7,6 +7,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type { SessionPage } from '@deepseek-ai/dsh-api-session-controller/types'
 import { createAttentionRegistry } from '../../../packages/company-pack/src/client/contract/attention-registry.ts'
 import {
+  attentionItemCwdOf,
   createMergedAttentionObservable,
   createSwitchableAttentionObservable,
   type SessionsSnapshotLike,
@@ -932,5 +933,70 @@ describe('BUG-1196：catalog-only 子代理（无 byId 行）的待办进入共�
       off()
       handle.dispose()
     }
+  })
+})
+
+// 负例留证 2026-12-27：computeMerged 的 cwd 回退只走一跳父会话——嵌套 catalog-only（父 child1 也无 byId 行）仍丢，BUG-1196 盲审用例红；沿 catalog 父链解析后绿。BUG-1196
+describe('BUG-1196 盲审：嵌套 catalog-only 父链', () => {
+  it('grandchild 只在 catalog（中间父 child1 也无 byId 行）时，共享角标源仍含它的待办', async () => {
+    const attention = createAttentionRegistry()
+    const byId = {
+      ceo: {
+        id: 'ceo', cwd: '/ws/company', updatedAt: 20, retainedBy: { mainView: 1 },
+        projectionValues: { agentPreset: 'ceo', subagentCatalog: [{ id: 'child1', createdAt: 1, mode: 'continuable', label: 'L1' }] },
+      },
+    }
+    const projectionsBySession = {
+      ceo: { values: { agentPreset: 'ceo', subagentCatalog: [{ id: 'child1', createdAt: 1, mode: 'continuable', label: 'L1' }] } },
+      child1: { values: { subagentCatalog: [{ id: 'grandchild', createdAt: 1, mode: 'continuable', label: 'L2' }] } },
+    }
+    const sessionsList = { getSnapshot: () => ({ byId, projectionsBySession }), subscribe: () => () => {} }
+    const pageHistory = vi.fn<SessionPageFace>(async (req) => {
+      const addr = req.address as { kind: string; sessionId?: string; childSessionId?: string }
+      if (addr.kind === 'subagent' && addr.childSessionId === 'grandchild') {
+        if (req.throughSeq === Number.MAX_SAFE_INTEGER) return okPage([{ event: { seq: 2, time: 100 } }])
+        return okPage([
+          { event: { seq: 1, type: 'approval/asked', time: 100, data: { id: 'q-grand', toolName: 'bash', reason: 'grandchild 待办' } } },
+        ])
+      }
+      if (req.throughSeq === Number.MAX_SAFE_INTEGER) return okPage([{ event: { seq: 1, time: 100 } }])
+      return okPage([])
+    })
+    const handle = createMergedAttentionObservable({ attention, sessionsList, pageHistory, refreshMs: 0 })
+    const off = handle.observable.subscribe(() => {})
+    try {
+      await vi.waitFor(() => {
+        expect(handle.observable.getSnapshot().map(item => item.id)).toContain('q-grand')
+      }, { timeout: 5000 })
+      expect(handle.historyObservable.getSnapshot().items.map(item => item.id)).toContain('q-grand')
+    } finally {
+      off()
+      handle.dispose()
+    }
+  })
+
+  it('attentionItemCwdOf：父在另一盘 → 返回那一盘（会被 baseCwd 过滤）；父链断 → undefined（fail-closed）', () => {
+    const snapshot = {
+      byId: {
+        ceo: { id: 'ceo', cwd: '/ws/company', projectionValues: { subagentCatalog: [{ id: 'child1' }] } },
+        other: { id: 'other', cwd: '/ws/other', projectionValues: { subagentCatalog: [{ id: 'child-other' }] } },
+      },
+      projectionsBySession: {
+        ceo: { values: { subagentCatalog: [{ id: 'child1' }] } },
+        child1: { values: { subagentCatalog: [{ id: 'grandchild' }] } },
+      },
+    }
+    expect(attentionItemCwdOf(snapshot, {
+      jumpTo: 'grandchild',
+      targetSession: { parentSessionId: 'child1', childSessionId: 'grandchild', mode: 'continuable' },
+    })).toBe('/ws/company')
+    expect(attentionItemCwdOf(snapshot, {
+      jumpTo: 'child-other',
+      targetSession: { parentSessionId: 'other', childSessionId: 'child-other' },
+    })).toBe('/ws/other')
+    expect(attentionItemCwdOf(snapshot, {
+      jumpTo: 'missing',
+      targetSession: { parentSessionId: 'nope', childSessionId: 'missing' },
+    })).toBeUndefined()
   })
 })

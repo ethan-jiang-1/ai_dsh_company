@@ -957,8 +957,8 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
       asksCapped: historyState.asksCapped,
       failed: historyState.failed,
       window: historyState.window,
-      workspaceUnknown: historyScan.workspaceUnknown,
     }
+  const historyWorkspaceUnknown = !useSharedHistory && historyScan.workspaceUnknown
 
   const pendingItems = useMemo(
     () => mergeAttention(scopedLivePendingItems, effectiveHistoryItems).filter(
@@ -1108,7 +1108,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
     || effectiveHistoryBoundary.asksCapped > 0
     || effectiveHistoryBoundary.failed > 0
     || effectiveHistoryBoundary.window === 'some'
-    || effectiveHistoryBoundary.workspaceUnknown === true
+    || historyWorkspaceUnknown
   const triggerCeoStarter = useCallback((prompt: string): void => {
     const scopeOpts = primaryWorkspaceId === undefined ? undefined : { workspaceId: primaryWorkspaceId }
     const status = startStarterMotion?.(viewerSeats.primarySeat, prompt, scopeOpts)
@@ -1275,7 +1275,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                   )
                   const historyNotices = (
                     <>
-                      {effectiveHistoryBoundary.workspaceUnknown === true && (
+                      {historyWorkspaceUnknown && (
                         <div className={cx(primitivesCss['wk-meta'])}>{t('attention.historyWorkspaceUnknown')}</div>
                       )}
                       {effectiveHistoryBoundary.candidatesCapped > 0 && effectiveHistoryBoundary.candidatesTotal > 0 && (

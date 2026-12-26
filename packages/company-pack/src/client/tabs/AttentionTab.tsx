@@ -206,18 +206,15 @@ export function AttentionTab(props: AttentionTabProps) {
     [byId, leadId, excludedSet],
   )
   const scanTargets = useMemo<readonly HistoryTarget[]>(() => {
-    if (!candidates.ok) return []
     // BUG-1184：当前 lead 自己的 page 也是扫描目标——follow 打开快照只有最近 50 条消息，
     // 窗口外的旧 pending 只能靠 session/page 历史读回来（共享 attention 源早已如此）。
+    // 工作区未就绪（candidates.ok=false）时只扫 lead 自己与它的子代理（fail-closed：不扫兄弟会话）；
+    // lead 自身属于本会话，不存在跨盘越界，共享 attention 源在 unknown 时也仍扫 base。
     const baseIds = byId[leadId]?.blank === true ? [] : [String(leadId)]
-    const rootParents = [...new Set([String(leadId), ...candidates.ids])].filter(id => !excludedSet.has(id))
-    const subTargets = subagentHistoryTargets(
-      byId,
-      projectionsBySession,
-      rootParents,
-      excludedSet,
-    )
-    return [...[...new Set([...baseIds, ...candidates.ids])].filter(id => !excludedSet.has(id)), ...subTargets]
+    const roots = [...new Set([...baseIds, ...(candidates.ok ? candidates.ids : [])])]
+      .filter(id => !excludedSet.has(id))
+    const subTargets = subagentHistoryTargets(byId, projectionsBySession, roots, excludedSet)
+    return [...roots, ...subTargets]
   }, [candidates, byId, projectionsBySession, leadId, excludedSet])
   const hist = history ?? EMPTY_PENDING_HISTORY
   const historyLoading = history === null && scanTargets.length > 0 && pageHistory !== undefined
@@ -259,8 +256,10 @@ export function AttentionTab(props: AttentionTabProps) {
         const rebuilt = await readPendingAcrossSessions(pageHistory, scanTargets, controller.signal)
         if (!controller.signal.aborted && loadSeqRef.current === reqSeq) setHistory(rebuilt)
       } catch {
-        // intentional-fallback: 整体失败（罕见）——落空值结束在途态，绝不永远卡「正在扫描」。
-        if (!controller.signal.aborted && loadSeqRef.current === reqSeq) setHistory(EMPTY_PENDING_HISTORY)
+        // intentional-fallback: 整体失败（罕见）——落「有 N 个会话读不到」结束在途态，绝不假称没有。
+        if (!controller.signal.aborted && loadSeqRef.current === reqSeq) {
+          setHistory({ items: [], asksCapped: 0, scanned: 0, failed: scanTargets.length, window: 'none' })
+        }
       }
     }
     void read()
@@ -295,7 +294,9 @@ export function AttentionTab(props: AttentionTabProps) {
     snapshotTruncated,
     loading: historyLoading,
     candidates: candidates.ok ? { total: candidates.total, capped: candidates.capped } : null,
-    asksCapped: ownAsks.capped + hist.asksCapped,
+    // BUG-1184 盲审：lead 现在同时被 follow 事件与 pageHistory 覆盖 → 同一批截断会被两个源各报一次。
+    // 取 max 而非相加（hist 覆盖 lead + 其它候选，覆盖不小于 ownAsks），避免双计。
+    asksCapped: Math.max(ownAsks.capped, hist.asksCapped),
     window: hist.window,
     failed: hist.failed,
     streamError: streamError !== null,

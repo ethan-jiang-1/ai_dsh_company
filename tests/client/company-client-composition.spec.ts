@@ -378,6 +378,8 @@ describe('company client apply through the whole-client tier', () => {
       unary: {
         'workspaceFiles/read': ok({ text: '', eof: true }),
         'workspaceFiles/list': ok({ entries: [] }),
+        // BUG-1184 起 AttentionTab 也会对当前 lead 调 session/page（follow 50 消息窗口外的历史）。
+        'session/page': ok({ records: [], hasMore: false }),
         'settings/mutate': ok({
           autoGenerate: false, ns: 'locale', schema: {}, value: { preference: 'zh' },
           applies: 'live', secrets: [], revision: 1,

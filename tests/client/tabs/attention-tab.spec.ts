@@ -279,22 +279,29 @@ describe('AttentionTab · 历史读取的边界（BUG-305）', () => {
 // 越界防线（BUG-323）：当前会话 cwd 未解析时，别的 workspace 的挂起审批**不许**出现在这里。
 // 负例留证 2026-11-22：fail-open 过滤下 page 面会被调用并渲染别的 workspace 的审批（越界）。BUG-323
 describe('AttentionTab · cwd 未解析时不跨工作区（BUG-323）', () => {
-  it('cwd 缺失 ⇒ 不扫候选、出「工作区还没就绪」提示，且看不到其它工作区的审批', async () => {
+  it('cwd 缺失 ⇒ 只扫 lead 自己（不扫兄弟候选）、出「工作区还没就绪」提示，且看不到其它工作区的审批', async () => {
     const useSessionsStub = makeSessionsHook([
       makeSessionSummary({ id: 'session-lead' }),
       makeSessionSummary({ id: 'session-other-ws', cwd: '/other-ws', updatedAt: 1 }),
     ])
-    const pageHistory = vi.fn<SessionPageFace>(async () => makeSessionPageOk([
-      makeSessionHistoryRecord({
-        type: 'approval/asked',
-        seq: 1,
-        time: 1_000,
-        data: { id: 'x', toolName: 'request_signoff', reason: '别的 workspace 的审批' },
-      }),
-    ]))
+    // BUG-1184 盲审：workspace-unknown 时仍要扫 lead 自身 page（只扫自己，不扫兄弟）；其它盘的审批只在别的会话里。
+    const pageHistory = vi.fn<SessionPageFace>(async (request) => {
+      if (request.address.kind === 'session' && request.address.sessionId === 'session-other-ws') {
+        return makeSessionPageOk([
+          makeSessionHistoryRecord({
+            type: 'approval/asked',
+            seq: 1,
+            time: 1_000,
+            data: { id: 'x', toolName: 'request_signoff', reason: '别的 workspace 的审批' },
+          }),
+        ])
+      }
+      return makeSessionPageOk([])
+    })
     const host = await mount(createElement(AttentionTab, props({ pageHistory, useSessions: useSessionsStub })))
+    await waitUntil(() => { expect(pageHistory).toHaveBeenCalled() })
     await flushMicrotasks(6)
-    expect(pageHistory).not.toHaveBeenCalled()
+    expect(pageHistory.mock.calls.every(call => call[0].address.kind === 'session' && call[0].address.sessionId === 'session-lead')).toBe(true)
     expect(host.textContent).toContain('工作区还没就绪')
     expect(host.textContent).not.toContain('别的 workspace 的审批')
   })
@@ -986,5 +993,62 @@ describe('AttentionTab · 覆盖范围与边界三件（BUG-1184 / BUG-1186 / BU
     const host = await mount(createElement(AttentionTab, props({ follow })))
     await waitUntil(() => { expect(host.textContent).toContain(zh['attention.snapshotWindow']) })
     expect(host.textContent).not.toContain('本会话只保留最近 1000 条事件')
+  })
+
+  // 盲审 blocker：lead 同时被 follow 与 pageHistory 覆盖后，同一批 6→5 的截断不许被两源各算一次。
+  it('BUG-1184：follow 与同源 pageHistory 都截断时不双计（6 条 → 只报 1 条未显示）', async () => {
+    const six = Array.from({ length: 6 }, (_, i) => makeSessionHistoryRecord({
+      type: 'approval/asked',
+      seq: i + 1,
+      time: 1000 + i,
+      data: { id: `a${String(i)}`, toolName: 'bash', reason: `reason-${i}` },
+    }))
+    const follow = async function* (): AsyncIterable<TeamStreamFrame> {
+      yield { kind: 'history', events: six.map(record => record.event), hasMore: false }
+    }
+    const pageHistory = vi.fn<SessionPageFace>(async (request) => {
+      if (request.maxMessages === 1) {
+        return makeSessionPageOk([makeSessionHistoryRecord({ type: 'turn/start', seq: 99, time: 1, data: {} })])
+      }
+      if (request.address.kind === 'session' && request.address.sessionId === 'session-lead') return makeSessionPageOk(six)
+      return makeSessionPageOk([])
+    })
+    const host = await mount(createElement(AttentionTab, props({
+      follow,
+      pageHistory,
+      useSessions: makeSessionsHook([
+        makeSessionSummary({ id: 'session-lead', cwd: '/ws', updatedAt: 9 }),
+        makeSessionSummary({ id: 'session-x', cwd: '/ws', updatedAt: 1 }),
+      ]),
+    })))
+    await waitUntil(() => { expect(host.textContent).toContain('条待你处理的事项未显示') })
+    expect(host.textContent).toContain('还有 1 条待你处理的事项未显示')
+    expect([...host.querySelectorAll('li')].filter(li => li.textContent?.includes('reason-'))).toHaveLength(5)
+  })
+
+  // 盲审 blocker：workspace-unknown 不许把 lead 自己的 page 也挡掉（共享 attention 源在 unknown 时仍扫 base）。
+  it('BUG-1184：工作区未就绪时仍扫 lead 自己的 page，且只扫 lead 不扫兄弟候选', async () => {
+    const oldQuestion = '旧问题：工作区未知时也要读 lead 历史'
+    const useSessions = makeSessionsHook([
+      makeSessionSummary({ id: 'session-lead' }),
+      makeSessionSummary({ id: 'session-other-ws', cwd: '/other-ws', updatedAt: 1 }),
+    ])
+    const pageHistory = vi.fn<SessionPageFace>(async (request) => {
+      if (request.address.kind === 'session' && request.address.sessionId === 'session-lead') {
+        if (request.maxMessages === 1) {
+          return makeSessionPageOk([makeSessionHistoryRecord({ type: 'turn/start', seq: 2, time: 2, data: {} })])
+        }
+        return makeSessionPageOk([
+          makeSessionHistoryRecord({ type: 'approval/asked', seq: 1, time: 1000, data: { id: 'old-ws-unknown', toolName: 'bash', reason: oldQuestion } }),
+        ])
+      }
+      return makeSessionPageOk([])
+    })
+    const host = await mount(createElement(AttentionTab, props({ useSessions, pageHistory })))
+    await waitUntil(() => { expect(host.textContent).toContain(oldQuestion) })
+    expect(host.textContent).toContain('工作区还没就绪')
+    const calledIds = pageHistory.mock.calls.map(call => (call[0].address.kind === 'session' ? call[0].address.sessionId : ''))
+    expect(calledIds).toContain('session-lead')
+    expect(calledIds).not.toContain('session-other-ws')
   })
 })
