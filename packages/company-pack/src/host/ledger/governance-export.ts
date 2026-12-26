@@ -22,6 +22,7 @@ import {
   writeFileExclusive,
 } from '../fs/safe-file.ts'
 import { RUN_BUNDLE_DIR } from '../../lib/shared/run-bundle-paths.ts'
+import { isRecord } from '../../lib/shared/guards.ts'
 import { join } from 'node:path'
 import { assertCompanyWritesAllowed } from '../run-bundle/write-gate.ts'
 import { targetWorkspaceWriteBlockReason } from '../run-bundle/bundle-manifest.ts'
@@ -214,8 +215,9 @@ export function exportGovernance(options: {
         if (oldLedgerProblem === null) {
           try {
             oldLedgerRaw = readHostTextStrict(oldLedgerPath)
-            const existing = JSON.parse(oldLedgerRaw) as { ledger?: unknown; source?: unknown }
-            unchanged = existing.source === options.ledger.kind
+            const existing: unknown = JSON.parse(oldLedgerRaw)
+            unchanged = isRecord(existing)
+              && existing.source === options.ledger.kind
               && JSON.stringify(existing.ledger) === JSON.stringify(state.ledger)
           } catch { /* intentional-fallback: 不存在或坏文件则重写 */ }
         }

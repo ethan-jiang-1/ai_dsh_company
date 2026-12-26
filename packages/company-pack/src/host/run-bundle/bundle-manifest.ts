@@ -119,8 +119,8 @@ export function currentPackMetadata(moduleUrl: string = import.meta.url): PackMe
   for (const rel of ['../package.json', '../../../package.json']) {
     const path = fileURLToPath(new URL(rel, moduleUrl))
     if (!pathExists(path)) continue
-    const pkg = JSON.parse(readHostTextStrict(path)) as { name?: unknown; version?: unknown }
-    if (typeof pkg.name !== 'string' || typeof pkg.version !== 'string') throw new Error(`${MISSING_PACK_META_ZH}${path}`)
+    const pkg: unknown = JSON.parse(readHostTextStrict(path))
+    if (!isRecord(pkg) || typeof pkg.name !== 'string' || typeof pkg.version !== 'string') throw new Error(`${MISSING_PACK_META_ZH}${path}`)
     return { name: pkg.name, version: pkg.version }
   }
   throw new Error('pack package.json 不在模块附近')
@@ -129,8 +129,8 @@ export function currentPackMetadata(moduleUrl: string = import.meta.url): PackMe
 /** 读 `<pack>/package.json` 的 name/version。 */
 export function resolvePackMetadata(moduleUrl: string): PackMetadata {
   const path = fileURLToPath(new URL('../package.json', moduleUrl))
-  const pkg = JSON.parse(readHostTextStrict(path)) as { name?: unknown; version?: unknown }
-  if (typeof pkg.name !== 'string' || typeof pkg.version !== 'string') {
+  const pkg: unknown = JSON.parse(readHostTextStrict(path))
+  if (!isRecord(pkg) || typeof pkg.name !== 'string' || typeof pkg.version !== 'string') {
     throw new Error(`${MISSING_PACK_META_ZH}${path}`)
   }
   return { name: pkg.name, version: pkg.version }

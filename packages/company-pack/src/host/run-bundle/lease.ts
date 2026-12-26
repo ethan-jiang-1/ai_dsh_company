@@ -22,6 +22,7 @@ import { hostname } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import { blockCompanyWrites, unblockCompanyWrites } from './write-gate.ts'
 import { writeFailureClause } from '../fs/write-failure.ts'
+import { isRecord } from '../../lib/shared/guards.ts'
 
 export const LEASE_FILENAME = 'company-pack.lock'
 
@@ -137,10 +138,17 @@ export function touchLease(path: string, token: string): boolean {
 
 function parseHolder(text: string): LeaseHolder | null {
   try {
-    const raw = JSON.parse(text) as Partial<LeaseHolder>
+    const raw: unknown = JSON.parse(text)
+    if (!isRecord(raw)) return null
     if (raw.schema !== 1 || typeof raw.pid !== 'number' || typeof raw.token !== 'string' || typeof raw.startedAt !== 'string') return null
     if (raw.procStartToken !== undefined && typeof raw.procStartToken !== 'string') return null
-    return raw as LeaseHolder
+    return {
+      schema: 1,
+      pid: raw.pid,
+      token: raw.token,
+      startedAt: raw.startedAt,
+      ...(raw.procStartToken === undefined ? {} : { procStartToken: raw.procStartToken }),
+    }
   } catch {
     return null
   }

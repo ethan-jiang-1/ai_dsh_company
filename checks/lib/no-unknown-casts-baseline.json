@@ -65,14 +65,8 @@
   "packages/company-pack/src/host/language/company-language.ts": {
     "38a7cf3dfd5da2f739390f5b233b97731f3bfa1ac3a51fdb8e1594735764bb80": 1
   },
-  "packages/company-pack/src/host/ledger/catalog-state.ts": {
-    "750789a30e84b9761ea2ebbeb8c75d8e0588312d46b89e738e30eda86e778d9a": 1
-  },
   "packages/company-pack/src/host/ledger/presented-domain.ts": {
     "38a7cf3dfd5da2f739390f5b233b97731f3bfa1ac3a51fdb8e1594735764bb80": 3
-  },
-  "packages/company-pack/src/host/ledger/presented-ledger.ts": {
-    "750789a30e84b9761ea2ebbeb8c75d8e0588312d46b89e738e30eda86e778d9a": 1
   },
   "packages/company-pack/src/host/logging/host-observability.ts": {
     "f84f62d020c09ef63562c2eebaf2bf835ad35b4950a925978cfa95d1bed11633": 2

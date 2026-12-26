@@ -20,7 +20,6 @@ import {
   type DomainFacility,
 } from '@deepseek-ai/dsh-storage-domain'
 import { createHash } from 'node:crypto'
-import { z } from 'zod'
 import { pathExists, readHostTextStrict, writeHostAtomic } from '../fs/safe-file.ts'
 import { join } from 'node:path'
 import { canonicalOf } from '../workspace/dangerous-roots.ts'
@@ -36,45 +35,17 @@ import {
   type PresentedLedgerState,
   type PresentedObservation,
 } from './presented-ledger.ts'
+import { parsePresentedLedgerRecord, presentedLedgerRecordSchema } from './presented-schema.ts'
 import { ledgerText, type LedgerLang } from './ledger-language.ts'
 import { writeFailureClause } from '../fs/write-failure.ts'
-import { cloneOwnBoolMap } from './presented-ledger.ts'
 
 /** 新 domain 的存储文件名。 */
 export const PRESENTED_DOMAIN_FILE = 'company_run_bundle_ledger.json'
 
-function isBoolMap(value: unknown): value is Record<string, boolean> {
-  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
-  const proto: unknown = Object.getPrototypeOf(value)
-  if (proto !== Object.prototype && proto !== null) return false
-  return Object.values(value).every(entry => typeof entry === 'boolean')
-}
-
-// BUG-1065：Zod v4 的 z.record() 会静默剥离 '__proto__' 键；用自定义 schema + null 原型克隆保留自有属性。
-const boolMapSchema = z.custom<Record<string, boolean>>(isBoolMap, { message: 'expected boolean map' })
-  .transform(value => cloneOwnBoolMap(value))
-
-/** 读取校验 schema：`workspace` 允许缺省以兼容旧 fallback 账本文件。 */
-const ledgerReadSchema = z.object({
-  schema: z.literal(1),
-  workspace: z.string().optional(),
-  updatedAt: z.string(),
-  paths: boolMapSchema,
-  slugs: boolMapSchema,
-  dirSlugs: boolMapSchema.optional(),
-  legacySlugs: boolMapSchema.optional(),
-  dirVeto: boolMapSchema.optional(),
-})
-
-/** 一段 workspace 在 domain 里的记录 schema。 */
-const ledgerRecordSchema = ledgerReadSchema.extend({
-  workspace: z.string(),
-})
-
 export const presentedDomain = defineDomain({
   name: 'company_run_bundle_ledger',
   version: 1,
-  tables: { ledgers: domainTable(ledgerRecordSchema) },
+  tables: { ledgers: domainTable(presentedLedgerRecordSchema) },
 })
 
 /** domain 文件的人可读路径（storage-json 默认根 = `<DSH_HOME>/storages`）。 */
@@ -104,24 +75,7 @@ export interface PresentedLedgerStore {
 }
 
 function stateFromRecord(record: unknown, path: string): PresentedLedgerState {
-  const parsed = ledgerReadSchema.safeParse(record)
-  if (!parsed.success) {
-    return { status: 'corrupt', path, error: parsed.error.issues[0]?.message ?? 'invalid ledger record' }
-  }
-  const value = parsed.data
-  return {
-    status: 'ok',
-    path,
-    ledger: {
-      schema: 1,
-      updatedAt: value.updatedAt,
-      paths: value.paths,
-      slugs: value.slugs,
-      ...(value.dirSlugs === undefined ? {} : { dirSlugs: value.dirSlugs }),
-      ...(value.legacySlugs === undefined ? {} : { legacySlugs: value.legacySlugs }),
-      ...(value.dirVeto === undefined ? {} : { dirVeto: value.dirVeto }),
-    },
-  }
+  return parsePresentedLedgerRecord(record, path)
 }
 
 function logDomain(ctx: { readonly logger?: { warn?: (msg: string) => void } }, message: string): void {

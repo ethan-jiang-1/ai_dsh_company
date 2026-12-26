@@ -8,6 +8,7 @@
  * 本模块只做纯计划/落盘，不注册服务、不抛错；调用方接住错误，避免 apply 期异常连累应用。
  */
 import { isRelativeEscape, splitPathSegments } from '../../lib/shared/path-sanitize.ts'
+import { isRecord } from '../../lib/shared/guards.ts'
 import {
   canonicalRealPath,
   ensureHostDir,
@@ -309,12 +310,13 @@ function unsafeSeedSource(source: string): boolean {
 export function readSeeds(contentDir: string, options: ReadSeedsOptions = {}): SeedReadResult {
   const path = join(contentDir, SEED_MANIFEST)
   if (!pathExists(path)) return { seeds: [], error: `缺 kb 装配清单：${SEED_MANIFEST}（安装形状不完整）` }
-  let parsed: { seeds?: unknown }
+  let parsed: unknown
   try {
-    parsed = JSON.parse(readHostTextStrict(path)) as { seeds?: unknown }
+    parsed = JSON.parse(readHostTextStrict(path))
   } catch (error) {
     return { seeds: [], error: `kb 装配清单不可解析：${(error as Error).message}` }
   }
+  if (!isRecord(parsed)) return { seeds: [], error: `invalid kb seed manifest format: ${SEED_MANIFEST}` }
   const items = Array.isArray(parsed.seeds) ? parsed.seeds : []
   if (items.length === 0) return { seeds: [], error: `kb 装配清单为空：${SEED_MANIFEST}` }
   const productType = options.productType ?? null
@@ -323,9 +325,9 @@ export function readSeeds(contentDir: string, options: ReadSeedsOptions = {}): S
   const sources = new Set<string>()
   const targets = new Set<string>()
   for (const item of items) {
-    const record = item as { source?: unknown; target?: unknown }
-    const rawSource = typeof record.source === 'string' ? record.source : ''
-    const target = typeof record.target === 'string' ? record.target : ''
+    if (!isRecord(item)) return { seeds: [], error: `invalid kb seed entry: ${JSON.stringify(item)}` }
+    const rawSource = typeof item.source === 'string' ? item.source : ''
+    const target = typeof item.target === 'string' ? item.target : ''
     if (rawSource === '' || target === '') return { seeds: [], error: `kb 装配清单条目不完整：${JSON.stringify(item)}` }
     if (unsafeSeedTarget(target)) {
       return { seeds: [], error: `kb 装配 target 越界：${target}` }

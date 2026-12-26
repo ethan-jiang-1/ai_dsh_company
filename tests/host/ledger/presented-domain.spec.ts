@@ -629,3 +629,37 @@ describe('R8-F7 BUG-1159 presented ledger bad-quote slug fallback', () => {
     expect(Object.keys(state.ledger.dirSlugs ?? {})).toContain('alpha')
   })
 })
+
+describe('presented-schema 单源解析：高版本 unsupported 与 __proto__ 零污染（W1-S1）', () => {
+  it('fileStore 与 readPresentedLedger 对 schema:2 均返回 unsupported，且 readPresentedLedger 对 __proto__ 保持 null 原型', async () => {
+    const { readPresentedLedger, presentedLedgerPath } =
+      await import('../../../packages/company-pack/src/host/ledger/presented-ledger.ts')
+    const v2 = JSON.stringify({
+      schema: 2,
+      workspace: env.workspace,
+      updatedAt: '2026-12-26T00:00:00.000Z',
+      paths: {},
+      slugs: {},
+    })
+    mkdirSync(join(env.workspace, RUN_BUNDLE_PATHS.kb), { recursive: true })
+    writeFileSync(presentedLedgerPath(env.workspace), v2, 'utf8')
+    expect(readPresentedLedger(env.workspace)).toMatchObject({ status: 'unsupported', schema: 2 })
+
+    const fallbackFile = ledgerFilePath(env.home, env.workspace)
+    mkdirSync(dirname(fallbackFile), { recursive: true })
+    writeFileSync(fallbackFile, v2, 'utf8')
+    const store = await createPresentedLedgerStore(new Context(), env.home, env.workspace)
+    expect(store.read()).toMatchObject({ status: 'unsupported', schema: 2 })
+
+    writeFileSync(
+      presentedLedgerPath(env.workspace),
+      '{"schema":1,"updatedAt":"2026-12-26T00:00:00.000Z","paths":{"__proto__":true},"slugs":{}}',
+      'utf8',
+    )
+    const protoState = readPresentedLedger(env.workspace)
+    expect(protoState.status).toBe('ok')
+    if (protoState.status !== 'ok') return
+    expect(Object.getPrototypeOf(protoState.ledger.paths)).toBeNull()
+    expect(Object.hasOwn(protoState.ledger.paths, '__proto__')).toBe(true)
+  })
+})

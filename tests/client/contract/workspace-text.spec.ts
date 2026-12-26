@@ -513,3 +513,17 @@ describe('R8-F9 BUG-1147 filterLivePendingByWorkspace fail-closed on unknown cwd
     expect(filterLivePendingByWorkspace(items, byId, '/ws-a').map(item => item.sessionId)).toEqual(['ceo-a'])
   })
 })
+
+describe('readCompanyPulse 边界强校验（W1-S1）', () => {
+  it('拒绝数组、空对象、负数与错类型字段的 companySessionPulse 载荷，放行合法快照', async () => {
+    const { readCompanyPulse } = await import('../../../packages/company-pack/src/client/contract/workspace-text.ts')
+    expect(readCompanyPulse({ companySessionPulse: [] })).toBeUndefined()
+    expect(readCompanyPulse({ companySessionPulse: {} })).toBeUndefined()
+    expect(readCompanyPulse({ companySessionPulse: { presentedCount: 'oops', seats: 123 } })).toBeUndefined()
+    expect(readCompanyPulse({ companySessionPulse: { revision: -1 } })).toBeUndefined()
+    expect(readCompanyPulse({ companySessionPulse: { revision: 1, seats: [{ id: 's1', status: 'bogus', mode: 'one-shot' }] } })).toBeUndefined()
+    expect(readCompanyPulse({ presentedCount: 1.5 })).toBeUndefined()
+    expect(readCompanyPulse({ companySessionPulse: { revision: 2, presentedCount: 1, seats: [{ id: 's1', status: 'running', mode: 'continuable' }] } }))
+      .toEqual({ revision: 2, presentedCount: 1, seats: [{ id: 's1', status: 'running', mode: 'continuable' }] })
+  })
+})

@@ -20,6 +20,7 @@ import type { ClientReadiness } from '../startup/client-readiness.ts'
 import { appendRotatingLine } from '../logging/rotating-log.ts'
 import { HOST_LOG_REL, redactLogText, type CompanyHostLogger, type HostLogEntry } from '../logging/host-observability.ts'
 import { sanitizeHostPath } from '../../lib/shared/path-sanitize.ts'
+import { isRecord } from '../../lib/shared/guards.ts'
 import type { CompanyLeaseStatus } from '../run-bundle/lease.ts'
 import { companyWriteBlockReason, companyWriteBlockReasonEn } from '../run-bundle/write-gate.ts'
 
@@ -79,20 +80,25 @@ function readRecentErrorSummary(dshHome: string): { readonly count: number; read
     const lines = readHostTextStrict(logPath).split('\n').filter(line => line.trim() !== '')
     if (lines.length === 0) return { count: 0, latest: null }
     const lastRaw = lines[lines.length - 1] ?? ''
-    const parsed = JSON.parse(lastRaw) as {
-      readonly at?: unknown
-      readonly entry?: { readonly kind?: unknown; readonly message?: unknown }
-    }
+    const parsed: unknown = JSON.parse(lastRaw)
+    if (!isRecord(parsed)) return { count: lines.length, latest: null }
     const at = typeof parsed.at === 'string' ? parsed.at : '?'
-    const kind = typeof parsed.entry?.kind === 'string' ? parsed.entry.kind : 'error'
-    const msg = typeof parsed.entry?.message === 'string'
-      ? sanitizeHostPath(redact(parsed.entry.message)).slice(0, 120)
+    const entry = isRecord(parsed.entry) ? parsed.entry : undefined
+    const kind = typeof entry?.kind === 'string' ? entry.kind : 'error'
+    const msg = typeof entry?.message === 'string'
+      ? sanitizeHostPath(redact(entry.message)).slice(0, 120)
       : ''
     return { count: lines.length, latest: `[${at}] ${kind}: ${msg}` }
   } catch {
     // intentional-fallback: 日志损坏时不阻断状态输出
     return { count: 0, latest: null }
   }
+}
+
+const HOST_LOG_LEVELS = new Set<string>(['success', 'error', 'info', 'warn', 'debug'])
+
+function isHostLogLevel(value: unknown): value is HostLogEntry['level'] {
+  return typeof value === 'string' && HOST_LOG_LEVELS.has(value)
 }
 
 function readHostLogSummary(
@@ -108,8 +114,8 @@ function readHostLogSummary(
     const lines = readHostTextStrict(logPath).split('\n').filter(line => line.trim() !== '')
     const parsed: HostLogEntry[] = []
     for (const line of lines.slice(-3)) {
-      const row = JSON.parse(line) as Partial<HostLogEntry>
-      if (typeof row.ts === 'string' && typeof row.level === 'string' && typeof row.name === 'string' && typeof row.message === 'string') {
+      const row: unknown = JSON.parse(line)
+      if (isRecord(row) && typeof row.ts === 'string' && isHostLogLevel(row.level) && typeof row.name === 'string' && typeof row.message === 'string') {
         parsed.push({ ts: row.ts, level: row.level, name: row.name, message: row.message })
       }
     }

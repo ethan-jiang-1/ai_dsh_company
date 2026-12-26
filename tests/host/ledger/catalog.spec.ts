@@ -909,3 +909,19 @@ describe('BUG-1037：meta 原型键防护、yamlScalar 引号/注释与真实日
     expect(probs.some(p => p.includes('type'))).toBe(false)
   })
 })
+
+describe('readCatalogState 复用权威 parseCatalog 校验全字段（W1-S1）', () => {
+  it('拒绝非字符串 generatedAt、kickoff、dir、metaProblem 等畸形 catalog 字段', () => {
+    const root = workspace()
+    const badPayloads = [
+      { schema: 1, generatedAt: 123, entries: [] },
+      { schema: 1, generatedAt: '2026-12-26T00:00:00Z', entries: [{ path: '.dsh-company/deliverables/a/final.md', slug: 'a', kickoff: 999, presented: null }] },
+      { schema: 1, generatedAt: '2026-12-26T00:00:00Z', entries: [{ path: '.dsh-company/deliverables/a/final.md', slug: 'a', dir: ['bad'], presented: null }] },
+      { schema: 1, generatedAt: '2026-12-26T00:00:00Z', entries: [{ path: '.dsh-company/deliverables/a/final.md', slug: 'a', metaProblem: 42, presented: null }] },
+    ]
+    for (const payload of badPayloads) {
+      writeFileSync(catalogPath(root), JSON.stringify(payload), 'utf8')
+      expect(readCatalogState(root).status, JSON.stringify(payload)).toBe('corrupt')
+    }
+  })
+})

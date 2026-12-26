@@ -651,3 +651,21 @@ describe('BUG-930：meta 标量坏引号不静默回落', () => {
     } finally { cleanup() }
   })
 })
+
+describe('resolveProductTypeFromTexts 严格校验 check-rules.json（W1-S1）', () => {
+  it('check-rules.json 为 JSON null 或 layers 非字符串数组时返回结构化 error 而非透传坏对象', async () => {
+    const { resolveProductTypeFromTexts } = await import('../../../packages/company-pack/src/host/commands/req-command.ts')
+    for (const badJson of ['null', '{"layers":"bad"}', '{"layers":[123]}', '{"productType":42}']) {
+      const contentDir = mkdtempSync(join(tmpdir(), 'req-rules-bad-'))
+      try {
+        mkdirSync(join(contentDir, 'product-types', 'custom-type'), { recursive: true })
+        writeFileSync(join(contentDir, 'product-types', 'custom-type', 'check-rules.json'), badJson, 'utf8')
+        const res = resolveProductTypeFromTexts(contentDir, 'productType: custom-type\n', undefined)
+        expect(res.rules, badJson).toBeNull()
+        expect(res.error, badJson).not.toBeNull()
+      } finally {
+        rmSync(contentDir, { recursive: true, force: true })
+      }
+    }
+  })
+})

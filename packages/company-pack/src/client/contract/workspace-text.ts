@@ -9,8 +9,14 @@ import { isWorkshopSessionTitle } from './workshop-sessions.ts'
 import { isRoleId } from '../../lib/shared/role-copy.ts'
 import { isDutySessionId } from '../../lib/company/duty-session.ts'
 import { isRecord, isUnknownArray, safeTypedArray } from '../../lib/shared/guards.ts'
+import {
+  parseCompanySessionPulse,
+  type CompanySessionPulseSeatSnapshot,
+  type CompanySessionPulseSnapshot,
+} from '../../lib/company/session-pulse.ts'
 import { parentSessionIdOf, type SessionLineageEntry as BaseSessionLineageEntry } from '../../lib/shared/session-lineage.ts'
 export { parentSessionIdOf }
+export type { CompanySessionPulseSeatSnapshot, CompanySessionPulseSnapshot }
 import type { WorkspaceTextRead } from './cultivation-data.ts'
 
 /**
@@ -24,27 +30,6 @@ export type WorkspaceTextState =
   | { readonly status: 'unreadable' }
   /** `truncated = !eof`：面板必须自己决定「说只读了前 N 行」还是「当作完整」，不许默认完整。 */
   | { readonly status: 'ready'; readonly text: string; readonly truncated: boolean }
-
-export interface CompanySessionPulseSeatSnapshot {
-  readonly id: string
-  readonly roleId?: string
-  readonly label?: string
-  readonly status: 'running' | 'done' | 'failed'
-  readonly mode: 'continuable' | 'one-shot' | 'external' | 'unknown'
-  readonly childSessionId?: string
-}
-
-export interface CompanySessionPulseSnapshot {
-  readonly revision?: number
-  readonly pendingSignoffs?: number
-  readonly activeDelegations?: number
-  readonly delegationCount?: number
-  readonly signoffCount?: number
-  readonly presentedCount?: number
-  readonly lastTurnEnd?: string
-  readonly seats?: readonly CompanySessionPulseSeatSnapshot[]
-  readonly activeSince?: number
-}
 
 /** 管理者可见的客观三态（零 LLM 猜测，单一事实源：由 DSH 原生投影推导）。 */
 export type CompanySessionStage = 'normal' | 'initiative' | 'delivered'
@@ -130,20 +115,11 @@ export function deriveCompanySessionStage(values: ProjectionBag | undefined): Co
 
 /** 从 `SessionSummary.projectionValues` 或单投影值中安全提取 `companySessionPulse` 只读视图。 */
 export function readCompanyPulse(value: unknown): CompanySessionPulseSnapshot | undefined {
-  if (value === null || typeof value !== 'object') return undefined
-  const record = value as Record<string, unknown>
-  if ('companySessionPulse' in record) {
-    const nested = record.companySessionPulse
-    return nested !== null && typeof nested === 'object' ? nested : undefined
+  if (!isRecord(value)) return undefined
+  if (Object.hasOwn(value, 'companySessionPulse')) {
+    return parseCompanySessionPulse(value.companySessionPulse)
   }
-  return typeof record.revision === 'number'
-    || typeof record.presentedCount === 'number'
-    || typeof record.delegationCount === 'number'
-    || typeof record.signoffCount === 'number'
-    || typeof record.activeDelegations === 'number'
-    || typeof record.pendingSignoffs === 'number'
-    ? record
-    : undefined
+  return parseCompanySessionPulse(value)
 }
 
 const EMPTY_PULSE_SESSIONS_STATE: {

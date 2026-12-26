@@ -20,51 +20,20 @@ import {
 } from './presented-ledger-legacy.ts'
 import { rawSessionHeaderCwd } from '../../lib/shared/session-header.ts'
 import { ledgerText, type LedgerLang } from './ledger-language.ts'
-import { isRecord } from '../../lib/shared/guards.ts'
 import { readCompanyFile, companyFileProblem, writeCompanyAtomic } from '../run-bundle/company-root.ts'
 import { canonicalPath } from '../run-bundle/paths.ts'
 import { readCatalog } from './catalog-state.ts'
 import { writeFailureClause } from '../fs/write-failure.ts'
+import {
+  cloneOwnBoolMap,
+  parsePresentedLedgerRecord,
+  type PresentedLedger,
+  type PresentedLedgerState,
+} from './presented-schema.ts'
+export { cloneOwnBoolMap, type PresentedLedger, type PresentedLedgerState }
 
 export const PRESENTED_LEDGER_REL = RUN_BUNDLE_PATHS.presented
 export const presentedLedgerPath = (workspace: string): string => join(workspace, PRESENTED_LEDGER_REL)
-
-// ── presented 审计账本（2026-10-27）──────────────────────────────────────────────
-// 为什么不是纯派生：`presented=false` 只能来自操作员审计（代码里没有任何路径会写 false）；
-// `true` 来自 `deliverables/presented` 事件。把两者留在索引里，删索引就丢审计，且索引同时
-// 是“派生”和“权威”。账本把这块状态显式化；索引只读它。
-export interface PresentedLedger {
-  readonly schema: 1
-  readonly updatedAt: string
-  /** 工作区相对路径 → 审计结论。 */
-  readonly paths: Readonly<Record<string, boolean>>
-  /** slug → true（归档/搬迁后按 slug 延续背书；false 只认精确 path）。 */
-  readonly slugs: Readonly<Record<string, boolean>>
-  /**
-   * 目录名派生 slug → true（只给**旧账本兼容**的归档延续用；BUG-357 复审）。
-   * 新写入同时写 `slugs[meta slug]` 与 `dirSlugs[目录名 slug]`；`presentedOf` 的回退只查本表，
-   * 不再拿自定 meta slug 与目录名混在同一命名空间里。
-   */
-  readonly dirSlugs?: Readonly<Record<string, boolean>>
-  /** BUG-996：从无 dirSlugs 的旧账本首次迁移时保留历史 slugs，避免历史归档延续由 true 退回 null。 */
-  readonly legacySlugs?: Readonly<Record<string, boolean>>
-  /**
-   * 目录名 → 人工审计否决（BUG-383）。目录名在 live→archive 迁移中保持不变，
-   * 用它承载「这条成品被判定未交付」，避免 slug 旧 true 在归档后翻案，也不污染同 slug 的新成品。
-   */
-  readonly dirVeto?: Readonly<Record<string, boolean>>
-}
-
-export type PresentedLedgerState =
-  | { readonly status: 'ok'; readonly path: string; readonly ledger: PresentedLedger }
-  | { readonly status: 'missing'; readonly path: string }
-  | { readonly status: 'corrupt'; readonly path: string; readonly error: string }
-  | { readonly status: 'unsupported'; readonly path: string; readonly schema: number; readonly error: string }
-
-function validateBooleanMap(value: unknown): value is Record<string, boolean> {
-  if (!isRecord(value)) return false
-  return Object.values(value).every(entry => entry === true || entry === false)
-}
 
 export function readPresentedLedger(workspace: string): PresentedLedgerState {
   const path = presentedLedgerPath(workspace)
@@ -73,21 +42,7 @@ export function readPresentedLedger(workspace: string): PresentedLedgerState {
   if (read.kind === 'unsafe') return { status: 'corrupt', path, error: '账本路径不安全（symlink/目录/越界），拒绝读取' }
   try {
     const raw: unknown = JSON.parse(read.text)
-    if (!isRecord(raw)) return { status: 'corrupt', path, error: '不是对象' }
-    const schema = raw.schema
-    if (typeof schema !== 'number' || !Number.isSafeInteger(schema) || schema < 1) {
-      return { status: 'corrupt', path, error: `schema 不是正整数（${String(schema)}）` }
-    }
-    if (schema > 1) return { status: 'unsupported', path, schema, error: `schema ${String(schema)} 高于本包支持的 1` }
-    if (typeof raw.updatedAt !== 'string') return { status: 'corrupt', path, error: '缺 updatedAt' }
-    if (!validateBooleanMap(raw.paths)) return { status: 'corrupt', path, error: 'paths 不是 boolean map' }
-    if (!validateBooleanMap(raw.slugs)) return { status: 'corrupt', path, error: 'slugs 不是 boolean map' }
-    if (raw.dirSlugs !== undefined && !validateBooleanMap(raw.dirSlugs)) return { status: 'corrupt', path, error: 'dirSlugs 不是 boolean map' }
-    if (raw.legacySlugs !== undefined && !validateBooleanMap(raw.legacySlugs)) return { status: 'corrupt', path, error: 'legacySlugs is not a boolean map' }
-    if (raw.dirVeto !== undefined && !validateBooleanMap(raw.dirVeto)) return { status: 'corrupt', path, error: 'dirVeto 不是 boolean map' }
-    // SAFETY: 上方已逐字段校验 schema/updatedAt/paths/slugs 的形状与版本，剩余字段即合同本身；
-    // isRecord 只保证 Record<string, unknown>，这里按已验证字段收窄成只读账本视图。
-    return { status: 'ok', path, ledger: raw as unknown as PresentedLedger }
+    return parsePresentedLedgerRecord(raw, path)
   } catch (error) {
     return { status: 'corrupt', path, error: (error as Error).message }
   }
@@ -104,17 +59,6 @@ export interface PresentedObservation {
 
 export function writePresentedLedger(companyHome: string, ledger: PresentedLedger): void {
   writeCompanyAtomic(companyHome, RUN_BUNDLE_PATHS.presented, `${JSON.stringify(ledger, null, 2)}\n`)
-}
-
-/** Copy own enumerable boolean entries into a null-prototype dictionary (preserves `'__proto__'`). */
-export function cloneOwnBoolMap(base: Readonly<Record<string, boolean>> | undefined): Record<string, boolean> {
-  const next = Object.create(null) as Record<string, boolean>
-  if (base !== undefined) {
-    for (const [k, v] of Object.entries(base)) {
-      Object.defineProperty(next, k, { value: v, enumerable: true, writable: true, configurable: true })
-    }
-  }
-  return next
 }
 
 function ownBool(map: Readonly<Record<string, boolean>> | undefined, key: string): boolean | undefined {

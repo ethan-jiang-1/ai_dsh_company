@@ -36,6 +36,11 @@ import {
   type SessionEventDataLike,
 } from '../../lib/presence/session-events.ts'
 import { registerOptionalSessionProjection } from './delegation-terminal.ts'
+import type {
+  CompanySessionPulseSeatMode,
+  CompanySessionPulseSeatSnapshot,
+  CompanySessionPulseSeatStatus,
+} from '../../lib/company/session-pulse.ts'
 
 export const COMPANY_SESSION_PULSE_KEY = 'companySessionPulse'
 
@@ -64,17 +69,9 @@ const REQUEST_SIGNOFF_TOOL = 'request_signoff'
 /** 全部真实挂载的委派派发工具（与 presets/* 及 subagent-retry 对账，零幽灵工具名）。 */
 export const DELEGATION_SPAWN_TOOLS = COMPANY_DELEGATION_SPAWN_TOOLS
 
-export type CompanySeatMode = 'continuable' | 'one-shot' | 'external' | 'unknown'
-export type CompanySeatStatus = 'running' | 'done' | 'failed'
-
-export interface CompanySessionPulseSeat {
-  readonly id: string
-  readonly roleId?: string
-  readonly label?: string
-  readonly status: CompanySeatStatus
-  readonly mode: CompanySeatMode
-  readonly childSessionId?: string
-}
+export type CompanySeatMode = CompanySessionPulseSeatMode
+export type CompanySeatStatus = CompanySessionPulseSeatStatus
+export type CompanySessionPulseSeat = CompanySessionPulseSeatSnapshot
 
 interface PendingCallMeta {
   readonly toolName: string

@@ -7,6 +7,7 @@ import { readHostLocalText, writeHostLocalText } from '../fs/safe-file.ts'
 import { DatabaseSync, type SQLOutputValue } from 'node:sqlite'
 import { sharedDocOwner } from '../../lib/company/shared-doc-paths.ts'
 import { isRoleId } from '../../lib/shared/role-copy.ts'
+import { isRecord } from '../../lib/shared/guards.ts'
 
 export type HubErrorCode = 'invalid' | 'not-found' | 'forbidden' | 'conflict' | 'state'
 
@@ -183,9 +184,11 @@ export class HubStore {
     let recorded: number | undefined
     let recordedId: unknown
     try {
-      const parsed = JSON.parse(readHostLocalText(path) ?? '') as { readonly instanceId?: unknown; readonly maxSeq?: unknown }
-      recordedId = parsed.instanceId
-      if (typeof parsed.maxSeq === 'number' && Number.isSafeInteger(parsed.maxSeq)) recorded = parsed.maxSeq
+      const parsed: unknown = JSON.parse(readHostLocalText(path) ?? '')
+      if (isRecord(parsed)) {
+        recordedId = parsed.instanceId
+        if (typeof parsed.maxSeq === 'number' && Number.isSafeInteger(parsed.maxSeq)) recorded = parsed.maxSeq
+      }
     } catch {
       // intentional-fallback: no watermark yet (first run / corrupt watermark) — seed from the DB below.
     }
@@ -710,9 +713,14 @@ export class HubStore {
       "SELECT id, state, body FROM messages WHERE company_id = ? AND parent_id = ? AND kind = 'result' ORDER BY seq DESC LIMIT 1",
     ).get(this.companyId, consultId)
     if (row === undefined) return {}
-    let body: { readonly text?: unknown; readonly diagnostic?: unknown } = {}
+    let bodyText: string | undefined
+    let bodyDiagnostic: string | undefined
     try {
-      body = JSON.parse(String(row.body)) as { readonly text?: unknown; readonly diagnostic?: unknown }
+      const parsed: unknown = JSON.parse(String(row.body))
+      if (isRecord(parsed)) {
+        if (typeof parsed.text === 'string') bodyText = parsed.text
+        if (typeof parsed.diagnostic === 'string') bodyDiagnostic = parsed.diagnostic
+      }
     } catch {
       return { result: { id: String(row.id), ok: false, diagnostic: 'malformed result body' } }
     }
@@ -720,8 +728,8 @@ export class HubStore {
       result: {
         id: String(row.id),
         ok: String(row.state) === 'done',
-        ...(typeof body.text === 'string' ? { text: body.text } : {}),
-        ...(typeof body.diagnostic === 'string' ? { diagnostic: body.diagnostic } : {}),
+        ...(bodyText === undefined ? {} : { text: bodyText }),
+        ...(bodyDiagnostic === undefined ? {} : { diagnostic: bodyDiagnostic }),
       },
     }
   }

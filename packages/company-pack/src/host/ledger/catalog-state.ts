@@ -5,7 +5,7 @@
  * 拆出原因：ledger 的旧索引迁移要读 catalog，若 ledger 反向 import catalog 会成环；读取面独立成叶。
  */
 import { join } from 'node:path'
-import { CATALOG_ROOTS, type CatalogCounts, type CatalogEntry, type DeliverablesCatalog } from '../../lib/deliverables/deliverables-catalog.ts'
+import { parseCatalog, type CatalogCounts, type CatalogEntry, type DeliverablesCatalog } from '../../lib/deliverables/deliverables-catalog.ts'
 import { RUN_BUNDLE_DIR_RE, RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
 import { isRecord } from '../../lib/shared/guards.ts'
 import { readCompanyFile } from '../run-bundle/company-root.ts'
@@ -57,19 +57,15 @@ export function readCatalogState(companyHome: string): CatalogReadState {
       if (entry.presented !== null && entry.presented !== true && entry.presented !== false) {
         return { status: 'corrupt', error: `entries[${entry.path}] 的 presented 不是布尔/null` }
       }
-      if ('root' in entry && entry.root !== undefined && !(CATALOG_ROOTS as readonly unknown[]).includes(entry.root)) {
-        return { status: 'corrupt', error: `entries[${entry.path}] invalid root` }
-      }
-      if ('ledgered' in entry && entry.ledgered !== undefined && typeof entry.ledgered !== 'boolean') {
-        return { status: 'corrupt', error: `entries[${entry.path}] ledgered must be boolean` }
-      }
+    }
+    const parsed = parseCatalog(read.text)
+    if (parsed === null || parsed.skipped > 0) {
+      return { status: 'corrupt', error: 'invalid catalog fields or entry shape' }
     }
     // BUG-698 / BUG-1031：索引是派生面，`presented: true` 必须符合 deliverables(-archive)/<dir>/final.md 形貌
     // 且盘上正文非空；禁止将 bundle.json 或空白 final.md 伪造为已呈递成品。
     const DELIVERABLE_FINAL_RE = new RegExp(`^${RUN_BUNDLE_DIR_RE}/deliverables(?:-archive)?/[^/\\\\]+/final\\.md$`, 'u')
-    const catalog = raw as unknown as DeliverablesCatalog
-    const entries = catalog.entries
-    const checked = entries.map((entry) => {
+    const checked = parsed.entries.map((entry) => {
       if (entry.presented !== true) return entry
       if (!DELIVERABLE_FINAL_RE.test(entry.path) || entry.path.includes('/../') || entry.path.includes('/./')) {
         return { ...entry, presented: null }
@@ -79,7 +75,15 @@ export function readCatalogState(companyHome: string): CatalogReadState {
       return { ...entry, presented: null }
     })
     // BUG-941：counts 永不信任盘上值，按 entries 重算（篡改的 99 立即被覆盖）。
-    return { status: 'ok', catalog: { ...catalog, entries: checked, counts: deriveCatalogCounts(checked) } }
+    return {
+      status: 'ok',
+      catalog: {
+        schema: 1,
+        generatedAt: parsed.generatedAt,
+        counts: deriveCatalogCounts(checked),
+        entries: checked,
+      },
+    }
   } catch (error) {
     return { status: 'corrupt', error: (error as Error).message }
   }

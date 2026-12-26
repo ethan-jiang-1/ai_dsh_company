@@ -28,6 +28,7 @@ import {
   listRunBundleFiles,
   planBootstrap,
   planRoleBackfill,
+  readSeeds,
   resolveCompanyProductType,
   resolveContentDir,
   validateCompanyHome,
@@ -799,5 +800,23 @@ describe('BUG-1151 bootstrap productType resolution fallback', () => {
 describe('validateCompanyHome 空白 workspace', () => {
   it('空白 workspace 直接拒绝并给出可读错误', () => {
     expect(validateCompanyHome('/tmp/dsh-home', '   ')).toEqual({ ok: false, error: '未指定 workspace' })
+  })
+})
+
+describe('readSeeds 遇合法 JSON null 不抛未捕获 TypeError（W1-S1）', () => {
+  it('kb-setup/seed.json 为 null 或数组条目为 null 时返回带 error 的空结果', () => {
+    for (const badJson of ['null', '{"seeds":[null]}']) {
+      const pack = mkdtempSync(join(tmpdir(), 'company-seeds-null-'))
+      try {
+        mkdirSync(join(pack, 'kb-setup'), { recursive: true })
+        writeFileSync(join(pack, 'kb-setup', 'seed.json'), badJson, 'utf8')
+        const result = readSeeds(pack)
+        expect(result.seeds, badJson).toEqual([])
+        expect(result.error, badJson).toBeTruthy()
+        expect(result.error, badJson).not.toContain('缺 kb 装配清单')
+      } finally {
+        rmSync(pack, { recursive: true, force: true })
+      }
+    }
   })
 })

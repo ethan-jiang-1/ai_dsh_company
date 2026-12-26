@@ -20,9 +20,7 @@
     "packages/company-pack/src/host/delegation/subagent-retry.ts": 4,
     "packages/company-pack/src/host/delegation/workflow-runs.ts": 1,
     "packages/company-pack/src/host/language/company-language.ts": 1,
-    "packages/company-pack/src/host/ledger/catalog-state.ts": 1,
     "packages/company-pack/src/host/ledger/presented-domain.ts": 3,
-    "packages/company-pack/src/host/ledger/presented-ledger.ts": 1,
     "packages/company-pack/src/host/logging/host-observability.ts": 1,
     "packages/company-pack/src/host/prompt/contracts.ts": 1,
     "packages/company-pack/src/host/prompt/handbook.ts": 1,
@@ -34,7 +32,7 @@
   },
   "srcRecordUnknown": {
     "packages/company-pack/src/client/contract/cultivation-context-data.ts": 2,
-    "packages/company-pack/src/client/contract/workspace-text.ts": 8,
+    "packages/company-pack/src/client/contract/workspace-text.ts": 7,
     "packages/company-pack/src/client/index.ts": 2,
     "packages/company-pack/src/client/contract/attention-history.ts": 4,
     "packages/company-pack/src/client/tabs/AttentionTab.tsx": 2,
@@ -532,17 +530,7 @@
       "approver": "maintainer",
       "expiresAt": "2027-06-30"
     },
-    "packages/company-pack/src/host/ledger/catalog-state.ts": {
-      "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
-      "approver": "maintainer",
-      "expiresAt": "2027-06-30"
-    },
     "packages/company-pack/src/host/ledger/presented-domain.ts": {
-      "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
-      "approver": "maintainer",
-      "expiresAt": "2027-06-30"
-    },
-    "packages/company-pack/src/host/ledger/presented-ledger.ts": {
       "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
       "approver": "maintainer",
       "expiresAt": "2027-06-30"
@@ -945,17 +933,7 @@
         "approver": "maintainer",
         "expiresAt": "2027-06-30"
       },
-      "packages/company-pack/src/host/ledger/catalog-state.ts": {
-        "reason": "src as unknown 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
-        "approver": "maintainer",
-        "expiresAt": "2027-06-30"
-      },
       "packages/company-pack/src/host/ledger/presented-domain.ts": {
-        "reason": "src as unknown 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
-        "approver": "maintainer",
-        "expiresAt": "2027-06-30"
-      },
-      "packages/company-pack/src/host/ledger/presented-ledger.ts": {
         "reason": "src as unknown 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
         "approver": "maintainer",
         "expiresAt": "2027-06-30"

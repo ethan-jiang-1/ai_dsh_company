@@ -6,6 +6,7 @@
  * `dsh.profile.bundles`，供 host 启动点名——不改变任何 profile。
  */
 import { listDirectoryEntries, pathExists, readHostTextStrict } from '../fs/safe-file.ts'
+import { isRecord } from '../../lib/shared/guards.ts'
 import { join } from 'node:path'
 
 /** 列出装了本包的 profile（按名字排序；坏 package.json 跳过）。 */
@@ -15,10 +16,10 @@ export function profilesWithCompanyPack(profilesDir: string, packName = 'dsh-com
   for (const entry of listDirectoryEntries(profilesDir)) {
     if (!entry.isDirectory()) continue
     try {
-      const raw = JSON.parse(readHostTextStrict(join(profilesDir, entry.name, 'package.json'))) as {
-        dsh?: { profile?: { bundles?: unknown } }
-      } | null | undefined
-      const bundles = raw?.dsh?.profile?.bundles
+      const raw: unknown = JSON.parse(readHostTextStrict(join(profilesDir, entry.name, 'package.json')))
+      const dsh = isRecord(raw) && isRecord(raw.dsh) ? raw.dsh : undefined
+      const profile = dsh !== undefined && isRecord(dsh.profile) ? dsh.profile : undefined
+      const bundles = profile?.bundles
       if (Array.isArray(bundles) && bundles.includes(packName)) found.push(entry.name)
     } catch { /* intentional-fallback: malformed sibling profile package.json is skipped during discovery */ }
   }

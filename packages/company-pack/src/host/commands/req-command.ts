@@ -9,6 +9,8 @@
  */
 import type { Context } from '@deepseek-ai/cordis'
 import { join } from 'node:path'
+import { z } from 'zod'
+import { isRecord } from '../../lib/shared/guards.ts'
 import { listContentSubdirs } from './delivery-command.ts'
 import { checkRequirements, isLayer, metaListField, metaScalarField, REQ_DOCS, type MotionDoc } from '../../lib/docs/requirements-check.ts'
 import { deliveryModeScalarProblem, parseDeliveryMode } from '../../lib/docs/delivery-check.ts'
@@ -52,6 +54,13 @@ export interface ReqCommandOptions {
   /** 测试注入；缺省 = 真实校验器。 */
   readonly check?: typeof checkRequirements
 }
+
+const productTypeRulesSchema = z.object({
+  productType: z.string().optional(),
+  layers: z.array(z.string()).optional(),
+  defaultLayers: z.array(z.string()).optional(),
+  retiredPrefixes: z.array(z.string()).optional(),
+})
 
 /** 产品类型包里的编号规则（与五层默认解耦）。 */
 export interface ProductTypeRules {
@@ -108,14 +117,15 @@ function deliveryReminderFiles(contentDir: string | undefined, mode: string): st
   const rulesPath = contentMemberFile(contentDir, 'delivery-modes', mode, 'delivery-rules.json')
   if (rulesPath === null) return fallback[mode] ?? []
   try {
-    const rules = JSON.parse(readHostTextStrict(rulesPath)) as {
-      v1Reminder?: unknown
-      documents?: Record<string, { file?: unknown }>
-    }
-    const docs = rules.documents ?? {}
-    const keys = Array.isArray(rules.v1Reminder) ? rules.v1Reminder : Object.keys(docs)
+    const parsed: unknown = JSON.parse(readHostTextStrict(rulesPath))
+    if (!isRecord(parsed)) return fallback[mode] ?? []
+    const docs = isRecord(parsed.documents) ? parsed.documents : {}
+    const keys = Array.isArray(parsed.v1Reminder) ? parsed.v1Reminder : Object.keys(docs)
     return keys
-      .map(key => docs[String(key)]?.file)
+      .map((key) => {
+        const doc = docs[String(key)]
+        return isRecord(doc) ? doc.file : undefined
+      })
       .filter((file): file is string => typeof file === 'string' && /^drafts\/[a-z0-9-]+\.md$/.test(file))
       .map(file => file.replace(/^drafts\//, ''))
   } catch {
@@ -179,7 +189,19 @@ export function resolveProductTypeFromTexts(
     return { rules: null, id, source, error: text(`产品类型「${id}」的 check-rules.json 缺失`, `check-rules.json is missing for product type "${id}"`) }
   }
   try {
-    return { rules: JSON.parse(rulesText) as ProductTypeRules, id, source, error: null }
+    const raw: unknown = JSON.parse(rulesText)
+    const validated = productTypeRulesSchema.safeParse(raw)
+    if (!validated.success) {
+      return { rules: null, id, source, error: `check-rules.json has invalid shape for product type "${id}"` }
+    }
+    const data = validated.data
+    const rules: ProductTypeRules = {
+      ...(data.productType === undefined ? {} : { productType: data.productType }),
+      ...(data.layers === undefined ? {} : { layers: data.layers }),
+      ...(data.defaultLayers === undefined ? {} : { defaultLayers: data.defaultLayers }),
+      ...(data.retiredPrefixes === undefined ? {} : { retiredPrefixes: data.retiredPrefixes }),
+    }
+    return { rules, id, source, error: null }
   } catch {
     return { rules: null, id, source, error: text(`产品类型「${id}」的 check-rules.json 不可解析`, `check-rules.json is unparsable for product type "${id}"`) }
   }
