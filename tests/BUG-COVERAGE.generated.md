@@ -8,8 +8,8 @@
 | 指标 | 数量 |
 |---|---|
 | 已修卡 | 1160 |
-| 有具名守卫 | 1054 |
-| 无具名守卫 | 106 |
+| 有具名守卫 | 1055 |
+| 无具名守卫 | 105 |
 | 覆盖率 | 90.9% |
 
 ## 守卫 → 事故（反查，按承接事故数倒序）
@@ -36,10 +36,10 @@
 | tests/host/fs/workspace-fence.spec.ts | 15 | 429、459、527、672、695、696、697、698、716、755、756、797、798、826、1099 |
 | tests/host/hub/hub-server.spec.ts | 15 | 765、767、768、769、770、771、772、804、805、821、855、917、969、1076、1087 |
 | tests/client/cultivation/cultivation-board.spec.ts | 14 | 291、294、302、306、307、315、334、408、553、579、591、640、662、666 |
+| tests/client/ux/company-resources.spec.ts | 14 | 411、416、489、522、546、548、627、987、1011、1044、1204、1205、1206、1207 |
 | tests/host/company-node/hub-duty.spec.ts | 14 | 763、777、791、793、820、821、858、883、894、908、932、970、977、1015 |
 | tests/lib/docs/requirements-check.spec.ts | 14 | 160、169、338、370、382、420、491、492、504、505、543、900、939、942 |
 | tests/checks/round7-gate-hardening.test.ts | 13 | 1071、1111、1112、1113、1114、1115、1116、1117、1118、1119、1120、1121、1122 |
-| tests/client/ux/company-resources.spec.ts | 13 | 411、416、489、522、546、548、627、987、1011、1044、1204、1205、1206 |
 | tests/client/startup/strategy-panel.spec.ts | 12 | 297、301、394、419、439、451、564、582、628、1052、1192、1211 |
 | tests/client/wiring/attention-source.spec.ts | 12 | 404、438、450、455、535、563、621、812、938、1046、1147、1196 |
 | tests/host/ledger/presented-domain.spec.ts | 12 | 346、457、466、477、478、479、576、652、1032、1065、1093、1159 |
@@ -303,7 +303,6 @@
 
 | BUG | opened | slug |
 |---|---|---|
-| 1207 | 2026-12-27 | role-profile-recent-motions-uses-file-order-not-date |
 | 183 | — | cold (epoch-001) |
 | 180 | — | cold (epoch-001) |
 | 179 | — | cold (epoch-001) |
@@ -1464,6 +1463,7 @@
 | 1204 | 2026-12-27 | tests/client/ux/company-resources.spec.ts |
 | 1205 | 2026-12-27 | tests/client/ux/company-resources.spec.ts；tests/lib/deliverables/deliverables-catalog.spec.ts |
 | 1206 | 2026-12-27 | tests/client/ux/company-resources.spec.ts |
+| 1207 | 2026-12-27 | tests/client/ux/company-resources.spec.ts |
 | 1208 | 2026-12-27 | tests/client/preset-picker/curated-preset-picker.spec.ts |
 | 1209 | 2026-12-27 | tests/client/preset-picker/curated-preset-picker.spec.ts |
 | 1210 | 2026-12-27 | tests/client/preset-picker/curated-preset-picker.spec.ts |

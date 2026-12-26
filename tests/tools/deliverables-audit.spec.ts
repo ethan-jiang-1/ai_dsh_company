@@ -315,9 +315,9 @@ describe('交付物三态判据（R4：keyless 行为层）', () => {
   })
 
   it('形状坏也登记户口：不因「meta 形状不合法」再报一条「没有 meta.md」（2026-10-16 真盘二次报）', () => {
-    // 真盘现场：all-in-ai-2026 的 meta 用列表符写，旧实现形状坏就 continue、不登记 slug，
-    // 于是又报一条 final-without-meta「盘上没有 meta.md」——meta 明明在盘上。判据 = lib 纯函数。
-    const badBody = '- slug: `bad`\n- kickoff: 2026-10-13\n- type: decision\n- result: completed\n'
+    // 真盘现场：meta 形状坏就 continue、不登记 slug，于是又报一条 final-without-meta「盘上没有 meta.md」。
+    // 判据 = lib 纯函数。BUG-1205 后列表式 meta 已是合法输入，故用词表外的 type 造「形状坏」。
+    const badBody = '- slug: bad\n- kickoff: 2026-10-13\n- type: bogus\n- result: completed\n'
     const { metas, results } = metaLedgerFindings({
       finalSlugs: ['bad'],
       metas: [{ slug: 'bad', path: 'deliverables/bad/meta.md' }],

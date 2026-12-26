@@ -1509,7 +1509,7 @@ describe('Wave W2 company resource URIs & views', () => {
     }
   })
 
-  it('BUG-1206/1207：角色近期动议排除 全员五人 的 CMO，并按 date 降序取最新 8 条', async () => {
+  it('BUG-1206 / BUG-1207：角色近期动议排除 全员五人 的 CMO，并按 date 降序取最新 8 条', async () => {
     const order = [5, 1, 9, 3, 7, 2, 10, 4, 8, 6]
     const fiveRows = order.map(n => `| m-${String(n).padStart(2, '0')} | 2026-10-${String(n).padStart(2, '0')} | decision | 全员五人 | 1m | ✅ | 五人行${String(n)} |`)
     const ledgerMd = [
