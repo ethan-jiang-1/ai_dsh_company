@@ -1,14 +1,16 @@
 ---
-status: 修复就绪
+status: 已修
 severity: P1
 opened: 2026-12-27
 ---
 
 # BUG-1187：AttentionTab 边界文案说「只保留最近 1000 条事件」，实际 follow 快照在 50 条消息处已截
 
-> 严重级别：P1（边界文案与真实窗口不符：把 50-message 截断说成 1000 事件，误导覆盖判断）｜发现：2026-12-27｜状态：修复就绪
+> 严重级别：P1（边界文案与真实窗口不符：把 50-message 截断说成 1000 事件，误导覆盖判断）｜发现：2026-12-27｜状态：已修（5ae9de73）｜授权：用户 2026-12-27（系统化扫描并分批修复 _backlog/bugs 28 张）｜审查：agent（独立盲审 5ae9de73）— PASS（BLOCKER=0；首轮 3 blocker 修复后复验通过；2 条非阻断留痕）
 >
-> 来源：[用户故事第二轮](../research/user-story-e2e-round2/README.md) C-20
+> 来源：[用户故事第二轮](../../research/user-story-e2e-round2/README.md) C-20
+>
+> **留痕**：commit 5ae9de7368b9c3dda3999efbcbd49f673037b62b
 
 ## 症状
 
@@ -48,3 +50,10 @@ cd "$(git rev-parse --show-toplevel)" && npx tsx runtime/tmp/hunt-ops-live-12.ts
 ## 已修判定
 
 同一 `hasMore=true` 快照下，DOM 不再宣称「只保留最近 1000 条事件」（改说消息窗口/实际量），且仍告警被截。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/client/tabs/AttentionTab.tsx`、`packages/company-pack/src/client/locales.ts`、`packages/company-pack/src/lib/presence/attention.ts`、`tests/client/tabs/attention-tab.spec.ts`、`tests/client/tabs/attention-tab-edge-paths.spec.ts`
+- 红：修复前（未改产品代码、只加入带 BUG-1187 的回归测试）运行 `npx vitest run tests/client/tabs/attention-tab.spec.ts -t "BUG-1184|BUG-1186|BUG-1187"` 实测 3 failed（BUG-1187：hasMore 快照仍宣称「只保留最近 1000 条事件」）；同一条命令修复后绿。
+- 绿：运行 `npx vitest run tests/client/tabs/attention-tab.spec.ts -t "BUG-1184|BUG-1186|BUG-1187"` 实测 3 passed；同批 7 套 192 用例 + 盲审后 4 套 124 用例全绿，typecheck/lint 绿。
+- 提交：commit 5ae9de7368b9c3dda3999efbcbd49f673037b62b

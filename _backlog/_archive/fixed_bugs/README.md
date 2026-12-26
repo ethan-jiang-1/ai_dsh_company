@@ -1,11 +1,16 @@
 # fixed_bugs/ · 已修复缺陷卡（L0 热池）
 
-从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 111 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN+`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
+从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 116 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN+`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
 
 ## L0 热池清单（按编号倒序）
 
 | BUG | 状态 | opened | 标题 |
 |---|---|---|---|
+| [BUG-1197](BUG-1197-hq-unknown-workspace-boundary-collapses-to-exact-zero.md) | 已修 | 2026-12-27 | BUG-1197：HQ 把 historyCandidates ok:false 压成 0：绝对「没有待办」+ 精确 0 角标 |
+| [BUG-1196](BUG-1196-attention-badge-drops-catalog-only-subagent-todo.md) | 已修 | 2026-12-27 | BUG-1196：只有 subagentCatalog 的待办被合并角标源丢掉（角标 0，页签 1） |
+| [BUG-1187](BUG-1187-attention-events-window-copy-1000-vs-follow-50.md) | 已修 | 2026-12-27 | BUG-1187：边界文案说 1000 事件，follow 快照在 50 条消息处已截 |
+| [BUG-1186](BUG-1186-attention-false-all-clear-during-history-scan.md) | 已修 | 2026-12-27 | BUG-1186：AttentionTab 历史扫描在途时先渲染「暂无待你拍板」全清态 |
+| [BUG-1184](BUG-1184-attention-tab-skips-current-lead-session-history.md) | 已修 | 2026-12-27 | BUG-1184：AttentionTab 不扫当前 lead 会话的 page history，follow 窗口外旧的待答问询消失 |
 | [BUG-1183](BUG-1183-cultivation-bad-frontmatter-fixture-stale-after-strict-envelope.md) | 已修 | 2026-12-25 | BUG-1183：R8-F4 收紧 frontmatter 后，cultivation 的旧负例夹具被整条拒 → `pnpm test` 红 |
 | [BUG-1182](BUG-1182-debt-ceiling-metric-list-misses-new-exemption-meta.md) | 已修 | 2026-12-25 | BUG-1182：R8-F3 新增两个 static-audit 豁免元数据族，未同步 debt-ceiling 的 metric 清单 → `pnpm test` 红 |
 | [BUG-1181](BUG-1181-window-restart-selfcheck-composer-not-ready.md) | 已修 | 2026-12-25 | BUG-1181：窗口 `--restart` 后真页面自检 `composerReady=false` → 不交付（cdp-probe 未选工作区） |

@@ -14,11 +14,11 @@ intent: 记录用户 2026-12-27 授权系统化扫描并分批修复 _backlog/bu
 
 | 卡 | 级 | 面 | 机制假设 | 红循环载体 | 组 |
 |---|---|---|---|---|---|
-| [1184](../../bugs/BUG-1184-attention-tab-skips-current-lead-session-history.md) | P1 | client | `AttentionTab.scanTargets` 漏当前 lead 会话（`historyCandidates` 过滤 `id !== currentSessionId`），follow 50-message 窗口外的 pending 失明 | `tests/client/tabs/attention-tab.spec.ts` | B1-a |
-| [1186](../../bugs/BUG-1186-attention-false-all-clear-during-history-scan.md) | P1 | client | `AttentionBoundaries` 无 loading 态 → pageHistory 在途落「暂无待你拍板」全清空态 | 同上 | B1-a |
-| [1187](../../bugs/BUG-1187-attention-events-window-copy-1000-vs-follow-50.md) | P1 | client | `eventsTruncated` 把「内存 1000 事件窗」与「follow 50 消息快照窗」混成同一句边界文案 | 同上 | B1-a |
-| [1196](../../bugs/BUG-1196-attention-badge-drops-catalog-only-subagent-todo.md) | P1 | client | `computeMerged` 的 cwd 只查 `sessionCwdOf(byId, jumpTo)`，catalog-only 子会话无 byId 行被当外盘丢掉 | `tests/client/wiring/attention-source.spec.ts` | B1-b |
-| [1197](../../bugs/BUG-1197-hq-unknown-workspace-boundary-collapses-to-exact-zero.md) | P1 | client | HQ `historyScan` 把 `historyCandidates ok:false` 压成 `total:0` → 绝对空态 + 精确 0 角标 | `tests/client/ux/company-hq.spec.ts` | B1-b |
+| [1184](../../_archive/fixed_bugs/BUG-1184-attention-tab-skips-current-lead-session-history.md) | P1 | client | `AttentionTab.scanTargets` 漏当前 lead 会话（`historyCandidates` 过滤 `id !== currentSessionId`），follow 50-message 窗口外的 pending 失明 | `tests/client/tabs/attention-tab.spec.ts` | B1-a |
+| [1186](../../_archive/fixed_bugs/BUG-1186-attention-false-all-clear-during-history-scan.md) | P1 | client | `AttentionBoundaries` 无 loading 态 → pageHistory 在途落「暂无待你拍板」全清空态 | 同上 | B1-a |
+| [1187](../../_archive/fixed_bugs/BUG-1187-attention-events-window-copy-1000-vs-follow-50.md) | P1 | client | `eventsTruncated` 把「内存 1000 事件窗」与「follow 50 消息快照窗」混成同一句边界文案 | 同上 | B1-a |
+| [1196](../../_archive/fixed_bugs/BUG-1196-attention-badge-drops-catalog-only-subagent-todo.md) | P1 | client | `computeMerged` 的 cwd 只查 `sessionCwdOf(byId, jumpTo)`，catalog-only 子会话无 byId 行被当外盘丢掉 | `tests/client/wiring/attention-source.spec.ts` | B1-b |
+| [1197](../../_archive/fixed_bugs/BUG-1197-hq-unknown-workspace-boundary-collapses-to-exact-zero.md) | P1 | client | HQ `historyScan` 把 `historyCandidates ok:false` 压成 `total:0` → 绝对空态 + 精确 0 角标 | `tests/client/ux/company-hq.spec.ts` | B1-b |
 | [1193](../../bugs/BUG-1193-signoff-empty-localized-reason-shadows-english.md) | P2 | client | `resolveSignoffReason` 的候选判据 `!== undefined` 把空串当有效 → 遮住 en fallback | `tests/client/ux/signoff-card.spec.ts` | B2-a |
 | [1203](../../bugs/BUG-1203-signoff-empty-line-leading-colon-in-summary.md) | P2 | lib | `parseSignoffReason` 在 `sepIndex <= 0` 分支把带前导分隔符的 body 当 summary | `tests/lib/accounting/signoff.spec.ts` | B2-a |
 | [1200](../../bugs/BUG-1200-attention-rows-leak-request-signoff-markup-and-ignore-displayreason.md) | P1 | client | attention observers 的 `rawReason` 优先于 `displayReason`，且未走 signoff 解析 → 泄漏 `[metric]/[stance]`、EN 仍中文 | `tests/client/wiring/attention-observers.spec.ts` | B2-b |

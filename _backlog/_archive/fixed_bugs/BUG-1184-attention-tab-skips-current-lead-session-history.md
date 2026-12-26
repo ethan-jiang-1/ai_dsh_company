@@ -1,14 +1,16 @@
 ---
-status: 修复就绪
+status: 已修
 severity: P1
 opened: 2026-12-27
 ---
 
 # BUG-1184：AttentionTab 扫描目标漏掉当前 lead 会话 → follow 窗口外的待答问询在「等你处理」里消失
 
-> 严重级别：P1（局部漏检：同一会话旧 pending 在右栏失明，顶部 attention 源能看到）｜发现：2026-12-27｜状态：修复就绪
+> 严重级别：P1（局部漏检：同一会话旧 pending 在右栏失明，顶部 attention 源能看到）｜发现：2026-12-27｜状态：已修（5ae9de73）｜授权：用户 2026-12-27（系统化扫描并分批修复 _backlog/bugs 28 张）｜审查：agent（独立盲审 5ae9de73）— PASS（BLOCKER=0；首轮 3 blocker 修复后复验通过；2 条非阻断留痕）
 >
-> 来源：用户 2026-12-27「界面调整后的多样端到端探索」委托 → [用户故事第二轮](../research/user-story-e2e-round2/README.md) C-18
+> 来源：用户 2026-12-27「界面调整后的多样端到端探索」委托 → [用户故事第二轮](../../research/user-story-e2e-round2/README.md) C-18
+>
+> **留痕**：commit 5ae9de7368b9c3dda3999efbcbd49f673037b62b
 
 ## 症状
 
@@ -59,3 +61,10 @@ cd "$(git rev-parse --show-toplevel)" && npx tsx runtime/tmp/hunt-ops-live-12.ts
 ## 已修判定
 
 同一假 pageHistory（旧 pending 只在 lead 自身 page、follow 快照被截）下：AttentionTab DOM 出现「旧问题」，`pageHistory` 被以 `session-lead` 调用；与 shared attention-source 的 item 集合一致。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/client/tabs/AttentionTab.tsx`、`tests/client/tabs/attention-tab.spec.ts`、`tests/client/company-client-composition.spec.ts`
+- 红：修复前（未改产品代码、只加入带 BUG-1184 的回归测试）运行 `npx vitest run tests/client/tabs/attention-tab.spec.ts -t "BUG-1184|BUG-1186|BUG-1187"` 实测 3 failed（BUG-1184：follow 快照被截后 lead 旧 pending 不可见）；同一条命令修复后绿。
+- 绿：运行 `npx vitest run tests/client/tabs/attention-tab.spec.ts -t "BUG-1184|BUG-1186|BUG-1187"` 实测 3 passed；同批 7 套 192 用例 + 盲审后 4 套 124 用例全绿，typecheck/lint 绿。
+- 提交：commit 5ae9de7368b9c3dda3999efbcbd49f673037b62b

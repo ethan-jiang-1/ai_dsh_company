@@ -1,14 +1,16 @@
 ---
-status: 修复就绪
+status: 已修
 severity: P1
 opened: 2026-12-27
 ---
 
 # BUG-1196：只在 subagentCatalog 里登记的 subagent 待办被合并角标源丢掉（角标 0，待办页签却有 1）
 
-> 严重级别：P1（角标漏报：同一个假快照里 AttentionTab「待答问询 1」能列出、顶栏/侧栏共享角标是 0）｜发现：2026-12-27｜状态：修复就绪
+> 严重级别：P1（角标漏报：同一个假快照里 AttentionTab「待答问询 1」能列出、顶栏/侧栏共享角标是 0）｜发现：2026-12-27｜状态：已修（5ae9de73）｜授权：用户 2026-12-27（系统化扫描并分批修复 _backlog/bugs 28 张）｜审查：agent（独立盲审 5ae9de73）— PASS（BLOCKER=0；首轮 3 blocker 修复后复验通过；2 条非阻断留痕）
 >
-> 来源：[用户故事第二轮](../research/user-story-e2e-round2/README.md) 注意力一致性子分支
+> 来源：[用户故事第二轮](../../research/user-story-e2e-round2/README.md) 注意力一致性子分支
+>
+> **留痕**：commit 5ae9de7368b9c3dda3999efbcbd49f673037b62b
 
 ## 症状
 
@@ -53,3 +55,10 @@ npx vitest run --config runtime/tmp/hunt-attention-vitest.config.ts runtime/tmp/
 ## 已修判定
 
 同一快照（catalog-only child）：merged observable 含 q-cat-1；badge 与 AttentionTab 列表一致；外盘 child 仍被过滤（负控）。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/client/contract/attention-source.ts`、`tests/client/wiring/attention-source.spec.ts`
+- 红：修复前（未改产品代码、只加入带 BUG-1196 的回归测试）运行 `npx vitest run tests/client/wiring/attention-source.spec.ts tests/client/ux/company-hq.spec.ts -t "BUG-1196|BUG-1197"` 实测 2 failed（BUG-1196：catalog-only 子会话待办被 cwd 过滤丢掉）；同一条命令修复后绿。
+- 绿：运行 `npx vitest run tests/client/wiring/attention-source.spec.ts tests/client/ux/company-hq.spec.ts -t "BUG-1196|BUG-1197"` 实测 2 passed；盲审后新增嵌套 catalog 父链/父链负控单测，4 套 124 用例全绿，typecheck/lint 绿。
+- 提交：commit 5ae9de7368b9c3dda3999efbcbd49f673037b62b
