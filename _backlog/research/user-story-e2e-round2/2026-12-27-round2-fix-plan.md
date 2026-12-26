@@ -87,7 +87,9 @@ intent: 记录用户 2026-12-27 授权系统化扫描并分批修复 _backlog/bu
 | 批 | 修复 commit | 归档 commit | 红→绿命令（逐卡见卡内证据） | 盲审 |
 |---|---|---|---|---|
 | B1 | 首修 d75b884a；盲审 blocker 修复 5ae9de73 | d3d391ae | 逐卡见卡内 `## 修复证据`（红→绿同一命令）；4 套 124 用例、typecheck/lint 绿 | PASS（首轮 3 blocker → 修复后 BLOCKER=0；2 条非阻断留痕） |
-| B2 | ab74f2f8 | 待回填 | 逐卡见卡内 `## 修复证据`；8 套 163 用例、typecheck/lint 绿 | PASS（BLOCKER=0；3 条非阻断留痕） |
-| B3 | 首修 2bc55151；盲审 blocker 修复 8a4e7ea1 | 待回填 | 逐卡见卡内 `## 修复证据`；3 套 84 用例、typecheck/lint 绿 | PASS（首轮 1 blocker → 修复后 BLOCKER=0；4 条非阻断留痕） |
-| B4 | 首修 5f3bb0bd；盲审 blocker 修复 689ce295 | 待回填 | 逐卡见卡内 `## 修复证据`；3 套 55 用例、typecheck/lint 绿 | PASS（首轮 3 blocker → 修复后 BLOCKER=0；2 条非阻断留痕） |
-| B5 | 首修 ed4fb82d；盲审 blocker 修复 9c3118a0 | 待回填 | 逐卡见卡内 `## 修复证据`；6 套 84 用例、typecheck/lint 绿 | PASS（首轮 1 blocker → 修复后 BLOCKER=0；4 条非阻断留痕） |
+| B2 | ab74f2f8 | 623b9a5e | 逐卡见卡内 `## 修复证据`；8 套 163 用例、typecheck/lint 绿 | PASS（BLOCKER=0；3 条非阻断留痕） |
+| B3 | 首修 2bc55151；盲审 blocker 修复 8a4e7ea1 | 0d180663 | 逐卡见卡内 `## 修复证据`；3 套 84 用例、typecheck/lint 绿 | PASS（首轮 1 blocker → 修复后 BLOCKER=0；4 条非阻断留痕） |
+| B4 | 首修 5f3bb0bd；盲审 blocker 修复 689ce295 | e539a722 | 逐卡见卡内 `## 修复证据`；3 套 55 用例、typecheck/lint 绿 | PASS（首轮 3 blocker → 修复后 BLOCKER=0；2 条非阻断留痕） |
+| B5 | 首修 ed4fb82d；盲审 blocker 修复 9c3118a0 | 7fb46e18 | 逐卡见卡内 `## 修复证据`；6 套 84 用例、typecheck/lint 绿 | PASS（首轮 1 blocker → 修复后 BLOCKER=0；4 条非阻断留痕） |
+
+**收口（2026-12-27）**：B1–B5 五批全部完成，28/28 张卡 `已修` 归档至 `_backlog/_archive/fixed_bugs/`；每批修复提交 → 独立盲审（首轮 blocker 全部修复后复验 BLOCKER=0）→ 归档提交 → 台账回填；最终 `pnpm verify` ALL PASS、`pnpm test` 绿。
