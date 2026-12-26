@@ -241,8 +241,10 @@ export function parseSignoffReason(reason: string | undefined): ParsedSignoffRea
   const zhSep = body.indexOf(ZH_COLON)
   const enSep = body.indexOf(': ')
   const sepIndex = zhSep >= 0 && (enSep < 0 || zhSep < enSep) ? zhSep : enSep
-  if (sepIndex <= 0) return { line: '', summary: body, detail, ...extras }
+  if (sepIndex < 0) return { line: '', summary: body, detail, ...extras }
   const sepLen = body[sepIndex] === ZH_COLON ? 1 : 2
+  // BUG-1203：空 line 时首个分隔符（sepIndex === 0）不是 summary 的一部分——剥掉它，不留前导冒号。
+  if (sepIndex === 0) return { line: '', summary: body.slice(sepLen).trim(), detail, ...extras }
   return {
     line: body.slice(0, sepIndex).trim(),
     summary: body.slice(sepIndex + sepLen).trim(),

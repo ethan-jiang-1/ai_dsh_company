@@ -135,6 +135,37 @@ export type BoardDecisionComposerProps =
 interface QuestionDraft {
   readonly selected: readonly string[]
   readonly custom: string
+  /** BUG-1202：明确跳过本题（提交 selected: [] 且无 custom，对齐 ask_user_question 的 skipped 语义）。 */
+  readonly skipped: boolean
+}
+
+/** 对齐上游 QuestionComposer 的推荐后缀识别（`（推荐）` / `(Recommended)`，忽略大小写）。 */
+function parseRecommendedLabel(label: string): { readonly label: string; readonly recommended: boolean } {
+  const suffix = /\s*(?:\((?:recommended|推荐)\)|（(?:recommended|推荐)）)\s*$/i
+  return suffix.test(label)
+    ? { label: label.replace(suffix, ''), recommended: true }
+    : { label, recommended: false }
+}
+
+/** 上游语义：多选时全部推荐项预选；单选只认第一项的推荐标记。 */
+function recommendedOptions(question: BoardDecisionQuestionItem): readonly string[] {
+  const labels = (question.options ?? []).map(option => option.label)
+  const candidates = question.multiSelect === true ? labels : labels.slice(0, 1)
+  return candidates.filter(label => parseRecommendedLabel(label).recommended)
+}
+
+/** 提交值 = 剥掉推荐后缀的 label；若剥后与另一个选项的原文冲突，保留原文（上游 submittedLabel 同款）。 */
+function submittedLabel(question: BoardDecisionQuestionItem, label: string): string {
+  const stripped = parseRecommendedLabel(label).label
+  return (question.options ?? []).some(option => option.label === stripped) ? label : stripped
+}
+
+/** 回看值（已剥后缀）→ 原始 option label（上游 recordedOptionLabel 同款）。 */
+function recordedOptionLabel(question: BoardDecisionQuestionItem, value: string): string {
+  const options = question.options ?? []
+  const option = options.find(item => item.label === value)
+    ?? options.find(item => parseRecommendedLabel(item.label).label === value)
+  return option?.label ?? value
 }
 
 const STANCE_TONE: Record<BoardDecisionStanceKind, 'success' | 'danger' | 'warning' | 'neutral'> = {
@@ -163,11 +194,19 @@ function buildInitialDrafts(
   review: readonly BoardDecisionAnswerItem[] | undefined,
 ): readonly QuestionDraft[] {
   const byId = new Map((review ?? []).map(item => [item.id, item]))
+  const settled = review !== undefined
   return questions.map((q) => {
     const recorded = byId.get(q.id)
+    const custom = recorded?.custom ?? ''
+    // BUG-1201：活体卡按上游契约预选推荐项；回看时把剥过后缀的 recorded 值映射回原 option label。
+    const selected = recorded !== undefined
+      ? recorded.selected.map(value => recordedOptionLabel(q, value))
+      : (settled ? [] : [...recommendedOptions(q)])
     return {
-      selected: recorded !== undefined ? [...recorded.selected] : [],
-      custom: recorded?.custom ?? '',
+      selected,
+      custom,
+      // BUG-1202：录得的空选且无 custom = 当时被跳过的题。
+      skipped: recorded !== undefined && recorded.selected.length === 0 && custom.trim() === '',
     }
   })
 }
@@ -237,7 +276,7 @@ function readPersistedBoardDraft(key: string, questionCount: number): PersistedB
       ? item.selected.filter((v): v is string => typeof v === 'string')
       : []
     const custom = typeof item.custom === 'string' ? item.custom : ''
-    drafts.push({ selected, custom })
+    drafts.push({ selected, custom, skipped: item.skipped === true })
   }
   const index = typeof entry.index === 'number' && Number.isInteger(entry.index)
     ? Math.max(0, Math.min(questionCount - 1, entry.index))
@@ -247,7 +286,7 @@ function readPersistedBoardDraft(key: string, questionCount: number): PersistedB
 
 function savePersistedBoardDraft(key: string, index: number, drafts: readonly QuestionDraft[]): void {
   if (key === '') return
-  const hasContent = drafts.some(d => d.selected.length > 0 || d.custom.trim() !== '')
+  const hasContent = drafts.some(d => d.selected.length > 0 || d.custom.trim() !== '' || d.skipped)
   const store = readAllPersistedBoardDrafts()
   if (!hasContent && !Object.hasOwn(store, key)) return
   Reflect.deleteProperty(store, key)
@@ -353,7 +392,7 @@ function BoardDecisionCardBody({ matched, t }: BoardDecisionComposerProps): Reac
 
   const safeIndex = Math.min(index, Math.max(0, questions.length - 1))
   const currentQuestion = questions[safeIndex]
-  const currentDraft = drafts[safeIndex] ?? { selected: [], custom: '' }
+  const currentDraft = drafts[safeIndex] ?? { selected: [], custom: '', skipped: false }
   const meta: BoardDecisionMeta | null = useMemo(
     () => (currentQuestion === undefined ? null : parseBoardDecisionMeta(currentQuestion)),
     [currentQuestion],
@@ -405,12 +444,13 @@ function BoardDecisionCardBody({ matched, t }: BoardDecisionComposerProps): Reac
     const multi = currentQuestion.multiSelect === true
     updateCurrentDraft((prev) => {
       if (!multi) {
-        return { ...prev, selected: prev.selected[0] === label ? [] : [label] }
+        return { ...prev, selected: prev.selected[0] === label ? [] : [label], skipped: false }
       }
       const exists = prev.selected.includes(label)
       return {
         ...prev,
         selected: exists ? prev.selected.filter(item => item !== label) : [...prev.selected, label],
+        skipped: false,
       }
     })
   }
@@ -450,7 +490,8 @@ function BoardDecisionCardBody({ matched, t }: BoardDecisionComposerProps): Reac
     }
   }
 
-  const answeredCount = drafts.filter(d => d.selected.length > 0 || d.custom.trim() !== '').length
+  // BUG-1202：skipped 也算「已完成」——否则多题批只答一题永远灰着提交。
+  const answeredCount = drafts.filter(d => d.skipped || d.selected.length > 0 || d.custom.trim() !== '').length
   const allAnswered = answeredCount === drafts.length
 
   const handleSubmit = async (): Promise<void> => {
@@ -462,11 +503,14 @@ function BoardDecisionCardBody({ matched, t }: BoardDecisionComposerProps): Reac
     waitingRef.current = true
     setSubmission({ kind: 'submitting' })
     const answers: BoardDecisionAnswerItem[] = questions.map((q, idx) => {
-      const draft = drafts[idx] ?? { selected: [], custom: '' }
+      const draft = drafts[idx] ?? { selected: [], custom: '', skipped: false }
+      // BUG-1202：跳过 = 空 selected + 无 custom（vendor skippedAnswerGuidance 同款）。
+      if (draft.skipped) return { id: q.id, selected: [] }
       const custom = draft.custom.trim()
       return {
         id: q.id,
-        selected: [...draft.selected],
+        // BUG-1201：提交值剥掉推荐后缀，不把「（推荐）」带进模型看到的答案。
+        selected: draft.selected.map(label => submittedLabel(q, label)),
         ...(custom === '' ? {} : { custom }),
       }
     })
@@ -498,7 +542,15 @@ function BoardDecisionCardBody({ matched, t }: BoardDecisionComposerProps): Reac
     }
   }
 
-  const selectedSummary = currentDraft.selected.join(', ') || currentDraft.custom.trim()
+  const handleSkip = (): void => {
+    if (isReadOnly || submitting || !canSubmit) return
+    matched.engage?.()
+    setDrafts(prev => prev.map((item, idx) => (idx === safeIndex ? { selected: [], custom: '', skipped: true } : item)))
+    setSubmission({ kind: 'idle', showUnansweredHint: false })
+    if (safeIndex < questions.length - 1) setIndex(safeIndex + 1)
+  }
+
+  const selectedSummary = currentDraft.skipped ? t('boardDecision.skipped') : (currentDraft.selected.join(', ') || currentDraft.custom.trim())
   const dismissLabel = isReadOnly || matched.dismissal === 'hide' ? t('boardDecision.close') : t('boardDecision.dismiss')
 
   const dismissButton = matched.dismiss === undefined ? null : (
@@ -692,7 +744,7 @@ function BoardDecisionCardBody({ matched, t }: BoardDecisionComposerProps): Reac
             value={currentDraft.custom}
             onChange={(event) => {
               const nextValue = event.currentTarget.value
-              updateCurrentDraft(prev => ({ ...prev, custom: nextValue }))
+              updateCurrentDraft(prev => ({ ...prev, custom: nextValue, skipped: false }))
             }}
             onKeyDown={(event) => {
             // oxlint-disable-next-line typescript/no-deprecated -- IME keyCode 229 fallback
@@ -744,15 +796,27 @@ function BoardDecisionCardBody({ matched, t }: BoardDecisionComposerProps): Reac
           </span>
         )}
         {!isReadOnly ? (
-          <Button
-            size="sm"
-            variant="primary"
-            disabled={submitting || !allAnswered || !canSubmit}
-            data-board-decision-submit=""
-            onClick={() => { void handleSubmit() }}
-          >
-            {submitting ? t('signoff.submitting') : t('boardDecision.submit')}
-          </Button>
+          <>
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={submitting || !canSubmit}
+              aria-pressed={currentDraft.skipped}
+              data-board-decision-skip=""
+              onClick={handleSkip}
+            >
+              {t('boardDecision.skip')}
+            </Button>
+            <Button
+              size="sm"
+              variant="primary"
+              disabled={submitting || !allAnswered || !canSubmit}
+              data-board-decision-submit=""
+              onClick={() => { void handleSubmit() }}
+            >
+              {submitting ? t('signoff.submitting') : t('boardDecision.submit')}
+            </Button>
+          </>
         ) : null}
       </div>
     </div>

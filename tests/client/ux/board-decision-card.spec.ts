@@ -694,3 +694,112 @@ describe('V6.5 Slice 3 Gate A · BoardDecisionCard & conversation.composer prior
     })).toBeNull()
   })
 })
+
+// 负例留证 2026-12-27：BoardDecisionCard 不预选 (Recommended)、提交带后缀、回看按 raw label 比不中，BUG-1201 用例红；对齐 vendor 三件套后绿。BUG-1201
+// 负例留证 2026-12-27：多题批只能全答才 submit、没有 skip 路，BUG-1202 用例红；加 skipped 态 + 跳过控件后绿。BUG-1202
+describe('BUG-1201 / BUG-1202：推荐选项契约与跳过路径', () => {
+  it('BUG-1201：推荐项预选；提交 payload 剥掉（推荐）后缀；回看无后缀 selected 能高亮原 option', async () => {
+    const submitted: BoardDecisionAnswer[] = []
+    const pending = makeBoardPending({
+      key: 'question:s-bd:call-1201',
+      questions: [{
+        id: 'decision-1',
+        header: 'Pricing',
+        question: 'Pick one',
+        options: [
+          { label: 'Approve 8.5x discount（推荐）' },
+          { label: 'Keep list price' },
+        ],
+      }],
+      answer: vi.fn(async (payload: BoardDecisionAnswer) => { submitted.push(payload) }),
+    })
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    try {
+      await act(async () => {
+        root.render(createElement(BoardDecisionCard, { matched: pending, t: makeT(zh) } as ComponentProps<typeof BoardDecisionCard>))
+      })
+      const optionBtns = [...host.querySelectorAll(`.${boardDecisionCss['wk-decision-option-btn']}`)] as HTMLButtonElement[]
+      expect(optionBtns.map(btn => btn.getAttribute('aria-pressed'))).toEqual(['true', 'false'])
+
+      const submitBtn = host.querySelector('[data-board-decision-submit]') as HTMLButtonElement
+      await act(async () => { submitBtn.click(); await Promise.resolve() })
+      expect(submitted).toEqual([{ answers: [{ id: 'decision-1', selected: ['Approve 8.5x discount'] }] }])
+    } finally {
+      await act(async () => { root.unmount() })
+      host.remove()
+    }
+
+    // 回看：recorded selected 无后缀 → 高亮原 option
+    const reviewHost = document.createElement('div')
+    document.body.append(reviewHost)
+    const reviewRoot = createRoot(reviewHost)
+    try {
+      const reviewPending = makeBoardPending({
+        key: 'question:s-bd:call-1201-review',
+        questions: [{
+          id: 'decision-1',
+          header: 'Pricing',
+          question: 'Pick one',
+          options: [
+            { label: 'Approve 8.5x discount（推荐）' },
+            { label: 'Keep list price' },
+          ],
+        }],
+        review: [{ id: 'decision-1', selected: ['Approve 8.5x discount'] }],
+      })
+      await act(async () => {
+        reviewRoot.render(createElement(BoardDecisionCard, {
+          matched: reviewPending,
+          t: makeT(zh),
+        } as ComponentProps<typeof BoardDecisionCard>))
+      })
+      const reviewBtns = [...reviewHost.querySelectorAll(`.${boardDecisionCss['wk-decision-option-btn']}`)] as HTMLButtonElement[]
+      expect(reviewBtns.map(btn => btn.getAttribute('aria-pressed'))).toEqual(['true', 'false'])
+    } finally {
+      await act(async () => { reviewRoot.unmount() })
+      reviewHost.remove()
+    }
+  })
+
+  it('BUG-1202：两题批只答一题时可跳过另一题，submit 可用且跳过项 payload 为 selected: [] 无 custom', async () => {
+    const submitted: BoardDecisionAnswer[] = []
+    const pending = makeBoardPending({
+      key: 'question:s-bd:call-1202',
+      questions: [
+        { id: 'q-1', header: 'Q1', question: 'Pick pricing', options: [{ label: 'Plan A' }, { label: 'Plan B' }] },
+        { id: 'q-2', header: 'Q2', question: 'Pick rollout', options: [{ label: 'Phase 1' }, { label: 'Phase 2' }] },
+      ],
+      answer: vi.fn(async (payload: BoardDecisionAnswer) => { submitted.push(payload) }),
+    })
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    try {
+      await act(async () => {
+        root.render(createElement(BoardDecisionCard, { matched: pending, t: makeT(zh) } as ComponentProps<typeof BoardDecisionCard>))
+      })
+      const skipBtn = host.querySelector('[data-board-decision-skip]') as HTMLButtonElement
+      expect(skipBtn).not.toBeNull()
+      await act(async () => { skipBtn.click() })
+      expect((host.querySelector('[data-board-decision-submit]') as HTMLButtonElement).disabled).toBe(true)
+
+      const optionBtn = host.querySelector(`.${boardDecisionCss['wk-decision-option-btn']}`) as HTMLButtonElement
+      await act(async () => { optionBtn.click() })
+      const submitBtn = host.querySelector('[data-board-decision-submit]') as HTMLButtonElement
+      expect(submitBtn.disabled).toBe(false)
+      await act(async () => { submitBtn.click(); await Promise.resolve() })
+      expect(submitted).toEqual([{
+        answers: [
+          { id: 'q-1', selected: [] },
+          { id: 'q-2', selected: ['Phase 1'] },
+        ],
+      }])
+    } finally {
+      await act(async () => { root.unmount() })
+      host.remove()
+      window.localStorage.removeItem('dsh.company.board-decision.drafts.v1')
+    }
+  })
+})

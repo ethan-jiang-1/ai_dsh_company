@@ -9,7 +9,16 @@ import { describe, expect, it, vi } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import { TestRemote } from '@deepseek-ai/dsh-client-test-runtime'
 import { createAttentionRegistry } from '../../../packages/company-pack/src/client/contract/attention-registry.ts'
+import { formatAttentionWhat } from '../../../packages/company-pack/src/client/contract/attention-format.ts'
+import { en, zh, type CompanyKey, type CompanyT } from '../../../packages/company-pack/src/client/locales.ts'
+import { pendingApprovals } from '../../../packages/company-pack/src/lib/presence/attention.ts'
 import { installAttentionObservers, registerAttentionObservers, registerSessionStatusAttentionObserver, type AttentionRemote, type AttentionSessions } from '../../../packages/company-pack/src/client/wiring/attention-observers.ts'
+
+const makeT = (dict: Record<string, string>): CompanyT =>
+  ((key: CompanyKey, params?: Record<string, string | number>) => {
+    const template = dict[key] ?? key
+    return params === undefined ? template : template.replace(/\{(\w+)\}/g, (_m, name: string) => String(params[name] ?? ''))
+  }) as CompanyT
 
 /** 假远端：记下 handler 与退订函数，测试自己派发（this 由调用方给）。 */
 function fakeRemote() {
@@ -357,7 +366,7 @@ describe('DSH 0.2.2 FIFO 瀑布短路下的 uiSession.sessionStatus 实时待办
       expect.objectContaining({
         kind: 'approval',
         sessionId: 'session-display-reason',
-        whatToken: { kind: 'approval', toolName: 'request_signoff', reason: 'Margin below floor' },
+        whatToken: { kind: 'approval', toolName: 'request_signoff', reason: '毛利低于红线', reasonEn: 'Margin below floor' },
       }),
     ]))
     const noCallApproval = registry.list().find(item => item.sessionId === 'session-display-reason')
@@ -565,5 +574,55 @@ describe('DSH 0.2.2 FIFO 瀑布短路下的 uiSession.sessionStatus 实时待办
 
     await fiber.dispose()
     expect(statusReg.list()).toEqual([])
+  })
+})
+
+// 负例留证 2026-12-27：signoff 待拍板行取 raw reason（displayReason 只在 reason 空时兜底）且不解析 [metric]/[stance] 结构块，
+// BUG-1200 用例红；displayReason 优先 + parseSignoffReason 后绿。BUG-1200
+describe('BUG-1200：signoff 待拍板行走 displayReason + 解析后的干净文案', () => {
+  const zhRaw = '折扣线双签：重点客户年度合同要求 8.8 折，低于红线\n[metric] 折扣 | 8.8 折 | 9.0 折\n[stance] cfo | oppose | 毛利率 26% 低于 34% 红线'
+  const enRaw = 'Discount signoff: Annual contract asks 12% off\n[metric] Discount | 12% | 9%\n[stance] cfo | oppose | Margin below floor'
+
+  it('live sessionStatus pending：zh 干净文案、en 走 displayReason.en，不泄漏 [metric]/[stance]', () => {
+    const attention = createAttentionRegistry()
+    const stop = registerSessionStatusAttentionObserver({
+      sessionStatus: {
+        getSnapshot: () => new Map([['s1', {
+          running: true,
+          pendingInteraction: {
+            kind: 'approval', key: 'approval:1', toolName: 'request_signoff',
+            reason: zhRaw, displayReason: { en: enRaw, zh: zhRaw },
+          },
+        }]]),
+        subscribe: () => () => {},
+      },
+      attention,
+    })
+    try {
+      const item = attention.list()[0]!
+      expect(item.what).not.toContain('[metric]')
+      expect(item.what).not.toContain('[stance]')
+      const zhText = formatAttentionWhat(item, makeT(zh))
+      const enText = formatAttentionWhat(item, makeT(en))
+      expect(zhText).toContain('重点客户年度合同要求 8.8 折')
+      expect(zhText).not.toContain('[metric]')
+      expect(zhText).not.toContain('[stance]')
+      expect(enText).toContain('Annual contract asks 12% off')
+      expect(enText).not.toContain('[metric]')
+      expect(enText).not.toContain('折扣线双签')
+    } finally {
+      stop()
+    }
+  })
+
+  it('history approval/asked 只有 raw reason：解析出干净文案（无结构标记）', () => {
+    const [item] = pendingApprovals([
+      { type: 'approval/asked', time: 1000, data: { id: 'apr-1200', toolName: 'request_signoff', reason: zhRaw } },
+    ], 's1').items
+    expect(item?.what).not.toContain('[metric]')
+    expect(item?.what).not.toContain('[stance]')
+    const text = formatAttentionWhat(item!, makeT(zh))
+    expect(text).toContain('重点客户年度合同要求 8.8 折')
+    expect(text).not.toContain('[metric]')
   })
 })

@@ -723,3 +723,13 @@ describe('SignoffToolView & SlotCore chain 透传整合', () => {
     }
   })
 })
+
+// 负例留证 2026-12-27：resolveSignoffReason 的候选判据用 `!== undefined`，zh 空串被当命中 → 遮住 en fallback，BUG-1193 用例红；改非空 trim 判据后绿。BUG-1193
+describe('BUG-1193：空本地化 displayReason 不遮住 en fallback', () => {
+  it('displayReason.zh 为空串 / 纯空白时回退 en；zh 非空仍优先', () => {
+    expect(resolveSignoffReason({ displayReason: { zh: '', en: 'Approve discount' } }, makeT(zh))).toBe('Approve discount')
+    expect(resolveSignoffReason({ displayReason: { zh: '   ', en: 'Approve discount' } }, makeT(zh))).toBe('Approve discount')
+    expect(resolveSignoffReason({ displayReason: { zh: '批准折扣', en: 'Approve discount' } }, makeT(zh))).toBe('批准折扣')
+    expect(resolveSignoffReason({ displayReason: { en: 'Approve discount' } }, makeT(zh))).toBe('Approve discount')
+  })
+})

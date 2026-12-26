@@ -303,3 +303,17 @@ describe('BUG-1004：全部扩展标记要求非首行、不平衡括号无损�
     expect(extractSignoffRequestId(undefined, '   ', '[signoff-request: req-9]')).toBe('req-9')
   })
 })
+
+// 负例留证 2026-12-27：parseSignoffReason 在 sepIndex===0（空 line）时把带分隔符的 body 原样当 summary → 前导「：」，BUG-1203 用例红；剥掉分隔符后绿。BUG-1203
+describe('BUG-1203：空 line 的前导分隔符不得留在 summary', () => {
+  it('「：折扣线特批：…」→ summary 无前导冒号；正常 line 解析不变', () => {
+    const parsed = parseSignoffReason('：折扣线特批：年度合同 8.8 折（方案 A / 方案 B）')
+    expect(parsed.line).toBe('')
+    expect(parsed.summary.startsWith('：')).toBe(false)
+    expect(parsed.summary).toContain('折扣线特批')
+    expect(parsed.detail).toBe('方案 A / 方案 B')
+    const normal = parseSignoffReason('折扣线特批：年度合同 8.8 折')
+    expect(normal.line).toBe('折扣线特批')
+    expect(normal.summary).toBe('年度合同 8.8 折')
+  })
+})

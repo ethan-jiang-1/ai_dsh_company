@@ -22,9 +22,11 @@ export function formatAttentionWhat(item: Pick<AttentionItem, 'what' | 'whatToke
     case 'approval-missing-tool': return t('attention.toolMissing')
     case 'approval': {
       const toolLabel = tok.toolName === 'request_signoff' ? t('attention.tool.requestSignoff') : tok.toolName
-      return tok.reason === undefined
+      // BUG-1200：EN 界面用 displayReason.en 解析出的干净 reason（没有则回退 zh 的 reason）。
+      const reason = t('meta.language') === 'en' && tok.reasonEn !== undefined ? tok.reasonEn : tok.reason
+      return reason === undefined
         ? toolLabel
-        : t('attention.approvalWithReason', { tool: toolLabel, reason: tok.reason })
+        : t('attention.approvalWithReason', { tool: toolLabel, reason })
     }
     case 'question-missing': return t('attention.questionMissing')
     case 'question-multi': return t('attention.questionMulti', { first: tok.first, count: tok.count })

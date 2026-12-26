@@ -81,7 +81,7 @@ function pendingFromStatusInteraction(
       ? interaction.reason
       : resolveDisplayReasonText(interaction.displayReason, resolveText)
     const callId = typeof interaction.callId === 'string' && interaction.callId !== '' ? interaction.callId : undefined
-    const copy = buildApprovalCopy(toolName, rawReason)
+    const copy = buildApprovalCopy(toolName, rawReason, interaction.displayReason)
     // 当缺少真实 callId 时，不把客户端局部递增的 synthetic key（`approval:N`）写入 LivePending.id，
     // 以保留 mergeAttention 中按内容预算去重（liveApprovalContentBudget）的能力。
     return {
@@ -205,7 +205,7 @@ export function registerAttentionObservers({ remote, sessions, attention }: Atte
     const approval = approvalFromPayload(request)
     const approvalId = approval?.id
     const approvalCallId = approval?.callId
-    const copy = buildApprovalCopy(approval?.toolName, approval?.reason)
+    const copy = buildApprovalCopy(approval?.toolName, approval?.reason, approval?.displayReason)
     const done = attention.begin({
       kind: 'approval',
       sessionId,

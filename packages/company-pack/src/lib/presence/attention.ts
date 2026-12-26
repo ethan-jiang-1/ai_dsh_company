@@ -22,6 +22,7 @@ import {
   toolResultCallId,
   type SessionEventDataLike,
 } from './session-events.ts'
+import { parseSignoffReason } from '../accounting/signoff.ts'
 
 /** 注意力条目类别。 */
 export type AttentionKind = 'question' | 'approval' | 'escalation' | 'completion'
@@ -31,7 +32,7 @@ export type AttentionWhatToken =
   | { readonly kind: 'escalation-empty' }
   | { readonly kind: 'completion'; readonly label: string | null }
   | { readonly kind: 'approval-missing-tool' }
-  | { readonly kind: 'approval'; readonly toolName: string; readonly reason?: string }
+  | { readonly kind: 'approval'; readonly toolName: string; readonly reason?: string; readonly reasonEn?: string }
   | { readonly kind: 'question-missing' }
   | { readonly kind: 'question-multi'; readonly first: string; readonly count: number }
 
@@ -154,15 +155,81 @@ function presentLabel(argumentsJson: string | undefined): string | null {
 }
 
 /** 审批条目文案/token 构造（观察者与历史重建共用，保证跨源一致且不硬编码 UI 中文）。 */
+function displayReasonLocales(raw: unknown): { zh?: string; en?: string; any?: string } {
+  if (typeof raw === 'string') return raw.trim() === '' ? {} : { any: raw }
+  if (raw === null || typeof raw !== 'object') return {}
+  let zh: string | undefined
+  let en: string | undefined
+  let any: string | undefined
+  for (const [key, value] of Object.entries(raw)) {
+    if (typeof value !== 'string' || value.trim() === '') continue
+    if (key === 'zh') zh = value
+    else if (key === 'en') en = value
+    if (any === undefined) any = value
+  }
+  return {
+    ...(zh === undefined ? {} : { zh }),
+    ...(en === undefined ? {} : { en }),
+    ...(any === undefined ? {} : { any }),
+  }
+}
+
+/** BUG-1200：signoff reason 的原始串带 [metric]/[stance] 结构块——抽成 line/summary 的干净一行。 */
+const ZH_COLON_CHAR = String.fromCharCode(0xff1a)
+
+function cleanSignoffHeadline(source: string, separator: string): { readonly text: string; readonly detail: string } | null {
+  const parsed = parseSignoffReason(source)
+  const line = parsed.line.trim()
+  const summary = parsed.summary.trim()
+  const text = line !== '' && summary !== '' ? `${line}${separator}${summary}` : (line !== '' ? line : summary)
+  return text === '' ? null : { text, detail: parsed.detail.trim() }
+}
+
+/**
+ * `request_signoff` 审批的待拍板文案：displayReason（zh/en）优先，否则把 raw reason 解析成 line/summary，
+ * 不把 `[metric]` / `[stance]` 内部结构标记与未本地化的 raw 串带到待拍板行（BUG-1200）。
+ * 非 signoff 审批走原路径（调用方在本函数外分派）。
+ */
+function buildSignoffApprovalCopy(
+  toolName: string,
+  reason: string,
+  displayReasonRaw: unknown,
+): { readonly what: string; readonly detail?: string; readonly whatToken: AttentionWhatToken } {
+  const locales = displayReasonLocales(displayReasonRaw)
+  const zhSource = locales.zh ?? locales.any ?? (reason !== '' ? reason : locales.en)
+  const enSource = locales.en ?? locales.any
+  const zhClean = zhSource === undefined ? null : cleanSignoffHeadline(zhSource, ZH_COLON_CHAR)
+  const enClean = enSource === undefined ? null : cleanSignoffHeadline(enSource, ': ')
+  const cleanReason = zhClean?.text ?? enClean?.text ?? (reason !== '' ? reason : undefined)
+  if (cleanReason === undefined) {
+    return { what: attentionSummary(toolName), whatToken: { kind: 'approval', toolName } }
+  }
+  const enText = enClean?.text
+  const detailExtra = zhClean?.detail ?? enClean?.detail ?? ''
+  const full = `${toolName}: ${cleanReason}`
+  return {
+    what: attentionSummary(full),
+    detail: detailExtra === '' ? full : `${full} — ${detailExtra}`,
+    whatToken: {
+      kind: 'approval',
+      toolName,
+      reason: cleanReason,
+      ...(enText !== undefined && enText !== cleanReason ? { reasonEn: enText } : {}),
+    },
+  }
+}
+
 export function buildApprovalCopy(
   toolNameRaw: unknown,
   reasonRaw: unknown,
+  displayReasonRaw?: unknown,
 ): { readonly what: string; readonly detail?: string; readonly whatToken: AttentionWhatToken } {
   if (typeof toolNameRaw !== 'string' || toolNameRaw === '') {
     return { what: '(tool name missing)', whatToken: { kind: 'approval-missing-tool' } }
   }
   const toolName = toolNameRaw
   const reason = typeof reasonRaw === 'string' ? reasonRaw.trim() : ''
+  if (toolName === 'request_signoff') return buildSignoffApprovalCopy(toolName, reason, displayReasonRaw)
   const full = reason === '' ? toolName : `${toolName}: ${reason}`
   return {
     what: attentionSummary(full),
@@ -222,7 +289,13 @@ export function streamAttention(
  */
 export function approvalFromPayload(
   payload: unknown,
-): { readonly id?: string; readonly callId?: string; readonly toolName: unknown; readonly reason: unknown } | null {
+): {
+  readonly id?: string
+  readonly callId?: string
+  readonly toolName: unknown
+  readonly reason: unknown
+  readonly displayReason?: unknown
+} | null {
   if (!isRecord(payload)) return null
   const id = typeof payload.id === 'string' && payload.id !== '' ? payload.id : undefined
   const callId = typeof payload.callId === 'string' && payload.callId !== '' ? payload.callId : undefined
@@ -231,6 +304,7 @@ export function approvalFromPayload(
     ...(callId === undefined ? {} : { callId }),
     toolName: payload.toolName,
     reason: payload.reason,
+    ...(payload.displayReason === undefined ? {} : { displayReason: payload.displayReason }),
   }
 }
 
@@ -257,7 +331,7 @@ export function pendingApprovals(events: readonly AttentionEventLike[], sessionI
     const data = approvalFromPayload(event.data)
     if (data === null || data.id === undefined) continue
     if (event.type === 'approval/asked') {
-      const copy = buildApprovalCopy(data.toolName, data.reason)
+      const copy = buildApprovalCopy(data.toolName, data.reason, data.displayReason)
       asked.set(data.id, {
         kind: 'approval',
         who: sessionId,

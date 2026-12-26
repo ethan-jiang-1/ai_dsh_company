@@ -233,12 +233,13 @@ export function resolveSignoffReason(
   if (displayReason !== undefined) {
     if (resolveReason !== undefined) {
       const resolved = resolveReason(displayReason)
-      if (resolved !== '') return resolved
+      if (resolved.trim() !== '') return resolved
     }
-    if (typeof displayReason === 'string') return displayReason
+    // BUG-1193：空串 / 纯空白不是有效候选——否则 zh:'' 会遮住 en fallback。
+    if (typeof displayReason === 'string') return displayReason.trim() !== '' ? displayReason : (reason ?? '')
     const lang = t('meta.language') === 'en' ? 'en' : 'zh'
     const candidates: readonly (string | undefined)[] = [displayReason[lang], displayReason.en, reason]
-    return candidates.find((textValue): textValue is string => textValue !== undefined) ?? ''
+    return candidates.find((textValue): textValue is string => typeof textValue === 'string' && textValue.trim() !== '') ?? ''
   }
   return reason ?? ''
 }
