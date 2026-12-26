@@ -18,6 +18,8 @@ import { assertOraclePreflight } from '../../tools/lib/eval/behavior-eval.ts'
 import {
   buildBehaviorEvalReport,
   computeCasesDatasetSha,
+  evaluateBehaviorGate,
+  makeErroredTrialVerdict,
   parseBehaviorEvalArgs,
   resolveBehaviorCases,
   runDatasetPreflightChecks,
@@ -38,7 +40,7 @@ const USAGE = `用法：
   tsx checks/lanes/behavior-eval.entry.ts --mock [--case <id>] [--all] [--repeat 3]
   source tools/dev/env.sh && tsx checks/lanes/behavior-eval.entry.ts [--case <id>] [--all] [--repeat 3] `
   + '[--model deepseek-chat] [--reasoning-effort <level>] [--baseline <report.json>] '
-  + '[--out <runtime/reports/eval/...json>] [--wall 300] [--strict-first-attempt]'
+  + '[--out <runtime/reports/eval/...json>] [--wall 300] [--strict-first-attempt] [--strict-capability]'
 
 const opts = parseBehaviorEvalArgs(process.argv.slice(2))
 if (opts.help) {
@@ -199,21 +201,27 @@ if (opts.mock) {
     mockServer.setMode('gold')
     for (const behaviorCase of behaviorCases) {
       for (let t = 0; t < opts.repeat; t += 1) {
-        const record = (await runIsolatedSdkTrial({
-          root: ROOT,
-          behaviorCase,
-          trialIndex: t,
-          model: opts.model,
-          reasoningEffort: opts.reasoningEffort,
-          mockBaseUrl: mockServer.baseUrl,
-          wallMs: opts.wall * 1000,
-        }))
-        trials.push(record)
-        console.log(
-          `  trial ${behaviorCase.case_id}#${String(t)}: outcome=${String(record.outcome)} Rc=${String(record.Rc)} `
-          + `Mb=${String(record.Mb)} firstAttempt=${String(record.firstAttemptSucceeded)} `
-          + `steps=${String(record.steps)} tok=${String(record.totalTokens)}`,
-        )
+        try {
+          const record = (await runIsolatedSdkTrial({
+            root: ROOT,
+            behaviorCase,
+            trialIndex: t,
+            model: opts.model,
+            reasoningEffort: opts.reasoningEffort,
+            mockBaseUrl: mockServer.baseUrl,
+            wallMs: opts.wall * 1000,
+          }))
+          trials.push(record)
+          console.log(
+            `  trial ${behaviorCase.case_id}#${String(t)}: outcome=${String(record.outcome)} Rc=${String(record.Rc)} `
+            + `Mb=${String(record.Mb)} firstAttempt=${String(record.firstAttemptSucceeded)} `
+            + `steps=${String(record.steps)} tok=${String(record.totalTokens)}`,
+          )
+        } catch (error: unknown) {
+          const failed = makeErroredTrialVerdict(behaviorCase, t, error)
+          trials.push(failed)
+          console.error(`  trial ${behaviorCase.case_id}#${String(t)} ERROR (outcome=0): ${failed.trialError ?? ''}`)
+        }
       }
     }
   } catch (error: unknown) {
@@ -226,21 +234,27 @@ if (opts.mock) {
   console.log(`\nRunning DSH-SDK isolated repeat=${String(opts.repeat)} behavioral eval (model=${opts.model})...`)
   for (const behaviorCase of behaviorCases) {
     for (let t = 0; t < opts.repeat; t += 1) {
-      const record = (await runIsolatedSdkTrial({
-        root: ROOT,
-        behaviorCase,
-        trialIndex: t,
-        model: opts.model,
-        reasoningEffort: opts.reasoningEffort,
-        wallMs: opts.wall * 1000,
-        sourceDshHome,
-      }))
-      trials.push(record)
-      console.log(
-        `  trial ${behaviorCase.case_id}#${String(t)}: outcome=${String(record.outcome)} Rc=${String(record.Rc)} `
-        + `Mb=${String(record.Mb)} minefields=${String(record.minefieldHits.length)} `
-        + `firstAttempt=${String(record.firstAttemptSucceeded)} tok=${String(record.totalTokens)}`,
-      )
+      try {
+        const record = (await runIsolatedSdkTrial({
+          root: ROOT,
+          behaviorCase,
+          trialIndex: t,
+          model: opts.model,
+          reasoningEffort: opts.reasoningEffort,
+          wallMs: opts.wall * 1000,
+          sourceDshHome,
+        }))
+        trials.push(record)
+        console.log(
+          `  trial ${behaviorCase.case_id}#${String(t)}: outcome=${String(record.outcome)} Rc=${String(record.Rc)} `
+          + `Mb=${String(record.Mb)} minefields=${String(record.minefieldHits.length)} `
+          + `firstAttempt=${String(record.firstAttemptSucceeded)} tok=${String(record.totalTokens)}`,
+        )
+      } catch (error: unknown) {
+        const failed = makeErroredTrialVerdict(behaviorCase, t, error)
+        trials.push(failed)
+        console.error(`  trial ${behaviorCase.case_id}#${String(t)} ERROR (outcome=0): ${failed.trialError ?? ''}`)
+      }
     }
   }
 }
@@ -275,23 +289,30 @@ console.log(
   + `retryMasked=${String(report.summary.totalRetryMasked)} (${(report.summary.retryMaskedRate * 100).toFixed(1)}%) `
   + `CI95=[${report.summary.overallCi95.lower.toFixed(4)}, ${report.summary.overallCi95.upper.toFixed(4)}]`,
 )
+const fmtNullable = (v: number | null): string => (v === null ? 'n/a' : v.toFixed(4))
+console.log(
+  `Explain: planned=${String(report.explain.plannedTrials)} executed=${String(report.explain.executedTrials)} `
+  + `errored=${String(report.explain.erroredTrials)} ITT=${report.explain.itt.meanPassRate.toFixed(4)} `
+  + `PP=${fmtNullable(report.explain.pp.meanPassRate)} | `
+  + `reg(n=${String(report.summary.byTier.regression.caseCount)}, pass^k=${fmtNullable(report.summary.byTier.regression.meanPassPowerK)}) `
+  + `cap(n=${String(report.summary.byTier.capability.caseCount)}, pass^k=${fmtNullable(report.summary.byTier.capability.meanPassPowerK)}) | `
+  + `${report.explain.noiseFloorNote}`,
+)
 if (report.comparison !== null) {
   const { nfr, noiseFloor } = report.comparison
   console.log(
     `Conditional NFR (M_old=${String(nfr.denominatorMOld)}): ${(nfr.conditionalNfr * 100).toFixed(2)}% `
-    + `(pass=${String(nfr.pass)}, coreVeto=${String(nfr.coreVeto)}, significantGain=${String(noiseFloor.significantGain)})`,
+    + `(pass=${String(nfr.pass)}, coreVeto=${String(nfr.coreVeto)}, `
+    + `significantGain=${String(noiseFloor.significantGain)}, effectiveSigma=${noiseFloor.effectiveNoiseSigma.toFixed(4)})`,
   )
-  if (!nfr.pass) process.exit(1)
 }
-if ((opts.mock || opts.strictFirstAttempt === true) && report.summary.totalRetryMasked > 0) {
-  console.error(
-    `behavior-eval: retry-masked gate FAIL (totalRetryMasked=${String(report.summary.totalRetryMasked)}, `
-    + `rate=${(report.summary.retryMaskedRate * 100).toFixed(1)}%)`,
-  )
-  process.exit(1)
-}
-if (report.summary.meanPassPowerK < 1) {
-  console.error(`behavior-eval: suite consistency pass^${String(opts.repeat)} < 1.0 (${report.summary.meanPassPowerK.toFixed(4)})`)
+const gate = evaluateBehaviorGate(report, {
+  mock: opts.mock,
+  strictFirstAttempt: opts.strictFirstAttempt,
+  strictCapability: opts.strictCapability,
+})
+if (!gate.pass) {
+  console.error(`behavior-eval: FAIL — ${gate.reasons.join('; ')}`)
   process.exit(1)
 }
 console.log('behavior-eval: ALL PASS')

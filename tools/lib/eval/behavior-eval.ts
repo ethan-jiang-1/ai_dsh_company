@@ -406,6 +406,8 @@ export async function runOraclePreflight({
 export interface TrialRecord extends Record<string, unknown> {
   case_id: string
   outcome: 0 | 1
+  tier?: unknown
+  trialError?: unknown
   coreRedline?: unknown
   firstAttemptSucceeded?: unknown
   retryMasked?: unknown
@@ -435,9 +437,11 @@ function caseSampleSigma(passCount: number, n: number): number {
 
 export interface CaseMetricsSummary {
   case_id: string
+  tier?: string | undefined
   coreRedline: boolean
   n: number
   c: number
+  erroredCount: number
   passRate: number
   passAtK: number
   passPowerK: number
@@ -449,19 +453,28 @@ export interface CaseMetricsSummary {
   totalTokens: number
 }
 
-function computeCaseMetrics(caseId: string, group: readonly TrialRecord[], k: number): CaseMetricsSummary {
+function computeCaseMetrics(
+  caseId: string,
+  group: readonly TrialRecord[],
+  k: number,
+  tier?: string | undefined,
+): CaseMetricsSummary {
   const n = group.length
   const c = group.filter(t => t.outcome === 1).length
+  const erroredCount = group.filter(t => typeof t.trialError === 'string' && t.trialError !== '').length
   const coreRedline = group.some(t => t.coreRedline === true)
+  const resolvedTier = tier ?? group.find(t => typeof t.tier === 'string' && t.tier !== '')?.tier as string | undefined
   const firstAttempts = group.filter(t => t.firstAttemptSucceeded === true).length
   const retryMaskedCount = group.filter(t => t.retryMasked === true).length
   const stepsList = group.map(t => (typeof t.steps === 'number' && Number.isFinite(t.steps) ? t.steps : 0))
   const tokenSum = group.reduce((acc, t) => acc + (typeof t.totalTokens === 'number' && Number.isFinite(t.totalTokens) ? t.totalTokens : 0), 0)
   return {
     case_id: caseId,
+    ...(resolvedTier !== undefined ? { tier: resolvedTier } : {}),
     coreRedline,
     n,
     c,
+    erroredCount,
     passRate: c / n,
     passAtK: unbiasedPassAtK(n, c, k),
     passPowerK: unbiasedPassPowerK(n, c, k),
@@ -471,6 +484,28 @@ function computeCaseMetrics(caseId: string, group: readonly TrialRecord[], k: nu
     retryMaskedCount,
     avgSteps: stepsList.reduce((a, b) => a + b, 0) / n,
     totalTokens: tokenSum,
+  }
+}
+
+export interface TierMetricsSummary {
+  caseCount: number
+  totalTrials: number
+  meanPassRate: number | null
+  meanPassAtK: number | null
+  meanPassPowerK: number | null
+}
+
+function summarizeTierGroup(items: readonly CaseMetricsSummary[]): TierMetricsSummary {
+  if (items.length === 0) {
+    return { caseCount: 0, totalTrials: 0, meanPassRate: null, meanPassAtK: null, meanPassPowerK: null }
+  }
+  const totalTrials = items.reduce((sum, item) => sum + item.n, 0)
+  return {
+    caseCount: items.length,
+    totalTrials,
+    meanPassRate: items.reduce((sum, item) => sum + item.passRate, 0) / items.length,
+    meanPassAtK: items.reduce((sum, item) => sum + item.passAtK, 0) / items.length,
+    meanPassPowerK: items.reduce((sum, item) => sum + item.passPowerK, 0) / items.length,
   }
 }
 
@@ -486,7 +521,13 @@ export interface SuiteTrialsSummary {
   totalRetryMasked: number
   retryMaskedRate: number
   pooledWithinCaseSigma: number
+  saturated: boolean
+  wilsonPooledSigma: number
   overallCi95: WilsonInterval
+  byTier: {
+    regression: TierMetricsSummary
+    capability: TierMetricsSummary
+  }
   cases: Record<string, CaseMetricsSummary>
 }
 
@@ -497,7 +538,12 @@ export interface SuiteTrialsSummary {
  */
 export function summarizeCaseTrials(
   trials: unknown,
-  options: { expectedCaseIds?: readonly string[] | undefined; minRepeat?: number | undefined; k?: number | undefined } = {},
+  options: {
+    expectedCaseIds?: readonly string[] | undefined
+    caseTiers?: ReadonlyMap<string, string> | Readonly<Record<string, string>> | undefined
+    minRepeat?: number | undefined
+    k?: number | undefined
+  } = {},
 ): SuiteTrialsSummary {
   if (!Array.isArray(trials) || trials.length === 0) {
     throw new RangeError('summarizeCaseTrials requires a non-empty array of trial records')
@@ -527,6 +573,12 @@ export function summarizeCaseTrials(
     }
   }
 
+  const tierOf = (caseId: string): string | undefined => {
+    const map = options.caseTiers
+    if (map === undefined) return undefined
+    return map instanceof Map ? map.get(caseId) : map[caseId]
+  }
+
   const cases: Record<string, CaseMetricsSummary> = {}
   const caseIds = [...byCase.keys()].sort((a, b) => a.localeCompare(b))
   for (const caseId of caseIds) {
@@ -534,7 +586,7 @@ export function summarizeCaseTrials(
     if (group.length < minRepeat) {
       throw new RangeError(`Case "${caseId}" has ${String(group.length)} trials, below minRepeat=${String(minRepeat)}`)
     }
-    cases[caseId] = computeCaseMetrics(caseId, group, k)
+    cases[caseId] = computeCaseMetrics(caseId, group, k, tierOf(caseId))
   }
 
   const caseList = Object.values(cases)
@@ -549,6 +601,13 @@ export function summarizeCaseTrials(
   const pooledWithinCaseSigma = Math.sqrt(
     caseList.reduce((sum, item) => sum + item.withinCaseSem * item.withinCaseSem, 0) / (caseList.length * caseList.length),
   )
+  const overallCi95 = wilsonInterval(totalSuccess, totalTrials)
+  const wilsonPooledSigma = (overallCi95.upper - overallCi95.lower) / (2 * DEFAULT_Z_95)
+  const saturated = pooledWithinCaseSigma === 0 && totalTrials > 0
+  const byTier = {
+    regression: summarizeTierGroup(caseList.filter(item => item.tier === 'regression')),
+    capability: summarizeTierGroup(caseList.filter(item => item.tier === 'capability')),
+  }
 
   return {
     k,
@@ -562,7 +621,10 @@ export function summarizeCaseTrials(
     totalRetryMasked,
     retryMaskedRate,
     pooledWithinCaseSigma,
-    overallCi95: wilsonInterval(totalSuccess, totalTrials),
+    saturated,
+    wilsonPooledSigma,
+    overallCi95,
+    byTier,
     cases,
   }
 }
@@ -570,6 +632,8 @@ export function summarizeCaseTrials(
 export interface NoiseFloorResult {
   delta: number
   noiseSigma: number
+  effectiveNoiseSigma: number
+  usedFallbackSigma: boolean
   requiredSigmaDelta: number
   minAbsoluteDelta: number
   passesSigmaGate: boolean
@@ -581,17 +645,22 @@ export interface NoiseFloorResult {
  * Enforce dual noise-floor control over score deltas across runs:
  * improvement is considered statistically distinguishable only when clearing BOTH
  * relative noise floor (minSigmaMultiplier * sigma) and minimum absolute delta.
+ * When `noiseSigma === 0` (saturated all-pass/all-fail baseline) and `fallbackSigma > 0`
+ * (e.g. `wilsonPooledSigma`) is provided, falls back to `fallbackSigma` instead of declaring
+ * zero-variance false significance.
  */
 export function evaluateNoiseFloor({
   baselineMean,
   candidateMean,
   noiseSigma,
+  fallbackSigma,
   minSigmaMultiplier = 2,
   minAbsoluteDelta = 0.05,
 }: {
   baselineMean: number
   candidateMean: number
   noiseSigma: number
+  fallbackSigma?: number | undefined
   minSigmaMultiplier?: number
   minAbsoluteDelta?: number
 }): NoiseFloorResult {
@@ -601,13 +670,20 @@ export function evaluateNoiseFloor({
     }
   }
   if (noiseSigma < 0) throw new RangeError(`noiseSigma must be >= 0, got ${String(noiseSigma)}`)
+  if (fallbackSigma !== undefined && (!Number.isFinite(fallbackSigma) || fallbackSigma < 0)) {
+    throw new RangeError(`fallbackSigma must be finite >= 0, got ${String(fallbackSigma)}`)
+  }
+  const usedFallbackSigma = noiseSigma === 0 && fallbackSigma !== undefined && fallbackSigma > 0
+  const effectiveNoiseSigma = usedFallbackSigma ? fallbackSigma : noiseSigma
   const delta = candidateMean - baselineMean
-  const requiredSigmaDelta = minSigmaMultiplier * noiseSigma
-  const passesSigmaGate = noiseSigma === 0 ? delta > 0 : delta >= requiredSigmaDelta
+  const requiredSigmaDelta = minSigmaMultiplier * effectiveNoiseSigma
+  const passesSigmaGate = effectiveNoiseSigma === 0 ? delta > 0 : delta >= requiredSigmaDelta
   const passesAbsGate = delta >= minAbsoluteDelta
   return {
     delta,
     noiseSigma,
+    effectiveNoiseSigma,
+    usedFallbackSigma,
     requiredSigmaDelta,
     minAbsoluteDelta,
     passesSigmaGate,

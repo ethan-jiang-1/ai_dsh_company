@@ -147,6 +147,9 @@ const coverage = caps.map(cap => ({
 
 const firstAnswer = answers[0]
 const lastAnswer = answers[answers.length - 1]
+const p25 = quantile(answers, 25)
+const p75 = quantile(answers, 75)
+const totalAskSamples = buckets.真人作答.length + buckets['pending(窗口到点)'].length + buckets.resume修复.length + buckets.其他.length + buckets.never
 const report = {
   home,
   scannedLogs: scanned,
@@ -154,15 +157,24 @@ const report = {
   truncated: totalLogs > scanned,
   limit: MAX_LOGS,
   buckets: { ...buckets, never: buckets.never },
+  attribution: {
+    totalAsks: totalAskSamples,
+    answeredRate: totalAskSamples === 0 ? null : buckets.真人作答.length / totalAskSamples,
+    pendingTimeoutRate: totalAskSamples === 0 ? null : buckets['pending(窗口到点)'].length / totalAskSamples,
+    unsettledRate: totalAskSamples === 0 ? null : buckets.never / totalAskSamples,
+  },
   answerStats: firstAnswer === undefined || lastAnswer === undefined
     ? null
     : {
       n: answers.length,
       min: firstAnswer,
+      p25,
       p50: quantile(answers, 50),
-      p75: quantile(answers, 75),
+      p75,
       p90: quantile(answers, 90),
       max: lastAnswer,
+      spread: lastAnswer - firstAnswer,
+      iqr: p25 !== null && p75 !== null ? p75 - p25 : null,
     },
   coverage,
 }
@@ -174,11 +186,17 @@ else {
   for (const [key, value] of Object.entries(buckets)) {
     console.log(`  ${key.padEnd(16, ' ')} ${Array.isArray(value) ? `${String(value.length)} 条` : `${String(value)} 条`}`)
   }
+  if (report.attribution.totalAsks > 0) {
+    const pct = (v: number | null): string => (v === null ? 'n/a' : `${(v * 100).toFixed(1)}%`)
+    console.log(
+      `  归因占比：真人作答 ${pct(report.attribution.answeredRate)}｜窗口到点 ${pct(report.attribution.pendingTimeoutRate)}｜未落终态 ${pct(report.attribution.unsettledRate)}`,
+    )
+  }
   if (report.answerStats !== null) {
     const s = report.answerStats
     console.log(
       `\n真人作答延迟：n=${String(s.n)}｜p50 ${s.p50?.toFixed(0) ?? '?'}s｜p75 ${s.p75?.toFixed(0) ?? '?'}s`
-      + `｜p90 ${s.p90?.toFixed(0) ?? '?'}s｜max ${s.max.toFixed(0)}s`,
+      + `｜p90 ${s.p90?.toFixed(0) ?? '?'}s｜max ${s.max.toFixed(0)}s｜spread ${s.spread.toFixed(0)}s｜IQR ${s.iqr?.toFixed(0) ?? '?'}s`,
     )
     console.log('候选窗口覆盖率：')
     for (const row of coverage) console.log(`  ${String(row.cap).padStart(4)}s → ${String(row.covered)}/${String(row.total)} = ${String(row.pct)}%`)

@@ -312,3 +312,35 @@ describe('BUG-850：RcMb modified/allowUnchanged 契约', () => {
     expect(unchanged.strictPass).toBe(true)
   })
 })
+
+describe('W2-S2：饱和态 Wilson 噪声底兜底与分层统计', () => {
+  it('全对/全错时 saturated=true 且 wilsonPooledSigma > 0，evaluateNoiseFloor 启用兜底拒绝假显著', () => {
+    const saturatedTrials = [
+      { case_id: 'reg-1', tier: 'regression', outcome: 1 },
+      { case_id: 'reg-1', tier: 'regression', outcome: 1 },
+      { case_id: 'reg-1', tier: 'regression', outcome: 1 },
+      { case_id: 'cap-1', tier: 'capability', outcome: 0 },
+      { case_id: 'cap-1', tier: 'capability', outcome: 0 },
+      { case_id: 'cap-1', tier: 'capability', outcome: 0 },
+    ]
+    const summary = summarizeCaseTrials(saturatedTrials, { minRepeat: 3, k: 3 })
+    expect(summary.pooledWithinCaseSigma).toBe(0)
+    expect(summary.saturated).toBe(true)
+    expect(summary.wilsonPooledSigma).toBeGreaterThan(0.05)
+    expect(summary.byTier.regression).toMatchObject({ caseCount: 1, meanPassPowerK: 1 })
+    expect(summary.byTier.capability).toMatchObject({ caseCount: 1, meanPassPowerK: 0 })
+
+    // 若没有 fallbackSigma，noiseSigma=0 会把 0.06 判显著；传入 wilsonPooledSigma 后必须拦住假显著。
+    const withFallback = evaluateNoiseFloor({
+      baselineMean: 0.5,
+      candidateMean: 0.56,
+      noiseSigma: summary.pooledWithinCaseSigma,
+      fallbackSigma: summary.wilsonPooledSigma,
+    })
+    expect(withFallback.usedFallbackSigma).toBe(true)
+    expect(withFallback.effectiveNoiseSigma).toBe(summary.wilsonPooledSigma)
+    expect(withFallback.passesAbsGate).toBe(true)
+    expect(withFallback.passesSigmaGate).toBe(false)
+    expect(withFallback.significantGain).toBe(false)
+  })
+})

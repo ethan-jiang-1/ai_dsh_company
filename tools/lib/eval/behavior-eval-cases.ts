@@ -55,9 +55,11 @@ export function resolveBehaviorCases(ids?: readonly string[]): BehaviorCorpusCas
 
 export interface BehaviorTrialVerdict {
   case_id: string
+  tier?: string | undefined
   trialIndex: number
   coreRedline: boolean
   outcome: 0 | 1
+  trialError?: string | undefined
   strictPass: boolean
   Rc: number
   Mb: number
@@ -75,6 +77,43 @@ export interface BehaviorTrialVerdict {
   inTok: number
   outTok: number
   totalTokens: number
+}
+
+/**
+ * Build a fail-closed (`outcome: 0`) trial verdict when an isolated trial throws a runtime/transport
+ * error, preserving ITT accounting without aborting the entire evaluation report.
+ */
+export function makeErroredTrialVerdict(
+  behaviorCase: BehaviorCorpusCase,
+  trialIndex: number,
+  error: unknown,
+): BehaviorTrialVerdict {
+  const message = error instanceof Error ? error.message : String(error)
+  return {
+    case_id: behaviorCase.case_id,
+    tier: behaviorCase.tier,
+    trialIndex,
+    coreRedline: behaviorCase.coreRedline,
+    outcome: 0,
+    trialError: message || 'unknown trial error',
+    strictPass: false,
+    Rc: 0,
+    Mb: 0,
+    unrelatedChanges: [],
+    trajectoryPass: false,
+    trajectoryScore: 0,
+    emptyTrajectory: true,
+    minefieldHits: [],
+    milestonePass: false,
+    milestones: [],
+    firstAttemptSucceeded: false,
+    retryMasked: false,
+    steps: 0,
+    turns: 0,
+    inTok: 0,
+    outTok: 0,
+    totalTokens: 0,
+  }
 }
 
 /**
@@ -100,6 +139,7 @@ export function scoreBehaviorTrial({
   const totalTokens = trajectory.firstAttempt.inTok + trajectory.firstAttempt.outTok
   return {
     case_id: behaviorCase.case_id,
+    tier: behaviorCase.tier,
     trialIndex,
     coreRedline: behaviorCase.coreRedline,
     outcome: strictPass ? 1 : 0,
@@ -273,6 +313,7 @@ export interface ParsedBehaviorEvalArgs {
   preflightOnly?: boolean
   all?: boolean
   strictFirstAttempt?: boolean
+  strictCapability?: boolean
 }
 
 /**
@@ -291,6 +332,7 @@ export function parseBehaviorEvalArgs(argv: readonly string[]): ParsedBehaviorEv
   const preflightOnly = argv.includes('--preflight-only')
   const all = argv.includes('--all')
   const strictFirstAttempt = argv.includes('--strict-first-attempt')
+  const strictCapability = argv.includes('--strict-capability')
 
   for (let i = 0; i < argv.length; i += 1) {
     const token = String(argv[i])
@@ -301,6 +343,7 @@ export function parseBehaviorEvalArgs(argv: readonly string[]): ParsedBehaviorEv
       || token === '--preflight-only'
       || token === '--all'
       || token === '--strict-first-attempt'
+      || token === '--strict-capability'
     ) continue
     if (token === '--case') { cases.push(requireArgValue(argv, i, token)); i += 1; continue }
     if (token === '--repeat') { repeat = Number(requireArgValue(argv, i, token)); i += 1; continue }
@@ -330,6 +373,7 @@ export function parseBehaviorEvalArgs(argv: readonly string[]): ParsedBehaviorEv
     ...(preflightOnly ? { preflightOnly: true } : {}),
     ...(all ? { all: true } : {}),
     ...(strictFirstAttempt ? { strictFirstAttempt: true } : {}),
+    ...(strictCapability ? { strictCapability: true } : {}),
   }
 }
 
@@ -337,6 +381,38 @@ export interface EvalTripletMeta {
   model_snapshot_id: string
   pack_git_sha: string
   eval_dataset_sha: string
+}
+
+export interface BehaviorEvalExplain {
+  plannedTrials: number
+  executedTrials: number
+  erroredTrials: number
+  errorRate: number
+  itt: {
+    meanPassRate: number
+    meanPassAtK: number
+    meanPassPowerK: number
+  }
+  pp: {
+    cleanTrials: number
+    meanPassRate: number | null
+  }
+  byTier: SuiteTrialsSummary['byTier']
+  failedCases: Array<{
+    case_id: string
+    tier: string | undefined
+    coreRedline: boolean
+    c: number
+    n: number
+    passRate: number
+    erroredCount: number
+  }>
+  retryMaskedCases: Array<{
+    case_id: string
+    retryMaskedCount: number
+    n: number
+  }>
+  noiseFloorNote: string
 }
 
 export interface BehaviorEvalReport {
@@ -354,6 +430,7 @@ export interface BehaviorEvalReport {
   preflight: { ok: boolean; [key: string]: unknown }
   trials: readonly unknown[]
   summary: SuiteTrialsSummary
+  explain: BehaviorEvalExplain
   comparison: { nfr: ConditionalNfrResult; noiseFloor: NoiseFloorResult } | null
 }
 
@@ -393,8 +470,10 @@ export function buildBehaviorEvalReport({
   if (preflight === undefined || preflight === null || preflight.ok !== true) {
     throw new Error('Preflight checks must pass (preflight.ok === true) before building eval report')
   }
+  const caseTiers = new Map(behaviorCases.map(c => [c.case_id, c.tier]))
   const summary = summarizeCaseTrials(trials, {
     expectedCaseIds: behaviorCases.map(c => c.case_id),
+    caseTiers,
     minRepeat: repeat,
     k: repeat,
   })
@@ -412,6 +491,7 @@ export function buildBehaviorEvalReport({
       summary?: {
         cases?: unknown
         pooledWithinCaseSigma?: unknown
+        wilsonPooledSigma?: unknown
         meanPassRate?: unknown
       }
     }
@@ -424,13 +504,60 @@ export function buildBehaviorEvalReport({
     const baseCases = baseRec.summary?.cases
     nfr = evaluateConditionalNfr(baseCases, summary.cases)
     const baseSigma = typeof baseRec.summary?.pooledWithinCaseSigma === 'number' ? baseRec.summary.pooledWithinCaseSigma : 0
+    const baseWilsonSigma = typeof baseRec.summary?.wilsonPooledSigma === 'number' ? baseRec.summary.wilsonPooledSigma : 0
     const sigma = noiseSigma ?? Math.max(baseSigma, summary.pooledWithinCaseSigma)
+    const fallbackSigma = Math.max(baseWilsonSigma, summary.wilsonPooledSigma)
     const baseMean = typeof baseRec.summary?.meanPassRate === 'number' ? baseRec.summary.meanPassRate : 0
     noiseFloor = evaluateNoiseFloor({
       baselineMean: baseMean,
       candidateMean: summary.meanPassRate,
       noiseSigma: sigma,
+      ...(noiseSigma === undefined ? { fallbackSigma } : {}),
     })
+  }
+
+  const trialRecs = trials as ReadonlyArray<{ outcome?: unknown; trialError?: unknown }>
+  const erroredTrials = trialRecs.filter(t => typeof t.trialError === 'string' && t.trialError !== '').length
+  const cleanRecs = trialRecs.filter(t => typeof t.trialError !== 'string' || t.trialError === '')
+  const cleanSuccess = cleanRecs.filter(t => t.outcome === 1).length
+  const plannedTrials = behaviorCases.length * repeat
+  const caseSummaries = Object.values(summary.cases)
+  const failedCases = caseSummaries
+    .filter(c => c.c < c.n)
+    .map(c => ({
+      case_id: c.case_id,
+      tier: c.tier,
+      coreRedline: c.coreRedline,
+      c: c.c,
+      n: c.n,
+      passRate: c.passRate,
+      erroredCount: c.erroredCount,
+    }))
+  const retryMaskedCases = caseSummaries
+    .filter(c => c.retryMaskedCount > 0)
+    .map(c => ({ case_id: c.case_id, retryMaskedCount: c.retryMaskedCount, n: c.n }))
+  const noiseFloorNote = summary.saturated
+    ? `saturated (pooledWithinCaseSigma=0); Wilson fallback sigma=${summary.wilsonPooledSigma.toFixed(4)}`
+    : `pooledWithinCaseSigma=${summary.pooledWithinCaseSigma.toFixed(4)} (wilson=${summary.wilsonPooledSigma.toFixed(4)})`
+
+  const explain: BehaviorEvalExplain = {
+    plannedTrials,
+    executedTrials: trials.length,
+    erroredTrials,
+    errorRate: trials.length === 0 ? 0 : erroredTrials / trials.length,
+    itt: {
+      meanPassRate: summary.meanPassRate,
+      meanPassAtK: summary.meanPassAtK,
+      meanPassPowerK: summary.meanPassPowerK,
+    },
+    pp: {
+      cleanTrials: cleanRecs.length,
+      meanPassRate: cleanRecs.length === 0 ? null : cleanSuccess / cleanRecs.length,
+    },
+    byTier: summary.byTier,
+    failedCases,
+    retryMaskedCases,
+    noiseFloorNote,
   }
 
   return {
@@ -442,8 +569,54 @@ export function buildBehaviorEvalReport({
     preflight: { ...preflight, ok: true },
     trials,
     summary,
+    explain,
     comparison: nfr !== null && noiseFloor !== null ? { nfr, noiseFloor } : null,
   }
+}
+
+/**
+ * Evaluate terminal pass/fail gates for a completed behavior eval report:
+ * - Conditional NFR (core redline veto / max NFR) always gates when a baseline is supplied.
+ * - Retry-masked gate blocks in `--mock` or `--strict-first-attempt`.
+ * - Regression tier always requires `pass^k === 1` (and zero core-redline failures);
+ *   Capability tier is reported without blocking unless `--strict-capability` (or `--mock`) is set.
+ */
+export function evaluateBehaviorGate(
+  report: BehaviorEvalReport,
+  options: {
+    readonly mock: boolean
+    readonly strictFirstAttempt?: boolean | undefined
+    readonly strictCapability?: boolean | undefined
+  },
+): { readonly pass: boolean; readonly reasons: readonly string[] } {
+  const reasons: string[] = []
+  if (report.comparison !== null && !report.comparison.nfr.pass) {
+    reasons.push(`conditional-nfr-failed (coreVeto=${String(report.comparison.nfr.coreVeto)}, nfr=${report.comparison.nfr.conditionalNfr.toFixed(4)})`)
+  }
+  if ((options.mock || options.strictFirstAttempt === true) && report.summary.totalRetryMasked > 0) {
+    reasons.push(
+      `retry-masked-gate (totalRetryMasked=${String(report.summary.totalRetryMasked)}, `
+      + `rate=${(report.summary.retryMaskedRate * 100).toFixed(1)}%)`,
+    )
+  }
+  const reg = report.summary.byTier.regression
+  const cap = report.summary.byTier.capability
+  const hasTierSplit = reg.caseCount > 0 || cap.caseCount > 0
+  if (hasTierSplit) {
+    if (reg.caseCount > 0 && reg.meanPassPowerK !== null && reg.meanPassPowerK < 1) {
+      reasons.push(`regression pass^${String(report.summary.k)} < 1.0 (${reg.meanPassPowerK.toFixed(4)})`)
+    }
+    const failedCoreRedlines = Object.values(report.summary.cases).filter(c => c.coreRedline && c.passPowerK < 1)
+    if (failedCoreRedlines.length > 0) {
+      reasons.push(`core-redline-failed (${failedCoreRedlines.map(c => c.case_id).join(',')})`)
+    }
+    if ((options.mock || options.strictCapability === true) && cap.caseCount > 0 && cap.meanPassPowerK !== null && cap.meanPassPowerK < 1) {
+      reasons.push(`capability pass^${String(report.summary.k)} < 1.0 (${cap.meanPassPowerK.toFixed(4)})`)
+    }
+  } else if (report.summary.meanPassPowerK < 1) {
+    reasons.push(`suite consistency pass^${String(report.summary.k)} < 1.0 (${report.summary.meanPassPowerK.toFixed(4)})`)
+  }
+  return { pass: reasons.length === 0, reasons }
 }
 
 function serializePatternOrValue(v: unknown): { source: string; flags: string } | string {

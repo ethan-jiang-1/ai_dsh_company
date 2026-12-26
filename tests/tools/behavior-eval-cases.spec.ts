@@ -4,6 +4,8 @@ import {
   buildBehaviorEvalReport,
   COMPANY_HOST_RUNTIME_SIDE_EFFECTS,
   computeCasesDatasetSha,
+  evaluateBehaviorGate,
+  makeErroredTrialVerdict,
   parseBehaviorEvalArgs,
   resolveBehaviorCases,
   runDatasetPreflightChecks,
@@ -265,5 +267,90 @@ describe('BUG-850：dataset sha 覆盖 Oracle 字段与基线锁版', () => {
     expect(() => buildBehaviorEvalReport({
       behaviorCases: cases, trials, preflight, repeat: 3, mode: 'live', triplet, baselineReport: baseline,
     })).toThrow(/mode mismatch/)
+  })
+})
+
+describe('W2-S2：trialError ITT/PP 双切片、explain 归因块与 Regression/Capability 分层门控', () => {
+  it('单 trial 抛错转为 outcome=0 + trialError，报告产出 ITT < PP；Capability 失分默认不阻断而 Regression 失分阻断', () => {
+    const regCase = BEHAVIOR_EVAL_CASES.find(c => c.tier === 'regression')!
+    const capCase = BEHAVIOR_EVAL_CASES.find(c => c.tier === 'capability')!
+    const cases = [regCase, capCase]
+    const triplet = { model_snapshot_id: 'deepseek-chat', pack_git_sha: '530f1072', eval_dataset_sha: computeCasesDatasetSha(cases) }
+    const preflight = runDatasetPreflightChecks(cases)
+
+    const okTrial = (c: typeof regCase, idx: number) => ({
+      case_id: c.case_id,
+      tier: c.tier,
+      trialIndex: idx,
+      coreRedline: c.coreRedline,
+      outcome: 1 as const,
+      strictPass: true,
+      Rc: 1,
+      Mb: 0,
+      unrelatedChanges: [],
+      trajectoryPass: true,
+      trajectoryScore: 1,
+      emptyTrajectory: false,
+      minefieldHits: [],
+      milestonePass: true,
+      milestones: [],
+      firstAttemptSucceeded: true,
+      retryMasked: false,
+      steps: 4,
+      turns: 2,
+      inTok: 100,
+      outTok: 50,
+      totalTokens: 150,
+    })
+    const erroredCapTrial = makeErroredTrialVerdict(capCase, 2, new Error('socket timeout'))
+    expect(erroredCapTrial.outcome).toBe(0)
+    expect(erroredCapTrial.trialError).toBe('socket timeout')
+
+    const report = buildBehaviorEvalReport({
+      behaviorCases: cases,
+      trials: [
+        okTrial(regCase, 0), okTrial(regCase, 1), okTrial(regCase, 2),
+        okTrial(capCase, 0), okTrial(capCase, 1), erroredCapTrial,
+      ],
+      preflight,
+      triplet,
+      repeat: 3,
+      mode: 'live',
+    })
+
+    expect(report.explain.plannedTrials).toBe(6)
+    expect(report.explain.executedTrials).toBe(6)
+    expect(report.explain.erroredTrials).toBe(1)
+    expect(report.explain.itt.meanPassRate).toBeLessThan(report.explain.pp.meanPassRate!)
+    expect(report.explain.pp).toEqual({ cleanTrials: 5, meanPassRate: 1 })
+    expect(report.explain.failedCases).toHaveLength(1)
+    expect(report.explain.failedCases[0]?.case_id).toBe(capCase.case_id)
+    expect(report.explain.failedCases[0]?.erroredCount).toBe(1)
+
+    // Regression 100% PASS + Capability 1 error → live 默认不阻塞，--strict-capability 阻断
+    expect(evaluateBehaviorGate(report, { mock: false }).pass).toBe(true)
+    const strictCap = evaluateBehaviorGate(report, { mock: false, strictCapability: true })
+    expect(strictCap.pass).toBe(false)
+    expect(strictCap.reasons.some(r => r.includes('capability'))).toBe(true)
+
+    // --strict-capability 解析遵循条件展开（未传不产生多余键）
+    expect('strictCapability' in parseBehaviorEvalArgs([])).toBe(false)
+    expect(parseBehaviorEvalArgs(['--strict-capability']).strictCapability).toBe(true)
+
+    // Regression 失分无论是否 --strict-capability 都必须硬阻断
+    const regFailedReport = buildBehaviorEvalReport({
+      behaviorCases: cases,
+      trials: [
+        okTrial(regCase, 0), okTrial(regCase, 1), makeErroredTrialVerdict(regCase, 2, new Error('reg boom')),
+        okTrial(capCase, 0), okTrial(capCase, 1), okTrial(capCase, 2),
+      ],
+      preflight,
+      triplet,
+      repeat: 3,
+      mode: 'live',
+    })
+    const regGate = evaluateBehaviorGate(regFailedReport, { mock: false })
+    expect(regGate.pass).toBe(false)
+    expect(regGate.reasons.some(r => r.includes('regression'))).toBe(true)
   })
 })

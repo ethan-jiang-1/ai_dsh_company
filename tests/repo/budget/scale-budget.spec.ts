@@ -58,14 +58,33 @@ export const SCALE_BUDGETS = {
  * 因此本 spec 抓的是「O(N²) / 无界扫描」这类**数量级**回归，抓不住 2–5 倍的小幅退化；
  * 小幅退化归 `coverage:ratchet` 与真入口车道的墙钟预算。
  */
-function minMs(run: () => void, runs = 3): number {
-  let best = Number.POSITIVE_INFINITY
+interface TimingSample {
+  readonly min: number
+  readonly median: number
+  readonly max: number
+  readonly spread: number
+  readonly runs: number
+}
+
+function sampleMs(run: () => void, runs = 3): TimingSample {
+  const samples: number[] = []
   for (let i = 0; i < runs; i += 1) {
     const startedAt = performance.now()
     run()
-    best = Math.min(best, performance.now() - startedAt)
+    samples.push(performance.now() - startedAt)
   }
-  return best
+  const sorted = [...samples].sort((a, b) => a - b)
+  const min = sorted[0] ?? 0
+  const max = sorted[sorted.length - 1] ?? 0
+  const median = sorted[Math.floor(sorted.length / 2)] ?? 0
+  return { min, median, max, spread: max - min, runs }
+}
+
+function formatTiming(label: string, sample: TimingSample, budgetMs: number): string {
+  const headroomPct = ((budgetMs - sample.min) / budgetMs * 100).toFixed(1)
+  return `${label} min=${sample.min.toFixed(1)}ms median=${sample.median.toFixed(1)}ms `
+    + `max=${sample.max.toFixed(1)}ms spread=${sample.spread.toFixed(1)}ms `
+    + `(budget=${String(budgetMs)}ms, headroom=${headroomPct}%)`
 }
 
 describe('Failure Class #11: synthetic scale-budget baseline', () => {
@@ -94,13 +113,14 @@ describe('Failure Class #11: synthetic scale-budget baseline', () => {
 
     const parsed = parseMotionLedger(md)
     const stats = ledgerStats(parsed.rows)
-    const elapsedMs = minMs(() => { ledgerStats(parseMotionLedger(md).rows) })
+    const sample = sampleMs(() => { ledgerStats(parseMotionLedger(md).rows) })
 
     expect(parsed.headerOk).toBe(true)
     expect(parsed.badRows).toEqual([])
     expect(parsed.rows).toHaveLength(SCALE_BUDGETS.recordCount)
     expect(stats.total).toBe(SCALE_BUDGETS.recordCount)
-    expect(elapsedMs, `parseMotionLedger(1000) took ${elapsedMs.toFixed(1)}ms`).toBeLessThanOrEqual(SCALE_BUDGETS.ledger1000Ms)
+    expect(sample.spread).toBeGreaterThanOrEqual(0)
+    expect(sample.min, formatTiming('parseMotionLedger(1000)', sample, SCALE_BUDGETS.ledger1000Ms)).toBeLessThanOrEqual(SCALE_BUDGETS.ledger1000Ms)
   })
 
   it('deliverables catalog: parses & runs all 5 filters on 1,000 entries within budget', () => {
@@ -131,7 +151,7 @@ describe('Failure Class #11: synthetic scale-budget baseline', () => {
     const archive = filterCatalog(catalog!.entries, 'archive')
     const unledgered = filterCatalog(catalog!.entries, 'unledgered')
     const unpresented = filterCatalog(catalog!.entries, 'unpresented')
-    const elapsedMs = minMs(() => {
+    const sample = sampleMs(() => {
       const c = parseCatalog(rawJson)
       if (c === null) return
       for (const kind of ['all', 'active', 'archive', 'unledgered', 'unpresented'] as const) {
@@ -144,7 +164,7 @@ describe('Failure Class #11: synthetic scale-budget baseline', () => {
     expect(active.length + archive.length).toBe(SCALE_BUDGETS.recordCount)
     expect(unledgered.length).toBeGreaterThan(0)
     expect(unpresented.length).toBeGreaterThan(0)
-    expect(elapsedMs, `parseCatalog+filter(1000) took ${elapsedMs.toFixed(1)}ms`).toBeLessThanOrEqual(SCALE_BUDGETS.catalog1000Ms)
+    expect(sample.min, formatTiming('parseCatalog+filter(1000)', sample, SCALE_BUDGETS.catalog1000Ms)).toBeLessThanOrEqual(SCALE_BUDGETS.catalog1000Ms)
   })
 
   it('cultivation records: parses 1,000 synthetic records within budget', () => {
@@ -167,12 +187,12 @@ describe('Failure Class #11: synthetic scale-budget baseline', () => {
       const parsed = parseRecord(item.id, item.text)
       if (parsed !== null) validCount += 1
     }
-    const elapsedMs = minMs(() => {
+    const sample = sampleMs(() => {
       for (const item of fixtures) parseRecord(item.id, item.text)
     })
 
     expect(validCount).toBe(SCALE_BUDGETS.recordCount)
-    expect(elapsedMs, `parseRecord(1000) took ${elapsedMs.toFixed(1)}ms`).toBeLessThanOrEqual(SCALE_BUDGETS.cultivation1000Ms)
+    expect(sample.min, formatTiming('parseRecord(1000)', sample, SCALE_BUDGETS.cultivation1000Ms)).toBeLessThanOrEqual(SCALE_BUDGETS.cultivation1000Ms)
   })
 
   it('session evidence & summary: parses 1,000 events (500 tool calls) within budget', () => {
@@ -200,7 +220,7 @@ describe('Failure Class #11: synthetic scale-budget baseline', () => {
     const records = parseSessionRecords(jsonl)
     const evidence = buildSessionEvidence(records, { id: 'sess-scale-1000' })
     const summary = sessionRunSummary(records)
-    const elapsedMs = minMs(() => {
+    const sample = sampleMs(() => {
       const r = parseSessionRecords(jsonl)
       buildSessionEvidence(r, { id: 'sess-scale-1000' })
       sessionRunSummary(r)
@@ -209,7 +229,7 @@ describe('Failure Class #11: synthetic scale-budget baseline', () => {
     expect(evidence.calls).toHaveLength(pairs)
     expect(summary.tools).toHaveLength(pairs)
     expect(summary.turnEnded).toBe(true)
-    expect(elapsedMs, `sessionEvidence(1000 events) took ${elapsedMs.toFixed(1)}ms`).toBeLessThanOrEqual(SCALE_BUDGETS.session1000Ms)
+    expect(sample.min, formatTiming('sessionEvidence(1000 events)', sample, SCALE_BUDGETS.session1000Ms)).toBeLessThanOrEqual(SCALE_BUDGETS.session1000Ms)
   })
 
   it('notes audit: audits 300 cross-linked notes within budget', () => {
@@ -243,10 +263,10 @@ describe('Failure Class #11: synthetic scale-budget baseline', () => {
     })
 
     const report = auditNotes(notes, { exists: () => true })
-    const elapsedMs = minMs(() => { auditNotes(notes, { exists: () => true }) })
+    const sample = sampleMs(() => { auditNotes(notes, { exists: () => true }) })
 
     expect(report.rows).toHaveLength(SCALE_BUDGETS.notesCount)
-    expect(elapsedMs, `auditNotes(300) took ${elapsedMs.toFixed(1)}ms`).toBeLessThanOrEqual(SCALE_BUDGETS.notesAudit300Ms)
+    expect(sample.min, formatTiming('auditNotes(300)', sample, SCALE_BUDGETS.notesAudit300Ms)).toBeLessThanOrEqual(SCALE_BUDGETS.notesAudit300Ms)
   })
 
   it('explore-evidence-probe enforces a bounded recent-session scan cap (prevents full-home OOM)', () => {
