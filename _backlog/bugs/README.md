@@ -39,7 +39,7 @@
 | [BUG-1210](BUG-1210-missing-agentpresets-composed-fallback-hides-role-chip.md) | P1 | 调查中 | 无 agentPresets.composed fallback → 无 preset 记录的会话看不到角色 chip |
 | [BUG-1211](BUG-1211-strategy-wiki-save-aba-guard-unlocks-new-save.md) | P1 | 调查中 | StrategyPanel wiki 保存 A→B→A 的 finally 解掉新 save 的 busy（ABA） |
 
-> 第九轮（2026-12-27，用户故事第二轮端到端探索；研究题名页 [user-story-e2e-round2](../research/user-story-e2e-round2/README.md)）：本轮已入账 28 张（22 P1 + 6 P2）——**只报不修**，修复待用户授权。后续批次同轮追加。
+> 第九轮（2026-12-27，用户故事第二轮端到端探索；研究题名页 [user-story-e2e-round2](../research/user-story-e2e-round2/README.md)）：本轮已入账 28 张（22 P1 + 6 P2）；用户同日授权系统化扫描并分批修复 → [5 批修复计划](../research/user-story-e2e-round2/2026-12-27-round2-fix-plan.md) 与下方「修复交接」。
 >
 > 第八轮（2026-12-24，48 张 `BUG-1133..1180`：6 P0 + 42 P1，48/48 已全部修复并归档至 [fixed_bugs](../_archive/fixed_bugs/README.md)）：修复计划与记录见 [归档研究题名页](../_archive/research/bug-hunt-round8/README.md)。
 > 第七轮（2026-12-23，70 张 `BUG-1063..1132`：12 P0 + 58 P1，已修归档）：见 [bug-hunt-round7](../_archive/research/bug-hunt-round7/README.md) 与 [计划与聚类](../_archive/research/bug-hunt-round7/2026-12-23-round7-bug-hunt-plan.md)。
@@ -54,3 +54,25 @@
 | 组 | 卡 | 共同根因 | 修法 | 顺序 | 证据 |
 |---|---|---|---|---|---|
 | A | BUG-… | … | … | 1 | commit … |
+
+## 修复交接（第九轮，2026-12-27 用户授权全修）
+
+> 授权：用户 2026-12-27 明确要求系统化扫描并「一批一批来修」→ 覆盖 28 张（全部触 company-pack 公开行为 = 材料性；授权已覆盖）。计划全文 = [round2 修复计划](../research/user-story-e2e-round2/2026-12-27-round2-fix-plan.md)；每批按「红→翻修复就绪→修→修复提交→独立盲审→归档」闭环。
+
+| 批 | 卡 | 共同根因（证据） | 修法 | 序 | 证据 |
+|---|---|---|---|---|---|
+| B1-a | 1184,1186,1187 | AttentionTab 扫描目标 / 在途态 / 窗口文案同一覆盖判据缺项 | scanTargets 补当前 lead；loading 边界；拆「消息窗截断」与「事件窗」文案 | 1 | 待回填 |
+| B1-b | 1196,1197 | 共享 attention 源 cwd 只看 byId；HQ 把 `ok:false` 压成 0 | `computeMerged` cwd 回退父会话；HQ 带 workspaceUnknown 边界 | 1 | 待回填 |
+| B2-a | 1193,1203 | signoff reason 解析的空串 / 空 line 边界判据 | 空串不进候选；`sepIndex===0` 剥前导分隔符 | 2 | 待回填 |
+| B2-b | 1200 | attention approval 行绕过 signoff 解析，raw reason 优先 displayReason | signoff approval 走 displayReason + parseSignoffReason | 2 | 待回填 |
+| B2-c | 1201,1202 | BoardDecisionCard 与 vendor ask_user_question 契约分裂 | recommended 三件套；skip 态 + 提交判据 | 2 | 待回填 |
+| B3-a | 1189,1198,1194 | scope 切换不清旧 state / self 席位动作默认 primary | 切 scope 先清三 state + filter；self 席位动作统一 `selfSessionId` | 3 | 待回填 |
+| B3-b | 1190,1195 | 读截断 / parse 失败的边界事实没进 UI 判据 | charter eof 截断提示；inbox parse 失败设 inboxProblem 且不渲染空桶 | 3 | 待回填 |
+| B3-c | 1191 | bucket1 fromSeat 没走 roleText | `isRoleId ? roleText : raw` | 3 | 待回填 |
+| B3-d | 1185 | terminal→seat 状态映射缺白名单 | 只有明确成功终态才 done；unavailable → unknown | 3 | 待回填 |
+| B4-a | 1208,1210,1209 | preset picker store 的 selectable / composed / 空 roster 分支缺失 | selectable 走 select RPC；composed fallback；unavailable 文案 | 4 | 待回填 |
+| B4-b | 1192,1211 | StrategyPanel autosave busy 状态机（blur 抢点击 / ABA） | blur autosave 不禁同级；save 用 generation token | 4 | 待回填 |
+| B5-a | 1188,1205 | deliverables meta/ledger 判据（slug 归一、列表式 meta） | 基名匹配；list-form 解析 + 空串兜底修正（双实现同步） | 5 | 待回填 |
+| B5-b | 1199 | deliverables focus 状态未消费 + 依赖 identity 抖动 | 一次性消费 / 去重；滚动只一次 | 5 | 待回填 |
+| B5-c | 1204 | citations 只抽 240 行 preview | 从 full final 抽 citations；preview 仍截断 | 5 | 待回填 |
+| B5-d | 1206,1207 | 角色档案参与匹配过宽 + 文件序当时间序 | `全员五人` 不匹配现六人；按 date 降序取 8 | 5 | 待回填 |
