@@ -1,12 +1,12 @@
 ---
-status: 调查中
+status: 修复就绪
 severity: P1
 opened: 2026-12-27
 ---
 
 # BUG-1211：StrategyPanel wiki 保存跨 A→B→A 后旧 promise 的 finally 把新保存的 busy 解掉（ABA）
 
-> 严重级别：P1（并发写状态机：旧 save 的 finally 清掉新 save 的 busy/inFlight → 输入解锁，第三次保存可并发）｜发现：2026-12-27｜状态：调查中
+> 严重级别：P1（并发写状态机：旧 save 的 finally 清掉新 save 的 busy/inFlight → 输入解锁，第三次保存可并发）｜发现：2026-12-27｜状态：修复就绪
 >
 > 来源：[用户故事第二轮](../research/user-story-e2e-round2/README.md) 项目策略分支
 

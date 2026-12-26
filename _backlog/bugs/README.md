@@ -15,7 +15,7 @@
 | [BUG-1189](BUG-1189-hq-multinode-inbox-stale-after-workspace-switch.md) | P1 | 修复就绪 | 多节点四桶收件箱跨盘不立即清空：旧盘待答项挂在新盘 HQ |
 | [BUG-1190](BUG-1190-company-charter-truncation-silent.md) | P1 | 修复就绪 | company.md 读至 200 行上限（eof=false）无截断提示，半份底牌当完整 |
 | [BUG-1191](BUG-1191-hq-bucket1-fromseat-raw-role-id.md) | P2 | 修复就绪 | 多节点四桶第 1 桶 fromSeat 显示裸 `ceo` 而非本地化角色标签 |
-| [BUG-1192](BUG-1192-strategy-wiki-blur-swallows-next-click.md) | P1 | 调查中 | 改完 wiki 立刻点 productType，第一次点击被 blur 自动保存的 disabled 吞掉 |
+| [BUG-1192](BUG-1192-strategy-wiki-blur-swallows-next-click.md) | P1 | 修复就绪 | 改完 wiki 立刻点 productType，第一次点击被 blur 自动保存的 disabled 吞掉 |
 | [BUG-1194](BUG-1194-multinode-suggest-signoff-runs-in-main-session-not-self-seat.md) | P1 | 修复就绪 | 多节点「提建议/请求签字」用主视图会话而非 self 席位 → proposerRole 记错 |
 | [BUG-1195](BUG-1195-corrupt-collaboration-inbox-silently-renders-empty-buckets.md) | P1 | 修复就绪 | collaboration-inbox 坏 JSON 静默当空，四桶无告警 |
 | [BUG-1198](BUG-1198-hq-rules-role-filter-survives-scope-switch.md) | P1 | 修复就绪 | HQ 规矩 role 筛选跨 scope 残留 → 新盘有规矩却「暂无」 |
@@ -24,10 +24,10 @@
 | [BUG-1205](BUG-1205-list-form-meta-parses-to-zero-fields.md) | P1 | 调查中 | 列表式 meta.md 解析为 0 字段：成品无日期/类型/摘要 |
 | [BUG-1206](BUG-1206-role-profile-recent-motions-claims-nonparticipants.md) | P1 | 调查中 | 角色档案把 5 个「全员五人」历史动议算成 CMO 参与 |
 | [BUG-1207](BUG-1207-role-profile-recent-motions-uses-file-order-not-date.md) | P2 | 调查中 | 近期参与动议取 ledger 文件序而非日期：列表非单调 |
-| [BUG-1208](BUG-1208-preset-chip-silently-drops-selection-on-selectable-session.md) | P1 | 调查中 | 非 blank 但可选角色的会话点 chip 静默丢选择：显示 CFO 实际 CEO |
-| [BUG-1209](BUG-1209-empty-curated-roster-renders-blank-settings-section.md) | P2 | 调查中 | 空 roster 让设置「公司角色」渲染空 ul，无 empty 文案 |
-| [BUG-1210](BUG-1210-missing-agentpresets-composed-fallback-hides-role-chip.md) | P1 | 调查中 | 无 agentPresets.composed fallback → 无 preset 记录的会话看不到角色 chip |
-| [BUG-1211](BUG-1211-strategy-wiki-save-aba-guard-unlocks-new-save.md) | P1 | 调查中 | StrategyPanel wiki 保存 A→B→A 的 finally 解掉新 save 的 busy（ABA） |
+| [BUG-1208](BUG-1208-preset-chip-silently-drops-selection-on-selectable-session.md) | P1 | 修复就绪 | 非 blank 但可选角色的会话点 chip 静默丢选择：显示 CFO 实际 CEO |
+| [BUG-1209](BUG-1209-empty-curated-roster-renders-blank-settings-section.md) | P2 | 修复就绪 | 空 roster 让设置「公司角色」渲染空 ul，无 empty 文案 |
+| [BUG-1210](BUG-1210-missing-agentpresets-composed-fallback-hides-role-chip.md) | P1 | 修复就绪 | 无 agentPresets.composed fallback → 无 preset 记录的会话看不到角色 chip |
+| [BUG-1211](BUG-1211-strategy-wiki-save-aba-guard-unlocks-new-save.md) | P1 | 修复就绪 | StrategyPanel wiki 保存 A→B→A 的 finally 解掉新 save 的 busy（ABA） |
 
 > 第九轮（2026-12-27，用户故事第二轮端到端探索；研究题名页 [user-story-e2e-round2](../research/user-story-e2e-round2/README.md)）：本轮已入账 28 张（22 P1 + 6 P2）；用户同日授权系统化扫描并分批修复 → [5 批修复计划](../research/user-story-e2e-round2/2026-12-27-round2-fix-plan.md) 与下方「修复交接」。B1/B2 已修归档 10 张，余 18 张活跃。
 >

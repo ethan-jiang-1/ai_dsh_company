@@ -1,12 +1,12 @@
 ---
-status: 调查中
+status: 修复就绪
 severity: P1
 opened: 2026-12-27
 ---
 
 # BUG-1210：没有 agentPresets.composed fallback → 无记录 preset 的 blank session 完全看不到角色 chip
 
-> 严重级别：P1（功能阻断：imported/SDK-created session 没记 agentPreset ⇒ 角色 chip 不渲染，用户选不了角色）｜发现：2026-12-27｜状态：调查中
+> 严重级别：P1（功能阻断：imported/SDK-created session 没记 agentPreset ⇒ 角色 chip 不渲染，用户选不了角色）｜发现：2026-12-27｜状态：修复就绪
 >
 > 来源：[用户故事第二轮](../research/user-story-e2e-round2/README.md) preset chip 分支
 

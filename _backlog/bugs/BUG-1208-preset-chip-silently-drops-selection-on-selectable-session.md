@@ -1,12 +1,12 @@
 ---
-status: 调查中
+status: 修复就绪
 severity: P1
 opened: 2026-12-27
 ---
 
 # BUG-1208：非 blank 但仍可选角色的会话，点 preset chip 会静默丢选择 → 显示 CFO 但实际仍是 CEO
 
-> 严重级别：P1（判据分裂：chip 显示 CFO，session 实际还在跑 CEO；无 RPC、无报错）｜发现：2026-12-27｜状态：调查中
+> 严重级别：P1（判据分裂：chip 显示 CFO，session 实际还在跑 CEO；无 RPC、无报错）｜发现：2026-12-27｜状态：修复就绪
 >
 > 来源：[用户故事第二轮](../research/user-story-e2e-round2/README.md) preset chip 分支
 
