@@ -31,6 +31,7 @@ import { ROLE_CANONICAL } from '../../lib/shared/role-copy.ts'
 import { RUN_BUNDLE_DIR, RUN_BUNDLE_REL } from './run-bundle.ts'
 import { isDangerousRoot } from '../workspace/dangerous-roots.ts'
 import { assertCompanyWritesAllowed } from './write-gate.ts'
+import { errorMessage } from '../../lib/shared/error-message.ts'
 
 /** 六角色（researcher 没有 CHARTER）。 */
 export const COMPANY_ROLES = ['ceo', 'vp-eng', 'vp-sales', 'coo', 'cfo', 'cmo'] as const
@@ -174,7 +175,7 @@ function readSafePlainFile(
   try {
     return { kind: 'text', text: readHostTextStrict(inspected.full) }
   } catch (error) {
-    return { kind: 'unsafe', reason: `${relPath} unreadable: ${(error as Error).message}` }
+    return { kind: 'unsafe', reason: `${relPath} unreadable: ${errorMessage(error)}` }
   }
 }
 
@@ -314,7 +315,7 @@ export function readSeeds(contentDir: string, options: ReadSeedsOptions = {}): S
   try {
     parsed = JSON.parse(readHostTextStrict(path))
   } catch (error) {
-    return { seeds: [], error: `kb 装配清单不可解析：${(error as Error).message}` }
+    return { seeds: [], error: `kb 装配清单不可解析：${errorMessage(error)}` }
   }
   if (!isRecord(parsed)) return { seeds: [], error: `invalid kb seed manifest format: ${SEED_MANIFEST}` }
   const items = Array.isArray(parsed.seeds) ? parsed.seeds : []
@@ -377,7 +378,7 @@ export function applyBootstrap(plan: BootstrapPlan): BootstrapResult {
     assertCompanyWritesAllowed()
     ensureHostDir(plan.workspace, { recursive: true })
   } catch (error) {
-    warnings.push(`workspace creation blocked (${(error as Error).message})`)
+    warnings.push(`workspace creation blocked (${errorMessage(error)})`)
     return { created, skipped, warnings }
   }
   const workspace = resolve(plan.workspace)
@@ -405,7 +406,7 @@ export function applyBootstrap(plan: BootstrapPlan): BootstrapResult {
       const info = lstatEntry(parent)
       if (info === null) {
         try { ensureHostDir(parent) } catch (error) {
-          warnings.push(`${entry.rel}：父目录创建失败（${(error as Error).message}）`)
+          warnings.push(`${entry.rel}：父目录创建失败（${errorMessage(error)}）`)
           parentBad = true
           break
         }
@@ -420,7 +421,7 @@ export function applyBootstrap(plan: BootstrapPlan): BootstrapResult {
     if (entry.kind === 'dir') {
       if (info === null) {
         try { assertCompanyWritesAllowed(); ensureHostDir(target) } catch (error) {
-          warnings.push(`${entry.rel}：目录骨架创建失败（${(error as Error).message}）`)
+          warnings.push(`${entry.rel}：目录骨架创建失败（${errorMessage(error)}）`)
           skipped.push(entry.rel)
           continue
         }
@@ -477,7 +478,7 @@ export function applyBootstrap(plan: BootstrapPlan): BootstrapResult {
       }
     } catch (error) {
       if ((error as { code?: string }).code === 'EEXIST') { skipped.push(entry.rel); continue }
-      warnings.push(`${entry.rel}：写入失败（${(error as Error).message}）`)
+      warnings.push(`${entry.rel}：写入失败（${errorMessage(error)}）`)
       skipped.push(entry.rel)
       continue
     }
@@ -694,7 +695,7 @@ export function validateCompanyHome(
       if (canonicalInfo === null || !canonicalInfo.isDirectory()) return notDirectory(canonical)
     }
   } catch (error) {
-    return { ok: false, error: `workspace 落点读不到：${(error as Error).message}` }
+    return { ok: false, error: `workspace 落点读不到：${errorMessage(error)}` }
   }
   const canonicalKey = pathComparisonKey(canonical)
   const isAncestor = (parentKey: string, childKey: string): boolean => {

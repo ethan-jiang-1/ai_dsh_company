@@ -16,6 +16,7 @@ import {
   type SubagentStopReason,
 } from '@deepseek-ai/dsh-subagent'
 import type { CollaborationHubConfig, RemoteSeatEndpoint } from '../../lib/company/collaboration-seats.ts'
+import { asRecord } from '../../lib/shared/guards.ts'
 
 export interface OutboundConsultRecord {
   readonly consultId: string
@@ -463,11 +464,6 @@ function parseHubMessage(payload: unknown): HubMessagePayload | undefined {
       ...(typeof rawResult.diagnostic === 'string' ? { diagnostic: rawResult.diagnostic } : {}),
     },
   }
-}
-
-function asRecord(value: unknown): { readonly [key: string]: unknown } | undefined {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) return undefined
-  return value as { readonly [key: string]: unknown }
 }
 
 function startRun(

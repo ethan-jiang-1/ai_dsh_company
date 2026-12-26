@@ -36,8 +36,10 @@ import {
   type PresentedObservation,
 } from './presented-ledger.ts'
 import { parsePresentedLedgerRecord, presentedLedgerRecordSchema } from './presented-schema.ts'
+import { cordisEffectFn, cordisGetService, isCordisFiberInactive } from '../shared/cordis-introspect.ts'
 import { ledgerText, type LedgerLang } from './ledger-language.ts'
 import { writeFailureClause } from '../fs/write-failure.ts'
+import { errorMessage } from '../../lib/shared/error-message.ts'
 
 /** 新 domain 的存储文件名。 */
 export const PRESENTED_DOMAIN_FILE = 'company_run_bundle_ledger.json'
@@ -150,22 +152,7 @@ function domainStore(
 
 /** 取 `ctx.storageDomain`（可选服务；缺席/迟到都不抛）。 */
 export function storageDomainOf(ctx: Context): DomainFacility | undefined {
-  try {
-    const get = (ctx as unknown as { get?: (name: string) => unknown }).get
-    return typeof get === 'function' ? get.call(ctx, 'storageDomain') as DomainFacility | undefined : undefined
-  } catch {
-    return undefined
-  }
-}
-
-/** Cordis `FiberState` 失活阈值（`vendor/cordis/src/fiber.ts`：FAILED=3 / DISPOSED=4 / UNLOADING=5；LOADING=1 / ACTIVE=2 属正常活跃态）。 */
-const FIBER_STATE_INACTIVE = 3
-
-function isFiberDisposingOrDead(ctx: Context): boolean {
-  const fiber = (ctx as unknown as {
-    readonly fiber?: { readonly uid?: unknown; readonly state: number }
-  }).fiber
-  return fiber !== undefined && (fiber.uid === null || fiber.state >= FIBER_STATE_INACTIVE)
+  return cordisGetService(ctx, 'storageDomain') as DomainFacility | undefined
 }
 
 function openPresentedDomainHandle(
@@ -179,8 +166,8 @@ function openPresentedDomainHandle(
   // BUG-479：cleanup 必须在同步期用 ctx.effect 建档，否则 open() 期间卸载会抛 INACTIVE_EFFECT 且漏关 handle。
   let disposed = false
   let handleRef: Domain<typeof presentedDomain> | undefined
-  const effect = (ctx as unknown as { effect?: (callback: () => () => void) => unknown }).effect
-  if (typeof effect === 'function') {
+  const effect = cordisEffectFn(ctx)
+  if (effect !== undefined) {
     try {
       effect.call(ctx, () => () => {
         disposed = true
@@ -189,13 +176,13 @@ function openPresentedDomainHandle(
         if (opened !== undefined) void opened.close().catch(() => { /* intentional-fallback: best-effort handle close on dispose */ })
       })
     } catch (error: unknown) {
-      logDomain(ctx, `company-pack: presented domain lifecycle hook failed (${(error as Error).message}); falling back to host-only file`)
+      logDomain(ctx, `company-pack: presented domain lifecycle hook failed (${errorMessage(error)}); falling back to host-only file`)
       return Promise.resolve(undefined)
     }
   }
   return facility.open(presentedDomain)
     .then(async (handle) => {
-      if (disposed || isFiberDisposingOrDead(ctx)) {
+      if (disposed || isCordisFiberInactive(ctx)) {
         await handle.close().catch(() => { /* intentional-fallback: best-effort handle close after late open */ })
         return undefined
       }
@@ -203,7 +190,7 @@ function openPresentedDomainHandle(
       return handle
     })
     .catch((error: unknown) => {
-      logDomain(ctx, `company-pack：presented domain 打开失败（${(error as Error).message}）；回退 host-only 文件`)
+      logDomain(ctx, `company-pack：presented domain 打开失败（${errorMessage(error)}）；回退 host-only 文件`)
       return undefined
     })
 }

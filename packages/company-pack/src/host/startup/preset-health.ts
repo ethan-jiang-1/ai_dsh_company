@@ -10,6 +10,7 @@
  * 只读：不写公司数据、不做修复、不改变挂载结果。
  */
 import type { Context } from '@deepseek-ai/cordis'
+import { cordisInjectFn } from '../shared/cordis-introspect.ts'
 
 /** registry 一行里本模块关心的字段（`AgentPreset` 的子集）。 */
 export interface PresetHealthRow {
@@ -102,14 +103,12 @@ export function createPresetHealth(ctx: Context): PresetHealth {
     start: () => {
       if (started) return
       started = true
-      const inject = (ctx as unknown as {
-        inject?: (deps: readonly string[], callback: (scoped: unknown) => void) => unknown
-      }).inject
-      if (typeof inject !== 'function') {
+      const inject = cordisInjectFn(ctx)
+      if (inject === undefined) {
         logPresetWarning(ctx, presetHealthAbsentMessage())
         return
       }
-      inject.call(ctx, ['agentPresets'], (scoped) => {
+      inject.call(ctx, ['agentPresets'], (scoped: unknown) => {
         const candidate = (scoped as InjectedScoped).agentPresets
         if (candidate !== undefined) registry = candidate
         warnBroken()

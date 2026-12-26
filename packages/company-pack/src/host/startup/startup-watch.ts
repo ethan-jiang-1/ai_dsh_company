@@ -16,6 +16,7 @@ import { existsSync, statSync, watch as fsWatch } from 'node:fs'
 import { targetWorkspaceWriteBlockReason } from '../run-bundle/bundle-manifest.ts'
 import { dirname, relative, resolve, sep } from 'node:path'
 import type { StartupOptions, WikiCheck } from '../../lib/startup/startup-settings.ts'
+import { errorMessage } from '../../lib/shared/error-message.ts'
 import {
   checkWikiPointer,
   enumerateStartupOptions,
@@ -128,7 +129,7 @@ export class StartupOptionsWatch {
         writeStartupOptionsFile(workspace, next)
       }
     } catch (error) {
-      this.warn(`派生启动策略选项失败：${(error as Error).message}`)
+      this.warn(`派生启动策略选项失败：${errorMessage(error)}`)
     }
     this.rearm(workspace, settings.wiki)
     return next
@@ -174,7 +175,7 @@ export class StartupOptionsWatch {
     try {
       return this.port.watch(path, listener)
     } catch (error) {
-      this.warn(`watch ${path} 失败（新鲜度降级）：${(error as Error).message}`)
+      this.warn(`watch ${path} 失败（新鲜度降级）：${errorMessage(error)}`)
       return null
     }
   }
@@ -192,7 +193,7 @@ export class StartupOptionsWatch {
       try {
         this.sync(workspace)
       } catch (error) {
-        this.warn(`重算启动策略选项失败：${(error as Error).message}`)
+        this.warn(`重算启动策略选项失败：${errorMessage(error)}`)
       }
     }, this.debounceMs)
     // 后台 watcher 不该拖住宿主退出。

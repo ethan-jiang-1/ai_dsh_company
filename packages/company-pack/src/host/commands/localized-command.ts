@@ -6,20 +6,15 @@
  */
 import type { Context } from '@deepseek-ai/cordis'
 import type { CompanyLanguageState } from '../language/company-language.ts'
+import { cordisEffectFn, isCordisFiberInactive } from '../shared/cordis-introspect.ts'
 
 /** vendor `commands.register` 的入参类型（避免为一个签名引整个包）。 */
 export type CommandDefinition = Parameters<Context['commands']['register']>[0]
 
-/** Cordis `FiberState` 失活阈值（`vendor/cordis/src/fiber.ts`：FAILED=3 / DISPOSED=4 / UNLOADING=5；LOADING=1 / ACTIVE=2 允许注册）。 */
-const FIBER_STATE_INACTIVE = 3
-
 function isEffectContextActive(ctx: Context): boolean {
-  const fiber = (ctx as unknown as {
-    readonly fiber?: { readonly uid?: unknown; readonly state: number }
-  }).fiber
-  if (fiber !== undefined && (fiber.uid === null || fiber.state >= FIBER_STATE_INACTIVE)) return false
-  const effect = (ctx as unknown as { effect?: (callback: () => () => void, label?: string) => () => void }).effect
-  if (typeof effect !== 'function') return true
+  if (isCordisFiberInactive(ctx)) return false
+  const effect = cordisEffectFn(ctx)
+  if (effect === undefined) return true
   try {
     const probe = effect.call(ctx, () => () => {}, 'company-pack.localized-active-probe')
     probe()
@@ -42,8 +37,8 @@ export function registerLocalizedRegistration(
   if (language === undefined) return
   let active = true
   let unsubscribe = () => {}
-  const effect = (ctx as unknown as { effect?: (callback: () => () => void) => unknown }).effect
-  if (typeof effect === 'function') {
+  const effect = cordisEffectFn(ctx)
+  if (effect !== undefined) {
     effect.call(ctx, () => () => {
       active = false
       unsubscribe()

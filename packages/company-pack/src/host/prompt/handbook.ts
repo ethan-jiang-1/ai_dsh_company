@@ -19,6 +19,7 @@ import { RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
 import { readCompanyFile } from '../run-bundle/company-root.ts'
 import { injectEachAgent } from '../run-bundle/for-each-agent.ts'
 import { resolveCompanySessionRoot } from '../workspace/session-company-root.ts'
+import { cordisGetService } from '../shared/cordis-introspect.ts'
 
 export const HANDBOOK_SECTION = 'company:handbook'
 export const GOVERNANCE_INVARIANTS_CONTEXT = 'company:governance-invariants'
@@ -178,7 +179,6 @@ interface PresetReader {
 /** 读 agent 当前 preset id；没有 preset 服务（测试/无 preset 组合）时返回 undefined。 */
 export function composedPresetOf(ctx: Context | undefined): string | undefined {
   if (ctx === undefined) return undefined
-  const get = (ctx as unknown as { get?: (name: string) => unknown }).get
-  const presets = get?.('agentPresets') as PresetReader | undefined
+  const presets = cordisGetService(ctx, 'agentPresets') as PresetReader | undefined
   return presets?.composedPreset?.(ctx)
 }

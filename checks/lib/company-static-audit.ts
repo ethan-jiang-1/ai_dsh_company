@@ -1016,12 +1016,22 @@ function isAsUnknownAsExpr(node: ts.Node): boolean {
 }
 
 function isRecordUnknownType(node: ts.Node): boolean {
-  if (!ts.isTypeReferenceNode(node) || !ts.isIdentifier(node.typeName) || node.typeName.text !== 'Record') return false
-  const args = node.typeArguments
-  return args !== undefined
-    && args.length === 2
-    && args[0]?.kind === ts.SyntaxKind.StringKeyword
-    && args[1]?.kind === ts.SyntaxKind.UnknownKeyword
+  if (ts.isTypeReferenceNode(node) && ts.isIdentifier(node.typeName) && node.typeName.text === 'Record') {
+    const args = node.typeArguments
+    return args !== undefined
+      && args.length === 2
+      && args[0]?.kind === ts.SyntaxKind.StringKeyword
+      && args[1]?.kind === ts.SyntaxKind.UnknownKeyword
+  }
+  if (ts.isTypeLiteralNode(node) && node.members.length === 1) {
+    const member = node.members[0]
+    if (member !== undefined && ts.isIndexSignatureDeclaration(member) && member.parameters.length === 1) {
+      const param = member.parameters[0]
+      return param?.type?.kind === ts.SyntaxKind.StringKeyword
+        && member.type.kind === ts.SyntaxKind.UnknownKeyword
+    }
+  }
+  return false
 }
 
 function isTrivialFallbackReturnExpr(expr: ts.Expression | undefined): boolean {
@@ -1147,8 +1157,16 @@ function checkTypeEscapesAndSmells(
       } else if (isAsUnknownAsExpr(node)) {
         fileAsUnknownAs += 1
         metrics.asUnknownAs += 1
-      } else if (ts.isAsExpression(node) && isJsonParseCall(node.expression)) {
+      } else if (isJsonParseCall(node.expression) && node.type.kind !== ts.SyntaxKind.UnknownKeyword) {
         metrics.jsonParseAs += 1
+        const { line, col } = lineOf(sf, node)
+        violations.push({
+          rule: 'R3:no-json-parse-as',
+          file: relFile,
+          line,
+          col,
+          message: 'Forbidden bare `JSON.parse(...) as T` in src/ — parse into `unknown` and narrow with `isRecord()` or a schema validator instead',
+        })
       }
     }
     if (isRecordUnknownType(node)) {

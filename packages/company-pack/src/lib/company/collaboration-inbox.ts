@@ -4,6 +4,7 @@
  * Pure, client-safe, zero Node builtins, zero CJK literals.
  */
 import { isRoleId, type RoleId } from '../shared/role-copy.ts'
+import { asRecord, type UnknownRecord } from '../shared/guards.ts'
 import type { ViewerSeatsMode } from './viewer-seats.ts'
 
 export const HUB_NOTICE_PREFIX = 'dsh-notice:v1:'
@@ -185,12 +186,10 @@ export function encodeHubNoticePayload(payload: HubNoticePayload): string {
   return `${HUB_NOTICE_PREFIX}${JSON.stringify(payload)}`
 }
 
-type JsonRecord = { readonly [key: string]: unknown }
+type JsonRecord = Readonly<UnknownRecord>
 
 function asObj(value: unknown): JsonRecord | null {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-    ? (value as JsonRecord)
-    : null
+  return asRecord(value) ?? null
 }
 
 function optStr(obj: JsonRecord, key: string): string | undefined {
@@ -338,9 +337,7 @@ function clipInboxStrings(value: unknown): unknown {
   }
   if (Array.isArray(value)) return value.map(clipInboxStrings)
   if (typeof value === 'object' && value !== null) {
-    const out: { [key: string]: unknown } = {}
-    for (const [key, item] of Object.entries(value)) out[key] = clipInboxStrings(item)
-    return out
+    return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, clipInboxStrings(item)]))
   }
   return value
 }

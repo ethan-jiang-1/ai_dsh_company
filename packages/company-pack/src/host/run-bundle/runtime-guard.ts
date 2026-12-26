@@ -16,12 +16,14 @@ import { pathExists } from '../fs/safe-file.ts'
 import { join } from 'node:path'
 import { validateCompanyHome } from './bootstrap.ts'
 import { currentPackMetadata, readBundleManifestState, type BundleManifestState } from './bundle-manifest.ts'
+import { cordisEffectFn } from '../shared/cordis-introspect.ts'
 import { acquireCompanyLease } from './lease.ts'
 import { profilesWithCompanyPack } from './profiles.ts'
 import { canonicalPath } from './paths.ts'
 import { readSavedWorkspace, resolveWorkspace, writeSavedWorkspace, type WorkspaceSource } from '../workspace/workspace-resolution.ts'
 import { companyLogger } from '../logging/host-observability.ts'
 import { blockCompanyWrites, unblockCompanyWrites } from './write-gate.ts'
+import { errorMessage } from '../../lib/shared/error-message.ts'
 
 /** 一次 apply 的运行前提（后续注册与自举都从这里取事实）。 */
 export interface CompanyRuntime {
@@ -63,7 +65,7 @@ export function prepareCompanyRuntime(ctx: Context): CompanyRuntime {
     dataBlocked = true
   }
 
-  const effect = (ctx as unknown as { effect?: (callback: () => () => void) => unknown }).effect
+  const effect = cordisEffectFn(ctx)
   const writeGateLog = companyLogger(ctx, 'write-gate')
   const guardOwner = Symbol('runtime-guard')
   let ownsWriteBlock = false
@@ -74,7 +76,7 @@ export function prepareCompanyRuntime(ctx: Context): CompanyRuntime {
     }
   }
   const registerCleanup = (fn: () => void): void => {
-    if (typeof effect === 'function') effect.call(ctx, () => fn)
+    if (effect !== undefined) effect.call(ctx, () => fn)
   }
 
   const resolution = resolveWorkspace({ dshHome })
@@ -205,7 +207,7 @@ export function prepareCompanyRuntime(ctx: Context): CompanyRuntime {
         + `（${profiles.join('、')}）；方法层/记录/账本都是公司级共享；建议固定一个 company profile`)
     }
   } catch (error) {
-    logRuntime(ctx, 'warn', `company-pack profile 体检跳过（不影响运行）：${(error as Error).message}`)
+    logRuntime(ctx, 'warn', `company-pack profile 体检跳过（不影响运行）：${errorMessage(error)}`)
   }
 
   return {

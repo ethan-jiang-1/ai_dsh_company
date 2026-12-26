@@ -4,6 +4,7 @@
  * wrapping live in the host layer, not here.
  */
 import { isRoleId } from '../shared/role-copy.ts'
+import { errorMessage } from '../shared/error-message.ts'
 
 export type SeatProvider = 'spawn' | 'company-node'
 
@@ -89,7 +90,7 @@ export function parseCollaborationSeats(raw: string): CollaborationSeatsParseRes
   try {
     value = JSON.parse(raw)
   } catch (error) {
-    return { ok: false, error: `collaboration.json JSON parse failed: ${(error as Error).message}` }
+    return { ok: false, error: `collaboration.json JSON parse failed: ${errorMessage(error)}` }
   }
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
     return { ok: false, error: 'collaboration.json top level must be an object' }

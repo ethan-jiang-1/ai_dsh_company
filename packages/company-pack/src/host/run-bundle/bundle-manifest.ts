@@ -31,6 +31,7 @@ import { fileURLToPath } from 'node:url'
 import { isRecord } from '../../lib/shared/guards.ts'
 import { RUN_BUNDLE_REL } from './run-bundle.ts'
 import { appendRotatingLine } from '../logging/rotating-log.ts'
+import { errorMessage } from '../../lib/shared/error-message.ts'
 import {
   BUNDLE_MANIFEST_VERSION,
   isSafeBundleId,
@@ -237,7 +238,7 @@ export function readBundleManifestState(workspace: string, expectedPack?: PackMe
     }
     return { status: 'ok', path, manifest: validation.manifest }
   } catch (error) {
-    return { status: 'corrupt', path, error: (error as Error).message }
+    return { status: 'corrupt', path, error: errorMessage(error) }
   }
 }
 

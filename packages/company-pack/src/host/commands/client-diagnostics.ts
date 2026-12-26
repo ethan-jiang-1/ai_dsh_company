@@ -23,6 +23,7 @@ import { sanitizeHostPath } from '../../lib/shared/path-sanitize.ts'
 import { isRecord } from '../../lib/shared/guards.ts'
 import type { CompanyLeaseStatus } from '../run-bundle/lease.ts'
 import { companyWriteBlockReason, companyWriteBlockReasonEn } from '../run-bundle/write-gate.ts'
+import { errorMessage } from '../../lib/shared/error-message.ts'
 
 /** 诊断日志落点（相对 DSH_HOME；宿主日志，不是公司数据）。 */
 export const CLIENT_ERRORS_REL = 'logs/company-client-errors.log'
@@ -284,7 +285,7 @@ export function registerClientDiagnostics(
       try {
         appendRotatingLine(path, `${JSON.stringify({ at: new Date().toISOString(), entry })}\n`, CLIENT_ERRORS_MAX_BYTES)
       } catch (error) {
-        const detail = sanitizeHostPath((error as Error).message)
+        const detail = sanitizeHostPath(errorMessage(error))
         return { kind: 'error' as const, text: text(`诊断写入失败：${detail}`, `Writing the diagnostic failed: ${detail}`) }
       }
       return { kind: 'success' as const, text: text(`已记录客户端错误（${CLIENT_ERRORS_REL}）。`, `Client error recorded (${CLIENT_ERRORS_REL}).`) }

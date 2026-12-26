@@ -41,32 +41,14 @@
   "packages/company-pack/src/client/wiring/error-ring.ts": {
     "d02f496b49771be2e9b15b001128edc6cee727d4049824d20be12a4043c0e4c8": 1
   },
-  "packages/company-pack/src/host/commands/localized-command.ts": {
-    "38a7cf3dfd5da2f739390f5b233b97731f3bfa1ac3a51fdb8e1594735764bb80": 3
-  },
-  "packages/company-pack/src/host/cultivation/cultivation-context-read.ts": {
-    "38a7cf3dfd5da2f739390f5b233b97731f3bfa1ac3a51fdb8e1594735764bb80": 1
-  },
   "packages/company-pack/src/host/cultivation/cultivation.ts": {
-    "38a7cf3dfd5da2f739390f5b233b97731f3bfa1ac3a51fdb8e1594735764bb80": 2,
     "d02f496b49771be2e9b15b001128edc6cee727d4049824d20be12a4043c0e4c8": 1
   },
-  "packages/company-pack/src/host/delegation/delegation-terminal.ts": {
-    "38a7cf3dfd5da2f739390f5b233b97731f3bfa1ac3a51fdb8e1594735764bb80": 1,
-    "90c4112ed922aaa80fad3a1ba370391314436e75870659362b9aed30da2e4b0c": 1
-  },
   "packages/company-pack/src/host/delegation/subagent-retry.ts": {
-    "38a7cf3dfd5da2f739390f5b233b97731f3bfa1ac3a51fdb8e1594735764bb80": 1,
-    "90c4112ed922aaa80fad3a1ba370391314436e75870659362b9aed30da2e4b0c": 3
+    "90c4112ed922aaa80fad3a1ba370391314436e75870659362b9aed30da2e4b0c": 2
   },
   "packages/company-pack/src/host/delegation/workflow-runs.ts": {
     "90c4112ed922aaa80fad3a1ba370391314436e75870659362b9aed30da2e4b0c": 1
-  },
-  "packages/company-pack/src/host/language/company-language.ts": {
-    "38a7cf3dfd5da2f739390f5b233b97731f3bfa1ac3a51fdb8e1594735764bb80": 1
-  },
-  "packages/company-pack/src/host/ledger/presented-domain.ts": {
-    "38a7cf3dfd5da2f739390f5b233b97731f3bfa1ac3a51fdb8e1594735764bb80": 3
   },
   "packages/company-pack/src/host/logging/host-observability.ts": {
     "f84f62d020c09ef63562c2eebaf2bf835ad35b4950a925978cfa95d1bed11633": 2
@@ -74,17 +56,8 @@
   "packages/company-pack/src/host/prompt/contracts.ts": {
     "90c4112ed922aaa80fad3a1ba370391314436e75870659362b9aed30da2e4b0c": 1
   },
-  "packages/company-pack/src/host/prompt/handbook.ts": {
-    "38a7cf3dfd5da2f739390f5b233b97731f3bfa1ac3a51fdb8e1594735764bb80": 1
-  },
   "packages/company-pack/src/host/run-bundle/lease.ts": {
     "fb31e068f035238c35251421e782629f963514233451cd2aa8ea62ef076d1fff": 1
-  },
-  "packages/company-pack/src/host/run-bundle/runtime-guard.ts": {
-    "38a7cf3dfd5da2f739390f5b233b97731f3bfa1ac3a51fdb8e1594735764bb80": 1
-  },
-  "packages/company-pack/src/host/startup/preset-health.ts": {
-    "38a7cf3dfd5da2f739390f5b233b97731f3bfa1ac3a51fdb8e1594735764bb80": 1
   },
   "packages/company-pack/src/host/startup/startup-watch.ts": {
     "fb31e068f035238c35251421e782629f963514233451cd2aa8ea62ef076d1fff": 1

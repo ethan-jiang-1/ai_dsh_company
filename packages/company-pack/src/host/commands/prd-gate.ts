@@ -28,6 +28,7 @@ import { validateProductDocs } from '../../lib/docs/prd-check.ts'
 import { formatDeliveryProblems, loadDeliveryRulesForMode } from './delivery-command.ts'
 import { buildReqCheckOptions, isCustomLayeredProductType, resolveProductTypeFromTexts, validateProductTypeLayers } from './req-command.ts'
 import { companyLogger, recordCompanySessionTrace, type PresentGateTrace } from '../logging/host-observability.ts'
+import { errorMessage } from '../../lib/shared/error-message.ts'
 
 /** 闸门只读这次调用的几件事（结构最小面，测试可直接构造）。 */
 export interface GateToolCall {
@@ -177,7 +178,7 @@ function inspectLexicalDeliverablePath(path: string, cwd: string | undefined): D
     segments = resolveCompanySegments(relInsideCompany, { allowRoot: false, stripCompanyPrefix: false }).segments
   } catch (error) {
     return combinedMentionsDeliverables
-      ? { kind: 'unsafe', slug: slugHint, reason: (error as Error).message }
+      ? { kind: 'unsafe', slug: slugHint, reason: errorMessage(error) }
       : { kind: 'non-deliverable' }
   }
   const firstSegment = canonicalSegmentLower(segments[0] ?? '')
@@ -307,7 +308,7 @@ export function gateToolCall(exec: GateToolCall, deps: PrdGateDeps): PreToolDeci
     try {
       verifyCompanySubpathAt(inspected.companyRoot, inspected.relInsideCompany, lang)
     } catch (error) {
-      return deny(denyShape(inspected.slug, sanitizeHostPath(path), (error as Error).message, tr, lang), { slug: inspected.slug, reason: 'unsafe-subpath', errorsCount: 1 })
+      return deny(denyShape(inspected.slug, sanitizeHostPath(path), errorMessage(error), tr, lang), { slug: inspected.slug, reason: 'unsafe-subpath', errorsCount: 1 })
     }
     const target = inspected
     const targetKey = `${target.companyRoot}\u0000${target.slug}`

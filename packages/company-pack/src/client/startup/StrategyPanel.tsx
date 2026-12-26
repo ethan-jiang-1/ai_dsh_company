@@ -22,6 +22,7 @@ import {
 import type { StartupFace, StartupStore } from '../contract/startup-store.ts'
 import { cx } from '../contract/cx.ts'
 import s from './StrategyPanel.module.css'
+import { errorMessage } from '../../lib/shared/error-message.ts'
 
 export {
   formatStartupOptionLabel,
@@ -309,7 +310,7 @@ export function StrategyPanel(props: StrategyPanelProps): ReactNode {
       await load(targetSession, controller.signal)
     } catch (cause) {
       if (!mountedRef.current || activeSessionRef.current !== targetSession) return
-      setErrorState({ sessionId: targetSession, message: (cause as Error).message })
+      setErrorState({ sessionId: targetSession, message: errorMessage(cause) })
     } finally {
       if (mountedRef.current && activeSessionRef.current === targetSession) {
         inFlightRef.current = false

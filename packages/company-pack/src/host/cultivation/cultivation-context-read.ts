@@ -9,6 +9,7 @@
  */
 import { isRecord } from '../../lib/shared/guards.ts'
 import type { Context } from '@deepseek-ai/cordis'
+import { cordisGetService } from '../shared/cordis-introspect.ts'
 import { readFileInsideState } from '../fs/safe-file.ts'
 import { join } from 'node:path'
 import {
@@ -56,10 +57,7 @@ function errorMessage(error: unknown, t: ContextText): string {
 }
 
 function sessionQueryOf(ctx: Context): SessionQueryLike | undefined {
-  const getter = (ctx as unknown as { get?: (name: string) => unknown }).get
-  if (typeof getter !== 'function') return undefined
-  const value = getter.call(ctx, 'sessionQuery')
-  return value as SessionQueryLike | undefined
+  return cordisGetService(ctx, 'sessionQuery') as SessionQueryLike | undefined
 }
 
 // BUG-498：observeSession 返回带 Symbol.dispose 的会话观察租约，读完/提前返回必须释放以免钉死冷会话。

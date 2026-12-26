@@ -2,6 +2,8 @@
  * 2B-4 pure company pulse snapshot model (`.dsh-company/collaboration-pulse.json`).
  * Client-safe, zero Node builtins, zero CJK literals, metadata counts only.
  */
+import { asRecord as asUnknownRecord, type UnknownRecord } from '../shared/guards.ts'
+
 export interface CollaborationPulseSeatCount {
   readonly seat: string
   readonly consults: number
@@ -24,12 +26,10 @@ export const EMPTY_COLLABORATION_PULSE: CollaborationPulseSnapshot = Object.free
   seats: Object.freeze([]),
 })
 
-type JsonRecord = { readonly [key: string]: unknown }
+type JsonRecord = Readonly<UnknownRecord>
 
 function asRecord(value: unknown): JsonRecord | null {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-    ? (value as JsonRecord)
-    : null
+  return asUnknownRecord(value) ?? null
 }
 
 function asCount(value: unknown): number | undefined {

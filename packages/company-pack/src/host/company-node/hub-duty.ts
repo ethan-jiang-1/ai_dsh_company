@@ -9,6 +9,7 @@ export { sleepWithSignal }
 import type { DutyConsultInput, DutyConsultReply } from './duty-shell.ts'
 import { defaultCompanyHubFetch, type CompanyHubFetch, type CompanyHubFetchInit } from './provider.ts'
 import { enqueueHubNotice, readHubNoticeOutbox, recordHubNoticeAttempt, removeHubNotice } from './hub-notice-outbox.ts'
+import { asRecord, type UnknownRecord } from '../../lib/shared/guards.ts'
 
 export interface HubDutyWorkerOptions {
   readonly seat: string
@@ -533,7 +534,7 @@ async function requestJson(
   return await response.json()
 }
 
-function messageFromPayload(payload: { readonly [key: string]: unknown } | undefined): HubMessageView {
+function messageFromPayload(payload: Readonly<UnknownRecord> | undefined): HubMessageView {
   if (payload === undefined) throw new Error('Hub message response is invalid')
   if (payload.ok !== true) throw new Error('Hub message response is invalid')
   const message = payload.message
@@ -541,11 +542,6 @@ function messageFromPayload(payload: { readonly [key: string]: unknown } | undef
     throw new Error('Hub message response is invalid')
   }
   return message as HubMessageView
-}
-
-function asRecord(value: unknown): { readonly [key: string]: unknown } | undefined {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) return undefined
-  return value as { readonly [key: string]: unknown }
 }
 
 function isAborted(signal: AbortSignal): boolean {

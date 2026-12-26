@@ -5,6 +5,7 @@
  */
 
 import { zh, type CompanyT } from '../locales.ts'
+import { isRecord } from '../../lib/shared/guards.ts'
 
 export const HEARTBEAT_KEY = 'dsh-company-pack/instances/v1'
 const KEY = HEARTBEAT_KEY
@@ -16,10 +17,6 @@ const BANNER_ID = 'dsh-instance-guard-banner'
 const fallbackWarning = (count: number): string =>
   zh['instanceGuard.warning'].replace('{count}', String(count))
 
-function isPlainRecord(value: unknown): value is { [key: string]: unknown } {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
-
 /** 纯判据：心跳簿里是否有别人（非 selfId）的新鲜（<20s）心跳。有 ⇒ 返回横幅文案。 */
 export function shouldWarn(raw: string | null, now: number, selfId: string, t?: CompanyT): string | null {
   let parsed: unknown = {}
@@ -29,7 +26,7 @@ export function shouldWarn(raw: string | null, now: number, selfId: string, t?: 
     return null
   }
   // BUG-989：合法 JSON `"null"` / 数组 / 原始值不是对象，不得抛 TypeError 阻断启动。
-  if (!isPlainRecord(parsed)) return null
+  if (!isRecord(parsed)) return null
   const beats = parsed
   // 双边窗口：既不能太旧，也不能来自未来（负年龄不是新鲜，BUG-364）。
   const others = Object.entries(beats).filter(([id, ts]) => id !== selfId
@@ -42,20 +39,19 @@ export function shouldWarn(raw: string | null, now: number, selfId: string, t?: 
 function writeBeat(selfId: string): void {
   try {
     const win = window
-    let beats: { [key: string]: unknown } = {}
+    const now = Date.now()
+    const beats: Record<string, number> = {}
     try {
       const parsed: unknown = JSON.parse(win.localStorage.getItem(KEY) ?? '{}')
-      beats = isPlainRecord(parsed) ? parsed : {}
-    } catch { /* intentional-fallback: reset corrupt heartbeat store */ beats = {} }
-    const now = Date.now()
-    beats[selfId] = now
-    // 顺手裁掉过期/超前邻居：坏记录不再长期留在存储里反复判真（BUG-364）。
-    for (const [id, ts] of Object.entries(beats)) {
-      if (id === selfId) continue
-      if (typeof ts !== 'number' || !Number.isFinite(ts) || ts > now + SKEW_MS || now - ts >= STALE_MS) {
-        Reflect.deleteProperty(beats, id)
+      if (isRecord(parsed)) {
+        for (const [id, ts] of Object.entries(parsed)) {
+          if (id !== selfId && typeof ts === 'number' && Number.isFinite(ts) && ts <= now + SKEW_MS && now - ts < STALE_MS) {
+            beats[id] = ts
+          }
+        }
       }
-    }
+    } catch { /* intentional-fallback: reset corrupt heartbeat store */ }
+    beats[selfId] = now
     win.localStorage.setItem(KEY, JSON.stringify(beats))
   } catch { /* intentional-fallback: localStorage 不可用（隐私模式等）探活退场 */ }
 }
@@ -103,7 +99,7 @@ export function startInstanceGuard(
     try {
       const win = window
       const parsed: unknown = JSON.parse(win.localStorage.getItem(KEY) ?? '{}')
-      if (!isPlainRecord(parsed)) return
+      if (!isRecord(parsed)) return
       Reflect.deleteProperty(parsed, selfId)
       win.localStorage.setItem(KEY, JSON.stringify(parsed))
     } catch { /* intentional-fallback: localStorage 不可用卸载清理退场 */ }

@@ -25,6 +25,7 @@ import { redactHostPaths } from '../fs/write-failure.ts'
 import { writeCompanyAtomic } from '../run-bundle/company-root.ts'
 import { createCompanySeatsService } from '../workspace/company-seats.ts'
 import { ROSTER, type CultivationStorage } from './cultivation-storage.ts'
+import { errorMessage } from '../../lib/shared/error-message.ts'
 
 export type CultivationDispatchText = (zh: string, en: string) => string
 export type CultivationDispatchResult = { readonly kind: 'error' | 'success'; readonly text: string }
@@ -91,7 +92,7 @@ export function backfillRoleInterfaceCards(
       writeCompanyAtomic(root, `${RUN_BUNDLE_PATHS.kb}/${role}/interface.md`, renderRoleInterfaceCard(card))
     }
   } catch (error) {
-    warn(`company-pack: interface card backfill skipped: ${(error as Error).message}`)
+    warn(`company-pack: interface card backfill skipped: ${errorMessage(error)}`)
   }
 }
 

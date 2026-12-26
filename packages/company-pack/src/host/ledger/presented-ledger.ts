@@ -24,6 +24,7 @@ import { readCompanyFile, companyFileProblem, writeCompanyAtomic } from '../run-
 import { canonicalPath } from '../run-bundle/paths.ts'
 import { readCatalog } from './catalog-state.ts'
 import { writeFailureClause } from '../fs/write-failure.ts'
+import { errorMessage } from '../../lib/shared/error-message.ts'
 import {
   cloneOwnBoolMap,
   parsePresentedLedgerRecord,
@@ -44,7 +45,7 @@ export function readPresentedLedger(workspace: string): PresentedLedgerState {
     const raw: unknown = JSON.parse(read.text)
     return parsePresentedLedgerRecord(raw, path)
   } catch (error) {
-    return { status: 'corrupt', path, error: (error as Error).message }
+    return { status: 'corrupt', path, error: errorMessage(error) }
   }
 }
 

@@ -23,6 +23,7 @@ import { basename, dirname, join } from 'node:path'
 import { blockCompanyWrites, unblockCompanyWrites } from './write-gate.ts'
 import { writeFailureClause } from '../fs/write-failure.ts'
 import { isRecord } from '../../lib/shared/guards.ts'
+import { errorMessage } from '../../lib/shared/error-message.ts'
 
 export const LEASE_FILENAME = 'company-pack.lock'
 
@@ -354,8 +355,8 @@ export function acquireCompanyLease(
       return {
         acquired: false,
         path,
-        reason: `writer lease 不可读，拒绝接管：${(error as Error).message}`,
-        reasonEn: `Writer lease is unreadable, refusing takeover: ${(error as Error).message}`,
+        reason: `writer lease 不可读，拒绝接管：${errorMessage(error)}`,
+        reasonEn: `Writer lease is unreadable, refusing takeover: ${errorMessage(error)}`,
       }
     }
     // 新建 0 字节文件可能正处于另一进程 wx → write 的短暂窗口内，给予宽限不误删（BUG-1000）。

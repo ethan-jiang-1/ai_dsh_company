@@ -33,6 +33,7 @@ import { companyWriteBlockReason } from '../run-bundle/write-gate.ts'
 import { canonicalPath } from '../run-bundle/paths.ts'
 import { emptyPresentedLedger, presentedOf, readPresentedLedger, type PresentedLedger } from './presented-ledger.ts'
 import { ledgerText, type LedgerLang } from './ledger-language.ts'
+import { errorMessage } from '../../lib/shared/error-message.ts'
 
 export { CATALOG_REL, catalogPath, readCatalog, readCatalogState, type CatalogReadState } from './catalog-state.ts'
 export { PRESENTED_LEDGER_REL, presentedLedgerPath } from './presented-ledger.ts'
@@ -73,7 +74,7 @@ export function scanCatalogEntries(
     if (!dirInfo.isDirectory()) { warnings.push(tr(`${dir} 不是目录`, `${dir} is not a directory`)); continue }
     let children
     try { children = listDirectoryEntries(dir) } catch (error) {
-      warnings.push(tr(`${dir} 无法扫描：${(error as Error).message}`, `${dir} cannot be scanned: ${(error as Error).message}`))
+      warnings.push(tr(`${dir} 无法扫描：${errorMessage(error)}`, `${dir} cannot be scanned: ${errorMessage(error)}`))
       continue
     }
     for (const item of children) {
@@ -108,7 +109,7 @@ export function scanCatalogEntries(
       let body = ''
       if (metaIsFile) {
         try { body = readHostTextStrict(metaPath) } catch (error) {
-          warnings.push(tr(`${metaPath} 不可读：${(error as Error).message}，按无 meta 处理`, `${metaPath} is unreadable: ${(error as Error).message}; treated as no meta`))
+          warnings.push(tr(`${metaPath} 不可读：${errorMessage(error)}，按无 meta 处理`, `${metaPath} is unreadable: ${errorMessage(error)}; treated as no meta`))
         }
       }
       const parsedMeta = parseMeta(body)
@@ -164,7 +165,7 @@ function backupUnreadableCatalog(companyHome: string, path: string, warnings: st
       renameHostPath(path, backupPath)
       return backupPath
     } catch (error) {
-      warnings.push(tr(`旧索引备份失败：${(error as Error).message}`, `Backing up the old index failed: ${(error as Error).message}`))
+      warnings.push(tr(`旧索引备份失败：${errorMessage(error)}`, `Backing up the old index failed: ${errorMessage(error)}`))
       return null
     }
   }
@@ -232,7 +233,7 @@ export function regenerateCatalog(
   let ledgerBody = ''
   if (ledgerIsFile) {
     try { ledgerBody = readHostTextStrict(ledgerPath) } catch (error) {
-      warnings.push(tr(`${ledgerPath} 不可读：${(error as Error).message}，按空账本处理`, `${ledgerPath} is unreadable: ${(error as Error).message}; treated as an empty ledger`))
+      warnings.push(tr(`${ledgerPath} 不可读：${errorMessage(error)}，按空账本处理`, `${ledgerPath} is unreadable: ${errorMessage(error)}; treated as an empty ledger`))
     }
   }
   const catalog = buildDeliverablesCatalog({
@@ -246,7 +247,7 @@ export function regenerateCatalog(
   try {
     ensureCompanyDir(companyHome, 'kb', { create: true })
   } catch (error) {
-    const message = tr(`catalog 输出目录不安全：${(error as Error).message}`, `The catalog output directory is unsafe: ${(error as Error).message}`)
+    const message = tr(`catalog 输出目录不安全：${errorMessage(error)}`, `The catalog output directory is unsafe: ${errorMessage(error)}`)
     warnings.push(message)
     return { written: false, catalog: previous, path, warnings, badShapeCount, writeError: message }
   }
@@ -297,6 +298,6 @@ export function ensureSecondaryWorkspaceCatalog(
     for (const warning of result.warnings) logger?.warn?.(`company-pack: catalog skipped malformed entry: ${warning}`)
     if (result.written) logger?.info?.(`company-pack: secondary catalog generated (${result.path})`)
   } catch (error) {
-    logger?.warn?.(`company-pack: secondary catalog skipped (${(error as Error).message})`)
+    logger?.warn?.(`company-pack: secondary catalog skipped (${errorMessage(error)})`)
   }
 }

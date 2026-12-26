@@ -7,6 +7,7 @@ import { join } from 'node:path'
 import type { HubDocRecord } from '../hub/hub-store.ts'
 import { sharedDocOwner } from '../../lib/company/shared-doc-paths.ts'
 import { RUN_BUNDLE_DIR, RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
+import { asRecord } from '../../lib/shared/guards.ts'
 import { listPlainTextFilesInside, readFileInsideState, removeTextInside, writeTextInside } from '../fs/safe-file.ts'
 import { defaultCompanyHubFetch, type CompanyHubFetch } from './provider.ts'
 import { sleepWithSignal } from './hub-duty.ts'
@@ -489,11 +490,6 @@ function parseDoc(value: unknown, includeText: boolean): HubDocRecord | undefine
     scope: doc.scope,
     ...(includeText && typeof doc.text === 'string' ? { text: doc.text } : {}),
   }
-}
-
-function asRecord(value: unknown): { readonly [key: string]: unknown } | undefined {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) return undefined
-  return value as { readonly [key: string]: unknown }
 }
 
 function sha256Text(text: string): string {

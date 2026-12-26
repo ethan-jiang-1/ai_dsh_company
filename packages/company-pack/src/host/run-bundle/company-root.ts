@@ -22,6 +22,7 @@ import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { RUN_BUNDLE_DIR } from '../../lib/shared/run-bundle-paths.ts'
 import { assertCompanyWritesAllowed } from './write-gate.ts'
+import { errorMessage } from '../../lib/shared/error-message.ts'
 
 /** 公司盘路径不安全（symlink/文件占目录/越界）。 */
 export class UnsafeCompanyPathError extends Error {
@@ -132,7 +133,7 @@ function walkSegmentList(root: string, segments: readonly string[], create: bool
     if (info === null) {
       if (!create) return current
       try { ensureHostDir(current) } catch (error) {
-        throw unsafePath(`无法创建公司盘子目录：${current}（${(error as Error).message}）`, `Cannot create company disk subdirectory: ${current} (${(error as Error).message})`, lang)
+        throw unsafePath(`无法创建公司盘子目录：${current}（${errorMessage(error)}）`, `Cannot create company disk subdirectory: ${current} (${errorMessage(error)})`, lang)
       }
       info = lstatOrNull(current)
       if (info === null) {
@@ -198,7 +199,7 @@ function recheckParent(
     }
   } catch (error) {
     if (error instanceof UnsafeCompanyPathError) throw error
-    throw unsafePath(`公司盘父目录在写入期间不可解析：${parentSegments.join('/')}（${(error as Error).message}）`, `Company disk parent directory became unresolvable during write: ${parentSegments.join('/')} (${(error as Error).message})`, lang)
+    throw unsafePath(`公司盘父目录在写入期间不可解析：${parentSegments.join('/')}（${errorMessage(error)}）`, `Company disk parent directory became unresolvable during write: ${parentSegments.join('/')} (${errorMessage(error)})`, lang)
   }
 }
 
@@ -247,7 +248,7 @@ export function ensureCompanyRoot(workspace: string, options: { readonly create?
   if (info === null) {
     if (options.create !== true) return root
     try { ensureHostDir(root) } catch (error) {
-      throw unsafePath(`无法创建公司盘根：${root}（${(error as Error).message}）`, `Cannot create company disk root: ${root} (${(error as Error).message})`, lang)
+      throw unsafePath(`无法创建公司盘根：${root}（${errorMessage(error)}）`, `Cannot create company disk root: ${root} (${errorMessage(error)})`, lang)
     }
     const createdInfo = lstatOrNull(root)
     if (createdInfo === null) throw unsafePath(`公司盘根无法创建：${root}`, `Company disk root could not be created: ${root}`, lang)
@@ -261,7 +262,7 @@ export function ensureCompanyRoot(workspace: string, options: { readonly create?
     }
   } catch (error) {
     if (error instanceof UnsafeCompanyPathError) throw error
-    throw unsafePath(`公司盘根不可解析：${root}（${(error as Error).message}）`, `Company disk root is unresolvable: ${root} (${(error as Error).message})`, lang)
+    throw unsafePath(`公司盘根不可解析：${root}（${errorMessage(error)}）`, `Company disk root is unresolvable: ${root} (${errorMessage(error)})`, lang)
   }
   return root
 }
@@ -294,7 +295,7 @@ function readCompanyFileUnderRoot(root: string, rawRel: string, stripCompanyPref
   try {
     resolved = resolveCompanySegments(rawRel, { allowRoot: false, stripCompanyPrefix })
   } catch (error) {
-    return { kind: 'unsafe', reason: (error as Error).message }
+    return { kind: 'unsafe', reason: errorMessage(error) }
   }
   try {
     verifyTraversedPrefixes(root, resolved.traversedPrefixes)
@@ -302,14 +303,14 @@ function readCompanyFileUnderRoot(root: string, rawRel: string, stripCompanyPref
       walkSegmentList(root, resolved.segments.slice(0, -1), false)
     }
   } catch (error) {
-    return { kind: 'unsafe', reason: `父目录不是公司盘内的普通目录：${(error as Error).message}` }
+    return { kind: 'unsafe', reason: `父目录不是公司盘内的普通目录：${errorMessage(error)}` }
   }
   const target = join(root, ...resolved.segments)
   const problem = plainFileProblem(root, target)
   if (problem === 'missing') return { kind: 'missing' }
   if (problem !== null) return { kind: 'unsafe', reason: `${rawRel} 不是可读普通文件（${problem}）` }
   try { return { kind: 'text', text: readHostTextStrict(target) } } catch (error) {
-    return { kind: 'unsafe', reason: `${rawRel} 读取失败：${(error as Error).message}` }
+    return { kind: 'unsafe', reason: `${rawRel} 读取失败：${errorMessage(error)}` }
   }
 }
 
@@ -317,7 +318,7 @@ function readCompanyFileUnderRoot(root: string, rawRel: string, stripCompanyPref
 export function readCompanyFile(workspace: string, rawRel: string): CompanyFileRead {
   let root: string
   try { root = ensureCompanyRoot(workspace) } catch (error) {
-    return { kind: 'unsafe', reason: `公司盘根不是可读目录：${(error as Error).message}` }
+    return { kind: 'unsafe', reason: `公司盘根不是可读目录：${errorMessage(error)}` }
   }
   return readCompanyFileUnderRoot(root, rawRel, true)
 }
@@ -366,7 +367,7 @@ export function ensureCompanyRootAt(
   if (info === null) {
     if (options.create !== true) return companyHome
     try { ensureHostDir(companyHome, { recursive: true }) } catch (error) {
-      throw unsafePath(`无法创建公司盘根：${companyHome}（${(error as Error).message}）`, `Cannot create company disk root: ${companyHome} (${(error as Error).message})`, lang)
+      throw unsafePath(`无法创建公司盘根：${companyHome}（${errorMessage(error)}）`, `Cannot create company disk root: ${companyHome} (${errorMessage(error)})`, lang)
     }
     info = lstatOrNull(companyHome)
     if (info === null) throw unsafePath(`公司盘根无法创建：${companyHome}`, `Company disk root could not be created: ${companyHome}`, lang)
@@ -445,7 +446,7 @@ export type CompanyFileRead =
 export function readCompanyFileAt(companyHome: string, rel: string): CompanyFileRead {
   let root: string
   try { root = ensureCompanyRootAt(companyHome) } catch (error) {
-    return { kind: 'unsafe', reason: `公司盘根不是可读目录：${(error as Error).message}` }
+    return { kind: 'unsafe', reason: `公司盘根不是可读目录：${errorMessage(error)}` }
   }
   return readCompanyFileUnderRoot(root, rel, false)
 }
@@ -464,7 +465,7 @@ export function listCompanyDraftsAt(companyHome: string, draftsRel: string): Com
     const segments = verifyCompanySubpathAt(root, draftsRel)
     target = join(root, ...segments)
   } catch (error) {
-    return { kind: 'unsafe', reason: `${draftsRel} unsafe path: ${(error as Error).message}` }
+    return { kind: 'unsafe', reason: `${draftsRel} unsafe path: ${errorMessage(error)}` }
   }
   const info = lstatOrNull(target)
   if (info === null) return { kind: 'missing' }
@@ -475,7 +476,7 @@ export function listCompanyDraftsAt(companyHome: string, draftsRel: string): Com
     const entries = listDirectoryNames(target).filter(name => name.endsWith('.md')).sort()
     return { kind: 'files', files: entries }
   } catch (error) {
-    return { kind: 'unsafe', reason: `${draftsRel} read failed: ${(error as Error).message}` }
+    return { kind: 'unsafe', reason: `${draftsRel} read failed: ${errorMessage(error)}` }
   }
 }
 

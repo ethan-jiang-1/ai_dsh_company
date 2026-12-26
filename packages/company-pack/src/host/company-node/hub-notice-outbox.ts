@@ -8,6 +8,7 @@
 import { join } from 'node:path'
 import { readFileInsideState } from '../fs/safe-file.ts'
 import { RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
+import { isRecord, type UnknownRecord } from '../../lib/shared/guards.ts'
 import { writeCompanyAtomic } from '../run-bundle/company-root.ts'
 
 export interface HubNoticeOutboxEntry {
@@ -36,11 +37,7 @@ export const OUTBOX_TTL_MS = 7 * 24 * 60 * 60 * 1000
 const OUTBOX_BASE_BACKOFF_MS = 5_000
 const OUTBOX_MAX_BACKOFF_MS = 10 * 60 * 1000
 
-function isRecord(value: unknown): value is { readonly [key: string]: unknown } {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
-
-function stringField(value: { readonly [key: string]: unknown }, key: string): string | undefined {
+function stringField(value: Readonly<UnknownRecord>, key: string): string | undefined {
   const field = value[key]
   return typeof field === 'string' && field !== '' ? field : undefined
 }

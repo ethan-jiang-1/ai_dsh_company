@@ -29,6 +29,7 @@ import { targetWorkspaceWriteBlockReason } from '../run-bundle/bundle-manifest.t
 import { ensureCompanyRoot, readCompanyText } from '../run-bundle/company-root.ts'
 import { randomUUID } from 'node:crypto'
 import type { PresentedLedger, PresentedLedgerState } from './presented-ledger.ts'
+import { errorMessage } from '../../lib/shared/error-message.ts'
 
 const EXPORT_README = `# 治理导出（derived）
 
@@ -138,7 +139,7 @@ export function exportGovernance(options: {
   try {
     root = ensureCompanyRoot(options.workspace, { create: true })
   } catch (error) {
-    return { methods: false, ledger: false, warnings: [`导出根不安全：${(error as Error).message}`] }
+    return { methods: false, ledger: false, warnings: [`导出根不安全：${errorMessage(error)}`] }
   }
   const exportRoot = join(root, 'exports')
   // BUG-827：exports 目录自身为软链/非目录时拒绝沿用或替换，防止将工作区外文件实体化拷入模型可读域。
@@ -249,7 +250,7 @@ export function exportGovernance(options: {
 
     swapDirWithBackup(staging, exportRoot)
   } catch (error) {
-    warnings.push(`exports 导出失败（旧快照保留）：${(error as Error).message}`)
+    warnings.push(`exports 导出失败（旧快照保留）：${errorMessage(error)}`)
     try { removeHostPath(staging, { recursive: true, force: true }) } catch { /* intentional-fallback: 清理失败不掩原错误 */ }
     return { methods: false, ledger: false, warnings }
   }

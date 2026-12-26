@@ -12,6 +12,7 @@ import { WORKSPACE_TEXT_PATHS } from '../contract/company-data-plane.ts'
 import type { SaveResult, StartupHandlers, StartupHandlersRemote } from '../contract/startup-types.ts'
 import { startupFaceFromReads } from './startup-load.ts'
 import type { StartupStore } from '../contract/startup-store.ts'
+import { errorMessage } from '../../lib/shared/error-message.ts'
 
 export type { StartupHandlers }
 
@@ -57,7 +58,7 @@ export function createStartupHandlers(deps: {
       if (result === undefined) return { ok: false, message: 'command unavailable' }
       return result.kind === 'success' ? { ok: true } : { ok: false, message: result.text ?? result.kind }
     } catch (cause) {
-      return { ok: false, message: (cause as Error).message }
+      return { ok: false, message: errorMessage(cause) }
     } finally {
       if (timer !== undefined) clearTimeout(timer)
     }

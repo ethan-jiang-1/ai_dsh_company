@@ -10,6 +10,7 @@
  * （与 DSH 的 fallback 一致）。这样 headless、测试、慢启动都稳定，不会因为读不到就报错。
  */
 import type { Context } from '@deepseek-ai/cordis'
+import { cordisInjectFn } from '../shared/cordis-introspect.ts'
 
 /** 公司工作语言；只有两种内容/策略面。 */
 export type CompanyLanguage = 'zh' | 'en'
@@ -108,8 +109,7 @@ export function bindSettings(ctx: Context, state: CompanyLanguageState): void {
 export function createCompanyLanguage(ctx: Context): CompanyLanguageState {
   const state = createCompanyLanguageState('zh')
   // 组合测试/最小 host 替身可能没有 `inject`；真实 Cordis 有。缺失时保持 zh，不阻塞启动。
-  const inject = (ctx as unknown as { inject?: unknown }).inject
-  if (typeof inject !== 'function') return state
+  if (cordisInjectFn(ctx) === undefined) return state
   bindSettings(ctx, state)
   return state
 }

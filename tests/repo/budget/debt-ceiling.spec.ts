@@ -28,11 +28,11 @@ import { repositoryRoot as ROOT } from '../../../tools/lib/core/repository-layou
 import { INLINE_EXEMPTION_REGISTRY, inlineExemptionValues } from '../../../tools/lib/core/inline-exemption-registry.ts'
 
 // ── 钉住的天花板（只降不升；改动必须写日期 + 理由）──────────────────────────────
-// 2026-12-24 收紧至实测值并纳管 R4 逐文件棘轮（srcAsUnknownAs 59->44、testAsNever 470->400、testAsUnknownAs 156->155、unknownCast 220->204；新增 R4 三项逐文件基线）。
+// 2026-12-26 W1-S1/S3 收紧：srcAsUnknownAs 44->25、srcRecordUnknown 53->52（并纳管索引签名绕过）、unknownCast 204->185、jsonParseAs 清零并硬阻断。
 /** 计数型 metric：file → count，聚合量上限。 */
 const STATIC_AUDIT_CEILINGS = {
-  srcAsUnknownAs: 44,
-  srcRecordUnknown: 53,
+  srcAsUnknownAs: 25,
+  srcRecordUnknown: 52,
   srcSilentCatchReturn: 51,
   srcUnfilteredFallbackCatch: 105,
   srcFailOpenUndefined: 52,
@@ -47,7 +47,7 @@ const STATIC_AUDIT_LIST_CEILINGS = {
   hostDirectFsAllowlist: 3,
   hostRawFsMutatorAllowlist: 11,
 } as const
-const UNKNOWN_CAST_CEILING = 204
+const UNKNOWN_CAST_CEILING = 185
 const COVERAGE_EXEMPTION_CEILING = 4
 /** 覆盖率地板总和的下限（2026-12-09 实测）：单个文件地板被下调会让总和下降 → 红；
  *  删除/合并源文件带来的合法下降 = 一次性改这里并写理由。 */

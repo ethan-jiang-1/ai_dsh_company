@@ -2057,3 +2057,30 @@ describe('F3 blind-review blocker: 7 numeric ratchet maps exemption governance',
     }
   })
 })
+
+describe('W1-S3：索引签名绕过纳入 srcRecordUnknown 且裸 JSON.parse as T 零容忍阻断', () => {
+  it('拦截 { [key: string]: unknown }、{ readonly [key: string]: unknown } 与 JSON.parse(s) as T，放行 JSON.parse(s) as unknown', () => {
+    const indexSig = runVirtual('packages/company-pack/src/host/new-index-sig.ts', `
+      export type Loose1 = { [key: string]: unknown }
+      export type Loose2 = { readonly [key: string]: unknown }
+    `, { baselines: { srcRecordUnknown: {} } })
+    expect(indexSig.metrics.recordUnknown).toBe(2)
+    expect(indexSig.violations.some(v => v.rule === 'R3:src-type-escape-ratchet')).toBe(true)
+
+    const badJsonParse = runVirtual('packages/company-pack/src/host/new-json-parse-as.ts', `
+      interface Foo { a: number }
+      export function bad(raw: string): Foo {
+        return JSON.parse(raw) as Foo
+      }
+    `)
+    expect(badJsonParse.violations.some(v => v.rule === 'R3:no-json-parse-as')).toBe(true)
+
+    const goodJsonParse = runVirtual('packages/company-pack/src/host/good-json-parse-unknown.ts', `
+      export function good(raw: string): unknown {
+        return JSON.parse(raw) as unknown
+      }
+    `)
+    expect(goodJsonParse.violations.filter(v => v.rule === 'R3:no-json-parse-as')).toEqual([])
+    expect(goodJsonParse.metrics.jsonParseAs).toBe(0)
+  })
+})

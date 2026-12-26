@@ -23,6 +23,7 @@ import { abortable } from '../../lib/shared/abortable.ts'
 import { SUBAGENT_RETRY, subagentRetryDecision, type SubagentRetrySurface } from '../../lib/delegation/retry-policy.ts'
 import { companyLogger, recordCompanySessionTrace } from '../logging/host-observability.ts'
 import { sanitizeHostPath } from '../../lib/shared/path-sanitize.ts'
+import { cordisInjectFn } from '../shared/cordis-introspect.ts'
 import { sanitizeToolContentFinalizer } from '../fs/tool-output-sanitizer.ts'
 
 interface TextBlock {
@@ -173,7 +174,7 @@ async function resolveEffectiveStopReason(
  */
 export function registerSubagentRetry(ctx: Context, options: SubagentRetryOptions): void {
   // 静态/单元测试的 mock context 可以没有 inject；此时不注册，不把 apply 打断。
-  if (typeof (ctx as unknown as { inject?: unknown }).inject !== 'function') return
+  if (cordisInjectFn(ctx) === undefined) return
   const { surface } = options
   const text = (zh: string, en: string): string => options.language?.text(zh, en) ?? zh
   const provider = options.provider ?? DEFAULT_PROVIDER
@@ -188,7 +189,7 @@ export function registerSubagentRetry(ctx: Context, options: SubagentRetryOption
         if (preset === undefined) return
         const maxDepth = surface.presets[preset]
         if (maxDepth === undefined) return
-        const tools = (scope as unknown as { tools?: ToolsLike }).tools
+        const tools = Reflect.get(scope, 'tools') as ToolsLike | undefined
         if (tools === undefined) return
         scope.effect(() => {
           const tool = defineTool({

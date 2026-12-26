@@ -9,6 +9,7 @@ import { parseCatalog, type CatalogCounts, type CatalogEntry, type DeliverablesC
 import { RUN_BUNDLE_DIR_RE, RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
 import { isRecord } from '../../lib/shared/guards.ts'
 import { readCompanyFile } from '../run-bundle/company-root.ts'
+import { errorMessage } from '../../lib/shared/error-message.ts'
 
 export const CATALOG_REL = RUN_BUNDLE_PATHS.catalog
 
@@ -85,7 +86,7 @@ export function readCatalogState(companyHome: string): CatalogReadState {
       },
     }
   } catch (error) {
-    return { status: 'corrupt', error: (error as Error).message }
+    return { status: 'corrupt', error: errorMessage(error) }
   }
 }
 

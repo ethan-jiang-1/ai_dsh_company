@@ -85,6 +85,7 @@ import { companyLogger, installCompanyHostLogger } from './host/logging/host-obs
 import { staleWorkspacePaths, staleWorkspacePathsFromRegistry, type WorkspaceRegistryLike } from './host/workspace/workspace-registry.ts'
 import { canonicalPath, hasSafeCompanyRoot } from './host/run-bundle/paths.ts'
 import { resolveCompanySessionRoot } from './host/workspace/session-company-root.ts'
+import { errorMessage } from './lib/shared/error-message.ts'
 
 type MaybeLogger = { readonly info?: (msg: string) => void; readonly warn?: (msg: string) => void }
 
@@ -236,7 +237,7 @@ export async function apply(ctx: Context, config: HostConfig = {}): Promise<void
       })
       for (const warning of result.warnings) logHost(ctx, 'warn', `company-pack：治理导出：${warning}`)
     } catch (error) {
-      logHost(ctx, 'warn', `company-pack 治理导出跳过（不影响运行）：${(error as Error).message}`)
+      logHost(ctx, 'warn', `company-pack 治理导出跳过（不影响运行）：${errorMessage(error)}`)
     }
   }
 
@@ -320,7 +321,7 @@ export async function apply(ctx: Context, config: HostConfig = {}): Promise<void
       try {
         startupWatch.sync(target)
       } catch (error) {
-        logHost(ctx, 'warn', `company-pack：启动策略选项刷新跳过（不影响写入）：${(error as Error).message}`)
+        logHost(ctx, 'warn', `company-pack：启动策略选项刷新跳过（不影响写入）：${errorMessage(error)}`)
       }
     },
   })
@@ -342,7 +343,7 @@ export async function apply(ctx: Context, config: HostConfig = {}): Promise<void
         process.stderr.write(`dsh: company-pack：workspace ${cwd} 编制已按 pack 补齐（${backfill.result.created.join('、')}）\n`)
       }
     } catch (error) {
-      logHost(ctx, 'warn', `company-pack：workspace ${cwd} 编制补齐跳过（不影响运行）：${(error as Error).message}`)
+      logHost(ctx, 'warn', `company-pack：workspace ${cwd} 编制补齐跳过（不影响运行）：${errorMessage(error)}`)
     }
     if (readCatalogState(cwd).status === 'missing') {
       if (ledgerForWorkspace !== undefined) {
@@ -352,7 +353,7 @@ export async function apply(ctx: Context, config: HostConfig = {}): Promise<void
           if (boot.warning !== undefined) logHost(ctx, 'warn', `company-pack: ${boot.warning}`)
           ensureSecondaryWorkspaceCatalog(ctx.logger, cwd, workspace, boot.ledger)
         } catch (error) {
-          logHost(ctx, 'warn', `company-pack: workspace ${cwd} secondary catalog skipped (${(error as Error).message})`)
+          logHost(ctx, 'warn', `company-pack: workspace ${cwd} secondary catalog skipped (${errorMessage(error)})`)
         }
       } else {
         ensureSecondaryWorkspaceCatalog(ctx.logger, cwd, workspace)
@@ -361,7 +362,7 @@ export async function apply(ctx: Context, config: HostConfig = {}): Promise<void
     try {
       startupWatch.sync(cwd)
     } catch (error) {
-      logHost(ctx, 'warn', `company-pack: workspace ${cwd} startup-options sync skipped (${(error as Error).message})`)
+      logHost(ctx, 'warn', `company-pack: workspace ${cwd} startup-options sync skipped (${errorMessage(error)})`)
     }
   }
 
@@ -394,7 +395,7 @@ export async function apply(ctx: Context, config: HostConfig = {}): Promise<void
     try {
       startupWatch.sync(workspace)
     } catch (error) {
-      logHost(ctx, 'warn', `company-pack：启动策略选项派生跳过（不影响运行）：${(error as Error).message}`)
+      logHost(ctx, 'warn', `company-pack：启动策略选项派生跳过（不影响运行）：${errorMessage(error)}`)
     }
     const registration = registerWorkspace(ctx, workspace)
     if (registration !== undefined) await registration
@@ -402,7 +403,7 @@ export async function apply(ctx: Context, config: HostConfig = {}): Promise<void
 
   if (ledgerStorePromise !== undefined) {
     void initializeCatalog(ctx, workspace, ledgerStorePromise, exportNow)
-      .catch((error: unknown) => { logHost(ctx, 'warn', `company-pack：成品目录初始化失败（不影响运行）：${(error as Error).message}`) })
+      .catch((error: unknown) => { logHost(ctx, 'warn', `company-pack：成品目录初始化失败（不影响运行）：${errorMessage(error)}`) })
   }
 
   const resolveEventWorkspace = (session: unknown): string => {
@@ -441,10 +442,10 @@ export async function apply(ctx: Context, config: HostConfig = {}): Promise<void
         for (const warning of regenerated.warnings) logHost(ctx, 'warn', `company-pack：present 投影跳过坏形状：${warning}`)
         exportNow(store, targetWorkspace)
       }).catch((error: unknown) => {
-        logHost(ctx, 'warn', `company-pack 成品目录 present 投影跳过（不影响运行）：${(error as Error).message}`)
+        logHost(ctx, 'warn', `company-pack 成品目录 present 投影跳过（不影响运行）：${errorMessage(error)}`)
       })
     } catch (error) {
-      logHost(ctx, 'warn', `company-pack 成品目录 present 投影跳过（不影响运行）：${(error as Error).message}`)
+      logHost(ctx, 'warn', `company-pack 成品目录 present 投影跳过（不影响运行）：${errorMessage(error)}`)
     }
   })
 
@@ -479,7 +480,7 @@ export async function apply(ctx: Context, config: HostConfig = {}): Promise<void
       }
     }
   } catch (error) {
-    logHost(ctx, 'warn', `company-pack workspace 登记体检跳过（不影响运行）：${(error as Error).message}`)
+    logHost(ctx, 'warn', `company-pack workspace 登记体检跳过（不影响运行）：${errorMessage(error)}`)
   }
 }
 
@@ -536,7 +537,7 @@ function ensureRunBundle(
       } catch { /* intentional-fallback: upgrade log is best-effort and must not block boot */ }
     }
   } catch (error) {
-    logHost(ctx, 'warn', `company-pack run bundle 初始化跳过（不影响运行）：${(error as Error).message}`)
+    logHost(ctx, 'warn', `company-pack run bundle 初始化跳过（不影响运行）：${errorMessage(error)}`)
   }
 }
 
@@ -564,7 +565,7 @@ function registerWorkspace(ctx: Context, workspace: string): Promise<void> | und
   if (registry === undefined) return undefined
   return registry.create(workspace)
     .then((registered) => { logHost(ctx, 'info', `company-pack：workspace 已登记 ${registered.id} @ ${registered.path}`) })
-    .catch((error: unknown) => { logHost(ctx, 'warn', `company-pack：workspace 登记失败（不影响启动）：${(error as Error).message}`) })
+    .catch((error: unknown) => { logHost(ctx, 'warn', `company-pack：workspace 登记失败（不影响启动）：${errorMessage(error)}`) })
 }
 
 /** 初始化成品目录 + presented 账本；缺失时后台回扫会话。 */
@@ -603,7 +604,7 @@ async function initializeCatalog(
         logHost(ctx, 'info', `company-pack：presented 回扫完成（扫 ${String(observed.scanned)} 会话 / 失败 ${String(observed.failed)}）`)
       }
     } catch (error) {
-      logHost(ctx, 'warn', `company-pack：presented 回扫跳过（不影响运行）：${(error as Error).message}`)
+      logHost(ctx, 'warn', `company-pack：presented 回扫跳过（不影响运行）：${errorMessage(error)}`)
     }
   }
   const injectRaw: unknown = Reflect.get(ctx, 'inject')

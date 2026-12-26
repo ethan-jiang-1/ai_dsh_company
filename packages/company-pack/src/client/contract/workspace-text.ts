@@ -55,14 +55,11 @@ export function mergeSessionProjectionValues(
 ): ProjectionBag | undefined {
   if (live === undefined) return summary
   if (summary === undefined) return live
-  let merged: { [key: string]: unknown } | undefined
+  const extra: Array<readonly [string, unknown]> = []
   for (const [key, value] of Object.entries(summary)) {
-    if (value !== undefined && live[key] === undefined) {
-      merged ??= { ...live }
-      merged[key] = value
-    }
+    if (value !== undefined && live[key] === undefined) extra.push([key, value])
   }
-  return merged ?? live
+  return extra.length === 0 ? live : { ...live, ...Object.fromEntries(extra) }
 }
 
 /** 从会话列表快照读取某会话的完整投影值（live `projectionsBySession` 优先，缺失键回退 `byId[id].projectionValues`）。 */

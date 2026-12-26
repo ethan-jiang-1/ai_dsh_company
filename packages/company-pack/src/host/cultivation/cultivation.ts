@@ -23,6 +23,7 @@
  * 已注册命令与临时文件行为）；真启动恢复 = `tests/host/cultivation/revoke-journal.spec.ts`（不随包分发）。
  */
 import { parseCultivationCommandFlags, splitBody } from './cultivation-command-parse.ts'
+import { cordisGetService } from '../shared/cordis-introspect.ts'
 import { encodeYamlScalar } from '../../lib/docs/yaml-scalar.ts'
 import {
   backfillRoleInterfaceCards,
@@ -105,6 +106,7 @@ import {
 } from '../../lib/company/collaboration-inbox.ts'
 import { RUN_BUNDLE_DIR, RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
 import { rawSessionHeaderCwd, sessionHeaderAgentPreset } from '../../lib/shared/session-header.ts'
+import { errorMessage } from '../../lib/shared/error-message.ts'
 
 /** bundle patch 行注入的 host config（cordis.patch.yml `company-client` 行）。 */
 /** 重复文案的唯一家（R2 CJK 棘轮：同一句只留一个字面量）。 */
@@ -177,21 +179,13 @@ async function resolveAgentCwd(ctx: Context, agent: AgentLike | undefined, signa
 
 /** 取可选 `ctx.fs`（模型发起的写优先走它；缺席回退 node:fs）。 */
 function fsOf(ctx: Context): FsWriteLike | undefined {
-  try {
-    const get = (ctx as unknown as { get?: (name: string) => unknown }).get
-    return typeof get === 'function' ? get.call(ctx, 'fs') as FsWriteLike | undefined : undefined
-  } catch {
-    return undefined
-  }
+  return cordisGetService(ctx, 'fs') as FsWriteLike | undefined
 }
 
 /** 取会话 sandbox policy（fs-sandbox 需要；缺席时由 backend 用部署 fallback）。 */
 function sandboxPolicyOf(ctx: Context, agent: unknown): unknown {
   try {
-    const get = (ctx as unknown as { get?: (name: string) => unknown }).get
-    const service = typeof get === 'function'
-      ? get.call(ctx, 'sandboxPolicy') as { resolve?: (request: { session?: unknown }) => unknown } | undefined
-      : undefined
+    const service = cordisGetService(ctx, 'sandboxPolicy') as { resolve?: (request: { session?: unknown }) => unknown } | undefined
     if (service?.resolve === undefined) return undefined
     const session = (agent as AgentLike | undefined)?.session
     return service.resolve(session === undefined ? {} : { session })
@@ -501,7 +495,7 @@ export function cultivationErrnoCodeOf(error: unknown): string | undefined {
 /**
  * 失败原因的**无路径**短句（BUG-648）。
  *
- * 撤回等动作原来把 `(error as Error).message` 直接拼进回执，Node 的消息里带主机绝对路径
+ * 撤回等动作原来把 `errorMessage(error)` 直接拼进回执，Node 的消息里带主机绝对路径
  * （`Permission denied: '<home>/…/methods/vp-eng/method-…'`）——产品面不该出现内部路径。
  * 这里只留 errno 码或错误类名，足够定位又不泄漏内部结构。
  * @param error - 捕获到的异常。
@@ -1045,7 +1039,7 @@ function commandRevoke(command: CultivationCommandContext, tokens: readonly stri
         records: pendingRecords,
       })
     } catch (error) {
-      return { kind: 'error', text: t(`无法写 revoke 恢复日志，撤回未开始：${(error as Error).message}`, `Cannot write the revoke recovery journal; the revoke did not start: ${(error as Error).message}`) }
+      return { kind: 'error', text: t(`无法写 revoke 恢复日志，撤回未开始：${errorMessage(error)}`, `Cannot write the revoke recovery journal; the revoke did not start: ${errorMessage(error)}`) }
     }
   }
   const updated: { readonly id: string; readonly text: string }[] = []
@@ -1506,7 +1500,7 @@ export function registerCultivation(
         logCultivation(ctx, 'warn', `company-pack：revoke 恢复未完成（${recovered.problem}）；日志保留在 cultivation/.pending-revoke.json`)
       }
     } catch (error) {
-      logCultivation(ctx, 'warn', `company-pack：revoke 恢复跳过（不影响运行）：${(error as Error).message}`)
+      logCultivation(ctx, 'warn', `company-pack：revoke 恢复跳过（不影响运行）：${errorMessage(error)}`)
     }
     backfillRoleInterfaceCards(
       (msg) => { logCultivation(ctx, 'warn', msg) },

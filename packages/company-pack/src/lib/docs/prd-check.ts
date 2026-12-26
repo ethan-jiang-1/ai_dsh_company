@@ -15,6 +15,7 @@
  */
 import { normalizeDocument, parseFrontmatterScalars, scanDocument, scanDocumentDetailed, splitTableRow } from './markdown-shape.ts'
 import { coerceLegacyJsonLedgerPrd, type LegacyPrdMessages } from './prd-legacy-json-adapter.ts'
+import { errorMessage } from '../shared/error-message.ts'
 
 export type PrdDocStatus = 'draft' | 'ready' | 'in-dev' | 'accepted'
 export type PrdForm = 'headings' | 'json-ledger'
@@ -124,7 +125,7 @@ export function extractJsonBlock(
   try {
     return { ok: true, value: JSON.parse(block.content) as unknown }
   } catch (error) {
-    return { ok: false, error: tr(`json 需求块不可解析：${(error as Error).message}`, `The JSON requirements block is unparsable: ${(error as Error).message}`) }
+    return { ok: false, error: tr(`json 需求块不可解析：${errorMessage(error)}`, `The JSON requirements block is unparsable: ${errorMessage(error)}`) }
   }
 }
 

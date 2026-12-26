@@ -13,20 +13,12 @@
     "packages/company-pack/src/client/ux/session-chrome.tsx": 2,
     "packages/company-pack/src/client/wiring/attention-observers.ts": 2,
     "packages/company-pack/src/client/wiring/error-ring.ts": 1,
-    "packages/company-pack/src/host/commands/localized-command.ts": 3,
-    "packages/company-pack/src/host/cultivation/cultivation-context-read.ts": 1,
-    "packages/company-pack/src/host/cultivation/cultivation.ts": 3,
-    "packages/company-pack/src/host/delegation/delegation-terminal.ts": 2,
-    "packages/company-pack/src/host/delegation/subagent-retry.ts": 4,
+    "packages/company-pack/src/host/cultivation/cultivation.ts": 1,
+    "packages/company-pack/src/host/delegation/subagent-retry.ts": 2,
     "packages/company-pack/src/host/delegation/workflow-runs.ts": 1,
-    "packages/company-pack/src/host/language/company-language.ts": 1,
-    "packages/company-pack/src/host/ledger/presented-domain.ts": 3,
     "packages/company-pack/src/host/logging/host-observability.ts": 1,
     "packages/company-pack/src/host/prompt/contracts.ts": 1,
-    "packages/company-pack/src/host/prompt/handbook.ts": 1,
     "packages/company-pack/src/host/run-bundle/lease.ts": 1,
-    "packages/company-pack/src/host/run-bundle/runtime-guard.ts": 1,
-    "packages/company-pack/src/host/startup/preset-health.ts": 1,
     "packages/company-pack/src/host/startup/startup-watch.ts": 1,
     "packages/company-pack/src/lib/cultivation/cultivation-record.ts": 1
   },
@@ -232,7 +224,7 @@
     "packages/company-pack/src/host/commands/localized-command.ts": 1,
     "packages/company-pack/src/host/commands/prd-gate.ts": 1,
     "packages/company-pack/src/host/company-node/notice-router.ts": 1,
-    "packages/company-pack/src/host/cultivation/cultivation.ts": 3,
+    "packages/company-pack/src/host/cultivation/cultivation.ts": 2,
     "packages/company-pack/src/host/cultivation/revoke-journal.ts": 1,
     "packages/company-pack/src/host/delegation/compliance-guards.ts": 1,
     "packages/company-pack/src/host/delegation/seat.ts": 1,
@@ -241,7 +233,6 @@
     "packages/company-pack/src/host/fs/workspace-fence.ts": 1,
     "packages/company-pack/src/host/language/company-language.ts": 1,
     "packages/company-pack/src/host/ledger/governance-export.ts": 2,
-    "packages/company-pack/src/host/ledger/presented-domain.ts": 1,
     "packages/company-pack/src/host/prompt/contracts.ts": 1,
     "packages/company-pack/src/host/prompt/delegation-contracts.ts": 2,
     "packages/company-pack/src/host/run-bundle/bootstrap.ts": 2,
@@ -495,22 +486,7 @@
       "approver": "maintainer",
       "expiresAt": "2027-06-30"
     },
-    "packages/company-pack/src/host/commands/localized-command.ts": {
-      "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
-      "approver": "maintainer",
-      "expiresAt": "2027-06-30"
-    },
-    "packages/company-pack/src/host/cultivation/cultivation-context-read.ts": {
-      "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
-      "approver": "maintainer",
-      "expiresAt": "2027-06-30"
-    },
     "packages/company-pack/src/host/cultivation/cultivation.ts": {
-      "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
-      "approver": "maintainer",
-      "expiresAt": "2027-06-30"
-    },
-    "packages/company-pack/src/host/delegation/delegation-terminal.ts": {
       "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
       "approver": "maintainer",
       "expiresAt": "2027-06-30"
@@ -525,16 +501,6 @@
       "approver": "maintainer",
       "expiresAt": "2027-06-30"
     },
-    "packages/company-pack/src/host/language/company-language.ts": {
-      "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
-      "approver": "maintainer",
-      "expiresAt": "2027-06-30"
-    },
-    "packages/company-pack/src/host/ledger/presented-domain.ts": {
-      "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
-      "approver": "maintainer",
-      "expiresAt": "2027-06-30"
-    },
     "packages/company-pack/src/host/logging/host-observability.ts": {
       "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
       "approver": "maintainer",
@@ -545,22 +511,7 @@
       "approver": "maintainer",
       "expiresAt": "2027-06-30"
     },
-    "packages/company-pack/src/host/prompt/handbook.ts": {
-      "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
-      "approver": "maintainer",
-      "expiresAt": "2027-06-30"
-    },
     "packages/company-pack/src/host/run-bundle/lease.ts": {
-      "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
-      "approver": "maintainer",
-      "expiresAt": "2027-06-30"
-    },
-    "packages/company-pack/src/host/run-bundle/runtime-guard.ts": {
-      "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
-      "approver": "maintainer",
-      "expiresAt": "2027-06-30"
-    },
-    "packages/company-pack/src/host/startup/preset-health.ts": {
       "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
       "approver": "maintainer",
       "expiresAt": "2027-06-30"
@@ -898,22 +849,7 @@
         "approver": "maintainer",
         "expiresAt": "2027-06-30"
       },
-      "packages/company-pack/src/host/commands/localized-command.ts": {
-        "reason": "src as unknown 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
-        "approver": "maintainer",
-        "expiresAt": "2027-06-30"
-      },
-      "packages/company-pack/src/host/cultivation/cultivation-context-read.ts": {
-        "reason": "src as unknown 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
-        "approver": "maintainer",
-        "expiresAt": "2027-06-30"
-      },
       "packages/company-pack/src/host/cultivation/cultivation.ts": {
-        "reason": "src as unknown 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
-        "approver": "maintainer",
-        "expiresAt": "2027-06-30"
-      },
-      "packages/company-pack/src/host/delegation/delegation-terminal.ts": {
         "reason": "src as unknown 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
         "approver": "maintainer",
         "expiresAt": "2027-06-30"
@@ -928,16 +864,6 @@
         "approver": "maintainer",
         "expiresAt": "2027-06-30"
       },
-      "packages/company-pack/src/host/language/company-language.ts": {
-        "reason": "src as unknown 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
-        "approver": "maintainer",
-        "expiresAt": "2027-06-30"
-      },
-      "packages/company-pack/src/host/ledger/presented-domain.ts": {
-        "reason": "src as unknown 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
-        "approver": "maintainer",
-        "expiresAt": "2027-06-30"
-      },
       "packages/company-pack/src/host/logging/host-observability.ts": {
         "reason": "src as unknown 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
         "approver": "maintainer",
@@ -948,22 +874,7 @@
         "approver": "maintainer",
         "expiresAt": "2027-06-30"
       },
-      "packages/company-pack/src/host/prompt/handbook.ts": {
-        "reason": "src as unknown 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
-        "approver": "maintainer",
-        "expiresAt": "2027-06-30"
-      },
       "packages/company-pack/src/host/run-bundle/lease.ts": {
-        "reason": "src as unknown 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
-        "approver": "maintainer",
-        "expiresAt": "2027-06-30"
-      },
-      "packages/company-pack/src/host/run-bundle/runtime-guard.ts": {
-        "reason": "src as unknown 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
-        "approver": "maintainer",
-        "expiresAt": "2027-06-30"
-      },
-      "packages/company-pack/src/host/startup/preset-health.ts": {
         "reason": "src as unknown 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
         "approver": "maintainer",
         "expiresAt": "2027-06-30"
@@ -1887,11 +1798,6 @@
         "expiresAt": "2027-06-30"
       },
       "packages/company-pack/src/host/ledger/governance-export.ts": {
-        "reason": "src 静默 catch 返回兜底 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
-        "approver": "maintainer",
-        "expiresAt": "2027-06-30"
-      },
-      "packages/company-pack/src/host/ledger/presented-domain.ts": {
         "reason": "src 静默 catch 返回兜底 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
         "approver": "maintainer",
         "expiresAt": "2027-06-30"

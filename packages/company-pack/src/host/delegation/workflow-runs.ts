@@ -16,6 +16,7 @@ import { scopeOf } from '@deepseek-ai/dsh-scope'
 import { defineTool } from '@deepseek-ai/dsh-tools'
 import { injectEachAgent } from '../run-bundle/for-each-agent.ts'
 import { sanitizeToolContentFinalizer } from '../fs/tool-output-sanitizer.ts'
+import { asRecord } from '../../lib/shared/guards.ts'
 
 type SessionEventLike = { type: string; data: unknown; seq?: number }
 
@@ -53,10 +54,10 @@ export function workflowRunRows(
   const calls: Array<{ seq: number; callId: string; name: string; background: boolean }> = []
   const results = new Map<string, { seq: number; text: string }>()
   for (const [index, event] of events.entries()) {
-    const data = event.data as { [key: string]: unknown } | undefined
+    const data = asRecord(event.data)
     const seq = typeof event.seq === 'number' ? event.seq : index
     if (event.type === 'tool-workflow/run-start' && typeof data?.runId === 'string') {
-      const source = typeof data.source === 'object' && data.source !== null ? data.source as { [key: string]: unknown } : undefined
+      const source = asRecord(data.source)
       const callId = typeof data.callId === 'string' && data.callId !== ''
         ? data.callId
         : (typeof source?.callId === 'string' && source.callId !== '' ? source.callId : undefined)

@@ -10,6 +10,7 @@
  */
 import type { Context } from '@deepseek-ai/cordis'
 import { z } from 'zod'
+import { cordisInjectFn } from '../shared/cordis-introspect.ts'
 
 export const DELEGATION_TERMINAL_KEY = 'companyDelegationTerminal'
 
@@ -62,13 +63,13 @@ export const delegationTerminalDefinition = {
  * @param definition - session projection definition.
  */
 export function registerOptionalSessionProjection(ctx: Context, definition: unknown): void {
-  if (typeof (ctx as unknown as { inject?: unknown }).inject !== 'function') return
+  if (cordisInjectFn(ctx) === undefined) return
   ctx.inject(['sessionProjections'], async (scope) => {
-    const registry = (scope as unknown as {
-      readonly sessionProjections?: { register(def: unknown): unknown }
-    }).sessionProjections
-    if (registry === undefined) return
-    await registry.register(definition)
+    const rawRegistry: unknown = Reflect.get(scope, 'sessionProjections')
+    if (rawRegistry === null || typeof rawRegistry !== 'object') return
+    const register: unknown = Reflect.get(rawRegistry, 'register')
+    if (typeof register !== 'function') return
+    await (register as (def: unknown) => unknown).call(rawRegistry, definition)
   })
 }
 

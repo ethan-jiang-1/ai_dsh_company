@@ -18,6 +18,7 @@ import { join } from 'node:path'
 import { scopeOf } from '@deepseek-ai/dsh-scope'
 import { injectEachAgent } from '../run-bundle/for-each-agent.ts'
 import { composedPresetOf } from './handbook.ts'
+import { errorMessage } from '../../lib/shared/error-message.ts'
 
 export const WORKFLOW_CONTRACT_SECTION = 'company:workflow-contract'
 
@@ -72,7 +73,7 @@ export function registerWorkflowContract(
   try {
     text = readWorkflowContract(contentDir)
   } catch (error) {
-    warnWorkflowContractMissing(ctx, (error as Error).message)
+    warnWorkflowContractMissing(ctx, errorMessage(error))
     return
   }
   const fallback = new Set(options.workflowPresets ?? [])
