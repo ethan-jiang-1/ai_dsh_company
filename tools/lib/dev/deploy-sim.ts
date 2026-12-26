@@ -23,6 +23,7 @@ export type DeploySimMode = 'isolated' | 'shared'
 
 export const DEFAULT_ISOLATED_SIM_PORT_BASE = 3280
 export const DEFAULT_SHARED_SIM_PORT_BASE = 3180
+export const MAX_SIM_IMAGE_BYTES = 1_500_000_000
 export const SHARED_SIM_COMPOSE_PROJECT = 'company-s4-local'
 export const SHARED_SIM_CONTAINER_PREFIX = 'company-s4'
 export const SHARED_SIM_NETWORK_NAME = 'company-s4-net'
@@ -1057,4 +1058,45 @@ export function formatDeploySimSummary(results: readonly SimSuiteResult[]): stri
   lines.push('')
   lines.push(`deploy_sim: ${String(passedCount)}/${String(results.length)} suites passed`)
   return `${lines.join('\n')}\n`
+}
+
+export function formatImageByteSize(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes <= 0) {
+    throw new Error(`deploy_sim: invalid image byte size ${String(bytes)}`)
+  }
+  if (bytes >= 1_000_000_000) return `${(bytes / 1_000_000_000).toFixed(2)}GB`
+  return `${(bytes / 1_000_000).toFixed(1)}MB`
+}
+
+export interface ConsultOnlyWriteCheckInput {
+  readonly mode: DeploySimMode
+  readonly role: DockerSeatRole
+  readonly startMs: number
+  readonly endMs: number
+  readonly hubDocsOwnedByRole: ReadonlyArray<{ readonly path: string; readonly updatedAt: number | string | null }>
+  readonly dutyDeliverableFiles: readonly string[]
+  readonly workspaceDeliverableFiles: readonly string[]
+}
+
+export function findConsultOnlyWriteViolations(input: ConsultOnlyWriteCheckInput): readonly string[] {
+  const violations: string[] = []
+  for (const doc of input.hubDocsOwnedByRole) {
+    if (input.mode === 'isolated') {
+      violations.push(`${input.role}:hub-doc:${doc.path}`)
+    } else if (doc.updatedAt !== null) {
+      const ts = typeof doc.updatedAt === 'number' ? doc.updatedAt : Date.parse(doc.updatedAt)
+      if (Number.isFinite(ts) && ts >= input.startMs && ts <= input.endMs) {
+        violations.push(`${input.role}:hub-doc:${doc.path}`)
+      }
+    }
+  }
+  for (const file of input.dutyDeliverableFiles) {
+    violations.push(`${input.role}:duty-file:${file}`)
+  }
+  if (input.mode === 'isolated') {
+    for (const file of input.workspaceDeliverableFiles) {
+      violations.push(`${input.role}:workspace-file:${file}`)
+    }
+  }
+  return violations
 }

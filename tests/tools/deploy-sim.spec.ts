@@ -6,13 +6,16 @@ import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.t
 import {
   DEFAULT_ISOLATED_SIM_PORT_BASE,
   DEFAULT_SHARED_SIM_PORT_BASE,
+  MAX_SIM_IMAGE_BYTES,
   assertDistinctSeatVolumes,
   assertSafeCleanupTarget,
   buildDeploySimTraceManifest,
   buildIsolatedComposeEnv,
   deriveIsolatedSimNamespace,
+  findConsultOnlyWriteViolations,
   findManifestNeutralityViolations,
   formatDeploySimSummary,
+  formatImageByteSize,
   parseDeploySimArgs,
   parseDeploySimTraceManifest,
   simPortsFromBase,
@@ -520,5 +523,63 @@ describe('deploy-sim pure helpers', () => {
     expect(text).toContain('PASS    1. Runtime')
     expect(text).toContain('FAIL    2. Isolation')
     expect(text).toContain('deploy_sim: 1/2 suites passed')
+  })
+
+  it('formats runtime image byte sizes consistently against MAX_SIM_IMAGE_BYTES', () => {
+    expect(MAX_SIM_IMAGE_BYTES).toBe(1_500_000_000)
+    expect(formatImageByteSize(1_054_321_000)).toBe('1.05GB')
+    expect(formatImageByteSize(1_000_000_000)).toBe('1.00GB')
+    expect(formatImageByteSize(950_400_000)).toBe('950.4MB')
+    expect(() => formatImageByteSize(0)).toThrow(/invalid image byte size/u)
+    expect(() => formatImageByteSize(-1)).toThrow(/invalid image byte size/u)
+    expect(() => formatImageByteSize(Number.NaN)).toThrow(/invalid image byte size/u)
+  })
+
+  it('detects consult-only B10 deliverable write violations in isolated and shared modes', () => {
+    const startMs = Date.parse('2026-12-26T00:00:00.000Z')
+    const endMs = Date.parse('2026-12-26T00:10:00.000Z')
+    const preWindow = '2026-12-25T23:59:59.000Z'
+    const inWindow = Date.parse('2026-12-26T00:05:00.000Z')
+
+    expect(findConsultOnlyWriteViolations({
+      mode: 'isolated',
+      role: 'cmo',
+      startMs,
+      endMs,
+      hubDocsOwnedByRole: [],
+      dutyDeliverableFiles: [],
+      workspaceDeliverableFiles: [],
+    })).toEqual([])
+
+    expect(findConsultOnlyWriteViolations({
+      mode: 'isolated',
+      role: 'vp-eng',
+      startMs,
+      endMs,
+      hubDocsOwnedByRole: [{ path: '.dsh-company/deliverables/a.md', updatedAt: null }],
+      dutyDeliverableFiles: ['/data/home/duty-workspace/.dsh-company/deliverables/d.md'],
+      workspaceDeliverableFiles: ['/data/workspace/.dsh-company/deliverables/w.md'],
+    })).toEqual([
+      'vp-eng:hub-doc:.dsh-company/deliverables/a.md',
+      'vp-eng:duty-file:/data/home/duty-workspace/.dsh-company/deliverables/d.md',
+      'vp-eng:workspace-file:/data/workspace/.dsh-company/deliverables/w.md',
+    ])
+
+    expect(findConsultOnlyWriteViolations({
+      mode: 'shared',
+      role: 'cmo',
+      startMs,
+      endMs,
+      hubDocsOwnedByRole: [
+        { path: '.dsh-company/deliverables/old.md', updatedAt: preWindow },
+        { path: '.dsh-company/deliverables/new.md', updatedAt: inWindow },
+        { path: '.dsh-company/deliverables/null-ts.md', updatedAt: null },
+      ],
+      dutyDeliverableFiles: ['/data/home/duty-workspace/.dsh-company/deliverables/duty.md'],
+      workspaceDeliverableFiles: ['/data/workspace/.dsh-company/deliverables/preexisting.md'],
+    })).toEqual([
+      'cmo:hub-doc:.dsh-company/deliverables/new.md',
+      'cmo:duty-file:/data/home/duty-workspace/.dsh-company/deliverables/duty.md',
+    ])
   })
 })

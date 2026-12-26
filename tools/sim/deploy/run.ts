@@ -23,6 +23,7 @@ import { hubTokenEnvKey, parseEnvFile } from '../../lib/dev/rotate-seats.ts'
 import {
   CEO_TOOL_FOR_SEAT,
   CONSULT_ONLY_SEATS,
+  MAX_SIM_IMAGE_BYTES,
   SHARED_SIM_COMPOSE_PROJECT,
   SHARED_SIM_CONTAINER_PREFIX,
   SHARED_SIM_NETWORK_NAME,
@@ -32,6 +33,7 @@ import {
   buildIsolatedComposeEnv,
   deriveIsolatedSimNamespace,
   formatDeploySimSummary,
+  formatImageByteSize,
   parseDeploySimArgs,
   parseDeploySimTraceManifest,
   simContainerName,
@@ -402,7 +404,15 @@ async function main(): Promise<void> {
     }
 
     await runSuite(results, '1. Lean Runtime & Web UI Auth', async () => {
-      const sizeOut = runCmd('docker', ['images', '--format', '{{.Size}}', 'dsh-company-s4:local'], dockerEnv).stdout.trim()
+      const sizeRes = runCmd('docker', ['image', 'inspect', '--format', '{{.Size}}', 'dsh-company-s4:local'], dockerEnv)
+      const sizeBytes = Number(sizeRes.stdout.trim())
+      if (sizeRes.status !== 0 || !Number.isFinite(sizeBytes) || sizeBytes <= 0 || sizeBytes > MAX_SIM_IMAGE_BYTES) {
+        throw new Error(
+          `invalid or oversized runtime image: exit=${String(sizeRes.status)} size=${sizeRes.stdout.trim()} `
+          + `(max=${String(MAX_SIM_IMAGE_BYTES)}B)`,
+        )
+      }
+      const sizeOut = `${formatImageByteSize(sizeBytes)} (${String(sizeBytes)}B)`
       const binCheck = dockerExec(ceoContainer, ['sh', '-c', 'which bwrap && ! command -v gcc && ! command -v musl-gcc'], dockerEnv).trim()
       if (!binCheck.includes('bwrap')) throw new Error(`missing bwrap in runtime: ${binCheck}`)
 

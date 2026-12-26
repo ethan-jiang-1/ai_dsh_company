@@ -267,3 +267,21 @@ test('tools/dev/typecheck.ts fail-closed：未知参数或零工程返回 exit 2
   assert.equal(badArg.status, 2)
   assert.match(badArg.stderr, /未知参数 --bogus/)
 })
+
+test('checks/lanes/ui-scene.entry.ts 拒绝 --expected 与预灌/审计参数混用（exit 2）', () => {
+  const script = join(ROOT, 'checks/lanes/ui-scene.entry.ts')
+  const badCombos = [
+    ['--isolated', '--expected', '--audit-layout'],
+    ['--isolated', '--expected', '--slash-check'],
+    ['--isolated', '--expected', '--evidence-shots', '/tmp/shots'],
+  ]
+  for (const flags of badCombos) {
+    const res = spawnSync(process.execPath, ['--import', 'tsx/esm', script, ...flags], {
+      cwd: ROOT,
+      encoding: 'utf8',
+      timeout: 10_000,
+    })
+    assert.equal(res.status, 2, `${flags.join(' ')} expected exit 2, got ${String(res.status)}`)
+    assert.match(res.stderr, /金样是空壳档/)
+  }
+})

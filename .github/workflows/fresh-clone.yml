@@ -78,7 +78,7 @@ jobs:
           pnpm exec tsx tools/dev/build-client.ts
           pnpm exec tsx tools/release/export-dist.ts
           git checkout -- _dist/安装手册.md
-          bash -c 'set -o pipefail && source tools/dev/env.sh && pnpm exec tsx tools/dev/company.ts --install-only && pnpm exec tsx checks/lanes/preset.entry.ts && pnpm exec tsx checks/lanes/client-load.entry.ts && pnpm exec tsx checks/lanes/company-entry.entry.ts && pnpm exec tsx checks/lanes/ui-scene.entry.ts --isolated --expected --audit-layout --slash-check && pnpm exec tsx checks/lanes/ui-scene.entry.ts --isolated --seeded && pnpm exec tsx checks/lanes/ui-scene.entry.ts --isolated --seeded --audit-layout --lang en'
+          bash -c 'set -o pipefail && source tools/dev/env.sh && pnpm exec tsx tools/dev/company.ts --install-only && pnpm exec tsx checks/lanes/preset.entry.ts && pnpm exec tsx checks/lanes/client-load.entry.ts && pnpm exec tsx checks/lanes/company-entry.entry.ts && pnpm exec tsx checks/lanes/ui-scene.entry.ts --isolated --expected && pnpm exec tsx checks/lanes/ui-scene.entry.ts --isolated --audit-layout --slash-check && pnpm exec tsx checks/lanes/ui-scene.entry.ts --isolated --seeded && pnpm exec tsx checks/lanes/ui-scene.entry.ts --isolated --seeded --audit-layout --lang en'
       # HEAD 级安装证据：同一份 _dist tarball 装进干净 profile（release --verify 的安装线；不发版）。
       - name: Release smoke (tarball → clean profile)
         env:

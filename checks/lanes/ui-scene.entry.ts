@@ -122,6 +122,12 @@ if (SEEDED && (EXPECTED || REFRESH_EXPECTED)) {
   console.error('ui-scene-smoke: 金样是空壳档；--seeded 满载世界不能与 --expected/--refresh-expected 同跑。')
   process.exit(2)
 }
+if ((AUDIT_LAYOUT || SLASH_CHECK || EVIDENCE_SHOTS !== undefined) && (EXPECTED || REFRESH_EXPECTED)) {
+  console.error(
+    'ui-scene-smoke: 金样是空壳档；--audit-layout/--slash-check/--evidence-shots 会预灌演示会话与 15 份压测成品，不能与 --expected/--refresh-expected 同跑（请分两条命令跑）。',
+  )
+  process.exit(2)
+}
 if (EXPECTED && REFRESH_EXPECTED) {
   console.error('ui-scene-smoke: --expected 与 --refresh-expected 只能二选一。')
   process.exit(2)

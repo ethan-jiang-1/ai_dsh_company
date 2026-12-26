@@ -237,14 +237,31 @@ describe('CI judge and golden execution contracts (R8-F3)', () => {
     expect(ci).toMatch(/if\s+\[?\s*"\$flake_status"\s+-ne\s+0\s*\]?\s*;/)
   })
 
-  it('BUG-1138：CI 与 fresh-clone 的隔离 ui-scene 必须带 --expected 比对金样', () => {
+  it('BUG-1138：CI 与 fresh-clone 必须分别跑隔离 --expected 金样与 --audit-layout --slash-check，且不得混用互斥参数', () => {
     for (const rel of ['.github/workflows/ci.yml', '.github/workflows/fresh-clone.yml']) {
       const text = readFileSync(join(ROOT, rel), 'utf8')
-      const isolatedRuns = text.split('\n').filter(line => line.includes('ui-scene.entry.ts --isolated') && line.includes('--slash-check'))
-      expect(isolatedRuns.length, `${rel} 应有隔离 layout ui-scene 调用`).toBeGreaterThanOrEqual(1)
-      for (const line of isolatedRuns) {
-        expect(line, `${rel} 隔离 ui-scene 必须加 --expected：${line}`).toContain('ui-scene.entry.ts --isolated --expected --audit-layout')
-      }
+      const segments = text
+        .split(/&&|\r?\n/u)
+        .map(seg => seg.trim())
+        .filter(seg => seg.includes('ui-scene.entry.ts --isolated'))
+      const goldenRuns = segments.filter(seg =>
+        seg.includes('--expected')
+        && !seg.includes('--audit-layout')
+        && !seg.includes('--slash-check')
+        && !seg.includes('--evidence-shots')
+        && !seg.includes('--seeded')
+        && !seg.includes('--lang en'))
+      const layoutRuns = segments.filter(seg =>
+        seg.includes('--audit-layout')
+        && seg.includes('--slash-check')
+        && !seg.includes('--expected')
+        && !seg.includes('--refresh-expected'))
+      const conflictingRuns = segments.filter(seg =>
+        (seg.includes('--expected') || seg.includes('--refresh-expected'))
+        && (seg.includes('--audit-layout') || seg.includes('--slash-check') || seg.includes('--evidence-shots') || seg.includes('--seeded')))
+      expect(goldenRuns.length, `${rel} 应独立运行 ui-scene.entry.ts --isolated --expected`).toBeGreaterThanOrEqual(1)
+      expect(layoutRuns.length, `${rel} 应独立运行 ui-scene.entry.ts --isolated --audit-layout --slash-check`).toBeGreaterThanOrEqual(1)
+      expect(conflictingRuns, `${rel} 不得混用金样与预灌/审计参数：${conflictingRuns.join(' | ')}`).toEqual([])
     }
   })
 })

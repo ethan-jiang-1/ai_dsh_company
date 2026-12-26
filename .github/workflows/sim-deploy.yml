@@ -171,6 +171,7 @@ jobs:
           if [ -f "$manifest" ]; then
             pnpm exec tsx tools/sim/deploy/inspect.ts --manifest "$manifest" \
               | tee "runtime/reports/sim-deploy/inspect-${SIM_ARCH}.md" >> "$GITHUB_STEP_SUMMARY" || inspect_status=$?
+            cat "runtime/reports/sim-deploy/inspect-${SIM_ARCH}.md"
             cp "$manifest" "runtime/reports/sim-deploy/manifest-${SIM_ARCH}.json"
           fi
           if [ "$sim_status" -ne 0 ]; then exit "$sim_status"; fi

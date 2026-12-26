@@ -94,6 +94,7 @@ pnpm deploy:sim --cleanup runtime/tmp/pev-manifest-pev-20261226-demo.json
 | **B7** | Manifest v2 中立无结论/无密钥、与活体交叉吻合；终提交证据须 `gitDirty=false`（`pev-audit.ts` 强制，`v1` 缺失亦拒）；主仓与 `vendor/dsh` 均无违规改动（P0 零字节） | `inspect.ts` + `pev-audit.ts`（无 `--allow-dirty`） |
 
 > **观察分级**：Validator 将 `异常观察` 显式分为 **阻塞项（判 `FAIL`）** 与 **非阻塞结构观察（`PASS` 但记账交人决定后续优化）**。
+> **条件追加项**：当 Manifest v2 含对应演练坐标时，`inspect.ts` 会自动追加 `ops-drill-poststate`（Hub SQLite `seat_epoch` 单一事实源 + 全部席位容器 `tamperPath` 清除核验）与 `consult-only-zero-deliverables`（`B10`：`consult-only` 席位在 Hub SQLite 及容器 deliverables 目录零新增写入）。
 
 ---
 

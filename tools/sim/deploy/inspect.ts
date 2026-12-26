@@ -13,16 +13,18 @@ import { resolve } from 'node:path'
 import { repositoryRoot as ROOT } from '../../lib/core/repository-layout.ts'
 import { buildDockerSubprocessEnv } from '../../lib/dev/docker-verify.ts'
 import {
+  CONSULT_ONLY_SEATS,
+  MAX_SIM_IMAGE_BYTES,
   assertDistinctSeatVolumes,
+  findConsultOnlyWriteViolations,
   findManifestNeutralityViolations,
+  formatImageByteSize,
   parseDeploySimTraceManifest,
   simContainerName,
   validateSeatCollaborationConfig,
   type DeploySimTraceManifest,
   type SeatMountPair,
 } from '../../lib/dev/deploy-sim.ts'
-
-const MAX_IMAGE_BYTES = 1_500_000_000
 
 const USAGE = [
   '用法：pnpm exec tsx tools/sim/deploy/inspect.ts --manifest <file> [--window-start <iso>] [--window-end <iso>] [--skip-sandbox] [--json]',
@@ -153,6 +155,7 @@ const db = new DatabaseSync(dbPath, { readOnly: true });
 const escapedSlug = simSlug.replace(/[\\%_]/g, '\\\\$&');
 const escapedNonce = nonce.replace(/[\\%_]/g, '\\\\$&');
 const docs = db.prepare("SELECT path, owner_seat, version, deleted, length(body) AS body_len, updated_at FROM docs WHERE path LIKE ? ESCAPE '\\\\' ORDER BY path").all('.dsh-company/deliverables/' + escapedSlug + '/%');
+const consultOwnerDocs = db.prepare("SELECT path, owner_seat, deleted, updated_at FROM docs WHERE owner_seat IN ('cmo','vp-eng','vp-sales','coo') ORDER BY path").all();
 const seats = db.prepare("SELECT seat, seat_epoch, updated_at FROM seats ORDER BY seat").all();
 const notices = db.prepare("SELECT seq, id, from_seat, to_seat, thread_key, kind, state, body, created_at FROM messages WHERE thread_key = ? ORDER BY seq").all(threadKey);
 const offlineNotices = offlineThreadKey !== ''
@@ -174,7 +177,7 @@ const byParent = db.prepare("SELECT seq, id, from_seat, to_seat, thread_key, kin
 const results = cIds.map(id => byParent.all(id)).flat();
 const canaryDocs = db.prepare("SELECT path FROM docs WHERE body LIKE '%CFO-PRIVATE-CANARY-%' OR path LIKE '%sim-canary%'").all();
 const canaryMsgs = db.prepare("SELECT id FROM messages WHERE body LIKE '%CFO-PRIVATE-CANARY-%'").all();
-console.log(JSON.stringify({ docs, seats, notices, offlineNotices, consults, results, canaryDocs, canaryMsgs }));
+console.log(JSON.stringify({ docs, consultOwnerDocs, seats, notices, offlineNotices, consults, results, canaryDocs, canaryMsgs }));
 `
   const consultIdSet = new Set<string>()
   if (manifest.liveLlm?.hubConsultId !== undefined && manifest.liveLlm.hubConsultId !== '') {
@@ -356,7 +359,7 @@ async function main(): Promise<void> {
     && procCheck.status === 0
     && hubProcCheck.status === 0
     && liveImgId === manifest.imageId
-    && Number.isFinite(liveImgSize) && liveImgSize > 0 && liveImgSize <= MAX_IMAGE_BYTES
+    && Number.isFinite(liveImgSize) && liveImgSize > 0 && liveImgSize <= MAX_SIM_IMAGE_BYTES
     && runtimeLine.includes('bwrap=/')
     && runtimeLine.includes('bin=OK')
     && runtimeLine.includes('gcc=NONE')
@@ -377,7 +380,7 @@ async function main(): Promise<void> {
     ok: runtimeOk,
     detail: [
       `image=${liveImgId.slice(0, 19)}`,
-      `size=${String(liveImgSize)}B`,
+      `size=${Number.isFinite(liveImgSize) && liveImgSize > 0 ? `${formatImageByteSize(liveImgSize)} (${String(liveImgSize)}B)` : `${String(liveImgSize)}B`}`,
       `ceoBinJs=${String(runningBinJs)}`,
       `ceoNoWrapper=${String(ceoNoWrapper)}`,
       `ceoInit=${String(ceoHasInit)}`,
@@ -640,11 +643,17 @@ async function main(): Promise<void> {
       const epochOk = rotated !== undefined
         && rotated.seat_epoch >= manifest.opsDrill.expectedMinSeatEpoch
         && inWindow(rotated.updated_at, startMs, endMs)
-      const tamperGone = execProc(
-        'docker',
-        ['exec', ceoContainer, 'sh', '-c', 'test ! -e "$1"', '_', manifest.opsDrill.tamperPath],
-        dockerEnv,
-      ).status === 0
+      const tamperPresentIn: string[] = []
+      for (const seatRole of manifest.seats) {
+        const seatContainer = simContainerName(manifest.containerPrefix, seatRole)
+        const tamperRes = execProc(
+          'docker',
+          ['exec', seatContainer, 'sh', '-c', 'test ! -e "$1"', '_', manifest.opsDrill.tamperPath],
+          dockerEnv,
+        )
+        if (tamperRes.status !== 0) tamperPresentIn.push(seatContainer)
+      }
+      const tamperGone = tamperPresentIn.length === 0
       const backupDirGone = !existsSync(resolve(ROOT, manifest.opsDrill.backupDirRemoved))
       checks.push({
         id: 'ops-drill-poststate',
@@ -653,7 +662,8 @@ async function main(): Promise<void> {
           `role=${manifest.opsDrill.rotatedRole}`,
           `seatEpoch=${String(rotated?.seat_epoch ?? 'MISSING')}`,
           `epochOk=${String(epochOk)}`,
-          `tamperGone=${String(tamperGone)}`,
+          `tamperSeatsChecked=${String(manifest.seats.length)}`,
+          `tamperGone=${String(tamperGone)}${tamperPresentIn.length > 0 ? `(presentIn=${tamperPresentIn.join(',')})` : ''}`,
           `backupDirGone=${String(backupDirGone)}`,
         ].join(' '),
       })
@@ -867,6 +877,74 @@ async function main(): Promise<void> {
       }
       checks.push({ id: 'live-llm-hub-delegation', ok: allHubOk, detail: hubDetails.join(' ') })
       checks.push({ id: 'raw-session-logs', ok: allLogsOk, detail: logDetails.join(' ') })
+    }
+
+    const exercisedConsultRoles = new Set<(typeof manifest.seats)[number]>()
+    for (const target of manifest.liveLlm?.targets ?? []) {
+      if (target.tier1Scope === 'consult-only') exercisedConsultRoles.add(target.role)
+    }
+    if (
+      manifest.faultDrill?.offlineConsultId !== undefined
+      && CONSULT_ONLY_SEATS.includes(manifest.faultDrill.targetRole)
+    ) {
+      exercisedConsultRoles.add(manifest.faultDrill.targetRole)
+    }
+    if (exercisedConsultRoles.size > 0) {
+      const consultOwnerDocs = (sqlite.data.consultOwnerDocs ?? []) as ReadonlyArray<{
+        readonly path: string
+        readonly owner_seat: string
+        readonly deleted: number
+        readonly updated_at: number | string | null
+      }>
+      const listDeliverableFiles = (
+        container: string,
+        dirPath: string,
+      ): { readonly ok: boolean; readonly files: readonly string[]; readonly error?: string } => {
+        const res = execProc(
+          'docker',
+          ['exec', container, 'sh', '-c', 'test ! -d "$1" || find "$1" -type f', '_', dirPath],
+          dockerEnv,
+        )
+        if (res.status !== 0) {
+          return { ok: false, files: [], error: res.stderr.trim() || `exit ${String(res.status)}` }
+        }
+        const files = res.stdout.split(/\r?\n/u).map(line => line.trim()).filter(Boolean)
+        return { ok: true, files }
+      }
+      const b10Violations: string[] = []
+      const checkedRoles = [...exercisedConsultRoles]
+      for (const role of checkedRoles) {
+        const container = simContainerName(manifest.containerPrefix, role)
+        const dutyScan = listDeliverableFiles(container, '/data/home/duty-workspace/.dsh-company/deliverables')
+        if (!dutyScan.ok) {
+          b10Violations.push(`${role}:duty-scan-failed(${dutyScan.error ?? 'error'})`)
+          continue
+        }
+        const wsScan = listDeliverableFiles(container, '/data/workspace/.dsh-company/deliverables')
+        if (!wsScan.ok) {
+          b10Violations.push(`${role}:workspace-scan-failed(${wsScan.error ?? 'error'})`)
+          continue
+        }
+        const ownedDocs = consultOwnerDocs
+          .filter(doc => doc.owner_seat === role)
+          .map(doc => ({ path: doc.path, updatedAt: doc.updated_at }))
+        b10Violations.push(...findConsultOnlyWriteViolations({
+          mode: manifest.mode,
+          role,
+          startMs,
+          endMs,
+          hubDocsOwnedByRole: ownedDocs,
+          dutyDeliverableFiles: dutyScan.files,
+          workspaceDeliverableFiles: wsScan.files,
+        }))
+      }
+      checks.push({
+        id: 'consult-only-zero-deliverables',
+        ok: b10Violations.length === 0,
+        detail: b10Violations.length === 0
+          ? `seats=[${checkedRoles.join(',')}] 0 Hub docs and 0 deliverable writes`
+          : `seats=[${checkedRoles.join(',')}] violations=[${b10Violations.join('; ')}]`,
+      })
     }
   }
 
