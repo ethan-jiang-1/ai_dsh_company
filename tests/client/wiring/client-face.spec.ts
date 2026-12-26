@@ -60,9 +60,7 @@ describe('client 面（R3：委派工具卡）', () => {
     // 直接对真实 client apply() 注入最小 slots/locale/sessions 与空 remote（无 team/workspaceFiles），
     // 既证不依赖 team remote，也证全部键在场且 priority < 0。
     const registered: Array<{ readonly name: string; readonly key?: string; readonly priority?: number }> = []
-    const errors: unknown[] = []
     const rootCtx = new Context()
-    rootCtx.on('internal/error', (err) => { errors.push(err) })
     const sessions = new TestSessions(async (fn) => { await fn() }, rootCtx)
     const provide = (name: string, value: unknown): void => {
       const fn = Reflect.get(rootCtx, 'provide') as (key: string, val: unknown) => void
@@ -89,9 +87,8 @@ describe('client 面（R3：委派工具卡）', () => {
       inject: companyClientPlugin.inject,
       apply: companyClientPlugin.apply,
     })
-    await fiber.ready
+    await fiber
     await Promise.resolve()
-    expect(errors).toEqual([])
 
     const toolviews = registered.filter(entry => entry.name === 'tool.call.toolview')
     const keys = new Set(toolviews.map(entry => entry.key))

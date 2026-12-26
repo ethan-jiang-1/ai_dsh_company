@@ -544,7 +544,7 @@ export function buildBehaviorEvalReport({
     plannedTrials,
     executedTrials: trials.length,
     erroredTrials,
-    errorRate: trials.length === 0 ? 0 : erroredTrials / trials.length,
+    errorRate: erroredTrials / trials.length,
     itt: {
       meanPassRate: summary.meanPassRate,
       meanPassAtK: summary.meanPassAtK,

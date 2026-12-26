@@ -25,12 +25,13 @@
  * 5. Every CDP evaluate races a timeout: a dropped socket must fail the call,
  *    not hang the probe forever.
  */
-import { spawn, type ChildProcess } from 'node:child_process'
+import { type ChildProcess } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { assertAttachPort } from '../lib/probe/cdp-attach.ts'
 import { unknownText } from '../lib/core/window-contract.ts'
+import { signalProcessGroup, spawnDetached, terminateProcessGroup } from './process-group.ts'
 
 export interface CdpTargetEntry {
   readonly type?: string
@@ -254,7 +255,7 @@ export async function launchCdpBrowser({
    * @throws 端口始终不出现——错误里带 Chrome 的退出码/信号，别只留一句"没出现"。
    */
   const startChrome = async (profileDir: string): Promise<{ chrome: ChildProcess; cdpPort: number }> => {
-    const chrome = spawn(bin, [
+    const chrome = spawnDetached(bin, [
       '--headless=new',
       '--no-sandbox',
       '--disable-gpu',
@@ -289,7 +290,7 @@ export async function launchCdpBrowser({
       if (cdpPort === null) await sleep(250)
     }
     if (cdpPort === null) {
-      chrome.kill()
+      await terminateProcessGroup(chrome, { graceMs: 1_000 })
       throw new Error(`DevToolsActivePort never appeared (chrome exit=${JSON.stringify(exitInfo)})`)
     }
     return { chrome, cdpPort }
@@ -334,12 +335,9 @@ export async function launchCdpBrowser({
     consoleProblems: session.problems,
     exceptions: session.exceptions,
     profileDir,
-    close: () => { chrome.kill() },
+    close: () => { signalProcessGroup(chrome, 'SIGTERM') },
     settle: async () => {
-      chrome.kill()
-      // Chrome releases the throwaway profile asynchronously; a plain settle —
-      // an unref'd timer would let node drain the loop before this resolves.
-      await new Promise<void>((resolvePromise) => { setTimeout(resolvePromise, 1200) })
+      await terminateProcessGroup(chrome, { graceMs: 1_200, postKillWaitMs: 800 })
       try { fs.rmSync(profileDir, { recursive: true, force: true, maxRetries: 3 }) } catch { /* ignore cleanup race */ }
     },
   }

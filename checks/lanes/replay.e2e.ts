@@ -10,7 +10,7 @@
 // ⚠ 录/放组合必须同构（cordis.yml 与 cordis.snapshot.yml 仅差 LLM 行；title-llm 两侧都禁）。
 // sidecar 格式 = vendor suite.ts 的 format*Snapshot（不 import defineXxxSuite / 不照源码自算）。
 // 分层（docs/testing.md）：第三档（无 key、但要起进程），不进 pnpm test。预算：墙钟 ≤ --wall（全集 ≤ 30s）。
-import { spawn, spawnSync, type ChildProcess } from 'node:child_process'
+import { spawnSync, type ChildProcess } from 'node:child_process'
 import {
   copyFileSync,
   existsSync,
@@ -47,6 +47,7 @@ import {
 } from '@deepseek-ai/dsh-session-snapshot/src/suite.ts'
 import { presenceFromEvents } from '../../packages/company-pack/src/lib/presence/presence.ts'
 import { launchChromium, loadChromium } from '../../tools/drivers/playwright.ts'
+import { spawnDetached, terminateProcessGroup } from '../../tools/drivers/process-group.ts'
 import { zstdText } from '../../tools/drivers/zstd.ts'
 import { COMPANY_ROLE_IDS } from '../../tools/lib/company/company-roles.ts'
 import { mirrorCompanyReference } from '../../tools/lib/core/rehearsal.ts'
@@ -394,7 +395,7 @@ async function driveScenario({
   try {
     const { base, token } = await startWeb({
       spawn: (cmd, args, opts) => {
-        const proc = spawn(cmd, args, opts)
+        const proc = spawnDetached(cmd, args, opts)
         webChild = proc
         return proc
       },
@@ -520,7 +521,7 @@ async function driveScenario({
         || Number(a.header.createdAt ?? 0) - Number(b.header.createdAt ?? 0))
     return { workspace, runRoot, child: webChild, parsed, baseUrl: base, workspaceBaseline, timedOut }
   } catch (error) {
-    webChild?.kill('SIGTERM')
+    await terminateProcessGroup(webChild)
     throw error
   }
 }
@@ -544,8 +545,7 @@ if (RECORD) {
       env: { credentials },
       tasks,
     })
-    child?.kill('SIGTERM')
-    await sleep(300)
+    await terminateProcessGroup(child)
     try {
       const want = 1 + declaredChildrenCount(metadata)
       if (parsed.length !== want) {
@@ -755,8 +755,7 @@ try {
   failures.push(`异常: ${msg}`)
   console.log(`  FAIL 异常: ${msg.split('\n')[0] ?? ''}`)
 } finally {
-  webChild?.kill('SIGTERM')
-  await sleep(300)
+  await terminateProcessGroup(webChild)
   if (KEEP) console.log(`  （--keep：现场保留 ${workspace ?? '(未建立)'}）`)
   else if (runRoot !== undefined) rmSync(runRoot, { recursive: true, force: true })
 }

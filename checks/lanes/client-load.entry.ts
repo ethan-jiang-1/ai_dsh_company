@@ -19,7 +19,7 @@
 //       playwright（vendor 全树 `pnpm install` 后在 .pnpm store，本脚本自动定位）与一份
 //       chromium（缺 playwright 期望的版本时自动回退缓存里最新一份）。
 // 用法：source tools/dev/env.sh && tsx checks/lanes/client-load.entry.ts [--port 0] [--profile company]
-import { spawn, type ChildProcess } from 'node:child_process'
+import { type ChildProcess } from 'node:child_process'
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { clientBundleProblem } from '../../tools/lib/core/client-bundle.ts'
@@ -29,6 +29,7 @@ import { inventoryProblems } from '../../tools/lib/core/window-contract.ts'
 import { shouldIgnoreTripwireHttpUrl, WIRE_RESYNC_TRIPWIRE_RE } from '../../tools/lib/probe/browser-audit.ts'
 import { activateE2eRuntime } from '../../tools/lib/core/e2e-runtime.ts'
 import { launchChromium, loadChromium } from '../../tools/drivers/playwright.ts'
+import { spawnDetached, terminateProcessGroup } from '../../tools/drivers/process-group.ts'
 import { diagnosisDir } from '../../tools/lib/probe/diagnosis.ts'
 
 function errorMessage(error: unknown): string {
@@ -70,7 +71,7 @@ const chromiumApi = await loadChromium(ROOT)
 let webChild: ChildProcess | undefined
 const { port, token, base } = await startWeb({
   spawn: (cmd, args, opts) => {
-    const proc = spawn(cmd, args, opts)
+    const proc = spawnDetached(cmd, args, opts)
     webChild = proc
     return proc
   },
@@ -163,8 +164,7 @@ try {
 } catch (error: unknown) {
   fail('浏览器执行', errorMessage(error).slice(0, 300))
 } finally {
-  webChild?.kill('SIGTERM')
-  await sleep(300)
+  await terminateProcessGroup(webChild)
 }
 
 console.log(failures === 0

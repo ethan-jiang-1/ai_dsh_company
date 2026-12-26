@@ -1,6 +1,7 @@
-import { spawn, type ChildProcess } from 'node:child_process'
+import { type ChildProcess } from 'node:child_process'
 import type { PlaywrightPage } from '../../../tools/lib/probe/playwright-types.d.ts'
 import { startWeb } from '../../../tools/lib/probe/probe-web.ts'
+import { spawnDetached, terminateProcessGroup } from '../../../tools/drivers/process-group.ts'
 
 /** 异步等待指定毫秒数。 */
 export function sleep(ms: number): Promise<void> {
@@ -42,7 +43,7 @@ export async function startCompanyWeb(options: {
   let child: ChildProcess | undefined
   const { base, token } = await startWeb({
     spawn: (cmd, args, spawnOpts) => {
-      const proc = spawn(cmd, args, spawnOpts)
+      const proc = spawnDetached(cmd, args, spawnOpts)
       child = proc
       return proc
     },
@@ -54,7 +55,7 @@ export async function startCompanyWeb(options: {
 }
 
 /**
- * 安全关闭浏览器实例并向 Web 子进程发送 SIGTERM/SIGKILL 清理收尾。
+ * 安全关闭浏览器实例并向 Web 子进程组发送 SIGTERM/SIGKILL 清理收尾。
  * @param browser - 已启动的浏览器句柄
  * @param webChild - Web 服务子进程句柄
  */
@@ -63,9 +64,7 @@ export async function stopWebAndBrowser(
   webChild: ChildProcess | undefined,
 ): Promise<void> {
   if (browser !== undefined) await browser.close().catch(() => {})
-  webChild?.kill('SIGTERM')
-  await sleep(1_000)
-  webChild?.kill('SIGKILL')
+  await terminateProcessGroup(webChild, { graceMs: 1_000 })
 }
 
 /**

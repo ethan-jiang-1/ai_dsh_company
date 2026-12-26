@@ -352,5 +352,78 @@ describe('W2-S2：trialError ITT/PP 双切片、explain 归因块与 Regression/
     const regGate = evaluateBehaviorGate(regFailedReport, { mock: false })
     expect(regGate.pass).toBe(false)
     expect(regGate.reasons.some(r => r.includes('regression'))).toBe(true)
+
+    // 覆盖 makeErroredTrialVerdict 非 Error/空字符串、retryMaskedCases、全错 PP=null、基线 NFR 与显式 noiseSigma 及无分层报告门控
+    expect(makeErroredTrialVerdict(capCase, 0, '').trialError).toBe('unknown trial error')
+    expect(makeErroredTrialVerdict(capCase, 1, 404).trialError).toBe('404')
+
+    const allErrTrials = [
+      makeErroredTrialVerdict(regCase, 0, new Error('e0')),
+      makeErroredTrialVerdict(regCase, 1, new Error('e1')),
+      makeErroredTrialVerdict(regCase, 2, new Error('e2')),
+    ]
+    const regTriplet = { ...triplet, eval_dataset_sha: computeCasesDatasetSha([regCase]) }
+    const regPreflight = runDatasetPreflightChecks([regCase])
+    const baseReport = buildBehaviorEvalReport({
+      behaviorCases: [regCase],
+      trials: [okTrial(regCase, 0), okTrial(regCase, 1), okTrial(regCase, 2)],
+      preflight: regPreflight,
+      triplet: regTriplet,
+      repeat: 3,
+      mode: 'live',
+    })
+    const allErrReport = buildBehaviorEvalReport({
+      behaviorCases: [regCase],
+      trials: allErrTrials,
+      preflight: regPreflight,
+      triplet: regTriplet,
+      repeat: 3,
+      mode: 'live',
+      noiseSigma: 0.05,
+      baselineReport: {
+        ...baseReport,
+        summary: { cases: baseReport.summary.cases },
+      },
+    })
+    expect(allErrReport.explain.pp).toEqual({ cleanTrials: 0, meanPassRate: null })
+    expect(allErrReport.explain.errorRate).toBe(1)
+    const nfrGate = evaluateBehaviorGate(allErrReport, { mock: true })
+    expect(nfrGate.pass).toBe(false)
+    expect(nfrGate.reasons.some(r => r.includes('conditional-nfr-failed'))).toBe(true)
+
+    const maskedTrials = [
+      { ...okTrial(regCase, 0), firstAttemptSucceeded: false, retryMasked: true },
+      okTrial(regCase, 1),
+      okTrial(regCase, 2),
+    ]
+    const maskedReport = buildBehaviorEvalReport({
+      behaviorCases: [regCase],
+      trials: maskedTrials,
+      preflight: runDatasetPreflightChecks([regCase]),
+      triplet: { ...triplet, eval_dataset_sha: computeCasesDatasetSha([regCase]) },
+      repeat: 3,
+      mode: 'live',
+    })
+    expect(maskedReport.explain.retryMaskedCases).toEqual([{ case_id: regCase.case_id, retryMaskedCount: 1, n: 3 }])
+    const maskedGate = evaluateBehaviorGate(maskedReport, { mock: false, strictFirstAttempt: true })
+    expect(maskedGate.pass).toBe(false)
+    expect(maskedGate.reasons.some(r => r.includes('retry-masked-gate'))).toBe(true)
+
+    // 遗留无 tier 报告走 suite consistency 分支；无 trial 时 errorRate 为 0
+    const noTierReport = {
+      ...maskedReport,
+      summary: {
+        ...maskedReport.summary,
+        meanPassPowerK: 0.5,
+        totalRetryMasked: 0,
+        byTier: {
+          regression: { caseCount: 0, totalTrials: 0, meanPassRate: null, meanPassAtK: null, meanPassPowerK: null },
+          capability: { caseCount: 0, totalTrials: 0, meanPassRate: null, meanPassAtK: null, meanPassPowerK: null },
+        },
+      },
+    }
+    const noTierGate = evaluateBehaviorGate(noTierReport, { mock: false })
+    expect(noTierGate.pass).toBe(false)
+    expect(noTierGate.reasons.some(r => r.includes('suite consistency'))).toBe(true)
   })
 })

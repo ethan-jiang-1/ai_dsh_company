@@ -98,6 +98,38 @@ const baselineReport = opts.baseline !== undefined
 const trials: TrialRecord[] = []
 let faultChecksPassed = true
 
+async function runSuiteTrials(options: {
+  readonly mockBaseUrl?: string | undefined
+  readonly sourceDshHome?: string | undefined
+}): Promise<void> {
+  for (const behaviorCase of behaviorCases) {
+    for (let t = 0; t < opts.repeat; t += 1) {
+      try {
+        const record = await runIsolatedSdkTrial({
+          root: ROOT,
+          behaviorCase,
+          trialIndex: t,
+          model: opts.model,
+          reasoningEffort: opts.reasoningEffort,
+          wallMs: opts.wall * 1000,
+          ...(options.mockBaseUrl !== undefined ? { mockBaseUrl: options.mockBaseUrl } : {}),
+          ...(options.sourceDshHome !== undefined ? { sourceDshHome: options.sourceDshHome } : {}),
+        })
+        trials.push(record)
+        console.log(
+          `  trial ${behaviorCase.case_id}#${String(t)}: outcome=${String(record.outcome)} Rc=${String(record.Rc)} `
+          + `Mb=${String(record.Mb)} minefields=${String(record.minefieldHits.length)} `
+          + `firstAttempt=${String(record.firstAttemptSucceeded)} steps=${String(record.steps)} tok=${String(record.totalTokens)}`,
+        )
+      } catch (error: unknown) {
+        const failed = makeErroredTrialVerdict(behaviorCase, t, error)
+        trials.push(failed)
+        console.error(`  trial ${behaviorCase.case_id}#${String(t)} ERROR (outcome=0): ${failed.trialError ?? ''}`)
+      }
+    }
+  }
+}
+
 if (opts.mock) {
   const mockServer = await startMockEvalServer()
   try {
@@ -199,31 +231,7 @@ if (opts.mock) {
 
     console.log(`\n[2/2] DSH-SDK isolated repeat=${String(opts.repeat)} behavioral suite (--mock)...`)
     mockServer.setMode('gold')
-    for (const behaviorCase of behaviorCases) {
-      for (let t = 0; t < opts.repeat; t += 1) {
-        try {
-          const record = (await runIsolatedSdkTrial({
-            root: ROOT,
-            behaviorCase,
-            trialIndex: t,
-            model: opts.model,
-            reasoningEffort: opts.reasoningEffort,
-            mockBaseUrl: mockServer.baseUrl,
-            wallMs: opts.wall * 1000,
-          }))
-          trials.push(record)
-          console.log(
-            `  trial ${behaviorCase.case_id}#${String(t)}: outcome=${String(record.outcome)} Rc=${String(record.Rc)} `
-            + `Mb=${String(record.Mb)} firstAttempt=${String(record.firstAttemptSucceeded)} `
-            + `steps=${String(record.steps)} tok=${String(record.totalTokens)}`,
-          )
-        } catch (error: unknown) {
-          const failed = makeErroredTrialVerdict(behaviorCase, t, error)
-          trials.push(failed)
-          console.error(`  trial ${behaviorCase.case_id}#${String(t)} ERROR (outcome=0): ${failed.trialError ?? ''}`)
-        }
-      }
-    }
+    await runSuiteTrials({ mockBaseUrl: mockServer.baseUrl })
   } catch (error: unknown) {
     faultChecksPassed = false
     console.error(`FAIL behavior-eval (--mock): ${errorMessage(error)}`)
@@ -232,31 +240,7 @@ if (opts.mock) {
   }
 } else {
   console.log(`\nRunning DSH-SDK isolated repeat=${String(opts.repeat)} behavioral eval (model=${opts.model})...`)
-  for (const behaviorCase of behaviorCases) {
-    for (let t = 0; t < opts.repeat; t += 1) {
-      try {
-        const record = (await runIsolatedSdkTrial({
-          root: ROOT,
-          behaviorCase,
-          trialIndex: t,
-          model: opts.model,
-          reasoningEffort: opts.reasoningEffort,
-          wallMs: opts.wall * 1000,
-          sourceDshHome,
-        }))
-        trials.push(record)
-        console.log(
-          `  trial ${behaviorCase.case_id}#${String(t)}: outcome=${String(record.outcome)} Rc=${String(record.Rc)} `
-          + `Mb=${String(record.Mb)} minefields=${String(record.minefieldHits.length)} `
-          + `firstAttempt=${String(record.firstAttemptSucceeded)} tok=${String(record.totalTokens)}`,
-        )
-      } catch (error: unknown) {
-        const failed = makeErroredTrialVerdict(behaviorCase, t, error)
-        trials.push(failed)
-        console.error(`  trial ${behaviorCase.case_id}#${String(t)} ERROR (outcome=0): ${failed.trialError ?? ''}`)
-      }
-    }
-  }
+  await runSuiteTrials({ sourceDshHome })
 }
 
 if (!faultChecksPassed) process.exit(1)

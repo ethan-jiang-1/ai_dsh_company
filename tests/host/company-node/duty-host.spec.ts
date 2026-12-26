@@ -122,9 +122,16 @@ function makeDeps(): Partial<DutyHostDeps> {
     postHubNoticeDurably: async (input) => {
       H.postNoticeInputs.push(input)
       if (H.postNoticeThrows) throw new Error('notice failed')
-      return { delivered: true }
+      return {
+        delivery: 'sent',
+        dedupKey: input.dedupKey ?? 'k-1',
+        message: {
+          id: 'n-1', seq: 1, fromSeat: 'cfo', toSeat: input.to, threadKey: input.threadKey,
+          kind: 'notice', state: 'sent', body: input.body, createdAt: 1, updatedAt: 1,
+        },
+      }
     },
-    flushHubNoticeOutbox: async () => ({ delivered: 0, remaining: 0 }),
+    flushHubNoticeOutbox: async () => 0,
     startHubDutyWorker: (options) => {
       H.workerOptions = options
       return { stop: async () => { H.workerStops += 1 } }
@@ -136,7 +143,6 @@ function makeDeps(): Partial<DutyHostDeps> {
     refreshCompanyPulseIfEnabled: async () => {
       H.pulseCalls += 1
       if (H.pulseReject) throw new Error('pulse failed')
-      return false
     },
     startOwnerAnswerRelay: (options) => {
       H.relayOptions = options
@@ -169,7 +175,7 @@ function makeDeps(): Partial<DutyHostDeps> {
       if (H.routeDeliver) input.deliverOwnerAnswer(input.message, 'owner text')
       return true
     },
-    deliverPendingOwnerAnswers: () => ({ delivered: 0, remaining: 0 }),
+    deliverPendingOwnerAnswers: () => 0,
     readCollaborationInboxState: workspace => readCollaborationInboxState(workspace),
     updateCollaborationInbox: (workspace, updater) => {
       H.updateCalls.push(workspace)
@@ -359,16 +365,16 @@ describe('duty-host S1 组合层', () => {
       outboundConsults: [{ consultId: 'c-out-1', toSeat: 'ceo', threadKey: 't1', createdAt: '2026-12-20T00:00:00Z' }],
     }))
     H.routeDeliver = true
-    await workerOptions.notice(hubMessage)
+    await workerOptions.notice?.(hubMessage)
     expect(H.routeInputs.length).toBe(1)
     const followup = vi.fn()
     H.agentBySession.set('t1', { followup })
     const { parentId: _dropParent, ...withoutParent } = hubMessage
-    await workerOptions.notice(withoutParent)
-    await workerOptions.notice({ ...hubMessage, parentId: 'unknown-consult' })
-    await workerOptions.notice({ ...hubMessage, threadKey: 'duty-evil-g1' })
+    await workerOptions.notice?.(withoutParent)
+    await workerOptions.notice?.({ ...hubMessage, parentId: 'unknown-consult' })
+    await workerOptions.notice?.({ ...hubMessage, threadKey: 'duty-evil-g1' })
     expect(followup).not.toHaveBeenCalled()
-    await workerOptions.notice(hubMessage)
+    await workerOptions.notice?.(hubMessage)
     expect(followup).toHaveBeenCalledOnce()
     workerOptions.onError?.(new Error('worker failed'))
 
@@ -376,25 +382,25 @@ describe('duty-host S1 组合层', () => {
     const onOwnerAnswer = shellOptions.onOwnerAnswer
     if (onOwnerAnswer === undefined) throw new Error('onOwnerAnswer callback was not supplied')
     const okAnswer: DutyOwnerAnswer = {
-      ok: true, consultId: 'c-1', sessionId: 'd-1', from: 'ceo', to: 'cfo', threadKey: 't1', text: 'owner text', questionCallId: 'q1',
+      ok: true, consultId: 'c-1', sessionId: 'd-1', generation: 1, from: 'ceo', to: 'cfo', threadKey: 't1', text: 'owner text', questionCallId: 'q1',
     }
     await onOwnerAnswer(okAnswer)
     expect(H.postNoticeInputs.some(input => typeof input.dedupKey === 'string')).toBe(true)
     await onOwnerAnswer({
-      ok: false, failure: 'blocked', consultId: 'c-2', sessionId: 'd-2', from: 'ceo', to: 'cfo', threadKey: 't1', diagnostic: 'diag',
+      ok: false, failure: 'blocked', consultId: 'c-2', sessionId: 'd-2', generation: 1, from: 'ceo', to: 'cfo', threadKey: 't1', diagnostic: 'diag',
     })
     expect(H.postNoticeInputs.length).toBeGreaterThanOrEqual(2)
     await onOwnerAnswer({
-      ok: false, failure: 'timeout', consultId: 'c-3', sessionId: 'd-3', from: 'ceo', to: 'cfo', threadKey: 't1',
+      ok: false, failure: 'timeout', consultId: 'c-3', sessionId: 'd-3', generation: 1, from: 'ceo', to: 'cfo', threadKey: 't1',
     })
     H.updateThrows = true
     await onOwnerAnswer({
-      ok: true, consultId: 'c-4', sessionId: 'd-4', from: 'ceo', to: 'cfo', threadKey: 't1', text: 'x',
+      ok: true, consultId: 'c-4', sessionId: 'd-4', generation: 1, from: 'ceo', to: 'cfo', threadKey: 't1', text: 'x',
     })
     H.updateThrows = false
     H.postNoticeThrows = true
     await onOwnerAnswer({
-      ok: true, consultId: 'c-5', sessionId: 'd-5', from: 'ceo', to: 'cfo', threadKey: 't1', text: 'x',
+      ok: true, consultId: 'c-5', sessionId: 'd-5', generation: 1, from: 'ceo', to: 'cfo', threadKey: 't1', text: 'x',
     })
     H.postNoticeThrows = false
 

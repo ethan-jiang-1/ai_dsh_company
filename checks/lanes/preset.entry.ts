@@ -16,7 +16,7 @@
 //       runtime/e2e/{home,workspace}，不写 dev home，观察窗开着也可以跑；同 E2E home 的并发 writer 会 fail-closed。
 //       排查时置 `DSH_LANE_SERVER_LOG=1` 可透传服务端日志。
 // 用法：source tools/dev/env.sh && tsx checks/lanes/preset.entry.ts [--port 0] [--profile company]
-import { spawn, spawnSync, type ChildProcess } from 'node:child_process'
+import { spawnSync, type ChildProcess } from 'node:child_process'
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { COMPANY_ROLE_IDS, COMPANY_SUPPORT_PRESET_IDS } from '../../tools/lib/company/company-roles.ts'
@@ -24,6 +24,7 @@ import { activateE2eRuntime, E2E_WORKSPACE_REL } from '../../tools/lib/core/e2e-
 import { loadCordisYaml } from '../../tools/lib/core/repo-markdown.ts'
 import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.ts'
 import { readFlagValue } from '../../tools/drivers/cli-args.ts'
+import { spawnDetached, terminateProcessGroup } from '../../tools/drivers/process-group.ts'
 import { readForeignWriterLease } from '../../tools/lib/core/dev-instance.ts'
 import { unknownText } from '../../tools/lib/core/window-contract.ts'
 import { companyCookie, companyRpc, startWeb } from '../../tools/lib/probe/probe-web.ts'
@@ -193,7 +194,6 @@ if (foreignWriter !== null) {
   process.exit(2)
 }
 
-const sleep = (ms: number): Promise<void> => new Promise(r => setTimeout(r, ms))
 
 /**
  * 解析页面里的 `window.__DSH_BOOT__` 启动清单。
@@ -250,7 +250,7 @@ const check = (label: string, fn: () => Promise<void> | void): Promise<void> => 
 let webChild: ChildProcess | undefined
 const { base, token } = await startWeb({
   spawn: (cmd, args, opts) => {
-    const proc = spawn(cmd, args, opts)
+    const proc = spawnDetached(cmd, args, opts)
     webChild = proc
     return proc
   },
@@ -535,8 +535,7 @@ try {
     console.log(`  WARN 非本包模块 inject 引用未知包名（上游配置可疑）：${unexpectedForeign.join(', ')}`)
   }
 } finally {
-  webChild?.kill('SIGTERM')
-  await sleep(300)
+  await terminateProcessGroup(webChild)
 }
 
 if (PROFILE === 'company') {
