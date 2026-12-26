@@ -32,9 +32,9 @@ export const META_LEGACY_FIELD_NAMES: Readonly<Record<string, string>> = {
   类型: 'type',
   结果: 'result',
   一句话结论: 'summary',
-  // BUG-1205：live 列表式 meta 的旧中文词（`- 启动日期: …` / `- 产品类型: …`）。
+  // BUG-1205：live 列表式 meta 的旧中文词（`- 启动日期: …`）。
+  // 注意：`产品类型` 是 motion-product-type 的独立字段，不是动议分型 `type`——不得映射进 META_TYPES 校验。
   启动日期: 'kickoff',
-  产品类型: 'type',
 }
 
 /**

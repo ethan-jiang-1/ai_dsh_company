@@ -154,8 +154,8 @@ export const META_LEGACY_FIELD_NAMES: Readonly<Record<string, string>> = {
   类型: 'type',
   结果: 'result',
   一句话结论: 'summary',
+  // BUG-1205：`产品类型` 是独立字段（motion-product-type），不是动议分型 `type`。
   启动日期: 'kickoff',
-  产品类型: 'type',
 }
 
 /**

@@ -117,8 +117,14 @@ describe('BUG-1188 / BUG-1205：台账基名匹配与列表式 meta', () => {
     expect(meta.fields.size).toBeGreaterThan(0)
     expect(meta.fields.get('slug')).toBe('mindsleap-fundraising-bp')
     expect(metaFieldOf(meta.fields, 'kickoff')).toBe('2026-12-08')
-    expect(metaFieldOf(meta.fields, 'type')).toContain('对外融资材料')
+    // 盲审 blocker：产品类型 是独立字段（motion-product-type），不是动议分型 type——不得制造假的 type 词表问题。
+    expect(metaFieldOf(meta.fields, 'type')).toBe('')
+    expect(metaProblemsOf(meta.fields).some(problem => problem.includes('不在词表'))).toBe(false)
     expect(metaFieldOf(meta.fields, 'summary')).toContain('主线收敛为')
+    // 负控：产品类型: business-software 不产生「type 不在词表」的假问题
+    const pt = parseMeta('kickoff: 2026-12-08\n产品类型: business-software\nsummary: s\n')
+    expect(metaFieldOf(pt.fields, 'type')).toBe('')
+    expect(metaProblemsOf(pt.fields).some(problem => problem.includes('不在词表'))).toBe(false)
     // 两侧 parseMeta 对列表式同判据（字段逐字相同）
     const toolsMeta = parseMetaTools(body)
     expect([...toolsMeta.fields.entries()]).toEqual([...meta.fields.entries()])

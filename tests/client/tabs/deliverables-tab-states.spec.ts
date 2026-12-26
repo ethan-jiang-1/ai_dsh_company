@@ -823,4 +823,52 @@ describe('BUG-1199：highlightedTarget 只滚一次，无关重渲染不重滚',
       else Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
     }
   })
+
+  it('BUG-1199 盲审：focus 时目标尚不在目录，目录到货后仍补滚一次（成功后不再滚）', async () => {
+    const original = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollIntoView')
+    const scrollSpy = vi.fn()
+    Object.defineProperty(Element.prototype, 'scrollIntoView', { value: scrollSpy, configurable: true, writable: true })
+    try {
+      const focusStore = createDeliverablesFocusStore()
+      const entry = {
+        slug: '2026-11-05-late', kickoff: '2026-11-05', type: 'decision', result: 'completed',
+        summary: 'late entry', root: RUN_BUNDLE_PATHS.deliverables, dir: '2026-11-05-late',
+        path: `${RUN_BUNDLE_PATHS.deliverables}/2026-11-05-late/final.md`, ledgered: true, presented: null, metaProblem: null,
+      }
+      const base = { schema: 1 as const, generatedAt: '2026-12-27T00:00:00Z', skipped: 0, entries: [] as typeof entry[] }
+      focusStore.publish(entry.path)
+      const host = await mount(createElement(DeliverablesView, {
+        catalog: base,
+        sessionId: asSessionId('session-1'),
+        openFinal: () => {},
+        focusStore,
+        t,
+      }))
+      expect(scrollSpy).not.toHaveBeenCalled()
+      await act(async () => {
+        mounted?.render(createElement(DeliverablesView, {
+          catalog: { ...base, entries: [entry] },
+          sessionId: asSessionId('session-1'),
+          openFinal: () => {},
+          focusStore,
+          t,
+        }))
+      })
+      expect(host.querySelector('[data-highlighted="true"]')).not.toBeNull()
+      expect(scrollSpy).toHaveBeenCalledTimes(1)
+      await act(async () => {
+        mounted?.render(createElement(DeliverablesView, {
+          catalog: { ...base, entries: [{ ...entry }] },
+          sessionId: asSessionId('session-1'),
+          openFinal: () => {},
+          focusStore,
+          t,
+        }))
+      })
+      expect(scrollSpy).toHaveBeenCalledTimes(1)
+    } finally {
+      if (original !== undefined) Object.defineProperty(Element.prototype, 'scrollIntoView', original)
+      else Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
+    }
+  })
 })

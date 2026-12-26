@@ -181,8 +181,12 @@ export function DeliverablesView({ catalog, sessionId, openFinal, openMotion, on
   useEffect(() => {
     if (scrollRequest === 0 || highlightedTarget === null || listRef.current === null) return
     const targetEl = listRef.current.querySelector('[data-highlighted="true"]') as { readonly scrollIntoView?: (options?: ScrollIntoViewOptions) => void } | null
-    targetEl?.scrollIntoView?.({ block: 'nearest' })
-  }, [scrollRequest, highlightedTarget])
+    // 盲审：目标尚未进入目录（目录刷新/新成品迟到）时保留 pending，等 filtered 变化后再滚一次；
+    // 滚成功后把 nonce 清零——之后任何无关重渲染都不会再滚。
+    if (targetEl === null) return
+    targetEl.scrollIntoView?.({ block: 'nearest' })
+    setScrollRequest(0)
+  }, [scrollRequest, highlightedTarget, filtered])
   const groups = useMemo(() => {
     const byMonth = new Map<string, DeliverablesCatalogEntry[]>()
     for (const entry of filtered) {
