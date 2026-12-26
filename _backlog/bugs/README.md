@@ -10,13 +10,13 @@
 
 | 缺陷卡 | 严重级 | 状态 | 一句话 |
 |---|---|---|---|
-| [BUG-1188](BUG-1188-catalog-ledgered-misses-dated-slug-basename-match.md) | P1 | 调查中 | 日期前缀 slug 不做基名归一，已有台账的成品误标「未入台账」 |
+| [BUG-1188](BUG-1188-catalog-ledgered-misses-dated-slug-basename-match.md) | P1 | 修复就绪 | 日期前缀 slug 不做基名归一，已有台账的成品误标「未入台账」 |
 | [BUG-1192](BUG-1192-strategy-wiki-blur-swallows-next-click.md) | P1 | 修复就绪 | 改完 wiki 立刻点 productType，第一次点击被 blur 自动保存的 disabled 吞掉 |
-| [BUG-1199](BUG-1199-deliverables-highlight-rescrolls-on-every-render.md) | P2 | 调查中 | highlightedTarget 从不清理 → 每次重渲染都 scrollIntoView 抢滚动 |
-| [BUG-1204](BUG-1204-motion-dossier-citations-drop-after-240-line-preview.md) | P1 | 调查中 | 卷宗附卷溯源只抽 240 行预览 → 截断后的引用被静默丢 |
-| [BUG-1205](BUG-1205-list-form-meta-parses-to-zero-fields.md) | P1 | 调查中 | 列表式 meta.md 解析为 0 字段：成品无日期/类型/摘要 |
-| [BUG-1206](BUG-1206-role-profile-recent-motions-claims-nonparticipants.md) | P1 | 调查中 | 角色档案把 5 个「全员五人」历史动议算成 CMO 参与 |
-| [BUG-1207](BUG-1207-role-profile-recent-motions-uses-file-order-not-date.md) | P2 | 调查中 | 近期参与动议取 ledger 文件序而非日期：列表非单调 |
+| [BUG-1199](BUG-1199-deliverables-highlight-rescrolls-on-every-render.md) | P2 | 修复就绪 | highlightedTarget 从不清理 → 每次重渲染都 scrollIntoView 抢滚动 |
+| [BUG-1204](BUG-1204-motion-dossier-citations-drop-after-240-line-preview.md) | P1 | 修复就绪 | 卷宗附卷溯源只抽 240 行预览 → 截断后的引用被静默丢 |
+| [BUG-1205](BUG-1205-list-form-meta-parses-to-zero-fields.md) | P1 | 修复就绪 | 列表式 meta.md 解析为 0 字段：成品无日期/类型/摘要 |
+| [BUG-1206](BUG-1206-role-profile-recent-motions-claims-nonparticipants.md) | P1 | 修复就绪 | 角色档案把 5 个「全员五人」历史动议算成 CMO 参与 |
+| [BUG-1207](BUG-1207-role-profile-recent-motions-uses-file-order-not-date.md) | P2 | 修复就绪 | 近期参与动议取 ledger 文件序而非日期：列表非单调 |
 | [BUG-1208](BUG-1208-preset-chip-silently-drops-selection-on-selectable-session.md) | P1 | 修复就绪 | 非 blank 但可选角色的会话点 chip 静默丢选择：显示 CFO 实际 CEO |
 | [BUG-1209](BUG-1209-empty-curated-roster-renders-blank-settings-section.md) | P2 | 修复就绪 | 空 roster 让设置「公司角色」渲染空 ul，无 empty 文案 |
 | [BUG-1210](BUG-1210-missing-agentpresets-composed-fallback-hides-role-chip.md) | P1 | 修复就绪 | 无 agentPresets.composed fallback → 无 preset 记录的会话看不到角色 chip |

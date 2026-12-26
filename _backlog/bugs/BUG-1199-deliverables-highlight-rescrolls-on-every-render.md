@@ -1,12 +1,12 @@
 ---
-status: 调查中
+status: 修复就绪
 severity: P2
 opened: 2026-12-27
 ---
 
 # BUG-1199：成品目录 highlightedTarget 从不清理 → 任何一次重渲染都重新 scrollIntoView 抢回焦点的行
 
-> 严重级别：P2（滚动被抢：聚焦后用户往下翻，下一次 pulse 重渲染把他拉回 highlighted 行）｜发现：2026-12-27｜状态：调查中
+> 严重级别：P2（滚动被抢：聚焦后用户往下翻，下一次 pulse 重渲染把他拉回 highlighted 行）｜发现：2026-12-27｜状态：修复就绪
 >
 > 来源：[用户故事第二轮](../research/user-story-e2e-round2/README.md) HQ 滚动/焦点分支
 
