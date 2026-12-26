@@ -43,7 +43,8 @@ export function CuratedPresetSettingsSection({
       {state.error === null ? null : (
         <p className={cx(s['wk-preset-settings-error'])} role="alert">{state.error}</p>
       )}
-      {state.options.length === 0 && state.status === 'ready' ? (
+      {state.options.length === 0 ? (
+        // BUG-1209：unavailable/空 roster 也要有解释文案，不能渲染一个空 <ul>（连 settingsEmpty 都到不了）。
         <p className={cx(s['wk-preset-settings-empty'])}>{t('presetPicker.settingsEmpty')}</p>
       ) : (
         <ul className={cx(s['wk-preset-settings-list'])}>

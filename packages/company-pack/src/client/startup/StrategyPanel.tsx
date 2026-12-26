@@ -208,7 +208,6 @@ function StrategyRow({ row, t, onPick, onWiki, busy, wikiCheck, checkCurrent, te
                   size="sm"
                   variant="outline"
                   className={cx(s['wk-strategy-select'])}
-                  disabled={busy}
                   aria-haspopup="menu"
                   aria-expanded={menuOpen}
                   aria-labelledby={labelId}
@@ -288,18 +287,30 @@ export function StrategyPanel(props: StrategyPanelProps): ReactNode {
       inFlightRef.current = false
       skipBlurRef.current = false
       setBusy(false)
+      // BUG-1211：切走/重载即作废旧 epoch 的 finally 与排队动作（A→B→A 的旧 save 不得解新 save 的 busy）。
+      commitEpochRef.current += 1
+      pendingCommitRef.current = null
     }
   }, [reload])
 
+  const commitEpochRef = useRef(0)
+  const pendingCommitRef = useRef<{ readonly sessionId: SessionId; readonly action: () => Promise<SaveResult> } | null>(null)
+
   const commit = useCallback(async (action: () => Promise<SaveResult>): Promise<void> => {
-    if (inFlightRef.current) return
+    if (inFlightRef.current) {
+      // BUG-1192：wiki blur 自动保存期间同级 select 不再 disabled；选中后的改动排队，等当前保存结束再跑。
+      pendingCommitRef.current = { sessionId, action }
+      return
+    }
     const targetSession = sessionId
+    // BUG-1211：用 epoch 而不是 session-id 相等做 guard——A→B→A 后旧 save 的 finally 不得解掉新 save 的 busy。
+    const epoch = ++commitEpochRef.current
     inFlightRef.current = true
     setBusy(true)
     setErrorState(null)
     try {
       const result = await action()
-      if (!mountedRef.current || activeSessionRef.current !== targetSession) return
+      if (!mountedRef.current || commitEpochRef.current !== epoch) return
       if (!result.ok) {
         setErrorState({ sessionId: targetSession, message: result.message })
         return
@@ -309,12 +320,17 @@ export function StrategyPanel(props: StrategyPanelProps): ReactNode {
       reloadControllerRef.current = controller
       await load(targetSession, controller.signal)
     } catch (cause) {
-      if (!mountedRef.current || activeSessionRef.current !== targetSession) return
+      if (!mountedRef.current || commitEpochRef.current !== epoch) return
       setErrorState({ sessionId: targetSession, message: errorMessage(cause) })
     } finally {
-      if (mountedRef.current && activeSessionRef.current === targetSession) {
+      if (mountedRef.current && commitEpochRef.current === epoch) {
         inFlightRef.current = false
         setBusy(false)
+        const pending = pendingCommitRef.current
+        pendingCommitRef.current = null
+        if (pending !== null && pending.sessionId === activeSessionRef.current) {
+          void commit(pending.action)
+        }
       }
     }
   }, [load, sessionId])

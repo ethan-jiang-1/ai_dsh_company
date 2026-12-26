@@ -41,6 +41,8 @@ export type RemoteResultLike<T> =
 export interface PresetRosterRemoteLike {
   list(): Promise<RemoteResultLike<AgentPresetRosterLike>>
   select(sessionId: string, agentPreset: string): Promise<RemoteResultLike<string>>
+  /** BUG-1210：无 `agentPreset` 记录的会话读其 composition 的当前 preset（可缺席：旧 remote/测试桩）。 */
+  composed?(sessionId: string): Promise<RemoteResultLike<string | null>>
 }
 
 /** Patch payload sent to `remote.settings.update('agent-preset-registry', ...)`. */
@@ -62,7 +64,11 @@ export interface CuratedPresetSessionLike {
   readonly id: string
   readonly blank?: boolean
   readonly retainedBy?: Readonly<{ readonly mainView?: number }>
-  readonly projectionValues?: Readonly<{ readonly agentPreset?: unknown }>
+  readonly projectionValues?: Readonly<{
+    readonly agentPreset?: unknown
+    /** BUG-1208：已开始但 Host 仍允许换 preset 的会话窗口（首条 prompt 后、turn 开始前）。 */
+    readonly agentPresetSelectable?: unknown
+  }>
 }
 
 /** Display override entry for a curated preset. */

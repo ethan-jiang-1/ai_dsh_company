@@ -128,6 +128,8 @@ export class CuratedPresetSeatController {
   private fallback = ''
   private loadGeneration = 0
   private pendingSelection: Promise<void> | undefined
+  /** BUG-1210：无 `agentPreset` 记录时由 remote.agentPresets.composed 解析出的当前 composition。 */
+  private composed: { readonly sessionId: string; readonly preset: string } | undefined
 
   constructor(
     private readonly remote: PresetRosterRemoteLike,
@@ -142,6 +144,25 @@ export class CuratedPresetSeatController {
 
   private clearStage(): void {
     this.staged.id = undefined
+  }
+
+  /** BUG-1210：会话记录里没有 agentPreset 时，读它的 composition 当前 preset（缺 API/失败 → undefined）。 */
+  private async readComposed(sessionId: string): Promise<string | undefined> {
+    try {
+      if (typeof this.remote.composed !== 'function') return undefined
+      const composed = await this.remote.composed(sessionId)
+      return composed.ok && composed.value !== null ? composed.value : undefined
+    } catch (error) {
+      // intentional-fallback: 读 composition 失败不阻断 roster 展示（下一次刷新再试）。
+      void error
+      return undefined
+    }
+  }
+
+  /** 该会话当前显示的 preset：记录值优先，其次 composed 解析值。 */
+  private presetOfSession(session: CuratedPresetSessionLike): string | undefined {
+    return presetOfSession(session)
+      ?? (this.composed?.sessionId === session.id ? this.composed.preset : undefined)
   }
 
   /** Read the Host roster, apply allowlist filtering, and reconcile current display. */
@@ -159,10 +180,17 @@ export class CuratedPresetSeatController {
     const { options, allById, defaultId } = filterCuratedOptions(roster.value.presets, this.config)
     this.fallback = defaultId
     const session = this.currentSession()
+    if (session !== undefined && presetOfSession(session) === undefined) {
+      // BUG-1210：无记录 preset 的会话（importer / SDK-created）要用 composed 解析当前 composition，
+      // 否则 current='' → 角色 chip 根本不渲染。
+      const composedPreset = await this.readComposed(session.id)
+      if (generation !== this.loadGeneration) return
+      this.composed = composedPreset === undefined ? undefined : { sessionId: session.id, preset: composedPreset }
+    }
     this.set({
       options,
       allById,
-      current: this.staged.id ?? (session === undefined ? this.fallback : presetOfSession(session) ?? ''),
+      current: this.staged.id ?? (session === undefined ? this.fallback : this.presetOfSession(session) ?? ''),
       error: typeof previousError === 'object' && previousError !== null ? previousError : null,
     })
     await this.apply()
@@ -171,6 +199,14 @@ export class CuratedPresetSeatController {
   /** Stage one preset and immediately apply if a blank session is current. */
   async select(id: string): Promise<CuratedPresetApplyOutcome> {
     if (this.store.getSnapshot().busy) return UNCHANGED
+    const session = this.currentSession()
+    if (session !== undefined && session.blank !== true) {
+      // BUG-1208：非 blank 但 Host 仍标 agentPresetSelectable 的会话可以 select（vendor 同款），
+      // 不得先 stage 再被 apply 的 !blank 分支清掉——那会显示新值而实际没发 RPC。
+      if (session.projectionValues?.agentPresetSelectable !== true) return UNCHANGED
+      if (this.presetOfSession(session) === id) return UNCHANGED
+      return await this.commitSelection(session, id)
+    }
     this.stage(id)
     return await this.apply()
   }
@@ -212,7 +248,7 @@ export class CuratedPresetSeatController {
     const stagedId = this.staged.id
     const session = this.currentSession()
     if (stagedId === undefined) {
-      const current = session === undefined ? this.fallback : presetOfSession(session) ?? ''
+      const current = session === undefined ? this.fallback : this.presetOfSession(session) ?? ''
       if (current !== this.store.getSnapshot().current) {
         this.set({ current })
       }
@@ -221,30 +257,34 @@ export class CuratedPresetSeatController {
     if (session === undefined) {
       return { kind: 'staged' }
     }
-    if (session.blank !== true || presetOfSession(session) === stagedId) {
+    if (session.blank !== true || this.presetOfSession(session) === stagedId) {
       this.clearStage()
       return UNCHANGED
     }
+    this.clearStage()
+    return await this.commitSelection(session, stagedId)
+  }
 
+  /** Ask the Host to select one preset for a session whose preset can still change (blank or selectable). */
+  private async commitSelection(session: CuratedPresetSessionLike, id: string): Promise<CuratedPresetApplyOutcome> {
     const completion = Promise.withResolvers<void>()
     this.pendingSelection = completion.promise
-    this.clearStage()
 
     const refuse = (reason: string): CuratedPresetApplyOutcome => {
       const snapshot = this.store.getSnapshot()
-      const preset = (Object.hasOwn(snapshot.allById, stagedId) ? snapshot.allById[stagedId] : undefined)
-        ?? snapshot.options.find(option => option.id === stagedId)
-        ?? { id: stagedId }
+      const preset = (Object.hasOwn(snapshot.allById, id) ? snapshot.allById[id] : undefined)
+        ?? snapshot.options.find(option => option.id === id)
+        ?? { id }
       this.set({
         error: { reason, preset },
-        current: this.staged.id ?? presetOfSession(session) ?? '',
+        current: this.staged.id ?? this.presetOfSession(session) ?? '',
       })
       return { kind: 'refused', reason }
     }
 
     try {
       this.set({ busy: true, error: null })
-      const result = await this.remote.select(session.id, stagedId)
+      const result = await this.remote.select(session.id, id)
       if (!result.ok) {
         const detailReason = result.error.details?.reason
         const reason = typeof detailReason === 'string' && detailReason !== ''
@@ -252,8 +292,9 @@ export class CuratedPresetSeatController {
           : result.error.message
         return refuse(reason)
       }
+      this.composed = { sessionId: session.id, preset: result.value }
       this.set({ current: this.staged.id ?? result.value })
-      return result.value === stagedId ? { kind: 'applied' } : UNCHANGED
+      return result.value === id ? { kind: 'applied' } : UNCHANGED
     } catch (error) {
       return refuse(error instanceof Error ? error.message : String(error))
     } finally {

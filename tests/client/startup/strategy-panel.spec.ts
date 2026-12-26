@@ -10,7 +10,7 @@
 import { readdirSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { act, createElement } from 'react'
+import { act, createElement, type ComponentProps } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -29,6 +29,7 @@ import {
 } from '../../../packages/company-pack/src/lib/startup/startup-settings.ts'
 import { assertEnglishUiClean } from '../../support/i18n-assertions.ts'
 import { translateWithLocaleRuntime as translator } from '../../support/company-slot-runtime.ts'
+import { asSessionId } from '../../support/dsh-contract-fixtures.ts'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -917,5 +918,125 @@ describe('StrategyButton', () => {
       expect(enLabel, `en missing human label for startup option ${value}`).not.toBe(value)
       assertEnglishUiClean(enLabel, `startup option ${value} en`)
     }
+  })
+})
+
+// 负例留证 2026-12-27：wiki blur autosave 同步 setBusy(true) 把同级 select disabled → 第一次点击被吞，BUG-1192 用例红；select 不再 disabled + 选中排队后绿。BUG-1192
+// 负例留证 2026-12-27：save finally 只比 session-id 相等 → A→B→A 后旧 save 解掉新 save 的 busy，BUG-1211 用例红；epoch guard 后绿。BUG-1211
+describe('B4 · StrategyPanel 交互状态机（BUG-1192 / BUG-1211）', () => {
+  const tZh = translator(zh)
+  const makeStore = () => createStartupStore({
+    loaded: true,
+    settings: { ...EMPTY_STARTUP_SETTINGS, wiki: 'old/wiki' },
+    options: { ...EMPTY_STARTUP_OPTIONS, productTypes: ['alpha', 'beta'], deliveryModes: [] },
+  })
+
+  async function mountPanel(
+    store: StartupStore,
+    save: (sessionId: string, field: string, value: string | null) => Promise<{ ok: boolean }>,
+    sessionId = 'session-1',
+  ): Promise<HTMLElement> {
+    const host = document.createElement('div')
+    document.body.append(host)
+    mounted = createRoot(host)
+    await act(async () => {
+      mounted?.render(createElement(StrategyPanel, {
+        sessionId,
+        store,
+        load: async () => {},
+        save,
+        reset: async () => ({ ok: true }),
+        floatTab: () => {},
+        unfloatTab: () => {},
+        useTabInfo: () => ({ tab: { id: 'tab1', contentId: 'dsh-company-pack/strategy' }, layout: 'dock' }),
+        t: tZh,
+      } as ComponentProps<typeof StrategyPanel>))
+    })
+    return host
+  }
+
+  it('BUG-1192：wiki blur 保存期间同级 select 不 disabled（第一次点击即展开菜单），选中项排队执行', async () => {
+    const store = makeStore()
+    const resolvers: Array<(v: { ok: boolean }) => void> = []
+    const save = vi.fn(
+      (_sid: string, _field: string, _value: string | null) => new Promise<{ ok: boolean }>((resolve) => { resolvers.push(resolve) }),
+    )
+    const host = await mountPanel(store, save)
+    const input = host.querySelector('[data-field="wiki"] input') as HTMLInputElement
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, '/new/wiki')
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    await act(async () => { input.dispatchEvent(new FocusEvent('focusout', { bubbles: true })) })
+    expect(save).toHaveBeenCalledTimes(1)
+
+    const select = host.querySelector('[data-strategy-select="productType"]') as HTMLButtonElement
+    expect(select.disabled).toBe(false)
+    await act(async () => { select.click() })
+    expect(select.getAttribute('aria-expanded')).toBe('true')
+    const alpha = [...document.body.querySelectorAll('[role="menuitem"]')].find(el => el.textContent?.trim() === 'alpha') as HTMLElement | undefined
+    expect(alpha).toBeDefined()
+    await act(async () => { alpha?.click() })
+    // 选中项排队，不与当前 save 并发
+    expect(save).toHaveBeenCalledTimes(1)
+    await act(async () => { resolvers[0]?.({ ok: true }); await Promise.resolve(); await Promise.resolve() })
+    await act(async () => { await Promise.resolve() })
+    expect(save).toHaveBeenCalledTimes(2)
+    expect(save).toHaveBeenNthCalledWith(2, 'session-1', 'productType', 'alpha')
+    await act(async () => { resolvers[1]?.({ ok: true }); await Promise.resolve() })
+  })
+
+  it('BUG-1211：A→B→A 后旧 save resolve 不得解掉新 save 的 busy', async () => {
+    const store = createStartupStore()
+    store.set({ loaded: true, settings: { ...EMPTY_STARTUP_SETTINGS, wiki: '/oldA' }, options: EMPTY_STARTUP_OPTIONS }, asSessionId('A'))
+    store.set({ loaded: true, settings: { ...EMPTY_STARTUP_SETTINGS, wiki: '/oldB' }, options: EMPTY_STARTUP_OPTIONS }, asSessionId('B'))
+    const resolvers: Array<(v: { ok: boolean }) => void> = []
+    const calls: string[] = []
+    const save = (sid: string, field: string, value: string | null): Promise<{ ok: boolean }> => {
+      calls.push(`${sid}:${field}:${String(value)}`)
+      return new Promise<{ ok: boolean }>((resolve) => { resolvers.push(resolve) })
+    }
+    const host = document.createElement('div')
+    document.body.append(host)
+    mounted = createRoot(host)
+    const props = (sessionId: string) => ({
+      sessionId,
+      store,
+      load: async () => {},
+      save,
+      reset: async () => ({ ok: true }),
+      useTabInfo: () => ({ tab: { id: 't', contentId: 't' } }),
+      t: tZh,
+      compact: true,
+    })
+    const render = async (sessionId: string): Promise<void> => {
+      await act(async () => { mounted?.render(createElement(StrategyPanel, props(sessionId) as ComponentProps<typeof StrategyPanel>)) })
+    }
+    await render('A')
+    const input = (): HTMLInputElement => host.querySelector('[data-field="wiki"] input') as HTMLInputElement
+    const editAndBlur = async (value: string): Promise<void> => {
+      await act(async () => {
+        const el = input()
+        el.focus()
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(el, value)
+        el.dispatchEvent(new Event('input', { bubbles: true }))
+        el.blur()
+      })
+      await act(async () => { await Promise.resolve() })
+    }
+    await editAndBlur('/newA1')
+    expect(resolvers).toHaveLength(1)
+    expect(input().disabled).toBe(true)
+
+    await render('B')
+    await render('A')
+    await editAndBlur('/newA2')
+    expect(calls).toEqual(['A:wiki:/newA1', 'A:wiki:/newA2'])
+    expect(resolvers).toHaveLength(2)
+
+    // 旧 save resolve：不得解掉新 save 的 busy
+    await act(async () => { resolvers[0]?.({ ok: true }); await Promise.resolve(); await Promise.resolve() })
+    expect(input().disabled).toBe(true)
+    await act(async () => { resolvers[1]?.({ ok: true }); await Promise.resolve() })
   })
 })

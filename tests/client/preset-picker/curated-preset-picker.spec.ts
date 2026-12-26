@@ -12,7 +12,8 @@
  * - 真 `dsh-web-app` + `@deepseek-ai/dsh-client-ui-agent-preset` 全包组合由 `tests/client/company-client-lifecycle-and-surface.spec.ts` 证明；
  * - 真 Chromium 几何/对比度与点击实况由 `probes/browser-visual/cdp-probe.ts` 与 `ui-scene.entry.ts` 证明。
  */
-import { act, createElement } from 'react'
+import { act, createElement, type ComponentProps } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 import { SessionId } from '@deepseek-ai/dsh-session'
 import type {} from '@deepseek-ai/dsh-client-ui-slots/client'
@@ -25,6 +26,9 @@ import {
   COMPANY_PRESET_PICKER_CONFIG,
   registerCuratedPresetPicker,
 } from '../../../packages/company-pack/src/client/preset-picker/register-curated-preset-picker.ts'
+import { CuratedPresetSettingsSection } from '../../../packages/company-pack/src/client/preset-picker/CuratedPresetSettingsSection.tsx'
+import { zh } from '../../../packages/company-pack/src/client/locales.ts'
+import { translateWithLocaleRuntime as translator } from '../../support/company-slot-runtime.ts'
 import type {
   AgentPresetRowLike,
   CuratedPresetSessionLike,
@@ -536,5 +540,83 @@ describe('curated preset picker — DSH SlotTestRuntime priority -1 shadowing, z
     expect(updates).toEqual(['cfo'])
     await curatedHandle.dispose()
     await harness.dispose()
+  })
+})
+
+// 负例留证 2026-12-27：非 blank 但 agentPresetSelectable 的会话 select 先 stage 再被 !blank 分支清掉（无 RPC、current 却改了），
+// BUG-1208 用例红；走 select RPC 后绿。BUG-1208
+// 负例留证 2026-12-27：无 agentPreset 记录的会话 load 不算 composed → current=''，chip 不渲染，BUG-1210 用例红；读 composed fallback 后绿。BUG-1210
+// 负例留证 2026-12-27：空 roster 的 unavailable 状态只渲染空 <ul>，settingsEmpty 文案到不了，BUG-1209 用例红；空 options 也渲染文案后绿。BUG-1209
+describe('B4 · preset picker selectable / composed / 空 roster（BUG-1208 / BUG-1210 / BUG-1209）', () => {
+  const roster = async () => ({ ok: true as const, value: { presets: ALL_15_PRESETS } })
+
+  it('BUG-1208：blank=false 且 agentPresetSelectable=true 的会话 select 会发 RPC 且 current 跟随结果；不可选会话不变', async () => {
+    const select = vi.fn(async (_sid: string, id: string) => ({ ok: true as const, value: id }))
+    const remote: PresetRosterRemoteLike = { list: roster, select }
+    const session: CuratedPresetSessionLike = {
+      id: 's-started-selectable',
+      blank: false,
+      projectionValues: { agentPreset: 'ceo', agentPresetSelectable: true },
+    }
+    const c = new CuratedPresetSeatController(remote, COMPANY_PRESET_PICKER_CONFIG, () => session)
+    await c.load()
+    expect(c.store.getSnapshot().current).toBe('ceo')
+    const outcome = await c.select('cfo')
+    expect(outcome).toEqual({ kind: 'applied' })
+    expect(select).toHaveBeenCalledWith('s-started-selectable', 'cfo')
+    expect(c.store.getSnapshot().current).toBe('cfo')
+
+    const select2 = vi.fn(async (_sid: string, id: string) => ({ ok: true as const, value: id }))
+    const locked: CuratedPresetSessionLike = { id: 's-locked', blank: false, projectionValues: { agentPreset: 'ceo' } }
+    const c2 = new CuratedPresetSeatController({ list: roster, select: select2 }, COMPANY_PRESET_PICKER_CONFIG, () => locked)
+    await c2.load()
+    expect(await c2.select('cfo')).toEqual({ kind: 'unchanged' })
+    expect(select2).not.toHaveBeenCalled()
+    expect(c2.store.getSnapshot().current).toBe('ceo')
+  })
+
+  it('BUG-1210：无 agentPreset 记录的会话 load 用 composed fallback 得到 current', async () => {
+    const composed = vi.fn(async () => ({ ok: true as const, value: 'ceo' as string | null }))
+    const remote: PresetRosterRemoteLike = {
+      list: roster,
+      select: vi.fn(async (_sid: string, id: string) => ({ ok: true as const, value: id })),
+      composed,
+    }
+    const session: CuratedPresetSessionLike = { id: 's-imported', blank: true, projectionValues: {} }
+    const c = new CuratedPresetSeatController(remote, COMPANY_PRESET_PICKER_CONFIG, () => session)
+    await c.load()
+    expect(composed).toHaveBeenCalledWith('s-imported')
+    expect(c.store.getSnapshot().current).toBe('ceo')
+
+    // composed 缺席 / null → current 仍空（不伪造）
+    const noComposed: PresetRosterRemoteLike = {
+      list: roster,
+      select: vi.fn(async (_sid: string, id: string) => ({ ok: true as const, value: id })),
+      composed: async () => ({ ok: true as const, value: null }),
+    }
+    const c2 = new CuratedPresetSeatController(noComposed, COMPANY_PRESET_PICKER_CONFIG, () => session)
+    await c2.load()
+    expect(c2.store.getSnapshot().current).toBe('')
+  })
+
+  it('BUG-1209：unavailable 空 roster 渲染 settingsEmpty 文案，不再空 <ul>', async () => {
+    const ctrl = new CuratedPresetSettingsController(
+      { list: async () => ({ ok: true as const, value: { presets: [] } }), select: async () => ({ ok: true as const, value: '' }) },
+      COMPANY_PRESET_PICKER_CONFIG,
+      () => undefined,
+      () => 'unavailable',
+    )
+    await ctrl.load()
+    const snap = ctrl.store.getSnapshot()
+    expect(snap.status).toBe('unavailable')
+    const html = renderToStaticMarkup(createElement(CuratedPresetSettingsSection, {
+      useCuratedPresetSettings: (sel: (s: unknown) => unknown) => sel(snap),
+      load: () => Promise.resolve(),
+      makeDefault: () => Promise.resolve(),
+      resolveDisplay: (id: string) => ({ name: id }),
+      t: translator(zh),
+    } as ComponentProps<typeof CuratedPresetSettingsSection>))
+    expect(html).toContain('当前部署未加载可用的公司角色')
+    expect(html).not.toContain('<ul')
   })
 })
