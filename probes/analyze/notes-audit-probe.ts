@@ -26,7 +26,7 @@ if (argv.includes('--help') || argv.includes('-h')) {
 const KNOWN = new Set(['--json', '--strict', '--root', '--for', '--for-diff', '--base', '--archived', '--drift', '--max-drift-days', '--help'])
 for (let i = 0; i < argv.length; i++) {
   const token = argv[i]
-  if (token === undefined || !token.startsWith('--')) continue
+  if (token === undefined || token === '--' || !token.startsWith('--')) continue
   if (!KNOWN.has(token)) {
     console.error(`未知旗标 ${token}——认识：--root <仓库根> / --json / --strict / --for <path> / --for-diff / --base <ref> / --archived / --drift / --max-drift-days <N>`)
     process.exit(2)

@@ -3,7 +3,7 @@
 // 何时跑：将不再指导新工作的 `notes/implemented/<class>/<file>.md` 归档封存并更新活文档入链时（支持 `--dry-run`）；`pnpm notes:archive`。
 import { spawnSync } from 'node:child_process'
 import { join } from 'node:path'
-import { exitOnUnknownFlags, readOptionalFlagValue } from '../drivers/cli-args.ts'
+import { prepareKnownFlagsArgv, readOptionalFlagValue } from '../drivers/cli-args.ts'
 import { moveGitOrRename } from '../drivers/note-archive-git.ts'
 import { repositoryRoot as DEFAULT_ROOT } from '../lib/core/repository-layout.ts'
 import { applyNotesArchivePlan, planNotesArchive } from '../lib/repo/notes-archive.ts'
@@ -13,12 +13,7 @@ const USAGE = [
   '  [--date YYYY-MM-DD] [--root <仓库根>] [--dry-run] [--no-seal] [--json]',
 ].join('\n')
 
-const args = process.argv.slice(2)
-if (args.includes('--help') || args.includes('-h')) {
-  console.log(USAGE)
-  process.exit(0)
-}
-exitOnUnknownFlags(args, {
+const args = prepareKnownFlagsArgv(process.argv.slice(2), USAGE, {
   label: 'notes-archive',
   booleanFlags: ['--dry-run', '--no-seal', '--json'],
   valueFlags: ['--note', '--date', '--root'],
@@ -45,7 +40,8 @@ applyNotesArchivePlan(root, plan, {
 let sealed = false
 if (!dryRun && !skipSeal) {
   const sealScript = join(DEFAULT_ROOT, 'tools/repo/notes-seal.ts')
-  const sealRes = spawnSync(process.execPath, ['--import', 'tsx/esm', sealScript, '--write'], {
+  const tsxBin = join(DEFAULT_ROOT, 'node_modules/.bin/tsx')
+  const sealRes = spawnSync(tsxBin, [sealScript, '--write'], {
     cwd: root,
     encoding: 'utf8',
   })

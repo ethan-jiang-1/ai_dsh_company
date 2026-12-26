@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 状态：常驻
 // 何时跑：结案归档一张活跃 `_backlog/issues/` 或 `_backlog/bugs/` 卡片时（支持 `--dry-run` 预览）；`pnpm backlog:close`。
-import { exitOnUnknownFlags, readOptionalFlagValue } from '../drivers/cli-args.ts'
+import { prepareKnownFlagsArgv, readOptionalFlagValue } from '../drivers/cli-args.ts'
 import { moveGitOrRename } from '../drivers/note-archive-git.ts'
 import { repositoryRoot as DEFAULT_ROOT } from '../lib/core/repository-layout.ts'
 import {
@@ -16,12 +16,7 @@ const USAGE = [
   '  [--date YYYY-MM-DD] [--archive-research] [--root <仓库根>] [--dry-run] [--json]',
 ].join('\n')
 
-const args = process.argv.slice(2)
-if (args.includes('--help') || args.includes('-h')) {
-  console.log(USAGE)
-  process.exit(0)
-}
-exitOnUnknownFlags(args, {
+const args = prepareKnownFlagsArgv(process.argv.slice(2), USAGE, {
   label: 'backlog-close',
   booleanFlags: ['--dry-run', '--archive-research', '--json'],
   valueFlags: ['--card', '--outcome', '--review', '--destination', '--date', '--root'],

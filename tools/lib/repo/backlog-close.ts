@@ -158,8 +158,10 @@ function updateCardMetadata(
   if (review !== undefined && review.trim() !== '') {
     if (/审查：/u.test(next)) {
       next = next.replace(/审查：[^\n]+/u, `审查：${review.trim()}`)
-    } else {
+    } else if (/^>[^\n]*可关闭：是/mu.test(next)) {
       next = next.replace(/(^>[^\n]*可关闭：是[^\n]*)/mu, `$1 ｜ 审查：${review.trim()}`)
+    } else {
+      next = next.replace(/(^>[^\n]*状态：[^\n]*)/mu, `$1 ｜ 审查：${review.trim()}`)
     }
   }
   if (destination !== undefined && destination.trim() !== '') {
@@ -179,12 +181,44 @@ function removeTableRowForFile(readmeText: string, fileName: string): string {
 }
 
 function prependArchiveReadmeRow(readmeText: string, row: string): string {
-  const updatedCount = readmeText.replace(/（共\s*(\d+)\s*张）/u, (_m, n: string) => `（共 ${String(Number(n) + 1)} 张）`)
+  const updatedCount = readmeText.replace(
+    /（共\s*(\d+)\s*([张题])）/u,
+    (_m, n: string, unit: string) => `（共 ${String(Number(n) + 1)} ${unit}）`,
+  )
   const lines = updatedCount.split('\n')
   const sepIndex = lines.findIndex(line => /^\|\s*-+\s*\|/u.test(line.trim()))
   if (sepIndex < 0) return `${updatedCount.trimEnd()}\n${row}\n`
   lines.splice(sepIndex + 1, 0, row)
   return lines.join('\n')
+}
+
+function formatArchivePoolRow(
+  outcome: CloseOutcome,
+  fileName: string,
+  opened: string,
+  closeDate: string,
+  title: string,
+): string {
+  const stem = fileName.replace(/\.md$/u, '')
+  if (outcome === 'fixed') {
+    const bugId = /^BUG-\d+/u.exec(stem)?.[0] ?? stem
+    return `| [${bugId}](${fileName}) | 已修 | ${opened} | ${title} |`
+  }
+  if (outcome === 'suspended') {
+    return `| [${fileName}](${fileName}) | ${closeDate} | ${title} |`
+  }
+  return `| ${opened} | [${stem}](${fileName}) | 已结 | ${title} |`
+}
+
+function stampResearchArchiveBanner(content: string, date: string): string {
+  if (/^>\s*归档：/mu.test(content)) return content
+  if (/^>\s*结论：[^\n]+$/mu.test(content)) {
+    return content.replace(/^(>\s*结论：[^\n]+)$/mu, `$1\n> 归档：${date}`)
+  }
+  if (/^>\s*产出的卡：[^\n]+$/mu.test(content)) {
+    return content.replace(/^(>\s*产出的卡：[^\n]+)$/mu, `$1\n> 归档：${date}`)
+  }
+  return content.replace(/^(#\s+[^\n]+\n\n?)/mu, `$1> 归档：${date}\n\n`)
 }
 
 function walkMarkdownFiles(root: string, relDir: string, skipDirs: ReadonlySet<string>): string[] {
@@ -287,11 +321,11 @@ export function planBacklogClose(root: string, options: BacklogCloseOptions): Ba
 
   const writes = new Map<string, string>()
 
-  // 1. Update moved card metadata & rebase links.
+  // 1. Rebase existing card links FIRST, then update metadata/destination (so target-relative --destination links stay intact).
   const rawCard = readFileSync(absCard, 'utf8')
-  const updatedMeta = updateCardMetadata(rawCard, outcome, options.review, options.destination)
-  const rebasedCard = rebaseMovedFileLinks(updatedMeta, fromRel, toRel, pathMap)
-  writes.set(toRel, rebasedCard)
+  const rebasedRaw = rebaseMovedFileLinks(rawCard, fromRel, toRel, pathMap)
+  const updatedCard = updateCardMetadata(rebasedRaw, outcome, options.review, options.destination)
+  writes.set(toRel, updatedCard)
 
   // 2. Update active pool README (remove row).
   const activeReadmeRel = isBug ? '_backlog/bugs/README.md' : '_backlog/issues/README.md'
@@ -305,24 +339,26 @@ export function planBacklogClose(root: string, options: BacklogCloseOptions): Ba
   const archiveReadmeRel = `${targetPoolDir}/README.md`
   if (existsSync(join(root, archiveReadmeRel))) {
     const archiveReadme = readFileSync(join(root, archiveReadmeRel), 'utf8')
-    const stem = fileName.replace(/\.md$/u, '')
     const title = extractCardTitle(rawCard)
     const opened = extractOpenedDate(rawCard, options.date)
-    const statusLabel = outcome === 'fixed' ? '已修' : outcome === 'suspended' ? '叫停' : '已结'
-    const row = `| ${opened} | [${stem}](${fileName}) | ${statusLabel} | ${title} |`
+    const row = formatArchivePoolRow(outcome, fileName, opened, options.date, title)
     writes.set(archiveReadmeRel, prependArchiveReadmeRow(archiveReadme, row))
   }
 
   // 4. Rebase archived research files & update research READMEs.
   for (const rm of researchMoves) {
     const slug = basename(rm.oldDir)
+    const materialCount = rm.files.filter(f => basename(f) !== 'README.md').length
+    let archivedBannerText = ''
     for (const oldFile of rm.files) {
       const newFile = pathMap.get(oldFile) ?? oldFile
       let content = readFileSync(join(root, oldFile), 'utf8')
-      if (basename(oldFile) === 'README.md' && !/^>\s*归档：/mu.test(content)) {
-        content = content.replace(/^(#\s+[^\n]+\n\n?)/mu, `$1> 归档：${options.date}\n\n`)
+      if (basename(oldFile) === 'README.md') {
+        content = stampResearchArchiveBanner(content, options.date)
       }
-      writes.set(newFile, rebaseMovedFileLinks(content, oldFile, newFile, pathMap))
+      const rebased = rebaseMovedFileLinks(content, oldFile, newFile, pathMap)
+      if (basename(oldFile) === 'README.md') archivedBannerText = rebased
+      writes.set(newFile, rebased)
     }
     const activeResReadmeRel = '_backlog/research/README.md'
     if (existsSync(join(root, activeResReadmeRel))) {
@@ -333,8 +369,13 @@ export function planBacklogClose(root: string, options: BacklogCloseOptions): Ba
     const archiveResReadmeRel = '_backlog/_archive/research/README.md'
     if (existsSync(join(root, archiveResReadmeRel))) {
       const current = writes.get(archiveResReadmeRel) ?? readFileSync(join(root, archiveResReadmeRel), 'utf8')
-      const topicTitle = extractCardTitle(readFileSync(join(root, rm.oldDir, 'README.md'), 'utf8'))
-      const row = `| ${options.date} | [${slug}](${slug}/README.md) | ${topicTitle} |`
+      const topicTitle = extractCardTitle(archivedBannerText || readFileSync(join(root, rm.oldDir, 'README.md'), 'utf8'))
+      const consumerRaw = /^>\s*消费者：(.+)$/mu.exec(archivedBannerText)?.[1]?.trim() ?? '—'
+      const cardsRaw = /^>\s*产出的卡：(.+)$/mu.exec(archivedBannerText)?.[1]?.trim() ?? '—'
+      const bannerRel = `${rm.newDir}/README.md`
+      const consumerRebased = rebaseMovedFileLinks(consumerRaw, bannerRel, archiveResReadmeRel)
+      const cardsRebased = rebaseMovedFileLinks(cardsRaw, bannerRel, archiveResReadmeRel)
+      const row = `| [${slug}/](${slug}/README.md) · ${topicTitle} | ${String(materialCount)} 份 | ${consumerRebased} | ${cardsRebased} | ${options.date} |`
       writes.set(archiveResReadmeRel, prependArchiveReadmeRow(current, row))
     }
   }

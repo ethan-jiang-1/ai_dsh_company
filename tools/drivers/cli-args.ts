@@ -123,6 +123,26 @@ export function exitOnUnknownFlags(argv: readonly string[], options: KnownFlagsO
   }
 }
 
+/** Strip leading standalone `--` separator passed through by `pnpm <script> -- ...`. */
+export function stripPnpmSeparator(argv: readonly string[]): readonly string[] {
+  return argv[0] === '--' ? argv.slice(1) : argv
+}
+
+/**
+ * Strip optional pnpm `--` separator, handle `--help`/`-h`, and validate flags against an allowlist.
+ * @returns Normalized argv ready for flag reading.
+ */
+export function prepareKnownFlagsArgv(
+  rawArgv: readonly string[],
+  usage: string,
+  options: KnownFlagsOptions,
+): readonly string[] {
+  const args = stripPnpmSeparator(rawArgv)
+  exitOnHelp(args, usage)
+  exitOnUnknownFlags(args, options)
+  return args
+}
+
 /** Read an optional `--flag value` or `--flag=value` argument from `argv`. */
 export function readOptionalFlagValue(argv: readonly string[], name: string): string | undefined {
   for (let i = 0; i < argv.length; i += 1) {
