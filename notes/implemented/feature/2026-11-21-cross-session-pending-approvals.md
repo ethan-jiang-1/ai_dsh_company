@@ -22,6 +22,12 @@ Status: implemented
    慢周期补上；会话内活体仍是 2s 内存读。
 4. **单会话读失败降级**：少那一份历史，不整体失败、不把面板闪成空。
 
+### 2026-12-26 演进：跨组件共享扫描与固定游标缓存
+
+- **固定游标短窗缓存延至 30s**：`createSessionPageCoalescer` 将不可变固定游标（`0 <= throughSeq < MAX_SAFE_INTEGER`）的缓存 TTL 扩至 `30s`；HEAD 探测、`throughSeq === undefined/-1` 与错误/中止结果绝不入缓存。
+- **HQ 共享同一跨会话历史源**：`createMergedAttentionObservable` 导出引用稳定的 `historyObservable`（与 `observable` 共享观测启停计数），经 `registerWaveS3Ux` 注入 `CompanyHqPage`；`AttentionTab` 复用合并后的 `pageHistory`，并统一对候选目标与 `pulseSig` 排序归一化。
+- **切盘原子发布与回退清零**：切工作区时先清空旧盘历史再经 `recompute` 原子发布一次新 `cwd` 与空历史（防瞬时新 `cwd` 携带旧盘条目）；HQ 在 `sharedHistory` 覆盖当前盘时同步清空本地回退 `historyState` 与 `lastIdsKeyRef`，防 `false → true → false` 回退闪现旧审批。
+
 ## 备选方案
 
 - **`sessions.retain()`**：`SessionReferenceSource` 是 vendor 的封闭联合（`controllerOperation | gateway | …`），
@@ -36,8 +42,9 @@ Status: implemented
 
 - `vitest run tests/client/contract/attention-history.spec.ts`：全数；**红证**：把探游标那一步改成固定失败
   → 部分用例红后修绿（重建不出任何挂起项），还原 → 全数。
-- `vitest run tests/client/tabs/attention-tab.spec.ts`：全数（含「别的会话里挂着的审批经 page 面出现在
-  等你处理」与「page 面缺席时退回只覆盖本会话」）。
+- `vitest run tests/client/tabs/attention-tab.spec.ts`：全数（含「别的会话里挂着的审批经 page 面出现在等你处理」与「page 面缺席时退回只覆盖本会话」）。
+- `tests/client/wiring/attention-source.spec.ts`：钉 `historyObservable` 订阅启停、跨 live-only 更新引用稳定与切盘单次原子清空（切盘前先发旧条目即红）。
+- `tests/client/ux/company-hq.spec.ts`：钉 `sharedHistory` 覆盖时零重复 `pageHistory` 扫描、4 类边界提示、不匹配回退，以及 `false → true → false` 切换时清空本地回退状态（不清空即闪现旧审批）。
 - 真页面（dev home，默认 never 策略；挂起项来自一条早先以 `ask` 跑的会话）：打开会话
   「连通性检查问候」→ 右栏「待办」→ 渲染
   `待批审批 审批闸门 e2e A 35973：bash：escalate sandbox to danger-full-access: … · 02:49 PM 去处理`

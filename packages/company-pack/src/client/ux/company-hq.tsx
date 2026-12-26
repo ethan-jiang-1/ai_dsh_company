@@ -234,6 +234,14 @@ export function HqCultivationConversationSlot({
   })
 }
 
+const EMPTY_HISTORY_STATE: PendingAcrossSessions = {
+  items: [],
+  asksCapped: 0,
+  scanned: 0,
+  failed: 0,
+  window: 'none',
+}
+
 export interface CompanyHqInjected {
   readonly hooks: {
     readonly hqSection: ObservableSnapshot<HqSection>
@@ -514,13 +522,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
     }
     return status
   }, [byId, byIdValues, expandedArchivedSet, knownCultivationIds, primaryCwd, projectionsBySession])
-  const [historyState, setHistoryState] = useState<PendingAcrossSessions>({
-    items: [],
-    asksCapped: 0,
-    scanned: 0,
-    failed: 0,
-    window: 'none',
-  })
+  const [historyState, setHistoryState] = useState<PendingAcrossSessions>(EMPTY_HISTORY_STATE)
   const primaryId = primarySession?.id
   const subscribeSharedHistory = useCallback(
     (listener: () => void) => (sharedHistory === undefined ? () => {} : sharedHistory.subscribe(listener)),
@@ -908,16 +910,28 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
 
   const lastIdsKeyRef = useRef<string>('')
   useEffect(() => {
-    if (useSharedHistory || isSharedHistoryCovering(sharedHistory?.getSnapshot())) return
+    if (useSharedHistory || isSharedHistoryCovering(sharedHistory?.getSnapshot())) {
+      lastIdsKeyRef.current = ''
+      setHistoryState(prev => (
+        prev.items.length === 0
+        && prev.asksCapped === 0
+        && prev.scanned === 0
+        && prev.failed === 0
+        && prev.window === 'none'
+          ? prev
+          : EMPTY_HISTORY_STATE
+      ))
+      return
+    }
     const targets = historyScan.targets
     const idsChanged = lastIdsKeyRef.current !== historyScan.idsKey
     lastIdsKeyRef.current = historyScan.idsKey
     if (targets.length === 0 || pageHistory === undefined) {
-      setHistoryState({ items: [], asksCapped: 0, scanned: 0, failed: 0, window: 'none' })
+      setHistoryState(EMPTY_HISTORY_STATE)
       return
     }
     if (idsChanged) {
-      setHistoryState({ items: [], asksCapped: 0, scanned: 0, failed: 0, window: 'none' })
+      setHistoryState(EMPTY_HISTORY_STATE)
     }
     const controller = new AbortController()
     void readPendingAcrossSessions(pageHistory, targets, controller.signal)

@@ -417,8 +417,7 @@ export function createMergedAttentionObservable(options: MergedAttentionSourceOp
     lastScanKey = plan.key
     lastExcludedSig = plan.excludedSig
     lastBaseCwd = plan.baseCwd
-    syncHistorySnapshot()
-    // BUG-1046：切工作区时先清空旧盘历史并重算，防新盘扫描失败或挂起期间旧盘条目滞留。
+    // BUG-1046：切工作区时先清空旧盘历史并经 recompute 原子发布新 cwd + 空历史，防瞬时串盘与旧盘条目滞留。
     if (baseCwdChanged) {
       historical = []
       boundaryState = { candidatesCapped: 0, candidatesTotal: 0, asksCapped: 0, failed: 0, window: 'none' }

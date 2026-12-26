@@ -826,7 +826,15 @@ describe('shared historyObservable 与扫描键归一化（seeded-rpc-budget）'
       refreshMs: 0,
     })
     let histNotifications = 0
-    const offHist = handle.historyObservable.subscribe(() => { histNotifications += 1 })
+    const observedSwitchSnaps: Array<{ cwd: string | undefined; itemIds: Array<string | undefined> }> = []
+    let recordingSwitch = false
+    const offHist = handle.historyObservable.subscribe(() => {
+      histNotifications += 1
+      if (recordingSwitch) {
+        const snap = handle.historyObservable.getSnapshot()
+        observedSwitchSnaps.push({ cwd: snap.cwd, itemIds: snap.items.map(item => item.id) })
+      }
+    })
     try {
       await vi.waitFor(() => {
         expect(handle.historyObservable.getSnapshot().items.map(item => item.id)).toEqual(['apr-hist'])
@@ -843,12 +851,15 @@ describe('shared historyObservable 与扫描键归一化（seeded-rpc-budget）'
       expect(histNotifications).toBe(notifBeforeLive)
       releaseLive()
 
-      // 切盘后同步更新 cwd 并清空旧盘历史（不等 B 盘扫描完成）。
+      // 切盘后原子发布新 cwd 与空历史（只通知一次，订阅回调不得见新 cwd + 旧盘条目）。
+      recordingSwitch = true
       sessionsList.setSnapshot({
         byId: {
           'ceo-b': { id: 'ceo-b', cwd: '/ws/b', updatedAt: 30, retainedBy: { mainView: 1 } },
         },
       })
+      recordingSwitch = false
+      expect(observedSwitchSnaps).toEqual([{ cwd: '/ws/b', itemIds: [] }])
       const switchedSnap = handle.historyObservable.getSnapshot()
       expect(switchedSnap.cwd).toBe('/ws/b')
       expect(switchedSnap.items).toEqual([])

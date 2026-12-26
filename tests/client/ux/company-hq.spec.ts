@@ -5387,22 +5387,23 @@ describe('2026-12-25 coverage：focus 清理与 charter 缺失分支', () => {
     }
   })
 
-  it('sharedHistory 覆盖当前工作区时 HQ 零次调用 pageHistory 并渲染共享历史项与 4 类边界提示；不匹配时回退本地扫描', async () => {
-    const createSharedStub = (initial: SharedHistorySnapshot) => {
-      let current = initial
-      const listeners = new Set<() => void>()
-      return {
-        getSnapshot: () => current,
-        subscribe: (fn: () => void) => {
-          listeners.add(fn)
-          return () => { listeners.delete(fn) }
-        },
-        set: (next: SharedHistorySnapshot) => {
-          current = next
-          for (const fn of Array.from(listeners)) fn()
-        },
-      }
+  const createSharedStub = (initial: SharedHistorySnapshot) => {
+    let current = initial
+    const listeners = new Set<() => void>()
+    return {
+      getSnapshot: () => current,
+      subscribe: (fn: () => void) => {
+        listeners.add(fn)
+        return () => { listeners.delete(fn) }
+      },
+      set: (next: SharedHistorySnapshot) => {
+        current = next
+        for (const fn of Array.from(listeners)) fn()
+      },
     }
+  }
+
+  it('sharedHistory 覆盖当前工作区时 HQ 零次调用 pageHistory 并渲染共享历史项与 4 类边界提示；不匹配时回退本地扫描', async () => {
     const hqStore = createHqSectionStore()
     hqStore.select('overview')
     const sessionsState = {
@@ -5499,6 +5500,95 @@ describe('2026-12-25 coverage：focus 清理与 charter 缺失分支', () => {
       })
       expect(pageHistory).toHaveBeenCalled()
       expect(host.textContent).toContain('Fallback scan item')
+    } finally {
+      await act(async () => { root.unmount() })
+      host.remove()
+    }
+  })
+
+  it('sharedHistory 覆盖状态 false→true→false 切换时清空本地 historyState 与 lastIdsKeyRef，不闪现旧审批', async () => {
+    const emptyBoundary = { candidatesCapped: 0, candidatesTotal: 0, asksCapped: 0, failed: 0, window: 'none' as const }
+    const hqStore = createHqSectionStore()
+    hqStore.select('overview')
+    const sessionsState = {
+      byId: { s1: { id: 's1' as SessionId, origin: 'human', cwd: '/ws/a', updatedAt: 100, retainedBy: { mainView: 1 } } },
+      projectionsBySession: { s1: { values: { agentPreset: 'ceo' } } },
+    }
+    let pendingFallback = false
+    const pageHistory = vi.fn(async ({ throughSeq }: { throughSeq: number }) => {
+      if (pendingFallback) return await new Promise<never>(() => {})
+      if (throughSeq === Number.MAX_SAFE_INTEGER) {
+        return { ok: true as const, value: { records: [{ event: { seq: 1 } }], hasMore: false } }
+      }
+      return {
+        ok: true as const,
+        value: {
+          records: [
+            {
+              event: {
+                seq: 1,
+                type: 'approval/asked',
+                time: 50,
+                data: { id: 'apr-stale', toolName: 'bash', reason: 'Stale fallback approval' },
+              },
+            },
+          ],
+          hasMore: false,
+        },
+      }
+    })
+    const sharedHistory = createSharedStub({ cwd: '/ws/other', ready: true, items: [], boundary: emptyBoundary })
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    try {
+      await act(async () => {
+        root.render(createElement(CompanyHqPage, hqPageProps({
+          t: makeT(zh),
+          useHqSection: <S>(sel: (v: HqSection) => S) => sel(hqStore.store.getSnapshot()),
+          useAttentionItems: <S>(sel: (v: readonly unknown[]) => S) => sel([]),
+          selectSection: (next: HqSection) => { hqStore.select(next) },
+          returnToChat: vi.fn(),
+          openSession: vi.fn(),
+          useSessions: <S>(sel: (v: typeof sessionsState) => S) => sel(sessionsState),
+          sessions: { retain: vi.fn(), create: vi.fn() },
+          cultivationFiles: emptyCultivationFiles(),
+          cultivationActions: () => ({ run: vi.fn(async () => ({ ok: true as const, text: 'ok' })) }),
+          followEvents: async function* () {},
+          readLedger: vi.fn(async () => ({ ok: true as const, text: '' })),
+          readCatalog: vi.fn(async () => ({ ok: true as const, text: '' })),
+          contextSources: vi.fn(emptyContextSources),
+          openContext: vi.fn(async () => ({ ok: true as const })),
+          openFinal: vi.fn(),
+          pageHistory,
+          sharedHistory,
+          startupStore: createStartupStore(),
+          loadStartup: vi.fn(async () => {}),
+          saveStartup: vi.fn(async () => ({ ok: true as const })),
+          resetStartup: vi.fn(async () => ({ ok: true as const })),
+          renderSlot: () => null,
+          SessionProvider: passthroughSessionProvider,
+        })))
+        await new Promise(resolve => setTimeout(resolve, 0))
+      })
+      expect(host.textContent).toContain('Stale fallback approval')
+      const callsAfterFirstFallback = pageHistory.mock.calls.length
+
+      // 切到 sharedHistory 覆盖状态（true）
+      await act(async () => {
+        sharedHistory.set({ cwd: '/ws/a', ready: true, items: [], boundary: emptyBoundary })
+        await Promise.resolve()
+      })
+      expect(host.textContent).not.toContain('Stale fallback approval')
+
+      // 切回不匹配（false）且新扫描挂起：不得闪现上一轮本地历史审批
+      pendingFallback = true
+      await act(async () => {
+        sharedHistory.set({ cwd: '/ws/other', ready: true, items: [], boundary: emptyBoundary })
+        await Promise.resolve()
+      })
+      expect(pageHistory.mock.calls.length).toBeGreaterThan(callsAfterFirstFallback)
+      expect(host.textContent).not.toContain('Stale fallback approval')
     } finally {
       await act(async () => { root.unmount() })
       host.remove()
