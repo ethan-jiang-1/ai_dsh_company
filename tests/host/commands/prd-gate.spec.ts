@@ -1063,4 +1063,93 @@ describe('交付闸门覆盖率补钉', () => {
       rmSync(outer, { recursive: true, force: true })
     }
   })
+
+  it('W3-S2：meta.md 残留 to-fill / <lowercase-placeholder> 在 numbering 早退前即拦截；合法 HTML/链接与最小旧 meta 放行', () => {
+    const withToFill = gateToolCall(present('/w', P), {
+      ...goodCheck,
+      readFile: texts({ meta: 'slug: to-fill\nresult: accepted\n' }),
+    })
+    expect(withToFill?.kind).toBe('deny')
+    if (withToFill?.kind === 'deny') expect(withToFill.reason).toContain('to-fill')
+
+    const withAngle = gateToolCall(present('/w', P), {
+      ...goodCheck,
+      readFile: texts({ meta: 'slug: <lowercase-slug>\nresult: accepted\n' }),
+    })
+    expect(withAngle?.kind).toBe('deny')
+    if (withAngle?.kind === 'deny') expect(withAngle.reason).toContain('<lowercase-slug>')
+
+    // 无 numbering 的合法极简 meta + HTML/注释/URL 不误杀
+    const cleanMinimal = gateToolCall(present('/w', P), {
+      ...goodCheck,
+      readFile: texts({ meta: 'slug: demo\n<!-- comment <placeholder> -->\nnote: see <https://example.com> <br>\n' }),
+    })
+    expect(cleanMinimal).toBeUndefined()
+  })
+
+  it('W3-S2：quality-loop/ 存在时校验 verdict body-sha256、可选 artifact-sha256 与最新轮未处置 blocker', async () => {
+    const { createHash } = await import('node:crypto')
+    const { listCompanyDraftsAt } = await import('../../../packages/company-pack/src/host/run-bundle/company-root.ts')
+    const ws = mkdtempSync(join(tmpdir(), 'prd-gate-ql-'))
+    try {
+      const deliv = join(ws, '.dsh-company/deliverables/m-ql')
+      const ql = join(deliv, 'quality-loop')
+      mkdirSync(ql, { recursive: true })
+      const finalText = '# Final v1\n'
+      writeFileSync(join(deliv, 'meta.md'), 'slug: m-ql\nresult: accepted\n', 'utf8')
+      writeFileSync(join(deliv, 'final.md'), finalText, 'utf8')
+      const bodyWithBlocker = '## Verdict: fail\n- F1 [RT-01][blocker] missing trace\n'
+      const bodySha = createHash('sha256').update(bodyWithBlocker.replace(/\s+$/u, ''), 'utf8').digest('hex')
+      const artSha = createHash('sha256').update(finalText, 'utf8').digest('hex')
+
+      // 1. 损坏 body-sha256 → 拦截
+      writeFileSync(
+        join(ql, 'verdict-r1.md'),
+        `<!-- quality-loop: round=1 session=s1 preset=quality-loop-verifier depth=2 producer=p1 method=requirements-trace@1.0.0 body-sha256=deadbeef artifact-sha256=${artSha} -->\n${bodyWithBlocker}`,
+        'utf8',
+      )
+      const badBody = gateToolCall(present(ws, '.dsh-company/deliverables/m-ql/final.md'), {
+        check: validateProductDocs,
+        readFile: readCompanyFileAt,
+        listQualityLoop: listCompanyDraftsAt,
+      })
+      expect(badBody?.kind).toBe('deny')
+      if (badBody?.kind === 'deny') expect(badBody.reason).toContain('body-sha256')
+
+      // 2. body-sha256 正确但未处置 blocker → 拦截
+      writeFileSync(
+        join(ql, 'verdict-r1.md'),
+        `<!-- quality-loop: round=1 session=s1 preset=quality-loop-verifier depth=2 producer=p1 method=requirements-trace@1.0.0 body-sha256=${bodySha} artifact-sha256=${artSha} -->\n${bodyWithBlocker}`,
+        'utf8',
+      )
+      const openBlocker = gateToolCall(present(ws, '.dsh-company/deliverables/m-ql/final.md'), {
+        check: validateProductDocs,
+        readFile: readCompanyFileAt,
+        listQualityLoop: listCompanyDraftsAt,
+      })
+      expect(openBlocker?.kind).toBe('deny')
+      if (openBlocker?.kind === 'deny') expect(openBlocker.reason).toContain('unresolved blocker')
+
+      // 3. 补齐 dispositions-r1.md (fixed) → 放行
+      writeFileSync(join(ql, 'dispositions-r1.md'), '| 发现 | 处置 | 说明 |\n|---|---|---|\n| F1 | fixed | 已补齐 |\n', 'utf8')
+      const cleanPass = gateToolCall(present(ws, '.dsh-company/deliverables/m-ql/final.md'), {
+        check: validateProductDocs,
+        readFile: readCompanyFileAt,
+        listQualityLoop: listCompanyDraftsAt,
+      })
+      expect(cleanPass).toBeUndefined()
+
+      // 4. 裁决后篡改 final.md → artifact-sha256 拦截
+      writeFileSync(join(deliv, 'final.md'), '# Final v2 TAMPERED\n', 'utf8')
+      const tampered = gateToolCall(present(ws, '.dsh-company/deliverables/m-ql/final.md'), {
+        check: validateProductDocs,
+        readFile: readCompanyFileAt,
+        listQualityLoop: listCompanyDraftsAt,
+      })
+      expect(tampered?.kind).toBe('deny')
+      if (tampered?.kind === 'deny') expect(tampered.reason).toContain('artifact-sha256')
+    } finally {
+      rmSync(ws, { recursive: true, force: true })
+    }
+  })
 })

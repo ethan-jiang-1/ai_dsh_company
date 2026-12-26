@@ -1921,4 +1921,46 @@ describe('BUG-1008/1010：分隔符归一化防冒充与非角色名 ceo 子会�
     expect([...parseOrgRosterDirectReports('```md\n<!-- ...\n```\n- CFO: vacant\n- VP-Eng: Alice\n```md\nend -->\n```\n- CMO: Bob\n')].sort())
       .toEqual(['cmo', 'vp-eng'])
   })
+
+  it('W3-S2：拦截 wait_agent 超时 >180s、quality_loop 缺 method 声明及 producer 活跃期并发 verify（冒名校验优先）', () => {
+    // 1. wait_agent timeout_ms > 180_000 阻断；<= 180_000 放行
+    expect(evaluateCompanyComplianceGuard('ceo', {
+      name: 'wait_agent',
+      arguments: { timeout_ms: 600_000 },
+    })).toContain('180000ms')
+    expect(evaluateCompanyComplianceGuard('ceo', {
+      name: 'wait_agent',
+      arguments: { timeout_ms: 180_000 },
+    })).toBeUndefined()
+    expect(evaluateCompanyComplianceGuard('ceo', {
+      name: 'wait_agent',
+      arguments: {},
+    })).toBeUndefined()
+
+    // 2. quality_loop_produce / quality_loop_verify：冒名公司职能优先于 method 校验
+    expect(evaluateCompanyComplianceGuard('vp-eng', {
+      name: 'quality_loop_produce',
+      arguments: { name: 'cmo', prompt: 'no method here' },
+    })).toContain('not company functions')
+
+    // 3. 合法命名但缺 method: <pack>@<version> → 拦截；带 method 放行
+    expect(evaluateCompanyComplianceGuard('vp-eng', {
+      name: 'quality_loop_produce',
+      arguments: { name: 'prd-drafter', prompt: 'Draft PRD without naming method' },
+    })).toContain('method: <pack>@<version>')
+    expect(evaluateCompanyComplianceGuard('vp-eng', {
+      name: 'quality_loop_produce',
+      arguments: { name: 'prd-drafter', prompt: 'Produce PRD using method: requirements-trace@1.0.0' },
+    })).toBeUndefined()
+
+    // 4. producer 仍在运行中时并发调 quality_loop_verify → 拦截；producer 结束后放行
+    expect(evaluateCompanyComplianceGuard('vp-eng', {
+      name: 'quality_loop_verify',
+      arguments: { name: 'prd-verifier', prompt: 'Verify using method: requirements-trace@1.0.0' },
+    }, { hasActiveQualityLoopProducer: () => true })).toContain('producer is still running')
+    expect(evaluateCompanyComplianceGuard('vp-eng', {
+      name: 'quality_loop_verify',
+      arguments: { name: 'prd-verifier', prompt: 'Verify using method: requirements-trace@1.0.0' },
+    }, { hasActiveQualityLoopProducer: () => false })).toBeUndefined()
+  })
 })

@@ -128,18 +128,42 @@ const NAMED_SUPPORT_SPAWN_TOOLS: ReadonlySet<string> = new Set([
   'quality_loop_verify',
 ])
 
+/** `wait_agent` 单次等待上限（180s）：防单次长等阻塞主控会话与超时盲区。 */
+export const MAX_WAIT_AGENT_TIMEOUT_MS = 180_000
+
+const QUALITY_LOOP_METHOD_DECL_RE = /\bmethod\s*[:=]\s*`?[\w.-]+@\d[\w.-]*`?/iu
+const PROMPT_ARG_KEYS = ['prompt', 'task', 'message', 'instructions'] as const
+
+function extractWaitTimeoutMs(args: unknown): number | undefined {
+  if (args === null || typeof args !== 'object') return undefined
+  const value: unknown = Reflect.get(args, 'timeout_ms')
+  return typeof value === 'number' ? value : undefined
+}
+
+function extractQualityLoopPromptText(args: unknown): string {
+  if (args === null || typeof args !== 'object') return ''
+  const parts: string[] = []
+  for (const key of PROMPT_ARG_KEYS) {
+    const value: unknown = Reflect.get(args, key)
+    if (typeof value === 'string' && value.trim() !== '') parts.push(value)
+  }
+  return parts.join('\n')
+}
+
+interface SubagentsNamesReader {
+  namesOf?(agent: unknown): { readonly self?: string; readonly parent?: string }
+  rootOf?(agent: unknown): { readonly session?: { readonly id?: string } } | undefined
+}
+
 function isRegularNonSymlinkFile(path: string): boolean {
   const info = lstatEntry(path)
   return info !== null && info.isFile() && !info.isSymbolicLink()
 }
 
-interface SubagentsNamesReader {
-  namesOf?(agent: unknown): { readonly self?: string; readonly parent?: string }
-}
-
 interface AgentLike {
   readonly ctx: Context
   readonly session?: {
+    readonly id?: string
     readonly header?: {
       readonly cwd?: string
     }
@@ -158,6 +182,8 @@ export interface ComplianceGuardDeps {
   readonly cwd?: string
   /** 宿主启动盘根：盘外会话读编制时的最终回退（BUG-699）。 */
   readonly bootWorkspace?: string
+  /** 可注入：当前会话树是否仍有活跃运行中的 `quality-loop-producer`（防并行发 verify 读半成品）。 */
+  readonly hasActiveQualityLoopProducer?: () => boolean
 }
 
 function resolveLiveAgentCwd(agent: AgentLike | undefined, hostCtx?: Context): string | undefined {
@@ -688,31 +714,73 @@ export function evaluateCompanyComplianceGuard(
     return undefined
   }
 
+  if (exec.name === 'wait_agent') {
+    const timeoutMs = extractWaitTimeoutMs(exec.arguments)
+    if (timeoutMs !== undefined && (!Number.isFinite(timeoutMs) || timeoutMs > MAX_WAIT_AGENT_TIMEOUT_MS)) {
+      return `Blocked "wait_agent": timeout_ms (${String(timeoutMs)}) exceeds the ${String(MAX_WAIT_AGENT_TIMEOUT_MS)}ms (180s) ceiling. Wait in bounded slices <= 180000ms instead.`
+    }
+    return undefined
+  }
+
   // BUG-700 / BUG-825：通用委托通道与具名 support 通道（quality_loop_produce/verify）均禁冒名公司职能。
   const isSpawnChannel = GENERIC_SPAWN_TOOLS.has(exec.name) || NAMED_SUPPORT_SPAWN_TOOLS.has(exec.name)
   if ((isCompanyScopedPreset(effectiveRole) || isUnnamedCeoChild) && isSpawnChannel) {
     const rawName = extractSpawnName(exec.arguments)
-    if (rawName === undefined) return undefined
-    const exactKey = canonicalizeGuardToken(rawName).trim().toLowerCase().replace(/[\s_]+/g, '-')
-    const matchedRole = canonicalRoleName(rawName)
-    if (effectiveRole === 'vp-eng') {
-      // BUG-978 / BUG-1008：vp-eng 委派子代理不得使用 vp-eng 自身别名/标点/lead（含 vp-eng.lead），
-      // 仅豁免纯数字工程分叉命名（如 vp-eng-1）。
-      const strippedKey = exactKey.replace(/[.\u3002]+$/gu, '')
-      const isNumericWorkerFork = /^vp[\s_-]*eng[\s_-]*\d+$/i.test(strippedKey)
-      const isVpEngLead = /^vp[\s_.-]*eng[\s_.-]+lead$/i.test(exactKey)
-      if ((matchedRole !== undefined && !isNumericWorkerFork) || isVpEngLead) {
-        return `VP-Eng subagents are engineering workers, not company functions ("${rawName}"). Use named delegation (e.g. "vp_cmo") for cross-function artifacts.`
+    if (rawName !== undefined) {
+      const exactKey = canonicalizeGuardToken(rawName).trim().toLowerCase().replace(/[\s_]+/g, '-')
+      const matchedRole = canonicalRoleName(rawName)
+      if (effectiveRole === 'vp-eng') {
+        // BUG-978 / BUG-1008：vp-eng 委派子代理不得使用 vp-eng 自身别名/标点/lead（含 vp-eng.lead），
+        // 仅豁免纯数字工程分叉命名（如 vp-eng-1）。
+        const strippedKey = exactKey.replace(/[.\u3002]+$/gu, '')
+        const isNumericWorkerFork = /^vp[\s_-]*eng[\s_-]*\d+$/i.test(strippedKey)
+        const isVpEngLead = /^vp[\s_.-]*eng[\s_.-]+lead$/i.test(exactKey)
+        if ((matchedRole !== undefined && !isNumericWorkerFork) || isVpEngLead) {
+          return `VP-Eng subagents are engineering workers, not company functions ("${rawName}"). Use named delegation (e.g. "vp_cmo") for cross-function artifacts.`
+        }
+      } else if (matchedRole !== undefined) {
+        const guidance = effectiveRole === 'ceo'
+          ? 'Use named delegation tools (vp_eng, vp_sales, vp_cmo, coo, cfo) instead.'
+          : 'Use the CEO orchestrator for cross-function delegation instead.'
+        return `Generic subagents of "${effectiveRole}" must not impersonate company function "${matchedRole}" ("${rawName}"). ${guidance}`
       }
-    } else if (matchedRole !== undefined) {
-      const guidance = effectiveRole === 'ceo'
-        ? 'Use named delegation tools (vp_eng, vp_sales, vp_cmo, coo, cfo) instead.'
-        : 'Use the CEO orchestrator for cross-function delegation instead.'
-      return `Generic subagents of "${effectiveRole}" must not impersonate company function "${matchedRole}" ("${rawName}"). ${guidance}`
+    }
+    // 严格排在冒名公司职能校验之后：quality_loop_produce / quality_loop_verify 须显式声明 `method: <pack>@<version>`，
+    // 且 verify 不得在同会话树 producer 仍运行中时并发启动（先产后验）。
+    if (NAMED_SUPPORT_SPAWN_TOOLS.has(exec.name)) {
+      const promptText = extractQualityLoopPromptText(exec.arguments)
+      if (!QUALITY_LOOP_METHOD_DECL_RE.test(promptText)) {
+        return `Blocked "${exec.name}": prompt must explicitly declare \`method: <pack>@<version>\` (e.g. \`method: requirements-trace@1.0.0\`).`
+      }
+      if (exec.name === 'quality_loop_verify' && deps.hasActiveQualityLoopProducer?.() === true) {
+        return 'Blocked "quality_loop_verify": an active quality-loop producer is still running in this session tree. Wait for the producer turn to finish before launching verification.'
+      }
     }
   }
 
   return undefined
+}
+
+function resolveSessionTreeKey(
+  agent: AgentLike,
+  hostCtx: Context,
+  guardLog: ReturnType<typeof companyLogger>,
+): string {
+  try {
+    const subagents = agent.ctx.get('subagents') as SubagentsNamesReader | undefined
+    const rootId = subagents?.rootOf?.(agent)?.session?.id
+    if (typeof rootId === 'string' && rootId !== '') return rootId
+    const names = subagents?.namesOf?.(agent)
+    const parent = names?.parent
+    if (typeof parent === 'string' && parent !== '') return parent
+  } catch (error) {
+    guardLog.warn(
+      `company-pack: compliance-guard session tree key lookup failed (${sanitizeHostPath(error instanceof Error ? error.message : String(error))})`,
+    )
+  }
+  const selfId = agent.session?.id
+  if (typeof selfId === 'string' && selfId !== '') return selfId
+  return resolveLiveAgentCwd(agent, hostCtx) ?? 'root'
 }
 
 /**
@@ -721,13 +789,47 @@ export function evaluateCompanyComplianceGuard(
  * @param ctx - Host plugin context.
  */
 export function registerComplianceGuards(ctx: Context, options: { readonly workspace?: string } = {}): void {
+  const busyProducersByTree = new Map<string, Set<AgentLike>>()
+  ctx.effect(() => () => { busyProducersByTree.clear() })
+
   injectEachAgent<AgentLike>(ctx, ['tools'], (scope, agent) => {
     const preset = composedPresetOf(scope) ?? composedPresetOf(agent.ctx)
     if (!isCompanyScopedPreset(preset)) return
+    const guardLog = companyLogger(ctx, 'compliance-guard')
+    if (preset === 'quality-loop-producer') {
+      const treeKey = resolveSessionTreeKey(agent, ctx, guardLog)
+      const removeBusy = (): void => {
+        const set = busyProducersByTree.get(treeKey)
+        if (set === undefined) return
+        set.delete(agent)
+        if (set.size === 0) busyProducersByTree.delete(treeKey)
+      }
+      scope.effect(() => {
+        const stop = typeof scope.on === 'function'
+          ? scope.on('session/event', (session: unknown, event: unknown) => {
+            if (agent.session !== undefined && session !== agent.session) return
+            const kind: unknown = event !== null && typeof event === 'object' ? Reflect.get(event, 'type') : undefined
+            if (kind === 'turn/start') {
+              let set = busyProducersByTree.get(treeKey)
+              if (set === undefined) {
+                set = new Set<AgentLike>()
+                busyProducersByTree.set(treeKey, set)
+              }
+              set.add(agent)
+            } else if (kind === 'turn/end') {
+              removeBusy()
+            }
+          })
+          : undefined
+        return () => {
+          stop?.()
+          removeBusy()
+        }
+      })
+    }
     const getTools = Reflect.get(scope, 'get') as ((name: string) => unknown) | undefined
     const tools = typeof getTools === 'function' ? getTools.call(scope, 'tools') as GuardTools | undefined : undefined
     if (tools?.guard === undefined) return
-    const guardLog = companyLogger(ctx, 'compliance-guard')
 
     scope.effect(() => tools.guard((exec) => {
       try {
@@ -749,11 +851,13 @@ export function registerComplianceGuards(ctx: Context, options: { readonly works
         }
         const liveCwd = resolveLiveAgentCwd(targetAgent, ctx)
         const bootWorkspace = options.workspace ?? ''
+        const treeKey = resolveSessionTreeKey(targetAgent, ctx, guardLog)
         const denial = evaluateCompanyComplianceGuard(livePreset, { ...exec, agent: targetAgent }, {
           ...(agentName === undefined ? {} : { agentName }),
           ...(isChild ? { isChild } : {}),
           ...(liveCwd === undefined ? {} : { cwd: liveCwd }),
           ...(bootWorkspace === '' ? {} : { bootWorkspace }),
+          hasActiveQualityLoopProducer: () => (busyProducersByTree.get(treeKey)?.size ?? 0) > 0,
         })
         if (denial !== undefined) {
           recordCompanySessionTrace(targetAgent.session, 'plugin:company/compliance-guard', {
