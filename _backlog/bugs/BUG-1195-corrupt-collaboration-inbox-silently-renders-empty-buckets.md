@@ -1,12 +1,12 @@
 ---
 status: 调查中
-severity: P2
+severity: P1
 opened: 2026-12-27
 ---
 
 # BUG-1195：collaboration-inbox.json 坏 JSON 被静默当空 → 四桶全空，无 inboxProblem 警告
 
-> 严重级别：P2（错误态：坏收件箱与真空无法区分；已有 inboxProblem 通道却不接 parse 失败）｜发现：2026-12-27｜状态：调查中
+> 严重级别：P1（同族 BUG-1106 判据：损坏数据被静默吞错= P1；坏收件箱与真空无法区分）｜发现：2026-12-27｜状态：调查中
 >
 > 来源：[用户故事第二轮](../research/user-story-e2e-round2/README.md) 多节点协作分支
 

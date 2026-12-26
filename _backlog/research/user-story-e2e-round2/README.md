@@ -1,5 +1,5 @@
 ---
-status: 调研中
+status: 已定性
 opened: 2026-12-27
 ---
 
@@ -7,7 +7,8 @@ opened: 2026-12-27
 
 > 问题：RE-61 的 Story Charter 方法在本仓界面调整（两页签汇流 + HQ 四空间 + C2 删旧页签）之后还能否挖出真缺陷？围绕「启动 → 模拟 → 留痕 → 日志 → 截屏 → 还原场景」还需要投资什么工具，还是 DSH 原生面已经够了？
 > 消费者：用户 2026-12-27「看看刚才提交的界面调整 → 拟订多样端到端测试 → 开始敲打这个插件 → 至少 20 个 P0/P1 bug」委托；研究产出直接服务活跃缺陷卡（见下行）。
-> 产出的卡：[BUG-1184](../../bugs/BUG-1184-attention-tab-skips-current-lead-session-history.md) · [BUG-1185](../../bugs/BUG-1185-seat-terminal-unavailable-shown-as-done.md) · [BUG-1186](../../bugs/BUG-1186-attention-false-all-clear-during-history-scan.md) · [BUG-1187](../../bugs/BUG-1187-attention-events-window-copy-1000-vs-follow-50.md) · [BUG-1188](../../bugs/BUG-1188-catalog-ledgered-misses-dated-slug-basename-match.md) · [BUG-1189](../../bugs/BUG-1189-hq-multinode-inbox-stale-after-workspace-switch.md) · [BUG-1190](../../bugs/BUG-1190-company-charter-truncation-silent.md) · [BUG-1191](../../bugs/BUG-1191-hq-bucket1-fromseat-raw-role-id.md) · [BUG-1192](../../bugs/BUG-1192-strategy-wiki-blur-swallows-next-click.md) · [BUG-1193](../../bugs/BUG-1193-signoff-empty-localized-reason-shadows-english.md) · [BUG-1194](../../bugs/BUG-1194-multinode-suggest-signoff-runs-in-main-session-not-self-seat.md) · [BUG-1195](../../bugs/BUG-1195-corrupt-collaboration-inbox-silently-renders-empty-buckets.md) · [BUG-1196](../../bugs/BUG-1196-attention-badge-drops-catalog-only-subagent-todo.md) · [BUG-1197](../../bugs/BUG-1197-hq-unknown-workspace-boundary-collapses-to-exact-zero.md) · [BUG-1198](../../bugs/BUG-1198-hq-rules-role-filter-survives-scope-switch.md) · [BUG-1199](../../bugs/BUG-1199-deliverables-highlight-rescrolls-on-every-render.md)
+> 结论：不是再买一套 E2E 框架——补回执身份与具名种子两处薄缝；本轮 28 条 Story Charter 实跑新增 28 张缺陷卡（22 P1 + 6 P2），主因是判据分裂、局部漏检与跨 scope 残留。
+> 产出的卡：[BUG-1184](../../bugs/BUG-1184-attention-tab-skips-current-lead-session-history.md) · [BUG-1185](../../bugs/BUG-1185-seat-terminal-unavailable-shown-as-done.md) · [BUG-1186](../../bugs/BUG-1186-attention-false-all-clear-during-history-scan.md) · [BUG-1187](../../bugs/BUG-1187-attention-events-window-copy-1000-vs-follow-50.md) · [BUG-1188](../../bugs/BUG-1188-catalog-ledgered-misses-dated-slug-basename-match.md) · [BUG-1189](../../bugs/BUG-1189-hq-multinode-inbox-stale-after-workspace-switch.md) · [BUG-1190](../../bugs/BUG-1190-company-charter-truncation-silent.md) · [BUG-1191](../../bugs/BUG-1191-hq-bucket1-fromseat-raw-role-id.md) · [BUG-1192](../../bugs/BUG-1192-strategy-wiki-blur-swallows-next-click.md) · [BUG-1193](../../bugs/BUG-1193-signoff-empty-localized-reason-shadows-english.md) · [BUG-1194](../../bugs/BUG-1194-multinode-suggest-signoff-runs-in-main-session-not-self-seat.md) · [BUG-1195](../../bugs/BUG-1195-corrupt-collaboration-inbox-silently-renders-empty-buckets.md) · [BUG-1196](../../bugs/BUG-1196-attention-badge-drops-catalog-only-subagent-todo.md) · [BUG-1197](../../bugs/BUG-1197-hq-unknown-workspace-boundary-collapses-to-exact-zero.md) · [BUG-1198](../../bugs/BUG-1198-hq-rules-role-filter-survives-scope-switch.md) · [BUG-1199](../../bugs/BUG-1199-deliverables-highlight-rescrolls-on-every-render.md) · [BUG-1200](../../bugs/BUG-1200-attention-rows-leak-request-signoff-markup-and-ignore-displayreason.md) · [BUG-1201](../../bugs/BUG-1201-board-decision-card-breaks-recommended-option-contract.md) · [BUG-1202](../../bugs/BUG-1202-board-decision-card-has-no-skip-path-for-question-batches.md) · [BUG-1203](../../bugs/BUG-1203-signoff-empty-line-leading-colon-in-summary.md) · [BUG-1204](../../bugs/BUG-1204-motion-dossier-citations-drop-after-240-line-preview.md) · [BUG-1205](../../bugs/BUG-1205-list-form-meta-parses-to-zero-fields.md) · [BUG-1206](../../bugs/BUG-1206-role-profile-recent-motions-claims-nonparticipants.md) · [BUG-1207](../../bugs/BUG-1207-role-profile-recent-motions-uses-file-order-not-date.md) · [BUG-1208](../../bugs/BUG-1208-preset-chip-silently-drops-selection-on-selectable-session.md) · [BUG-1209](../../bugs/BUG-1209-empty-curated-roster-renders-blank-settings-section.md) · [BUG-1210](../../bugs/BUG-1210-missing-agentpresets-composed-fallback-hides-role-chip.md) · [BUG-1211](../../bugs/BUG-1211-strategy-wiki-save-aba-guard-unlocks-new-save.md)
 
 ## 材料
 
@@ -21,7 +22,7 @@ opened: 2026-12-27
 
 - **该做的不是新框架，是两处薄修补**：① 预测回执（receipt）现在缺 argv/git sha/seed/steps 指纹，且还会把 token URL 写进 scene.json；② `--seeded` 与 `--steps` 只是 flag + TS builder，没有具名可复用的场景身份。两者都只需在 `ui-scene.entry.ts`/`cdp-probe.ts` 上加字段，不需要新 runner、DSL、日志栈或新门禁。
 - **已够用、不再投资**：启动（`pnpm window --detach` / `ui-scene --isolated` 真 profile + 真 tarball 安装）、模拟（`seed-session.ts` 真 v4 持久化）、步骤（`--steps` 9 动作）、证据（verdict/body/console/client-errors/page.png）、日志（`company-host.log` + `company-client-errors.log` + `pnpm diagnose`）、会话级重放（`replay.e2e`）。这些证明边界够用；再补一层通用 E2E 框架只会多一份维护债。
-- **本轮新增缺陷**：见「产出的卡」；聚类与严重级以各卡 frontmatter 为准。至少 20 张 P0/P1 的目标随本轮继续入账（本页面只登记到 1193 的第一批，后续在卡入账同 diff 追写）。
+- **
 
 ## 范围与排除项
 

@@ -57,3 +57,10 @@ intent: 逐条记下「跑了什么命令、观察到什么、证据在哪」，
 - `changes.summary` 404：vendor 文档明说 summary 不保留时 404；不是本包缺陷。
 - 空壳底牌英文：是 `content/state/company.md` 的种子文本，不是 UI 文案；不立案（观察）。
 - 之前 scout 提到但未证实的（本轮不立案）：`rulesFilterRole` 未跨 scope 重置、`highlightedTarget` 反复 scroll、guide 待办 callout 不选 attention 子视图、quote selection child slot、CuratedPresetSeatController.select race——均列为下一轮 lead。
+
+
+## 4. 收口（2026-12-27）
+
+- 定稿：28 条 Story Charter，实跑新增 **28 张缺陷卡**（`BUG-1184..1211`；22 P1 + 6 P2），**只报不修**（P1/材料性修复待用户授权）。
+- 源簇：attention/角标一致 8 张（1184/1186/1187/1196/1197/1198/1199 + 1189 跨盘）· HQ 数据/读截断 4 张（1185? 否…见各卡）· signoff/question 4 张（1200–1203）· 卷宗/档案 4 张（1204–1207）· preset/策略 4 张（1208–1211）· 多节点 3 张（1194/1195/1189）· 其它 HQ/协作 1188/1190/1191/1192/1198/1199。
+- 复核：每条卡都带「一条可重复执行的命令 + 实跑输出」；`pnpm verify` ALL PASS（只余既有 dist-freshness 警告）；本轮只动 `_backlog/`（+ 一次性探针在 `runtime/tmp/`，gitignored）。
