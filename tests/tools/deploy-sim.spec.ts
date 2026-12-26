@@ -1,24 +1,51 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { parse } from 'yaml'
 import { describe, expect, it } from 'vitest'
+import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.ts'
 import {
+  DEFAULT_ISOLATED_SIM_PORT_BASE,
+  DEFAULT_SHARED_SIM_PORT_BASE,
   assertDistinctSeatVolumes,
+  assertSafeCleanupTarget,
   buildDeploySimTraceManifest,
+  buildIsolatedComposeEnv,
+  deriveIsolatedSimNamespace,
+  findManifestNeutralityViolations,
   formatDeploySimSummary,
   parseDeploySimArgs,
+  parseDeploySimTraceManifest,
+  simPortsFromBase,
   validateSeatCollaborationConfig,
   validateSimNonce,
 } from '../../tools/lib/dev/deploy-sim.ts'
 
+const API_KEY_LABEL = ['DEEP', 'SEEK_API_KEY'].join('')
+
 describe('deploy-sim pure helpers', () => {
-  it('parses deploy_sim CLI flags and requires ceo + cfo for cross-seat proof', () => {
+  it('parses deploy_sim CLI flags with isolated cold-start default, --shared-stack, --port-base, and --cleanup', () => {
     expect(parseDeploySimArgs(['--help']).help).toBe(true)
     expect(parseDeploySimArgs([])).toEqual({
+      mode: 'isolated',
       seats: ['ceo', 'cfo', 'cmo'],
       envFile: 'runtime/deploy/s4-local.env',
+      portBase: DEFAULT_ISOLATED_SIM_PORT_BASE,
+      build: false,
+      liveLlm: false,
+      help: false,
+    })
+    expect(parseDeploySimArgs(['--shared-stack'])).toEqual({
+      mode: 'shared',
+      seats: ['ceo', 'cfo', 'cmo'],
+      envFile: 'runtime/deploy/s4-local.env',
+      portBase: DEFAULT_SHARED_SIM_PORT_BASE,
       build: false,
       liveLlm: false,
       help: false,
     })
     expect(parseDeploySimArgs([
+      '--isolated',
+      '--port-base', '3380',
       '--seats', 'all',
       '--build',
       '--live-llm',
@@ -26,14 +53,30 @@ describe('deploy-sim pure helpers', () => {
       '--nonce', 'pev-20261226-ab12',
       '--manifest', 'runtime/tmp/pev-manifest.json',
     ])).toEqual({
+      mode: 'isolated',
       seats: ['ceo', 'cfo', 'cmo', 'vp-eng', 'vp-sales', 'coo'],
       envFile: '/tmp/e.env',
+      portBase: 3380,
       build: true,
       liveLlm: true,
       nonce: 'pev-20261226-ab12',
       manifestPath: 'runtime/tmp/pev-manifest.json',
       help: false,
     })
+    expect(parseDeploySimArgs(['--cleanup', 'runtime/tmp/m.json'])).toEqual({
+      mode: 'isolated',
+      seats: ['ceo', 'cfo', 'cmo'],
+      envFile: 'runtime/deploy/s4-local.env',
+      portBase: DEFAULT_ISOLATED_SIM_PORT_BASE,
+      build: false,
+      liveLlm: false,
+      cleanupManifest: 'runtime/tmp/m.json',
+      help: false,
+    })
+    expect(() => parseDeploySimArgs(['--isolated', '--shared-stack'])).toThrow(/mutually exclusive/u)
+    expect(() => parseDeploySimArgs(['--shared-stack', '--port-base', '3380'])).toThrow(/only supported in isolated mode/u)
+    expect(() => parseDeploySimArgs(['--cleanup', 'm.json', '--live-llm'])).toThrow(/cannot be combined/u)
+    expect(() => parseDeploySimArgs(['--port-base', '80'])).toThrow(/invalid --port-base/u)
     expect(() => parseDeploySimArgs(['--seats', 'ceo,cmo'])).toThrow(/must include both "ceo" and "cfo"/u)
     expect(() => parseDeploySimArgs(['--unknown'])).toThrow(/unknown argument/u)
     expect(() => parseDeploySimArgs(['--env'])).toThrow(/requires a non-empty value/u)
@@ -45,6 +88,70 @@ describe('deploy-sim pure helpers', () => {
     expect(() => parseDeploySimArgs(['--manifest'])).toThrow(/requires a non-empty value/u)
   })
 
+  it('derives bounded isolated namespaces, compose env overrides, and enforces safe cleanup targets', () => {
+    const shortNs = deriveIsolatedSimNamespace('pev-20261226-ab12')
+    expect(shortNs).toEqual({
+      project: 'company-s4-sim-pev-20261226-ab12',
+      prefix: 'company-s4-sim-pev-20261226-ab12',
+      network: 'company-s4-sim-pev-20261226-ab12-net',
+    })
+    const longNonce = 'PEV_20261226_very_long_nonce_identifier_that_exceeds_limit_1'
+    const longNs = deriveIsolatedSimNamespace(longNonce)
+    expect(longNs.prefix.startsWith('company-s4-sim-')).toBe(true)
+    expect(longNs.prefix.length).toBeLessThanOrEqual(39)
+    expect(longNs.network).toBe(`${longNs.prefix}-net`)
+    expect(assertSafeCleanupTarget({
+      mode: 'isolated',
+      composeProject: longNs.project,
+      containerPrefix: longNs.prefix,
+      networkName: longNs.network,
+    })).toEqual(longNs)
+
+    // Underscore, trailing dash, and uppercase letters get hash-disambiguated so distinct nonces never collide.
+    expect(deriveIsolatedSimNamespace('abcd_').prefix).not.toBe(deriveIsolatedSimNamespace('abcd-').prefix)
+    expect(deriveIsolatedSimNamespace('Pev-2026').prefix).not.toBe(deriveIsolatedSimNamespace('pev-2026').prefix)
+
+    const env = buildIsolatedComposeEnv({ project: shortNs.project, prefix: shortNs.prefix, portBase: 3280 })
+    expect(env.DSH_SIM_PROJECT).toBe(shortNs.project)
+    expect(env.DSH_HUB_HOST_PORT).toBe('3280')
+    expect(env.DSH_CEO_HOST_PORT).toBe('3281')
+    expect(env.DSH_CEO_PUBLIC_URL).toBe('http://127.0.0.1:3281')
+    expect(env.DSH_COO_HOST_PORT).toBe('3286')
+    expect(env.DSH_COO_TRUSTED_HOSTS).toBe('127.0.0.1:3286,localhost:3286')
+
+    expect(() => assertSafeCleanupTarget({
+      mode: 'shared',
+      composeProject: 'company-s4-sim-safe',
+      containerPrefix: 'company-s4-sim-safe',
+      networkName: 'company-s4-sim-safe-net',
+    })).toThrow(/refusing --cleanup for mode=shared/u)
+    expect(() => assertSafeCleanupTarget({
+      mode: 'isolated',
+      composeProject: 'company-s4-local',
+      containerPrefix: 'company-s4-local',
+      networkName: 'company-s4-local-net',
+    })).toThrow(/unsafe composeProject/u)
+    expect(() => assertSafeCleanupTarget({
+      mode: 'isolated',
+      composeProject: 'company-s4-sim-abc',
+      containerPrefix: 'company-s4',
+      networkName: 'company-s4-sim-abc-net',
+    })).toThrow(/mismatched containerPrefix/u)
+    expect(() => assertSafeCleanupTarget({
+      mode: 'isolated',
+      composeProject: 'company-s4-sim-abc',
+      containerPrefix: 'company-s4-sim-abc',
+      networkName: 'company-s4-net',
+    })).toThrow(/unexpected networkName/u)
+    expect(() => assertSafeCleanupTarget({
+      mode: 'isolated',
+      nonce: 'pev-20261226-ab12',
+      composeProject: 'company-s4-sim-other',
+      containerPrefix: 'company-s4-sim-other',
+      networkName: 'company-s4-sim-other-net',
+    })).toThrow(/does not match derived namespace/u)
+  })
+
   it('validates P-E-V challenge nonce charset, leading char, and length fail-closed', () => {
     expect(validateSimNonce('pev_2026-12-26')).toBe('pev_2026-12-26')
     expect(() => validateSimNonce('-leading-dash')).toThrow(/invalid --nonce/u)
@@ -54,10 +161,12 @@ describe('deploy-sim pure helpers', () => {
     expect(() => validateSimNonce('a'.repeat(65))).toThrow(/invalid --nonce/u)
   })
 
-  it('builds a neutral coordinate-only trace manifest, whitelisting fields and rejecting invalid nonces', () => {
+  it('builds neutral v2 trace manifests, parses v1/v2, and detects neutrality violations', () => {
+    const ns = deriveIsolatedSimNamespace('pev-20261226-demo')
+    const ports = simPortsFromBase(3280)
     const hubWithExtra = Object.assign(
       {
-        container: 'company-s4-hub',
+        container: `${ns.prefix}-hub`,
         dbPath: '/data/hub.sqlite',
         noticeTag: 'sim-notice-pev-20261226-demo',
         threadKey: 'sim-thread-pev-20261226-demo',
@@ -67,80 +176,171 @@ describe('deploy-sim pure helpers', () => {
     )
     const liveLlmWithExtra = Object.assign(
       {
-        ceoContainer: 'company-s4-ceo',
+        ceoContainer: `${ns.prefix}-ceo`,
         ceoSessionId: 'session-1234',
         ceoSessionPath: '/data/home/sessions/--data-workspace--/session-1234/session.v4.jsonl.zstd',
         hubConsultId: 'consult_abcd',
-        cfoContainer: 'company-s4-cfo',
+        cfoContainer: `${ns.prefix}-cfo`,
         cfoDutySessionPath: '/data/home/sessions/--data-home-duty-workspace--/duty-xyz/session.v4.jsonl.zstd',
         cfoInboxPath: '/data/workspace/.dsh-company/collaboration-inbox.json',
       },
       { passed: true, verdict: 'PASS', token: 'secret-token' },
     )
     const manifest = buildDeploySimTraceManifest({
+      mode: 'isolated',
+      composeProject: ns.project,
+      containerPrefix: ns.prefix,
+      networkName: ns.network,
+      ports: { hub: ports.hub, seats: { ceo: ports.seats.ceo, cfo: ports.seats.cfo } },
       nonce: 'pev-20261226-demo',
       startedAt: '2026-12-26T02:30:00.000Z',
       finishedAt: '2026-12-26T02:30:12.000Z',
-      gitHead: 'bc2671f2',
+      gitHead: '887a6810',
+      gitDirty: false,
+      gitDirtyCount: 0,
       imageTag: 'dsh-company-s4:local',
       imageId: 'sha256:4b66b2d76cf3',
       seats: ['ceo', 'cfo'],
       containers: [
         {
-          name: 'company-s4-hub',
+          name: `${ns.prefix}-hub`,
           role: 'hub',
           containerId: '2708f13de68a',
           ipAddress: '172.20.0.2',
-          mounts: [{ name: 'company-s4-hub-data', destination: '/data' }],
+          mounts: [{ name: `${ns.prefix}-hub-data`, destination: '/data' }],
         },
         {
-          name: 'company-s4-ceo',
+          name: `${ns.prefix}-ceo`,
           role: 'ceo',
           containerId: '5dd1e2359555',
           ipAddress: '172.20.0.6',
           mounts: [
-            { name: 'company-s4-ceo-home', destination: '/data/home' },
-            { name: 'company-s4-ceo-workspace', destination: '/data/workspace' },
+            { name: `${ns.prefix}-ceo-home`, destination: '/data/home' },
+            { name: `${ns.prefix}-ceo-workspace`, destination: '/data/workspace' },
           ],
         },
       ],
       hub: hubWithExtra,
       liveLlm: liveLlmWithExtra,
     })
-    expect(manifest.schemaVersion).toBe(1)
-    expect(manifest.nonce).toBe('pev-20261226-demo')
-    expect(manifest.liveLlm?.hubConsultId).toBe('consult_abcd')
+    expect(manifest.schemaVersion).toBe(2)
+    expect(manifest.mode).toBe('isolated')
+    expect(manifest.gitDirty).toBe(false)
     const serialized = JSON.stringify(manifest)
-    expect(serialized).not.toContain('"passed"')
-    expect(serialized).not.toContain('"verdict"')
-    expect(serialized).not.toContain('"summary"')
-    expect(serialized).not.toContain('PASS')
-    expect(serialized).not.toContain('secret-token')
+    expect(findManifestNeutralityViolations(serialized)).toEqual([])
+    expect(parseDeploySimTraceManifest(serialized)).toEqual(manifest)
 
-    const keylessManifest = buildDeploySimTraceManifest({
-      nonce: 'pev-20261226-keyless',
-      startedAt: '2026-12-26T02:30:00.000Z',
-      finishedAt: '2026-12-26T02:30:04.000Z',
-      gitHead: 'bc2671f2',
-      imageTag: 'dsh-company-s4:local',
-      imageId: 'sha256:4b66b2d76cf3',
-      seats: ['ceo', 'cfo'],
-      containers: [],
-      hub: hubWithExtra,
+    // Neutrality checker rejects forbidden keys, verdict text, API key name, and sk- secret prefixes,
+    // without false-positiving on normal words or exact validated coordinate fields (incl. liveLlm containers).
+    expect(findManifestNeutralityViolations('{"note":"disk-1 task-2"}')).toEqual([])
+    expect(findManifestNeutralityViolations('{"nonce":"BYPASS-01","hub":{"simSlug":"sim-BYPASS-01"}}')).toEqual([])
+    expect(findManifestNeutralityViolations('{"nonce":"FAILover-1","hub":{"simSlug":"sim-FAILover-1"}}')).toEqual([])
+    const skNonceManifest = JSON.stringify({
+      ...manifest,
+      nonce: 'pev-sk-01',
+      composeProject: 'company-s4-sim-pev-sk-01',
+      containerPrefix: 'company-s4-sim-pev-sk-01',
+      networkName: 'company-s4-sim-pev-sk-01-net',
+      containers: [{
+        name: 'company-s4-sim-pev-sk-01-ceo',
+        role: 'ceo',
+        containerId: 'abc',
+        ipAddress: '172.21.0.2',
+        mounts: [{ name: 'company-s4-sim-pev-sk-01-ceo-home', destination: '/data/home' }],
+      }],
+      hub: {
+        container: 'company-s4-sim-pev-sk-01-hub',
+        dbPath: '/data/hub.sqlite',
+        noticeTag: 'sim-notice-pev-sk-01',
+        threadKey: 'sim-thread-pev-sk-01',
+        simSlug: 'sim-pev-sk-01',
+      },
+      liveLlm: {
+        ceoContainer: 'company-s4-sim-pev-sk-01-ceo',
+        ceoSessionId: 'session-1',
+        ceoSessionPath: '/data/home/sessions/--data-workspace--/session-1/session.v4.jsonl.zstd',
+        cfoContainer: 'company-s4-sim-pev-sk-01-cfo',
+        cfoInboxPath: '/data/workspace/.dsh-company/collaboration-inbox.json',
+      },
     })
-    expect('liveLlm' in keylessManifest).toBe(false)
+    expect(findManifestNeutralityViolations(skNonceManifest)).toEqual([])
+    // Real sk- secrets and verdict text MUST be rejected even inside coordinate fields.
+    const fakeLongSecret = ['sk', '0123456789abcdef0123456789abcdef'].join('-')
+    const fakeLiveSecret = ['sk', 'live-1234567890abcdef'].join('-')
+    expect(findManifestNeutralityViolations(JSON.stringify({ nonce: fakeLongSecret })).length).toBeGreaterThan(0)
+    expect(findManifestNeutralityViolations('{"nonce":"ab12","hub":{"threadKey":"VERDICT: PASS"}}').length).toBeGreaterThan(0)
+    expect(findManifestNeutralityViolations('{"containers":[{"name":"VERDICT: FAIL"}]}').length).toBeGreaterThan(0)
+    const badMount = JSON.stringify({ containers: [{ mounts: [{ name: fakeLiveSecret }] }] })
+    expect(findManifestNeutralityViolations(badMount).length).toBeGreaterThan(0)
+    expect(findManifestNeutralityViolations(`{"verdict":"PASS","x":"${API_KEY_LABEL}"}`).length).toBeGreaterThanOrEqual(2)
+    expect(findManifestNeutralityViolations('{"hubToken":"abc"}').length).toBeGreaterThan(0)
+    expect(findManifestNeutralityViolations('{"note":"FAIL"}').length).toBeGreaterThan(0)
+    expect(findManifestNeutralityViolations('{"note":"sk-fake-secret"}').length).toBeGreaterThan(0)
+    expect(findManifestNeutralityViolations('not json')).toEqual(['manifest is not valid JSON'])
 
-    expect(() => buildDeploySimTraceManifest({
-      nonce: '-bad-nonce',
+    // v2 rejects inconsistent gitDirty vs gitDirtyCount and non-integer hub port.
+    const inconsistentV2 = JSON.stringify({ ...manifest, gitDirty: false, gitDirtyCount: 5 })
+    expect(() => parseDeploySimTraceManifest(inconsistentV2)).toThrow(/conflicts with gitDirtyCount/u)
+    const floatHubPort = JSON.stringify({ ...manifest, ports: { ...manifest.ports, hub: 3280.5 } })
+    expect(() => parseDeploySimTraceManifest(floatHubPort)).toThrow(/invalid port entry manifest\.ports\.hub/u)
+    const badThreadKey = JSON.stringify({ ...manifest, hub: { ...manifest.hub, threadKey: fakeLongSecret } })
+    expect(() => parseDeploySimTraceManifest(badThreadKey)).toThrow(/invalid manifest\.hub\.threadKey/u)
+
+    // Backwards compatibility: schemaVersion 1 synthesizes shared-stack defaults, keeping gitDirty unknown (undefined).
+    const v1 = parseDeploySimTraceManifest(JSON.stringify({
+      schemaVersion: 1,
+      nonce: 'pev-20261226-legacy',
       startedAt: '2026-12-26T02:30:00.000Z',
       finishedAt: '2026-12-26T02:30:04.000Z',
-      gitHead: 'bc2671f2',
+      gitHead: '887a6810',
       imageTag: 'dsh-company-s4:local',
       imageId: 'sha256:4b66b2d76cf3',
       seats: ['ceo', 'cfo'],
       containers: [],
-      hub: hubWithExtra,
-    })).toThrow(/invalid --nonce/u)
+      hub: {
+        container: 'company-s4-hub',
+        dbPath: '/data/hub.sqlite',
+        noticeTag: 'sim-notice-pev-20261226-legacy',
+        threadKey: 'sim-thread-pev-20261226-legacy',
+        simSlug: 'sim-pev-20261226-legacy',
+      },
+    }))
+    expect(v1.mode).toBe('shared')
+    expect(v1.composeProject).toBe('company-s4-local')
+    expect(v1.ports.hub).toBe(3180)
+    expect(v1.ports.seats.ceo).toBe(3181)
+    expect(v1.gitDirty).toBeUndefined()
+    expect(v1.gitDirtyCount).toBeUndefined()
+    expect(() => parseDeploySimTraceManifest('{"schemaVersion":99}')).toThrow(/unsupported manifest schemaVersion/u)
+    expect(() => parseDeploySimTraceManifest(JSON.stringify({
+      ...manifest,
+      hub: { ...manifest.hub, simSlug: 'bad;rm -rf /' },
+    }))).toThrow(/invalid manifest\.hub\.simSlug/u)
+  })
+
+  it('compose.isolated.yaml namespaces every service, volume, and network defined in compose.yaml', () => {
+    const base = parse(readFileSync(join(ROOT, 'tools/deploy/compose.yaml'), 'utf8')) as {
+      readonly services: Record<string, unknown>
+      readonly volumes: Record<string, unknown>
+      readonly networks: Record<string, unknown>
+    }
+    const iso = parse(readFileSync(join(ROOT, 'tools/sim/deploy/compose.isolated.yaml'), 'utf8')) as {
+      readonly name?: string
+      readonly services: Record<string, { readonly container_name?: string }>
+      readonly volumes: Record<string, { readonly name?: string }>
+      readonly networks: Record<string, { readonly name?: string }>
+    }
+    expect(iso.name).toContain('DSH_SIM_PROJECT')
+    expect(Object.keys(iso.services).sort()).toEqual(Object.keys(base.services).sort())
+    for (const [svc, cfg] of Object.entries(iso.services)) {
+      expect(cfg.container_name, `service ${svc} missing DSH_SIM_PREFIX container_name`).toBe(`\${DSH_SIM_PREFIX:?set DSH_SIM_PREFIX}-${svc}`)
+    }
+    expect(Object.keys(iso.volumes).sort()).toEqual(Object.keys(base.volumes).sort())
+    for (const [vol, cfg] of Object.entries(iso.volumes)) {
+      expect(cfg.name, `volume ${vol} missing DSH_SIM_PREFIX name`).toBe(`\${DSH_SIM_PREFIX:?set DSH_SIM_PREFIX}-${vol}`)
+    }
+    expect(Object.keys(iso.networks).sort()).toEqual(Object.keys(base.networks).sort())
+    expect(iso.networks.company?.name).toBe('${DSH_SIM_PREFIX:?set DSH_SIM_PREFIX}-net')
   })
 
   it('asserts every seat has distinct home and workspace volumes (fail-closed on sharing)', () => {

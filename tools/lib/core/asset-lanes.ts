@@ -680,8 +680,9 @@ export function planPrePush(paths: readonly string[]): PrePushPlan {
         targetedSpecs.add('tests/tools/docker-stack.spec.ts')
         targetedSpecs.add('tests/tools/docker-verify.spec.ts')
         targetedSpecs.add('tests/tools/hub-backup.spec.ts')
-      } else if (path.startsWith('tools/sim/deploy/')) {
+      } else if (path.startsWith('tools/sim/')) {
         targetedSpecs.add('tests/tools/deploy-sim.spec.ts')
+        targetedSpecs.add('tests/tools/pev-audit.spec.ts')
         targetedSpecs.add('tests/tools/deploy-assets.spec.ts')
       } else if (path === 'tools/dev/team.ts') {
         targetedSpecs.add('tests/tools/team.spec.ts')

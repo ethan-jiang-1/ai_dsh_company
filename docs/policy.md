@@ -123,5 +123,6 @@ blocker 未清零禁归档。**运行态模拟盲验（P-E-V）**：重型模拟
 | feature 类任务先 Plan Mode 并呈批 | `AGENTS.md` §开工最小路径 | 无 gate；`plan-mode` 工具与 entry-probe Q9 只作观测，不证明每会话先计划 | 2027-06-30 · maintainer |
 | 新增根部目录须先与维护者商定 | `AGENTS.md` §布局 | `layout-block` 只强制已登记，不证明“先商定” | 2027-06-30 · maintainer |
 | 禁 `git clean -x` | `AGENTS.md` §纪律 | 无 gate/hook；运维红线保留散文 | 2027-06-30 · maintainer |
+| 重型模拟走 P-E-V 盲验 | `policy.md` §P5 | `tools/sim/pev-audit.ts` 查转录/清单；无口头拦闸 | 2027-06-30 · maintainer |
 
 [决定 Note](../notes/implemented/process/2026-12-25-gate-verdict-and-exemption-governance.md)。

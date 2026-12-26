@@ -5,6 +5,7 @@ Status: implemented
 > Owns: `.agents/skills/pev-verification/SKILL.md`
 > Pin: `tests/tools/deploy-sim.spec.ts`
 > Supersedes: 无
+> （其中运行态默认复用共享栈、手工取证与手工防串通审计口径已被 [2026-12-26-pev-paved-road-tools-and-isolated-sim.md](./2026-12-26-pev-paved-road-tools-and-isolated-sim.md) 部分取代）
 
 ## 问题
 

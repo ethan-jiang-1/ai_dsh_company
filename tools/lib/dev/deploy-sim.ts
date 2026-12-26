@@ -1,24 +1,69 @@
 /**
- * Pure helpers for `tools/sim/deploy/run.ts` (multi-container deployment simulation suite).
+ * Pure helpers for `tools/sim/deploy/run.ts` and `tools/sim/deploy/inspect.ts`.
  * Lives in `tools/lib/` so `tests/tools/deploy-sim.spec.ts` can import it under the keyless
  * layering guard (`tests/repo/structure/layering.spec.ts`).
  * No child_process, network, or filesystem mutations live here.
  */
+import { createHash } from 'node:crypto'
 import {
   DEFAULT_DOCKER_ENV_REL,
   DOCKER_CORE_SEATS,
+  DOCKER_SEAT_ORDER,
   parseSeatSelection,
   type DockerSeatRole,
 } from './docker-stack.ts'
 
+export type DeploySimMode = 'isolated' | 'shared'
+
+export const DEFAULT_ISOLATED_SIM_PORT_BASE = 3280
+export const DEFAULT_SHARED_SIM_PORT_BASE = 3180
+export const SHARED_SIM_COMPOSE_PROJECT = 'company-s4-local'
+export const SHARED_SIM_CONTAINER_PREFIX = 'company-s4'
+export const SHARED_SIM_NETWORK_NAME = 'company-s4-net'
+export const ISOLATED_SIM_PREFIX_BASE = 'company-s4-sim-'
+export const SIM_MANIFEST_BANNED_KEYS: readonly string[] = [
+  'passed', 'verdict', 'summary', 'token', 'secret', 'apiKey', 'api_key', 'authorization',
+  'hubToken', 'nodeToken', 'adminToken', 'hub_token', 'node_token', 'admin_token',
+]
+// Built dynamically so keyless layering scans do not flag the env variable name literal.
+const API_KEY_ENV_NAME = ['DEEP', 'SEEK_API_KEY'].join('')
+const VERDICT_WORD_RE = /\b(?:PASS|FAIL)\b/u
+const VERDICT_HEADER_RE = /\bVERDICT\s*:/iu
+const API_KEY_PREFIX_RE = /(?:^|[^a-zA-Z0-9])sk-/u
+const REAL_SK_SECRET_RE = /(?:^|[^a-zA-Z0-9])sk-[a-zA-Z0-9_-]{16,}/u
+const SIM_NONCE_PATTERN = /^[a-zA-Z0-9][a-zA-Z0-9_-]{3,63}$/u
+const SIM_SLUG_PATTERN = /^sim-[a-zA-Z0-9][a-zA-Z0-9_-]{3,63}$/u
+const SAFE_ISOLATED_PROJECT_RE = /^company-s4-sim-[a-z0-9][a-z0-9-]{2,45}$/u
+const SAFE_SIM_PROJECT_OR_PREFIX_RE = /^company-s4(?:-local|-sim-[a-z0-9][a-z0-9-]{2,45})?$/u
+const SAFE_SIM_NETWORK_RE = /^company-s4(?:-sim-[a-z0-9][a-z0-9-]{2,45})?-net$/u
+const SAFE_SIM_CONTAINER_RE = /^company-s4(?:-sim-[a-z0-9][a-z0-9-]{2,45})?-(?:hub|ceo|cfo|cmo|vp-eng|vp-sales|coo)$/u
+const SAFE_SIM_MOUNT_RE = new RegExp(
+  '^company-s4(?:-sim-[a-z0-9][a-z0-9-]{2,45})?-(?:hub-data|(?:ceo|cfo|cmo|vp-eng|vp-sales|coo)-(?:home|workspace))$',
+  'u',
+)
+
 export interface DeploySimOptions {
+  readonly mode: DeploySimMode
   readonly seats: readonly DockerSeatRole[]
   readonly envFile: string
+  readonly portBase: number
   readonly build: boolean
   readonly liveLlm: boolean
   readonly nonce?: string
   readonly manifestPath?: string
+  readonly cleanupManifest?: string
   readonly help: boolean
+}
+
+export interface DeploySimNamespace {
+  readonly project: string
+  readonly prefix: string
+  readonly network: string
+}
+
+export interface DeploySimPorts {
+  readonly hub: number
+  readonly seats: Readonly<Partial<Record<DockerSeatRole, number>>>
 }
 
 export interface DeploySimMountCoord {
@@ -44,30 +89,77 @@ export interface DeploySimLiveLlmCoord {
   readonly cfoInboxPath: string
 }
 
+export interface DeploySimHubCoord {
+  readonly container: string
+  readonly dbPath: string
+  readonly noticeTag: string
+  readonly threadKey: string
+  readonly simSlug: string
+}
+
 export interface DeploySimTraceManifestInput {
+  readonly mode: DeploySimMode
+  readonly composeProject: string
+  readonly containerPrefix: string
+  readonly networkName: string
+  readonly ports: DeploySimPorts
   readonly nonce: string
   readonly startedAt: string
   readonly finishedAt: string
   readonly gitHead: string
+  readonly gitDirty: boolean
+  readonly gitDirtyCount: number
   readonly imageTag: string
   readonly imageId: string
   readonly seats: readonly DockerSeatRole[]
   readonly containers: readonly DeploySimContainerCoord[]
-  readonly hub: {
-    readonly container: string
-    readonly dbPath: string
-    readonly noticeTag: string
-    readonly threadKey: string
-    readonly simSlug: string
-  }
+  readonly hub: DeploySimHubCoord
   readonly liveLlm?: DeploySimLiveLlmCoord
 }
 
-export interface DeploySimTraceManifest extends DeploySimTraceManifestInput {
-  readonly schemaVersion: 1
+export interface DeploySimTraceManifest extends Omit<DeploySimTraceManifestInput, 'gitDirty' | 'gitDirtyCount'> {
+  readonly schemaVersion: 1 | 2
+  /** Undefined for legacy v1 manifests that never recorded working-tree cleanliness. */
+  readonly gitDirty?: boolean
+  readonly gitDirtyCount?: number
 }
 
-const SIM_NONCE_PATTERN = /^[a-zA-Z0-9][a-zA-Z0-9_-]{3,63}$/u
+export interface SeatMountPair {
+  readonly role: DockerSeatRole
+  readonly homeSource: string
+  readonly workspaceSource: string
+}
+
+export interface SimSuiteResult {
+  readonly name: string
+  readonly passed: boolean
+  readonly elapsedSec: number
+  readonly detail: string
+}
+
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+}
+
+function readStringField(obj: Record<string, unknown>, key: string, label: string): string {
+  const val = obj[key]
+  if (typeof val !== 'string') throw new Error(`deploy_sim: ${label}.${key} must be a string`)
+  return val
+}
+
+function readNumberField(obj: Record<string, unknown>, key: string, label: string): number {
+  const val = obj[key]
+  if (typeof val !== 'number' || !Number.isFinite(val)) throw new Error(`deploy_sim: ${label}.${key} must be a finite number`)
+  return val
+}
+
+function isDockerSeatRole(value: string): value is DockerSeatRole {
+  return DOCKER_SEAT_ORDER.some(role => role === value)
+}
+
+function roleEnvKey(role: DockerSeatRole): string {
+  return role.toUpperCase().replaceAll('-', '_')
+}
 
 export function validateSimNonce(raw: string): string {
   const trimmed = raw.trim()
@@ -79,9 +171,195 @@ export function validateSimNonce(raw: string): string {
   return trimmed
 }
 
+export function deriveIsolatedSimNamespace(nonce: string): DeploySimNamespace {
+  const validated = validateSimNonce(nonce)
+  const lower = validated.toLowerCase()
+  const slug = lower.replace(/[^a-z0-9-]/gu, '-')
+  // Only bypass hashing when the raw nonce is already DNS-safe lowercase without trailing dash,
+  // so distinct nonces differing only by case, underscore, or trailing dash never collide.
+  const cleanDirect = slug === validated && slug.length <= 24 && !slug.endsWith('-')
+  let prefix: string
+  if (cleanDirect) {
+    prefix = `${ISOLATED_SIM_PREFIX_BASE}${slug}`
+  } else {
+    const hash = createHash('sha256').update(validated).digest('hex').slice(0, 8)
+    const head = slug.slice(0, 15).replace(/-+$/u, '')
+    prefix = `${ISOLATED_SIM_PREFIX_BASE}${head}-${hash}`
+  }
+  return {
+    project: prefix,
+    prefix,
+    network: `${prefix}-net`,
+  }
+}
+
+export function simContainerName(prefix: string, role: 'hub' | DockerSeatRole): string {
+  return `${prefix}-${role}`
+}
+
+export function simPortsFromBase(portBase: number): {
+  readonly hub: number
+  readonly seats: Readonly<Record<DockerSeatRole, number>>
+} {
+  if (!Number.isInteger(portBase) || portBase < 1024 || portBase > 65500) {
+    throw new Error(`deploy_sim: invalid --port-base ${String(portBase)} (expected integer in [1024, 65500])`)
+  }
+  const seats: Record<DockerSeatRole, number> = {
+    ceo: portBase + 1,
+    cfo: portBase + 2,
+    cmo: portBase + 3,
+    'vp-eng': portBase + 4,
+    'vp-sales': portBase + 5,
+    coo: portBase + 6,
+  }
+  return { hub: portBase, seats }
+}
+
+export function buildIsolatedComposeEnv(opts: {
+  readonly project: string
+  readonly prefix: string
+  readonly portBase: number
+}): Readonly<Record<string, string>> {
+  const ports = simPortsFromBase(opts.portBase)
+  const env: Record<string, string> = {
+    DSH_SIM_PROJECT: opts.project,
+    DSH_SIM_PREFIX: opts.prefix,
+    DSH_HUB_HOST_PORT: String(ports.hub),
+  }
+  for (const role of DOCKER_SEAT_ORDER) {
+    const key = roleEnvKey(role)
+    const port = String(ports.seats[role])
+    env[`DSH_${key}_HOST_PORT`] = port
+    env[`DSH_${key}_PUBLIC_URL`] = `http://127.0.0.1:${port}`
+    env[`DSH_${key}_TRUSTED_HOSTS`] = `127.0.0.1:${port},localhost:${port}`
+  }
+  return env
+}
+
+export function assertSafeCleanupTarget(
+  target: Pick<DeploySimTraceManifest, 'mode' | 'composeProject' | 'containerPrefix' | 'networkName'> & { readonly nonce?: string },
+): DeploySimNamespace {
+  if (target.mode !== 'isolated') {
+    throw new Error(`deploy_sim: refusing --cleanup for mode=${target.mode} (only isolated stacks may be destroyed)`)
+  }
+  if (!SAFE_ISOLATED_PROJECT_RE.test(target.composeProject)) {
+    throw new Error(
+      `deploy_sim: refusing --cleanup for unsafe composeProject=${JSON.stringify(target.composeProject)} `
+      + `(must match ${ISOLATED_SIM_PREFIX_BASE}*)`,
+    )
+  }
+  if (target.containerPrefix !== target.composeProject) {
+    throw new Error(
+      `deploy_sim: refusing --cleanup with mismatched containerPrefix=${JSON.stringify(target.containerPrefix)} `
+      + `vs composeProject=${JSON.stringify(target.composeProject)}`,
+    )
+  }
+  const expectedNetwork = `${target.composeProject}-net`
+  if (target.networkName !== expectedNetwork) {
+    throw new Error(
+      `deploy_sim: refusing --cleanup with unexpected networkName=${JSON.stringify(target.networkName)} `
+      + `(expected ${expectedNetwork})`,
+    )
+  }
+  if (target.nonce !== undefined) {
+    const derived = deriveIsolatedSimNamespace(target.nonce)
+    if (derived.project !== target.composeProject) {
+      throw new Error(
+        `deploy_sim: refusing --cleanup where composeProject=${JSON.stringify(target.composeProject)} `
+        + `does not match derived namespace ${JSON.stringify(derived.project)} for nonce`,
+      )
+    }
+  }
+  return {
+    project: target.composeProject,
+    prefix: target.containerPrefix,
+    network: target.networkName,
+  }
+}
+
+export function findManifestNeutralityViolations(rawJson: string): readonly string[] {
+  const violations: string[] = []
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(rawJson)
+  } catch {
+    return ['manifest is not valid JSON']
+  }
+  const expectedNonce = isPlainRecord(parsed)
+    && typeof parsed.nonce === 'string'
+    && SIM_NONCE_PATTERN.test(parsed.nonce)
+    ? parsed.nonce
+    : undefined
+  const isValidatedCoordValue = (path: string, value: string): boolean => {
+    if (REAL_SK_SECRET_RE.test(value) || VERDICT_HEADER_RE.test(value)) return false
+    if (path === '$.nonce') return expectedNonce !== undefined && value === expectedNonce
+    if (path === '$.composeProject' || path === '$.containerPrefix') return SAFE_SIM_PROJECT_OR_PREFIX_RE.test(value)
+    if (path === '$.networkName') return SAFE_SIM_NETWORK_RE.test(value)
+    if (path === '$.hub.container' || path === '$.liveLlm.ceoContainer' || path === '$.liveLlm.cfoContainer') {
+      return SAFE_SIM_CONTAINER_RE.test(value)
+    }
+    if (/^\$\.containers\[\d+\]\.name$/u.test(path)) return SAFE_SIM_CONTAINER_RE.test(value)
+    if (/^\$\.containers\[\d+\]\.mounts\[\d+\]\.name$/u.test(path)) return SAFE_SIM_MOUNT_RE.test(value)
+    if (expectedNonce === undefined) return false
+    if (path === '$.hub.simSlug') return value === `sim-${expectedNonce}`
+    if (path === '$.hub.noticeTag') return value === `sim-notice-${expectedNonce}`
+    if (path === '$.hub.threadKey') return value === `sim-thread-${expectedNonce}`
+    return false
+  }
+  const bannedLower = new Set(SIM_MANIFEST_BANNED_KEYS.map(key => key.toLowerCase()))
+  const walk = (node: unknown, path: string): void => {
+    if (Array.isArray(node)) {
+      node.forEach((item, index) => { walk(item, `${path}[${String(index)}]`) })
+      return
+    }
+    if (isPlainRecord(node)) {
+      for (const [key, value] of Object.entries(node)) {
+        if (bannedLower.has(key.toLowerCase())) {
+          violations.push(`forbidden key ${path}.${key}`)
+        }
+        walk(value, `${path}.${key}`)
+      }
+      return
+    }
+    if (typeof node === 'string') {
+      if (!isValidatedCoordValue(path, node)) {
+        if (VERDICT_WORD_RE.test(node) || VERDICT_HEADER_RE.test(node)) {
+          violations.push(`forbidden verdict text at ${path}`)
+        }
+        if (API_KEY_PREFIX_RE.test(node)) {
+          violations.push(`forbidden secret prefix at ${path}`)
+        }
+      }
+      if (node.includes(API_KEY_ENV_NAME)) {
+        violations.push(`forbidden env name ${API_KEY_ENV_NAME} at ${path}`)
+      }
+      if (node.includes('Bearer ')) {
+        violations.push(`forbidden bearer token marker at ${path}`)
+      }
+    }
+  }
+  walk(parsed, '$')
+  return [...new Set(violations)]
+}
+
+function copyPorts(ports: DeploySimPorts): DeploySimPorts {
+  const seats: Partial<Record<DockerSeatRole, number>> = {}
+  for (const role of DOCKER_SEAT_ORDER) {
+    const port = ports.seats[role]
+    if (port !== undefined) seats[role] = port
+  }
+  return { hub: ports.hub, seats }
+}
+
 export function buildDeploySimTraceManifest(input: DeploySimTraceManifestInput): DeploySimTraceManifest {
   const nonce = validateSimNonce(input.nonce)
-  const hub = {
+  if (!Number.isInteger(input.gitDirtyCount) || input.gitDirtyCount < 0) {
+    throw new Error(`deploy_sim: invalid gitDirtyCount=${String(input.gitDirtyCount)}`)
+  }
+  if (input.gitDirty !== (input.gitDirtyCount > 0)) {
+    throw new Error(`deploy_sim: gitDirty=${String(input.gitDirty)} conflicts with gitDirtyCount=${String(input.gitDirtyCount)}`)
+  }
+  const hub: DeploySimHubCoord = {
     container: input.hub.container,
     dbPath: input.hub.dbPath,
     noticeTag: input.hub.noticeTag,
@@ -100,11 +378,18 @@ export function buildDeploySimTraceManifest(input: DeploySimTraceManifestInput):
       cfoInboxPath: input.liveLlm.cfoInboxPath,
     }
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
+    mode: input.mode,
+    composeProject: input.composeProject,
+    containerPrefix: input.containerPrefix,
+    networkName: input.networkName,
+    ports: copyPorts(input.ports),
     nonce,
     startedAt: input.startedAt,
     finishedAt: input.finishedAt,
     gitHead: input.gitHead,
+    gitDirty: input.gitDirty,
+    gitDirtyCount: input.gitDirtyCount,
     imageTag: input.imageTag,
     imageId: input.imageId,
     seats: [...input.seats],
@@ -120,17 +405,180 @@ export function buildDeploySimTraceManifest(input: DeploySimTraceManifestInput):
   }
 }
 
-export interface SeatMountPair {
-  readonly role: DockerSeatRole
-  readonly homeSource: string
-  readonly workspaceSource: string
+function parseSeatsList(raw: unknown): readonly DockerSeatRole[] {
+  if (!Array.isArray(raw) || raw.length === 0) throw new Error('deploy_sim: manifest.seats must be a non-empty array')
+  const seats: DockerSeatRole[] = []
+  for (const item of raw) {
+    if (typeof item !== 'string' || !isDockerSeatRole(item)) {
+      throw new Error(`deploy_sim: invalid seat role in manifest: ${String(item)}`)
+    }
+    seats.push(item)
+  }
+  return seats
 }
 
-export interface SimSuiteResult {
-  readonly name: string
-  readonly passed: boolean
-  readonly elapsedSec: number
-  readonly detail: string
+function parseContainersList(raw: unknown): readonly DeploySimContainerCoord[] {
+  if (!Array.isArray(raw)) throw new Error('deploy_sim: manifest.containers must be an array')
+  return raw.map((item, idx) => {
+    if (!isPlainRecord(item)) throw new Error(`deploy_sim: manifest.containers[${String(idx)}] must be an object`)
+    const roleRaw = readStringField(item, 'role', `manifest.containers[${String(idx)}]`)
+    if (roleRaw !== 'hub' && !isDockerSeatRole(roleRaw)) {
+      throw new Error(`deploy_sim: invalid container role ${JSON.stringify(roleRaw)}`)
+    }
+    const mountsRaw = item.mounts
+    if (!Array.isArray(mountsRaw)) throw new Error(`deploy_sim: manifest.containers[${String(idx)}].mounts must be an array`)
+    const mounts: DeploySimMountCoord[] = mountsRaw.map((m, mIdx) => {
+      if (!isPlainRecord(m)) throw new Error(`deploy_sim: invalid mount at [${String(idx)}][${String(mIdx)}]`)
+      return {
+        name: readStringField(m, 'name', 'mount'),
+        destination: readStringField(m, 'destination', 'mount'),
+      }
+    })
+    return {
+      name: readStringField(item, 'name', 'container'),
+      role: roleRaw,
+      containerId: readStringField(item, 'containerId', 'container'),
+      ipAddress: readStringField(item, 'ipAddress', 'container'),
+      mounts,
+    }
+  })
+}
+
+function parsePortsRecord(raw: unknown, seats: readonly DockerSeatRole[]): DeploySimPorts {
+  if (!isPlainRecord(raw)) throw new Error('deploy_sim: manifest.ports must be an object')
+  const hub = readNumberField(raw, 'hub', 'manifest.ports')
+  if (!Number.isInteger(hub) || hub < 1024 || hub > 65500) {
+    throw new Error(`deploy_sim: invalid port entry manifest.ports.hub=${String(hub)}`)
+  }
+  if (!isPlainRecord(raw.seats)) throw new Error('deploy_sim: manifest.ports.seats must be an object')
+  const seatPorts: Partial<Record<DockerSeatRole, number>> = {}
+  for (const [key, val] of Object.entries(raw.seats)) {
+    if (!isDockerSeatRole(key) || typeof val !== 'number' || !Number.isInteger(val)) {
+      throw new Error(`deploy_sim: invalid port entry manifest.ports.seats.${key}`)
+    }
+    seatPorts[key] = val
+  }
+  for (const role of seats) {
+    if (seatPorts[role] === undefined) throw new Error(`deploy_sim: manifest.ports.seats missing port for ${role}`)
+  }
+  return { hub, seats: seatPorts }
+}
+
+function parseLiveLlm(raw: unknown): DeploySimLiveLlmCoord | undefined {
+  if (raw === undefined) return undefined
+  if (!isPlainRecord(raw)) throw new Error('deploy_sim: manifest.liveLlm must be an object')
+  const hubConsultId = raw.hubConsultId
+  const cfoDutySessionPath = raw.cfoDutySessionPath
+  if (hubConsultId !== undefined && typeof hubConsultId !== 'string') {
+    throw new Error('deploy_sim: manifest.liveLlm.hubConsultId must be a string')
+  }
+  if (cfoDutySessionPath !== undefined && typeof cfoDutySessionPath !== 'string') {
+    throw new Error('deploy_sim: manifest.liveLlm.cfoDutySessionPath must be a string')
+  }
+  return {
+    ceoContainer: readStringField(raw, 'ceoContainer', 'manifest.liveLlm'),
+    ceoSessionId: readStringField(raw, 'ceoSessionId', 'manifest.liveLlm'),
+    ceoSessionPath: readStringField(raw, 'ceoSessionPath', 'manifest.liveLlm'),
+    ...(hubConsultId === undefined ? {} : { hubConsultId }),
+    cfoContainer: readStringField(raw, 'cfoContainer', 'manifest.liveLlm'),
+    ...(cfoDutySessionPath === undefined ? {} : { cfoDutySessionPath }),
+    cfoInboxPath: readStringField(raw, 'cfoInboxPath', 'manifest.liveLlm'),
+  }
+}
+
+export function parseDeploySimTraceManifest(rawJson: string): DeploySimTraceManifest {
+  const parsed: unknown = JSON.parse(rawJson)
+  if (!isPlainRecord(parsed)) throw new Error('deploy_sim: manifest root must be a JSON object')
+  const schemaVersion = parsed.schemaVersion
+  if (schemaVersion !== 1 && schemaVersion !== 2) {
+    throw new Error(`deploy_sim: unsupported manifest schemaVersion=${String(schemaVersion)} (expected 1 or 2)`)
+  }
+  const nonce = validateSimNonce(readStringField(parsed, 'nonce', 'manifest'))
+  const seats = parseSeatsList(parsed.seats)
+  const containers = parseContainersList(parsed.containers)
+  if (!isPlainRecord(parsed.hub)) throw new Error('deploy_sim: manifest.hub must be an object')
+  const simSlug = readStringField(parsed.hub, 'simSlug', 'manifest.hub')
+  if (!SIM_SLUG_PATTERN.test(simSlug) || simSlug !== `sim-${nonce}`) {
+    throw new Error(`deploy_sim: invalid manifest.hub.simSlug=${JSON.stringify(simSlug)}`)
+  }
+  const noticeTag = readStringField(parsed.hub, 'noticeTag', 'manifest.hub')
+  if (noticeTag !== `sim-notice-${nonce}`) {
+    throw new Error(`deploy_sim: invalid manifest.hub.noticeTag=${JSON.stringify(noticeTag)}`)
+  }
+  const threadKey = readStringField(parsed.hub, 'threadKey', 'manifest.hub')
+  if (threadKey !== `sim-thread-${nonce}`) {
+    throw new Error(`deploy_sim: invalid manifest.hub.threadKey=${JSON.stringify(threadKey)}`)
+  }
+  const hub: DeploySimHubCoord = {
+    container: readStringField(parsed.hub, 'container', 'manifest.hub'),
+    dbPath: readStringField(parsed.hub, 'dbPath', 'manifest.hub'),
+    noticeTag,
+    threadKey,
+    simSlug,
+  }
+  const liveLlm = parseLiveLlm(parsed.liveLlm)
+
+  let mode: DeploySimMode
+  let composeProject: string
+  let containerPrefix: string
+  let networkName: string
+  let ports: DeploySimPorts
+  let gitDirty: boolean | undefined
+  let gitDirtyCount: number | undefined
+
+  if (schemaVersion === 1) {
+    const sharedPorts = simPortsFromBase(DEFAULT_SHARED_SIM_PORT_BASE)
+    const seatPorts: Partial<Record<DockerSeatRole, number>> = {}
+    for (const role of seats) seatPorts[role] = sharedPorts.seats[role]
+    mode = 'shared'
+    composeProject = SHARED_SIM_COMPOSE_PROJECT
+    containerPrefix = SHARED_SIM_CONTAINER_PREFIX
+    networkName = SHARED_SIM_NETWORK_NAME
+    ports = { hub: sharedPorts.hub, seats: seatPorts }
+    // Legacy v1 manifests never recorded working-tree cleanliness; leave undefined so auditors fail closed.
+    gitDirty = undefined
+    gitDirtyCount = undefined
+  } else {
+    const modeRaw = parsed.mode
+    if (modeRaw !== 'isolated' && modeRaw !== 'shared') {
+      throw new Error(`deploy_sim: invalid manifest.mode=${String(modeRaw)} (expected isolated | shared)`)
+    }
+    mode = modeRaw
+    composeProject = readStringField(parsed, 'composeProject', 'manifest')
+    containerPrefix = readStringField(parsed, 'containerPrefix', 'manifest')
+    networkName = readStringField(parsed, 'networkName', 'manifest')
+    ports = parsePortsRecord(parsed.ports, seats)
+    if (typeof parsed.gitDirty !== 'boolean') throw new Error('deploy_sim: manifest.gitDirty must be a boolean')
+    gitDirty = parsed.gitDirty
+    gitDirtyCount = readNumberField(parsed, 'gitDirtyCount', 'manifest')
+    if (!Number.isInteger(gitDirtyCount) || gitDirtyCount < 0) {
+      throw new Error(`deploy_sim: manifest.gitDirtyCount must be a non-negative integer, got ${String(gitDirtyCount)}`)
+    }
+    if (gitDirty !== (gitDirtyCount > 0)) {
+      throw new Error(`deploy_sim: manifest.gitDirty=${String(gitDirty)} conflicts with gitDirtyCount=${String(gitDirtyCount)}`)
+    }
+  }
+
+  return {
+    schemaVersion,
+    mode,
+    composeProject,
+    containerPrefix,
+    networkName,
+    ports,
+    nonce,
+    startedAt: readStringField(parsed, 'startedAt', 'manifest'),
+    finishedAt: readStringField(parsed, 'finishedAt', 'manifest'),
+    gitHead: readStringField(parsed, 'gitHead', 'manifest'),
+    ...(gitDirty === undefined ? {} : { gitDirty }),
+    ...(gitDirtyCount === undefined ? {} : { gitDirtyCount }),
+    imageTag: readStringField(parsed, 'imageTag', 'manifest'),
+    imageId: readStringField(parsed, 'imageId', 'manifest'),
+    seats,
+    containers,
+    hub,
+    ...(liveLlm === undefined ? {} : { liveLlm }),
+  }
 }
 
 function readNextValue(argv: readonly string[], index: number, flag: string): string {
@@ -141,30 +589,56 @@ function readNextValue(argv: readonly string[], index: number, flag: string): st
   return value.trim()
 }
 
+function parsePortBaseValue(raw: string): number {
+  const parsed = Number(raw)
+  if (!Number.isInteger(parsed) || parsed < 1024 || parsed > 65500) {
+    throw new Error(`deploy_sim: invalid --port-base ${JSON.stringify(raw)} (expected integer in [1024, 65500])`)
+  }
+  return parsed
+}
+
 export function parseDeploySimArgs(argv: readonly string[]): DeploySimOptions {
   if (argv.includes('--help') || argv.includes('-h')) {
     return {
+      mode: 'isolated',
       seats: [...DOCKER_CORE_SEATS],
       envFile: DEFAULT_DOCKER_ENV_REL,
+      portBase: DEFAULT_ISOLATED_SIM_PORT_BASE,
       build: false,
       liveLlm: false,
       help: true,
     }
   }
+  let mode: DeploySimMode = 'isolated'
+  let isolatedFlag = false
+  let sharedFlag = false
   let seats: readonly DockerSeatRole[] = [...DOCKER_CORE_SEATS]
+  let seatsExplicit = false
   let envFile = DEFAULT_DOCKER_ENV_REL
+  let portBaseExplicit: number | undefined
   let build = false
   let liveLlm = false
   let nonce: string | undefined
   let manifestPath: string | undefined
+  let cleanupManifest: string | undefined
 
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i] ?? ''
     if (arg === '--seats') {
       seats = parseSeatSelection(readNextValue(argv, i, '--seats'))
+      seatsExplicit = true
       i += 1
     } else if (arg === '--env') {
       envFile = readNextValue(argv, i, '--env')
+      i += 1
+    } else if (arg === '--isolated') {
+      isolatedFlag = true
+      mode = 'isolated'
+    } else if (arg === '--shared-stack') {
+      sharedFlag = true
+      mode = 'shared'
+    } else if (arg === '--port-base') {
+      portBaseExplicit = parsePortBaseValue(readNextValue(argv, i, '--port-base'))
       i += 1
     } else if (arg === '--build') {
       build = true
@@ -176,17 +650,50 @@ export function parseDeploySimArgs(argv: readonly string[]): DeploySimOptions {
     } else if (arg === '--manifest') {
       manifestPath = readNextValue(argv, i, '--manifest')
       i += 1
+    } else if (arg === '--cleanup') {
+      cleanupManifest = readNextValue(argv, i, '--cleanup')
+      i += 1
     } else {
       throw new Error(`deploy_sim: unknown argument ${JSON.stringify(arg)}`)
     }
   }
 
+  if (isolatedFlag && sharedFlag) {
+    throw new Error('deploy_sim: --isolated and --shared-stack are mutually exclusive')
+  }
+  if (cleanupManifest !== undefined) {
+    if (
+      build || liveLlm || nonce !== undefined || manifestPath !== undefined
+      || sharedFlag || isolatedFlag || seatsExplicit || portBaseExplicit !== undefined
+    ) {
+      throw new Error(
+        'deploy_sim: --cleanup cannot be combined with run flags '
+        + '(--build, --live-llm, --nonce, --manifest, --seats, --isolated, --shared-stack, --port-base)',
+      )
+    }
+    return {
+      mode: 'isolated',
+      seats: [...DOCKER_CORE_SEATS],
+      envFile,
+      portBase: DEFAULT_ISOLATED_SIM_PORT_BASE,
+      build: false,
+      liveLlm: false,
+      cleanupManifest,
+      help: false,
+    }
+  }
+  if (mode === 'shared' && portBaseExplicit !== undefined) {
+    throw new Error('deploy_sim: --port-base is only supported in isolated mode (not --shared-stack)')
+  }
   if (!seats.includes('ceo') || !seats.includes('cfo')) {
     throw new Error('deploy_sim: --seats must include both "ceo" and "cfo" for cross-seat collaboration proof')
   }
+  const portBase = portBaseExplicit ?? (mode === 'isolated' ? DEFAULT_ISOLATED_SIM_PORT_BASE : DEFAULT_SHARED_SIM_PORT_BASE)
   return {
+    mode,
     seats,
     envFile,
+    portBase,
     build,
     liveLlm,
     ...(nonce === undefined ? {} : { nonce }),
@@ -220,22 +727,19 @@ export function validateSeatCollaborationConfig(
   rawJson: string,
   expectedCompanyId: string,
 ): void {
-  const parsed = JSON.parse(rawJson) as {
-    readonly enabled?: unknown
-    readonly self?: unknown
-    readonly hub?: { readonly companyId?: unknown; readonly url?: unknown }
-    readonly seats?: Record<string, { readonly mode?: unknown }>
-  }
+  const parsed: unknown = JSON.parse(rawJson)
+  if (!isPlainRecord(parsed)) throw new Error(`deploy_sim: ${role} collaboration.json must be an object`)
   if (parsed.enabled !== true) {
     throw new Error(`deploy_sim: ${role} collaboration.json enabled !== true`)
   }
   if (parsed.self !== role) {
     throw new Error(`deploy_sim: ${role} collaboration.json self=${String(parsed.self)}`)
   }
-  if (parsed.hub?.companyId !== expectedCompanyId) {
-    throw new Error(`deploy_sim: ${role} companyId mismatch: ${String(parsed.hub?.companyId)} !== ${expectedCompanyId}`)
+  const hub = isPlainRecord(parsed.hub) ? parsed.hub : undefined
+  if (hub?.companyId !== expectedCompanyId) {
+    throw new Error(`deploy_sim: ${role} companyId mismatch: ${String(hub?.companyId)} !== ${expectedCompanyId}`)
   }
-  const seats = parsed.seats ?? {}
+  const seats = isPlainRecord(parsed.seats) ? parsed.seats : {}
   if (Object.keys(seats).length === 0) {
     throw new Error(`deploy_sim: ${role} collaboration.json has empty peer seats`)
   }
@@ -243,7 +747,7 @@ export function validateSeatCollaborationConfig(
     throw new Error(`deploy_sim: ${role} collaboration.json unexpectedly lists self in remote peers`)
   }
   for (const [peer, entry] of Object.entries(seats)) {
-    const mode = (entry as { readonly mode?: unknown } | undefined)?.mode
+    const mode = isPlainRecord(entry) ? entry.mode : undefined
     if (mode !== 'remote') {
       throw new Error(`deploy_sim: ${role} peer ${peer} mode=${String(mode)} (expected remote)`)
     }

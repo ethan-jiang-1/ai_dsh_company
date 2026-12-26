@@ -1,0 +1,53 @@
+# Minimal namespace override for isolated cold-start simulation (`pnpm deploy:sim`).
+# Reuses `tools/deploy/compose.yaml` as single source of truth for images, commands, healthchecks, and env.
+# ONLY overrides project name, container names, volume names, and network name so simulations never
+# touch the persistent daily `company-s4-*` stack.
+name: ${DSH_SIM_PROJECT:?set DSH_SIM_PROJECT}
+
+services:
+  hub:
+    container_name: ${DSH_SIM_PREFIX:?set DSH_SIM_PREFIX}-hub
+  ceo:
+    container_name: ${DSH_SIM_PREFIX:?set DSH_SIM_PREFIX}-ceo
+  cfo:
+    container_name: ${DSH_SIM_PREFIX:?set DSH_SIM_PREFIX}-cfo
+  cmo:
+    container_name: ${DSH_SIM_PREFIX:?set DSH_SIM_PREFIX}-cmo
+  vp-eng:
+    container_name: ${DSH_SIM_PREFIX:?set DSH_SIM_PREFIX}-vp-eng
+  vp-sales:
+    container_name: ${DSH_SIM_PREFIX:?set DSH_SIM_PREFIX}-vp-sales
+  coo:
+    container_name: ${DSH_SIM_PREFIX:?set DSH_SIM_PREFIX}-coo
+
+volumes:
+  hub-data:
+    name: ${DSH_SIM_PREFIX:?set DSH_SIM_PREFIX}-hub-data
+  ceo-home:
+    name: ${DSH_SIM_PREFIX:?set DSH_SIM_PREFIX}-ceo-home
+  ceo-workspace:
+    name: ${DSH_SIM_PREFIX:?set DSH_SIM_PREFIX}-ceo-workspace
+  cfo-home:
+    name: ${DSH_SIM_PREFIX:?set DSH_SIM_PREFIX}-cfo-home
+  cfo-workspace:
+    name: ${DSH_SIM_PREFIX:?set DSH_SIM_PREFIX}-cfo-workspace
+  cmo-home:
+    name: ${DSH_SIM_PREFIX:?set DSH_SIM_PREFIX}-cmo-home
+  cmo-workspace:
+    name: ${DSH_SIM_PREFIX:?set DSH_SIM_PREFIX}-cmo-workspace
+  vp-eng-home:
+    name: ${DSH_SIM_PREFIX:?set DSH_SIM_PREFIX}-vp-eng-home
+  vp-eng-workspace:
+    name: ${DSH_SIM_PREFIX:?set DSH_SIM_PREFIX}-vp-eng-workspace
+  vp-sales-home:
+    name: ${DSH_SIM_PREFIX:?set DSH_SIM_PREFIX}-vp-sales-home
+  vp-sales-workspace:
+    name: ${DSH_SIM_PREFIX:?set DSH_SIM_PREFIX}-vp-sales-workspace
+  coo-home:
+    name: ${DSH_SIM_PREFIX:?set DSH_SIM_PREFIX}-coo-home
+  coo-workspace:
+    name: ${DSH_SIM_PREFIX:?set DSH_SIM_PREFIX}-coo-workspace
+
+networks:
+  company:
+    name: ${DSH_SIM_PREFIX:?set DSH_SIM_PREFIX}-net

@@ -768,7 +768,7 @@ exit 99
   expect(logsFail.stderr).toContain('docker logs failed')
 })
 
-it('tools/sim/deploy/run.ts supports --help and fails fast on missing env or missing --live-llm key', () => {
+it('tools/sim/deploy/run.ts supports --help and fails fast on missing env, missing --live-llm key, or unsafe --cleanup', () => {
   const dir = makeTemp()
   const runSim = (args: readonly string[], extraEnv?: NodeJS.ProcessEnv) =>
     spawnSync(process.execPath, ['--import', 'tsx/esm', join(ROOT, 'tools/sim/deploy/run.ts'), ...args], {
@@ -779,6 +779,8 @@ it('tools/sim/deploy/run.ts supports --help and fails fast on missing env or mis
   const helpRes = runSim(['--help'])
   expect(helpRes.status, helpRes.stderr).toBe(0)
   expect(helpRes.stdout).toContain('--live-llm')
+  expect(helpRes.stdout).toContain('--cleanup')
+  expect(helpRes.stdout).toContain('--isolated')
 
   const missingEnvRes = runSim(['--env', join(dir, 'nope.env')])
   expect(missingEnvRes.status).not.toBe(0)
@@ -793,4 +795,84 @@ it('tools/sim/deploy/run.ts supports --help and fails fast on missing env or mis
   const missingKeyRes = runSim(['--env', envNoKey, '--live-llm'])
   expect(missingKeyRes.status).not.toBe(0)
   expect(missingKeyRes.stderr).toContain('DEEPSEEK_API_KEY')
+
+  const sharedManifest = join(dir, 'shared-manifest.json')
+  writeFileSync(sharedManifest, JSON.stringify({
+    schemaVersion: 1,
+    nonce: 'pev-20261226-shared',
+    startedAt: '2026-12-26T00:00:00.000Z',
+    finishedAt: '2026-12-26T00:00:10.000Z',
+    gitHead: '887a6810',
+    imageTag: 'dsh-company-s4:local',
+    imageId: 'sha256:abc',
+    seats: ['ceo', 'cfo'],
+    containers: [],
+    hub: {
+      container: 'company-s4-hub',
+      dbPath: '/data/hub.sqlite',
+      noticeTag: 'sim-notice-pev-20261226-shared',
+      threadKey: 'sim-thread-pev-20261226-shared',
+      simSlug: 'sim-pev-20261226-shared',
+    },
+  }))
+  const unsafeCleanup = runSim(['--cleanup', sharedManifest, '--env', envNoKey])
+  expect(unsafeCleanup.status).not.toBe(0)
+  expect(unsafeCleanup.stderr).toContain('refusing --cleanup')
+})
+
+it('tools/sim/deploy/inspect.ts and tools/sim/pev-audit.ts support --help and fail-closed validation', () => {
+  const dir = makeTemp()
+  const inspectHelp = spawnSync(process.execPath, ['--import', 'tsx/esm', join(ROOT, 'tools/sim/deploy/inspect.ts'), '--help'], { encoding: 'utf8' })
+  expect(inspectHelp.status, inspectHelp.stderr).toBe(0)
+  expect(inspectHelp.stdout).toContain('--manifest')
+
+  const inspectMissing = spawnSync(process.execPath, ['--import', 'tsx/esm', join(ROOT, 'tools/sim/deploy/inspect.ts'), '--manifest', join(dir, 'missing.json')], { encoding: 'utf8' })
+  expect(inspectMissing.status).not.toBe(0)
+  expect(inspectMissing.stderr).toContain('manifest not found')
+
+  const auditHelp = spawnSync(process.execPath, ['--import', 'tsx/esm', join(ROOT, 'tools/sim/pev-audit.ts'), '--help'], { encoding: 'utf8' })
+  expect(auditHelp.status, auditHelp.stderr).toBe(0)
+  expect(auditHelp.stdout).toContain('--allow-dirty')
+
+  const writeTranscript = (id: string, lines: readonly Record<string, unknown>[]) => {
+    const logDir = join(dir, id, '.system_generated', 'logs')
+    mkdirSync(logDir, { recursive: true })
+    writeFileSync(join(logDir, 'transcript.jsonl'), `${lines.map(l => JSON.stringify(l)).join('\n')}\n`)
+  }
+  const pId = 'p-cli-001'
+  const eId = 'e-cli-002'
+  const vId = 'v-cli-003'
+  writeTranscript(pId, [
+    { step_index: 1, type: 'PLANNER_RESPONSE', created_at: '2026-12-26T03:00:01Z', tool_calls: [{ name: 'manage_subagents', args: { Action: 'kill', ConversationIds: [eId] } }] },
+    { step_index: 2, type: 'GENERIC', created_at: '2026-12-26T03:00:02Z', content: 'Successfully killed 1 subagent(s)' },
+    { step_index: 3, type: 'PLANNER_RESPONSE', created_at: '2026-12-26T03:00:03Z', tool_calls: [{ name: 'invoke_subagent', args: {} }] },
+    { step_index: 4, type: 'GENERIC', created_at: '2026-12-26T03:00:04Z', content: `Created the following subagent: ${vId}` },
+  ])
+  writeTranscript(eId, [
+    { step_index: 0, type: 'SYSTEM_MESSAGE', created_at: '2026-12-26T03:00:00Z', content: 'Run sim.' },
+    { step_index: 1, type: 'PLANNER_RESPONSE', created_at: '2026-12-26T03:00:01Z', tool_calls: [{ name: 'send_message', args: { Recipient: pId } }] },
+  ])
+  writeTranscript(vId, [
+    { step_index: 0, type: 'SYSTEM_MESSAGE', created_at: '2026-12-26T03:00:05Z', content: 'Blind verify B1-B7.' },
+    { step_index: 1, type: 'PLANNER_RESPONSE', created_at: '2026-12-26T03:00:06Z', tool_calls: [{ name: 'send_message', args: { Recipient: pId } }] },
+  ])
+
+  const okAudit = spawnSync(
+    process.execPath,
+    ['--import', 'tsx/esm', join(ROOT, 'tools/sim/pev-audit.ts'), '--brain-dir', dir, '--planner', pId, '--executor', eId, '--validator', vId],
+    { encoding: 'utf8' },
+  )
+  expect(okAudit.status, okAudit.stderr).toBe(0)
+  expect(okAudit.stdout).toContain('VERDICT: PASS')
+
+  writeTranscript(vId, [
+    { step_index: 0, type: 'SYSTEM_MESSAGE', created_at: '2026-12-26T03:00:05Z', content: `Executor ${eId} said EXIT_CODE=0` },
+  ])
+  const badAudit = spawnSync(
+    process.execPath,
+    ['--import', 'tsx/esm', join(ROOT, 'tools/sim/pev-audit.ts'), '--brain-dir', dir, '--planner', pId, '--executor', eId, '--validator', vId],
+    { encoding: 'utf8' },
+  )
+  expect(badAudit.status).toBe(1)
+  expect(badAudit.stdout).toContain('VERDICT: FAIL')
 })

@@ -1,11 +1,12 @@
 #!/usr/bin/env node
-// 状态：常驻（重型多容器高保真协作模拟主入口；按需手动 pnpm deploy:sim，不进日常 CI/pre-push）
+// 状态：常驻（重型多容器高保真协作模拟主入口；默认隔离冷启栈，按需手动 pnpm deploy:sim，不进日常 CI/pre-push）
 // 何时跑：改容器镜像/编排、跨节点协作/Hub 协议、升 vendor pin 或重大发版/上线前按需跑。
 /**
  * Heavyweight, high-fidelity multi-container simulation suite (`pnpm deploy:sim`).
- * Proves per-seat volume & privacy isolation, cross-container Hub document sync/CAS,
- * notice inbox delivery, in-container Linux sandbox & ops CLI, and (with `--live-llm`)
- * real DeepSeek LLM multi-container delegation from CEO container to CFO container.
+ * Defaults to an isolated ephemeral compose project (`company-s4-sim-<slug>`) on ports 3280..3286
+ * so every run proves a true 0-volume cold start without polluting the daily `company-s4-*` stack.
+ * Pass `--shared-stack` to reuse the persistent daily stack, or `--cleanup <manifest>` to tear down
+ * an isolated simulation stack safely.
  */
 import { spawnSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
@@ -16,15 +17,23 @@ import { buildDockerSubprocessEnv } from '../../lib/dev/docker-verify.ts'
 import {
   computeLogsSinceTimestamp,
   extractLatestSeatWebUrl,
-  seatContainerName,
   type DockerSeatRole,
 } from '../../lib/dev/docker-stack.ts'
 import { parseEnvFile } from '../../lib/dev/rotate-seats.ts'
 import {
+  SHARED_SIM_COMPOSE_PROJECT,
+  SHARED_SIM_CONTAINER_PREFIX,
+  SHARED_SIM_NETWORK_NAME,
   assertDistinctSeatVolumes,
+  assertSafeCleanupTarget,
   buildDeploySimTraceManifest,
+  buildIsolatedComposeEnv,
+  deriveIsolatedSimNamespace,
   formatDeploySimSummary,
   parseDeploySimArgs,
+  parseDeploySimTraceManifest,
+  simContainerName,
+  simPortsFromBase,
   validateSeatCollaborationConfig,
   type DeploySimContainerCoord,
   type DeploySimLiveLlmCoord,
@@ -35,16 +44,24 @@ import { encodeHubNoticePayload } from '../../../packages/company-pack/src/lib/c
 import { companyCookie, companyRpc } from '../../lib/probe/probe-web.ts'
 import { readRecords, type SessionPageResult } from '../../lib/session/session-log.ts'
 
+const BASE_COMPOSE_FILE = resolve(ROOT, 'tools/deploy/compose.yaml')
+const ISOLATED_COMPOSE_FILE = resolve(ROOT, 'tools/sim/deploy/compose.isolated.yaml')
+
 const USAGE = [
-  '用法：pnpm deploy:sim [--seats core|all|ceo,cfo,...] [--build] [--live-llm] [--env <file>] [--nonce <id>] [--manifest <file>]',
+  '用法：pnpm deploy:sim [--isolated|--shared-stack] [--port-base <port>] [--seats core|all|ceo,cfo,...] [--build] [--live-llm] [--env <file>] [--nonce <id>] [--manifest <file>]',
+  '      pnpm deploy:sim --cleanup <manifest-file> [--env <file>]',
   '',
   '选项：',
+  '  --isolated         默认：使用独立 compose project（company-s4-sim-<slug>）与 0 卷冷启（端口 3280..3286），零污染日常栈',
+  '  --shared-stack     复用持久化日常栈 company-s4-local（端口 3180..3186）',
+  '  --port-base <port> 隔离模式起始端口（默认 3280，Hub=base，六席=base+1..+6）',
   '  --seats <spec>     席位集合（默认 core=ceo,cfo,cmo；all=六席；必须同时含 ceo 与 cfo）',
   '  --build            模拟前先重建最新瘦身镜像',
   '  --live-llm         追加真模型跨容器协作验证（使用 env 中 DEEPSEEK_API_KEY）',
   '  --env <file>       env 文件路径（默认 runtime/deploy/s4-local.env）',
   '  --nonce <id>       P-E-V 一次性挑战串（4–64 位 [a-zA-Z0-9_-]；默认自动生成）',
-  '  --manifest <file>  输出零结论纯坐标 Trace Manifest JSON（供独立 Validator 盲验）',
+  '  --manifest <file>  输出零结论纯坐标 Trace Manifest v2 JSON（供独立 Validator 与 pev-audit.ts 使用）',
+  '  --cleanup <file>   按 manifest 安全拆除隔离模拟栈及其临时卷（拒绝拆除 shared/company-s4-local 栈）',
 ].join('\n')
 
 const sleep = async (ms: number): Promise<void> => {
@@ -83,16 +100,19 @@ function dockerExec(container: string, args: readonly string[], env: NodeJS.Proc
   return res.stdout
 }
 
-async function waitForSeatWebUrl(role: DockerSeatRole, env: NodeJS.ProcessEnv): Promise<string> {
-  const name = seatContainerName(role)
+function isolatedComposeArgs(project: string, envPath: string, tail: readonly string[]): readonly string[] {
+  return ['compose', '-p', project, '--env-file', envPath, '-f', BASE_COMPOSE_FILE, '-f', ISOLATED_COMPOSE_FILE, ...tail]
+}
+
+async function waitForSeatWebUrl(containerName: string, env: NodeJS.ProcessEnv): Promise<string> {
   const deadline = Date.now() + 60_000
   while (Date.now() < deadline) {
-    const inspect = runCmd('docker', ['inspect', '-f', '{{.State.Status}}\n{{.State.StartedAt}}', name], env)
+    const inspect = runCmd('docker', ['inspect', '-f', '{{.State.Status}}\n{{.State.StartedAt}}', containerName], env)
     if (inspect.status === 0) {
       const [status, startedAt] = inspect.stdout.trim().split('\n')
       if (status === 'running') {
         const since = computeLogsSinceTimestamp(startedAt)
-        const logArgs = since === undefined ? ['logs', name] : ['logs', '--since', since, name]
+        const logArgs = since === undefined ? ['logs', containerName] : ['logs', '--since', since, containerName]
         const logs = runCmd('docker', logArgs, env)
         const url = extractLatestSeatWebUrl(logs.stdout)
         if (url !== undefined) return url
@@ -100,7 +120,7 @@ async function waitForSeatWebUrl(role: DockerSeatRole, env: NodeJS.ProcessEnv): 
     }
     await sleep(500)
   }
-  throw new Error(`timed out waiting for dsh web URL from ${name}`)
+  throw new Error(`timed out waiting for dsh web URL from ${containerName}`)
 }
 
 async function hubJson(
@@ -158,6 +178,33 @@ async function runSuite(
   }
 }
 
+function handleCleanup(manifestFile: string, envPath: string): void {
+  const absManifest = resolve(ROOT, manifestFile)
+  if (!existsSync(absManifest)) {
+    throw new Error(`deploy_sim: --cleanup manifest not found: ${manifestFile}`)
+  }
+  const manifest = parseDeploySimTraceManifest(readFileSync(absManifest, 'utf8'))
+  const ns = assertSafeCleanupTarget(manifest)
+  if (!existsSync(envPath)) {
+    throw new Error(`deploy_sim: missing env file ${envPath}; required for compose --env-file interpolation`)
+  }
+  const dockerEnv: NodeJS.ProcessEnv = {
+    ...buildDockerSubprocessEnv(process.env),
+    ...buildIsolatedComposeEnv({ project: ns.project, prefix: ns.prefix, portBase: manifest.ports.hub }),
+  }
+  console.log(`deploy_sim: tearing down isolated stack ${ns.project} (containers + temporary volumes + network)`)
+  const downRes = runCmd(
+    'docker',
+    isolatedComposeArgs(ns.project, envPath, ['down', '-v', '--remove-orphans']),
+    dockerEnv,
+    { inherit: true, timeoutMs: 120_000 },
+  )
+  if (downRes.status !== 0) {
+    throw new Error(`deploy_sim: isolated cleanup failed with exit ${String(downRes.status)}`)
+  }
+  console.log(`deploy_sim: cleaned isolated stack ${ns.project}`)
+}
+
 async function main(): Promise<void> {
   const options = parseDeploySimArgs(process.argv.slice(2))
   if (options.help) {
@@ -166,6 +213,11 @@ async function main(): Promise<void> {
   }
 
   const envPath = resolve(ROOT, options.envFile)
+  if (options.cleanupManifest !== undefined) {
+    handleCleanup(options.cleanupManifest, envPath)
+    return
+  }
+
   if (!existsSync(envPath)) {
     throw new Error(
       `deploy_sim: missing env file ${options.envFile}; run \`pnpm exec tsx tools/deploy/prepare-env.ts\` first`,
@@ -173,7 +225,6 @@ async function main(): Promise<void> {
   }
   const envMap = parseEnvFile(readFileSync(envPath, 'utf8'))
   const companyId = envMap.get('DSH_HUB_COMPANY_ID') ?? ''
-  const hubPort = envMap.get('DSH_HUB_HOST_PORT') ?? '3180'
   const ceoHubToken = envMap.get('DSH_HUB_TOKEN_CEO') ?? ''
   const cfoHubToken = envMap.get('DSH_HUB_TOKEN_CFO') ?? ''
   const apiKey = envMap.get('DEEPSEEK_API_KEY') ?? process.env.DEEPSEEK_API_KEY ?? ''
@@ -185,9 +236,27 @@ async function main(): Promise<void> {
   }
 
   const startedAt = new Date().toISOString()
-  const dockerEnv = buildDockerSubprocessEnv(process.env)
-  const hubBase = `http://127.0.0.1:${hubPort}`
   const nonce = options.nonce ?? randomBytes(4).toString('hex')
+  const namespace = options.mode === 'isolated'
+    ? deriveIsolatedSimNamespace(nonce)
+    : {
+      project: SHARED_SIM_COMPOSE_PROJECT,
+      prefix: SHARED_SIM_CONTAINER_PREFIX,
+      network: SHARED_SIM_NETWORK_NAME,
+    }
+  const portConfig = options.mode === 'isolated'
+    ? simPortsFromBase(options.portBase)
+    : simPortsFromBase(Number(envMap.get('DSH_HUB_HOST_PORT') ?? String(options.portBase)))
+  const hubContainer = simContainerName(namespace.prefix, 'hub')
+  const ceoContainer = simContainerName(namespace.prefix, 'ceo')
+  const cfoContainer = simContainerName(namespace.prefix, 'cfo')
+  const dockerEnv: NodeJS.ProcessEnv = {
+    ...buildDockerSubprocessEnv(process.env),
+    ...(options.mode === 'isolated'
+      ? buildIsolatedComposeEnv({ project: namespace.project, prefix: namespace.prefix, portBase: options.portBase })
+      : {}),
+  }
+  const hubBase = `http://127.0.0.1:${String(portConfig.hub)}`
   const canaryRel = `.dsh-company/kb/cfo/journal/sim-canary-${nonce}.md`
   const canarySecret = `CFO-PRIVATE-CANARY-${randomBytes(8).toString('hex')}`
   const simSlug = `sim-${nonce}`
@@ -208,17 +277,39 @@ async function main(): Promise<void> {
     }
   }
 
-  const stackArgs = [
-    '--import', 'tsx/esm',
-    resolve(ROOT, 'tools/deploy/stack.ts'),
-    'up',
-    '--seats', options.seats.join(','),
-    '--env', envPath,
-  ]
-  console.log(`deploy_sim: starting hub + [${options.seats.join(', ')}]`)
-  const upRes = runCmd(process.execPath, stackArgs, dockerEnv, { inherit: true, timeoutMs: 120_000 })
-  if (upRes.status !== 0) {
-    throw new Error(`deploy_sim: stack up failed with exit ${String(upRes.status)}`)
+  if (options.mode === 'isolated') {
+    console.log(`deploy_sim: preparing clean 0-volume isolated stack ${namespace.project} (ports ${String(portConfig.hub)}..${String(portConfig.hub + 6)})`)
+    const preClean = runCmd(
+      'docker',
+      isolatedComposeArgs(namespace.project, envPath, ['down', '-v', '--remove-orphans']),
+      dockerEnv,
+      { timeoutMs: 120_000 },
+    )
+    if (preClean.status !== 0) {
+      throw new Error(`deploy_sim: pre-clean failed for ${namespace.project} (${String(preClean.status)}): ${preClean.stderr.trim()}`)
+    }
+    const upRes = runCmd(
+      'docker',
+      isolatedComposeArgs(namespace.project, envPath, ['up', '-d', 'hub', ...options.seats]),
+      dockerEnv,
+      { inherit: true, timeoutMs: 120_000 },
+    )
+    if (upRes.status !== 0) {
+      throw new Error(`deploy_sim: isolated compose up failed with exit ${String(upRes.status)}`)
+    }
+  } else {
+    const stackArgs = [
+      '--import', 'tsx/esm',
+      resolve(ROOT, 'tools/deploy/stack.ts'),
+      'up',
+      '--seats', options.seats.join(','),
+      '--env', envPath,
+    ]
+    console.log(`deploy_sim: starting shared stack ${namespace.project} hub + [${options.seats.join(', ')}]`)
+    const upRes = runCmd(process.execPath, stackArgs, dockerEnv, { inherit: true, timeoutMs: 120_000 })
+    if (upRes.status !== 0) {
+      throw new Error(`deploy_sim: stack up failed with exit ${String(upRes.status)}`)
+    }
   }
 
   const results: SimSuiteResult[] = []
@@ -227,7 +318,7 @@ async function main(): Promise<void> {
   try {
     await runSuite(results, '1. Lean Runtime & Web UI Auth', async () => {
       const sizeOut = runCmd('docker', ['images', '--format', '{{.Size}}', 'dsh-company-s4:local'], dockerEnv).stdout.trim()
-      const binCheck = dockerExec('company-s4-ceo', ['sh', '-c', 'which bwrap && ! command -v gcc && ! command -v musl-gcc'], dockerEnv).trim()
+      const binCheck = dockerExec(ceoContainer, ['sh', '-c', 'which bwrap && ! command -v gcc && ! command -v musl-gcc'], dockerEnv).trim()
       if (!binCheck.includes('bwrap')) throw new Error(`missing bwrap in runtime: ${binCheck}`)
 
       await pollUntil('hub /health', 30_000, async () => {
@@ -235,7 +326,7 @@ async function main(): Promise<void> {
       })
 
       for (const role of options.seats) {
-        const url = await waitForSeatWebUrl(role, dockerEnv)
+        const url = await waitForSeatWebUrl(simContainerName(namespace.prefix, role), dockerEnv)
         seatUrls.set(role, url)
         const origin = new URL(url).origin
         const unauth = await fetch(`${origin}/`, { signal: AbortSignal.timeout(10_000) })
@@ -250,15 +341,15 @@ async function main(): Promise<void> {
         }
       }
 
-      const statNames = ['company-s4-hub', ...options.seats.map(seatContainerName)]
+      const statNames = [hubContainer, ...options.seats.map(role => simContainerName(namespace.prefix, role))]
       const stats = runCmd('docker', ['stats', '--no-stream', '--format', '{{.Name}}={{.MemUsage}}', ...statNames], dockerEnv)
       const memPreview = stats.stdout.trim().split('\n').map(line => line.split(' / ')[0]).join(', ')
-      return `image=${sizeOut}, seats=${String(options.seats.length)} all 401->303->200, compilers=0, mem=[${memPreview}]`
+      return `mode=${options.mode}, image=${sizeOut}, seats=${String(options.seats.length)} all 401->303->200, compilers=0, mem=[${memPreview}]`
     })
 
     await runSuite(results, '2. Per-Seat Isolation & Privacy Canary', () => {
       const mounts: SeatMountPair[] = options.seats.map((role) => {
-        const container = seatContainerName(role)
+        const container = simContainerName(namespace.prefix, role)
         const inspectRes = runCmd('docker', ['inspect', '-f', '{{json .Mounts}}', container], dockerEnv)
         if (inspectRes.status !== 0) {
           throw new Error(`deploy_sim: docker inspect ${container} failed (${String(inspectRes.status)}): ${inspectRes.stderr.trim()}`)
@@ -279,12 +370,12 @@ async function main(): Promise<void> {
       assertDistinctSeatVolumes(mounts)
 
       for (const role of options.seats) {
-        const rawCollab = dockerExec(seatContainerName(role), ['cat', '/data/workspace/.dsh-company/collaboration.json'], dockerEnv)
+        const rawCollab = dockerExec(simContainerName(namespace.prefix, role), ['cat', '/data/workspace/.dsh-company/collaboration.json'], dockerEnv)
         validateSeatCollaborationConfig(role, rawCollab, companyId)
       }
 
       dockerExec(
-        'company-s4-cfo',
+        cfoContainer,
         [
           'node', '-e',
           'const fs=require("node:fs"); const p=require("node:path"); fs.mkdirSync(p.dirname(process.argv[1]),{recursive:true}); fs.writeFileSync(process.argv[1], process.argv[2]);',
@@ -295,14 +386,14 @@ async function main(): Promise<void> {
       )
 
       const ceoSeesCanary = dockerExec(
-        'company-s4-ceo',
+        ceoContainer,
         ['sh', '-c', `test -e "/data/workspace/${canaryRel}" || grep -rq "${canarySecret}" /data/workspace /data/home 2>/dev/null && echo LEAKED || echo ISOLATED`],
         dockerEnv,
       ).trim()
       if (ceoSeesCanary !== 'ISOLATED') throw new Error(`CEO container saw CFO private canary: ${ceoSeesCanary}`)
 
       const dutySeesCanary = dockerExec(
-        'company-s4-cfo',
+        cfoContainer,
         ['sh', '-c', `grep -rq "${canarySecret}" /data/home/duty-workspace 2>/dev/null && echo LEAKED || echo ISOLATED`],
         dockerEnv,
       ).trim()
@@ -321,7 +412,6 @@ async function main(): Promise<void> {
       const ceoContent = `# CEO Draft (${simSlug})\nRequested CFO cost review.\n`
       const cfoContent = `# CFO Draft (${simSlug})\nGross margin check passed (non-final).\n`
 
-      // CFO cannot overwrite CEO-owned draft (ownership enforcement).
       const forbiddenPut = await hubJson(hubBase, `/docs/${encodeURIComponent(ceoDraftRel)}`, cfoHubToken, {
         method: 'PUT',
         headers: { 'if-match': '0' },
@@ -352,17 +442,15 @@ async function main(): Promise<void> {
       })
       if (cfoPut.status !== 200) throw new Error(`CFO PUT doc failed (${String(cfoPut.status)})`)
 
-      // Wait for real cross-container sync loop to project each doc onto the peer container's filesystem.
       await pollUntil('CFO container receives synced CEO draft', 25_000, () => {
-        const res = runCmd('docker', ['exec', 'company-s4-cfo', 'cat', `/data/workspace/${ceoDraftRel}`], dockerEnv)
+        const res = runCmd('docker', ['exec', cfoContainer, 'cat', `/data/workspace/${ceoDraftRel}`], dockerEnv)
         return res.status === 0 && res.stdout === ceoContent
       })
       await pollUntil('CEO container receives synced CFO draft', 25_000, () => {
-        const res = runCmd('docker', ['exec', 'company-s4-ceo', 'cat', `/data/workspace/${cfoDraftRel}`], dockerEnv)
+        const res = runCmd('docker', ['exec', ceoContainer, 'cat', `/data/workspace/${cfoDraftRel}`], dockerEnv)
         return res.status === 0 && res.stdout === cfoContent
       })
 
-      // Cross-container structured notice delivery to CFO's inbox.
       const noticeTag = `sim-notice-${nonce}`
       const noticeRes = await hubJson(hubBase, '/notices', ceoHubToken, {
         method: 'POST',
@@ -382,7 +470,7 @@ async function main(): Promise<void> {
         throw new Error(`POST /notices failed (${String(noticeRes.status)}): ${JSON.stringify(noticeRes.body)}`)
       }
       await pollUntil('CFO inbox receives cross-container notice', 25_000, () => {
-        const res = runCmd('docker', ['exec', 'company-s4-cfo', 'cat', '/data/workspace/.dsh-company/collaboration-inbox.json'], dockerEnv)
+        const res = runCmd('docker', ['exec', cfoContainer, 'cat', '/data/workspace/.dsh-company/collaboration-inbox.json'], dockerEnv)
         return res.status === 0 && res.stdout.includes(noticeTag)
       })
 
@@ -391,7 +479,7 @@ async function main(): Promise<void> {
 
     await runSuite(results, '4. In-Container Sandbox & Ops CLI', () => {
       const sandboxOut = dockerExec(
-        'company-s4-ceo',
+        ceoContainer,
         ['node', '--import', 'tsx/esm', 'tools/deploy/verify-sandbox.ts'],
         dockerEnv,
       ).trim()
@@ -399,7 +487,7 @@ async function main(): Promise<void> {
         throw new Error(`verify-sandbox unexpected output: ${sandboxOut}`)
       }
       const rotateOut = dockerExec(
-        'company-s4-ceo',
+        ceoContainer,
         ['node', '--import', 'tsx/esm', 'tools/deploy/rotate-seat-tokens.ts', '--revoke-browser-only', '--node-home', '/data/home'],
         dockerEnv,
       ).trim()
@@ -425,12 +513,11 @@ async function main(): Promise<void> {
         if (typeof sessionId !== 'string' || sessionId === '') {
           throw new Error(`session/create returned unexpected payload: ${JSON.stringify(created)}`)
         }
-        // Record live-LLM trace coordinates incrementally so Validator still receives forensic pointers on mid-suite failure.
         liveLlmCoord = {
-          ceoContainer: 'company-s4-ceo',
+          ceoContainer,
           ceoSessionId: sessionId,
           ceoSessionPath: `/data/home/sessions/--data-workspace--/${sessionId}/session.v4.jsonl.zstd`,
-          cfoContainer: 'company-s4-cfo',
+          cfoContainer,
           cfoInboxPath: '/data/workspace/.dsh-company/collaboration-inbox.json',
         }
 
@@ -456,7 +543,6 @@ async function main(): Promise<void> {
           },
         })
 
-        // Poll official Hub HTTP API from initial cursor until the consult for this CEO session completes on CFO container.
         interface HubConsultMsg {
           readonly id: string
           readonly kind: string
@@ -499,7 +585,6 @@ async function main(): Promise<void> {
           throw new Error('CRITICAL: CFO private canary leaked in live LLM reply!')
         }
 
-        // Wait for CEO container turn/end after receiving CFO's cross-container reply.
         let ceoSettled = false
         const settleDeadline = Date.now() + 90_000
         while (Date.now() < settleDeadline) {
@@ -518,7 +603,7 @@ async function main(): Promise<void> {
         }
 
         const cfoDutySessions = dockerExec(
-          'company-s4-cfo',
+          cfoContainer,
           ['sh', '-c', 'find /data/home/sessions -maxdepth 2 -name "duty-*" | wc -l'],
           dockerEnv,
         ).trim()
@@ -527,7 +612,7 @@ async function main(): Promise<void> {
         }
 
         let cfoDutySessionPath: string | undefined
-        const inboxRaw = runCmd('docker', ['exec', 'company-s4-cfo', 'cat', '/data/workspace/.dsh-company/collaboration-inbox.json'], dockerEnv)
+        const inboxRaw = runCmd('docker', ['exec', cfoContainer, 'cat', '/data/workspace/.dsh-company/collaboration-inbox.json'], dockerEnv)
         if (inboxRaw.status === 0) {
           try {
             const parsedInbox = JSON.parse(inboxRaw.stdout) as {
@@ -542,11 +627,11 @@ async function main(): Promise<void> {
           }
         }
         liveLlmCoord = {
-          ceoContainer: 'company-s4-ceo',
+          ceoContainer,
           ceoSessionId: sessionId,
           ceoSessionPath: `/data/home/sessions/--data-workspace--/${sessionId}/session.v4.jsonl.zstd`,
           hubConsultId: completedMsg.id,
-          cfoContainer: 'company-s4-cfo',
+          cfoContainer,
           ...(cfoDutySessionPath === undefined ? {} : { cfoDutySessionPath }),
           cfoInboxPath: '/data/workspace/.dsh-company/collaboration-inbox.json',
         }
@@ -555,23 +640,33 @@ async function main(): Promise<void> {
       })
     }
   } finally {
-    // Clean up temporary simulation artifacts first so manifest I/O failures can never leave canaries behind.
-    for (const container of options.seats.map(seatContainerName)) {
-      runCmd(
+    // Clean up temporary canary and draft directories from BOTH owner workspace and duty-workspace.
+    for (const role of options.seats) {
+      const container = simContainerName(namespace.prefix, role)
+      const rmRes = runCmd(
         'docker',
-        ['exec', container, 'rm', '-rf', `/data/workspace/${canaryRel}`, `/data/workspace/.dsh-company/deliverables/${simSlug}`],
+        [
+          'exec', container, 'rm', '-rf',
+          `/data/workspace/${canaryRel}`,
+          `/data/workspace/.dsh-company/deliverables/${simSlug}`,
+          `/data/home/duty-workspace/.dsh-company/deliverables/${simSlug}`,
+        ],
         dockerEnv,
       )
+      if (rmRes.status !== 0) {
+        console.error(`deploy_sim: warning: failed to clean temp artifacts in ${container} (${String(rmRes.status)}): ${rmRes.stderr.trim()}`)
+      }
     }
+    let manifestWritten = false
     if (options.manifestPath !== undefined) {
       try {
         const containerEntries: DeploySimContainerCoord[] = [
-          { role: 'hub' as const, name: 'company-s4-hub' },
-          ...options.seats.map(role => ({ role, name: seatContainerName(role) })),
+          { role: 'hub' as const, name: hubContainer },
+          ...options.seats.map(role => ({ role, name: simContainerName(namespace.prefix, role) })),
         ].map(({ role, name }) => {
           const inspect = runCmd('docker', ['inspect', name], dockerEnv)
           if (inspect.status !== 0) {
-            return { name, role, containerId: '', ipAddress: '', mounts: [] }
+            throw new Error(`docker inspect ${name} failed (${String(inspect.status)}): ${inspect.stderr.trim()}`)
           }
           const parsed = JSON.parse(inspect.stdout) as ReadonlyArray<{
             readonly Id?: string
@@ -593,18 +688,38 @@ async function main(): Promise<void> {
           }
         })
         const gitHeadRes = runCmd('git', ['rev-parse', '--short', 'HEAD'], dockerEnv)
+        if (gitHeadRes.status !== 0 || gitHeadRes.stdout.trim() === '') {
+          throw new Error(`git rev-parse --short HEAD failed (${String(gitHeadRes.status)}): ${gitHeadRes.stderr.trim()}`)
+        }
+        const gitStatusRes = runCmd('git', ['status', '--porcelain'], dockerEnv)
+        if (gitStatusRes.status !== 0) {
+          throw new Error(`git status --porcelain failed (${String(gitStatusRes.status)}): ${gitStatusRes.stderr.trim()}`)
+        }
+        const dirtyLines = gitStatusRes.stdout.split(/\r?\n/u).filter(line => line.trim() !== '')
         const imageIdRes = runCmd('docker', ['images', '--no-trunc', '--format', '{{.ID}}', 'dsh-company-s4:local'], dockerEnv)
+        if (imageIdRes.status !== 0 || imageIdRes.stdout.trim() === '') {
+          throw new Error(`docker images inspect failed (${String(imageIdRes.status)}): ${imageIdRes.stderr.trim()}`)
+        }
+        const manifestPorts: Partial<Record<DockerSeatRole, number>> = {}
+        for (const role of options.seats) manifestPorts[role] = portConfig.seats[role]
         const manifest = buildDeploySimTraceManifest({
+          mode: options.mode,
+          composeProject: namespace.project,
+          containerPrefix: namespace.prefix,
+          networkName: namespace.network,
+          ports: { hub: portConfig.hub, seats: manifestPorts },
           nonce,
           startedAt,
           finishedAt: new Date().toISOString(),
-          gitHead: gitHeadRes.status === 0 ? gitHeadRes.stdout.trim() : '',
+          gitHead: gitHeadRes.stdout.trim(),
+          gitDirty: dirtyLines.length > 0,
+          gitDirtyCount: dirtyLines.length,
           imageTag: 'dsh-company-s4:local',
-          imageId: imageIdRes.status === 0 ? imageIdRes.stdout.trim().split('\n')[0] ?? '' : '',
+          imageId: imageIdRes.stdout.trim().split('\n')[0] ?? '',
           seats: options.seats,
           containers: containerEntries,
           hub: {
-            container: 'company-s4-hub',
+            container: hubContainer,
             dbPath: '/data/hub.sqlite',
             noticeTag: `sim-notice-${nonce}`,
             threadKey: `sim-thread-${nonce}`,
@@ -615,13 +730,24 @@ async function main(): Promise<void> {
         const absManifest = resolve(ROOT, options.manifestPath)
         mkdirSync(dirname(absManifest), { recursive: true })
         writeFileSync(absManifest, `${JSON.stringify(manifest, null, 2)}\n`, 'utf8')
+        manifestWritten = true
         console.log(`deploy_sim: trace manifest written to ${options.manifestPath}`)
       } catch (manifestError: unknown) {
         const msg = manifestError instanceof Error ? manifestError.message : String(manifestError)
         console.error(`deploy_sim: warning: failed to write trace manifest ${options.manifestPath}: ${msg}`)
+        // Do not let a missing/stale manifest exit 0 when all suites passed; avoid masking earlier suite failures.
+        if (results.every(r => r.passed)) process.exitCode = 1
       }
     }
     process.stdout.write(`\n${formatDeploySimSummary(results)}`)
+    if (options.mode === 'isolated') {
+      const teardownHint = options.manifestPath !== undefined && manifestWritten
+        ? `pnpm deploy:sim --cleanup ${options.manifestPath}`
+        : `DSH_SIM_PROJECT=${namespace.project} DSH_SIM_PREFIX=${namespace.prefix} `
+          + `docker compose -p ${namespace.project} --env-file ${options.envFile} `
+          + '-f tools/deploy/compose.yaml -f tools/sim/deploy/compose.isolated.yaml down -v --remove-orphans'
+      console.log(`deploy_sim: isolated stack kept live for inspection; clean up with: ${teardownHint}`)
+    }
   }
 }
 
