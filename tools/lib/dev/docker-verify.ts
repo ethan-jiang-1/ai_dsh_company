@@ -26,6 +26,7 @@ export const DOCKER_FULL_SURFACE_GLOBS = [
   '.dockerignore',
   'tools/deploy/hub-entry.ts',
   'tools/deploy/node-entry.ts',
+  'tools/deploy/node-launch.sh',
   'tools/deploy/backup-local.sh',
   'tools/deploy/restore-local.sh',
   'tools/deploy/rotate-seat-tokens.ts',
@@ -225,5 +226,7 @@ export const CONTAINER_ARTIFACT_CHECK_SCRIPT = [
   'test -s /app/packages/company-pack/lib/client.js',
   'test -n "$(find /app/dsh -name system.node)"',
   '( test -n "$(find /app/dsh -name landlock-run -type f -perm -u+x)" || command -v bwrap >/dev/null )',
-  'node --import tsx/esm tools/deploy/verify-sandbox.ts',
+  'test ! -e /app/node_modules/tsx',
+  'test ! -e /app/node_modules/esbuild',
+  'node tools/deploy/verify-sandbox.ts',
 ].join(' && ')

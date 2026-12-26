@@ -81,12 +81,12 @@ S4-cloud 的异地浏览器、合盖过夜、换机接管、旧设备吊销认�
   #    调 Hub POST /seats（省略 seatEpoch 自动递增）并原子写回 /env/s4-cloud.env（0600）；默认 dry-run，--apply 实跑
   docker compose --env-file runtime/deploy/s4-cloud.env \
     -f tools/deploy/compose.yaml -f tools/deploy/cloud/compose.tls.yaml \
-    run --rm --no-deps -v "$(pwd)/runtime/deploy:/env" --entrypoint node ceo --import tsx/esm \
+    run --rm --no-deps -v "$(pwd)/runtime/deploy:/env" --entrypoint node ceo \
     tools/deploy/rotate-seat-tokens.ts --env /env/s4-cloud.env --hub-url http://hub:3000 --roles ceo --revoke-browser --apply
   # （随后在目标席位容器内清 browser-session 并重建容器）
   docker compose --env-file runtime/deploy/s4-cloud.env \
     -f tools/deploy/compose.yaml -f tools/deploy/cloud/compose.tls.yaml \
-    exec ceo node --import tsx/esm tools/deploy/rotate-seat-tokens.ts --revoke-browser-only --node-home /data/home --apply
+    exec ceo node tools/deploy/rotate-seat-tokens.ts --revoke-browser-only --node-home /data/home --apply
   docker compose --env-file runtime/deploy/s4-cloud.env \
     -f tools/deploy/compose.yaml -f tools/deploy/cloud/compose.tls.yaml up -d --force-recreate ceo
   ```

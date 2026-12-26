@@ -4,7 +4,8 @@
  * claimed messages failed instead of rerunning them.
  */
 import { randomBytes, randomUUID } from 'node:crypto'
-import { HUB_CONSULT_LEASE_MS, type HubMessageView } from '../hub/hub-store.ts'
+import { HUB_CONSULT_LEASE_MS, sleepWithSignal, type HubMessageView } from '../hub/hub-store.ts'
+export { sleepWithSignal }
 import type { DutyConsultInput, DutyConsultReply } from './duty-shell.ts'
 import { defaultCompanyHubFetch, type CompanyHubFetch, type CompanyHubFetchInit } from './provider.ts'
 import { enqueueHubNotice, readHubNoticeOutbox, recordHubNoticeAttempt, removeHubNotice } from './hub-notice-outbox.ts'
@@ -545,22 +546,6 @@ function messageFromPayload(payload: { readonly [key: string]: unknown } | undef
 function asRecord(value: unknown): { readonly [key: string]: unknown } | undefined {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return undefined
   return value as { readonly [key: string]: unknown }
-}
-
-export function sleepWithSignal(ms: number, signal: AbortSignal): Promise<void> {
-  if (signal.aborted) return Promise.resolve()
-  return new Promise((resolve) => {
-    const timer = setTimeout(() => {
-      signal.removeEventListener('abort', onAbort)
-      resolve()
-    }, ms)
-    const onAbort = (): void => {
-      clearTimeout(timer)
-      signal.removeEventListener('abort', onAbort)
-      resolve()
-    }
-    signal.addEventListener('abort', onAbort, { once: true })
-  })
 }
 
 function isAborted(signal: AbortSignal): boolean {

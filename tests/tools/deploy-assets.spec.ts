@@ -35,6 +35,7 @@ import {
 
 interface ComposeService {
   readonly container_name?: string
+  readonly init?: boolean
   readonly restart?: string
   readonly command?: readonly string[]
   readonly environment?: Record<string, unknown>
@@ -69,11 +70,14 @@ describe('S4-local Docker compose', () => {
   it('is one hub + six independent seat containers, all explicitly named', () => {
     expect(Object.keys(compose.services).sort()).toEqual(['hub', ...ROLES].sort())
     expect(compose.services.hub?.container_name).toBe('company-s4-hub')
+    expect(compose.services.hub?.init).toBe(true)
+    expect(compose.services.hub?.command).toEqual(['node', 'tools/deploy/hub-entry.ts'])
     for (const role of ROLES) {
       expect(compose.services[role]?.container_name).toBe(`company-s4-${role}`)
-      expect(compose.services[role]?.command).toContain('tools/deploy/node-entry.ts')
+      expect(compose.services[role]?.init).toBe(true)
+      expect(compose.services[role]?.command).toEqual(['bash', 'tools/deploy/node-launch.sh'])
     }
-    expect(compose.services.hub?.command).toContain('tools/deploy/hub-entry.ts')
+    expect(JSON.stringify(compose)).not.toContain('tsx/esm')
     expect(compose.networks.company?.name).toBe('company-s4-net')
   })
 
@@ -493,7 +497,10 @@ describe('BUG-815：S4 Docker 镜像干净构建排除宿主产物并跑完整 v
     expect(runtimeStage).not.toContain('build-essential')
     expect(runtimeStage).not.toContain('musl-tools')
     expect(runtimeStage).not.toContain('/app/vendor/dsh')
+    expect(builderStage).toContain('dependencies:{yaml:pkg.devDependencies.yaml}')
+    expect(builderStage).not.toContain('tsx:pkg.devDependencies.tsx')
     expect(runtimeStage).toContain('COPY --from=builder /opt/dsh-stage/dsh ./dsh')
+    expect(runtimeStage).toContain('CMD ["bash", "tools/deploy/node-launch.sh"]')
 
     const dshCopyIdx = runtimeStage.indexOf('COPY --from=builder /opt/dsh-stage/dsh ./dsh')
     const packagesCopyIdx = runtimeStage.indexOf('COPY --from=builder /app/packages/company-pack ./packages/company-pack')

@@ -1,7 +1,7 @@
 # S4-local image: lean multi-stage runtime built strictly from pinned vendor/dsh + current repo HEAD.
 # Stage 1 (`builder`) installs workspace deps, builds vendor-runtime/native/pack, runs `setup.ts --check`,
-# and exports a minimal production `@deepseek-ai/dsh` runtime closure + tiny ops deps (`tsx`, `yaml`).
-# Stage 2 (`runtime`) runs on bookworm-slim with bubblewrap only (~1.1 GB vs 6.13 GB full workspace).
+# and exports a minimal production `@deepseek-ai/dsh` runtime closure + tiny ops dep (`yaml`).
+# Stage 2 (`runtime`) runs on bookworm-slim with bubblewrap and Node 24 native TS (zero tsx/esbuild).
 FROM node:24.23.0-bookworm AS builder
 
 WORKDIR /app
@@ -39,10 +39,10 @@ COPY tools/lib/dev/materialize-deploy-runtime.ts ./tools/lib/dev/materialize-dep
 RUN pnpm exec tsx -e "import { materializeExternalWorkspaceSymlinks } from './tools/lib/dev/materialize-deploy-runtime.ts'; console.log('materialized workspace pkgs:', materializeExternalWorkspaceSymlinks('/opt/dsh-stage/dsh', '/app/vendor/dsh'))" \
     && find /opt/dsh-stage/dsh -name '*.tsbuildinfo' -delete
 
-# Minimal ops deps (tsx + yaml) for container entry scripts (hub-entry/node-entry/rotate-seat-tokens/verify-sandbox).
+# Minimal ops dep (`yaml`) only; Node 24 native TS runs container entry/ops scripts without tsx/esbuild.
 RUN --mount=type=cache,id=pnpm-store,target=/root/.local/share/pnpm/store \
     mkdir -p /opt/dsh-stage/ops \
-    && node -e 'const pkg=JSON.parse(require("node:fs").readFileSync("package.json","utf8")); require("node:fs").writeFileSync("/opt/dsh-stage/ops/package.json", JSON.stringify({name:"dsh-company-container-ops",private:true,type:"module",dependencies:{tsx:pkg.devDependencies.tsx,yaml:pkg.devDependencies.yaml}},null,2))' \
+    && node -e 'const pkg=JSON.parse(require("node:fs").readFileSync("package.json","utf8")); require("node:fs").writeFileSync("/opt/dsh-stage/ops/package.json", JSON.stringify({name:"dsh-company-container-ops",private:true,type:"module",dependencies:{yaml:pkg.devDependencies.yaml}},null,2))' \
     && pnpm --dir /opt/dsh-stage/ops install --offline --prefer-offline --ignore-scripts
 
 # Frequently changing company-pack source & repo tools — rebuilds in seconds on cache hit.
@@ -69,4 +69,4 @@ RUN rm -rf /app/packages/company-pack/node_modules \
 COPY --from=builder /app/tools ./tools
 
 ENV NODE_ENV=production
-CMD ["node", "--import", "tsx/esm", "tools/deploy/node-entry.ts"]
+CMD ["bash", "tools/deploy/node-launch.sh"]

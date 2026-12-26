@@ -480,7 +480,7 @@ async function main(): Promise<void> {
     await runSuite(results, '4. In-Container Sandbox & Ops CLI', () => {
       const sandboxOut = dockerExec(
         ceoContainer,
-        ['node', '--import', 'tsx/esm', 'tools/deploy/verify-sandbox.ts'],
+        ['node', 'tools/deploy/verify-sandbox.ts'],
         dockerEnv,
       ).trim()
       if (!sandboxOut.includes('PASS confined bash')) {
@@ -488,7 +488,7 @@ async function main(): Promise<void> {
       }
       const rotateOut = dockerExec(
         ceoContainer,
-        ['node', '--import', 'tsx/esm', 'tools/deploy/rotate-seat-tokens.ts', '--revoke-browser-only', '--node-home', '/data/home'],
+        ['node', 'tools/deploy/rotate-seat-tokens.ts', '--revoke-browser-only', '--node-home', '/data/home'],
         dockerEnv,
       ).trim()
       if (!rotateOut.includes('dry-run')) {
@@ -640,7 +640,52 @@ async function main(): Promise<void> {
       })
     }
   } finally {
-    // Clean up temporary canary and draft directories from BOTH owner workspace and duty-workspace.
+    // 1) Tombstone sim draft docs via Hub API before local rm so sync never race-recreates deleted drafts.
+    const draftCleanupPairs: ReadonlyArray<readonly [string, string]> = [
+      [ceoDraftRel, ceoHubToken],
+      [cfoDraftRel, cfoHubToken],
+    ]
+    const tombstonedPaths: string[] = []
+    for (const [docRel, token] of draftCleanupPairs) {
+      try {
+        const getRes = await hubJson(hubBase, `/docs/${encodeURIComponent(docRel)}`, token)
+        if (getRes.status === 200) {
+          const doc = (getRes.body as { readonly doc?: { readonly version?: unknown; readonly deleted?: unknown } }).doc
+          if (doc !== undefined && doc.deleted !== true && typeof doc.version === 'number') {
+            const putRes = await hubJson(hubBase, `/docs/${encodeURIComponent(docRel)}`, token, {
+              method: 'PUT',
+              headers: { 'if-match': String(doc.version) },
+              body: { deleted: true },
+            })
+            if (putRes.status === 200) tombstonedPaths.push(docRel)
+            else console.error(`deploy_sim: warning: failed to tombstone ${docRel} (${String(putRes.status)})`)
+          }
+        }
+      } catch (tombstoneError: unknown) {
+        const msg = tombstoneError instanceof Error ? tombstoneError.message : String(tombstoneError)
+        console.error(`deploy_sim: warning: tombstone error for ${docRel}: ${msg}`)
+      }
+    }
+    if (tombstonedPaths.length > 0) {
+      const drainDeadline = Date.now() + 6_000
+      while (Date.now() < drainDeadline) {
+        let anyPresent = false
+        for (const role of options.seats) {
+          const container = simContainerName(namespace.prefix, role)
+          for (const docRel of tombstonedPaths) {
+            const chk = runCmd('docker', ['exec', container, 'test', '-e', `/data/workspace/${docRel}`], dockerEnv)
+            if (chk.status === 0) {
+              anyPresent = true
+              break
+            }
+          }
+          if (anyPresent) break
+        }
+        if (!anyPresent) break
+        await sleep(300)
+      }
+    }
+    // 2) Clean up temporary canary and draft directories from BOTH owner workspace and duty-workspace.
     for (const role of options.seats) {
       const container = simContainerName(namespace.prefix, role)
       const rmRes = runCmd(
@@ -655,6 +700,22 @@ async function main(): Promise<void> {
       )
       if (rmRes.status !== 0) {
         console.error(`deploy_sim: warning: failed to clean temp artifacts in ${container} (${String(rmRes.status)}): ${rmRes.stderr.trim()}`)
+      }
+    }
+    // 3) Wait briefly for live-LLM session archives to flush non-empty before stamping finishedAt.
+    if (liveLlmCoord !== undefined) {
+      const flushTargets: ReadonlyArray<readonly [string, string]> = [
+        [liveLlmCoord.ceoContainer, liveLlmCoord.ceoSessionPath],
+        ...(liveLlmCoord.cfoDutySessionPath === undefined
+          ? []
+          : [[liveLlmCoord.cfoContainer, liveLlmCoord.cfoDutySessionPath] as const]),
+      ]
+      const flushDeadline = Date.now() + 5_000
+      while (Date.now() < flushDeadline) {
+        const allFlushed = flushTargets.every(([container, path]) =>
+          runCmd('docker', ['exec', container, 'test', '-s', path], dockerEnv).status === 0)
+        if (allFlushed) break
+        await sleep(250)
       }
     }
     let manifestWritten = false

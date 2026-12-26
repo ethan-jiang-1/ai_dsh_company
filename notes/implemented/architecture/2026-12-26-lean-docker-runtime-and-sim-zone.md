@@ -5,6 +5,7 @@ Status: implemented
 > Owns: `tools/sim/deploy/run.ts`
 > Pin: `tests/tools/deploy-sim.spec.ts`
 > Supersedes: 部分 notes/implemented/architecture/2026-12-26-multi-role-docker-stack-cli-and-slim-runtime.md（将 runtime 阶段从全量双份 node_modules 与 vendor/dsh 源码进一步收敛为上游 dsh-python-runtime-closure 单份生产闭包，并建立 tools/sim/ 统一重型模拟专区）
+> 被部分取代：[2026-12-26-s4-node24-native-exec-no-wrapper.md](./2026-12-26-s4-node24-native-exec-no-wrapper.md)（容器运维依赖进一步剥离 `tsx`/`esbuild`，并以 `init: true` + `node-launch.sh` `exec` 取代常驻 `node-entry.ts`）
 
 > （2026-12-26）
 

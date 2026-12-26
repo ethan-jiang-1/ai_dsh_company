@@ -43,6 +43,7 @@ describe('classifyDockerImpact', () => {
       'tools/deploy/Dockerfile',
       '.dockerignore',
       'tools/deploy/hub-entry.ts',
+      'tools/deploy/node-launch.sh',
       'tools/deploy/verify-sandbox.ts',
       'tools/dev/hooks-install.mjs',
       'tools/dev/setup.ts',
@@ -201,6 +202,10 @@ describe('BUG-880：artifactCheck 的 || 必须分组', () => {
     expect(parts.filter(part => part.includes('||') && !(part.startsWith('(') && part.endsWith(')')))).toEqual([])
     expect(script).toContain('test -s /app/dsh/node_modules/@deepseek-ai/dsh/lib/bin.js')
     expect(script).toContain('dsh-web-frontend/dist/index.html')
+    expect(script).toContain('test ! -e /app/node_modules/tsx')
+    expect(script).toContain('test ! -e /app/node_modules/esbuild')
+    expect(script).toContain('node tools/deploy/verify-sandbox.ts')
+    expect(script).not.toContain('tsx/esm')
   })
 })
 

@@ -9,7 +9,7 @@
 ### 模拟并证明的核心问题
 1. **一角一独立节点（0 卷冷启 + 独立容器 + 独立持久化卷）**：每个席位运行独立 Node.js / DSH 进程，拥有独立 `DSH_HOME`（`/data/home`）、owner 公司盘（`/data/workspace`）与代班隔离盘（`/data/home/duty-workspace`），零共享磁盘。
 2. **跨容器 Hub 协作**：所有席位经私有 Docker 网络访问唯一 `hub` 容器（持有 `node:sqlite`），完成 Bearer 鉴权、共享文档双向同步（CAS + 归属写权 403）、结构化通知收件箱与跨容器代班委派（`CEO → Hub → CFO duty-workspace`）。
-3. **Linux 生产运行时保真**：`node:24.23.0-bookworm-slim`（`1.04 GB`，零编译器），内置原生 `system.node`、`landlock-run` 与 `bubblewrap` 沙箱。
+3. **Linux 生产运行时保真**：`node:24.23.0-bookworm-slim`（`1.04 GB`，零编译器/零 `tsx`/零 `esbuild`），全容器 `init: true`，内置原生 `system.node`、`landlock-run` 与 `bubblewrap` 沙箱，席位经 `node-launch.sh` 一次性 bootstrap 后 `exec` 编译态 `bin.js`。
 
 ### 明确不在此模拟的事项
 - **不做本机 Caddy 自签 TLS、局域网或 Tailscale 暴露**：仅绑定 `127.0.0.1`。
@@ -32,7 +32,7 @@
 | [`tools/deploy/Dockerfile`](../../deploy/Dockerfile) | 两阶段瘦身镜像配方（`builder` → `bookworm-slim` `runtime`，`1.04 GB`，上游 `dsh-python-runtime-closure`） |
 | [`tools/lib/dev/materialize-deploy-runtime.ts`](../../lib/dev/materialize-deploy-runtime.ts) | 物化 `pnpm deploy --legacy` 残留的外部 `vendor/dsh` 工作区软链 |
 | [`tools/deploy/compose.yaml`](../../deploy/compose.yaml) · [`stack.ts`](../../deploy/stack.ts) · [`prepare-env.ts`](../../deploy/prepare-env.ts) | 日常持久化栈（`company-s4-*`，`3180..3186`）的编排、启停 CLI 与 env 生成 |
-| [`tools/deploy/hub-entry.ts`](../../deploy/hub-entry.ts) · [`node-entry.ts`](../../deploy/node-entry.ts) · [`verify-sandbox.ts`](../../deploy/verify-sandbox.ts) · [`rotate-seat-tokens.ts`](../../deploy/rotate-seat-tokens.ts) | 容器入口、沙箱探活与 token 轮换运维 CLI |
+| [`tools/deploy/hub-entry.ts`](../../deploy/hub-entry.ts) · [`node-entry.ts`](../../deploy/node-entry.ts) · [`node-launch.sh`](../../deploy/node-launch.sh) · [`verify-sandbox.ts`](../../deploy/verify-sandbox.ts) · [`rotate-seat-tokens.ts`](../../deploy/rotate-seat-tokens.ts) | 容器入口、无外壳 `exec` 启动器、沙箱探活与 token 轮换运维 CLI（Node 24 原生 TS） |
 
 ---
 
@@ -45,7 +45,7 @@
 | 启动语义 | 启动前对本隔离 project 执行 `down -v`，确保 **0 卷冷启** | 保留 13 个历史卷，适合人工开 Web UI 长期试用 |
 | 清理方式 | `pnpm deploy:sim --cleanup <manifest>`（拒绝拆除 `shared`） | `pnpm exec tsx tools/deploy/stack.ts down`（永远不删卷） |
 
-> 决策背景见 [轨道工具与隔离模拟 Note](../../../notes/implemented/process/2026-12-26-pev-paved-road-tools-and-isolated-sim.md) 与 [瘦身运行时 Note](../../../notes/implemented/architecture/2026-12-26-lean-docker-runtime-and-sim-zone.md)。
+> 决策背景见 [轨道工具与隔离模拟 Note](../../../notes/implemented/process/2026-12-26-pev-paved-road-tools-and-isolated-sim.md)、[Node 24 无外壳启动 Note](../../../notes/implemented/architecture/2026-12-26-s4-node24-native-exec-no-wrapper.md) 与 [瘦身运行时 Note](../../../notes/implemented/architecture/2026-12-26-lean-docker-runtime-and-sim-zone.md)。
 
 ---
 
@@ -82,7 +82,7 @@ pnpm deploy:sim --cleanup runtime/tmp/pev-manifest-pev-20261226-demo.json
 
 | 编号 | 验收命题 | 取证方式 / 边界说明 |
 |---|---|---|
-| **B1** | 瘦身运行时镜像匹配 `imageId`、≤ 1.5 GB、含 `bwrap` 与编译态 `bin.js`、零 `gcc`/`musl-gcc`/`.tsbuildinfo`/悬空软链、无 `/app/vendor/dsh`、活体 CEO 运行 `bin.js` | `inspect.ts` + 直查 `docker inspect` / `/proc/*/cmdline` |
+| **B1** | 瘦身运行时镜像匹配 `imageId`、≤ 1.5 GB、含 `bwrap` 与编译态 `bin.js`、零 `gcc`/`musl-gcc`/`tsx`/`esbuild`/`.tsbuildinfo`/悬空软链、无 `/app/vendor/dsh`、活体 CEO 仅跑 `bin.js` 且 Hub 仅跑 `hub-entry.ts`（零包装进程） | `inspect.ts` + 直查 `docker inspect` / `/proc/*/cmdline` |
 | **B2** | 目标容器全部 `running` 于隔离网络、卷数 = `1 + 2×席位数` 且严格互不复用、各席 `collaboration.json` 的 `enabled`/`self`/`hub.companyId`/`seats`（`mode: remote`）正确 | `inspect.ts` + 直查 `docker inspect` |
 | **B3** | 只读 HTTP 鉴权边界（Hub `/health`=200、无效 Bearer `/seats`=401、各席未认证 `/`=401）及容器内 `verify-sandbox.ts` 与 `rotate-seat-tokens.ts` dry-run | `inspect.ts`（`403`/`409` 瞬时负例归 `run.ts` 运行期断言与静态审码） |
 | **B4** | 只读 Hub SQLite 含本次 `sim-<nonce>` 双向文档记录与 `sim-notice-<nonce>` 且落窗；CFO 收件箱收到该 notice | `inspect.ts`（`DatabaseSync(..., { readOnly: true })`）+ 注意删后墓碑属预期 |

@@ -876,3 +876,106 @@ it('tools/sim/deploy/inspect.ts and tools/sim/pev-audit.ts support --help and fa
   expect(badAudit.status).toBe(1)
   expect(badAudit.stdout).toContain('VERDICT: FAIL')
 })
+
+it('S4 M1: bare Node 24 runs hub-entry.ts without tsx, node-entry --bootstrap-only writes 0600 non-secret launch file, and node-launch.sh exec-replaces cleanly', () => {
+  // 1) Guard against re-introducing non-erasable TS syntax (e.g. parameter properties) on hub-entry's import graph.
+  const hubRes = spawnSync(process.execPath, [join(ROOT, 'tools/deploy/hub-entry.ts')], {
+    env: { PATH: process.env.PATH ?? '' },
+    encoding: 'utf8',
+  })
+  expect(hubRes.status).not.toBe(0)
+  expect(hubRes.stderr).toContain('s4-hub: missing DSH_HUB_COMPANY_ID')
+  expect(hubRes.stderr).not.toContain('ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX')
+
+  const dir = makeTemp()
+  const dshHome = join(dir, 'home')
+  const workspace = join(dir, 'workspace')
+  const launchFile = join(dir, 'launch.env')
+  const nodeTok = ['tok', 'node', 'secret', '991'].join('-')
+  const hubTok = ['tok', 'hub', 'secret', '992'].join('-')
+  const baseEnv = {
+    PATH: process.env.PATH ?? '',
+    DSH_NODE_ROLE: 'ceo',
+    DSH_HOME: dshHome,
+    DSH_COMPANY_HOME: workspace,
+    DSH_NODE_HUB_URL: 'http://hub:3000',
+    DSH_NODE_HUB_COMPANY_ID: 'co-m1',
+    DSH_NODE_TOKEN: nodeTok,
+    DSH_NODE_HUB_TOKEN: hubTok,
+    DSH_NODE_SEATS: '{"ceo":{"url":"http://ceo:3000"},"cfo":{"url":"http://cfo:3000"}}',
+    DSH_NODE_HOST: '127.0.0.1',
+    DSH_NODE_PORT: '3000',
+  }
+
+  // 2) --launch-file without --bootstrap-only must fail closed.
+  const badFlag = spawnSync(
+    process.execPath,
+    [join(ROOT, 'tools/deploy/node-entry.ts'), '--launch-file', launchFile],
+    { env: baseEnv, encoding: 'utf8' },
+  )
+  expect(badFlag.status).not.toBe(0)
+  expect(badFlag.stderr).toContain('--launch-file requires --bootstrap-only')
+
+  // 3) --bootstrap-only writes 0600 non-secret launch file and exits 0.
+  const boot = spawnSync(
+    process.execPath,
+    [join(ROOT, 'tools/deploy/node-entry.ts'), '--bootstrap-only', '--launch-file', launchFile],
+    { env: baseEnv, encoding: 'utf8' },
+  )
+  expect(boot.status, boot.stderr).toBe(0)
+  expect(statSync(launchFile).mode & 0o777).toBe(0o600)
+  const launchText = readFileSync(launchFile, 'utf8')
+  expect(launchText).toContain(`DSH_HOME=${dshHome}\n`)
+  expect(launchText).toContain(`DSH_COMPANY_HOME=${workspace}\n`)
+  expect(launchText).toContain('ARG=--profile\nARG=company\n')
+  expect(launchText).not.toContain(nodeTok)
+  expect(launchText).not.toContain(hubTok)
+
+  // 4) node-launch.sh strips stray COMPANY_*_TOKEN, maps tokens, deletes launch file before exec, and passes args verbatim.
+  const stubBin = join(dir, 'fake-node.sh')
+  const tmpSubDir = join(dir, 'tmp')
+  mkdirSync(tmpSubDir, { recursive: true })
+  const captureOut = join(dir, 'captured.txt')
+  writeFileSync(
+    stubBin,
+    [
+      '#!/usr/bin/env bash',
+      'set -euo pipefail',
+      'if [[ "${1:-}" == *"/tools/deploy/node-entry.ts" ]]; then',
+      `  exec "${process.execPath}" "$@"`,
+      'fi',
+      '{',
+      '  printf "STRAY=%s\\n" "${COMPANY_STRAY_TOKEN-<unset>}"',
+      '  printf "NODE_MATCH=%s\\n" "$([[ "${COMPANY_NODE_TOKEN:-}" == "${DSH_NODE_TOKEN:-}" ]] && echo yes || echo no)"',
+      '  printf "HUB_MATCH=%s\\n" "$([[ "${COMPANY_HUB_TOKEN:-}" == "${DSH_NODE_HUB_TOKEN:-}" ]] && echo yes || echo no)"',
+      '  printf "DSH_HOME=%s\\n" "${DSH_HOME:-}"',
+      '  printf "DSH_COMPANY_HOME=%s\\n" "${DSH_COMPANY_HOME:-}"',
+      '  printf "BROWSER=%s\\n" "${DSH_COMPANY_BROWSER:-}"',
+      '  printf "LEFT=%s\\n" "$(ls -A "$TMPDIR" | wc -l | tr -d " ")"',
+      '  printf "ARGS=%s\\n" "$*"',
+      `} > "${captureOut}"`,
+      'exit 0',
+    ].join('\n'),
+    { mode: 0o755 },
+  )
+  const strayEnvKey = ['COMPANY', 'STRAY', 'TOKEN'].join('_')
+  const launchRes = spawnSync('bash', [join(ROOT, 'tools/deploy/node-launch.sh')], {
+    env: {
+      ...baseEnv,
+      TMPDIR: tmpSubDir,
+      DSH_NODE_BIN: stubBin,
+      [strayEnvKey]: 'should-be-stripped',
+    },
+    encoding: 'utf8',
+  })
+  expect(launchRes.status, launchRes.stderr).toBe(0)
+  const captured = readFileSync(captureOut, 'utf8')
+  expect(captured).toContain('STRAY=<unset>\n')
+  expect(captured).toContain('NODE_MATCH=yes\n')
+  expect(captured).toContain('HUB_MATCH=yes\n')
+  expect(captured).toContain(`DSH_HOME=${dshHome}\n`)
+  expect(captured).toContain(`DSH_COMPANY_HOME=${workspace}\n`)
+  expect(captured).toContain('BROWSER=off\n')
+  expect(captured).toContain('LEFT=0\n')
+  expect(captured).toContain('--profile company -- --host 127.0.0.1 --port 3000 --no-open')
+})

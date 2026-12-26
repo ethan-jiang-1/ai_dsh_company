@@ -9,7 +9,7 @@
  *     [--roles ceo,cfo | --all] [--hub-url http://127.0.0.1:3180]
  *     [--revoke-browser] [--node-home <dir|role=dir>]... [--apply]
  *   Container-side browser-session revocation:
- *     node --import tsx/esm tools/deploy/rotate-seat-tokens.ts --revoke-browser-only --node-home /data/home --apply
+ *     node tools/deploy/rotate-seat-tokens.ts --revoke-browser-only --node-home /data/home --apply
  */
 import { randomBytes } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
@@ -107,7 +107,7 @@ function printHelp(): void {
   console.log('Usage:')
   console.log('  pnpm exec tsx tools/deploy/rotate-seat-tokens.ts [--env <file>] (--roles ceo,cfo | --all)')
   console.log('    [--hub-url <url>] [--revoke-browser] [--node-home <dir|role=dir>]... [--apply]')
-  console.log('  node --import tsx/esm tools/deploy/rotate-seat-tokens.ts --revoke-browser-only --node-home <dir> [--apply]')
+  console.log('  node tools/deploy/rotate-seat-tokens.ts --revoke-browser-only --node-home <dir> [--apply]')
   console.log('Defaults to dry-run; pass --apply to call POST /seats and update files at mode 0600.')
 }
 
@@ -239,7 +239,7 @@ async function main(): Promise<void> {
         console.log(
           `rotate-seats: revoke ${row.role} browser cookie inside container:\n`
           + `  docker compose --env-file ${options.envPath} -f tools/deploy/compose.yaml exec ${row.role} `
-          + 'node --import tsx/esm tools/deploy/rotate-seat-tokens.ts --revoke-browser-only --node-home /data/home --apply\n'
+          + 'node tools/deploy/rotate-seat-tokens.ts --revoke-browser-only --node-home /data/home --apply\n'
           + '  (S4-cloud: also pass -f tools/deploy/cloud/compose.tls.yaml)',
         )
       }

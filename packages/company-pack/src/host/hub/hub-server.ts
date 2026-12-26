@@ -4,8 +4,7 @@
  */
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import { isRoleId } from '../../lib/shared/role-copy.ts'
-import { sleepWithSignal } from '../company-node/hub-duty.ts'
-import { HubError, HubStore, sameSecret, type HubDocRecord, type HubMessageView, type HubSeatRecord } from './hub-store.ts'
+import { HubError, HubStore, sameSecret, sleepWithSignal, type HubDocRecord, type HubMessageView, type HubSeatRecord } from './hub-store.ts'
 
 export interface HubServerOptions {
   readonly store: HubStore
@@ -26,8 +25,11 @@ export interface HubServerHandle {
 type JsonObject = { readonly [key: string]: unknown }
 
 class HttpError extends Error {
-  constructor(readonly status: number, message: string) {
+  readonly status: number
+
+  constructor(status: number, message: string) {
     super(message)
+    this.status = status
   }
 }
 

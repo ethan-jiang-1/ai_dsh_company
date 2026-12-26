@@ -82,7 +82,7 @@ pnpm exec tsx tools/deploy/rotate-seat-tokens.ts --env runtime/deploy/s4-local.e
 # 2) 实跑轮换：调 Hub POST /seats 递增 seatEpoch，原子更新 .env（0600），再按提示重建席位容器
 pnpm exec tsx tools/deploy/rotate-seat-tokens.ts --env runtime/deploy/s4-local.env --roles cfo --revoke-browser --apply
 docker compose --env-file runtime/deploy/s4-local.env -f tools/deploy/compose.yaml exec cfo \
-  node --import tsx/esm tools/deploy/rotate-seat-tokens.ts --revoke-browser-only --node-home /data/home --apply
+  node tools/deploy/rotate-seat-tokens.ts --revoke-browser-only --node-home /data/home --apply
 docker compose --env-file runtime/deploy/s4-local.env -f tools/deploy/compose.yaml up -d --force-recreate cfo
 ```
 
@@ -115,7 +115,7 @@ pnpm exec tsx tools/deploy/verify-docker.ts --no-cache
   不含正文）；不设则 `GET /pulse` 404。
 - `Dockerfile` 采用两阶段瘦身构建（`node:24.23.0-bookworm` `builder` → `node:24.23.0-bookworm-slim` `runtime`，详见 [瘦身与模拟专区 Note](../../notes/implemented/architecture/2026-12-26-lean-docker-runtime-and-sim-zone.md) 与 [`tools/sim/deploy/README.md`](../sim/deploy/README.md)）：
   `builder` 按变更频率分层并用 BuildKit pnpm cache mount 编译 `vendor-runtime`、`landlock-run`/`system.node` 与 `packages/company-pack`，通过上游 `dsh-python-runtime-closure` 导出单份生产闭包并物化外部工作区软链；
-  `runtime` 仅保留 `bubblewrap`、`ca-certificates`、`/app/dsh` 生产闭包、最小运维依赖（`tsx`/`yaml`）、`packages/company-pack`（软链共享 `/app/dsh/node_modules`）与 `tools/`，节点入口直接执行编译态 `bin.js`。
+  `runtime` 仅保留 `bubblewrap`、`ca-certificates`、`/app/dsh` 生产闭包、最小运维依赖（仅 `yaml`，零 `tsx`/`esbuild`）、`packages/company-pack`（软链共享 `/app/dsh/node_modules`）与 `tools/`；`compose.yaml` 全服务启用 `init: true`，Hub 直跑 Node 24 原生 TS，席位经 `node-launch.sh` 一次性 bootstrap 后 `exec` 编译态 `bin.js`。
   不复制 `node_modules` / `runtime` / `.git` 或宿主机已构建产物（见根 `.dockerignore`）。
 - 镜像名 `dsh-company-s4:local`；容器名固定为 `company-s4-*`，**看名字就知道是谁**。
 - 若 `docker pull` 报 `docker-credential-desktop` 缺失：本机可用空临时 config + Docker Desktop socket：

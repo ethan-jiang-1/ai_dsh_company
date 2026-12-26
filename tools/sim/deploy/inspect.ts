@@ -296,23 +296,31 @@ async function main(): Promise<void> {
     'docker',
     [
       'exec', ceoContainer, 'sh', '-c',
-      'bwrap=$(command -v bwrap || echo MISSING); bin=$(test -s /app/dsh/node_modules/@deepseek-ai/dsh/lib/bin.js && echo OK || echo MISSING); gcc=$(command -v gcc || echo NONE); musl=$(command -v musl-gcc || echo NONE); vdsh=$(test -e /app/vendor/dsh && echo YES || echo NO); tsb=$(find /app -name "*.tsbuildinfo" 2>/dev/null | wc -l | tr -d " "); dl=$(find /app/dsh -xtype l 2>/dev/null | wc -l | tr -d " "); echo "bwrap=$bwrap bin=$bin gcc=$gcc musl=$musl vendorDsh=$vdsh tsb=$tsb dangling=$dl"',
+      'bwrap=$(command -v bwrap || echo MISSING); bin=$(test -s /app/dsh/node_modules/@deepseek-ai/dsh/lib/bin.js && echo OK || echo MISSING); gcc=$(command -v gcc || echo NONE); musl=$(command -v musl-gcc || echo NONE); vdsh=$(test -e /app/vendor/dsh && echo YES || echo NO); tsx=$(test -e /app/node_modules/tsx && echo YES || echo NO); esb=$(test -e /app/node_modules/esbuild && echo YES || echo NO); tsb=$(find /app -name "*.tsbuildinfo" 2>/dev/null | wc -l | tr -d " "); dl=$(find /app/dsh -xtype l 2>/dev/null | wc -l | tr -d " "); echo "bwrap=$bwrap bin=$bin gcc=$gcc musl=$musl vendorDsh=$vdsh tsx=$tsx esbuild=$esb tsb=$tsb dangling=$dl"',
     ],
     dockerEnv,
   )
-  const procCheck = execProc(
-    'docker',
-    [
-      'exec', ceoContainer, 'node', '-e',
-      'const fs=require("node:fs"); const cmds=[]; for(const p of fs.readdirSync("/proc").filter(x=>/^\\d+$/.test(x))){try{const c=fs.readFileSync(`/proc/${p}/cmdline`,"utf8").replace(/\\0/g," ").trim(); if(c) cmds.push(`pid=${p}:${c}`);}catch{}} console.log(cmds.join("\\n"));',
-    ],
-    dockerEnv,
-  )
+  const procScript = [
+    'const fs=require("node:fs");',
+    'const cmds=[];',
+    'for(const p of fs.readdirSync("/proc").filter(x=>/^\\d+$/.test(x))){',
+    'try{const c=fs.readFileSync(`/proc/${p}/cmdline`,"utf8").replace(/\\0/g," ").trim(); if(c) cmds.push(`pid=${p}:${c}`);}catch{}',
+    '}',
+    'console.log(cmds.join("\\n"));',
+  ].join(' ')
+  const procCheck = execProc('docker', ['exec', ceoContainer, 'node', '-e', procScript], dockerEnv)
+  const hubProcCheck = execProc('docker', ['exec', hubContainer, 'node', '-e', procScript], dockerEnv)
   const runtimeLine = runtimeCheck.stdout.trim()
   const runningBinJs = procCheck.stdout.includes('/app/dsh/node_modules/@deepseek-ai/dsh/lib/bin.js')
+  const ceoNoWrapper = !procCheck.stdout.includes('tsx')
+    && !procCheck.stdout.includes('esbuild')
+    && !procCheck.stdout.includes('tools/deploy/node-entry.ts')
+  const hubRunningEntry = hubProcCheck.stdout.includes('tools/deploy/hub-entry.ts')
+  const hubNoWrapper = !hubProcCheck.stdout.includes('tsx') && !hubProcCheck.stdout.includes('esbuild')
   const runtimeOk = imgRes.status === 0
     && runtimeCheck.status === 0
     && procCheck.status === 0
+    && hubProcCheck.status === 0
     && liveImgId === manifest.imageId
     && Number.isFinite(liveImgSize) && liveImgSize > 0 && liveImgSize <= MAX_IMAGE_BYTES
     && runtimeLine.includes('bwrap=/')
@@ -320,18 +328,27 @@ async function main(): Promise<void> {
     && runtimeLine.includes('gcc=NONE')
     && runtimeLine.includes('musl=NONE')
     && runtimeLine.includes('vendorDsh=NO')
+    && runtimeLine.includes('tsx=NO')
+    && runtimeLine.includes('esbuild=NO')
     && runtimeLine.includes('tsb=0')
     && runtimeLine.includes('dangling=0')
     && runningBinJs
+    && ceoNoWrapper
+    && hubRunningEntry
+    && hubNoWrapper
   checks.push({
     id: 'lean-runtime',
     ok: runtimeOk,
-    detail: `image=${liveImgId.slice(0, 19)} size=${String(liveImgSize)}B runningBinJs=${String(runningBinJs)}`,
+    detail: [
+      `image=${liveImgId.slice(0, 19)}`,
+      `size=${String(liveImgSize)}B`,
+      `ceoBinJs=${String(runningBinJs)}`,
+      `ceoNoWrapper=${String(ceoNoWrapper)}`,
+      `hubEntry=${String(hubRunningEntry)}`,
+      `hubNoWrapper=${String(hubNoWrapper)}`,
+    ].join(' '),
     excerpt: runtimeLine,
   })
-  if (procCheck.stdout.includes('tsx/esm tools/deploy/node-entry.ts')) {
-    observations.push('CEO pid=1 still keeps a persistent tsx/esbuild wrapper around the compiled bin.js child process')
-  }
 
   const allRoles: ReadonlyArray<'hub' | (typeof manifest.seats)[number]> = ['hub', ...manifest.seats]
   const containerErrors: string[] = []
@@ -454,8 +471,8 @@ async function main(): Promise<void> {
   })
 
   if (!options.skipSandbox) {
-    const sb = execProc('docker', ['exec', ceoContainer, 'node', '--import', 'tsx/esm', 'tools/deploy/verify-sandbox.ts'], dockerEnv)
-    const rot = execProc('docker', ['exec', ceoContainer, 'node', '--import', 'tsx/esm', 'tools/deploy/rotate-seat-tokens.ts', '--revoke-browser-only', '--node-home', '/data/home'], dockerEnv)
+    const sb = execProc('docker', ['exec', ceoContainer, 'node', 'tools/deploy/verify-sandbox.ts'], dockerEnv)
+    const rot = execProc('docker', ['exec', ceoContainer, 'node', 'tools/deploy/rotate-seat-tokens.ts', '--revoke-browser-only', '--node-home', '/data/home'], dockerEnv)
     const sbOk = sb.status === 0 && sb.stdout.includes('PASS confined bash') && rot.status === 0 && rot.stdout.includes('dry-run')
     checks.push({
       id: 'sandbox-and-ops-cli',

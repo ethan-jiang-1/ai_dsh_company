@@ -134,7 +134,55 @@ function seatTable(role: string, raw: string): { readonly [seat: string]: { read
   return seats
 }
 
+interface NodeEntryOptions {
+  readonly bootstrapOnly: boolean
+  readonly launchFile: string | undefined
+}
+
+function parseNodeEntryArgs(argv: readonly string[]): NodeEntryOptions {
+  let bootstrapOnly = false
+  let launchFile: string | undefined
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i] ?? ''
+    if (arg === '--bootstrap-only') {
+      bootstrapOnly = true
+    } else if (arg === '--launch-file') {
+      const value = argv[i + 1]
+      if (value === undefined || value.trim() === '' || value.startsWith('--')) {
+        throw new Error('s4-local: --launch-file requires a non-empty file path')
+      }
+      launchFile = resolve(value)
+      i += 1
+    } else {
+      throw new Error(`s4-local: unknown argument ${JSON.stringify(arg)}`)
+    }
+  }
+  if (launchFile !== undefined && !bootstrapOnly) {
+    throw new Error('s4-local: --launch-file requires --bootstrap-only')
+  }
+  return { bootstrapOnly, launchFile }
+}
+
+function assertSingleLine(value: string, label: string): string {
+  if (/[\r\n\0]/u.test(value)) {
+    throw new Error(`s4-local: ${label} must not contain CR, LF, or NUL characters`)
+  }
+  return value
+}
+
+function writeLaunchFile(launchFile: string, dshHome: string, workspace: string, args: readonly string[]): void {
+  assertNotSymlink(launchFile, 'launch file')
+  const lines = [
+    `DSH_HOME=${assertSingleLine(dshHome, 'DSH_HOME')}`,
+    `DSH_COMPANY_HOME=${assertSingleLine(workspace, 'DSH_COMPANY_HOME')}`,
+    ...args.map((item, idx) => `ARG=${assertSingleLine(item, `launch arg[${String(idx)}]`)}`),
+  ]
+  writeFileSync(launchFile, `${lines.join('\n')}\n`, { mode: 0o600 })
+  chmodSync(launchFile, 0o600)
+}
+
 async function main(): Promise<void> {
+  const options = parseNodeEntryArgs(process.argv.slice(2))
   const role = env('DSH_NODE_ROLE')
   const dshHome = resolve(optionalEnv('DSH_HOME') ?? '/data/home')
   const workspace = resolve(optionalEnv('DSH_COMPANY_HOME') ?? '/data/workspace')
@@ -196,6 +244,12 @@ async function main(): Promise<void> {
   if (trustedHosts.length > 0) args.push('--trusted-host', ...trustedHosts)
 
   console.log(`s4-local: role=${role} host=${host}:${String(port)} workspace=${workspace}`)
+  if (options.bootstrapOnly) {
+    if (options.launchFile !== undefined) {
+      writeLaunchFile(options.launchFile, dshHome, workspace, args)
+    }
+    return
+  }
   const childEnv: NodeJS.ProcessEnv = { ...process.env }
   for (const key of Object.keys(childEnv)) {
     if (/^COMPANY_.*_TOKEN$/u.test(key)) childEnv[key] = undefined

@@ -11,13 +11,14 @@ import { isRoleId } from '../../lib/shared/role-copy.ts'
 export type HubErrorCode = 'invalid' | 'not-found' | 'forbidden' | 'conflict' | 'state'
 
 export class HubError extends Error {
-  constructor(
-    readonly code: HubErrorCode,
-    message: string,
-    readonly details?: HubErrorDetails,
-  ) {
+  readonly code: HubErrorCode
+  readonly details?: HubErrorDetails
+
+  constructor(code: HubErrorCode, message: string, details?: HubErrorDetails) {
     super(message)
     this.name = 'HubError'
+    this.code = code
+    if (details !== undefined) this.details = details
   }
 }
 
@@ -843,4 +844,21 @@ export function sameSecret(left: string, right: string): boolean {
   const a = createHash('sha256').update(left).digest()
   const b = createHash('sha256').update(right).digest()
   return a.length === b.length && timingSafeEqual(a, b)
+}
+
+/** Resolve after `ms` or immediately once `signal` aborts (shared by Hub server and duty worker). */
+export function sleepWithSignal(ms: number, signal: AbortSignal): Promise<void> {
+  if (signal.aborted) return Promise.resolve()
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => {
+      signal.removeEventListener('abort', onAbort)
+      resolve()
+    }, ms)
+    const onAbort = (): void => {
+      clearTimeout(timer)
+      signal.removeEventListener('abort', onAbort)
+      resolve()
+    }
+    signal.addEventListener('abort', onAbort, { once: true })
+  })
 }

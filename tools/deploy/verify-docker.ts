@@ -247,7 +247,7 @@ async function runTier2Full(
     runDocker(['network', 'create', netName], env, remainingMs, { label: 'create smoke network' })
     runDocker(
       [
-        'run', '-d', '--rm',
+        'run', '-d', '--rm', '--init',
         '--network', netName,
         '--name', hubName,
         '-e', 'DSH_HUB_COMPANY_ID=co-verify',
@@ -258,7 +258,7 @@ async function runTier2Full(
         '-e', 'DSH_HUB_PORT=3000',
         '-e', 'DSH_HUB_DB=/tmp/hub.sqlite',
         options.tag,
-        'node', '--import', 'tsx/esm', 'tools/deploy/hub-entry.ts',
+        'node', 'tools/deploy/hub-entry.ts',
       ],
       env,
       remainingMs,
@@ -266,7 +266,7 @@ async function runTier2Full(
     )
     runDocker(
       [
-        'run', '-d', '--rm',
+        'run', '-d', '--rm', '--init',
         '--network', netName,
         '--name', ceoName,
         '-p', '127.0.0.1::3000',
