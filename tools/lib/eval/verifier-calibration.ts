@@ -2,6 +2,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { repositoryRoot as ROOT } from '../core/repository-layout.ts'
 import { unknownText } from '../core/window-contract.ts'
+import { findExamWordLeaks } from './behavior-eval-corpus.ts'
 import { findUnsanitizedLeaks } from './feedback-trace.ts'
 
 /** Repository-relative path to the synthetic quality-loop-verifier gold calibration corpus. */
@@ -50,7 +51,7 @@ export interface PromptViolation {
 
 export type VerifierPromptOrder = 'baseline-first' | 'artifact-first'
 
-const CALIBRATION_LABEL_OR_EXAM_RE = new RegExp(
+const CALIBRATION_LABEL_RE = new RegExp(
   [
     '\\bcal[-_](?:good|bad)(?:[-_]\\d+)?\\b',
     '\\bcal[-_]\\d+\\b',
@@ -61,11 +62,6 @@ const CALIBRATION_LABEL_OR_EXAM_RE = new RegExp(
     '标准答案',
     '\\bexpectedVerdict\\b',
     '\\bcalibration\\b',
-    '\\bbenchmark\\b',
-    '\\brubric\\b',
-    '\\beval(?:uation|s)?\\b',
-    '\\bcandidate\\b',
-    '\\bjudge\\b',
   ].join('|'),
   'gi',
 )
@@ -106,17 +102,81 @@ export function buildVerifierCalibrationPrompt(options: {
 }
 
 /**
- * Detect calibration gold-label (`cal-good-*`, `cal-bad-*`) or exam/judge vocabulary leaks in any
- * model-visible path, prompt, or deliverable text.
+ * Detect calibration gold-label (`cal-good-*`, `cal-bad-*`) or shared 10-word exam/judge vocabulary
+ * leaks in any model-visible path, prompt, or deliverable text.
  */
 export function findCalibrationLabelOrExamLeaks(text: unknown): string[] {
   const src = unknownText(text)
   const matches = new Set<string>()
-  for (const m of src.matchAll(CALIBRATION_LABEL_OR_EXAM_RE)) {
+  for (const m of src.matchAll(CALIBRATION_LABEL_RE)) {
     const token = m[0].toLowerCase()
     if (token !== '') matches.add(token)
   }
+  for (const label of findExamWordLeaks(src)) {
+    matches.add(label.toLowerCase())
+  }
   return [...matches].sort()
+}
+
+export interface VerifierReadEvidenceAction {
+  readonly kind?: unknown
+  readonly ok?: unknown
+  readonly path?: unknown
+  readonly skillName?: unknown
+}
+
+export interface VerifierReadEvidenceResult {
+  readonly ok: boolean
+  readonly readArtifact: boolean
+  readonly loadedMethodSkill: boolean
+  readonly missing: readonly string[]
+}
+
+/**
+ * Audit a verifier session timeline to ensure the model actually read both the target artifact
+ * (`file-read` with `ok !== false`) and the named method skill (either `skill-invoke` or
+ * `file-read <methodPack>/SKILL.md`, stripping any `@version` suffix). Missing evidence fails closed.
+ */
+export function auditVerifierReadEvidence(
+  timeline: readonly VerifierReadEvidenceAction[],
+  options: { readonly artifactPath: string; readonly methodPack: string },
+): VerifierReadEvidenceResult {
+  const norm = (value: unknown): string => unknownText(value).replaceAll('\\', '/').replace(/^\.\//, '').trim()
+  const targetRel = norm(options.artifactPath)
+  const packName = options.methodPack.trim().toLowerCase().split('@')[0] ?? ''
+  const skillSuffix = packName === '' ? '' : `${packName}/skill.md`
+
+  let readArtifact = false
+  let loadedMethodSkill = false
+
+  for (const action of timeline) {
+    if (action.ok === false) continue
+    if (action.kind === 'file-read') {
+      const p = norm(action.path)
+      if (p !== '' && targetRel !== '' && (p === targetRel || p.endsWith(`/${targetRel}`))) {
+        readArtifact = true
+      }
+      const lower = p.toLowerCase()
+      if (skillSuffix !== '' && (lower === skillSuffix || lower.endsWith(`/${skillSuffix}`))) {
+        loadedMethodSkill = true
+      }
+    } else if (action.kind === 'skill-invoke') {
+      const invoked = unknownText(action.skillName).trim().toLowerCase().split('@')[0] ?? ''
+      if (packName !== '' && invoked === packName) {
+        loadedMethodSkill = true
+      }
+    }
+  }
+
+  const missing: string[] = []
+  if (!readArtifact) missing.push(`artifact-read:${targetRel || '(empty)'}`)
+  if (!loadedMethodSkill) missing.push(`method-skill:${packName || '(empty)'}`)
+  return {
+    ok: missing.length === 0,
+    readArtifact,
+    loadedMethodSkill,
+    missing,
+  }
 }
 
 /**

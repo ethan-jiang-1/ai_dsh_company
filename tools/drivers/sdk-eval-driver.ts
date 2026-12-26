@@ -42,7 +42,7 @@ function loadDeepSeekHarness(): VendorSdkClientModule['DeepSeekHarness'] {
   return cachedDeepSeekHarness
 }
 
-const BRIDGE_PLUGIN = fileURLToPath(new URL('./sdk-eval-preset-bridge.ts', import.meta.url))
+const BRIDGE_PLUGIN = fileURLToPath(new URL('./sdk-session-preset-bridge.ts', import.meta.url))
 
 export type AnthropicSseBlock =
   | { readonly type: 'text'; readonly text: string }

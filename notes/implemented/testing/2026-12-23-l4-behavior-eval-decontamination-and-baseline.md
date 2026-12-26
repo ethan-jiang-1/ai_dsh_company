@@ -13,7 +13,7 @@ Status: implemented
 虽然近期缺陷复盘显示确定性代码轨道（L1–L3）占主导，本仓真正的概率性 L4 行为评测自 `2026-12-04` 起却一直处于休眠失明状态：
 
 1. **坏 Oracle 假红**：两道旗舰多角色活跑全为 `0/3`——`Mb` 把 `.playwright-mcp/` 工具副产物、嵌套 `drafts/**.md`、同动议过程 `briefs/**.md`/`journal*.md` 以及正式动议要求参会角色落盘的 `kb/<role>/journal/*.md` 误判为附带损伤；`two-artifact-shortcut` 在 `multiArtifact: false` 单角色重复委托场景误触发；`COMPANY_HOST_RUNTIME_SIDE_EFFECTS` 亦残留已废弃的 `.dsh-company/exports/methods/.migrated`。
-2. **考场元词污染**：`tools/drivers/sdk-eval-driver.ts`、`tools/drivers/sdk-eval-preset-bridge.ts`、`snapshots/corpora/company-behavior-cases/cases.json` 与夹具文件（如 `benchmark-brief.md`、`ceo-ambiguous-motion-clarify/company.md`）暴露了 `dsh-eval-`、`eval.patch.yml`、`DSH_EVAL_PRESET`、「自动化非交互推进」等对被测 Agent 可见的考场词，容易诱发观察者效应。
+2. **考场元词污染**：`tools/drivers/sdk-eval-driver.ts`、`tools/drivers/sdk-session-preset-bridge.ts`、`snapshots/corpora/company-behavior-cases/cases.json` 与夹具文件（如 `benchmark-brief.md`、`ceo-ambiguous-motion-clarify/company.md`）暴露了 `dsh-eval-`、`eval.patch.yml`、`DSH_EVAL_PRESET`、「自动化非交互推进」等对被测 Agent 可见的考场词，容易诱发观察者效应。
 3. **缺少负向控制与基线对比接线**：语料缺少针对 CEO 轻量问答/润色的负向控制用例（防过触发委派与建档）；`.github/workflows/drift-eval.yml` 未接通 `--baseline` 参数。
 4. **DSH `0.3.0-rc.4` 异步等待与环境变量隔离缺陷**：`HarnessSession.run()` 在根会话首次进入 `idle` 时即返回且不把 `--wall` 传给多轮循环，导致 CEO 按 `assembling-the-team` 结束派活回执轮时提前终止并杀掉在途 `vp_cmo`/`vp_eng` 子代理；同时 `sdk-eval-driver.ts` 展开 `...process.env` 时未覆盖 `tools/dev/env.sh` 导出的 `DSH_COMPANY_HOME` 与 `DSH_HOME`，让 `workspace-resolution.ts`（`source=env` 优先于 `cwd`）把隔离试验盘劫持到开发者的 `company-workspace/`。
 
@@ -26,7 +26,7 @@ Status: implemented
    - 在 [cases.json](../../../snapshots/corpora/company-behavior-cases/cases.json) 的新建交付物用例中，允许嵌套 `drafts/**.md`、同动议 `briefs/**.md`/`journal*.md` 以及仅限**本场参会角色**的收口日志（两件套对允许 `kb/{ceo,cmo,vp-eng}/journal/*.md`，CMO 委托对允许 `kb/{ceo,cmo}/journal/*.md`）；非参会角色日志与既有 KB 文档继续判 `Mb=1`，跨角色代写他人日志继续由 `ghost-writing` 一票清零。
    - 在 [motion-trajectory-oracle.ts](../../../tools/lib/session/motion-trajectory-oracle.ts) 按职能角色归一化 `artifactRolesWritten`，并去掉 `functionalDelegates.length >= 2` 在 `multiArtifact: false` 单角色重复调用上的误杀；跨职能多 VP 无任务板快捷委托依然阻断。
 2. **去考场词净化与机械拦阻**：
-   - 重命名 `sdk-eval-driver.ts` 与 `sdk-eval-preset-bridge.ts` 中对模型可见的标识为中性会话命名（`dsh-ws-`、`session.patch.yml`、`company-session-preset-bridge`、`DSH_SESSION_PRESET`、`mock-msg`、`keyless-mock`）。
+   - 重命名 `sdk-eval-driver.ts` 与 `sdk-session-preset-bridge.ts` 中对模型可见的标识为中性会话命名（`dsh-ws-`、`session.patch.yml`、`company-session-preset-bridge`、`DSH_SESSION_PRESET`、`mock-msg`、`keyless-mock`）。
    - 重写 `cases.json` 中的「自动化非交互推进」「全程全自动推进」为自然业务请求；将 `benchmark-brief.md` 改为 `retry-brief.md`；清理 `ceo-ambiguous-motion-clarify/.dsh-company/company.md` 的合成评测字样。
    - 在 [behavior-eval-corpus.ts](../../../tools/lib/eval/behavior-eval-corpus.ts) 导出 `findExamWordLeaks` 并在 `validateBehaviorCorpus` 强制扫描 `prompt`、工作区相对路径与基线文件内容；在 [behavior-eval-corpus.spec.ts](../../../tests/tools/behavior-eval-corpus.spec.ts) 同时守卫驱动与桥接源码不含考场标识。
 3. **补齐 2 条负向控制用例与 `--baseline` 接线**：

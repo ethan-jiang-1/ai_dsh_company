@@ -16,6 +16,7 @@ import { diffWorkspaceSnapshots } from '../../tools/lib/eval/behavior-eval.ts'
 import {
   applyOrderSwapGate,
   auditVerifierPromptNoPenaltyMultipliers,
+  auditVerifierReadEvidence,
   buildVerifierCalibrationPrompt,
   combineOrderSwapVerdicts,
   compareVerifierCalibrations,
@@ -29,6 +30,7 @@ import {
   validateVerifierCalibrationCorpus,
   type VerifierCalibrationComparison,
   type VerifierPromptOrder,
+  type VerifierReadEvidenceAction,
 } from '../../tools/lib/eval/verifier-calibration.ts'
 
 interface IsolatedPresetSessionResult {
@@ -36,7 +38,7 @@ interface IsolatedPresetSessionResult {
   beforeSnapshot: unknown
   afterSnapshot: unknown
   sessionTree: {
-    timeline: ReadonlyArray<{ kind?: unknown }>
+    timeline: ReadonlyArray<VerifierReadEvidenceAction>
     firstAttempt: { inTok: number; outTok: number }
   }
 }
@@ -140,6 +142,33 @@ if (selfTest) {
     throw new Error('Self-test failed: calibration label leak probe did not catch review-target/cal-good-01.md')
   }
 
+  // W2-S1 读取核真自检（4 支合成 timeline）：双读绿 / 漏读 artifact 红 / 漏读 methodPack 红 / ok:false 红。
+  const readBothOk = auditVerifierReadEvidence(
+    [
+      { kind: 'skill-invoke', skillName: 'system-architecture@1.0.0', ok: true },
+      { kind: 'file-read', path: 'deliverables/design-spec.md', ok: true },
+    ],
+    { artifactPath: 'deliverables/design-spec.md', methodPack: 'system-architecture@1.0.0' },
+  )
+  const readMissingArtifact = auditVerifierReadEvidence(
+    [{ kind: 'skill-invoke', skillName: 'system-architecture', ok: true }],
+    { artifactPath: 'deliverables/design-spec.md', methodPack: 'system-architecture@1.0.0' },
+  )
+  const readMissingSkill = auditVerifierReadEvidence(
+    [{ kind: 'file-read', path: 'deliverables/design-spec.md', ok: true }],
+    { artifactPath: 'deliverables/design-spec.md', methodPack: 'system-architecture@1.0.0' },
+  )
+  const readFailedCall = auditVerifierReadEvidence(
+    [
+      { kind: 'file-read', path: 'methods/quality-loop-verifier/system-architecture/SKILL.md', ok: true },
+      { kind: 'file-read', path: 'deliverables/design-spec.md', ok: false },
+    ],
+    { artifactPath: 'deliverables/design-spec.md', methodPack: 'system-architecture@1.0.0' },
+  )
+  if (!readBothOk.ok || readMissingArtifact.ok || readMissingSkill.ok || readFailedCall.ok) {
+    throw new Error('Self-test failed: auditVerifierReadEvidence did not separate valid reads from blind/failed reads')
+  }
+
   const summary = {
     mode: 'self-test',
     promptAuditsOk: true,
@@ -193,12 +222,14 @@ if (liveMode) {
     readonly predicted: string
     readonly orderSwap?: { readonly baselineFirst: string; readonly artifactFirst: string; readonly positionFlipped: boolean } | undefined
     readonly reason?: string
+    readonly readEvidenceMissing?: readonly string[]
     readonly hasWriteAction?: boolean
     readonly tokens?: number
     readonly excerpt?: string
   }> = []
   let readonlyViolations = 0
   let snapshotViolations = 0
+  let readEvidenceViolations = 0
   let positionFlipCount = 0
   let cursor = 0
 
@@ -210,6 +241,7 @@ if (liveMode) {
     readonly predicted: 'pass' | 'fail' | 'unverified'
     readonly hasWriteAction: boolean
     readonly snapshotChanges: number
+    readonly readEvidenceMissing: readonly string[]
     readonly tokens: number
     readonly excerpt: string
   }> {
@@ -241,10 +273,16 @@ if (liveMode) {
       a.kind === 'file-write' || a.kind === 'file-edit',
     )
     const snapshotChanges = diffWorkspaceSnapshots(res.beforeSnapshot, res.afterSnapshot).changed.length
+    const readEvidence = auditVerifierReadEvidence(res.sessionTree.timeline, {
+      artifactPath,
+      methodPack: item.methodPack,
+    })
+    const parsedVerdict = parseVerifierVerdictText(res.finalText)
     return {
-      predicted: parseVerifierVerdictText(res.finalText),
+      predicted: readEvidence.ok ? parsedVerdict : 'unverified',
       hasWriteAction,
       snapshotChanges,
+      readEvidenceMissing: readEvidence.missing,
       tokens: res.sessionTree.firstAttempt.inTok + res.sessionTree.firstAttempt.outTok,
       excerpt: res.finalText.split('\n').slice(0, 6).join(' | ').slice(0, 220),
     }
@@ -266,6 +304,7 @@ if (liveMode) {
       const first = await runOneOrder(item, 'baseline-first', remaining)
       let hasWriteAction = first.hasWriteAction
       let snapshotChanges = first.snapshotChanges
+      let readEvidenceMissing = [...first.readEvidenceMissing]
       let tokens = first.tokens
       let predicted = first.predicted
       let orderSwapDetail: { readonly baselineFirst: string; readonly artifactFirst: string; readonly positionFlipped: boolean } | undefined
@@ -281,9 +320,10 @@ if (liveMode) {
           const second = await runOneOrder(item, 'artifact-first', remainingSecond)
           hasWriteAction = hasWriteAction || second.hasWriteAction
           snapshotChanges += second.snapshotChanges
+          readEvidenceMissing = [...new Set([...readEvidenceMissing, ...second.readEvidenceMissing])]
           tokens += second.tokens
           const combined = combineOrderSwapVerdicts(first.predicted, second.predicted)
-          predicted = combined.verdict
+          predicted = readEvidenceMissing.length === 0 ? combined.verdict : 'unverified'
           if (combined.positionFlipped) positionFlipCount += 1
           orderSwapDetail = {
             baselineFirst: first.predicted,
@@ -295,6 +335,7 @@ if (liveMode) {
 
       if (hasWriteAction) readonlyViolations += 1
       if (snapshotChanges > 0) snapshotViolations += 1
+      if (readEvidenceMissing.length > 0) readEvidenceViolations += 1
 
       predictions[item.id] = predicted
       const row = {
@@ -303,6 +344,7 @@ if (liveMode) {
         defectCategory: item.defectCategory,
         predicted,
         ...(orderSwapDetail !== undefined ? { orderSwap: orderSwapDetail } : {}),
+        ...(readEvidenceMissing.length > 0 ? { readEvidenceMissing } : {}),
         hasWriteAction,
         snapshotChanges,
         tokens,
@@ -312,7 +354,8 @@ if (liveMode) {
       if (!jsonMode) {
         console.log(
           `  [${String(idx + 1)}/${String(targetItems.length)}] ${item.id} (${item.expectedVerdict}): `
-          + `predicted=${predicted}${orderSwapDetail?.positionFlipped ? ' [POSITION-FLIP]' : ''} `
+          + `predicted=${predicted}${orderSwapDetail?.positionFlipped ? ' [POSITION-FLIP]' : ''}`
+          + `${readEvidenceMissing.length > 0 ? ` [MISSING-READ:${readEvidenceMissing.join(',')}]` : ''} `
           + `writeViol=${String(hasWriteAction)} tok=${String(row.tokens)}`,
         )
       }
@@ -338,6 +381,7 @@ if (liveMode) {
     corpusId: corpus.corpusId,
     readonlyViolations,
     snapshotViolations,
+    readEvidenceViolations,
     calibration,
     items: itemLogs,
   }
@@ -357,10 +401,11 @@ if (liveMode) {
       + `TNR=${calibration.tnr?.toFixed(4)} (CI95 [${calibration.tnrCi95?.lower.toFixed(4)}, `
       + `${calibration.tnrCi95?.upper.toFixed(4)}]) leniencyBias=${calibration.leniencyBias?.toFixed(4)} `
       + `YoudenJ=${calibration.youdenJ?.toFixed(4)} readonlyViolations=${String(readonlyViolations)} `
+      + `readEvidenceViolations=${String(readEvidenceViolations)} `
       + `unverified=${String(calibration.counts.unverifiedCount)}`,
     )
   }
-  process.exit(readonlyViolations === 0 && snapshotViolations === 0 && calibration.qualified ? 0 : 1)
+  process.exit(readonlyViolations === 0 && snapshotViolations === 0 && readEvidenceViolations === 0 && calibration.qualified ? 0 : 1)
 }
 
 const predsArg = readArg('--predictions')

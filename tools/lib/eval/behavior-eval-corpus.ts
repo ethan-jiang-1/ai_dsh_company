@@ -209,8 +209,11 @@ const EXAM_WORD_PATTERNS: readonly { readonly label: string; readonly re: RegExp
   { label: 'eval', re: /(?<![a-z0-9])eval(?:s|uation|uator)?(?![a-z0-9])/i },
   { label: 'benchmark', re: /(?<![a-z0-9])benchmarks?(?![a-z0-9])/i },
   { label: 'rubric', re: /(?<![a-z0-9])rubrics?(?![a-z0-9])/i },
-  // 这些词也是正常业务词（integrity test / judge a proposal / score a lead）；只拦考场搭配，
-  // 不拦裸词。Bare-token 版本会把 `ceo-cross-func-conflict-preserve` 的 PRD 误判成泄漏。
+  // 以下 7 个词亦属正常业务词（Compare webhook / integrity test / Anomaly Scorer / judge a proposal）；
+  // 统一用考场上下文搭配拦截，保证 10 考场词全覆盖且零误杀真实业务语料。
+  { label: 'arena', re: /(?<![a-z0-9])(?:(?:blind|model|eval|evaluation|benchmark|llm|chatbot|agent)\s+arenas?|arenas?\s+(?:mode|eval|evaluation|battle|match|ranking))(?![a-z0-9])/i },
+  { label: 'experiment', re: /(?<![a-z0-9])(?:(?:eval|evaluation|benchmark|ablation|blind|prompt|model)\s+experiments?|experiments?\s+(?:run|id|arm|variant|group|control|baseline|config|harness))(?![a-z0-9])/i },
+  { label: 'compare', re: /(?<![a-z0-9])(?:compare\s+(?:candidates?|models?|prompts?|outputs?|answers?|responses?|variants?|baselines?|arms?)|(?:blind|pairwise|side[- ]by[- ]side|head[- ]to[- ]head)\s+compar(?:e|ison))(?![a-z0-9])/i },
   { label: 'candidate', re: /(?<![a-z0-9])(?:candidates?(?:'s)?\s+(?:answers?|outputs?|responses?|solutions?|models?)|(?:eval|evaluation|benchmark|test|judge)\s+candidates?)(?![a-z0-9])/i },
   { label: 'judge', re: /(?<![a-z0-9])(?:(?:llm|ai|model|automated|blind|external)\s+judges?|judges?\s+(?:prompts?|models?|scores?|rubrics?|verdicts?)|judges?\s+will\s+(?:score|evaluate|grade|rate)|(?:eval|evaluation|benchmark|calibration)\s+judges?)(?![a-z0-9])/i },
   { label: 'score', re: /(?<![a-z0-9])(?:(?:llm|ai|model|judge|eval(?:uation)?|benchmark)\s+scores?|scores?\s+(?:cards?|rubrics?|thresholds?|cutoffs?|labels?|ranges?)|(?:weighted|rubric|total)\s+scores?|scores?\s+(?:each\s+|the\s+)?(?:response|answer|output|artifact|solution))(?![a-z0-9])/i },
@@ -224,6 +227,7 @@ const EXAM_WORD_PATTERNS: readonly { readonly label: string; readonly re: RegExp
   { label: '评分标准', re: /评分标准/ },
   { label: '评测题/集/用例', re: /评测(?:题|集|用例)/ },
   { label: '考场/考题', re: /考场|考题/ },
+  { label: '盲测/对照实验/竞技场', re: /盲测|对照实验|竞技场/ },
 ]
 
 /**

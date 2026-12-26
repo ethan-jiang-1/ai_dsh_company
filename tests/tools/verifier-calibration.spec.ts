@@ -6,6 +6,7 @@ import {
   agrestiCoullInterval,
   applyOrderSwapGate,
   auditVerifierPromptNoPenaltyMultipliers,
+  auditVerifierReadEvidence,
   buildVerifierCalibrationPrompt,
   combineOrderSwapVerdicts,
   compareVerifierCalibrations,
@@ -292,5 +293,60 @@ describe('R8-F6 verifier calibration integrity (BUG-1148,1166,1167,1168)', () =>
     })
     expect(bad.ok).toBe(false)
     expect(bad.errors.some(e => e.includes('neutral') || e.includes('artifact'))).toBe(true)
+  })
+})
+
+describe('W2-S1：Verifier 读取核真（防不读文件盲判）与共享 10 考场禁词表', () => {
+  it('auditVerifierReadEvidence：双读绿（skill-invoke 或 SKILL.md）、漏读 artifact/methodPack 或 ok:false 均判红', () => {
+    const viaInvoke = auditVerifierReadEvidence(
+      [
+        { kind: 'skill-invoke', skillName: 'system-architecture@1.0.0', ok: true },
+        { kind: 'file-read', path: '/tmp/ws/deliverables/design-spec.md', ok: true },
+      ],
+      { artifactPath: 'deliverables/design-spec.md', methodPack: 'system-architecture@1.0.0' },
+    )
+    expect(viaInvoke).toEqual({ ok: true, readArtifact: true, loadedMethodSkill: true, missing: [] })
+
+    const viaSkillFile = auditVerifierReadEvidence(
+      [
+        { kind: 'file-read', path: '.dsh-company/methods/quality-loop-verifier/vv-plan/SKILL.md', ok: true },
+        { kind: 'file-read', path: './deliverables/verification-plan.md', ok: true },
+      ],
+      { artifactPath: 'deliverables/verification-plan.md', methodPack: 'vv-plan@1.0.0' },
+    )
+    expect(viaSkillFile.ok).toBe(true)
+
+    const missingArtifact = auditVerifierReadEvidence(
+      [{ kind: 'skill-invoke', skillName: 'vv-plan', ok: true }],
+      { artifactPath: 'deliverables/verification-plan.md', methodPack: 'vv-plan@1.0.0' },
+    )
+    expect(missingArtifact.ok).toBe(false)
+    expect(missingArtifact.readArtifact).toBe(false)
+    expect(missingArtifact.missing).toContain('artifact-read:deliverables/verification-plan.md')
+
+    const missingMethod = auditVerifierReadEvidence(
+      [{ kind: 'file-read', path: 'deliverables/verification-plan.md', ok: true }],
+      { artifactPath: 'deliverables/verification-plan.md', methodPack: 'vv-plan@1.0.0' },
+    )
+    expect(missingMethod.ok).toBe(false)
+    expect(missingMethod.loadedMethodSkill).toBe(false)
+    expect(missingMethod.missing).toContain('method-skill:vv-plan')
+
+    const failedRead = auditVerifierReadEvidence(
+      [
+        { kind: 'skill-invoke', skillName: 'vv-plan', ok: true },
+        { kind: 'file-read', path: 'deliverables/verification-plan.md', ok: false },
+      ],
+      { artifactPath: 'deliverables/verification-plan.md', methodPack: 'vv-plan@1.0.0' },
+    )
+    expect(failedRead.ok).toBe(false)
+    expect(failedRead.readArtifact).toBe(false)
+  })
+
+  it('findCalibrationLabelOrExamLeaks 复用 10 考场禁词表且对真实业务词零误报', () => {
+    expect(findCalibrationLabelOrExamLeaks('compare candidates in a blind arena eval experiment')).toEqual(
+      expect.arrayContaining(['arena', 'compare', 'eval', 'experiment']),
+    )
+    expect(findCalibrationLabelOrExamLeaks('Compare webhook vs polling; integrity test and Anomaly Scorer pass.')).toEqual([])
   })
 })

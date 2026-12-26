@@ -275,10 +275,11 @@ describe('Eval Wave 3 Slice 3B: behavioral corpus (15-20 cases, tier split, 1998
     expect(divergedPattern.errors.some(e => e.includes('pair-3-cfo-signoff-threshold'))).toBe(true)
 
     const driverSource = readFileSync(join(ROOT, 'tools/drivers/sdk-eval-driver.ts'), 'utf8')
-    const bridgeSource = readFileSync(join(ROOT, 'tools/drivers/sdk-eval-preset-bridge.ts'), 'utf8')
+    const bridgeSource = readFileSync(join(ROOT, 'tools/drivers/sdk-session-preset-bridge.ts'), 'utf8')
     for (const token of [
       'dsh-eval-',
       'eval.patch.yml',
+      'sdk-eval-preset-bridge',
       'company-eval-preset-bridge',
       'DSH_EVAL_PRESET',
       'eval-mock-msg',
@@ -291,6 +292,25 @@ describe('Eval Wave 3 Slice 3B: behavioral corpus (15-20 cases, tier split, 1998
     expect(driverSource).not.toContain('harness.run(')
     expect(driverSource).toContain('DSH_COMPANY_HOME: trialWorkspace')
     expect(driverSource).toContain('DSH_HOME: trialHome')
+
+    // W2-S1：10 考场禁词上下文搭配必拦 + 真实业务词零误杀。
+    for (const cleanBiz of [
+      'Compare webhook vs polling latency for customer integration.',
+      'Run the integrity test and Boundary tests before beta testers review Test Case #4.',
+      'Anomaly Scorer flags outliers and scores lead quality in CRM.',
+      'Please judge whether the Q4 pricing proposal fits our SMB segment.',
+    ]) {
+      expect(findExamWordLeaks(cleanBiz), cleanBiz).toEqual([])
+    }
+    for (const [leaked, expectedLabel] of [
+      ['compare candidates across two model prompts', 'compare'],
+      ['ablation experiment run for prompt variant', 'experiment'],
+      ['blind arena battle ranking for models', 'arena'],
+      ['llm judge will score each candidate response', 'judge'],
+      ['this is a test prompt for benchmark rubric', 'test'],
+    ] as const) {
+      expect(findExamWordLeaks(leaked), leaked).toContain(expectedLabel)
+    }
   })
 
   it('allows nested drafts, deliverable journals, and repeated single-role vp_cmo while blocking KB mutations', () => {
