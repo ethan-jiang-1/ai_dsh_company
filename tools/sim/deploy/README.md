@@ -61,7 +61,7 @@
 ## 五、常用命令（开箱即跑）
 
 ```sh
-# 0) 首次准备 gitignored env 文件（0600，自动写入随机 token 与本机 DEEPSEEK_API_KEY）
+# 0) 首次准备 gitignored env 文件（0600，自动写入随机 token 与本机 DEEPSEEK_API_KEY；已有文件默认拒绝覆盖，更新需 --force 或进程环境变量）
 pnpm exec tsx tools/deploy/prepare-env.ts
 
 # 1) 默认快排模拟（Hub + CEO/CFO/CMO 4 容器，keyless 证明隔离 + 隐私金丝雀 + Hub 同步/CAS + 沙箱 + 运维 CLI）
@@ -70,14 +70,19 @@ pnpm deploy:sim
 # 2) 重建最新瘦身镜像 + 跑真模型跨容器协作验收（需 DEEPSEEK_API_KEY）
 pnpm deploy:sim --build --live-llm
 
-# 3) 全量 6 席（7 容器）模拟
-pnpm deploy:sim --seats all
+# 3) 全量 6 席（7 容器）P-E-V 盲验命令（按需追加 --build；注入一次性 Nonce 并导出零结论纯坐标 Trace Manifest）
+pnpm deploy:sim --seats all --live-llm --nonce pev-20261226-demo --manifest runtime/tmp/pev-manifest-pev-20261226-demo.json
 
 # 4) 手工查看各席位 Web UI 链接 / 状态 / 停栈（保留 13 个命名卷）
 pnpm exec tsx tools/deploy/stack.ts urls --show-token
 pnpm exec tsx tools/deploy/stack.ts status
 pnpm exec tsx tools/deploy/stack.ts down
 ```
+
+> **P-E-V 盲验与事后痕迹口径**：
+> - 凡对外证明 `deploy:sim` 模拟结果成立，必走 [pev-verification](../../../.agents/skills/pev-verification/SKILL.md)（Planner 定验收合同与 `--nonce` → Executor 跑完留现场、只交 `--manifest` 退出并 `kill` → 独立 Validator 零转述盲查）。
+> - **哪些痕迹持久保留供 Validator 查证**：7 个活体容器/进程、13 个命名卷、`collaboration.json`、`company-s4-hub:/data/hub.sqlite`（含 `sim-notice-<nonce>`、`sim-<nonce>` 文档记录及 `consult`/`result` 行）、`company-s4-cfo` 收件箱 `collaboration-inbox.json`、以及 CEO 与 CFO `duty-*` 的 `.jsonl.zstd` 会话日志。
+> - **哪些不落盘或会清理（写验收合同时勿误判）**：`run.ts` 在 `finally` 中会自动删除各席容器内临时金丝雀文件与 `deliverables/sim-<nonce>` 草稿目录；Suite 4（`verify-sandbox.ts` 与 `rotate-seat-tokens.ts` dry-run）只输出 stdout，Validator 如需复核可直接只读重跑；`--seats all --live-llm` 的真模型委派（Suite 5）覆盖 **CEO → Hub → CFO** 一对跨容器委派，其余 4 席证明的是独立容器/独立卷/Web UI/`collaboration.json` 隔离。
 
 > **运行后状态与排障提示**：
 > - `pnpm deploy:sim` 结束后会自动删除各席容器内临时写入的金丝雀与模拟草稿文件，并**默认保留运行中的容器栈**以便你直接打开 Web UI 观察（执行 `pnpm exec tsx tools/deploy/stack.ts down` 即可安全停栈且保留 13 个命名卷）。

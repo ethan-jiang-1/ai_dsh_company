@@ -103,7 +103,7 @@ pnpm exec tsx tools/deploy/verify-docker.ts --no-cache
 ```
 
 - `verify-docker.ts` 不进 `pnpm test` 与 `pre-push`（命中容器面时 `pre-push` 只打印非阻塞提醒）；每次运行自动清理临时网络、容器与默认临时标签。
-- **重型多容器隔离与真模型跨容器协作模拟**（证明每席独立卷、私有金丝雀隔离、Hub 同步/CAS/通知、容器沙箱及 `--live-llm` 真模型跨容器委派）统一收口在 [`tools/sim/deploy/`](../sim/deploy/README.md)（`pnpm deploy:sim`），同样与日常 CI / `pre-push` 解耦。
+- **重型多容器隔离与真模型跨容器协作模拟**（证明每席独立卷、私有金丝雀隔离、Hub 同步/CAS/通知、容器沙箱及 `--live-llm` 真模型跨容器委派）统一收口在 [`tools/sim/deploy/`](../sim/deploy/README.md)（`pnpm deploy:sim`），同样与日常 CI / `pre-push` 解耦；**对外证明模拟结果成立时必走 [P-E-V 盲验纪律](../../.agents/skills/pev-verification/SKILL.md)**（`--nonce` + `--manifest` + 三代理零重叠盲验，严禁自跑自签）。
 - 业务/多席位协作/脚本错误分支优先走 `pnpm test`、`pnpm dev:team --with-hub` 与 `pnpm test:checks`（[deploy-scripts.test.ts](../../tests/checks/deploy-scripts.test.ts)），分层政策见 [docs/testing.md](../../docs/testing.md)。
 
 ## 环境与边界

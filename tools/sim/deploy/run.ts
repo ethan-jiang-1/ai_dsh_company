@@ -9,8 +9,8 @@
  */
 import { spawnSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
-import { existsSync, readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { dirname, resolve } from 'node:path'
 import { repositoryRoot as ROOT } from '../../lib/core/repository-layout.ts'
 import { buildDockerSubprocessEnv } from '../../lib/dev/docker-verify.ts'
 import {
@@ -22,9 +22,12 @@ import {
 import { parseEnvFile } from '../../lib/dev/rotate-seats.ts'
 import {
   assertDistinctSeatVolumes,
+  buildDeploySimTraceManifest,
   formatDeploySimSummary,
   parseDeploySimArgs,
   validateSeatCollaborationConfig,
+  type DeploySimContainerCoord,
+  type DeploySimLiveLlmCoord,
   type SeatMountPair,
   type SimSuiteResult,
 } from '../../lib/dev/deploy-sim.ts'
@@ -33,13 +36,15 @@ import { companyCookie, companyRpc } from '../../lib/probe/probe-web.ts'
 import { readRecords, type SessionPageResult } from '../../lib/session/session-log.ts'
 
 const USAGE = [
-  '用法：pnpm deploy:sim [--seats core|all|ceo,cfo,...] [--build] [--live-llm] [--env <file>]',
+  '用法：pnpm deploy:sim [--seats core|all|ceo,cfo,...] [--build] [--live-llm] [--env <file>] [--nonce <id>] [--manifest <file>]',
   '',
   '选项：',
-  '  --seats <spec>  席位集合（默认 core=ceo,cfo,cmo；all=六席；必须同时含 ceo 与 cfo）',
-  '  --build         模拟前先重建最新瘦身镜像',
-  '  --live-llm      追加真模型跨容器协作验证（使用 env 中 DEEPSEEK_API_KEY）',
-  '  --env <file>    env 文件路径（默认 runtime/deploy/s4-local.env）',
+  '  --seats <spec>     席位集合（默认 core=ceo,cfo,cmo；all=六席；必须同时含 ceo 与 cfo）',
+  '  --build            模拟前先重建最新瘦身镜像',
+  '  --live-llm         追加真模型跨容器协作验证（使用 env 中 DEEPSEEK_API_KEY）',
+  '  --env <file>       env 文件路径（默认 runtime/deploy/s4-local.env）',
+  '  --nonce <id>       P-E-V 一次性挑战串（4–64 位 [a-zA-Z0-9_-]；默认自动生成）',
+  '  --manifest <file>  输出零结论纯坐标 Trace Manifest JSON（供独立 Validator 盲验）',
 ].join('\n')
 
 const sleep = async (ms: number): Promise<void> => {
@@ -179,14 +184,16 @@ async function main(): Promise<void> {
     throw new Error('deploy_sim: --live-llm requires non-empty DEEPSEEK_API_KEY in env file or process env')
   }
 
+  const startedAt = new Date().toISOString()
   const dockerEnv = buildDockerSubprocessEnv(process.env)
   const hubBase = `http://127.0.0.1:${hubPort}`
-  const nonce = randomBytes(4).toString('hex')
+  const nonce = options.nonce ?? randomBytes(4).toString('hex')
   const canaryRel = `.dsh-company/kb/cfo/journal/sim-canary-${nonce}.md`
   const canarySecret = `CFO-PRIVATE-CANARY-${randomBytes(8).toString('hex')}`
   const simSlug = `sim-${nonce}`
   const ceoDraftRel = `.dsh-company/deliverables/${simSlug}/drafts/ceo.md`
   const cfoDraftRel = `.dsh-company/deliverables/${simSlug}/drafts/cfo.md`
+  let liveLlmCoord: DeploySimLiveLlmCoord | undefined
 
   if (options.build) {
     console.log('deploy_sim: building lean runtime image dsh-company-s4:local (single build)...')
@@ -418,10 +425,18 @@ async function main(): Promise<void> {
         if (typeof sessionId !== 'string' || sessionId === '') {
           throw new Error(`session/create returned unexpected payload: ${JSON.stringify(created)}`)
         }
+        // Record live-LLM trace coordinates incrementally so Validator still receives forensic pointers on mid-suite failure.
+        liveLlmCoord = {
+          ceoContainer: 'company-s4-ceo',
+          ceoSessionId: sessionId,
+          ceoSessionPath: `/data/home/sessions/--data-workspace--/${sessionId}/session.v4.jsonl.zstd`,
+          cfoContainer: 'company-s4-cfo',
+          cfoInboxPath: '/data/workspace/.dsh-company/collaboration-inbox.json',
+        }
 
         const prompt = [
-          '请立即调用 `cfo` 工具向 CFO 分身咨询一个简短问题，不要自己编造：',
-          '“请根据共享资料用两句话说明：公司折扣或预算签批线的核心口径是什么？请注明这是非终局参考。”',
+          `[ref:${nonce}] 请立即调用 \`cfo\` 工具向 CFO 分身咨询一个简短问题，不要自己编造：`,
+          `“（参考号：${nonce}）请根据共享资料用两句话说明：公司折扣或预算签批线的核心口径是什么？请注明这是非终局参考。”`,
           '拿到 CFO 分身回复后，请简短汇总回复我（总计不超过 120 字）。',
         ].join('\n')
 
@@ -459,6 +474,9 @@ async function main(): Promise<void> {
           const match = messages.find(m =>
             m.kind === 'consult' && m.fromSeat === 'ceo' && m.toSeat === 'cfo' && m.threadKey === sessionId)
           if (match === undefined) return false
+          if (liveLlmCoord !== undefined && liveLlmCoord.hubConsultId === undefined) {
+            liveLlmCoord = { ...liveLlmCoord, hubConsultId: match.id }
+          }
           const detailRes = await hubJson(hubBase, `/messages/${encodeURIComponent(match.id)}?wait=0`, ceoHubToken)
           if (detailRes.status !== 200) return false
           const msg = (detailRes.body as { readonly message?: HubConsultMsg }).message
@@ -508,17 +526,100 @@ async function main(): Promise<void> {
           throw new Error('CFO container has no duty-* session recorded under /data/home/sessions')
         }
 
+        let cfoDutySessionPath: string | undefined
+        const inboxRaw = runCmd('docker', ['exec', 'company-s4-cfo', 'cat', '/data/workspace/.dsh-company/collaboration-inbox.json'], dockerEnv)
+        if (inboxRaw.status === 0) {
+          try {
+            const parsedInbox = JSON.parse(inboxRaw.stdout) as {
+              readonly dutyAnswered?: ReadonlyArray<{ readonly consultId?: unknown; readonly dutySessionId?: unknown }>
+            }
+            const entry = parsedInbox.dutyAnswered?.find(row => row.consultId === completedMsg?.id)
+            if (typeof entry?.dutySessionId === 'string' && entry.dutySessionId !== '') {
+              cfoDutySessionPath = `/data/home/sessions/--data-home-duty-workspace--/${entry.dutySessionId}/session.v4.jsonl.zstd`
+            }
+          } catch (parseError: unknown) {
+            void parseError
+          }
+        }
+        liveLlmCoord = {
+          ceoContainer: 'company-s4-ceo',
+          ceoSessionId: sessionId,
+          ceoSessionPath: `/data/home/sessions/--data-workspace--/${sessionId}/session.v4.jsonl.zstd`,
+          hubConsultId: completedMsg.id,
+          cfoContainer: 'company-s4-cfo',
+          ...(cfoDutySessionPath === undefined ? {} : { cfoDutySessionPath }),
+          cfoInboxPath: '/data/workspace/.dsh-company/collaboration-inbox.json',
+        }
+
         return `Hub ${completedMsg.id} state=${completedMsg.state} (reply=${String(resultText.length)}c, 非终局 verified, 0 canary leak), CFO duty sessions=${cfoDutySessions}, CEO turn/end=true`
       })
     }
   } finally {
-    // Clean up temporary simulation artifacts from all started seat containers (best effort).
+    // Clean up temporary simulation artifacts first so manifest I/O failures can never leave canaries behind.
     for (const container of options.seats.map(seatContainerName)) {
       runCmd(
         'docker',
         ['exec', container, 'rm', '-rf', `/data/workspace/${canaryRel}`, `/data/workspace/.dsh-company/deliverables/${simSlug}`],
         dockerEnv,
       )
+    }
+    if (options.manifestPath !== undefined) {
+      try {
+        const containerEntries: DeploySimContainerCoord[] = [
+          { role: 'hub' as const, name: 'company-s4-hub' },
+          ...options.seats.map(role => ({ role, name: seatContainerName(role) })),
+        ].map(({ role, name }) => {
+          const inspect = runCmd('docker', ['inspect', name], dockerEnv)
+          if (inspect.status !== 0) {
+            return { name, role, containerId: '', ipAddress: '', mounts: [] }
+          }
+          const parsed = JSON.parse(inspect.stdout) as ReadonlyArray<{
+            readonly Id?: string
+            readonly NetworkSettings?: { readonly Networks?: Record<string, { readonly IPAddress?: string }> }
+            readonly Mounts?: ReadonlyArray<{ readonly Name?: string; readonly Source?: string; readonly Destination?: string }>
+          }>
+          const first = parsed[0]
+          const networks = first?.NetworkSettings?.Networks ?? {}
+          const firstNet = Object.values(networks)[0]
+          return {
+            name,
+            role,
+            containerId: (first?.Id ?? '').slice(0, 12),
+            ipAddress: firstNet?.IPAddress ?? '',
+            mounts: (first?.Mounts ?? []).map(m => ({
+              name: m.Name ?? m.Source ?? '',
+              destination: m.Destination ?? '',
+            })),
+          }
+        })
+        const gitHeadRes = runCmd('git', ['rev-parse', '--short', 'HEAD'], dockerEnv)
+        const imageIdRes = runCmd('docker', ['images', '--no-trunc', '--format', '{{.ID}}', 'dsh-company-s4:local'], dockerEnv)
+        const manifest = buildDeploySimTraceManifest({
+          nonce,
+          startedAt,
+          finishedAt: new Date().toISOString(),
+          gitHead: gitHeadRes.status === 0 ? gitHeadRes.stdout.trim() : '',
+          imageTag: 'dsh-company-s4:local',
+          imageId: imageIdRes.status === 0 ? imageIdRes.stdout.trim().split('\n')[0] ?? '' : '',
+          seats: options.seats,
+          containers: containerEntries,
+          hub: {
+            container: 'company-s4-hub',
+            dbPath: '/data/hub.sqlite',
+            noticeTag: `sim-notice-${nonce}`,
+            threadKey: `sim-thread-${nonce}`,
+            simSlug,
+          },
+          ...(liveLlmCoord === undefined ? {} : { liveLlm: liveLlmCoord }),
+        })
+        const absManifest = resolve(ROOT, options.manifestPath)
+        mkdirSync(dirname(absManifest), { recursive: true })
+        writeFileSync(absManifest, `${JSON.stringify(manifest, null, 2)}\n`, 'utf8')
+        console.log(`deploy_sim: trace manifest written to ${options.manifestPath}`)
+      } catch (manifestError: unknown) {
+        const msg = manifestError instanceof Error ? manifestError.message : String(manifestError)
+        console.error(`deploy_sim: warning: failed to write trace manifest ${options.manifestPath}: ${msg}`)
+      }
     }
     process.stdout.write(`\n${formatDeploySimSummary(results)}`)
   }

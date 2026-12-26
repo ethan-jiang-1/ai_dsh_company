@@ -9,6 +9,11 @@
 |---|---|---|---|
 | [`deploy/`](./deploy/) | `pnpm deploy:sim` | 本机 Docker 多容器高保真隔离与跨节点协作（1 Hub + 3/6 独立席位容器 + 可选 `--live-llm` 真模型协作） | 改 `Dockerfile`/容器入口、改跨节点协作或 Hub 协议、升 `vendor/dsh` pin、重大发版/上线前 |
 
+## 验收纪律（P-E-V 盲验：只靠事实和日志）
+
+所有重型模拟的验收结论**不得凭执行者自报放行**，必须按 [**P-E-V 盲验纪律**](../../.agents/skills/pev-verification/SKILL.md)（[决策 Note](../../notes/implemented/process/2026-12-26-pev-blind-trace-verification.md)）执行：
+- **Planner（Main Agent）** 定验收合同与一次性 `--nonce` → **Executor（Subagent 1）** 实跑并保留现场、仅交纯坐标 `--manifest` 后退出 → **Validator（独立 Subagent 2，零 Executor 上下文）** 仅凭原始容器/卷/SQLite/日志核验本次 `Nonce` 并独立反推结论。
+
 ## 与仓库其他目录的边界
 
 - **`tools/deploy/`**：真实的部署配方与运维工具（`Dockerfile`、`compose.yaml`、`stack.ts`、`hub-entry.ts`、`node-entry.ts`、备份/恢复/轮换、`verify-docker.ts`、`cloud/`）。`tools/sim/deploy/` 消费这些配方并在其上做全链路隔离与协作模拟验收。

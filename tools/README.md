@@ -14,7 +14,7 @@
 | [`repo/`](./repo/) | 维护仓库自身：收敛、索引 / census / 覆盖生成物、清理、**升 pin 簿记（`sync-dsh`）** | 会改仓库文件（tracked 或 gitignored） |
 | [`release/`](./release/) | 产出仓库外的字节：tarball、安装手册、市场索引 | `_dist/` 与发布 manifest |
 | [`deploy/`](./deploy/) | S4 部署：本机 Docker compose（hub + 六角色、私有网络、持久卷）；云端 TLS 模板另立 | 容器 / 卷 / 本地部署文件 |
-| [`sim/`](./sim/) | 重型按需模拟专区（如多容器部署协作模拟 `sim/deploy/`；不进日常 CI） | 启动/校验隔离模拟容器或临时状态 |
+| [`sim/`](./sim/) | 重型按需模拟专区（如多容器部署协作模拟 `sim/deploy/`；不进日常 CI；验收必走 [P-E-V 盲验](../.agents/skills/pev-verification/SKILL.md)） | 启动/校验隔离模拟容器或临时状态（留现场供独立 Validator 只读取证） |
 
 `dev/`、`repo/`、`release/`、`deploy/`、`sim/` 都会留下东西（环境 / 仓库文件 / `_dist` / 容器卷 / 模拟状态）；`archive/` 只保留已耗仪器。拿不准时先看工具头注的「何时跑」，再决定进哪个门；只读视图（运行态、诊断、notes 审计、证据导出）不在这里，走 `probes/analyze/`（例外：纯查询 `repo/snapshot-path.ts` 已在例外表登记）。
 

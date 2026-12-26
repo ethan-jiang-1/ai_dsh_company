@@ -16,7 +16,108 @@ export interface DeploySimOptions {
   readonly envFile: string
   readonly build: boolean
   readonly liveLlm: boolean
+  readonly nonce?: string
+  readonly manifestPath?: string
   readonly help: boolean
+}
+
+export interface DeploySimMountCoord {
+  readonly name: string
+  readonly destination: string
+}
+
+export interface DeploySimContainerCoord {
+  readonly name: string
+  readonly role: 'hub' | DockerSeatRole
+  readonly containerId: string
+  readonly ipAddress: string
+  readonly mounts: readonly DeploySimMountCoord[]
+}
+
+export interface DeploySimLiveLlmCoord {
+  readonly ceoContainer: string
+  readonly ceoSessionId: string
+  readonly ceoSessionPath: string
+  readonly hubConsultId?: string
+  readonly cfoContainer: string
+  readonly cfoDutySessionPath?: string
+  readonly cfoInboxPath: string
+}
+
+export interface DeploySimTraceManifestInput {
+  readonly nonce: string
+  readonly startedAt: string
+  readonly finishedAt: string
+  readonly gitHead: string
+  readonly imageTag: string
+  readonly imageId: string
+  readonly seats: readonly DockerSeatRole[]
+  readonly containers: readonly DeploySimContainerCoord[]
+  readonly hub: {
+    readonly container: string
+    readonly dbPath: string
+    readonly noticeTag: string
+    readonly threadKey: string
+    readonly simSlug: string
+  }
+  readonly liveLlm?: DeploySimLiveLlmCoord
+}
+
+export interface DeploySimTraceManifest extends DeploySimTraceManifestInput {
+  readonly schemaVersion: 1
+}
+
+const SIM_NONCE_PATTERN = /^[a-zA-Z0-9][a-zA-Z0-9_-]{3,63}$/u
+
+export function validateSimNonce(raw: string): string {
+  const trimmed = raw.trim()
+  if (!SIM_NONCE_PATTERN.test(trimmed)) {
+    throw new Error(
+      `deploy_sim: invalid --nonce ${JSON.stringify(raw)} (expected 4-64 chars starting with [a-zA-Z0-9], body [a-zA-Z0-9_-])`,
+    )
+  }
+  return trimmed
+}
+
+export function buildDeploySimTraceManifest(input: DeploySimTraceManifestInput): DeploySimTraceManifest {
+  const nonce = validateSimNonce(input.nonce)
+  const hub = {
+    container: input.hub.container,
+    dbPath: input.hub.dbPath,
+    noticeTag: input.hub.noticeTag,
+    threadKey: input.hub.threadKey,
+    simSlug: input.hub.simSlug,
+  }
+  const liveLlm: DeploySimLiveLlmCoord | undefined = input.liveLlm === undefined
+    ? undefined
+    : {
+      ceoContainer: input.liveLlm.ceoContainer,
+      ceoSessionId: input.liveLlm.ceoSessionId,
+      ceoSessionPath: input.liveLlm.ceoSessionPath,
+      ...(input.liveLlm.hubConsultId === undefined ? {} : { hubConsultId: input.liveLlm.hubConsultId }),
+      cfoContainer: input.liveLlm.cfoContainer,
+      ...(input.liveLlm.cfoDutySessionPath === undefined ? {} : { cfoDutySessionPath: input.liveLlm.cfoDutySessionPath }),
+      cfoInboxPath: input.liveLlm.cfoInboxPath,
+    }
+  return {
+    schemaVersion: 1,
+    nonce,
+    startedAt: input.startedAt,
+    finishedAt: input.finishedAt,
+    gitHead: input.gitHead,
+    imageTag: input.imageTag,
+    imageId: input.imageId,
+    seats: [...input.seats],
+    containers: input.containers.map(container => ({
+      name: container.name,
+      role: container.role,
+      containerId: container.containerId,
+      ipAddress: container.ipAddress,
+      mounts: container.mounts.map(mount => ({ name: mount.name, destination: mount.destination })),
+    })),
+    hub,
+    ...(liveLlm === undefined ? {} : { liveLlm }),
+  }
 }
 
 export interface SeatMountPair {
@@ -54,6 +155,8 @@ export function parseDeploySimArgs(argv: readonly string[]): DeploySimOptions {
   let envFile = DEFAULT_DOCKER_ENV_REL
   let build = false
   let liveLlm = false
+  let nonce: string | undefined
+  let manifestPath: string | undefined
 
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i] ?? ''
@@ -67,6 +170,12 @@ export function parseDeploySimArgs(argv: readonly string[]): DeploySimOptions {
       build = true
     } else if (arg === '--live-llm') {
       liveLlm = true
+    } else if (arg === '--nonce') {
+      nonce = validateSimNonce(readNextValue(argv, i, '--nonce'))
+      i += 1
+    } else if (arg === '--manifest') {
+      manifestPath = readNextValue(argv, i, '--manifest')
+      i += 1
     } else {
       throw new Error(`deploy_sim: unknown argument ${JSON.stringify(arg)}`)
     }
@@ -75,7 +184,15 @@ export function parseDeploySimArgs(argv: readonly string[]): DeploySimOptions {
   if (!seats.includes('ceo') || !seats.includes('cfo')) {
     throw new Error('deploy_sim: --seats must include both "ceo" and "cfo" for cross-seat collaboration proof')
   }
-  return { seats, envFile, build, liveLlm, help: false }
+  return {
+    seats,
+    envFile,
+    build,
+    liveLlm,
+    ...(nonce === undefined ? {} : { nonce }),
+    ...(manifestPath === undefined ? {} : { manifestPath }),
+    help: false,
+  }
 }
 
 export function assertDistinctSeatVolumes(mounts: readonly SeatMountPair[]): void {

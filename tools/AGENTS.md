@@ -11,7 +11,7 @@
 | 改仓库自身：索引 / census / 清理 / 升 pin 簿记 | [`repo/`](./repo/) | `checks-index.ts` · `test-census.ts` · `e2e-clean.ts` · `sync-dsh.ts` |
 | 产出仓库外的发布字节与安装手册 | [`release/`](./release/) | `release.ts` · `export-dist.ts` · `market-index.ts` |
 | S4 部署：本地 Docker 栈 / 之后的云端 TLS 模板 | [`deploy/`](./deploy/) | `compose.yaml` · `Dockerfile` · `stack.ts` · `prepare-env.ts` |
-| 重型按需模拟专区（与日常 CI/pre-push 解耦） | [`sim/`](./sim/) | [`sim/README.md`](./sim/README.md) · [`sim/deploy/`](./sim/deploy/)（`pnpm deploy:sim`） |
+| 重型按需模拟专区（与日常 CI/pre-push 解耦；验收必走 P-E-V） | [`sim/`](./sim/) | [`sim/README.md`](./sim/README.md) · [`sim/deploy/`](./sim/deploy/)（`pnpm deploy:sim`） · [P-E-V 纪律](../.agents/skills/pev-verification/SKILL.md) |
 | 共享地基，不是入口；只被其他工具 import | [`lib/`](./lib/) | `core/` · `dev/` · `probe/` · `release/` · `repo/` · `session/` · `company/` · `eval/` |
 | 真实进程 / 浏览器 / 子进程驱动，只由入口调用 | [`drivers/`](./drivers/) | `playwright.ts` · `cdp-driver.ts` · `dev-process.ts` |
 | 已耗的一次性仪器 | [`archive/`](./archive/) | 保留只为可复现 |
@@ -33,3 +33,4 @@
   `tools/drivers/`，共享纯逻辑才进 `tools/lib/`。
 - **S4-local**：`tools/deploy/` 的 compose 使用私有 Docker 网络与独立卷；`local` 不写死 TLS；
   `prepare-env.ts` 只把随机 token 写进 gitignored 的 `runtime/deploy/s4-local.env`，不打印密钥。
+- **模拟运行与验收（`tools/sim/` / Docker）**：凡跑或验多容器/headless 模拟，严禁单代理自跑自签，必须走 [pev-verification](../.agents/skills/pev-verification/SKILL.md)（Planner 定验收合同与一次性 `--nonce` → Executor 实跑留现场、仅交 `--manifest` 退出并 `kill` → 独立 Validator 只凭容器/SQLite/原始日志反推 + 三份 `transcript.jsonl` 防串通证明）。
