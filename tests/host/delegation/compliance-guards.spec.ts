@@ -2029,13 +2029,13 @@ describe('BUG-1008/1010：分隔符归一化防冒充与非角色名 ceo 子会�
 
     expect(guards.length).toBeGreaterThan(0)
 
-    // 1. 同轮先发 quality_loop_produce，紧跟 quality_loop_verify → 同轮竞态被阻断
+    // 1. 同一步先发 quality_loop_produce，紧跟 quality_loop_verify → 同 step 竞态被阻断
     expect(evalVp('quality_loop_produce', { name: 'prd-drafter', prompt: 'method: requirements-trace@1.0.0' })).toBeUndefined()
     expect(evalVp('quality_loop_verify', { name: 'prd-verifier', prompt: 'method: requirements-trace@1.0.0' }))
       .toContain('producer is still running')
 
-    // 2. 父会话 turn/end 结束同轮态；同时 producer 刚 attach 时 rootOf 仍抛 UNAUTHORIZED，之后 resident.set 生效
-    emitOn(vp.scope, 'session/event', vpSession, { type: 'turn/end' })
+    // 2. 父会话同 turn 内 step/end（无 turn/end）；producer 刚 attach 时 rootOf 仍抛 UNAUTHORIZED，之后 resident.set 生效
+    emitOn(vp.scope, 'session/event', vpSession, { type: 'step/end' })
     const prod = makeAgentScope('quality-loop-producer', prodSession)
     emitOn(host, 'agent/created', { agent: prod.agent })
     await flushInjectTick()
@@ -2044,7 +2044,7 @@ describe('BUG-1008/1010：分隔符归一化防冒充与非角色名 ceo 子会�
     expect(evalVp('quality_loop_verify', { name: 'prd-verifier', prompt: 'method: requirements-trace@1.0.0' }))
       .toContain('producer is still running')
 
-    // 3. producer 发出 turn/end → verify 放行
+    // 3. producer 发出 turn/end → 同一 VP-Eng turn 内（无需 VP-Eng turn/end）verify 立即放行
     emitOn(prod.scope, 'session/event', prodSession, { type: 'turn/end' })
     expect(evalVp('quality_loop_verify', { name: 'prd-verifier', prompt: 'method: requirements-trace@1.0.0' })).toBeUndefined()
 

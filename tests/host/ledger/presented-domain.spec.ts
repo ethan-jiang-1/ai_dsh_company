@@ -710,10 +710,27 @@ describe('W3-S1：presented-ledger 可选 finalSha256 绑定与向后兼容', ()
       actual: sha256Text('# Tampered After Present\n'),
     })
 
-    // 3. 人工 audit true 同步刷新 finalSha256
+    // 3. 人工 audit true 同步刷新 finalSha256；audit false 清除陈旧摘要；__proto__ 键安全往返
     writeFileSync(join(dir, 'final.md'), '# Audited Final v2\n', 'utf8')
     const audited = await auditLedger(env.workspace, store, rel, true, new Date('2026-12-26T01:00:00.000Z'))
     expect(audited.warning).toBeUndefined()
     expect(audited.ledger?.finalSha256?.[rel]).toBe(sha256Text('# Audited Final v2\n'))
+
+    const vetoed = await auditLedger(env.workspace, store, rel, false, new Date('2026-12-26T02:00:00.000Z'))
+    expect(vetoed.warning).toBeUndefined()
+    expect(vetoed.ledger?.finalSha256).toBeUndefined()
+
+    const protoHex = sha256Text('# proto\n')
+    writeFileSync(
+      presentedLedgerPath(env.workspace),
+      `{"schema":1,"updatedAt":"2026-12-26T00:00:00.000Z","paths":{},"slugs":{},"finalSha256":{"__proto__":"${protoHex}"}}`,
+      'utf8',
+    )
+    const protoHashState = readPresentedLedger(env.workspace)
+    expect(protoHashState.status).toBe('ok')
+    if (protoHashState.status === 'ok') {
+      expect(Object.getPrototypeOf(protoHashState.ledger.finalSha256)).toBeNull()
+      expect(Object.hasOwn(protoHashState.ledger.finalSha256 ?? {}, '__proto__')).toBe(true)
+    }
   })
 })

@@ -73,31 +73,26 @@ function resolveReviewedArtifactSha256(
   deliverableDirRel: string,
   headerArtifactField: string | undefined,
 ): string | undefined {
-  const candidates: string[] = []
-  if (headerArtifactField !== undefined && headerArtifactField.trim() !== '') {
-    candidates.push(headerArtifactField.trim())
-  }
+  let briefArtifactRel: string | undefined
   const briefPath = resolve(anchorRoot, deliverableDirRel, 'quality-loop/brief.md')
   if (plainFileProblem(anchorRoot, briefPath) === null) {
     const brief = readBoundedRegularFileNoFollow(briefPath, 256 * 1024)
     if (brief.ok) {
       const m = BRIEF_ARTIFACT_PATH_RE.exec(brief.text)
-      if (m?.[1] !== undefined && m[1].trim() !== '') candidates.push(m[1].trim())
+      if (m?.[1] !== undefined && m[1].trim() !== '') briefArtifactRel = m[1].trim()
     }
   }
-  candidates.push('final.md')
-
+  // 单一权威目标（与 prd-gate 同口径）：显式 header.artifact > brief.md 产物路径 > final.md，
+  // 显式目标缺失或越界时直接 fail-closed 返回 undefined，绝不静默回退到 final.md。
+  const rawCandidate = headerArtifactField?.trim() || briefArtifactRel || 'final.md'
   const deliverableAbs = canonicalPath(resolve(anchorRoot, deliverableDirRel))
-  for (const rawCandidate of candidates) {
-    const candidateAbs = rawCandidate.startsWith(`${RUN_BUNDLE_DIR}/`)
-      ? resolve(anchorRoot, rawCandidate)
-      : resolve(anchorRoot, deliverableDirRel, rawCandidate)
-    if (plainFileProblem(anchorRoot, candidateAbs) !== null) continue
-    if (!isInside(deliverableAbs, canonicalPath(candidateAbs))) continue
-    const bounded = readBoundedRegularFileNoFollow(candidateAbs, 2 * 1024 * 1024)
-    if (bounded.ok) return sha256RawUtf8(bounded.text)
-  }
-  return undefined
+  const candidateAbs = rawCandidate.startsWith(`${RUN_BUNDLE_DIR}/`)
+    ? resolve(anchorRoot, rawCandidate)
+    : resolve(anchorRoot, deliverableDirRel, rawCandidate)
+  if (plainFileProblem(anchorRoot, candidateAbs) !== null) return undefined
+  if (!isInside(deliverableAbs, canonicalPath(candidateAbs))) return undefined
+  const bounded = readBoundedRegularFileNoFollow(candidateAbs, 2 * 1024 * 1024)
+  return bounded.ok ? sha256RawUtf8(bounded.text) : undefined
 }
 
 interface SandboxPolicyLike {

@@ -212,9 +212,9 @@ function checkQualityLoopDirectory(
         if (artRead.kind === 'unsafe') return { kind: 'unsafe', file: artifactRel, reason: artRead.reason }
         if (artRead.kind === 'missing') {
           errors.push(`quality-loop/${entry.file}: artifact-sha256 declared but target artifact "${artifactRel}" is missing`)
-          continue
+        } else {
+          expectedArtifactSha = sha256Utf8(artRead.text)
         }
-        expectedArtifactSha = sha256Utf8(artRead.text)
       }
       const checked = checkVerdictText(
         read.text,

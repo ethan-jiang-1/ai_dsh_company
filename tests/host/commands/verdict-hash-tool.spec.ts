@@ -115,5 +115,20 @@ describe('BUG-1097：verdict-hash-tool check 范围与文件大小守卫', () =>
     const briefFixed = await tool.execute({ action: 'fix', path: verdictRel }, exec)
     expect(briefFixed.ok).toBe(true)
     expect(briefFixed.artifactHash).toMatch(/^[0-9a-f]{64}$/u)
+
+    // 即使 final.md 存在，显式 brief/header 目标缺失或越界逃逸也绝不静默回退到 final.md
+    writeFileSync(join(ws, '.dsh-company/deliverables/m2/final.md'), '# Unrelated Final\n', 'utf8')
+    rmSync(join(ws, '.dsh-company/deliverables/m2/drafts/prd.md'))
+    expect(await tool.execute({ action: 'fix', path: verdictRel }, exec)).toMatchObject({ ok: false, errorCode: 'PATH_INVALID' })
+    expect(await tool.execute({ action: 'check', path: verdictRel }, exec)).toMatchObject({ ok: false, errorCode: 'ARTIFACT_MISMATCH' })
+
+    mkdirSync(join(ws, '.dsh-company/kb'), { recursive: true })
+    writeFileSync(join(ws, '.dsh-company/kb/org.md'), '# Org\n', 'utf8')
+    writeFileSync(
+      join(ws, verdictRel),
+      '<!-- quality-loop: round=1 session=s1 preset=quality-loop-verifier depth=2 producer=p1 method=requirements-trace@1.0.0 artifact=../../kb/org.md body-sha256=to-fill artifact-sha256=to-fill -->\n## Verdict: pass\n',
+      'utf8',
+    )
+    expect(await tool.execute({ action: 'fix', path: verdictRel }, exec)).toMatchObject({ ok: false, errorCode: 'PATH_INVALID' })
   })
 })
