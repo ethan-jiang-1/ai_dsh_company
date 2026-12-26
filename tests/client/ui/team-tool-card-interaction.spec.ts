@@ -13,7 +13,7 @@ describe('团队工具卡交互（静默轻行与聚焦卡）', () => {
     const inspect = vi.fn()
     const host = document.createElement('div')
     document.body.append(host)
-    const root = createRoot(host)
+    let root = createRoot(host)
     try {
       const errorBlock = {
         kind: 'tool-result', seq: 1, time: 0, callId: 'c1',
@@ -33,10 +33,12 @@ describe('团队工具卡交互（静默轻行与聚焦卡）', () => {
       const stoppedBlock = {
         kind: 'tool-result', seq: 2, time: 0, callId: 'c2',
         call: { name: 'spawn_teammate', argsRaw: JSON.stringify({ name: 'vp-eng', description: '这是一段超过六十个字符的详细委派任务描述，确保默认处于可展开状态并验证键盘回车与空格键均可切换详情展开收起。' }) },
-        callTime: 0, content: [{ type: 'text', text: 'spawned ok' }], isError: false, stopped: true, subCalls: [],
+        callTime: 0, content: [{ type: 'text', text: 'spawned ok' }], isError: false, subCalls: [],
       }
+      act(() => { root.unmount() })
+      root = createRoot(host)
       await act(async () => {
-        root.render(createElement(TeamToolCard, { key: 'focus', toolName: 'spawn_teammate', block: stoppedBlock, inspect } as Parameters<typeof TeamToolCard>[0]))
+        root.render(createElement(TeamToolCard, { toolName: 'spawn_teammate', block: stoppedBlock, inspect } as Parameters<typeof TeamToolCard>[0]))
       })
       const trigger = host.querySelector('[role="button"][aria-expanded]') as HTMLDivElement
       await act(async () => { trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })) })
