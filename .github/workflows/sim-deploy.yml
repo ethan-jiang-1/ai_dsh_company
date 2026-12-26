@@ -2,7 +2,7 @@
 # 触发纪律：100% 显式按需（workflow_dispatch 或提交消息含 [sim-deploy] / [sim-arm64]）；
 # 常规 push / PR / 定时任务零触发，绝不拖慢平时研发流程。
 # 分工边界（见 notes/implemented/architecture/2026-12-26-sim-registry-and-cloud-l2-workflow.md）：
-# - 日常宿主单测/门禁/真浏览器仍由 ci.yml（macos-latest）单一认证；
+# - 日常宿主单测/门禁/真浏览器仍由 ci.yml（ubuntu-latest）单一认证；
 # - L1 单构建容器冒烟仍由 docker-smoke.yml（ubuntu-latest + verify-docker.ts）负责；
 # - 本工作流专职 L2 全量 keyless 多容器隔离模拟（tools/sim/deploy/run.ts + inspect.ts），
 #   使用 GHCR 专用滚动 tag 缓存（type=registry,mode=max）避免挤占 10 GB actions/cache 额度。

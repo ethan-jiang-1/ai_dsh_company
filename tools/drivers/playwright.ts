@@ -51,7 +51,10 @@ export async function launchChromium(chromiumApi: PlaywrightChromium): Promise<P
     return await chromiumApi.launch()
   } catch (error: unknown) {
     if (!String(error).includes("Executable doesn't exist")) throw error
-    const cache = process.env.PLAYWRIGHT_BROWSERS_PATH ?? join(homedir(), 'Library/Caches/ms-playwright')
+    const defaultCache = process.platform === 'darwin'
+      ? join(homedir(), 'Library/Caches/ms-playwright')
+      : join(homedir(), '.cache/ms-playwright')
+    const cache = process.env.PLAYWRIGHT_BROWSERS_PATH ?? defaultCache
     if (!existsSync(cache)) throw error
     const roots = readdirSync(cache)
       .filter(name => name.startsWith('chromium_headless_shell-') || name.startsWith('chromium-'))

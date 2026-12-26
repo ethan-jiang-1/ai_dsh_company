@@ -1,6 +1,6 @@
 # S4 Linux 容器交付面验收工作流（ubuntu-latest，仅容器构建/编排/反代路径或周频触发）。
 # 分工边界（见 notes/implemented/architecture/2026-12-21-docker-verification-tiering-and-build-caching.md）：
-# - 日常宿主单测/门禁/真浏览器仍由 ci.yml（macos-latest）单一认证，不在此重复跑宿主单测；
+# - 日常宿主单测/门禁/真浏览器仍由 ci.yml（ubuntu-latest）单一认证，不在此重复跑宿主单测；
 # - 本工作流仅证明 macOS runner 无法原生执行的 Linux Docker 镜像构建、产物完整性、席位 Web UI 启动与 Caddyfile 校验。
 name: docker-smoke
 on:

@@ -1,5 +1,5 @@
-# CI 单一 macOS 认证流水线（2026-09-27 立；2026-11-28 补全类型/lint/测试与真挂载；2026-12-13 S4 摘除 Ubuntu CI 收敛为单作业 macOS + 缓存预检 + docs_only 快速通道）：
-# - 统一 macOS 作业（ci-macos）：单次 checkout（主仓 fetch-depth: 0 + 子模块浅拉）→ pnpm install →
+# CI 单一 Linux 认证流水线（2026-09-27 立；2026-12-13 收敛单作业 + 缓存预检 + docs_only 快速通道；2026-12-26 迁至 ubuntu-latest，本地开发仍留 macOS）：
+# - 统一 Linux 作业（ci-linux）：单次 checkout（主仓 fetch-depth: 0 + 子模块浅拉）→ pnpm install →
 #   `tools/lib/release/docs-only.ts` 经 `git diff --name-status -z -M` 零盲区判别 `docs_only` 与 `run_mount` →
 #   * 若 `docs_only == 'true'`：跳过 vendor 构建，直跑 `pnpm verify` + `pnpm test:checks` + 文档/制度单测集；
 #   * 否则：命中 `vendor-full` 产物缓存（排除 `node_modules`）则重打 `--step pack` 并以 `setup.ts --check` fail-closed 预检（失败回退 `pnpm run setup`），
@@ -12,8 +12,8 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  ci-macos:
-    runs-on: macos-latest
+  ci-linux:
+    runs-on: ubuntu-latest
     timeout-minutes: 55
     steps:
       - uses: actions/checkout@v7
@@ -117,6 +117,11 @@ jobs:
             vendor/dsh/.dsh-build
             vendor/dsh/native/system/packages/*/lib
             vendor/dsh/native/system/packages/*/bin
+      - name: Install Linux native & sandbox prerequisites
+        if: steps.surface.outputs.docs_only != 'true'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends bubblewrap musl-tools
       - name: Prepare vendor & company-pack build artifacts (cache precheck + fallback)
         if: steps.surface.outputs.docs_only != 'true'
         env:
@@ -157,7 +162,8 @@ jobs:
         env:
           PLAYWRIGHT_BROWSERS_PATH: ${{ github.workspace }}/runtime/pw-browsers
         run: |
-          ./node_modules/.pnpm/node_modules/.bin/playwright install chromium
+          sudo apt-get install -y --no-install-recommends fonts-noto-cjk
+          ./node_modules/.pnpm/node_modules/.bin/playwright install --with-deps chromium
           pnpm exec tsx tools/dev/build-client.ts
           bash -c 'set -o pipefail && source tools/dev/env.sh && pnpm exec tsx tools/dev/company.ts --install-only && pnpm exec tsx checks/lanes/preset.entry.ts && pnpm exec tsx checks/lanes/client-load.entry.ts && pnpm exec tsx checks/lanes/ui-scene.entry.ts --isolated --expected --audit-layout --slash-check && pnpm exec tsx checks/lanes/ui-scene.entry.ts --isolated --seeded && pnpm exec tsx checks/lanes/ui-scene.entry.ts --isolated --seeded --audit-layout --lang en'
       - name: Export tarball and verify a clean-profile install (fourth bottom line)
@@ -172,7 +178,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: ci-macos-failure-${{ github.run_id }}-${{ github.run_attempt }}
+          name: ci-linux-failure-${{ github.run_id }}-${{ github.run_attempt }}
           if-no-files-found: ignore
           retention-days: 7
           path: |

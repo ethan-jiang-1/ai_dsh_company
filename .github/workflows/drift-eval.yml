@@ -2,8 +2,8 @@ name: Drift Eval (opt-in real DeepSeek API)
 
 # Opt-in weekly & manual live drift evaluation (`checks/lanes/behavior-eval.entry.ts` +
 # `checks/audit/verifier-calibration-audit.ts --live`), modeling `vendor/dsh/.github/workflows/e2e.yml`.
-# Runs on `macos-latest` (matching `.github/workflows/fresh-clone.yml` `setup-macos`, because
-# full vendor host/runtime/native build depends on macOS setup rather than Linux musl-gcc).
+# Runs on `ubuntu-latest` (matching `.github/workflows/fresh-clone.yml` `setup-linux`; Linux
+# native binaries build with `bubblewrap` and `musl-tools`, while local dev stays on macOS).
 #
 # By default, scheduled triggers remain dormant unless repository variable
 # `COMPANY_DRIFT_EVAL_ENABLED == 'true'` is explicitly opted in (paired with repo secret
@@ -51,7 +51,7 @@ env:
 jobs:
   drift-eval:
     name: drift-eval
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     # Dormant until maintainer sets repository var `COMPANY_DRIFT_EVAL_ENABLED = true` (or invokes manual dispatch),
     # and always excludes untrusted fork/Dependabot PR contexts if a PR trigger is ever added later.
     if: >-
@@ -113,6 +113,11 @@ jobs:
             vendor/dsh/.dsh-build
             vendor/dsh/native/system/packages/*/lib
             vendor/dsh/native/system/packages/*/bin
+
+      - name: Install Linux native & sandbox prerequisites
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends bubblewrap musl-tools
 
       - name: Build vendor runtimes, native system, and company-pack
         env:

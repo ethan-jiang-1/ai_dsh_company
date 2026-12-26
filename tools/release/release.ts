@@ -398,7 +398,7 @@ function verify(): void {
     ['release-smoke', [process.execPath, ['--import', 'tsx/esm', 'checks/lanes/release.entry.ts', '--tarball',
       join(DIST, artifact.file), '--expect-sha', artifact.sha256], true]],
     // preset-smoke 需要独占 dev home；company-entry/client-load 会起 Web server，释放有竞态（BUG-667），
-    // 必须先把 preset 跑完（与 setup-macos 的真入口顺序一致）。
+    // 必须先把 preset 跑完（与 setup-linux 的真入口顺序一致）。
     ['preset-smoke', [process.execPath, ['--import', 'tsx/esm', 'checks/lanes/preset.entry.ts'], true]],
     ['company-entry-smoke', [process.execPath, ['--import', 'tsx/esm', 'checks/lanes/company-entry.entry.ts'], true]],
     ['client-load-smoke', [process.execPath, ['--import', 'tsx/esm', 'checks/lanes/client-load.entry.ts'], true]],

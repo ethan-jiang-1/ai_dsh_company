@@ -32,7 +32,7 @@
 ## 四、跨环境规则（不假定大家环境一致）
 
 **支持与 CI 认证矩阵 = macOS（唯一认证平台）；路径/POSIX 卫生由 `tracked-portability` 门禁守住；Windows 原生不支持，用 WSL2。**
-CI 在 macOS 证 install/`bundle:init`/`verify` 与回归；Linux 缺口见 [repo-hygiene Note](../../notes/archived/process/2026-10-25-repo-hygiene-contract.md)。
+CI 在 Linux 证 install/`bundle:init`/`verify` 与回归；macOS 在本地开发机验证。
 
 1. **行尾**：文本一律 LF（`.gitattributes` 的 `* text=auto eol=lf`）；禁止提交 CRLF；二进制按后缀标记。
 2. **路径**：活动 tracked 文件不写绝对 home 路径（macOS 的 Users 段、Linux 的 home 段、Windows 盘符）；
@@ -43,7 +43,7 @@ CI 在 macOS 证 install/`bundle:init`/`verify` 与回归；Linux 缺口见 [rep
 5. **机器身份**：活动文档不写用户名/主机名/内网 IP/端口或本机路径，示例用 `$PWD`/`<repo>`/`$HOME`。
 6. **凭据**：只从 `$HOME/.credentials.yaml` 读；环境变量缺失不等于没配（`pnpm orient` 自检）；永不提交。
 7. **换行/Unicode**：不假设文件名 NFC/NFD 一致；路径比较用 Node 的规范化/`fs` API，不靠 shell glob 猜。
-8. **CI**：`fresh-clone` 与 `ci` 在 `macos-latest` 跑全链；红了先查“是不是只在我机器上成立”。
+8. **CI**：`fresh-clone` 与 `ci` 在 `ubuntu-latest` 跑全链（本地 macOS 验宿主）；红了先查“是不是只在我机器上成立”。
 
 ## 五、例外（允许，但需要 owner）
 
@@ -66,5 +66,6 @@ CI 在 macOS 证 install/`bundle:init`/`verify` 与回归；Linux 缺口见 [rep
 
 - 边界：`.gitignore`（`runtime/`/`company-workspace/` 整树忽略）、`.rgignore`（屏蔽 `/notes/archived/` 与 `/_backlog/_archive/`）、`.gitattributes`（LF/二进制）、`_backlog/_archive/` 三层代谢（L0 热窗 / L1 `ledger`+`escape-stats` / L2 `backlog:history`）。
 - 门禁：`gitignore-shape`、`tracked-secrets`、`tracked-portability`、`backlog-liveness`。
-- CI：[fresh-clone](../../.github/workflows/fresh-clone.yml)（`macos-latest`，全链验证）。
-- 决策 Note：[repo-closed 与 CI Note](../../notes/implemented/process/2026-12-13-repo-closed-gates-and-ci-hygiene.md) · [关闭成本与 flake Note](../../notes/implemented/process/2026-12-13-closing-cost-ci-cache-and-flake-governance.md) · [归档代谢 Note](../../notes/implemented/process/2026-12-13-backlog-archive-metabolism.md)。
+- CI：[fresh-clone](../../.github/workflows/fresh-clone.yml)（`ubuntu-latest`，全链验证）。
+- 决策 Note：[CI Linux/本地 macOS](../../notes/implemented/process/2026-12-26-github-ci-linux-local-macos-split.md) · [repo-closed](../../notes/implemented/process/2026-12-13-repo-closed-gates-and-ci-hygiene.md)
+  · [缓存/flake](../../notes/implemented/process/2026-12-13-closing-cost-ci-cache-and-flake-governance.md) · [归档代谢](../../notes/implemented/process/2026-12-13-backlog-archive-metabolism.md)。

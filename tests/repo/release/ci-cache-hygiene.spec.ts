@@ -28,7 +28,7 @@ interface WorkflowStep {
 }
 
 interface WorkflowDoc {
-  readonly jobs?: Record<string, { readonly steps?: readonly WorkflowStep[] }>
+  readonly jobs?: Record<string, { readonly 'runs-on'?: string; readonly steps?: readonly WorkflowStep[] }>
 }
 
 function loadWorkflow(file: string): WorkflowDoc {
@@ -66,10 +66,10 @@ describe('CI vendor cache 卫生与双源 docs-only 契约（Issue 1）', () => 
     }
   })
 
-  it('fresh-clone.yml setup-macos 保持无缓存纯冷基准；install-channel 用 vendor-types-v3', () => {
+  it('fresh-clone.yml setup-linux 保持无缓存纯冷基准；install-channel 用 vendor-types-v3', () => {
     const fresh = loadWorkflow('fresh-clone.yml')
-    const setupMacosSteps = fresh.jobs?.['setup-macos']?.steps ?? []
-    expect(setupMacosSteps.some(s => s.uses?.startsWith('actions/cache@'))).toBe(false)
+    const setupLinuxSteps = fresh.jobs?.['setup-linux']?.steps ?? []
+    expect(setupLinuxSteps.some(s => s.uses?.startsWith('actions/cache@'))).toBe(false)
 
     const channelCaches = (fresh.jobs?.['install-channel']?.steps ?? []).filter(s => s.uses?.startsWith('actions/cache@'))
     expect(channelCaches).toHaveLength(1)
@@ -89,12 +89,17 @@ describe('CI vendor cache 卫生与双源 docs-only 契约（Issue 1）', () => 
     expect(freshText).toContain('GITHUB_STEP_SUMMARY')
   })
 
-  it('workflow cache 定深路径闭环覆盖 vendor-artifacts 全量构建目标（负控：删二级 IM 目录即红）', () => {
-    const targets = collectVendorBuildArtifactTargets(join(ROOT, 'vendor/dsh'), {
+  it('workflow cache 定深路径闭环覆盖 linux-x64 与 darwin-arm64 构建目标（负控：删二级 IM 目录即红）', () => {
+    const linuxTargets = collectVendorBuildArtifactTargets(join(ROOT, 'vendor/dsh'), {
+      platform: 'linux',
+      arch: 'x64',
+    })
+    const darwinTargets = collectVendorBuildArtifactTargets(join(ROOT, 'vendor/dsh'), {
       platform: 'darwin',
       arch: 'arm64',
     })
-    expect(targets.length, 'vendor/dsh 构建目标集合不应为空（防空集假绿）').toBeGreaterThan(1000)
+    expect(linuxTargets.length, 'vendor/dsh linux-x64 构建目标集合不应为空（防空集假绿）').toBeGreaterThan(1000)
+    expect(darwinTargets.length, 'vendor/dsh darwin-arm64 构建目标集合不应为空（防空集假绿）').toBeGreaterThan(1000)
 
     for (const file of ['ci.yml', 'drift-eval.yml']) {
       const caches = collectCacheSteps(loadWorkflow(file))
@@ -102,20 +107,33 @@ describe('CI vendor cache 卫生与双源 docs-only 契约（Issue 1）', () => 
       expect(fullCache, `${file} 缺 vendor-full-v3 cache`).toBeDefined()
       const lines = (fullCache?.step.with?.path ?? '').split('\n').map(line => line.trim()).filter(Boolean)
       expect(lines, `${file} 缺 native/bin 定深路径`).toContain('vendor/dsh/packages/*/*/native/bin')
-      expect(findUncoveredVendorCacheTargets(targets, lines), `${file} 缓存路径漏网`).toEqual([])
+      expect(findUncoveredVendorCacheTargets(linuxTargets, lines), `${file} linux-x64 缓存路径漏网`).toEqual([])
+      expect(findUncoveredVendorCacheTargets(darwinTargets, lines), `${file} darwin-arm64 缓存路径漏网`).toEqual([])
 
       // 负控：去掉二级 IM 路径后必须立即检出缺失（如 vendor/im/core/lib/index.js）
       const brokenLines = lines.filter(line => line !== 'vendor/dsh/vendor/*/*/lib')
-      expect(findUncoveredVendorCacheTargets(targets, brokenLines)).toContain('vendor/im/core/lib/index.js')
+      expect(findUncoveredVendorCacheTargets(linuxTargets, brokenLines)).toContain('vendor/im/core/lib/index.js')
     }
 
-    const dtsTargets = targets.filter(target => target.endsWith('.d.ts'))
+    const dtsTargets = linuxTargets.filter(target => target.endsWith('.d.ts'))
     expect(dtsTargets.length, '应存在 .d.ts 声明目标').toBeGreaterThan(200)
     const freshCaches = collectCacheSteps(loadWorkflow('fresh-clone.yml'))
     const typesCache = freshCaches.find(entry => entry.step.with?.key?.includes('vendor-types-v3-'))
     expect(typesCache, 'fresh-clone.yml 缺 vendor-types-v3 cache').toBeDefined()
     const typeLines = (typesCache?.step.with?.path ?? '').split('\n').map(line => line.trim()).filter(Boolean)
     expect(findUncoveredVendorCacheTargets(dtsTargets, typeLines), 'vendor-types-v3 缓存漏网 .d.ts').toEqual([])
+  })
+
+  it('全部 5 条 workflow 均运行在 Linux runner（禁回退 macos-*，本地开发留 macOS）', () => {
+    for (const file of ['ci.yml', 'fresh-clone.yml', 'drift-eval.yml', 'docker-smoke.yml', 'sim-deploy.yml']) {
+      const doc = loadWorkflow(file)
+      const jobs = Object.entries(doc.jobs ?? {})
+      expect(jobs.length, `${file} 至少应有一个 job`).toBeGreaterThan(0)
+      for (const [jobName, def] of jobs) {
+        const runsOn = def['runs-on'] ?? ''
+        expect(runsOn, `${file}:${jobName} 不得使用 macOS runner`).not.toMatch(/^macos/iu)
+      }
+    }
   })
 
   it('全部 4 条 workflow 均配 if: failure() 的 upload-artifact@v7 现场留档', () => {

@@ -36,7 +36,7 @@
 | `runtime/` | 运行残留（整树 gitignored，零 tracked） | [runtime.md](docs/contracts/runtime.md) |
 | [`snapshots/`](snapshots/) | 回归证据资产与场景元数据 | [snapshots/README.md](snapshots/README.md) |
 | [`.githooks/`](.githooks/) | 本地硬闸：`pre-commit`（vendor 铁律）与 `pre-push`（verify + 面分派） | [checks/README.md](checks/README.md) |
-| [`.github/`](.github/) | CI（macOS 认证） | [fresh-clone.yml](.github/workflows/fresh-clone.yml) |
+| [`.github/`](.github/) | CI（Linux 认证；本地 macOS） | [fresh-clone.yml](.github/workflows/fresh-clone.yml) |
 
 ## 命令表
 

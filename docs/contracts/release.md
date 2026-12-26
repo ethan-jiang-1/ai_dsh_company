@@ -129,8 +129,8 @@ cwd 会自动迁移。
   `--allow-pre-publish-index` 确认“不会托管”；发布后 `npm publish`、删 staged，再跑
   `pnpm market:hosted` 通过后才托管。
 > `market-index.staged.json` 是 6 行**未发布哨兵**，不是待托管索引副本；不要把它编辑成 index。
-- **READY 的适用面 = 当前工作树**（暖 `lib/` + `_dist/`）。fresh-clone CI 三档（macOS）：
-  `install-verify`（install + bundle:init + verify）、`setup-macos`（全量
+- **READY 的适用面 = 当前工作树**（暖 `lib/` + `_dist/`）。fresh-clone CI 三档（Linux）：
+  `install-verify`（install + bundle:init + verify）、`setup-linux`（全量
   `pnpm run setup` + `setup --check` + verify + test + keyless + coverage + 真挂载 + release-smoke）、
   `install-channel`（npm DSH 通道）；
   **不跑 `release --verify` 全集**（`release --verify` 的 tsx 加载器与 staged 索引契约见 [0.11.6 Note](../../notes/archived/process/2026-11-13-release-0.11.6-refresh.md)）。干净 clone 上重放完整 release 仍是已知缺口，不冒充 READY 的承诺。

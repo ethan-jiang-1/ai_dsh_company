@@ -183,6 +183,9 @@ function vendorClientCommitEnv(): NodeJS.ProcessEnv {
 function vendorRuntime(): void {
   const env = { ...vendorTscEnv(), ...vendorClientCommitEnv(), DSH_CLIENT_TITLE: 'DSH 梦之队' }
   run('vendor build artifacts', pnpm, ['run', 'build:artifacts'], { cwd: vendor, env })
+  if (process.platform === 'linux') {
+    run('native system (linux full)', pnpm, ['exec', 'tsx', 'native/system/scripts/build.ts'], { cwd: vendor })
+  }
 }
 
 function nativeSystem(): void {

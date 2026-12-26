@@ -1,8 +1,8 @@
-# fresh-clone：干净 macOS checkout 上的**仓库级**验收（2026-12-13 起收敛为 macOS-only 三档认证）：
+# fresh-clone：干净 Linux checkout 上的**仓库级**验收（2026-12-26 迁至 ubuntu-latest 三档认证；本地开发仍留 macOS）：
 # - install-verify：未构建干净树上证明 install + bundle:init + verify（主仓 fetch-depth: 0，零浅克隆 WARN）；
-# - setup-macos：保留无构建产物缓存的每周纯冷 `pnpm run setup` 全量构建 + setup --check + verify + coverage-ratchet + 真挂载 + keyless-lane；
+# - setup-linux：保留无构建产物缓存的每周纯冷 `pnpm run setup` 全量构建 + setup --check + verify + coverage-ratchet + 真挂载 + keyless-lane；
 # - install-channel：用**真实 npm 发布版 DSH** 验六角色（复用 `vendor-types` 缓存 + `--check-types` 预检回退）。
-# 手动 + 每周一 03:00 UTC；唯一认证平台 = macos-latest（跨环境静态卫生仍由 `tracked-portability` 门禁守护）。
+# 手动 + 每周一 03:00 UTC；唯一云端认证平台 = ubuntu-latest（跨环境静态卫生仍由 `tracked-portability` 门禁守护）。
 # 2026-11-11：global 版本钉回台账内 rc.5；export-dist 前补 vendor 类型面（干净 checkout 没有 lib/types）。
 name: fresh-clone
 on:
@@ -16,7 +16,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   install-verify:
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
@@ -37,8 +37,8 @@ jobs:
       - run: pnpm verify
 
   # 每周保留无产物缓存的纯冷全量构建证明（`pnpm run setup`）。
-  setup-macos:
-    runs-on: macos-latest
+  setup-linux:
+    runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
@@ -54,7 +54,11 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm bundle:init
-      # 2026-11-17：`setup: vendor host types`（vendor tsc -b tsconfig.host.json）在 arm64 runner 2GB 默认堆下会 OOM；显式放宽 old-space。
+      - name: Install Linux native, sandbox & CJK font prerequisites
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends bubblewrap musl-tools fonts-noto-cjk
+      # 2026-11-17：`setup: vendor host types`（vendor tsc -b tsconfig.host.json）在 runner 2GB 默认堆下会 OOM；显式放宽 old-space。
       - run: pnpm run setup
         env:
           NODE_OPTIONS: --max-old-space-size=6144
@@ -64,13 +68,13 @@ jobs:
       - name: Run full keyless test suite & V8 coverage ratchet
         run: pnpm exec tsx checks/audit/coverage-ratchet.ts
         timeout-minutes: 15
-      # 真挂载与真浏览器闭环：在干净 macOS runner 上装 Chromium、建 company profile 并实跑
+      # 真挂载与真浏览器闭环：在干净 Linux runner 上装 Chromium、建 company profile 并实跑
       # preset.entry + client-load.entry + company-entry.entry + 隔离态 ui-scene（视觉/对比度/斜杠 + 种子世界 + 种盘三档 EN）。
       - name: Install Playwright Chromium & verify live mount entries
         env:
           PLAYWRIGHT_BROWSERS_PATH: ${{ github.workspace }}/runtime/pw-browsers
         run: |
-          ./node_modules/.pnpm/node_modules/.bin/playwright install chromium
+          ./node_modules/.pnpm/node_modules/.bin/playwright install --with-deps chromium
           pnpm exec tsx tools/dev/build-client.ts
           pnpm exec tsx tools/release/export-dist.ts
           git checkout -- _dist/安装手册.md
@@ -94,7 +98,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: fresh-clone-setup-macos-failure-${{ github.run_id }}-${{ github.run_attempt }}
+          name: fresh-clone-setup-linux-failure-${{ github.run_id }}-${{ github.run_attempt }}
           if-no-files-found: ignore
           retention-days: 7
           path: |
@@ -104,7 +108,7 @@ jobs:
             runtime/web-logs
 
   install-channel:
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
@@ -152,6 +156,10 @@ jobs:
       # 固定已实测的 npm 发布版（与 tools/lib/core/pin.ts expectedTag 同源对齐）；pack 的 install 锚必须走全局包，而不是 repo vendor。
       - run: npm install -g @deepseek-ai/dsh@0.3.0-rc.4
       - run: pnpm exec tsx tools/release/export-dist.ts
+      - name: Install Linux sandbox prerequisite
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends bubblewrap
       - run: pnpm exec tsx checks/lanes/channel-matrix.entry.ts --channel global --browser auto
       - name: Upload failure diagnostics
         if: failure()

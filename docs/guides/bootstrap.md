@@ -68,11 +68,10 @@ tsx tools/dev/setup.ts --step pack           # company-pack tsc -b + tsdown + cl
 - **凭据与隔离**：`pnpm company` 与隔离车道通过 `pnpm_config_store_dir` / `pnpm_config_cache_dir` 将 store/cache 钉在仓库内（pnpm v11 不再读 `.npmrc`），不碰系统目录；日期通道（`time-context` + `tool-schedule`）已由公司角色 preset 各自声明，无需额外 schedule bundle。
 - **真实安装形状验证**：归 `release-smoke`（干净 profile 执行 `plugin --profile company add file:<tgz>` → `dsh --profile company`）。
 
-> **fresh clone 的可执行证明（范围诚实）**：CI `fresh-clone`（`macos-latest`）的三档分工（`install-verify` /
-> `setup-macos` / `install-channel`）与「证明了什么」唯一家 =
+> **fresh clone 的可执行证明（范围诚实）**：CI `fresh-clone`（`ubuntu-latest`）的三档分工（`install-verify` /
+> `setup-linux` / `install-channel`）与「证明了什么」唯一家 =
 > [release.md §版本纪律](../contracts/release.md#版本纪律)，本页不复述；**干净 clone 上重放 `_dist`
-> 发布不在 CI 内**。Linux 历史缺口仍登记在
-> [repo-hygiene Note](../../notes/archived/process/2026-10-25-repo-hygiene-contract.md)。
+> 发布不在 CI 内**；macOS 宿主验证在本地开发机执行。
 
 实证过的坑与解法：
 

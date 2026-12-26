@@ -6,7 +6,7 @@ Status: implemented
 > Pin: `tests/checks/gates-negative.test.ts`
 > Supersedes: 无
 >
-> **部分取代**：本文中第 4 项关于 CI `vendor-full` / `vendor-types` 含 `**` 的缓存路径、单 `docs_only` 路径清单以及仅抽查少数哨兵的 `setup.ts --check` 规则，已由 [关闭成本、CI 缓存与 flake 治理 Note](./2026-12-13-closing-cost-ci-cache-and-flake-governance.md) 部分取代并升级为定深白名单缓存 + 全工作区导出/native Precheck + `CI_DOCS_ONLY_PATTERNS`；核心的 macOS-only 收敛结论、`repo-closed` 四门等价化与单 ReactDOM 机制继续现行。
+> **部分取代**：本文中第 4 项关于 CI `vendor-full` / `vendor-types` 含 `**` 的缓存路径、单 `docs_only` 路径清单以及仅抽查少数哨兵的 `setup.ts --check` 规则，已由 [关闭成本、CI 缓存与 flake 治理 Note](./2026-12-13-closing-cost-ci-cache-and-flake-governance.md) 部分取代并升级为定深白名单缓存 + 全工作区导出/native Precheck + `CI_DOCS_ONLY_PATTERNS`；其中 GitHub CI 使用 `macos-latest` 的决定已由 [GitHub CI 全面收敛 Linux 与本地 macOS 分工 Note](./2026-12-26-github-ci-linux-local-macos-split.md) 部分取代（云端统一迁至 `ubuntu-latest`，本地开发仍留 macOS）；`repo-closed` 四门等价化与单 ReactDOM 机制继续现行。
 
 > 批准：2026-12-13 用户授权（S0–S5 全程治理，含摘除 Ubuntu CI 收敛至 macOS-only；独立只读盲审 `72542051-bb57-44e5-824f-755e677dd261` VERDICT: APPROVE，blocker=0）
 >
