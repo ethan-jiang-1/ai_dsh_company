@@ -789,41 +789,49 @@ function resolveSessionTreeKey(
  * @param ctx - Host plugin context.
  */
 export function registerComplianceGuards(ctx: Context, options: { readonly workspace?: string } = {}): void {
-  const busyProducersByTree = new Map<string, Set<AgentLike>>()
-  ctx.effect(() => () => { busyProducersByTree.clear() })
+  // 延迟求值 treeKey：agent/created 先于 SubagentRuntime.resident.set 触发，附着期只登记 Agent 引用，
+  // 真正拦截 quality_loop_verify 时再对活跃 producer 惰性求 treeKey，避免提前 rootOf() 抛 UNAUTHORIZED。
+  const busyProducers = new Set<AgentLike>()
+  const sameTurnProduceTrees = new Set<string>()
+  ctx.effect(() => () => {
+    busyProducers.clear()
+    sameTurnProduceTrees.clear()
+  })
 
   injectEachAgent<AgentLike>(ctx, ['tools'], (scope, agent) => {
     const preset = composedPresetOf(scope) ?? composedPresetOf(agent.ctx)
     if (!isCompanyScopedPreset(preset)) return
     const guardLog = companyLogger(ctx, 'compliance-guard')
     if (preset === 'quality-loop-producer') {
-      const treeKey = resolveSessionTreeKey(agent, ctx, guardLog)
-      const removeBusy = (): void => {
-        const set = busyProducersByTree.get(treeKey)
-        if (set === undefined) return
-        set.delete(agent)
-        if (set.size === 0) busyProducersByTree.delete(treeKey)
-      }
+      busyProducers.add(agent)
       scope.effect(() => {
         const stop = typeof scope.on === 'function'
           ? scope.on('session/event', (session: unknown, event: unknown) => {
             if (agent.session !== undefined && session !== agent.session) return
             const kind: unknown = event !== null && typeof event === 'object' ? Reflect.get(event, 'type') : undefined
-            if (kind === 'turn/start') {
-              let set = busyProducersByTree.get(treeKey)
-              if (set === undefined) {
-                set = new Set<AgentLike>()
-                busyProducersByTree.set(treeKey, set)
-              }
-              set.add(agent)
-            } else if (kind === 'turn/end') {
-              removeBusy()
+            if (kind === 'turn/start') busyProducers.add(agent)
+            else if (kind === 'turn/end') busyProducers.delete(agent)
+          })
+          : undefined
+        return () => {
+          stop?.()
+          busyProducers.delete(agent)
+        }
+      })
+    } else {
+      scope.effect(() => {
+        const stop = typeof scope.on === 'function'
+          ? scope.on('session/event', (session: unknown, event: unknown) => {
+            if (agent.session !== undefined && session !== agent.session) return
+            const kind: unknown = event !== null && typeof event === 'object' ? Reflect.get(event, 'type') : undefined
+            if (kind === 'turn/end') {
+              sameTurnProduceTrees.delete(resolveSessionTreeKey(agent, ctx, guardLog))
             }
           })
           : undefined
         return () => {
           stop?.()
-          removeBusy()
+          sameTurnProduceTrees.delete(resolveSessionTreeKey(agent, ctx, guardLog))
         }
       })
     }
@@ -857,8 +865,17 @@ export function registerComplianceGuards(ctx: Context, options: { readonly works
           ...(isChild ? { isChild } : {}),
           ...(liveCwd === undefined ? {} : { cwd: liveCwd }),
           ...(bootWorkspace === '' ? {} : { bootWorkspace }),
-          hasActiveQualityLoopProducer: () => (busyProducersByTree.get(treeKey)?.size ?? 0) > 0,
+          hasActiveQualityLoopProducer: () => {
+            if (sameTurnProduceTrees.has(treeKey)) return true
+            for (const producer of busyProducers) {
+              if (resolveSessionTreeKey(producer, ctx, guardLog) === treeKey) return true
+            }
+            return false
+          },
         })
+        if (denial === undefined && exec.name === 'quality_loop_produce') {
+          sameTurnProduceTrees.add(treeKey)
+        }
         if (denial !== undefined) {
           recordCompanySessionTrace(targetAgent.session, 'plugin:company/compliance-guard', {
             tool: exec.name,

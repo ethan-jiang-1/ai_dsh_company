@@ -9,6 +9,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import { defineTool } from '@deepseek-ai/dsh-tools'
 import {
   ARTIFACT_SHA256_FIELD,
+  BRIEF_ARTIFACT_PATH_RE,
   checkVerdictText,
   fixVerdictText,
   normalizeVerdictBody,
@@ -66,7 +67,6 @@ function sha256RawUtf8(text: string): string {
 }
 
 const VERDICT_REL_RE = new RegExp(`^(${RUN_BUNDLE_DIR_RE}/deliverables/[^/]+)/quality-loop/[^/]+\\.md$`)
-const BRIEF_ARTIFACT_ROW_RE = /^\|\s*产物路径\s*\|\s*`?([^|`\n]+?)`?\s*\|/mu
 
 function resolveReviewedArtifactSha256(
   anchorRoot: string,
@@ -81,7 +81,7 @@ function resolveReviewedArtifactSha256(
   if (plainFileProblem(anchorRoot, briefPath) === null) {
     const brief = readBoundedRegularFileNoFollow(briefPath, 256 * 1024)
     if (brief.ok) {
-      const m = BRIEF_ARTIFACT_ROW_RE.exec(brief.text)
+      const m = BRIEF_ARTIFACT_PATH_RE.exec(brief.text)
       if (m?.[1] !== undefined && m[1].trim() !== '') candidates.push(m[1].trim())
     }
   }
@@ -296,6 +296,13 @@ export function registerVerdictHashTool(ctx: Context, options: VerdictHashToolOp
             const artifactSha256 = wantsArtifact
               ? resolveReviewedArtifactSha256(anchorRoot, deliverableDirRel, split.fields.artifact)
               : undefined
+            if (wantsArtifact && artifactSha256 === undefined) {
+              return {
+                ok: false,
+                errorCode: 'PATH_INVALID' as const,
+                note: 'Header declares artifact-sha256, but no readable reviewed artifact was found inside the deliverable directory.',
+              }
+            }
             const { text: updated, hash } = fixVerdictText(
               current,
               sha256Normalized,
@@ -314,6 +321,14 @@ export function registerVerdictHashTool(ctx: Context, options: VerdictHashToolOp
           const expectedArtifactSha = actualArtifactField === null
             ? undefined
             : resolveReviewedArtifactSha256(anchorRoot, deliverableDirRel, split.fields.artifact)
+          if (actualArtifactField !== null && expectedArtifactSha === undefined) {
+            return {
+              ok: false,
+              errorCode: 'ARTIFACT_MISMATCH' as const,
+              actualArtifact: actualArtifactField,
+              note: 'Header declares artifact-sha256, but the reviewed artifact is missing or unreadable inside the deliverable directory.',
+            }
+          }
           const checked = checkVerdictText(
             current,
             sha256Normalized,

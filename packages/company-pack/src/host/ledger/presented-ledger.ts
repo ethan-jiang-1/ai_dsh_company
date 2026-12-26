@@ -375,6 +375,13 @@ export function applyAuditToLedger(
       defineOwnProp(nextHashes, rel, sha256Text(read.text))
       next = { ...next, finalSha256: nextHashes }
     }
+  } else if (next.finalSha256 !== undefined && Object.hasOwn(next.finalSha256, rel)) {
+    const remaining = cloneOwnStringMap(undefined)
+    for (const [key, val] of Object.entries(next.finalSha256)) {
+      if (key !== rel) defineOwnProp(remaining, key, val)
+    }
+    const { finalSha256: _dropped, ...withoutHashes } = next
+    next = Object.keys(remaining).length > 0 ? { ...withoutHashes, finalSha256: remaining } : withoutHashes
   }
   // BUG-887 / BUG-996：archive 的审计结论只落精确路径；不得写 dirSlugs / slugs，亦不得删除保护 live 的共享 dirVeto。
   // BUG-897 由 presentedOf 对 archive 精确 path=true 优先于 dirVeto 实现。

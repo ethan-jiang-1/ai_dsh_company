@@ -26,7 +26,7 @@ import { rawSessionHeaderCwd } from '../../lib/shared/session-header.ts'
 import { deliveryModeScalarProblem, parseDeliveryMode, validateDeliveryRules } from '../../lib/docs/delivery-check.ts'
 import { checkRequirements, numberingMarker, REQ_DOCS, type MotionDoc } from '../../lib/docs/requirements-check.ts'
 import { validateProductDocs } from '../../lib/docs/prd-check.ts'
-import { checkVerdictText, splitVerdictText, verdictArtifactSha256 } from '../../lib/docs/verdict-hash.ts'
+import { BRIEF_ARTIFACT_PATH_RE, checkVerdictText, splitVerdictText, verdictArtifactSha256 } from '../../lib/docs/verdict-hash.ts'
 import { formatDeliveryProblems, loadDeliveryRulesForMode } from './delivery-command.ts'
 import { buildReqCheckOptions, isCustomLayeredProductType, resolveProductTypeFromTexts, validateProductTypeLayers } from './req-command.ts'
 import { companyLogger, recordCompanySessionTrace, type PresentGateTrace } from '../logging/host-observability.ts'
@@ -67,37 +67,42 @@ export interface PrdGateDeps {
 }
 
 const META_TO_FILL_RE = /\bto-fill\b/iu
-const META_PLACEHOLDER_ANGLE_RE = /<([a-z][a-z0-9_-]{1,}(?:\s+[^>\n]+)?)>/gu
+const META_PLACEHOLDER_ANGLE_RE = /<([^>\n]+)>/gu
+const FULLWIDTH_PIPE = String.fromCharCode(0xff5c)
 const SAFE_HTML_TAGS: ReadonlySet<string> = new Set([
   'a', 'b', 'br', 'code', 'details', 'em', 'hr', 'i', 'kbd', 'li', 'ol', 'p', 'pre', 'small', 'span', 'strong', 'sub', 'summary', 'sup', 'ul',
 ])
 const VERDICT_FILE_RE = /^verdict-r(\d+)\.md$/u
 const FINDING_LINE_RE = /^\s*[-*]\s*(F\d+)\s*(?:\[([^\]]+)\])?\s*(?:\[([^\]]+)\])?/u
-const DISPOSITION_ROW_RE = /^\|\s*`?(F\d+)\b[^|]*\|\s*[*`]*([a-z]+)[*`]*\s*\|\s*([^|\n]*)\|/iu
-const BRIEF_ARTIFACT_LINE_RE = /^\|\s*(?:\u4ea7\u7269\u8def\u5f84|artifact)\s*\|\s*`?([^|`\n]+?)`?\s*\|/miu
+const DISPOSITION_ROW_RE = /^\|\s*`?(F\d+)\b[^|]*\|\s*[*`]*([a-z]+)[*`]*\s*\|\s*([^|\n]*)(?:\||$)/iu
 
-/** Detect template placeholders (`to-fill` or `<lowercase-placeholder>`) left unfilled in `meta.md`. */
+/** Detect template placeholders (`to-fill` or `<...>` template tokens) left unfilled in `meta.md`. */
 export function metaPlaceholderIssues(metaText: string): readonly string[] {
   const hits: string[] = []
+  const withoutComments = metaText.replace(/<!--[\s\S]*?-->/gu, '')
   let inFence = false
-  for (const rawLine of metaText.split('\n')) {
+  for (const rawLine of withoutComments.split('\n')) {
     const trimmed = rawLine.trim()
     if (/^`{3,}|^~{3,}/u.test(trimmed)) {
       inFence = !inFence
       continue
     }
     if (inFence) continue
-    const noComments = rawLine.replace(/<!--[\s\S]*?-->/gu, '')
-    if (META_TO_FILL_RE.test(noComments)) {
+    if (META_TO_FILL_RE.test(rawLine)) {
       hits.push(`unfilled "to-fill" placeholder: ${trimmed.slice(0, 80)}`)
       continue
     }
     META_PLACEHOLDER_ANGLE_RE.lastIndex = 0
-    for (const match of noComments.matchAll(META_PLACEHOLDER_ANGLE_RE)) {
+    for (const match of rawLine.matchAll(META_PLACEHOLDER_ANGLE_RE)) {
       const inner = (match[1] ?? '').trim()
+      if (inner === '') continue
       const firstToken = inner.split(/\s+/u)[0] ?? ''
-      if (SAFE_HTML_TAGS.has(firstToken) || /^[a-z]+:\/\//u.test(inner)) continue
-      hits.push(`unfilled template placeholder <${inner}>`)
+      if (SAFE_HTML_TAGS.has(firstToken) || /^[a-z]+:\/\//iu.test(inner) || /^\/[a-z]/u.test(inner)) continue
+      const isLowerPlaceholder = /^[a-z][a-z0-9_-]{1,}(?:\s+[^>\n]+)?$/u.test(inner)
+      const isEnumPlaceholder = inner.includes(FULLWIDTH_PIPE) || /^(?:YYYY-MM-DD\b|CEO\+|MRD,\s*StRS\b|X\s+minutes\b)/u.test(inner)
+      if (isLowerPlaceholder || isEnumPlaceholder) {
+        hits.push(`unfilled template placeholder <${inner}>`)
+      }
     }
   }
   return hits
@@ -111,7 +116,18 @@ function sha256NormalizedVerdict(normalizedBody: string): string {
   return sha256Utf8(normalizedBody)
 }
 
-function unresolvedVerdictBlockers(verdictBody: string, dispositionsText: string | undefined): readonly string[] {
+function collectDisposedIds(dispositionsText: string, resolved: Set<string>): void {
+  for (const line of dispositionsText.split('\n')) {
+    const match = DISPOSITION_ROW_RE.exec(line.trim())
+    if (match === null) continue
+    const id = match[1] ?? ''
+    const action = (match[2] ?? '').toLowerCase()
+    const note = (match[3] ?? '').trim()
+    if ((action === 'fixed' || action === 'rebut') && note !== '') resolved.add(id)
+  }
+}
+
+function unresolvedVerdictBlockers(verdictBody: string, resolved: ReadonlySet<string>): readonly string[] {
   const blockers: string[] = []
   for (const line of verdictBody.split('\n')) {
     const match = FINDING_LINE_RE.exec(line)
@@ -120,23 +136,31 @@ function unresolvedVerdictBlockers(verdictBody: string, dispositionsText: string
     const tags = [match[2] ?? '', match[3] ?? '']
     if (id !== '' && tags.some(tag => /^blocker$/iu.test(tag))) blockers.push(id)
   }
-  if (blockers.length === 0) return []
-  const resolved = new Set<string>()
-  if (dispositionsText !== undefined) {
-    for (const line of dispositionsText.split('\n')) {
-      const match = DISPOSITION_ROW_RE.exec(line.trim())
-      if (match === null) continue
-      const id = match[1] ?? ''
-      const action = (match[2] ?? '').toLowerCase()
-      const note = (match[3] ?? '').trim()
-      if ((action === 'fixed' || action === 'rebut') && note !== '') resolved.add(id)
-    }
-  }
   return blockers.filter(id => !resolved.has(id))
+}
+
+function resolveArtifactRelInsideDeliverable(
+  slug: string,
+  base: string,
+  rawArtifactRel: string,
+): { readonly ok: true; readonly rel: string } | { readonly ok: false; readonly reason: string } {
+  const candidate = rawArtifactRel.startsWith(`${RUN_BUNDLE_DIR}/`)
+    ? rawArtifactRel.slice(RUN_BUNDLE_DIR.length + 1)
+    : join(base, rawArtifactRel)
+  try {
+    const { segments } = resolveCompanySegments(candidate, { allowRoot: false, stripCompanyPrefix: false })
+    if (segments[0] !== 'deliverables' || segments[1] !== slug || segments.length < 3) {
+      return { ok: false, reason: `artifact path "${rawArtifactRel}" escapes deliverables/${slug}/` }
+    }
+    return { ok: true, rel: segments.join('/') }
+  } catch (error) {
+    return { ok: false, reason: `artifact path "${rawArtifactRel}" is invalid (${errorMessage(error)})` }
+  }
 }
 
 function checkQualityLoopDirectory(
   companyRoot: string,
+  slug: string,
   base: string,
   deps: PrdGateDeps,
 ): { readonly kind: 'ok' } | { readonly kind: 'unsafe'; readonly file: string; readonly reason: string } | { readonly kind: 'errors'; readonly errors: readonly string[] } {
@@ -158,29 +182,39 @@ function checkQualityLoopDirectory(
   const briefRead = deps.readFile(companyRoot, join(qlRel, 'brief.md'))
   if (briefRead.kind === 'unsafe') return { kind: 'unsafe', file: 'quality-loop/brief.md', reason: briefRead.reason }
   if (briefRead.kind === 'text') {
-    const match = BRIEF_ARTIFACT_LINE_RE.exec(briefRead.text)
+    const match = BRIEF_ARTIFACT_PATH_RE.exec(briefRead.text)
     if (match?.[1] !== undefined && match[1].trim() !== '') briefArtifactRel = match[1].trim()
   }
 
+  const latestIndex = verdicts.length - 1
+  const resolvedBlockers = new Set<string>()
   let latestRound: { readonly file: string; readonly round: number; readonly body: string } | undefined
-  for (const entry of verdicts) {
+  for (const [i, entry] of verdicts.entries()) {
+    const isLatest = i === latestIndex
     const rel = join(qlRel, entry.file)
     const read = deps.readFile(companyRoot, rel)
     if (read.kind === 'unsafe') return { kind: 'unsafe', file: `quality-loop/${entry.file}`, reason: read.reason }
     if (read.kind === 'missing') continue
+    const dispFile = `dispositions-r${String(entry.round)}.md`
+    const dispRead = deps.readFile(companyRoot, join(qlRel, dispFile))
+    if (dispRead.kind === 'unsafe') return { kind: 'unsafe', file: `quality-loop/${dispFile}`, reason: dispRead.reason }
+    if (dispRead.kind === 'text') collectDisposedIds(dispRead.text, resolvedBlockers)
     try {
       const split = splitVerdictText(read.text)
-      latestRound = { file: entry.file, round: entry.round, body: split.body }
+      if (isLatest) latestRound = { file: entry.file, round: entry.round, body: split.body }
       const declaredArtifactSha = verdictArtifactSha256(split.fields)
       let expectedArtifactSha: string | undefined
-      if (declaredArtifactSha !== null) {
+      if (isLatest && declaredArtifactSha !== null) {
         const artifactRel = split.fields.artifact?.trim() || briefArtifactRel || 'final.md'
-        const targetRel = artifactRel.startsWith(`${RUN_BUNDLE_DIR}/`)
-          ? artifactRel.slice(RUN_BUNDLE_DIR.length + 1)
-          : join(base, artifactRel)
-        const artRead = deps.readFile(companyRoot, targetRel)
+        const resolved = resolveArtifactRelInsideDeliverable(slug, base, artifactRel)
+        if (!resolved.ok) return { kind: 'unsafe', file: artifactRel, reason: resolved.reason }
+        const artRead = deps.readFile(companyRoot, resolved.rel)
         if (artRead.kind === 'unsafe') return { kind: 'unsafe', file: artifactRel, reason: artRead.reason }
-        if (artRead.kind === 'text') expectedArtifactSha = sha256Utf8(artRead.text)
+        if (artRead.kind === 'missing') {
+          errors.push(`quality-loop/${entry.file}: artifact-sha256 declared but target artifact "${artifactRel}" is missing`)
+          continue
+        }
+        expectedArtifactSha = sha256Utf8(artRead.text)
       }
       const checked = checkVerdictText(
         read.text,
@@ -200,13 +234,11 @@ function checkQualityLoopDirectory(
   }
 
   if (latestRound !== undefined) {
-    const dispFile = `dispositions-r${String(latestRound.round)}.md`
-    const dispRead = deps.readFile(companyRoot, join(qlRel, dispFile))
-    if (dispRead.kind === 'unsafe') return { kind: 'unsafe', file: `quality-loop/${dispFile}`, reason: dispRead.reason }
-    const unresolved = unresolvedVerdictBlockers(latestRound.body, dispRead.kind === 'text' ? dispRead.text : undefined)
+    const unresolved = unresolvedVerdictBlockers(latestRound.body, resolvedBlockers)
     if (unresolved.length > 0) {
       errors.push(
-        `quality-loop/${latestRound.file}: unresolved blocker(s) ${unresolved.join(', ')} (require fixed/rebut in ${dispFile})`,
+        `quality-loop/${latestRound.file}: unresolved blocker(s) ${unresolved.join(', ')} `
+        + `(require fixed/rebut in dispositions-r${String(latestRound.round)}.md)`,
       )
     }
   }
@@ -506,7 +538,7 @@ export function gateToolCall(exec: GateToolCall, deps: PrdGateDeps): PreToolDeci
       }, { slug: target.slug, reason: 'meta-placeholders', errorsCount: placeholderErrors.length })
     }
 
-    const qlCheck = checkQualityLoopDirectory(target.companyRoot, base, deps)
+    const qlCheck = checkQualityLoopDirectory(target.companyRoot, target.slug, base, deps)
     if (qlCheck.kind === 'unsafe') {
       return deny(denyShape(target.slug, qlCheck.file, qlCheck.reason, tr, lang), { slug: target.slug, reason: 'unsafe-quality-loop', errorsCount: 1 })
     }

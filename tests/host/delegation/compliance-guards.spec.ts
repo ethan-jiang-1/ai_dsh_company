@@ -1963,4 +1963,98 @@ describe('BUG-1008/1010：分隔符归一化防冒充与非角色名 ceo 子会�
       arguments: { name: 'prd-verifier', prompt: 'Verify using method: requirements-trace@1.0.0' },
     }, { hasActiveQualityLoopProducer: () => false })).toBeUndefined()
   })
+
+  it('W3-S2 活接线：模拟 agent/created 早于 resident.set 时 rootOf 抛错，同轮与在途 producer 仍拦截 verify，turn/end 与 dispose 后放行', async () => {
+    const testWs = '/tmp/w3s2-live-ql'
+    const host = new Context()
+    let producerRegistered = false
+    const vpSession = { id: 'sess-vp-eng', header: { cwd: testWs } }
+    const prodSession = { id: 'sess-prod-1', header: { cwd: testWs } }
+    const guards: Array<(exec: unknown) => string | undefined> = []
+    const presetByScope = new Map<object, string>()
+    const provide = Reflect.get(host, 'provide') as (name: string, value: unknown) => void
+    provide.call(host, 'agentPresets', {
+      composedPreset: (scope: Context) => {
+        const direct = presetByScope.get(scope)
+        if (direct !== undefined) return direct
+        const key = scopeOf(scope)
+        return key === undefined ? undefined : presetByScope.get(key)
+      },
+    })
+    provide.call(host, 'tools', {
+      guard: (fn: (exec: unknown) => string | undefined) => {
+        guards.push(fn)
+        return () => {
+          const idx = guards.indexOf(fn)
+          if (idx >= 0) guards.splice(idx, 1)
+        }
+      },
+    })
+    provide.call(host, 'subagents', {
+      namesOf: (agent: { session?: { id?: string } }) => (
+        agent.session?.id === prodSession.id ? { self: 'prd-drafter', parent: 'vp-eng' } : { self: 'vp-eng' }
+      ),
+      rootOf: (agent: { session?: { id?: string } }) => {
+        if (agent.session?.id === prodSession.id && !producerRegistered) {
+          throw new Error('agent has no active runtime owner')
+        }
+        return { session: vpSession }
+      },
+    })
+
+    const makeAgentScope = (preset: string, session: { id: string; header: { cwd: string } }) => {
+      const scope = host.extend()
+      const scopeKey = scopeOf(scope)
+      presetByScope.set(scope, preset)
+      if (scopeKey !== undefined) presetByScope.set(scopeKey, preset)
+      return { scope, agent: { ctx: scope, session } }
+    }
+
+    const emitOn = (target: Context, event: string, ...args: unknown[]): void => {
+      ;(Reflect.get(target, 'emit') as (...callArgs: unknown[]) => void).call(target, event, ...args)
+    }
+
+    const fiber = await host.plugin((ctx) => { registerComplianceGuards(ctx, { workspace: testWs }) })
+    const vp = makeAgentScope('vp-eng', vpSession)
+    emitOn(host, 'agent/created', { agent: vp.agent })
+    await flushInjectTick()
+
+    const evalVp = (name: string, args: Record<string, unknown>): string | undefined => {
+      for (const fn of guards) {
+        const res = fn({ name, arguments: args, agent: vp.agent })
+        if (res !== undefined) return res
+      }
+      return undefined
+    }
+
+    expect(guards.length).toBeGreaterThan(0)
+
+    // 1. 同轮先发 quality_loop_produce，紧跟 quality_loop_verify → 同轮竞态被阻断
+    expect(evalVp('quality_loop_produce', { name: 'prd-drafter', prompt: 'method: requirements-trace@1.0.0' })).toBeUndefined()
+    expect(evalVp('quality_loop_verify', { name: 'prd-verifier', prompt: 'method: requirements-trace@1.0.0' }))
+      .toContain('producer is still running')
+
+    // 2. 父会话 turn/end 结束同轮态；同时 producer 刚 attach 时 rootOf 仍抛 UNAUTHORIZED，之后 resident.set 生效
+    emitOn(vp.scope, 'session/event', vpSession, { type: 'turn/end' })
+    const prod = makeAgentScope('quality-loop-producer', prodSession)
+    emitOn(host, 'agent/created', { agent: prod.agent })
+    await flushInjectTick()
+    producerRegistered = true
+    emitOn(prod.scope, 'session/event', prodSession, { type: 'turn/start' })
+    expect(evalVp('quality_loop_verify', { name: 'prd-verifier', prompt: 'method: requirements-trace@1.0.0' }))
+      .toContain('producer is still running')
+
+    // 3. producer 发出 turn/end → verify 放行
+    emitOn(prod.scope, 'session/event', prodSession, { type: 'turn/end' })
+    expect(evalVp('quality_loop_verify', { name: 'prd-verifier', prompt: 'method: requirements-trace@1.0.0' })).toBeUndefined()
+
+    // 4. R2 重新 turn/start 后 dispose → 清理无泄漏，verify 放行
+    emitOn(prod.scope, 'session/event', prodSession, { type: 'turn/start' })
+    expect(evalVp('quality_loop_verify', { name: 'prd-verifier', prompt: 'method: requirements-trace@1.0.0' }))
+      .toContain('producer is still running')
+    emitOn(host, 'agent/disposed', { agent: prod.agent })
+    await flushInjectTick()
+    expect(evalVp('quality_loop_verify', { name: 'prd-verifier', prompt: 'method: requirements-trace@1.0.0' })).toBeUndefined()
+    await fiber.dispose()
+  })
 })

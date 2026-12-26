@@ -100,5 +100,20 @@ describe('BUG-1097：verdict-hash-tool check 范围与文件大小守卫', () =>
     const checkedDrift = await tool.execute({ action: 'check', path: verdictRel }, exec)
     expect(checkedDrift.ok).toBe(false)
     expect(checkedDrift.errorCode).toBe('ARTIFACT_MISMATCH')
+
+    // 声明 artifact-sha256 但被评产物缺失 → fix 与 check 均 fail-closed
+    rmSync(join(ws, '.dsh-company/deliverables/m2/final.md'))
+    const missingFix = await tool.execute({ action: 'fix', path: verdictRel }, exec)
+    expect(missingFix).toMatchObject({ ok: false, errorCode: 'PATH_INVALID' })
+    const missingCheck = await tool.execute({ action: 'check', path: verdictRel }, exec)
+    expect(missingCheck).toMatchObject({ ok: false, errorCode: 'ARTIFACT_MISMATCH' })
+
+    // 英文 brief.md `| Artifact path | drafts/prd.md |` 正确命中 drafts/prd.md
+    mkdirSync(join(ws, '.dsh-company/deliverables/m2/drafts'), { recursive: true })
+    writeFileSync(join(ws, '.dsh-company/deliverables/m2/drafts/prd.md'), '# English Brief Target\n', 'utf8')
+    writeFileSync(join(qlDir, 'brief.md'), '| Artifact path | drafts/prd.md |\n', 'utf8')
+    const briefFixed = await tool.execute({ action: 'fix', path: verdictRel }, exec)
+    expect(briefFixed.ok).toBe(true)
+    expect(briefFixed.artifactHash).toMatch(/^[0-9a-f]{64}$/u)
   })
 })

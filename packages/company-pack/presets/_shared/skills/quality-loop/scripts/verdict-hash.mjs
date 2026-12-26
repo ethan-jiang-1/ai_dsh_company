@@ -146,26 +146,37 @@ function main(argv) {
     return index === -1 ? undefined : argv[index + 1]
   }
   if (argv.includes('--help') || argv.includes('-h')) {
-    console.log('用法：verdict-hash.mjs --fix <verdict-file> | --check <verdict-file> | --body <body-file>')
+    console.log('用法：verdict-hash.mjs --fix <verdict-file> [--artifact <file>] | --check <verdict-file> [--artifact <file>] | --body <body-file>')
     return 0
+  }
+  const artifactFile = valueOf('artifact')
+  let artifactOptions
+  if (artifactFile !== undefined) {
+    if (!existsSync(artifactFile)) throw new Error(`被评产物文件不存在：${resolve(artifactFile)}`)
+    artifactOptions = { artifactSha256: hashArtifact(readFileSync(artifactFile, 'utf8')) }
   }
   const fixFile = valueOf('fix')
   if (fixFile !== undefined) {
     if (!existsSync(fixFile)) throw new Error(`文件不存在：${resolve(fixFile)}`)
-    const fixed = fixVerdictText(readFileSync(fixFile, 'utf8'))
+    const fixed = fixVerdictText(readFileSync(fixFile, 'utf8'), artifactOptions)
     writeFileSync(fixFile, fixed)
-    console.log(`body-sha256=${hashBody(hashedVerdictText(split(fixed)))}`)
+    const bodyDigest = hashBody(hashedVerdictText(split(fixed)))
+    console.log(artifactOptions === undefined ? `body-sha256=${bodyDigest}` : `body-sha256=${bodyDigest} artifact-sha256=${artifactOptions.artifactSha256}`)
     return 0
   }
   const checkFile = valueOf('check')
   if (checkFile !== undefined) {
     if (!existsSync(checkFile)) throw new Error(`文件不存在：${resolve(checkFile)}`)
-    const result = checkVerdictText(readFileSync(checkFile, 'utf8'))
+    const result = checkVerdictText(readFileSync(checkFile, 'utf8'), artifactOptions)
     if (result.ok) {
-      console.log(`OK body-sha256=${result.actual}`)
+      console.log(result.actualArtifact ? `OK body-sha256=${result.actual} artifact-sha256=${result.actualArtifact}` : `OK body-sha256=${result.actual}`)
       return 0
     }
-    console.error(`MISMATCH body-sha256=${String(result.actual)} expected=${result.expected}（用 --fix 回填）`)
+    if (result.actual !== result.expected) {
+      console.error(`MISMATCH body-sha256=${String(result.actual)} expected=${result.expected}（用 --fix 回填）`)
+    } else {
+      console.error(`MISMATCH artifact-sha256=${String(result.actualArtifact)} expected=${String(result.expectedArtifact)}`)
+    }
     return 1
   }
   const bodyFile = valueOf('body')
@@ -174,7 +185,7 @@ function main(argv) {
     console.log(hashBody(readFileSync(bodyFile, 'utf8')))
     return 0
   }
-  console.error('用法：verdict-hash.mjs --fix <verdict-file> | --check <verdict-file> | --body <body-file>')
+  console.error('用法：verdict-hash.mjs --fix <verdict-file> [--artifact <file>] | --check <verdict-file> [--artifact <file>] | --body <body-file>')
   return 2
 }
 

@@ -21,6 +21,8 @@ const FIELD_SPLIT_RE = /\s+/u
 export const BODY_SHA256_FIELD = 'body-sha256'
 /** Optional header field name carrying the reviewed artifact's raw UTF-8 sha256. */
 export const ARTIFACT_SHA256_FIELD = 'artifact-sha256'
+/** Shared GFM row matcher for `quality-loop/brief.md` artifact path (ZH `产物路径` or EN `Artifact path` / `Artifact`). */
+export const BRIEF_ARTIFACT_PATH_RE = /^\|\s*(?:\u4ea7\u7269\u8def\u5f84|artifact(?:\s+path)?)\s*\|\s*`?([^|`\n]+?)`?\s*(?:\||$)/miu
 
 export interface SplitVerdictResult {
   readonly lines: string[]
