@@ -1,12 +1,12 @@
 ---
-status: 调查中
+status: 修复就绪
 severity: P1
 opened: 2026-12-27
 ---
 
 # BUG-1196：只在 subagentCatalog 里登记的 subagent 待办被合并角标源丢掉（角标 0，待办页签却有 1）
 
-> 严重级别：P1（角标漏报：同一个假快照里 AttentionTab「待答问询 1」能列出、顶栏/侧栏共享角标是 0）｜发现：2026-12-27｜状态：调查中
+> 严重级别：P1（角标漏报：同一个假快照里 AttentionTab「待答问询 1」能列出、顶栏/侧栏共享角标是 0）｜发现：2026-12-27｜状态：修复就绪
 >
 > 来源：[用户故事第二轮](../research/user-story-e2e-round2/README.md) 注意力一致性子分支
 

@@ -1,12 +1,12 @@
 ---
-status: 调查中
+status: 修复就绪
 severity: P1
 opened: 2026-12-27
 ---
 
 # BUG-1184：AttentionTab 扫描目标漏掉当前 lead 会话 → follow 窗口外的待答问询在「等你处理」里消失
 
-> 严重级别：P1（局部漏检：同一会话旧 pending 在右栏失明，顶部 attention 源能看到）｜发现：2026-12-27｜状态：调查中
+> 严重级别：P1（局部漏检：同一会话旧 pending 在右栏失明，顶部 attention 源能看到）｜发现：2026-12-27｜状态：修复就绪
 >
 > 来源：用户 2026-12-27「界面调整后的多样端到端探索」委托 → [用户故事第二轮](../research/user-story-e2e-round2/README.md) C-18
 

@@ -10,10 +10,10 @@
 
 | 缺陷卡 | 严重级 | 状态 | 一句话 |
 |---|---|---|---|
-| [BUG-1184](BUG-1184-attention-tab-skips-current-lead-session-history.md) | P1 | 调查中 | AttentionTab 不扫当前 lead 会话的 page history，follow 窗口外旧的待答问询消失 |
+| [BUG-1184](BUG-1184-attention-tab-skips-current-lead-session-history.md) | P1 | 修复就绪 | AttentionTab 不扫当前 lead 会话的 page history，follow 窗口外旧的待答问询消失 |
 | [BUG-1185](BUG-1185-seat-terminal-unavailable-shown-as-done.md) | P1 | 调查中 | delegation terminal=unavailable 的席位被显示成 done/已交稿 |
-| [BUG-1186](BUG-1186-attention-false-all-clear-during-history-scan.md) | P1 | 调查中 | AttentionTab 历史扫描在途时先渲染「暂无待你拍板」全清态 |
-| [BUG-1187](BUG-1187-attention-events-window-copy-1000-vs-follow-50.md) | P1 | 调查中 | 边界文案说 1000 事件，follow 快照在 50 条消息处已截 |
+| [BUG-1186](BUG-1186-attention-false-all-clear-during-history-scan.md) | P1 | 修复就绪 | AttentionTab 历史扫描在途时先渲染「暂无待你拍板」全清态 |
+| [BUG-1187](BUG-1187-attention-events-window-copy-1000-vs-follow-50.md) | P1 | 修复就绪 | 边界文案说 1000 事件，follow 快照在 50 条消息处已截 |
 | [BUG-1188](BUG-1188-catalog-ledgered-misses-dated-slug-basename-match.md) | P1 | 调查中 | 日期前缀 slug 不做基名归一，已有台账的成品误标「未入台账」 |
 | [BUG-1189](BUG-1189-hq-multinode-inbox-stale-after-workspace-switch.md) | P1 | 调查中 | 多节点四桶收件箱跨盘不立即清空：旧盘待答项挂在新盘 HQ |
 | [BUG-1190](BUG-1190-company-charter-truncation-silent.md) | P1 | 调查中 | company.md 读至 200 行上限（eof=false）无截断提示，半份底牌当完整 |
@@ -22,8 +22,8 @@
 | [BUG-1193](BUG-1193-signoff-empty-localized-reason-shadows-english.md) | P2 | 调查中 | signoff displayReason 的 zh 空串遮住 en fallback |
 | [BUG-1194](BUG-1194-multinode-suggest-signoff-runs-in-main-session-not-self-seat.md) | P1 | 调查中 | 多节点「提建议/请求签字」用主视图会话而非 self 席位 → proposerRole 记错 |
 | [BUG-1195](BUG-1195-corrupt-collaboration-inbox-silently-renders-empty-buckets.md) | P1 | 调查中 | collaboration-inbox 坏 JSON 静默当空，四桶无告警 |
-| [BUG-1196](BUG-1196-attention-badge-drops-catalog-only-subagent-todo.md) | P1 | 调查中 | 只有 subagentCatalog 的待办被合并角标源丢掉（角标 0，页签 1） |
-| [BUG-1197](BUG-1197-hq-unknown-workspace-boundary-collapses-to-exact-zero.md) | P1 | 调查中 | HQ 把 historyCandidates ok:false 压成 0：绝对「没有待办」+ 精确 0 角标 |
+| [BUG-1196](BUG-1196-attention-badge-drops-catalog-only-subagent-todo.md) | P1 | 修复就绪 | 只有 subagentCatalog 的待办被合并角标源丢掉（角标 0，页签 1） |
+| [BUG-1197](BUG-1197-hq-unknown-workspace-boundary-collapses-to-exact-zero.md) | P1 | 修复就绪 | HQ 把 historyCandidates ok:false 压成 0：绝对「没有待办」+ 精确 0 角标 |
 | [BUG-1198](BUG-1198-hq-rules-role-filter-survives-scope-switch.md) | P1 | 调查中 | HQ 规矩 role 筛选跨 scope 残留 → 新盘有规矩却「暂无」 |
 | [BUG-1199](BUG-1199-deliverables-highlight-rescrolls-on-every-render.md) | P2 | 调查中 | highlightedTarget 从不清理 → 每次重渲染都 scrollIntoView 抢滚动 |
 | [BUG-1200](BUG-1200-attention-rows-leak-request-signoff-markup-and-ignore-displayreason.md) | P1 | 调查中 | 待拍板行泄漏 request_signoff 内部标记并忽略 displayReason（EN 仍中文） |

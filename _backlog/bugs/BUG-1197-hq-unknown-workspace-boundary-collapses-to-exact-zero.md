@@ -1,12 +1,12 @@
 ---
-status: 调查中
+status: 修复就绪
 severity: P1
 opened: 2026-12-27
 ---
 
 # BUG-1197：HQ 把 historyCandidates=ok:false（工作区未就绪）压成 total=0 → 绝对「没有待办」+ 精确 0 角标
 
-> 严重级别：P1（判据假绿：工作区还没解析出来时 HQ 断言「当前没有需要你拍板的事项」，还给出 0 角标；AttentionTab 对同一状态有边界提示）｜发现：2026-12-27｜状态：调查中
+> 严重级别：P1（判据假绿：工作区还没解析出来时 HQ 断言「当前没有需要你拍板的事项」，还给出 0 角标；AttentionTab 对同一状态有边界提示）｜发现：2026-12-27｜状态：修复就绪
 >
 > 来源：[用户故事第二轮](../research/user-story-e2e-round2/README.md) 注意力一致性子分支
 
