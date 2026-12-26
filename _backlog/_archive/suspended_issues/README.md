@@ -5,3 +5,4 @@
 | 问题卡 | 叫停日 | 一句话 |
 |---|---|---|
 | [2026-12-19-part1-e2e-bug-hunt-plan.md](2026-12-19-part1-e2e-bug-hunt-plan.md) | 2026-12-19 | W1–W2 挖出并修完 `BUG-760..772` 后，用户确认 Part 1 bug 已收口并指示启动 Part 2，暂停剩余找 bug 波次 |
+| [2026-12-21-s4-cloud-remote-deployment-certification.md](2026-12-21-s4-cloud-remote-deployment-certification.md) | 2026-12-26 | 明确暂不做本地 Caddy 自签 TLS / 局域网 Tailscale 过渡暴露壳；本地维持 S4-local 7 容器，S4-cloud 上云与 4 项硬认证整体挂起，待真正上线时迁回重启（触发见 [triggers.md](../../triggers.md)） |
