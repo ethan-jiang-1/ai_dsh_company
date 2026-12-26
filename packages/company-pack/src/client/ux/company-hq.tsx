@@ -5,7 +5,7 @@
  *    彻底淘汰手写聊天气泡、`<textarea>` 与全局输入框 CSS 隐藏 hack。
  */
 import '../contract/session-source.ts'
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { createSnapshotStore, type ObservableSnapshot, type SnapshotStore } from '@deepseek-ai/dsh-client-store'
 import { Button, Input, Modal, Pill, SegmentedTabs, Tag } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type {
@@ -62,6 +62,7 @@ import {
   type SessionPageFace,
   historyTargetsKey,
 } from '../contract/attention-history.ts'
+import { EMPTY_SHARED_HISTORY, type SharedHistorySnapshot } from '../contract/attention-source.ts'
 import {
   clearHiddenWorkshopSidebarRows,
   syncHiddenWorkshopSidebarRows,
@@ -278,6 +279,7 @@ export interface CompanyHqInjected {
   readonly openInlineCoaching?: ((request: InlineCoachingRequest) => void) | undefined
   readonly toastSource?: CompanyToastSource | undefined
   readonly pageHistory?: SessionPageFace | undefined
+  readonly sharedHistory?: ObservableSnapshot<SharedHistorySnapshot> | undefined
   readonly startupStore: StartupStore
   readonly loadStartup: (sessionId: SessionId, signal: AbortSignal) => Promise<void>
   readonly saveStartup: (sessionId: SessionId, field: StartupField, value: string | null) => Promise<SaveResult>
@@ -372,6 +374,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
     openInlineCoaching,
     toastSource,
     pageHistory,
+    sharedHistory,
     startupStore,
     loadStartup,
     saveStartup,
@@ -519,6 +522,23 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
     window: 'none',
   })
   const primaryId = primarySession?.id
+  const subscribeSharedHistory = useCallback(
+    (listener: () => void) => (sharedHistory === undefined ? () => {} : sharedHistory.subscribe(listener)),
+    [sharedHistory],
+  )
+  const getSharedHistory = useCallback(
+    () => sharedHistory?.getSnapshot() ?? EMPTY_SHARED_HISTORY,
+    [sharedHistory],
+  )
+  const sharedHistorySnap = useSyncExternalStore(subscribeSharedHistory, getSharedHistory, getSharedHistory)
+  const isSharedHistoryCovering = (snap: SharedHistorySnapshot | undefined): boolean => (
+    snap?.ready === true
+    && typeof primaryCwd === 'string'
+    && primaryCwd !== ''
+    && snap.cwd === primaryCwd
+    && knownCultivationIds.size === 0
+  )
+  const useSharedHistory = isSharedHistoryCovering(sharedHistorySnap)
   // BUG-864：Bucket 3 同事建议必须由 viewerSeats.self 对应本地席位会话采纳/拒绝。
   const selfSessionId = useMemo(() => {
     const self = viewerSeats.self
@@ -876,7 +896,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
         ),
       )
       return `${id}:${String(pulse?.revision ?? 0)}`
-    }).join('\n')
+    }).sort().join('\n')
     return {
       targets,
       idsKey: historyTargetsKey(targets),
@@ -888,6 +908,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
 
   const lastIdsKeyRef = useRef<string>('')
   useEffect(() => {
+    if (useSharedHistory || isSharedHistoryCovering(sharedHistory?.getSnapshot())) return
     const targets = historyScan.targets
     const idsChanged = lastIdsKeyRef.current !== historyScan.idsKey
     lastIdsKeyRef.current = historyScan.idsKey
@@ -910,13 +931,24 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
       })
     return () => { controller.abort() }
   // eslint-disable-next-line react-hooks/exhaustive-deps -- targets identity is encoded in historyScan.idsKey
-  }, [historyScan.idsKey, historyScan.pulseKey, pageHistory])
+  }, [historyScan.idsKey, historyScan.pulseKey, pageHistory, useSharedHistory, sharedHistory, primaryCwd, knownCultivationIds.size])
+
+  const effectiveHistoryItems = useSharedHistory ? sharedHistorySnap.items : historyState.items
+  const effectiveHistoryBoundary = useSharedHistory
+    ? sharedHistorySnap.boundary
+    : {
+      candidatesCapped: historyScan.capped,
+      candidatesTotal: historyScan.total,
+      asksCapped: historyState.asksCapped,
+      failed: historyState.failed,
+      window: historyState.window,
+    }
 
   const pendingItems = useMemo(
-    () => mergeAttention(scopedLivePendingItems, historyState.items).filter(
+    () => mergeAttention(scopedLivePendingItems, effectiveHistoryItems).filter(
       item => item.kind !== 'completion' && !excludedSessionIds.has(item.jumpTo),
     ),
-    [scopedLivePendingItems, historyState.items, excludedSessionIds],
+    [scopedLivePendingItems, effectiveHistoryItems, excludedSessionIds],
   )
   const fourBuckets = useMemo(
     () => deriveFourBuckets({
@@ -1056,10 +1088,10 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
     () => summarizeCrossWorkspacePending(livePendingItems, byId, primaryCwd ?? mainViewCwd, excludedSessionIds),
     [livePendingItems, byId, primaryCwd, mainViewCwd, excludedSessionIds],
   )
-  const hqPendingBounded = (historyScan.capped > 0 && historyScan.total > 0)
-    || historyState.asksCapped > 0
-    || historyState.failed > 0
-    || historyState.window === 'some'
+  const hqPendingBounded = (effectiveHistoryBoundary.candidatesCapped > 0 && effectiveHistoryBoundary.candidatesTotal > 0)
+    || effectiveHistoryBoundary.asksCapped > 0
+    || effectiveHistoryBoundary.failed > 0
+    || effectiveHistoryBoundary.window === 'some'
   const triggerCeoStarter = useCallback((prompt: string): void => {
     const scopeOpts = primaryWorkspaceId === undefined ? undefined : { workspaceId: primaryWorkspaceId }
     const status = startStarterMotion?.(viewerSeats.primarySeat, prompt, scopeOpts)
@@ -1226,20 +1258,24 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                   )
                   const historyNotices = (
                     <>
-                      {historyScan.capped > 0 && historyScan.total > 0 && (
-                        <div className={cx(primitivesCss['wk-meta'])}>{t('attention.candidatesCapped', { count: historyScan.capped })}</div>
-                      )}
-                      {historyState.asksCapped > 0 && (
-                        <div className={cx(primitivesCss['wk-meta'])}>{t('attention.asksCapped', { count: historyState.asksCapped, limit: ASKS_CAP })}</div>
-                      )}
-                      {historyState.failed > 0 && (
-                        <div className={cx(primitivesCss['wk-error'])}>
-                          {historyState.failed === 1
-                            ? t('attention.historyFailedOne')
-                            : t('attention.historyFailed', { count: historyState.failed })}
+                      {effectiveHistoryBoundary.candidatesCapped > 0 && effectiveHistoryBoundary.candidatesTotal > 0 && (
+                        <div className={cx(primitivesCss['wk-meta'])}>
+                          {t('attention.candidatesCapped', { count: effectiveHistoryBoundary.candidatesCapped })}
                         </div>
                       )}
-                      {historyState.window === 'some' && (
+                      {effectiveHistoryBoundary.asksCapped > 0 && (
+                        <div className={cx(primitivesCss['wk-meta'])}>
+                          {t('attention.asksCapped', { count: effectiveHistoryBoundary.asksCapped, limit: ASKS_CAP })}
+                        </div>
+                      )}
+                      {effectiveHistoryBoundary.failed > 0 && (
+                        <div className={cx(primitivesCss['wk-error'])}>
+                          {effectiveHistoryBoundary.failed === 1
+                            ? t('attention.historyFailedOne')
+                            : t('attention.historyFailed', { count: effectiveHistoryBoundary.failed })}
+                        </div>
+                      )}
+                      {effectiveHistoryBoundary.window === 'some' && (
                         <div className={cx(primitivesCss['wk-meta'])}>{t('attention.historyWindow', { count: HISTORY_PAGE_MESSAGES })}</div>
                       )}
                     </>

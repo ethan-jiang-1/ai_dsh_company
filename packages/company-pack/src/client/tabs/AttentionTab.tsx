@@ -231,6 +231,7 @@ export function AttentionTab(props: AttentionTabProps) {
       const pulse = readCompanyPulse(values)?.revision ?? 0
       return `${historyTargetKey(target)}@${String(pulse)}`
     })
+    .sort()
     .join('\n')
 
   useEffect(() => {

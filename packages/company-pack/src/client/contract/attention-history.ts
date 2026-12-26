@@ -40,7 +40,7 @@ export function asSessionPageFace(page: SessionPageFace): SessionPageFace {
 
 type SessionPageResult = Awaited<ReturnType<SessionPageFace>>
 
-const DEFAULT_PAGE_CACHE_TTL_MS = 1_500
+const DEFAULT_PAGE_CACHE_TTL_MS = 30_000
 const MAX_PAGE_CACHE_ENTRIES = 128
 
 function abortedPageResult(): SessionPageResult {
@@ -388,9 +388,9 @@ export function historyTargetKey(target: HistoryTarget): string {
   ])
 }
 
-/** 多个目标的稳定身份键（换行连接；与 historyTargetKey 同判据）。 */
+/** 多个目标的稳定身份键（排序后换行连接；与 historyTargetKey 同判据，避免仅因重排触发重扫）。 */
 export function historyTargetsKey(targets: readonly HistoryTarget[]): string {
-  return targets.map(historyTargetKey).join('\n')
+  return targets.map(historyTargetKey).sort().join('\n')
 }
 
 export interface SubagentHistoryTarget {

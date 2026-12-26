@@ -27,7 +27,15 @@ import { installSidebarTreeKeyboard } from './wiring/sidebar-tree-keyboard.ts'
 import { installNewSessionFocusReturn } from './wiring/new-session-focus-return.ts'
 import { createArchiveFallback } from './wiring/session-archive-fallback.ts'
 import { createAttentionRegistry } from './contract/attention-registry.ts'
-import { createMergedAttentionObservable, createSwitchableAttentionObservable, createSwitchableObservable, type WorkspacesListObservableLike, type WorkspacesSnapshotLike } from './contract/attention-source.ts'
+import {
+  createMergedAttentionObservable,
+  createSwitchableAttentionObservable,
+  createSwitchableObservable,
+  EMPTY_SHARED_HISTORY,
+  type SharedHistorySnapshot,
+  type WorkspacesListObservableLike,
+  type WorkspacesSnapshotLike,
+} from './contract/attention-source.ts'
 import { createSessionPageCoalescer, type SessionPageCoalescer } from './contract/attention-history.ts'
 import { installAttentionObservers } from './wiring/attention-observers.ts'
 import { createCompanyDataPlane, WORKSPACE_TEXT_PATHS } from './contract/company-data-plane.ts'
@@ -268,6 +276,10 @@ export function apply(ctx: ClientContext): Promise<void> {
     getSnapshot: () => attention.snapshot(),
     subscribe: listener => attention.subscribe(listener),
   })
+  const switchableHistory = createSwitchableObservable<SharedHistorySnapshot>({
+    getSnapshot: () => EMPTY_SHARED_HISTORY,
+    subscribe: () => () => {},
+  })
 
   const s3 = registerWaveS3Ux(ctx, {
     attention,
@@ -285,6 +297,7 @@ export function apply(ctx: ClientContext): Promise<void> {
     viewerSeatsStore,
     toastSource: s1ToastSource,
     sharePageHistory,
+    sharedHistory: switchableHistory,
   })
 
   registerCompanyTabsWiring(ctx, attention, hubStore, startupStore, deliverablesFocusStore, () => {
@@ -355,7 +368,9 @@ export function apply(ctx: ClientContext): Promise<void> {
         pageHistory: sharePageHistory(page),
       })
       const detach = switchableAttention.attach(merged.observable)
+      const detachHistory = switchableHistory.attach(merged.historyObservable)
       return () => {
+        detachHistory()
         detach()
         merged.dispose()
       }

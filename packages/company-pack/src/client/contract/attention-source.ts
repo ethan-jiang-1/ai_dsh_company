@@ -73,8 +73,29 @@ export interface MergedAttentionBoundary {
   readonly window: 'none' | 'some'
 }
 
+export interface SharedHistorySnapshot {
+  readonly cwd: string | undefined
+  readonly items: readonly AttentionItem[]
+  readonly boundary: MergedAttentionBoundary
+  readonly ready: boolean
+}
+
+export const EMPTY_SHARED_HISTORY: SharedHistorySnapshot = {
+  cwd: undefined,
+  items: [],
+  boundary: {
+    candidatesCapped: 0,
+    candidatesTotal: 0,
+    asksCapped: 0,
+    failed: 0,
+    window: 'none',
+  },
+  ready: false,
+}
+
 export interface MergedAttentionHandle {
   readonly observable: ObservableSnapshot<readonly AttentionItem[]>
+  readonly historyObservable: ObservableSnapshot<SharedHistorySnapshot>
   readonly boundary: () => MergedAttentionBoundary
   readonly refresh: () => void
   readonly dispose: () => void
@@ -162,7 +183,8 @@ function scanPlanFromSnapshot(
   const baseId = pickBaseSessionId(snapshot.byId, excludedIds, snapshot.projectionsBySession)
   if (baseId === undefined) return { ids: [], targets: [], key: `#excl:${excludedSig}`, excludedSig, baseCwd: undefined, candidatesCapped: 0, candidatesTotal: 0 }
   const candidates = historyCandidates(snapshot.byId as Readonly<Record<string, CandidateSession>>, baseId, cap, excludedIds)
-  const ids = !candidates.ok ? [baseId] : [...new Set([baseId, ...candidates.ids])]
+  const baseIds = snapshot.byId[baseId]?.blank === true ? [] : [baseId]
+  const ids = !candidates.ok ? baseIds : [...new Set([...baseIds, ...candidates.ids])]
   const subTargets = subagentHistoryTargets(
     snapshot.byId,
     snapshot.projectionsBySession,
@@ -181,6 +203,7 @@ function scanPlanFromSnapshot(
       const values = mergeSessionProjectionValues(snapshot.projectionsBySession?.[id]?.values, snapshot.byId[id]?.projectionValues)
       return `${historyTargetKey(target)}@${String(readCompanyPulse(values)?.revision ?? 0)}`
     })
+    .sort()
     .join('\n')}\n#excl:${excludedSig}\n#cwd:${JSON.stringify(baseCwd)}`
   if (!candidates.ok) {
     return { ids, targets, key, excludedSig, baseCwd: rawBaseCwd, candidatesCapped: 0, candidatesTotal: 0 }
@@ -263,6 +286,7 @@ export function createMergedAttentionObservable(options: MergedAttentionSourceOp
   const cap = options.cap ?? DEFAULT_HISTORY_CAP
   const refreshMs = options.refreshMs ?? DEFAULT_REFRESH_MS
   const listeners = new Set<() => void>()
+  const historyListeners = new Set<() => void>()
   let historical: readonly AttentionItem[] = []
   let boundaryState: MergedAttentionBoundary = {
     candidatesCapped: 0,
@@ -308,8 +332,37 @@ export function createMergedAttentionObservable(options: MergedAttentionSourceOp
       .join('\n')
   lastLiveCwdSig = liveCwdSigOf(initSnapshot)
 
+  let historySnapshot: SharedHistorySnapshot = {
+    cwd: lastBaseCwd,
+    items: historical,
+    boundary: boundaryState,
+    ready: pageHistory !== undefined,
+  }
+  let lastEmittedHistoryCwd: string | undefined = lastBaseCwd
+  let lastEmittedHistorical = historical
+  let lastEmittedBoundary = boundaryState
+
+  const syncHistorySnapshot = (): void => {
+    if (
+      lastEmittedHistoryCwd === lastBaseCwd
+      && lastEmittedHistorical === historical
+      && lastEmittedBoundary === boundaryState
+    ) return
+    lastEmittedHistoryCwd = lastBaseCwd
+    lastEmittedHistorical = historical
+    lastEmittedBoundary = boundaryState
+    historySnapshot = {
+      cwd: lastBaseCwd,
+      items: historical,
+      boundary: boundaryState,
+      ready: pageHistory !== undefined,
+    }
+    for (const listener of Array.from(historyListeners)) listener()
+  }
+
   const recompute = (): void => {
     cached = computeMerged(readArchivedSet())
+    syncHistorySnapshot()
     for (const listener of Array.from(listeners)) listener()
   }
 
@@ -364,6 +417,7 @@ export function createMergedAttentionObservable(options: MergedAttentionSourceOp
     lastScanKey = plan.key
     lastExcludedSig = plan.excludedSig
     lastBaseCwd = plan.baseCwd
+    syncHistorySnapshot()
     // BUG-1046：切工作区时先清空旧盘历史并重算，防新盘扫描失败或挂起期间旧盘条目滞留。
     if (baseCwdChanged) {
       historical = []
@@ -427,15 +481,28 @@ export function createMergedAttentionObservable(options: MergedAttentionSourceOp
     offWorkspaces = null
   }
 
+  const hasObservers = (): boolean => listeners.size + historyListeners.size > 0
+
   return {
     observable: {
       getSnapshot: () => cached,
       subscribe(listener) {
-        if (listeners.size === 0) startRemoteObserving()
+        if (!hasObservers()) startRemoteObserving()
         listeners.add(listener)
         return () => {
           listeners.delete(listener)
-          if (listeners.size === 0) stopRemoteObserving()
+          if (!hasObservers()) stopRemoteObserving()
+        }
+      },
+    },
+    historyObservable: {
+      getSnapshot: () => historySnapshot,
+      subscribe(listener) {
+        if (!hasObservers()) startRemoteObserving()
+        historyListeners.add(listener)
+        return () => {
+          historyListeners.delete(listener)
+          if (!hasObservers()) stopRemoteObserving()
         }
       },
     },
@@ -449,6 +516,7 @@ export function createMergedAttentionObservable(options: MergedAttentionSourceOp
       stopRemoteObserving()
       offAttention()
       listeners.clear()
+      historyListeners.clear()
     },
   }
 }

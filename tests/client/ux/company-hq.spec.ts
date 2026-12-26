@@ -59,6 +59,9 @@ import companyHqCss from '../../../packages/company-pack/src/client/ux/company-h
 import { LedgerTab } from '../../../packages/company-pack/src/client/tabs/LedgerTab.tsx'
 import { createComposeIntentStore } from '../../../packages/company-pack/src/client/contract/compose-intent-store.ts'
 import { decodeContextToken } from '../../../packages/company-pack/src/lib/cultivation/cultivation-context.ts'
+import type { SharedHistorySnapshot } from '../../../packages/company-pack/src/client/contract/attention-source.ts'
+import { ASKS_CAP } from '../../../packages/company-pack/src/lib/presence/attention.ts'
+import { HISTORY_PAGE_MESSAGES } from '../../../packages/company-pack/src/client/contract/attention-history.ts'
 
 const CULTIVATION_COPY = cultivationCopyFor('zh')
 
@@ -5381,6 +5384,168 @@ describe('2026-12-25 coverage：focus 清理与 charter 缺失分支', () => {
     } finally {
       await act(async () => { root.unmount() })
       host.remove()
+    }
+  })
+
+  it('sharedHistory 覆盖当前工作区时 HQ 零次调用 pageHistory 并渲染共享历史项与 4 类边界提示；不匹配时回退本地扫描', async () => {
+    const createSharedStub = (initial: SharedHistorySnapshot) => {
+      let current = initial
+      const listeners = new Set<() => void>()
+      return {
+        getSnapshot: () => current,
+        subscribe: (fn: () => void) => {
+          listeners.add(fn)
+          return () => { listeners.delete(fn) }
+        },
+        set: (next: SharedHistorySnapshot) => {
+          current = next
+          for (const fn of Array.from(listeners)) fn()
+        },
+      }
+    }
+    const hqStore = createHqSectionStore()
+    hqStore.select('overview')
+    const sessionsState = {
+      byId: { 'lead-a': { id: 'lead-a' as SessionId, origin: 'human', cwd: '/ws/a', updatedAt: 100, retainedBy: { mainView: 1 } } },
+      projectionsBySession: { 'lead-a': { values: { agentPreset: 'ceo' } } },
+    }
+    const pageHistory = vi.fn(async ({ throughSeq }: { throughSeq: number }) => {
+      if (throughSeq === Number.MAX_SAFE_INTEGER) {
+        return { ok: true as const, value: { records: [{ event: { seq: 1 } }], hasMore: false } }
+      }
+      return {
+        ok: true as const,
+        value: {
+          records: [
+            { event: { seq: 1, type: 'approval/asked', time: 50, data: { id: 'apr-fallback', toolName: 'bash', reason: 'Fallback scan item' } } },
+          ],
+          hasMore: false,
+        },
+      }
+    })
+    const sharedHistory = createSharedStub({
+      cwd: '/ws/a',
+      ready: true,
+      items: [
+        {
+          kind: 'approval',
+          who: 'lead-a',
+          what: 'Shared approval item',
+          time: 10,
+          jumpTo: 'lead-a',
+          id: 'apr-shared-1',
+        },
+      ],
+      boundary: {
+        candidatesCapped: 3,
+        candidatesTotal: 23,
+        asksCapped: 2,
+        failed: 1,
+        window: 'some',
+      },
+    })
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    const renderHq = () => createElement(CompanyHqPage, hqPageProps({
+      t: makeT(zh),
+      useHqSection: <S>(sel: (v: HqSection) => S) => sel(hqStore.store.getSnapshot()),
+      useAttentionItems: <S>(sel: (v: readonly unknown[]) => S) => sel([]),
+      selectSection: (next: HqSection) => { hqStore.select(next) },
+      returnToChat: vi.fn(),
+      openSession: vi.fn(),
+      useSessions: <S>(sel: (v: typeof sessionsState) => S) => sel(sessionsState),
+      sessions: { retain: vi.fn(), create: vi.fn() },
+      cultivationFiles: emptyCultivationFiles(),
+      cultivationActions: () => ({ run: vi.fn(async () => ({ ok: true as const, text: 'ok' })) }),
+      followEvents: async function* () {},
+      readLedger: vi.fn(async () => ({ ok: true as const, text: '' })),
+      readCatalog: vi.fn(async () => ({ ok: true as const, text: '' })),
+      contextSources: vi.fn(emptyContextSources),
+      openContext: vi.fn(async () => ({ ok: true as const })),
+      openFinal: vi.fn(),
+      pageHistory,
+      sharedHistory,
+      startupStore: createStartupStore(),
+      loadStartup: vi.fn(async () => {}),
+      saveStartup: vi.fn(async () => ({ ok: true as const })),
+      resetStartup: vi.fn(async () => ({ ok: true as const })),
+      renderSlot: () => null,
+      SessionProvider: passthroughSessionProvider,
+    }))
+    try {
+      await act(async () => {
+        root.render(renderHq())
+        await Promise.resolve()
+        await Promise.resolve()
+      })
+      expect(pageHistory).not.toHaveBeenCalled()
+      expect(host.textContent).toContain('Shared approval item')
+      expect(host.textContent).toContain(zh['attention.candidatesCapped'].replace('{count}', '3'))
+      expect(host.textContent).toContain(zh['attention.asksCapped'].replace('{count}', '2').replace('{limit}', String(ASKS_CAP)))
+      expect(host.textContent).toContain(zh['attention.historyFailedOne'])
+      expect(host.textContent).toContain(zh['attention.historyWindow'].replace('{count}', String(HISTORY_PAGE_MESSAGES)))
+      expect(host.querySelector('[data-hq-pending-badge]')?.textContent).toBe('1+')
+
+      // cwd 不匹配时应回退到本地 pageHistory 扫描
+      await act(async () => {
+        sharedHistory.set({
+          cwd: '/ws/other',
+          ready: true,
+          items: [],
+          boundary: { candidatesCapped: 0, candidatesTotal: 0, asksCapped: 0, failed: 0, window: 'none' },
+        })
+        await new Promise(resolve => setTimeout(resolve, 0))
+      })
+      expect(pageHistory).toHaveBeenCalled()
+      expect(host.textContent).toContain('Fallback scan item')
+    } finally {
+      await act(async () => { root.unmount() })
+      host.remove()
+    }
+  })
+
+  it('registerWaveS3Ux 透传 sharedHistory 到 main 槽 inject()', async () => {
+    const harness = await createCompanySlotRuntime('zh')
+    try {
+      harness.provideLayout(vi.fn())
+      harness.provideSidebarRight({ initialMounted: 's1' as SessionId, onOpenResource: vi.fn() })
+      ;(harness.ctx as { provide(name: string, impl: unknown): void }).provide('uiWorkspace', {
+        openSession: vi.fn(),
+        startSession: vi.fn(),
+      })
+      harness.remote.provideNamespaces({
+        session: { follow: async function* () {} },
+        workspaceFiles: { read: async () => ({ ok: true, value: { text: '', eof: true } }) },
+        commands: { execute: async () => ({ ok: true }) },
+      })
+      await harness.runtime.declare({
+        'sidebar.panellist': { kind: 'list', scope: 'root' },
+        main: { kind: 'keyed', scope: 'root' },
+      })
+      const sharedHistory = {
+        getSnapshot: () => ({
+          cwd: undefined,
+          ready: false,
+          items: [],
+          boundary: { candidatesCapped: 0, candidatesTotal: 0, asksCapped: 0, failed: 0, window: 'none' as const },
+        }),
+        subscribe: () => () => {},
+      }
+      await harness.mountPlugin((ctx) => {
+        registerWaveS3Ux(ctx, {
+          attention: createAttentionRegistry(),
+          startupStore: createStartupStore(),
+          createStartupHandlers,
+          hqViews: HQ_VIEWS,
+          toastSource: createCompanyToastSource(),
+          sharedHistory,
+        })
+      })
+      const injected = harness.slotEntries('main')[0]?.inject?.() as { sharedHistory?: unknown }
+      expect(injected.sharedHistory).toBe(sharedHistory)
+    } finally {
+      await harness.dispose()
     }
   })
 })

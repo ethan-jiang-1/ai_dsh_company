@@ -730,3 +730,65 @@ describe('R8-F9 BUG-1146 history invalidation key includes subagent address', ()
     expect(keyOf(relabel)).not.toBe(keyOf(live))
   })
 })
+
+describe('historyTargetsKey 与默认固定游标缓存 TTL（seeded-rpc-budget）', () => {
+  it('historyTargetsKey 对相同目标集合重排顺序保持不变', async () => {
+    const { historyTargetsKey } = await import('../../../packages/company-pack/src/client/contract/attention-history.ts')
+    const subA = {
+      id: 'kid-a',
+      address: { kind: 'subagent' as const, parentSessionId: 'root-1' as SessionId, childSessionId: 'kid-a' as SessionId, mode: 'continuable' as const },
+      label: 'CFO',
+    }
+    expect(historyTargetsKey(['root-1', 'root-2', subA])).toBe(historyTargetsKey([subA, 'root-2', 'root-1']))
+  })
+
+  it('默认 TTL 对不可变固定游标保留超过 1.5s 并在 30s 后失效，HEAD 探测仍每次直达后端', async () => {
+    const origNow = Date.now
+    let clock = 10_000
+    Date.now = () => clock
+    try {
+      let pinnedCalls = 0
+      let headCalls = 0
+      const backend: SessionPageFace = (request) => {
+        if (request.throughSeq === Number.MAX_SAFE_INTEGER) {
+          headCalls += 1
+          return Promise.resolve({
+            ok: true,
+            value: { records: [{ type: 'event', event: { seq: 5, type: 'session/start', time: 1, data: {} } }], hasMore: false },
+          })
+        }
+        pinnedCalls += 1
+        return Promise.resolve({ ok: true, value: { records: [], hasMore: false } })
+      }
+      const coalesced = createSessionPageCoalescer().wrap(backend)
+      const pinnedReq: SessionPageRequest = {
+        address: { kind: 'session', sessionId: 's-ttl' as SessionId },
+        throughSeq: 5,
+        maxMessages: HISTORY_PAGE_MESSAGES,
+      }
+      const headReq: SessionPageRequest = {
+        address: { kind: 'session', sessionId: 's-ttl' as SessionId },
+        throughSeq: Number.MAX_SAFE_INTEGER,
+        maxMessages: 1,
+      }
+      await coalesced(pinnedReq)
+      await coalesced(headReq)
+      expect(pinnedCalls).toBe(1)
+      expect(headCalls).toBe(1)
+
+      clock = 12_000
+      await coalesced(pinnedReq)
+      await coalesced(headReq)
+      expect(pinnedCalls).toBe(1)
+      expect(headCalls).toBe(2)
+
+      clock = 40_001
+      await coalesced(pinnedReq)
+      await coalesced(headReq)
+      expect(pinnedCalls).toBe(2)
+      expect(headCalls).toBe(3)
+    } finally {
+      Date.now = origNow
+    }
+  })
+})

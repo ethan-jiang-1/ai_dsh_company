@@ -754,3 +754,119 @@ describe('R8-F9 BUG-1147 merged attention fail-closed on unknown cwd', () => {
     }
   })
 })
+
+describe('shared historyObservable 与扫描键归一化（seeded-rpc-budget）', () => {
+  it('同工作区内切换 mainView 不因目标重排而重复扫描，且跳过 blank:true 的 baseId', async () => {
+    const attention = createAttentionRegistry()
+    const sessionsList = createStubSessionsList({
+      byId: {
+        'ceo-a': { id: 'ceo-a', cwd: '/ws/a', updatedAt: 20, retainedBy: { mainView: 1 } },
+        'ceo-b': { id: 'ceo-b', cwd: '/ws/a', updatedAt: 10 },
+      },
+    })
+    const pageHistory = vi.fn<SessionPageFace>(async () => okPage([]))
+    const handle = createMergedAttentionObservable({
+      attention,
+      sessionsList,
+      pageHistory,
+      refreshMs: 0,
+    })
+    const off = handle.observable.subscribe(() => {})
+    try {
+      await vi.waitFor(() => { expect(pageHistory).toHaveBeenCalledTimes(2) }, { timeout: 5000 })
+      // 仅切换 mainView 到同工作区另一会话：目标集合不变，scan key 排序后相等，零额外 RPC。
+      sessionsList.setSnapshot({
+        byId: {
+          'ceo-a': { id: 'ceo-a', cwd: '/ws/a', updatedAt: 20 },
+          'ceo-b': { id: 'ceo-b', cwd: '/ws/a', updatedAt: 10, retainedBy: { mainView: 1 } },
+        },
+      })
+      await Promise.resolve()
+      await Promise.resolve()
+      expect(pageHistory).toHaveBeenCalledTimes(2)
+
+      // blank:true 的 baseId 不应被自身加入扫描目标，非空白兄弟仍被扫描。
+      pageHistory.mockClear()
+      sessionsList.setSnapshot({
+        byId: {
+          'blank-root': { id: 'blank-root', cwd: '/ws/a', updatedAt: 30, blank: true, retainedBy: { mainView: 1 } },
+          'ceo-a': { id: 'ceo-a', cwd: '/ws/a', updatedAt: 20 },
+        },
+      })
+      await vi.waitFor(() => { expect(pageHistory).toHaveBeenCalledTimes(1) }, { timeout: 5000 })
+      const scanned = pageHistory.mock.calls.map(call => (call[0].address as { sessionId: string }).sessionId)
+      expect(scanned).toEqual(['ceo-a'])
+    } finally {
+      off()
+      handle.dispose()
+    }
+  })
+
+  it('仅订阅 historyObservable 即可启停扫描、跨 live-only 更新保持引用稳定，并在切盘时同步清空历史', async () => {
+    const attention = createAttentionRegistry()
+    const sessionsList = createStubSessionsList({
+      byId: {
+        'ceo-a': { id: 'ceo-a', cwd: '/ws/a', updatedAt: 20, retainedBy: { mainView: 1 } },
+      },
+    })
+    const pageHistory = vi.fn<SessionPageFace>(async (req) => {
+      const sid = (req.address as { sessionId: string }).sessionId
+      if (sid === 'ceo-a') {
+        if (req.throughSeq === Number.MAX_SAFE_INTEGER) return okPage([{ event: { seq: 1, time: 1 } }])
+        return okPage([
+          { event: { seq: 1, type: 'approval/asked', time: 1, data: { id: 'apr-hist', toolName: 'bash', reason: 'shared' } } },
+        ])
+      }
+      return await new Promise(() => {})
+    })
+    const handle = createMergedAttentionObservable({
+      attention,
+      sessionsList,
+      pageHistory,
+      refreshMs: 0,
+    })
+    let histNotifications = 0
+    const offHist = handle.historyObservable.subscribe(() => { histNotifications += 1 })
+    try {
+      await vi.waitFor(() => {
+        expect(handle.historyObservable.getSnapshot().items.map(item => item.id)).toEqual(['apr-hist'])
+      }, { timeout: 5000 })
+      const settledSnap = handle.historyObservable.getSnapshot()
+      expect(settledSnap.ready).toBe(true)
+      expect(settledSnap.cwd).toBe('/ws/a')
+      expect(settledSnap.boundary).toMatchObject({ candidatesCapped: 0, candidatesTotal: 0, asksCapped: 0, failed: 0, window: 'none' })
+
+      // live-only 变动不改变 historyObservable 快照引用，也不触发额外历史监听通知。
+      const notifBeforeLive = histNotifications
+      const releaseLive = attention.begin({ kind: 'question', sessionId: 'ceo-a', id: 'q-live-only', what: 'live', since: 2 })
+      expect(Object.is(handle.historyObservable.getSnapshot(), settledSnap)).toBe(true)
+      expect(histNotifications).toBe(notifBeforeLive)
+      releaseLive()
+
+      // 切盘后同步更新 cwd 并清空旧盘历史（不等 B 盘扫描完成）。
+      sessionsList.setSnapshot({
+        byId: {
+          'ceo-b': { id: 'ceo-b', cwd: '/ws/b', updatedAt: 30, retainedBy: { mainView: 1 } },
+        },
+      })
+      const switchedSnap = handle.historyObservable.getSnapshot()
+      expect(switchedSnap.cwd).toBe('/ws/b')
+      expect(switchedSnap.items).toEqual([])
+      expect(switchedSnap.ready).toBe(true)
+
+      // 退订最后一个观察者后停止监听 sessionsList，再触发变更不再发起 RPC。
+      const callsBeforeUnsub = pageHistory.mock.calls.length
+      offHist()
+      sessionsList.setSnapshot({
+        byId: {
+          'ceo-c': { id: 'ceo-c', cwd: '/ws/c', updatedAt: 40, retainedBy: { mainView: 1 } },
+        },
+      })
+      await Promise.resolve()
+      expect(pageHistory.mock.calls.length).toBe(callsBeforeUnsub)
+    } finally {
+      offHist()
+      handle.dispose()
+    }
+  })
+})

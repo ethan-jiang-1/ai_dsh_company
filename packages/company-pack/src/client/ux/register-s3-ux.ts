@@ -3,6 +3,7 @@
  * (`dsh-company-pack/hq`) 以及内嵌培养对话子槽 `company.hq.cultivation.conversation`。
  */
 import type { Context as ClientContext } from '@deepseek-ai/cordis'
+import type { ObservableSnapshot } from '@deepseek-ai/dsh-client-store'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type {} from '@deepseek-ai/dsh-api-session-controller/client'
 import type {} from '@deepseek-ai/dsh-api-workspace-files/remote'
@@ -25,6 +26,7 @@ import { sessionFileAddress } from '../../lib/deliverables/deliverables-address.
 import type { RoleId } from '../../lib/shared/role-copy.ts'
 import { asSessionPageFace, type AttentionOpenTarget, type SessionPageFace } from '../contract/attention-history.ts'
 import type { AttentionRegistry } from '../contract/attention-registry.ts'
+import type { SharedHistorySnapshot } from '../contract/attention-source.ts'
 import { makeContextWiring } from '../contract/context-wiring.ts'
 import { archivedSessionIdsFromContext, pickCompanySessionTarget, resolveRootSessionId, safeCompanyWorkspaceId } from '../contract/workspace-text.ts'
 import { registerCompanySlot, type CompanySlotRegistryLike } from '../contract/company-slot-register.ts'
@@ -57,6 +59,8 @@ export interface WaveS3Deps {
   readonly toastSource?: CompanyToastSource | undefined
   /** 可选：跨组件合并 `remote.session.page` 重复冷读请求。 */
   readonly sharePageHistory?: ((raw: SessionPageFace) => SessionPageFace) | undefined
+  /** 可选：共享 `createMergedAttentionObservable` 的跨会话历史扫描快照与边界（避免 HQ 冷启动双扫）。 */
+  readonly sharedHistory?: ObservableSnapshot<SharedHistorySnapshot> | undefined
 }
 
 export interface WaveS3Handle {
@@ -309,6 +313,7 @@ export function registerWaveS3Ux(ctx: ClientContext, deps: WaveS3Deps): WaveS3Ha
             toastSource,
             viewerSeatsStore: deps.viewerSeatsStore,
             pageHistory,
+            ...(deps.sharedHistory === undefined ? {} : { sharedHistory: deps.sharedHistory }),
             startupStore: deps.startupStore,
             loadStartup,
             saveStartup,
