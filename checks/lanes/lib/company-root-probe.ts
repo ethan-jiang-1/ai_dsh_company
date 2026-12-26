@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 /**
  * company-root 进程探针（被 company-root-process.e2e 调用；不单独跑）。
- * 用法：node --import tsx/esm company-root-probe.ts write <ws> <rel> <text> [delayMs]
+ * 用法：node --import tsx/esm company-root-probe.ts write <ws> <rel> <text|--stdin> [delayMs]
  *      node --import tsx/esm company-root-probe.ts read  <ws> <rel>
  */
+import { readFileSync } from 'node:fs'
 import { readCompanyText, writeCompanyAtomic } from '../../../packages/company-pack/src/host/run-bundle/company-root.ts'
 
 const [mode, workspace, rel, text, delay] = process.argv.slice(2)
@@ -15,7 +16,8 @@ if (mode === 'write') {
   if (delay !== undefined && Number(delay) > 0) {
     await new Promise(resolve => setTimeout(resolve, Number(delay)))
   }
-  writeCompanyAtomic(workspace, rel, text)
+  const payload = text === '--stdin' ? readFileSync(0, 'utf8') : text
+  writeCompanyAtomic(workspace, rel, payload)
 } else if (mode === 'read') {
   if (workspace === undefined || rel === undefined) {
     throw new Error('用法：company-root-probe.ts read <ws> <rel>')

@@ -44,18 +44,28 @@ const check = (label: string, ok: boolean, detail = ''): void => {
   if (!ok) failures.push(label)
 }
 
-function run(script: string, args: string[], timeoutMs = 30_000): Promise<RunResult> {
+function run(
+  script: string,
+  args: string[],
+  opts?: number | { readonly timeoutMs?: number; readonly stdin?: string },
+): Promise<RunResult> {
+  const timeoutMs = typeof opts === 'number' ? opts : (opts?.timeoutMs ?? 30_000)
+  const stdinText = typeof opts === 'object' ? opts.stdin : undefined
   return new Promise((resolve) => {
     const child = spawn(process.execPath, ['--import', 'tsx/esm', script, ...args], {
       cwd: ROOT,
       env: process.env,
-      stdio: ['ignore', 'pipe', 'pipe'],
+      stdio: [stdinText === undefined ? 'ignore' : 'pipe', 'pipe', 'pipe'],
     })
     active.add(child)
+    if (stdinText !== undefined && child.stdin !== null) {
+      child.stdin.on('error', () => { /* child may exit early before reading stdin */ })
+      child.stdin.end(stdinText)
+    }
     let stdout = ''
     let stderr = ''
-    child.stdout.on('data', (chunk: string | Buffer) => { stdout += String(chunk) })
-    child.stderr.on('data', (chunk: string | Buffer) => { stderr += String(chunk) })
+    child.stdout?.on('data', (chunk: string | Buffer) => { stdout += String(chunk) })
+    child.stderr?.on('data', (chunk: string | Buffer) => { stderr += String(chunk) })
     const timer = setTimeout(() => { child.kill('SIGKILL') }, timeoutMs)
     child.once('close', (code, signal) => {
       clearTimeout(timer)
@@ -88,8 +98,8 @@ try {
 
   console.log('① 同文件并发写：两个进程同一目标')
   const [writeA, writeB] = await Promise.all([
-    run(PROBE, ['write', ws, rel, contentA, '0']),
-    run(PROBE, ['write', ws, rel, contentB, '10']),
+    run(PROBE, ['write', ws, rel, '--stdin', '0'], { stdin: contentA }),
+    run(PROBE, ['write', ws, rel, '--stdin', '10'], { stdin: contentB }),
   ])
   check(
     '两个 writer 都退出 0',

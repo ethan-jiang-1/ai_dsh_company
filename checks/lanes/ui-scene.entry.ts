@@ -821,8 +821,15 @@ async function runSeededPlaywrightSubcheck(
       })
     })
     let navigations = 0
+    let resetRpcBudgetOnReload = false
     seededPage.on('framenavigated', (frame: unknown) => {
-      if (frame === seededPage.mainFrame()) navigations += 1
+      if (frame === seededPage.mainFrame()) {
+        navigations += 1
+        if (resetRpcBudgetOnReload) {
+          resetRpcBudgetOnReload = false
+          rpcBudget?.reset()
+        }
+      }
     })
 
     await seededPage.goto(targetUrl, { waitUntil: 'domcontentloaded', timeout: 60_000 })
@@ -842,8 +849,13 @@ async function runSeededPlaywrightSubcheck(
     if (whaleCount > 0) failures.push(`seeded-home-whale(BUG-610): 发现 ${String(whaleCount)} 个 canvas[data-home-whale]`)
 
     // 真 `page.reload()` 冷读复验 + 关掉无凭据隔离盘弹出的 Get-started 遮罩 + Playwright `ariaSnapshot()` 稳态收敛
+    resetRpcBudgetOnReload = true
     rpcBudget.reset()
-    await seededPage.reload({ waitUntil: 'domcontentloaded', timeout: 60_000 })
+    try {
+      await seededPage.reload({ waitUntil: 'domcontentloaded', timeout: 60_000 })
+    } finally {
+      resetRpcBudgetOnReload = false
+    }
     await waitUntil(async () => (await workspaceRow.count()) > 0 || (await vpRow.count()) > 0, 15_000, 150)
     await dismissOnboardingOverlays(seededPage)
     let prevAria = ''
