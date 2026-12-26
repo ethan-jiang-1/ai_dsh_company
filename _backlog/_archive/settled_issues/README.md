@@ -1,11 +1,12 @@
 # settled_issues/ · 已有结论的问题（L0 热池）
 
-从 [`../../issues/`](../../issues/README.md) 迁入；结论与下游去向写在卡片顶部的 `> **结论/去向**` 块。本页独占本目录 L0 活卡索引（共 67 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- <stem>`。归档总枢见 [`../README.md`](../README.md)。
+从 [`../../issues/`](../../issues/README.md) 迁入；结论与下游去向写在卡片顶部的 `> **结论/去向**` 块。本页独占本目录 L0 活卡索引（共 68 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- <stem>`。归档总枢见 [`../README.md`](../README.md)。
 
 ## L0 热池清单（按日期倒序）
 
 | 日期 | 结论卡 | 状态 | 标题 |
 |---|---|---|---|
+| 2026-12-27 | [2026-12-27-delete-legacy-five-tabs](2026-12-27-delete-legacy-five-tabs.md) | 已结 | 推敲：删除两页签汇流后遗留的五只旧页签（C2） |
 | 2026-12-26 | [2026-12-26-pstack05-w4-maintenance-levers-and-skill-debloating](2026-12-26-pstack05-w4-maintenance-levers-and-skill-debloating.md) | 已结 | 推敲：维护面确定性脚本杠杆与开发 Skill 去官僚瘦身（P2 · `build-the-lever` / Skill 压薄 / 子代理 Kickoff 与自治前置） |
 | 2026-12-26 | [2026-12-26-pstack05-w3-agent-content-hash-guards-and-skill-diet](2026-12-26-pstack05-w3-agent-content-hash-guards-and-skill-diet.md) | 已结 | 推敲：智能体三工件内容哈希绑定、零误杀守卫下沉与定向 Skill 瘦身（P1 · 防呈交/双签/裁决后篡改 / 错误码 / 减中间 How） |
 | 2026-12-26 | [2026-12-26-pstack05-w2-right-end-eval-integrity-and-double-edit](2026-12-26-pstack05-w2-right-end-eval-integrity-and-double-edit.md) | 已结 | 推敲：右头 Eval 假证与漏洞修补、数字纪律与双编辑清理（P0/P1 · 假证纠正 / Verifier 盲读 / 饱和态与 ITT / 禁词 / Mock 与 PID 清理） |

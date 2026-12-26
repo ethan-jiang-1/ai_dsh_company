@@ -6,7 +6,7 @@ intent: 给 02 包的目录入口门禁路线做局部事实检验：本仓 impo
 # 本仓基线与 import 图实验（2026-12-26）
 
 > 目的：不引用外部说法当证据，先量本仓。样本 = HEAD `ebd9318d`、工作树干净、只读。
-> 复跑：`pnpm exec tsx _backlog/research/deep-modules-and-layout-harvest/experiments/import-graph-audit.ts`（脚本 = [experiments/import-graph-audit.ts](experiments/import-graph-audit.ts)，复用 [checks/lib/src-layering.ts](../../../checks/lib/src-layering.ts) 的 `importSpecifiers`，不装新包）。下面所有数字都是该命令 2026-12-26 的输出。
+> 复跑：`pnpm exec tsx _backlog/research/deep-modules-and-layout-harvest/experiments/import-graph-audit.ts`（脚本 = [experiments/import-graph-audit.ts](./experiments/import-graph-audit.ts)，复用 [checks/lib/src-layering.ts](../../../../checks/lib/src-layering.ts) 的 `importSpecifiers`，不装新包）。下面所有数字都是该命令 2026-12-26 的输出。
 
 ## 1. 一句结论
 
@@ -52,7 +52,7 @@ intent: 给 02 包的目录入口门禁路线做局部事实检验：本仓 impo
 
 ## 3. 现行 `src-layering` 已钉什么（读码，不靠记忆）
 
-[`checks/gates/src-layering.ts`](../../../checks/gates/src-layering.ts) 与 [`checks/lib/src-layering.ts`](../../../checks/lib/src-layering.ts)：
+[`checks/gates/src-layering.ts`](../../../../checks/gates/src-layering.ts) 与 [`checks/lib/src-layering.ts`](../../../../checks/lib/src-layering.ts)：
 
 - **层方向 `ALLOWED_EDGES`**：`root → {root, host, lib}`、`host → {host, lib}`、`lib → {lib}`、`client → {client, lib}`；lib 与 client 不许 `node:*`。
 - **client 域图**：`evaluateClientDomainGraph(clientEdges, {})`——7 个业务域只许依赖 `contract/` 或 `src/lib/`，**0 条跨兄弟域边**，并 `findClientImportCycles(...)` 查 client 侧环；零豁免表（`{}`）。
@@ -86,7 +86,7 @@ intent: 给 02 包的目录入口门禁路线做局部事实检验：本仓 impo
 
 - 44 个 TS/TSX 里，**13** 个的 client 业务域消费者 ≤1（去掉 contract 自身与 top 装配后）；3 个「无业务域 consumer」：`company-stream.ts`（仅 contract 内部 + 自己 spec）、`scoped-store.ts`（同上）、`global-style-mount.ts`（仅 `client/index.ts` top 装配）。
 - 这是**筛查**，不是判定：`client/contract` 是 Layer 0（允许任何域读），「共享 = 任意域可用」并不等于「已经有两个真实 adapter」；top 装配与 cross-cut 原语（`global-style-mount` 等）也合法。**只值得当 deletion-test 的候选池**，需要按文件读 consumer 与测试再判 —— 本轮未动它、也未把它当 Top。
-- 这条是我自己从 [experiments/import-graph-audit.ts](experiments/import-graph-audit.ts) 的输出里看到的，不是子代理候选；它抵不过有真实摩擦的 hotspot 候选。
+- 这条是我自己从 [experiments/import-graph-audit.ts](./experiments/import-graph-audit.ts) 的输出里看到的，不是子代理候选；它抵不过有真实摩擦的 hotspot 候选。
 
 ## 5. 复跑与限制
 

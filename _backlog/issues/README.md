@@ -8,7 +8,6 @@ issue 是「这一回要做这个」的显性化（Feature 或流程要求）：
 
 | 问题卡 | 状态 | 类型 | 毕业 | 摘要 |
 |---|---|---|---|---|
-| [2026-12-27-delete-legacy-five-tabs.md](2026-12-27-delete-legacy-five-tabs.md) | 待落地 | Task | 做 | C2：删五只旧页签 + 专属 spec（深查删除探针已全绿；含机械基线/重生成/3 处死链） |
 
 > 本页仅登记活跃问题卡与写卡规范（受 `doc-budget` 活跃索引上限约束，不再堆叠已结卡摘要或近期归档墙）。已结卡片与 L1 冷账索引见 [`_archive/settled_issues/`](../_archive/settled_issues/README.md)，叫停问题见 [`_archive/suspended_issues/`](../_archive/suspended_issues/README.md)，已剪枝 L2 原文按需运行 `pnpm backlog:history -- <stem>`；现行决策与合同索引见 [`docs/`](../../docs/README.md)。
 

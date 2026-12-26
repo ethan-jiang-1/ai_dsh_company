@@ -63,7 +63,6 @@ opened: YYYY-MM-DD
 
 | 研究题 | 状态 | 一句话 |
 |---|---|---|
-| [deep-modules-and-layout-harvest](deep-modules-and-layout-harvest/README.md) | 已定性 | 02-deep-modules-and-layout 消化：深模块透镜可借、目录入口门禁不照搬；深查后 C2 [已 promote](../issues/2026-12-27-delete-legacy-five-tabs.md)，其余待设计 |
 
 > 本页仅登记活跃研究题名与写作规范（受 `doc-budget` 活跃索引上限约束，不再堆叠历史归档迁移流水）。已归档研究题与 L1 冷账索引见 [研究归档](../_archive/research/README.md)，已剪枝 L2 原文按需运行 `pnpm backlog:history -- <slug>`；逐文件清单不在索引里重复。
 

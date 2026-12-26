@@ -6,13 +6,13 @@ intent: 按 02 包 hotspot-architecture-scan 协议对本仓变更热点做只�
 # Hotspot Architecture Scan（2026-12-26，只读）
 
 > 方法来源：`02-deep-modules-and-layout/hotspot-architecture-scan.md`。无指定 Spec → 用 2026-11-01 起的 `git log` 变更热点限域；两个 **fresh-context 只读子代理**（client 侧 / host-lib 侧）各凭认知摩擦走读后，由本页汇总。**未改生产代码，未替用户选择。**
-> 基线 = HEAD `ebd9318d`。churn 数据 = `git log --since=2026-11-01 --name-only -- packages/company-pack/src`（[import-graph-audit.ts](experiments/import-graph-audit.ts) 末尾同源）。
+> 基线 = HEAD `ebd9318d`。churn 数据 = `git log --since=2026-11-01 --name-only -- packages/company-pack/src`（[import-graph-audit.ts](./experiments/import-graph-audit.ts) 末尾同源）。
 
 ## 0 · 热点窗口与已避开项
 
 churn 前列（次数）：`client/locales.ts` 98 · `client/index.ts` 89 · `src/index.ts` 86 · `client/ux/company-hq.tsx` 75 · `host/cultivation/cultivation.ts` 66 · `client/ui/styles.ts` 51（已删）· `client/tabs/AttentionTab.tsx` 44 · `client/tabs/company-tabs.tsx` 39 · `host/ledger/presented-ledger.ts` 37 · `src/README.md` 37 · `host/run-bundle/bootstrap.ts` 32 · `client/cultivation/CultivationCompose.tsx` 32 · `client/cultivation/CultivationBoardSections.tsx` 31 · `host/delegation/compliance-guards.ts` 29 · `client/ux/company-resources.tsx` 29 · `client/ux/register-s3-ux.ts` 29 · `client/tabs/company-panels.tsx` 29 · `client/startup/StrategyPanel.tsx` 28 · `host/commands/req-command.ts` 28 · `lib/presence/attention.ts` 28。
 
-已按 L1 已认领的残余避开、不重复推荐：`company-hq.tsx` 四空间残余与 `cultivation.ts` 剩余编排（[2026-12-23 L1 Note](../../../notes/implemented/architecture/2026-12-23-l1-structural-subtraction-and-legacy-deletion.md) 已明写「诚实边界」）。也排除了明显不合格的：`host/fs/safe-file.ts` 单行包装族（R5 门禁的 fs seam，删了复杂度不会消失）、`company-root.ts` 的 workspace 与 `*At` 变体（语义不同且是物理安全唯一层）、`workspace-fence` 的 cwd 口径（设计如此）、`lib/presence/attention.ts`（selector 身份各异）、`catalog-state.ts` 的少量重复校验（量小且分类有用）。
+已按 L1 已认领的残余避开、不重复推荐：`company-hq.tsx` 四空间残余与 `cultivation.ts` 剩余编排（[2026-12-23 L1 Note](../../../../notes/implemented/architecture/2026-12-23-l1-structural-subtraction-and-legacy-deletion.md) 已明写「诚实边界」）。也排除了明显不合格的：`host/fs/safe-file.ts` 单行包装族（R5 门禁的 fs seam，删了复杂度不会消失）、`company-root.ts` 的 workspace 与 `*At` 变体（语义不同且是物理安全唯一层）、`workspace-fence` 的 cwd 口径（设计如此）、`lib/presence/attention.ts`（selector 身份各异）、`catalog-state.ts` 的少量重复校验（量小且分类有用）。
 
 ## 候选总表
 
@@ -61,7 +61,7 @@ churn 前列（次数）：`client/locales.ts` 98 · `client/index.ts` 89 · `sr
 
 ## H2 · 旧 workspace 文件账本状态机仍在（Strong）
 
-- **Files**：`host/ledger/presented-ledger.ts:46-57,86-88,185-215,263-280,428-456` · `host/ledger/presented-domain.ts:245-308` · `host/ledger/catalog.ts:34,41-44,196-210` · `index.ts:75,435-443,585-602` · `tests/host/ledger/catalog.spec.ts` · [v3 Note](../../../notes/implemented/architecture/2026-11-01-plugin-as-product-v3-native-entry.md)（「旧 `kb/deliverables-presented.json` 不读不迁」）
+- **Files**：`host/ledger/presented-ledger.ts:46-57,86-88,185-215,263-280,428-456` · `host/ledger/presented-domain.ts:245-308` · `host/ledger/catalog.ts:34,41-44,196-210` · `index.ts:75,435-443,585-602` · `tests/host/ledger/catalog.spec.ts` · [v3 Note](../../../../notes/implemented/architecture/2026-11-01-plugin-as-product-v3-native-entry.md)（「旧 `kb/deliverables-presented.json` 不读不迁」）
 - **Problem**：同一账本有两套状态机。`presented-domain.ts` 的 store（domain 或 host-only 文件）是 v3 唯一生产读写口（`index.ts` 与 `deliverables-command` 都只传它）；`presented-ledger.ts` 仍留 workspace 文件账本的 read/write/ensure/record/setAudit 整族，且 `catalog.ts:210` 未传 ledger 时默认读它、`catalog.ts:41-44` 还整族 re-export。**生产侧只有这个未触达的回退**（`index.ts` 的调用都传 ledger）；十余处测试仍走 `setPresentedAudit`。读代码时不知道谁是权威；规则容易只修新路（旧路连 lang 都没有）。
 - **Solution**：删掉整族 workspace 文件账本 API 与 `regenerateCatalog` 的隐式 ledger 默认；`presented-ledger.ts` 只留纯 merge / observe / audit 规则，唯一 I/O seam 是 `PresentedLedgerStore`。测试改走 `applyAuditToLedger` 或 store fake；同步删 carrier registry 的 `presented.write`。
 - **Benefits**：去掉约 110 行重复状态机与整族入口；presented 语义只一处，不可能修一漏一；测试不再搭 workspace 账本盘；catalog 不会偷复活 ADR 已否的旧路径。

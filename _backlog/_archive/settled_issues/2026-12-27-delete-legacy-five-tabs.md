@@ -1,21 +1,21 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-27
 ---
 
 # 推敲：删除两页签汇流后遗留的五只旧页签（C2）
 
-> 立卡：2026-12-27 ｜ 状态：待落地 ｜ 类型：Task ｜ 毕业：做 ｜ 可关闭：否
+> 立卡：2026-12-27 ｜ 状态：已结 ｜ 类型：Task ｜ 毕业：做 ｜ 可关闭：是 ｜ 审查：agent — 独立只读子代理盲审（c2-interrogate）BLOCKER=0；W1/N1 措辞类已修（24ec79a0）
 >
-> **结论/去向**：implementation — 删除提交即载体（不建 Note；无新规则要载）
+> **结论/去向**：implementation — 提交 `4f3e07eb` / `604039e2` / `24ec79a0`（删除提交即载体，不建 Note）
 > **来源研究**：[02-deep-modules-and-layout 消化](../research/deep-modules-and-layout-harvest/README.md) · [promotion 深查](../research/deep-modules-and-layout-harvest/2026-12-27-promotion-confidence-audit.md)
 > **研究候选**：C2（[hotspot 扫描](../research/deep-modules-and-layout-harvest/2026-12-26-hotspot-architecture-scan.md)）
 
-**问题与期望结果：** 两页签汇流（`OpsHubTab` / `ArchiveHubTab`）后，[company-tabs.tsx](../../packages/company-pack/src/client/tabs/company-tabs.tsx) 里的 `BoardTab` / `DagTab` / `PresenceTab` / `BudgetTab` / `TasksTab` 已经没有生产 import，唯一消费者是 595 行的 `company-tabs-body.spec.ts`（已删）；它们还牵着只被它们使用的 `PresencePanel` / `BudgetPanel` / `TasksPanel` 与 `memberTone` / `delegationSnapshotInput` / `presenceBadgeRole` 等 helper。读代码或改 UI 时无法一眼分清哪份还活（历史上出现过把 `historyTruncated` 同时改到活面与死面）。期望结果：**删除五只旧页签 + 其内部 helper + 专属 spec**，让「两页签」成为唯一可读可测的当前态；行为零变化。
+**问题与期望结果：** 两页签汇流（`OpsHubTab` / `ArchiveHubTab`）后，[company-tabs.tsx](../../../packages/company-pack/src/client/tabs/company-tabs.tsx) 里的 `BoardTab` / `DagTab` / `PresenceTab` / `BudgetTab` / `TasksTab` 已经没有生产 import，唯一消费者是 595 行的 `company-tabs-body.spec.ts`（已删）；它们还牵着只被它们使用的 `PresencePanel` / `BudgetPanel` / `TasksPanel` 与 `memberTone` / `delegationSnapshotInput` / `presenceBadgeRole` 等 helper。读代码或改 UI 时无法一眼分清哪份还活（历史上出现过把 `historyTruncated` 同时改到活面与死面）。期望结果：**删除五只旧页签 + 其内部 helper + 专属 spec**，让「两页签」成为唯一可读可测的当前态；行为零变化。
 
 **当前情况：** 2026-12-27 已在真实工作树做过一次**可还原删除探针**：把 338 行的 `company-tabs.tsx` 缩到 13 行（只留 `boardRoleLabel` + 4 个 re-export）、删 595 行专属 spec，并按失败清单修机械面（重生成 `tests/BUG-COVERAGE.generated.md`、prune 静态审计基线、修 3 处活 note 死链）后，`pnpm typecheck` / `pnpm lint` / `pnpm verify` / 全量 `pnpm test`（459 文件 / 5,019 tests）**全绿**；净 diff 8 文件 +12/−953。探针后已用 `git checkout -- .` 还原到 `d6a29713`。逐项证据 = [深查 §1](../research/deep-modules-and-layout-harvest/2026-12-27-promotion-confidence-audit.md)。
 
-2026-12-27 授权实施后发现探针证据边界漏了一门：**`pnpm coverage:ratchet` 7 项回退**（`roles.ts` branches 75 < 78.57；`DelegationFlowPanel.tsx` 94.87/89.15 < 100/91.56；`company-panels.tsx` 98.46/91.19 < 98.97/92.02；`TeamToolCard.tsx` 93.93/88.59 < 96.95/91.95）；clean HEAD 同命令 PASS，回退由删 spec 引起。按 [覆盖率棘轮 Note](../../notes/implemented/testing/2026-12-22-preset-smoke-keepalive-econnreset-and-coverage-ratchet.md)「不以 `--update` 降基线」的护栏，补回被删 spec 曾覆盖、**仍在代码里**的分支（非新增行为；其中 DagPanel 的 `onInspectAssignee` 在删 DagTab 后已无生产调用方，`live-matter-desk` 未传该 prop，本次只补分支覆盖、不清理）：TeamToolCard 交互用例移入 `tests/client/ui/team-tool-card-interaction.spec.ts`；`dag-panel.spec.ts` 补 `inspectDelegationFlowNode` 与 DagPanel「无法开旁路」提示 2 例；`role-copy.spec.ts` 补 `roleTextForCanonical` 未知名 1 例。改后 `coverage:ratchet` PASS（384 文件），全量 **460 文件 / 5,023 tests**。
+2026-12-27 授权实施后发现探针证据边界漏了一门：**`pnpm coverage:ratchet` 7 项回退**（`roles.ts` branches 75 < 78.57；`DelegationFlowPanel.tsx` 94.87/89.15 < 100/91.56；`company-panels.tsx` 98.46/91.19 < 98.97/92.02；`TeamToolCard.tsx` 93.93/88.59 < 96.95/91.95）；clean HEAD 同命令 PASS，回退由删 spec 引起。按 [覆盖率棘轮 Note](../../../notes/implemented/testing/2026-12-22-preset-smoke-keepalive-econnreset-and-coverage-ratchet.md)「不以 `--update` 降基线」的护栏，补回被删 spec 曾覆盖、**仍在代码里**的分支（非新增行为；其中 DagPanel 的 `onInspectAssignee` 在删 DagTab 后已无生产调用方，`live-matter-desk` 未传该 prop，本次只补分支覆盖、不清理）：TeamToolCard 交互用例移入 `tests/client/ui/team-tool-card-interaction.spec.ts`；`dag-panel.spec.ts` 补 `inspectDelegationFlowNode` 与 DagPanel「无法开旁路」提示 2 例；`role-copy.spec.ts` 补 `roleTextForCanonical` 未知名 1 例。改后 `coverage:ratchet` PASS（384 文件），全量 **460 文件 / 5,023 tests**。
 
 **未决问题：** 无。实施时若发现探针未覆盖的新调用方或新失败 → 停手回 `推敲中` 补证据，不扩围。
 

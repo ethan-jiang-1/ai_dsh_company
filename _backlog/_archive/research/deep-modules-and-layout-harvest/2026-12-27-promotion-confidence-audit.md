@@ -7,7 +7,7 @@ intent: 把 6 个 hotspot 候选按「可 promote 成 issue」标准重查：逐
 
 > 触发：用户 2026-12-26 要求「高自信，因为调代码、挪动东西可能有潜在问题、破坏兼容、副作用」。本轮只做研究 + 可还原的本地探针；**没有 commit 生产改动，没有立 issue**。
 > 基线：`d6a29713`（研究第 1 轮），探针前工作树干净，探针后用 `git checkout -- .` 还原到同一树。探针 diff 存在 `/tmp/c2-full-probe.diff`（1104 行，不入库）。
-> 第一轮候选与 6 字段正文 = [hotspot 扫描页](2026-12-26-hotspot-architecture-scan.md)。本页只回答：**哪个候选现在可 promote，凭什么；哪个还不够。**
+> 第一轮候选与 6 字段正文 = [hotspot 扫描页](./2026-12-26-hotspot-architecture-scan.md)。本页只回答：**哪个候选现在可 promote，凭什么；哪个还不够。**
 
 ## 0 · 结论
 
@@ -107,4 +107,4 @@ intent: 把 6 个 hotspot 候选按「可 promote 成 issue」标准重查：逐
 3. H2：先做 cut 设计与探针；C1/C3/H3 作为后续 Worth exploring，不抢跑。
 4. 本轮树保持 `d6a29713` 干净；探针 diff 只在 `/tmp/c2-full-probe.diff`（不入库，想复现可照 1.2 重跑）。
 
-5. **2026-12-27**：用户 promote 指令 → C2 已升格为 [2026-12-27-delete-legacy-five-tabs.md](../../issues/2026-12-27-delete-legacy-five-tabs.md)（`status: 待落地`，`去向: implementation`）。其余候选仍未 promote。
+5. **2026-12-27**：用户 promote 指令 → C2 已升格为 [2026-12-27-delete-legacy-five-tabs.md](../../settled_issues/2026-12-27-delete-legacy-five-tabs.md)（`status: 待落地`，`去向: implementation`）。其余候选仍未 promote。
