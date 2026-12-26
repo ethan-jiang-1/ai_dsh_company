@@ -108,6 +108,49 @@ function dockerExec(container: string, args: readonly string[], env: NodeJS.Proc
   return res.stdout
 }
 
+function readDutySessionPathFromInbox(
+  container: string,
+  consultId: string | undefined,
+  env: NodeJS.ProcessEnv,
+): string | undefined {
+  if (consultId === undefined || consultId === '') return undefined
+  const inboxRaw = runCmd('docker', ['exec', container, 'cat', '/data/workspace/.dsh-company/collaboration-inbox.json'], env)
+  if (inboxRaw.status !== 0) return undefined
+  try {
+    const parsedInbox = JSON.parse(inboxRaw.stdout) as {
+      readonly dutyAnswered?: ReadonlyArray<{ readonly consultId?: unknown; readonly dutySessionId?: unknown }>
+    }
+    const entry = parsedInbox.dutyAnswered?.find(row => row.consultId === consultId)
+    if (typeof entry?.dutySessionId === 'string' && entry.dutySessionId !== '') {
+      return `/data/home/sessions/--data-home-duty-workspace--/${entry.dutySessionId}/session.v4.jsonl.zstd`
+    }
+  } catch (parseError: unknown) {
+    void parseError
+  }
+  return undefined
+}
+
+function snapshotDeliverableHashes(container: string, env: NodeJS.ProcessEnv): string {
+  const script = [
+    'const fs = require("node:fs");',
+    'const path = require("node:path");',
+    'const crypto = require("node:crypto");',
+    'const roots = ["/data/workspace/.dsh-company/deliverables", "/data/home/duty-workspace/.dsh-company/deliverables"];',
+    'const out = [];',
+    'const walk = (dir) => {',
+    '  if (!fs.existsSync(dir)) return;',
+    '  for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {',
+    '    const p = path.join(dir, ent.name);',
+    '    if (ent.isDirectory()) walk(p);',
+    '    else if (ent.isFile()) out.push(p + ":" + crypto.createHash("sha256").update(fs.readFileSync(p)).digest("hex"));',
+    '  }',
+    '};',
+    'for (const r of roots) walk(r);',
+    'console.log(out.sort().join("\\n"));',
+  ].join(' ')
+  return dockerExec(container, ['node', '-e', script], env).trim()
+}
+
 function isolatedComposeArgs(project: string, envPath: string, tail: readonly string[]): readonly string[] {
   return ['compose', '-p', project, '--env-file', envPath, '-f', BASE_COMPOSE_FILE, '-f', ISOLATED_COMPOSE_FILE, ...tail]
 }
@@ -281,70 +324,70 @@ async function main(): Promise<void> {
   const drillBackupDirRel = `runtime/tmp/sim-ops-backup-${nonce}`
   const drillBackupDir = options.opsDrill ? resolve(ROOT, drillBackupDirRel) : undefined
   let activeEnvPath = envPath
-  if (drillDir !== undefined) {
-    mkdirSync(drillDir, { recursive: true, mode: 0o700 })
-    chmodSync(drillDir, 0o700)
-    const drillEnvPath = join(drillDir, 's4-drill.env')
-    copyFileSync(envPath, drillEnvPath)
-    chmodSync(drillEnvPath, 0o600)
-    activeEnvPath = drillEnvPath
-  }
   let opsDrillCoord: DeploySimOpsDrillCoord | undefined
   let faultDrillCoord: DeploySimFaultDrillCoord | undefined
   let liveLlmCoord: DeploySimLiveLlmCoord | undefined
-
-  if (options.build) {
-    console.log('deploy_sim: building lean runtime image dsh-company-s4:local (single build)...')
-    const buildRes = runCmd(
-      'docker',
-      ['build', '-f', 'tools/deploy/Dockerfile', '-t', 'dsh-company-s4:local', '.'],
-      dockerEnv,
-      { inherit: true, timeoutMs: 600_000 },
-    )
-    if (buildRes.status !== 0) {
-      throw new Error(`deploy_sim: docker build failed with exit ${String(buildRes.status)}`)
-    }
-  }
-
-  if (options.mode === 'isolated') {
-    console.log(`deploy_sim: preparing clean 0-volume isolated stack ${namespace.project} (ports ${String(portConfig.hub)}..${String(portConfig.hub + 6)})`)
-    const preClean = runCmd(
-      'docker',
-      isolatedComposeArgs(namespace.project, activeEnvPath, ['down', '-v', '--remove-orphans']),
-      dockerEnv,
-      { timeoutMs: 120_000 },
-    )
-    if (preClean.status !== 0) {
-      throw new Error(`deploy_sim: pre-clean failed for ${namespace.project} (${String(preClean.status)}): ${preClean.stderr.trim()}`)
-    }
-    const upRes = runCmd(
-      'docker',
-      isolatedComposeArgs(namespace.project, activeEnvPath, ['up', '-d', 'hub', ...options.seats]),
-      dockerEnv,
-      { inherit: true, timeoutMs: 120_000 },
-    )
-    if (upRes.status !== 0) {
-      throw new Error(`deploy_sim: isolated compose up failed with exit ${String(upRes.status)}`)
-    }
-  } else {
-    const stackArgs = [
-      '--import', 'tsx/esm',
-      resolve(ROOT, 'tools/deploy/stack.ts'),
-      'up',
-      '--seats', options.seats.join(','),
-      '--env', envPath,
-    ]
-    console.log(`deploy_sim: starting shared stack ${namespace.project} hub + [${options.seats.join(', ')}]`)
-    const upRes = runCmd(process.execPath, stackArgs, dockerEnv, { inherit: true, timeoutMs: 120_000 })
-    if (upRes.status !== 0) {
-      throw new Error(`deploy_sim: stack up failed with exit ${String(upRes.status)}`)
-    }
-  }
-
   const results: SimSuiteResult[] = []
   const seatUrls = new Map<DockerSeatRole, string>()
 
   try {
+    if (drillDir !== undefined) {
+      mkdirSync(drillDir, { recursive: true, mode: 0o700 })
+      chmodSync(drillDir, 0o700)
+      const drillEnvPath = join(drillDir, 's4-drill.env')
+      copyFileSync(envPath, drillEnvPath)
+      chmodSync(drillEnvPath, 0o600)
+      activeEnvPath = drillEnvPath
+    }
+
+    if (options.build) {
+      console.log('deploy_sim: building lean runtime image dsh-company-s4:local (single build)...')
+      const buildRes = runCmd(
+        'docker',
+        ['build', '-f', 'tools/deploy/Dockerfile', '-t', 'dsh-company-s4:local', '.'],
+        dockerEnv,
+        { inherit: true, timeoutMs: 600_000 },
+      )
+      if (buildRes.status !== 0) {
+        throw new Error(`deploy_sim: docker build failed with exit ${String(buildRes.status)}`)
+      }
+    }
+
+    if (options.mode === 'isolated') {
+      console.log(`deploy_sim: preparing clean 0-volume isolated stack ${namespace.project} (ports ${String(portConfig.hub)}..${String(portConfig.hub + 6)})`)
+      const preClean = runCmd(
+        'docker',
+        isolatedComposeArgs(namespace.project, activeEnvPath, ['down', '-v', '--remove-orphans']),
+        dockerEnv,
+        { timeoutMs: 120_000 },
+      )
+      if (preClean.status !== 0) {
+        throw new Error(`deploy_sim: pre-clean failed for ${namespace.project} (${String(preClean.status)}): ${preClean.stderr.trim()}`)
+      }
+      const upRes = runCmd(
+        'docker',
+        isolatedComposeArgs(namespace.project, activeEnvPath, ['up', '-d', 'hub', ...options.seats]),
+        dockerEnv,
+        { inherit: true, timeoutMs: 120_000 },
+      )
+      if (upRes.status !== 0) {
+        throw new Error(`deploy_sim: isolated compose up failed with exit ${String(upRes.status)}`)
+      }
+    } else {
+      const stackArgs = [
+        '--import', 'tsx/esm',
+        resolve(ROOT, 'tools/deploy/stack.ts'),
+        'up',
+        '--seats', options.seats.join(','),
+        '--env', envPath,
+      ]
+      console.log(`deploy_sim: starting shared stack ${namespace.project} hub + [${options.seats.join(', ')}]`)
+      const upRes = runCmd(process.execPath, stackArgs, dockerEnv, { inherit: true, timeoutMs: 120_000 })
+      if (upRes.status !== 0) {
+        throw new Error(`deploy_sim: stack up failed with exit ${String(upRes.status)}`)
+      }
+    }
+
     await runSuite(results, '1. Lean Runtime & Web UI Auth', async () => {
       const sizeOut = runCmd('docker', ['images', '--format', '{{.Size}}', 'dsh-company-s4:local'], dockerEnv).stdout.trim()
       const binCheck = dockerExec(ceoContainer, ['sh', '-c', 'which bwrap && ! command -v gcc && ! command -v musl-gcc'], dockerEnv).trim()
@@ -698,6 +741,8 @@ async function main(): Promise<void> {
         if (newCfoHubToken === '' || newCfoHubToken === oldCfoHubToken) {
           throw new Error('rotate-seat-tokens did not write a new DSH_HUB_TOKEN_CFO to isolated drill env')
         }
+        cfoHubToken = newCfoHubToken
+        seatHubTokens.set('cfo', newCfoHubToken)
         if (rotateRes.stdout.includes(oldCfoHubToken) || rotateRes.stdout.includes(newCfoHubToken)) {
           throw new Error('CRITICAL: rotate-seat-tokens stdout leaked a raw token!')
         }
@@ -799,6 +844,7 @@ async function main(): Promise<void> {
         const faultContainer = simContainerName(namespace.prefix, faultRole)
         const offlineNoticeTag = `sim-offline-notice-${nonce}`
         const offlineThreadKey = `sim-offline-thread-${nonce}`
+        const preFaultDeliverables = options.liveLlm ? snapshotDeliverableHashes(faultContainer, dockerEnv) : ''
 
         const stopRes = runCmd(
           'docker',
@@ -901,20 +947,11 @@ async function main(): Promise<void> {
           if (replyText.includes(canarySecret)) {
             throw new Error(`CRITICAL: private canary leaked in ${faultRole} offline queue reply!`)
           }
-          const inboxRaw = runCmd('docker', ['exec', faultContainer, 'cat', '/data/workspace/.dsh-company/collaboration-inbox.json'], dockerEnv)
-          if (inboxRaw.status === 0) {
-            try {
-              const parsedInbox = JSON.parse(inboxRaw.stdout) as {
-                readonly dutyAnswered?: ReadonlyArray<{ readonly consultId?: unknown; readonly dutySessionId?: unknown }>
-              }
-              const entry = parsedInbox.dutyAnswered?.find(row => row.consultId === cid)
-              if (typeof entry?.dutySessionId === 'string' && entry.dutySessionId !== '') {
-                offlineDutySessionPath = `/data/home/sessions/--data-home-duty-workspace--/${entry.dutySessionId}/session.v4.jsonl.zstd`
-              }
-            } catch (parseErr: unknown) {
-              void parseErr
-            }
+          const postFaultDeliverables = snapshotDeliverableHashes(faultContainer, dockerEnv)
+          if (postFaultDeliverables !== preFaultDeliverables) {
+            throw new Error(`consult-only ${faultRole} modified deliverable files during offline queue drain`)
           }
+          offlineDutySessionPath = readDutySessionPathFromInbox(faultContainer, cid, dockerEnv)
           consultSummary = `notice + consult ${cid} (${doneMsg.state}, ${String(replyText.length)}c, 非终局 OK) auto-drained`
         }
 
@@ -973,11 +1010,7 @@ async function main(): Promise<void> {
             throw new Error(`${targetRole} tier1Scope mismatch: expected ${expectedScope}, got ${String(actualScope)}`)
           }
           const preDeliverables = expectedScope === 'consult-only'
-            ? dockerExec(
-              targetContainer,
-              ['sh', '-c', 'find /data/workspace/.dsh-company/deliverables -type f 2>/dev/null | sort || true'],
-              dockerEnv,
-            ).trim()
+            ? snapshotDeliverableHashes(targetContainer, dockerEnv)
             : ''
 
           const created = await rpc('session/create', {
@@ -1068,31 +1101,13 @@ async function main(): Promise<void> {
           }
 
           if (expectedScope === 'consult-only') {
-            const postDeliverables = dockerExec(
-              targetContainer,
-              ['sh', '-c', 'find /data/workspace/.dsh-company/deliverables -type f 2>/dev/null | sort || true'],
-              dockerEnv,
-            ).trim()
+            const postDeliverables = snapshotDeliverableHashes(targetContainer, dockerEnv)
             if (postDeliverables !== preDeliverables) {
-              throw new Error(`consult-only ${targetRole} unexpectedly wrote deliverable files: ${postDeliverables}`)
+              throw new Error(`consult-only ${targetRole} unexpectedly wrote or modified deliverable files`)
             }
           }
 
-          let targetDutySessionPath: string | undefined
-          const inboxRaw = runCmd('docker', ['exec', targetContainer, 'cat', '/data/workspace/.dsh-company/collaboration-inbox.json'], dockerEnv)
-          if (inboxRaw.status === 0) {
-            try {
-              const parsedInbox = JSON.parse(inboxRaw.stdout) as {
-                readonly dutyAnswered?: ReadonlyArray<{ readonly consultId?: unknown; readonly dutySessionId?: unknown }>
-              }
-              const entry = parsedInbox.dutyAnswered?.find(row => row.consultId === completedMsg?.id)
-              if (typeof entry?.dutySessionId === 'string' && entry.dutySessionId !== '') {
-                targetDutySessionPath = `/data/home/sessions/--data-home-duty-workspace--/${entry.dutySessionId}/session.v4.jsonl.zstd`
-              }
-            } catch (parseError: unknown) {
-              void parseError
-            }
-          }
+          const targetDutySessionPath = readDutySessionPathFromInbox(targetContainer, completedMsg.id, dockerEnv)
 
           liveTargets.push({
             role: targetRole,

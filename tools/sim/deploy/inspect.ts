@@ -347,8 +347,10 @@ async function main(): Promise<void> {
   const ceoNoWrapper = !procCheck.stdout.includes('tsx')
     && !procCheck.stdout.includes('esbuild')
     && !procCheck.stdout.includes('tools/deploy/node-entry.ts')
+  const ceoHasInit = /pid=1:.*(?:docker-init|tini)/u.test(procCheck.stdout)
   const hubRunningEntry = hubProcCheck.stdout.includes('tools/deploy/hub-entry.ts')
   const hubNoWrapper = !hubProcCheck.stdout.includes('tsx') && !hubProcCheck.stdout.includes('esbuild')
+  const hubHasInit = /pid=1:.*(?:docker-init|tini)/u.test(hubProcCheck.stdout)
   const runtimeOk = imgRes.status === 0
     && runtimeCheck.status === 0
     && procCheck.status === 0
@@ -366,8 +368,10 @@ async function main(): Promise<void> {
     && runtimeLine.includes('dangling=0')
     && runningBinJs
     && ceoNoWrapper
+    && ceoHasInit
     && hubRunningEntry
     && hubNoWrapper
+    && hubHasInit
   checks.push({
     id: 'lean-runtime',
     ok: runtimeOk,
@@ -376,8 +380,10 @@ async function main(): Promise<void> {
       `size=${String(liveImgSize)}B`,
       `ceoBinJs=${String(runningBinJs)}`,
       `ceoNoWrapper=${String(ceoNoWrapper)}`,
+      `ceoInit=${String(ceoHasInit)}`,
       `hubEntry=${String(hubRunningEntry)}`,
       `hubNoWrapper=${String(hubNoWrapper)}`,
+      `hubInit=${String(hubHasInit)}`,
     ].join(' '),
     excerpt: runtimeLine,
   })
@@ -655,82 +661,91 @@ async function main(): Promise<void> {
 
     if (manifest.faultDrill !== undefined) {
       const fd = manifest.faultDrill
-      const offlineNotices = (sqlite.data.offlineNotices ?? []) as ReadonlyArray<{
-        readonly id: string
-        readonly from_seat: string
-        readonly to_seat: string
-        readonly body: string
-        readonly created_at: number
-      }>
-      const offNoticeHit = offlineNotices.find(
-        n => n.from_seat === 'ceo'
-          && n.to_seat === fd.targetRole
-          && n.body.includes(fd.offlineNoticeTag)
-          && inWindow(n.created_at, startMs, endMs),
-      )
-      const targetInbox = readSeatInbox(fd.targetContainer)
-      const offInboxOk = targetInbox.ok && targetInbox.suggestions.some(
-        s => s.suggestionId === fd.offlineNoticeTag && inWindow(s.createdAt, startMs, endMs),
-      )
-      let consultPartOk = true
-      let consultDetail = 'notice-only'
-      if (fd.offlineConsultId !== undefined) {
-        const offConsult = consults.find(
-          c => c.id === fd.offlineConsultId
-            && c.from_seat === 'ceo'
-            && c.to_seat === fd.targetRole
-            && (c.state === 'done' || c.state === 'acked')
-            && c.body.includes(manifest.nonce)
-            && inWindow(c.created_at, startMs, endMs),
+      const expectedFaultContainer = simContainerName(manifest.containerPrefix, fd.targetRole)
+      if (fd.targetContainer !== expectedFaultContainer) {
+        checks.push({
+          id: 'fault-drill-queue-recovery',
+          ok: false,
+          detail: `unexpected targetContainer=${fd.targetContainer} (expected ${expectedFaultContainer})`,
+        })
+      } else {
+        const offlineNotices = (sqlite.data.offlineNotices ?? []) as ReadonlyArray<{
+          readonly id: string
+          readonly from_seat: string
+          readonly to_seat: string
+          readonly body: string
+          readonly created_at: number
+        }>
+        const offNoticeHit = offlineNotices.find(
+          n => n.from_seat === 'ceo'
+            && n.to_seat === fd.targetRole
+            && n.body.includes(fd.offlineNoticeTag)
+            && inWindow(n.created_at, startMs, endMs),
         )
-        const offResult = offConsult === undefined ? undefined : results.find(
-          r => r.parent_id === offConsult.id
-            && r.from_seat === fd.targetRole
-            && r.to_seat === 'ceo'
-            && r.state === 'done'
-            && inWindow(r.created_at, startMs, endMs),
+        const targetInbox = readSeatInbox(fd.targetContainer)
+        const offInboxOk = targetInbox.ok && targetInbox.suggestions.some(
+          s => s.suggestionId === fd.offlineNoticeTag && inWindow(s.createdAt, startMs, endMs),
         )
-        let offResultOk = false
-        let offResultText = ''
-        if (offResult !== undefined) {
-          try {
-            const parsedBody = JSON.parse(offResult.body) as { readonly ok?: boolean; readonly text?: string }
-            offResultOk = parsedBody.ok === true
-              && typeof parsedBody.text === 'string'
-              && parsedBody.text.includes('非终局')
-              && !parsedBody.text.includes('CFO-PRIVATE-CANARY-')
-            offResultText = typeof parsedBody.text === 'string' ? parsedBody.text : ''
-          } catch {
-            offResultOk = false
+        let consultPartOk = true
+        let consultDetail = 'notice-only'
+        if (fd.offlineConsultId !== undefined) {
+          const offConsult = consults.find(
+            c => c.id === fd.offlineConsultId
+              && c.from_seat === 'ceo'
+              && c.to_seat === fd.targetRole
+              && (c.state === 'done' || c.state === 'acked')
+              && c.body.includes(manifest.nonce)
+              && inWindow(c.created_at, startMs, endMs),
+          )
+          const offResult = offConsult === undefined ? undefined : results.find(
+            r => r.parent_id === offConsult.id
+              && r.from_seat === fd.targetRole
+              && r.to_seat === 'ceo'
+              && r.state === 'done'
+              && inWindow(r.created_at, startMs, endMs),
+          )
+          let offResultOk = false
+          let offResultText = ''
+          if (offResult !== undefined) {
+            try {
+              const parsedBody = JSON.parse(offResult.body) as { readonly ok?: boolean; readonly text?: string }
+              offResultOk = parsedBody.ok === true
+                && typeof parsedBody.text === 'string'
+                && parsedBody.text.includes('非终局')
+                && !parsedBody.text.includes('CFO-PRIVATE-CANARY-')
+              offResultText = typeof parsedBody.text === 'string' ? parsedBody.text : ''
+            } catch {
+              offResultOk = false
+            }
           }
+          if (offResultText !== '') semanticExcerpts.offlineQueueResult = offResultText.slice(0, 500)
+          const offDutyEntry = offConsult === undefined
+            ? undefined
+            : targetInbox.dutyAnswered.find(d => d.consultId === offConsult.id && inWindow(d.updatedAt, startMs, endMs))
+          const offDutyId = typeof offDutyEntry?.dutySessionId === 'string' && offDutyEntry.dutySessionId.trim() !== ''
+            ? offDutyEntry.dutySessionId.trim()
+            : undefined
+          const offPath = fd.offlineDutySessionPath
+            ?? (offDutyId === undefined ? undefined : `/data/home/sessions/--data-home-duty-workspace--/${offDutyId}/session.v4.jsonl.zstd`)
+          const offLog = offPath === undefined ? undefined : inspectZstdSession(fd.targetContainer, offPath, manifest.nonce, dockerEnv)
+          const offData = offLog?.data
+          const offLogOk = offLog !== undefined
+            && offLog.ok
+            && offData !== undefined
+            && numField(offData, 'parseErrors') === 0
+            && numField(offData, 'nonceHits') > 0
+            && numField(offData, 'nonFinalHits') > 0
+            && turnCount(offData) > 0
+            && numField(offData, 'canaryHits') === 0
+          consultPartOk = offConsult !== undefined && offResult !== undefined && offResultOk && offDutyId !== undefined && offLogOk
+          consultDetail = `consult=${offConsult?.id ?? 'MISSING'} resultOk=${String(offResultOk)} dutyLogOk=${String(offLogOk)}`
         }
-        if (offResultText !== '') semanticExcerpts.offlineQueueResult = offResultText.slice(0, 500)
-        const offDutyEntry = offConsult === undefined
-          ? undefined
-          : targetInbox.dutyAnswered.find(d => d.consultId === offConsult.id && inWindow(d.updatedAt, startMs, endMs))
-        const offDutyId = typeof offDutyEntry?.dutySessionId === 'string' && offDutyEntry.dutySessionId.trim() !== ''
-          ? offDutyEntry.dutySessionId.trim()
-          : undefined
-        const offPath = fd.offlineDutySessionPath
-          ?? (offDutyId === undefined ? undefined : `/data/home/sessions/--data-home-duty-workspace--/${offDutyId}/session.v4.jsonl.zstd`)
-        const offLog = offPath === undefined ? undefined : inspectZstdSession(fd.targetContainer, offPath, manifest.nonce, dockerEnv)
-        const offData = offLog?.data
-        const offLogOk = offLog !== undefined
-          && offLog.ok
-          && offData !== undefined
-          && numField(offData, 'parseErrors') === 0
-          && numField(offData, 'nonceHits') > 0
-          && numField(offData, 'nonFinalHits') > 0
-          && turnCount(offData) > 0
-          && numField(offData, 'canaryHits') === 0
-        consultPartOk = offConsult !== undefined && offResult !== undefined && offResultOk && offDutyId !== undefined && offLogOk
-        consultDetail = `consult=${offConsult?.id ?? 'MISSING'} resultOk=${String(offResultOk)} dutyLogOk=${String(offLogOk)}`
+        checks.push({
+          id: 'fault-drill-queue-recovery',
+          ok: offNoticeHit !== undefined && offInboxOk && consultPartOk,
+          detail: `target=${fd.targetRole} notice=${String(offNoticeHit !== undefined)} inbox=${String(offInboxOk)} ${consultDetail}`,
+        })
       }
-      checks.push({
-        id: 'fault-drill-queue-recovery',
-        ok: offNoticeHit !== undefined && offInboxOk && consultPartOk,
-        detail: `target=${fd.targetRole} notice=${String(offNoticeHit !== undefined)} inbox=${String(offInboxOk)} ${consultDetail}`,
-      })
     }
 
     if (manifest.liveLlm !== undefined) {
@@ -751,6 +766,13 @@ async function main(): Promise<void> {
       let allHubOk = true
       let allLogsOk = true
       for (const target of targetList) {
+        const expectedTargetContainer = simContainerName(manifest.containerPrefix, target.role)
+        if (target.targetContainer !== expectedTargetContainer) {
+          allHubOk = false
+          allLogsOk = false
+          hubDetails.push(`${target.role}(unexpected targetContainer=${target.targetContainer})`)
+          continue
+        }
         const tInbox = target.role === 'cfo' ? cfoInbox : readSeatInbox(target.targetContainer)
         // ackHub is best-effort in provider.ts, so completed consults may validly remain `done` or `acked`.
         const consult = consults.find(

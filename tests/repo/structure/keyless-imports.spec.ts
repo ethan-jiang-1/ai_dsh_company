@@ -74,4 +74,37 @@ describe('keyless local import analysis', () => {
     expect(isForbiddenKeylessModule('mdast-util-from-markdown')).toBe(false)
     expect(localImportPath('/repo/tools/lib/a.mjs', 'mdast-util-from-markdown')).toBeUndefined()
   })
+
+  it('allows pure modules inside extraAllowedRoots while still blocking builtins and third-root escapes', () => {
+    const root = fixture({
+      'tools-lib/entry.ts': "import '../pack-lib/pure.ts'\n",
+      'pack-lib/pure.ts': 'export const ok = 1\n',
+    })
+    const okReport = inspectKeylessGraph([join(root, 'tools-lib/entry.ts')], {
+      libRoot: join(root, 'tools-lib'),
+      extraAllowedRoots: [join(root, 'pack-lib')],
+    })
+    expect(okReport.violations).toEqual([])
+
+    const badBuiltin = fixture({
+      'tools-lib/entry.ts': "import '../pack-lib/dirty.ts'\n",
+      'pack-lib/dirty.ts': "import 'node:child_process'\nexport const x = 1\n",
+    })
+    const builtinReport = inspectKeylessGraph([join(badBuiltin, 'tools-lib/entry.ts')], {
+      libRoot: join(badBuiltin, 'tools-lib'),
+      extraAllowedRoots: [join(badBuiltin, 'pack-lib')],
+    })
+    expect(builtinReport.violations.map(item => item.reason)).toContain('forbidden builtin: node:child_process')
+
+    const badEscape = fixture({
+      'tools-lib/entry.ts': "import '../pack-lib/hop.ts'\n",
+      'pack-lib/hop.ts': "import '../host/secret.ts'\n",
+      'host/secret.ts': 'export const s = 1\n',
+    })
+    const escapeReport = inspectKeylessGraph([join(badEscape, 'tools-lib/entry.ts')], {
+      libRoot: join(badEscape, 'tools-lib'),
+      extraAllowedRoots: [join(badEscape, 'pack-lib')],
+    })
+    expect(escapeReport.violations.map(item => item.reason)).toContain('local dependency leaves tools/lib')
+  })
 })

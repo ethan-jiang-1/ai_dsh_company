@@ -11,6 +11,8 @@ cleanup() {
   rm -f "$LAUNCH_FILE"
 }
 trap cleanup EXIT
+trap 'cleanup; exit 130' INT
+trap 'cleanup; exit 143' TERM
 
 "$NODE_BIN" "$ROOT/tools/deploy/node-entry.ts" --bootstrap-only --launch-file "$LAUNCH_FILE"
 
@@ -36,7 +38,7 @@ while IFS= read -r line; do
 done < "$LAUNCH_FILE"
 
 rm -f "$LAUNCH_FILE"
-trap - EXIT
+trap - EXIT INT TERM
 
 if [[ -z "$LAUNCH_DSH_HOME" || -z "$LAUNCH_WORKSPACE" || "${#LAUNCH_ARGS[@]}" -eq 0 ]]; then
   echo "s4-launch: incomplete launch file produced by node-entry.ts" >&2

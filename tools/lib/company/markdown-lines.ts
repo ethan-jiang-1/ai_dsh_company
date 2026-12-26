@@ -1,26 +1,7 @@
-/** 与 core `frontmatterEndOffset` 逐字同判据（允许空行/注释/缩进续行/合法列表项；拒绝散文与无空格冒号块）。 */
-export function frontmatterEndIndex(lines: readonly string[]): number {
-  if ((lines[0] ?? '') !== '---') return -1
-  let hasField = false
-  let allowList = false
-  for (let index = 1; index < lines.length; index += 1) {
-    const line = lines[index] ?? ''
-    if (line === '---') return hasField ? index : -1
-    const trimmed = line.trim()
-    if (trimmed === '' || trimmed.startsWith('#')) continue
-    const keyMatch = /^[A-Za-z_][\w-]*\s*:(?:[ \t](.*)|$)/.exec(trimmed)
-    if (keyMatch !== null) {
-      hasField = true
-      const rest = (keyMatch[1] ?? '').trim()
-      allowList = rest === '' || rest.startsWith('#')
-      continue
-    }
-    if (hasField && /^[ \t]+/.test(line)) continue
-    if (allowList && /^-\s/.test(trimmed)) continue
-    return -1
-  }
-  return -1
-}
+import { frontmatterEndOffset } from '../../../packages/company-pack/src/lib/docs/markdown-shape-core.ts'
+
+/** 与 core `frontmatterEndOffset` 单一事实源对齐（允许空行/注释/缩进续行/合法列表项；拒绝散文与无空格冒号块）。 */
+export const frontmatterEndIndex = frontmatterEndOffset
 
 export interface CompanyMarkdownLine {
   text: string

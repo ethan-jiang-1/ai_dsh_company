@@ -386,7 +386,7 @@ function inlineCommentClose(source: readonly string[], offset: number, fromCol: 
 }
 
 /** 识别文档首行起的 YAML frontmatter 结束行下标（允许空行/注释/缩进续行/合法列表项，拒绝散文与孤立 `---` 分隔线）。 */
-function frontmatterEndOffset(source: readonly string[]): number {
+export function frontmatterEndOffset(source: readonly string[]): number {
   if ((source[0] ?? '') !== '---') return -1
   let hasField = false
   let allowList = false

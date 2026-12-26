@@ -9,7 +9,7 @@
 ### 模拟并证明的核心问题
 1. **一角一独立节点（0 卷冷启 + 独立容器 + 独立持久化卷）**：每个席位运行独立 Node.js / DSH 进程，拥有独立 `DSH_HOME`（`/data/home`）、owner 公司盘（`/data/workspace`）与代班隔离盘（`/data/home/duty-workspace`），零共享磁盘。
 2. **跨容器 Hub 协作**：所有席位经私有 Docker 网络访问唯一 `hub` 容器（持有 `node:sqlite`），完成 Bearer 鉴权、共享文档双向同步（CAS + 归属写权 403）、结构化通知收件箱与跨容器代班委派（`CEO → Hub → CFO duty-workspace`）。
-3. **Linux 生产运行时保真**：`node:24.23.0-bookworm-slim`（`1.04 GB`，零编译器/零 `tsx`/零 `esbuild`），全容器 `init: true`，内置原生 `system.node`、`landlock-run` 与 `bubblewrap` 沙箱，席位经 `node-launch.sh` 一次性 bootstrap 后 `exec` 编译态 `bin.js`。
+3. **Linux 生产运行时保真**：`node:24.23.0-bookworm-slim`（`1.03 GB`，零编译器/零 `tsx`/零 `esbuild`），全容器 `init: true`，内置原生 `system.node`、`landlock-run` 与 `bubblewrap` 沙箱，席位经 `node-launch.sh` 一次性 bootstrap 后 `exec` 编译态 `bin.js`。
 
 ### 明确不在此模拟的事项
 - **不做本机 Caddy 自签 TLS、局域网或 Tailscale 暴露**：仅绑定 `127.0.0.1`。
@@ -29,7 +29,7 @@
 | [`tools/lib/dev/deploy-sim.ts`](../../lib/dev/deploy-sim.ts) | `run.ts` 与 `inspect.ts` 共享的 keyless 纯逻辑（命名空间、安全拆除、中立性校验、Manifest v1/v2 解析） |
 | [`tools/lib/dev/pev-audit.ts`](../../lib/dev/pev-audit.ts) | `pev-audit.ts` 的 keyless 纯逻辑 |
 | [`tests/tools/deploy-sim.spec.ts`](../../../tests/tools/deploy-sim.spec.ts) · [`tests/tools/pev-audit.spec.ts`](../../../tests/tools/pev-audit.spec.ts) | 上述纯逻辑模块的 keyless 单元测试与负例反证 |
-| [`tools/deploy/Dockerfile`](../../deploy/Dockerfile) | 两阶段瘦身镜像配方（`builder` → `bookworm-slim` `runtime`，`1.04 GB`，上游 `dsh-python-runtime-closure`） |
+| [`tools/deploy/Dockerfile`](../../deploy/Dockerfile) | 两阶段瘦身镜像配方（`builder` → `bookworm-slim` `runtime`，`1.03 GB`，上游 `dsh-python-runtime-closure`） |
 | [`tools/lib/dev/materialize-deploy-runtime.ts`](../../lib/dev/materialize-deploy-runtime.ts) | 物化 `pnpm deploy --legacy` 残留的外部 `vendor/dsh` 工作区软链 |
 | [`tools/deploy/compose.yaml`](../../deploy/compose.yaml) · [`stack.ts`](../../deploy/stack.ts) · [`prepare-env.ts`](../../deploy/prepare-env.ts) | 日常持久化栈（`company-s4-*`，`3180..3186`）的编排、启停 CLI 与 env 生成 |
 | [`tools/deploy/hub-entry.ts`](../../deploy/hub-entry.ts) · [`node-entry.ts`](../../deploy/node-entry.ts) · [`node-launch.sh`](../../deploy/node-launch.sh) · [`verify-sandbox.ts`](../../deploy/verify-sandbox.ts) · [`rotate-seat-tokens.ts`](../../deploy/rotate-seat-tokens.ts) | 容器入口、无外壳 `exec` 启动器、沙箱探活与 token 轮换运维 CLI（Node 24 原生 TS） |

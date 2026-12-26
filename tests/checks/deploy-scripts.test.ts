@@ -1015,18 +1015,26 @@ it('S4 M2: backup-local.sh and restore-local.sh honor valid S4_VOLUME_PREFIX/S4_
     S4_COMPOSE_PROJECT: project,
   }
 
-  // Invalid prefix / project must fail closed with exit 2 BEFORE calling docker.
+  // Invalid prefix / project or mismatched pairing must fail closed with exit 2 BEFORE calling docker.
   for (const [label, extra] of [
     ['bad prefix traversal', { S4_VOLUME_PREFIX: '../bad' }],
     ['bad prefix uppercase', { S4_VOLUME_PREFIX: 'BAD' }],
     ['bad prefix colon', { S4_VOLUME_PREFIX: 'a:b' }],
     ['bad project slash', { S4_COMPOSE_PROJECT: 'bad/proj' }],
+    ['custom project with default daily prefix', { S4_COMPOSE_PROJECT: 'company-s4-sim-only', S4_VOLUME_PREFIX: '' }],
+    ['custom prefix with default daily project', { S4_COMPOSE_PROJECT: '', S4_VOLUME_PREFIX: 'company-s4-sim-only' }],
+    ['mismatched custom project and prefix', { S4_COMPOSE_PROJECT: 'company-s4-sim-a', S4_VOLUME_PREFIX: 'company-s4-sim-b' }],
   ] as const) {
     const bkBad = spawnSync('bash', [join(ROOT, 'tools/deploy/backup-local.sh')], {
       env: { ...baseEnv, ...extra },
       encoding: 'utf8',
     })
     expect(bkBad.status, label).toBe(2)
+    const rsPairBad = spawnSync('bash', [join(ROOT, 'tools/deploy/restore-local.sh'), envFile, '--yes'], {
+      env: { ...baseEnv, ...extra },
+      encoding: 'utf8',
+    })
+    expect(rsPairBad.status, `restore ${label}`).toBe(2)
   }
   expect(existsSync(logFile)).toBe(false)
 
@@ -1049,9 +1057,9 @@ it('S4 M2: backup-local.sh and restore-local.sh honor valid S4_VOLUME_PREFIX/S4_
   expect(rsBad.status).toBe(2)
   expect(existsSync(logFile)).toBe(false)
 
-  // Cross-stack restore (default company-s4 prefix vs prefixed archive) must refuse before stopping stack.
+  // Cross-stack restore (default company-s4 stack vs prefixed archive) must refuse before stopping stack.
   const rsCross = spawnSync('bash', [join(ROOT, 'tools/deploy/restore-local.sh'), archive, '--yes'], {
-    env: { ...baseEnv, S4_VOLUME_PREFIX: 'company-s4' },
+    env: { ...baseEnv, S4_COMPOSE_PROJECT: '', S4_VOLUME_PREFIX: 'company-s4' },
     encoding: 'utf8',
   })
   expect(rsCross.status).not.toBe(0)

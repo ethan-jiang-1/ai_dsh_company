@@ -33,6 +33,7 @@ export interface UnresolvedKeylessImport {
 
 export interface InspectKeylessOptions {
   readonly libRoot: string
+  readonly extraAllowedRoots?: readonly string[]
   readonly readSource?: (file: string) => string
   readonly canonicalPath?: (file: string) => string
 }
@@ -116,10 +117,12 @@ export function localImportPath(file: string, specifier: string): string | undef
  */
 export function inspectKeylessGraph(entries: readonly string[], {
   libRoot,
+  extraAllowedRoots = [],
   readSource = (file: string) => readFileSync(file, 'utf8'),
   canonicalPath = (file: string) => realpathSync(file),
 }: InspectKeylessOptions): KeylessGraphReport {
   const root = canonicalPath(resolve(libRoot))
+  const allowedRoots = [root, ...extraAllowedRoots.map(dir => canonicalPath(resolve(dir)))]
   const visited = new Set<string>()
   const violations: KeylessViolation[] = []
   const unresolvedImports: UnresolvedKeylessImport[] = []
@@ -140,7 +143,7 @@ export function inspectKeylessGraph(entries: readonly string[], {
     }
     /* canonicalPath is applied before containment so filesystem aliases cannot
        make an external dependency look like a lib-local file. */
-    if (!inside(root, file)) {
+    if (!allowedRoots.some(allowed => inside(allowed, file))) {
       report('local dependency leaves tools/lib')
       return
     }

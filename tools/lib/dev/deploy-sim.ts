@@ -9,7 +9,8 @@ import {
   DEFAULT_DOCKER_ENV_REL,
   DOCKER_CORE_SEATS,
   DOCKER_SEAT_ORDER,
-  parseSeatSelection,
+  consumeCommonSeatEnvFlag,
+  readCliFlagValue,
   type DockerSeatRole,
 } from './docker-stack.ts'
 
@@ -773,11 +774,7 @@ export function parseDeploySimTraceManifest(rawJson: string): DeploySimTraceMani
 }
 
 function readNextValue(argv: readonly string[], index: number, flag: string): string {
-  const value = argv[index + 1]
-  if (value === undefined || value.trim() === '' || value.startsWith('--')) {
-    throw new Error(`deploy_sim: ${flag} requires a non-empty value`)
-  }
-  return value.trim()
+  return readCliFlagValue(argv, index, flag, 'deploy_sim')
 }
 
 function parsePortBaseValue(raw: string): number {
@@ -844,12 +841,14 @@ export function parseDeploySimArgs(argv: readonly string[]): DeploySimOptions {
 
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i] ?? ''
-    if (arg === '--seats') {
-      seats = parseSeatSelection(readNextValue(argv, i, '--seats'))
-      seatsExplicit = true
-      i += 1
-    } else if (arg === '--env') {
-      envFile = readNextValue(argv, i, '--env')
+    const common = consumeCommonSeatEnvFlag(argv, i, 'deploy_sim')
+    if (common !== undefined) {
+      if (common.kind === 'seats') {
+        seats = common.value
+        seatsExplicit = true
+      } else {
+        envFile = common.value
+      }
       i += 1
     } else if (arg === '--isolated') {
       isolatedFlag = true

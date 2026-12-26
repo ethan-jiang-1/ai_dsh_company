@@ -126,7 +126,10 @@ describe('测试分层纪律（真模型/真浏览器不进回归）', () => {
     })
     const entries = libFiles(libRoot)
     expect(entries.length, 'tools/lib 的 keyless 守卫没有扫描对象（目录空或收集规则失效）——空集不是通过').toBeGreaterThan(0)
-    const report = inspectKeylessGraph(entries, { libRoot })
+    const report = inspectKeylessGraph(entries, {
+      libRoot,
+      extraAllowedRoots: [join(ROOT, 'packages/company-pack/src/lib')],
+    })
     expect(report.files.length, 'keyless 守卫必须沿依赖图走到实际文件；零文件 = 守卫空转').toBeGreaterThanOrEqual(entries.length)
     const libOffenders = report.violations.map(({ file, reason, chain }) =>
       `${relative(ROOT, file)} → ${reason} [${chain.map((path: string) => relative(ROOT, path)).join(' → ')}]`)

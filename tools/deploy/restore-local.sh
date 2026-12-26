@@ -25,12 +25,21 @@ if [[ ! "$VOLUME_PREFIX" =~ ^[a-z0-9][a-z0-9-]{0,62}$ ]]; then
   exit 2
 fi
 COMPOSE_ARGS=()
+EFFECTIVE_PROJECT="${S4_COMPOSE_PROJECT:-company-s4-local}"
 if [[ -n "${S4_COMPOSE_PROJECT:-}" ]]; then
   if [[ ! "$S4_COMPOSE_PROJECT" =~ ^[a-z0-9][a-z0-9_-]{0,62}$ ]]; then
     echo "s4-restore: invalid S4_COMPOSE_PROJECT: $S4_COMPOSE_PROJECT" >&2
     exit 2
   fi
   COMPOSE_ARGS+=(-p "$S4_COMPOSE_PROJECT")
+fi
+if [[ "$EFFECTIVE_PROJECT" == "company-s4-local" && "$VOLUME_PREFIX" != "company-s4" ]]; then
+  echo "s4-restore: S4_VOLUME_PREFIX=$VOLUME_PREFIX requires matching S4_COMPOSE_PROJECT (got $EFFECTIVE_PROJECT)" >&2
+  exit 2
+fi
+if [[ "$EFFECTIVE_PROJECT" != "company-s4-local" && "$VOLUME_PREFIX" != "$EFFECTIVE_PROJECT" ]]; then
+  echo "s4-restore: S4_COMPOSE_PROJECT=$EFFECTIVE_PROJECT requires matching S4_VOLUME_PREFIX=$EFFECTIVE_PROJECT (got $VOLUME_PREFIX)" >&2
+  exit 2
 fi
 COMPOSE_ARGS+=(-f "$COMPOSE")
 if [[ "${S4_CLOUD:-0}" == "1" || "${S4_COMPOSE_TLS:-0}" == "1" ]]; then

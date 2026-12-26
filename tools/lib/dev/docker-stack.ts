@@ -37,12 +37,27 @@ export interface SeatUrlRow {
 const VALID_ROLE_SET = new Set<string>(TEAM_COMPANY_ROLE_IDS)
 const VALID_ACTIONS = new Set<string>(['up', 'down', 'status', 'urls'])
 
-function readNextValue(argv: readonly string[], index: number, flag: string): string {
+export function readCliFlagValue(argv: readonly string[], index: number, flag: string, prefix = 'stack'): string {
   const value = argv[index + 1]
   if (value === undefined || value.trim() === '' || value.startsWith('--')) {
-    throw new Error(`stack: ${flag} requires a non-empty value`)
+    throw new Error(`${prefix}: ${flag} requires a non-empty value`)
   }
   return value.trim()
+}
+
+export function consumeCommonSeatEnvFlag(
+  argv: readonly string[],
+  index: number,
+  prefix = 'stack',
+): { readonly kind: 'seats'; readonly value: readonly DockerSeatRole[] } | { readonly kind: 'env'; readonly value: string } | undefined {
+  const arg = argv[index] ?? ''
+  if (arg === '--seats') {
+    return { kind: 'seats', value: parseSeatSelection(readCliFlagValue(argv, index, '--seats', prefix)) }
+  }
+  if (arg === '--env') {
+    return { kind: 'env', value: readCliFlagValue(argv, index, '--env', prefix) }
+  }
+  return undefined
 }
 
 export function parseSeatSelection(raw: string): readonly DockerSeatRole[] {
@@ -94,13 +109,15 @@ export function parseDockerStackArgs(argv: readonly string[]): DockerStackOption
 
   for (let i = 1; i < argv.length; i += 1) {
     const arg = argv[i] ?? ''
-    if (arg === '--seats') {
-      seats = parseSeatSelection(readNextValue(argv, i, '--seats'))
-      seatsExplicit = true
-      i += 1
-    } else if (arg === '--env') {
-      envFile = readNextValue(argv, i, '--env')
-      envExplicit = true
+    const common = consumeCommonSeatEnvFlag(argv, i, 'stack')
+    if (common !== undefined) {
+      if (common.kind === 'seats') {
+        seats = common.value
+        seatsExplicit = true
+      } else {
+        envFile = common.value
+        envExplicit = true
+      }
       i += 1
     } else if (arg === '--build') {
       build = true

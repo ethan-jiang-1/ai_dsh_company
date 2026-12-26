@@ -9,15 +9,17 @@
 // - 只做**派生视图**：不新建第二份手写事实；跑生成器即可重建。
 import { splitTableRow } from './markdown-table.ts'
 import {
+  deliverableSlug,
+} from '../../../packages/company-pack/src/lib/deliverables/deliverables-catalog.ts'
+import {
   metaFieldOf,
   metaProblemsOf,
   normalizeMetaResult,
   normalizeMetaType,
-  slugFromDirName,
 } from './deliverables.ts'
 
-// 形状判据唯一实现住 deliverables.ts（与 validateMeta 同文件），本模块只再导出（BUG-371/dedup）。
-export { metaProblemsOf }
+// 形状判据与 slug 解析唯一实现住 deliverables / pack lib，本模块只再导出（BUG-371/dedup）。
+export { deliverableSlug, metaProblemsOf }
 
 export type CatalogRoot = '.dsh-company/deliverables' | '.dsh-company/deliverables-archive'
 
@@ -38,18 +40,6 @@ export interface CatalogEntry {
   presented: boolean | null
   metaProblem: string | null
 }
-
-/**
- * 成品 slug：`slug:` 缺失或空/空白 → 目录名（与 host `lib/deliverables` 的 `deliverableSlug` 同判据；BUG-232/347）。
- */
-export function deliverableSlug(fields: ReadonlyMap<string, string>, dir: string, problems?: readonly string[]): string {
-  const raw = (fields.get('slug') ?? '').trim()
-  if (raw === '') return slugFromDirName(dir)
-  // BUG-1159：坏形状（problems 含 slug:）回落目录名，不把带引号原文写进账本/目录键。
-  if (problems !== undefined && problems.some(problem => problem.startsWith('slug:'))) return slugFromDirName(dir)
-  return raw
-}
-
 
 /**
  * 动议台账里的 slug 集合（与 host `ledgerSlugsFromText` 同判据；BUG-362 复审）。
