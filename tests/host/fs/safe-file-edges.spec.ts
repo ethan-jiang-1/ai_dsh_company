@@ -282,6 +282,7 @@ describe('safe-file 其余原语与异常路径边界', () => {
     expect(danglingAbsRes.ok).toBe(true)
     expect(sf.resolveRealPathResult(join(danglingRel, 'child')).ok).toBe(true)
     expect(sf.pathComparisonKey(root, 'linux')).toBe(sf.canonicalRealPath(root))
+    expect(sf.pathComparisonKey(root, 'darwin')).toBe(sf.canonicalRealPath(root).toLowerCase())
     expect(sf.isCaseInsensitivePlatform('linux')).toBe(false)
     expect(sf.isCaseInsensitivePlatform('darwin')).toBe(true)
     expect(sf.plainFileProblem(root, 'not-inside-relative.txt')).toBe('missing')
@@ -354,15 +355,27 @@ describe('safe-file 其余原语与异常路径边界', () => {
     }).toThrow('raw-string-error')
 
     // Case-sensitive (linux) branch coverage for isInside, hasSymlinkBetween dual-alias, and displayPath
+    const sym = join(root, 'linux-link.md')
+    symlinkSync(join(root, 'sub', 'a.txt'), sym)
     const platSpy = vi.spyOn(process, 'platform', 'get').mockReturnValue('linux')
     try {
       expect(sf.isInside(root, join(root, 'sub', 'a.txt'))).toBe(true)
       expect(sf.plainFileProblem(join(aliasA, 'ws'), `${aliasB}/ws/nested/x.txt`)).toBe('missing')
-      const sym = join(root, 'linux-link.md')
-      symlinkSync(join(root, 'sub', 'a.txt'), sym)
       expect(sf.readFileInsideState(root, sym).kind).toBe('unsafe')
     } finally {
       platSpy.mockRestore()
+    }
+
+    // Symmetric case-insensitive (darwin) and physicalAlias coverage when running on Linux
+    expect(sf.plainFileProblem(join(aliasA, 'ws'), join(realRoot2, 'ws', 'nested', 'x.txt'))).toBe('missing')
+    const darwinSpy = vi.spyOn(process, 'platform', 'get').mockReturnValue('darwin')
+    try {
+      expect(sf.isInside(root, join(root, 'sub', 'a.txt'))).toBe(true)
+      expect(sf.plainFileProblem(join(aliasA, 'ws'), `${aliasB}/ws/nested/x.txt`)).toBe('missing')
+      expect(sf.plainFileProblem(join(aliasA, 'ws'), join(realRoot2, 'ws', 'nested', 'x.txt'))).toBe('missing')
+      expect(sf.readFileInsideState(root, sym).kind).toBe('unsafe')
+    } finally {
+      darwinSpy.mockRestore()
     }
   })
 })
