@@ -1,14 +1,16 @@
 ---
-status: 修复就绪
+status: 已修
 severity: P2
 opened: 2026-12-27
 ---
 
 # BUG-1207：角色档案的「近期参与动议」取 ledger 文件顺序的末 8 条而非按日期 → 列表非单调、丢更新的动议
 
-> 严重级别：P2（排序错：archive ledger 顺序不是日期序时，列表跳到 10-10 再回 10-17）｜发现：2026-12-27｜状态：修复就绪
+> 严重级别：P2（排序错：archive ledger 顺序不是日期序时，列表跳到 10-10 再回 10-17）｜发现：2026-12-27｜状态：已修（9c3118a0）｜授权：用户 2026-12-27（系统化扫描并分批修复 _backlog/bugs 28 张）｜审查：agent（独立盲审 9c3118a0）— PASS（首轮 1 blocker 修复后复验 BLOCKER=0；4 条非阻断留痕）
 >
-> 来源：[用户故事第二轮](../research/user-story-e2e-round2/README.md) 角色档案分支
+> 来源：[用户故事第二轮](../../research/user-story-e2e-round2/README.md) 角色档案分支
+>
+> **留痕**：commit 9c3118a05949d0671d1d8fbd1c761ec719134e29
 
 ## 症状
 
@@ -45,3 +47,12 @@ cd "$(git rev-parse --show-toplevel)" && PLAYWRIGHT_BROWSERS_PATH="$PWD/runtime/
 ## 已修判定
 
 乱序 ledger 下 CMO 列表按日期严格降序，最新 8 条才出现。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/client/ux/company-resources.tsx`、`tests/client/ux/company-resources.spec.ts`
+- 红：修复前（未改产品代码、只加入带 BUG-1207 的回归测试）运行 `npx vitest run tests/lib/deliverables/deliverables-catalog.spec.ts tests/client/tabs/deliverables-tab-states.spec.ts tests/client/ux/company-resources.spec.ts -t "BUG-1188|BUG-1205|BUG-1199|BUG-1204|BUG-1206|BUG-1207"` 实测 6 failed（BUG-1207：近期动议按 ledger 文件序非日期降序）；同一条命令修复后绿。
+- 绿：运行 `npx vitest run tests/lib/deliverables/deliverables-catalog.spec.ts tests/client/tabs/deliverables-tab-states.spec.ts tests/client/ux/company-resources.spec.ts -t "BUG-1188|BUG-1205|BUG-1199|BUG-1204|BUG-1206|BUG-1207"` 实测 6 passed；同批 6 套 84 用例全绿，typecheck/lint 绿。
+- 提交：commit ed4fb82da7070be253eb95c0ffa659238d85abd4
+
+盲审 blocker 修复在 commit 9c3118a0（上列改动面在该提交仍被触及的路径）。

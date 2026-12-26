@@ -1,14 +1,16 @@
 ---
-status: 修复就绪
+status: 已修
 severity: P2
 opened: 2026-12-27
 ---
 
 # BUG-1199：成品目录 highlightedTarget 从不清理 → 任何一次重渲染都重新 scrollIntoView 抢回焦点的行
 
-> 严重级别：P2（滚动被抢：聚焦后用户往下翻，下一次 pulse 重渲染把他拉回 highlighted 行）｜发现：2026-12-27｜状态：修复就绪
+> 严重级别：P2（滚动被抢：聚焦后用户往下翻，下一次 pulse 重渲染把他拉回 highlighted 行）｜发现：2026-12-27｜状态：已修（9c3118a0）｜授权：用户 2026-12-27（系统化扫描并分批修复 _backlog/bugs 28 张）｜审查：agent（独立盲审 9c3118a0）— PASS（首轮 1 blocker 修复后复验 BLOCKER=0；4 条非阻断留痕）
 >
-> 来源：[用户故事第二轮](../research/user-story-e2e-round2/README.md) HQ 滚动/焦点分支
+> 来源：[用户故事第二轮](../../research/user-story-e2e-round2/README.md) HQ 滚动/焦点分支
+>
+> **留痕**：commit 9c3118a05949d0671d1d8fbd1c761ec719134e29
 
 ## 症状
 
@@ -49,3 +51,10 @@ cd "$(git rev-parse --show-toplevel)" && npx vitest run --config runtime/tmp/hun
 ## 已修判定
 
 publish 后 1 次 scroll；随后无关重渲染 scroll 次数不增；用户滚动不被抢。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/client/tabs/DeliverablesTab.tsx`、`tests/client/tabs/deliverables-tab-states.spec.ts`
+- 红：修复前（未改产品代码、只加入带 BUG-1199 的回归测试）运行 `npx vitest run tests/lib/deliverables/deliverables-catalog.spec.ts tests/client/tabs/deliverables-tab-states.spec.ts tests/client/ux/company-resources.spec.ts -t "BUG-1188|BUG-1205|BUG-1199|BUG-1204|BUG-1206|BUG-1207"` 实测 6 failed（BUG-1199：无关重渲染再次 scrollIntoView）；同一条命令修复后绿。
+- 绿：运行 `npx vitest run tests/lib/deliverables/deliverables-catalog.spec.ts tests/client/tabs/deliverables-tab-states.spec.ts tests/client/ux/company-resources.spec.ts -t "BUG-1188|BUG-1205|BUG-1199|BUG-1204|BUG-1206|BUG-1207"` 实测 6 passed；同批 6 套 84 用例全绿，typecheck/lint 绿。
+- 提交：commit 9c3118a05949d0671d1d8fbd1c761ec719134e29

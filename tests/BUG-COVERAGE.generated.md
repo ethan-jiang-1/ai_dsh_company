@@ -7,9 +7,9 @@
 
 | 指标 | 数量 |
 |---|---|
-| 已修卡 | 1154 |
-| 有具名守卫 | 1049 |
-| 无具名守卫 | 105 |
+| 已修卡 | 1160 |
+| 有具名守卫 | 1054 |
+| 无具名守卫 | 106 |
 | 覆盖率 | 90.9% |
 
 ## 守卫 → 事故（反查，按承接事故数倒序）
@@ -39,6 +39,7 @@
 | tests/host/company-node/hub-duty.spec.ts | 14 | 763、777、791、793、820、821、858、883、894、908、932、970、977、1015 |
 | tests/lib/docs/requirements-check.spec.ts | 14 | 160、169、338、370、382、420、491、492、504、505、543、900、939、942 |
 | tests/checks/round7-gate-hardening.test.ts | 13 | 1071、1111、1112、1113、1114、1115、1116、1117、1118、1119、1120、1121、1122 |
+| tests/client/ux/company-resources.spec.ts | 13 | 411、416、489、522、546、548、627、987、1011、1044、1204、1205、1206 |
 | tests/client/startup/strategy-panel.spec.ts | 12 | 297、301、394、419、439、451、564、582、628、1052、1192、1211 |
 | tests/client/wiring/attention-source.spec.ts | 12 | 404、438、450、455、535、563、621、812、938、1046、1147、1196 |
 | tests/host/ledger/presented-domain.spec.ts | 12 | 346、457、466、477、478、479、576、652、1032、1065、1093、1159 |
@@ -50,13 +51,12 @@
 | tests/host/hub/hub-store.spec.ts | 11 | 764、770、771、804、820、842、855、871、969、1014、1076 |
 | tests/checks/ci-security-gates-round2.test.ts | 10 | 878、879、890、891、992、993、994、1057、1058、1059 |
 | tests/checks/fix-evidence.test.ts | 10 | 177、178、181、182、867、873、925、995、1055、1134 |
-| tests/client/ux/company-resources.spec.ts | 10 | 411、416、489、522、546、548、627、987、1011、1044 |
 | tests/host/commands/prd-gate.spec.ts | 10 | 421、467、494、528、543、702、703、714、801、1089 |
 | tests/host/company-node/collaboration-inbox-store.spec.ts | 10 | 777、778、793、807、810、819、822、974、975、1016 |
 | tests/repo/structure/dev-entry-guards.spec.ts | 10 | 283、284、285、287、289、531、537、538、539、580 |
+| tests/client/tabs/deliverables-tab-states.spec.ts | 9 | 298、310、395、398、412、418、447、517、1199 |
 | tests/client/ui/brand.spec.ts | 9 | 341、368、394、472、592、608、1110、1153、1154 |
 | tests/client/ux/company-hub-tabs.spec.ts | 9 | 387、403、583、585、596、603、622、863、1185 |
-| tests/client/tabs/deliverables-tab-states.spec.ts | 8 | 298、310、395、398、412、418、447、517 |
 | tests/client/ux/signoff-card.spec.ts | 8 | 389、392、401、419、516、626、985、1193 |
 | tests/host/commands/delivery-command.spec.ts | 8 | 373、375、380、421、512、660、685、930 |
 | tests/host/run-bundle/bootstrap.spec.ts | 8 | 128、143、507、918、991、1028、1072、1151 |
@@ -130,6 +130,7 @@
 | tests/host/workspace/workspace-doors.spec.ts | 4 | 369、462、475、1022 |
 | tests/lib/accounting/ledger.spec.ts | 4 | 204、311、356、1164 |
 | tests/lib/cultivation/cultivation-record-time.spec.ts | 4 | 300、302、335、955 |
+| tests/lib/deliverables/deliverables-catalog.spec.ts | 4 | 502、1068、1188、1205 |
 | tests/lib/docs/yaml-scalar.spec.ts | 4 | 368、1041、1074、1162 |
 | tests/lib/shared/text-and-status.spec.ts | 4 | 361、390、1040、1075 |
 | tests/presets/network-channel.spec.ts | 4 | 425、426、427、428 |
@@ -199,7 +200,6 @@
 | tests/host/logging/rotating-log.spec.ts | 2 | 1077、1161 |
 | tests/host/workspace/company-disk-independence.spec.ts | 2 | 757、859 |
 | tests/lib/company/shared-doc-paths.spec.ts | 2 | 839、1033 |
-| tests/lib/deliverables/deliverables-catalog.spec.ts | 2 | 502、1068 |
 | tests/lib/presence/board.spec.ts | 2 | 027、277 |
 | tests/lib/presence/pending-sources.spec.ts | 2 | 1038、1067 |
 | tests/lib/shared/path-sanitize.spec.ts | 2 | 997、1157 |
@@ -303,6 +303,7 @@
 
 | BUG | opened | slug |
 |---|---|---|
+| 1207 | 2026-12-27 | role-profile-recent-motions-uses-file-order-not-date |
 | 183 | — | cold (epoch-001) |
 | 180 | — | cold (epoch-001) |
 | 179 | — | cold (epoch-001) |
@@ -1444,6 +1445,7 @@
 | 1185 | 2026-12-27 | tests/client/ux/company-hub-tabs.spec.ts |
 | 1186 | 2026-12-27 | tests/client/tabs/attention-tab.spec.ts |
 | 1187 | 2026-12-27 | tests/client/tabs/attention-tab.spec.ts |
+| 1188 | 2026-12-27 | tests/lib/deliverables/deliverables-catalog.spec.ts |
 | 1189 | 2026-12-27 | tests/client/ux/company-hq.spec.ts |
 | 1190 | 2026-12-27 | tests/client/ux/company-hq.spec.ts |
 | 1191 | 2026-12-27 | tests/client/ux/company-hq.spec.ts |
@@ -1454,10 +1456,14 @@
 | 1196 | 2026-12-27 | tests/client/wiring/attention-source.spec.ts |
 | 1197 | 2026-12-27 | tests/client/ux/company-hq.spec.ts |
 | 1198 | 2026-12-27 | tests/client/ux/company-hq.spec.ts |
+| 1199 | 2026-12-27 | tests/client/tabs/deliverables-tab-states.spec.ts |
 | 1200 | 2026-12-27 | tests/client/wiring/attention-observers.spec.ts |
 | 1201 | 2026-12-27 | tests/client/ux/board-decision-card.spec.ts |
 | 1202 | 2026-12-27 | tests/client/ux/board-decision-card.spec.ts |
 | 1203 | 2026-12-27 | tests/lib/accounting/signoff.spec.ts |
+| 1204 | 2026-12-27 | tests/client/ux/company-resources.spec.ts |
+| 1205 | 2026-12-27 | tests/client/ux/company-resources.spec.ts；tests/lib/deliverables/deliverables-catalog.spec.ts |
+| 1206 | 2026-12-27 | tests/client/ux/company-resources.spec.ts |
 | 1208 | 2026-12-27 | tests/client/preset-picker/curated-preset-picker.spec.ts |
 | 1209 | 2026-12-27 | tests/client/preset-picker/curated-preset-picker.spec.ts |
 | 1210 | 2026-12-27 | tests/client/preset-picker/curated-preset-picker.spec.ts |

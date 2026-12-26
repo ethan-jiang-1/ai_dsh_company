@@ -1,14 +1,16 @@
 ---
-status: 修复就绪
+status: 已修
 severity: P1
 opened: 2026-12-27
 ---
 
 # BUG-1206：角色档案「近期参与动议」把 5 个 `全员五人` 历史动议算成 CMO 参与 → 8 条里 5 条是假的
 
-> 严重级别：P1（用户可见事实错：CMO 的档案列了 5 条没参与的动议；台账的参与规则说 全员五人 只是 2026-11-05 前的五人）｜发现：2026-12-27｜状态：修复就绪
+> 严重级别：P1（用户可见事实错：CMO 的档案列了 5 条没参与的动议；台账的参与规则说 全员五人 只是 2026-11-05 前的五人）｜发现：2026-12-27｜状态：已修（9c3118a0）｜授权：用户 2026-12-27（系统化扫描并分批修复 _backlog/bugs 28 张）｜审查：agent（独立盲审 9c3118a0）— PASS（首轮 1 blocker 修复后复验 BLOCKER=0；4 条非阻断留痕）
 >
-> 来源：[用户故事第二轮](../research/user-story-e2e-round2/README.md) 角色档案分支
+> 来源：[用户故事第二轮](../../research/user-story-e2e-round2/README.md) 角色档案分支
+>
+> **留痕**：commit 9c3118a05949d0671d1d8fbd1c761ec719134e29
 
 ## 症状
 
@@ -48,3 +50,12 @@ cd "$(git rev-parse --show-toplevel)" && PLAYWRIGHT_BROWSERS_PATH="$PWD/runtime/
 ## 已修判定
 
 CMO 的近期参与动议只有 3 条（真参与）；`全员六人` 的 6 角色匹配保持（负控）。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/client/ux/company-resources.tsx`、`tests/client/ux/company-resources.spec.ts`
+- 红：修复前（未改产品代码、只加入带 BUG-1206 的回归测试）运行 `npx vitest run tests/lib/deliverables/deliverables-catalog.spec.ts tests/client/tabs/deliverables-tab-states.spec.ts tests/client/ux/company-resources.spec.ts -t "BUG-1188|BUG-1205|BUG-1199|BUG-1204|BUG-1206|BUG-1207"` 实测 6 failed（BUG-1206：全员五人 被匹配给 CMO）；同一条命令修复后绿。
+- 绿：运行 `npx vitest run tests/lib/deliverables/deliverables-catalog.spec.ts tests/client/tabs/deliverables-tab-states.spec.ts tests/client/ux/company-resources.spec.ts -t "BUG-1188|BUG-1205|BUG-1199|BUG-1204|BUG-1206|BUG-1207"` 实测 6 passed；同批 6 套 84 用例全绿，typecheck/lint 绿。
+- 提交：commit ed4fb82da7070be253eb95c0ffa659238d85abd4
+
+盲审 blocker 修复在 commit 9c3118a0（上列改动面在该提交仍被触及的路径）。

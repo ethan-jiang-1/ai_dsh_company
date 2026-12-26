@@ -1406,6 +1406,10 @@ describe('Wave W2 company resource URIs & views', () => {
     expect(execute).not.toHaveBeenCalled()
   })
 
+  // 负例留证 2026-12-27：citations 只从 240 行 finalPreview 抽 → 截断后的引用丢，BUG-1204 用例红；readFinalFull 全文后绿。BUG-1204
+  // 负例留证 2026-12-27：catEntry 空串用 ?? 压住 ledgerRow 兜底 → 日期/类型/摘要空，BUG-1205 用例红；改 || 后绿。BUG-1205
+  // 负例留证 2026-12-27：/全员/ 把 全员五人 匹配给 CMO；近期动议按 ledger 文件序 slice(-8).reverse()，BUG-1206 用例红；五人集精确匹配后绿。BUG-1206
+  // 负例留证 2026-12-27：乱序 ledger 下近期动议非日期降序且丢新动议，BUG-1207 用例红；sort date desc + slice(0,8) 后绿。BUG-1207
   it('BUG-1204：makeMotionResourceReaders.readFinalFull 读全文（limit > 240），finalFull 里的引用可渲染', async () => {
     const limits: number[] = []
     const readers = makeMotionResourceReaders({

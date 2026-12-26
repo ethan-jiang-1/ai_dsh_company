@@ -10,14 +10,8 @@
 
 | 缺陷卡 | 严重级 | 状态 | 一句话 |
 |---|---|---|---|
-| [BUG-1188](BUG-1188-catalog-ledgered-misses-dated-slug-basename-match.md) | P1 | 修复就绪 | 日期前缀 slug 不做基名归一，已有台账的成品误标「未入台账」 |
-| [BUG-1199](BUG-1199-deliverables-highlight-rescrolls-on-every-render.md) | P2 | 修复就绪 | highlightedTarget 从不清理 → 每次重渲染都 scrollIntoView 抢滚动 |
-| [BUG-1204](BUG-1204-motion-dossier-citations-drop-after-240-line-preview.md) | P1 | 修复就绪 | 卷宗附卷溯源只抽 240 行预览 → 截断后的引用被静默丢 |
-| [BUG-1205](BUG-1205-list-form-meta-parses-to-zero-fields.md) | P1 | 修复就绪 | 列表式 meta.md 解析为 0 字段：成品无日期/类型/摘要 |
-| [BUG-1206](BUG-1206-role-profile-recent-motions-claims-nonparticipants.md) | P1 | 修复就绪 | 角色档案把 5 个「全员五人」历史动议算成 CMO 参与 |
-| [BUG-1207](BUG-1207-role-profile-recent-motions-uses-file-order-not-date.md) | P2 | 修复就绪 | 近期参与动议取 ledger 文件序而非日期：列表非单调 |
 
-> 第九轮（2026-12-27，用户故事第二轮端到端探索；研究题名页 [user-story-e2e-round2](../research/user-story-e2e-round2/README.md)）：本轮已入账 28 张（22 P1 + 6 P2）；用户同日授权系统化扫描并分批修复 → [5 批修复计划](../research/user-story-e2e-round2/2026-12-27-round2-fix-plan.md) 与下方「修复交接」。B1/B2/B3/B4 已修归档 22 张，余 6 张活跃。
+> 第九轮（2026-12-27，用户故事第二轮端到端探索；研究题名页 [user-story-e2e-round2](../research/user-story-e2e-round2/README.md)）：本轮已入账 28 张（22 P1 + 6 P2）；用户同日授权系统化扫描并分批修复 → [5 批修复计划](../research/user-story-e2e-round2/2026-12-27-round2-fix-plan.md) 与下方「修复交接」。B1–B5 全部 28 张已修归档（2026-12-27）。
 >
 > 第八轮（2026-12-24，48 张 `BUG-1133..1180`：6 P0 + 42 P1，48/48 已全部修复并归档至 [fixed_bugs](../_archive/fixed_bugs/README.md)）：修复计划与记录见 [归档研究题名页](../_archive/research/bug-hunt-round8/README.md)。
 > 第七轮（2026-12-23，70 张 `BUG-1063..1132`：12 P0 + 58 P1，已修归档）：见 [bug-hunt-round7](../_archive/research/bug-hunt-round7/README.md) 与 [计划与聚类](../_archive/research/bug-hunt-round7/2026-12-23-round7-bug-hunt-plan.md)。
@@ -50,7 +44,7 @@
 | B3-d | 1185 | terminal→seat 状态映射缺白名单 | 只有明确成功终态才 done；unavailable → unknown | 3 | commit 8a4e7ea1 |
 | B4-a | 1208,1210,1209 | preset picker store 的 selectable / composed / 空 roster 分支缺失 | selectable 走 select RPC；composed fallback；unavailable 文案 | 4 | commit 689ce295 |
 | B4-b | 1192,1211 | StrategyPanel autosave busy 状态机（blur 抢点击 / ABA） | blur autosave 不禁同级；save 用 generation token | 4 | commit 689ce295 |
-| B5-a | 1188,1205 | deliverables meta/ledger 判据（slug 归一、列表式 meta） | 基名匹配；list-form 解析 + 空串兜底修正（双实现同步） | 5 | 待回填 |
-| B5-b | 1199 | deliverables focus 状态未消费 + 依赖 identity 抖动 | 一次性消费 / 去重；滚动只一次 | 5 | 待回填 |
-| B5-c | 1204 | citations 只抽 240 行 preview | 从 full final 抽 citations；preview 仍截断 | 5 | 待回填 |
-| B5-d | 1206,1207 | 角色档案参与匹配过宽 + 文件序当时间序 | `全员五人` 不匹配现六人；按 date 降序取 8 | 5 | 待回填 |
+| B5-a | 1188,1205 | deliverables meta/ledger 判据（slug 归一、列表式 meta） | 基名匹配；list-form 解析 + 空串兜底修正（双实现同步） | 5 | commit 9c3118a0 |
+| B5-b | 1199 | deliverables focus 状态未消费 + 依赖 identity 抖动 | 一次性消费 / 去重；滚动只一次 | 5 | commit 9c3118a0 |
+| B5-c | 1204 | citations 只抽 240 行 preview | 从 full final 抽 citations；preview 仍截断 | 5 | commit 9c3118a0 |
+| B5-d | 1206,1207 | 角色档案参与匹配过宽 + 文件序当时间序 | `全员五人` 不匹配现六人；按 date 降序取 8 | 5 | commit 9c3118a0 |

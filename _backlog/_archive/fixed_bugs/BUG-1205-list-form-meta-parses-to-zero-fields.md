@@ -1,14 +1,16 @@
 ---
-status: 修复就绪
+status: 已修
 severity: P1
 opened: 2026-12-27
 ---
 
 # BUG-1205：列表式 meta.md（`- 一句话结论: …`）解析为 0 字段 → 成品无日期/类型/摘要，台账兜底也被空串压掉
 
-> 严重级别：P1（静默丢字段：`mindsleap-fundraising-bp` 的 list 卡显示「日期未记 · 未分型」「（未填写摘要结论）」，台账明明有 2026-12-08 / 生产 / 摘要）｜发现：2026-12-27｜状态：修复就绪
+> 严重级别：P1（静默丢字段：`mindsleap-fundraising-bp` 的 list 卡显示「日期未记 · 未分型」「（未填写摘要结论）」，台账明明有 2026-12-08 / 生产 / 摘要）｜发现：2026-12-27｜状态：已修（9c3118a0）｜授权：用户 2026-12-27（系统化扫描并分批修复 _backlog/bugs 28 张）｜审查：agent（独立盲审 9c3118a0）— PASS（首轮 1 blocker 修复后复验 BLOCKER=0；4 条非阻断留痕）
 >
-> 来源：[用户故事第二轮](../research/user-story-e2e-round2/README.md) 卷宗分支
+> 来源：[用户故事第二轮](../../research/user-story-e2e-round2/README.md) 卷宗分支
+>
+> **留痕**：commit 9c3118a05949d0671d1d8fbd1c761ec719134e29
 
 ## 症状
 
@@ -56,3 +58,10 @@ grep -c '日期未记 · 未分型' runtime/tmp/hunt-resources-body1.txt # 1
 ## 已修判定
 
 同一 meta.md → parseMeta >0 字段；成品 list 显示日期/类型/摘要；dossier 出现「一分钟老板摘要」。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/lib/deliverables/deliverables-catalog.ts`、`tools/lib/company/deliverables.ts`、`packages/company-pack/src/client/ux/company-resources.tsx`、`tests/lib/deliverables/deliverables-catalog.spec.ts`
+- 红：修复前（未改产品代码、只加入带 BUG-1205 的回归测试）运行 `npx vitest run tests/lib/deliverables/deliverables-catalog.spec.ts tests/client/tabs/deliverables-tab-states.spec.ts tests/client/ux/company-resources.spec.ts -t "BUG-1188|BUG-1205|BUG-1199|BUG-1204|BUG-1206|BUG-1207"` 实测 6 failed（BUG-1205：列表式 meta 解析 0 字段、空串压住台账兜底）；同一条命令修复后绿。
+- 绿：运行 `npx vitest run tests/lib/deliverables/deliverables-catalog.spec.ts tests/client/tabs/deliverables-tab-states.spec.ts tests/client/ux/company-resources.spec.ts -t "BUG-1188|BUG-1205|BUG-1199|BUG-1204|BUG-1206|BUG-1207"` 实测 6 passed；同批 6 套 84 用例全绿，typecheck/lint 绿。
+- 提交：commit 9c3118a05949d0671d1d8fbd1c761ec719134e29

@@ -36,12 +36,12 @@ intent: 记录用户 2026-12-27 授权系统化扫描并分批修复 _backlog/bu
 | [1209](../../_archive/fixed_bugs/BUG-1209-empty-curated-roster-renders-blank-settings-section.md) | P2 | client | `CuratedPresetSettingsSection` 只在 `status==='ready'` 渲染 settingsEmpty → unavailable 空 ul | 同上 | B4-a |
 | [1192](../../_archive/fixed_bugs/BUG-1192-strategy-wiki-blur-swallows-next-click.md) | P1 | client | wiki `onBlur` autosave 同步 `setBusy(true)` 把同级 select disabled → blur 先于 mousedown 吞掉第一次点击 | `tests/client/startup/strategy-panel.spec.ts` | B4-b |
 | [1211](../../_archive/fixed_bugs/BUG-1211-strategy-wiki-save-aba-guard-unlocks-new-save.md) | P1 | client | save finally 只用 session-id 相等判当前 → A→B→A 的旧 save 解掉新 save 的 busy | 同上 | B4-b |
-| [1188](../../bugs/BUG-1188-catalog-ledgered-misses-dated-slug-basename-match.md) | P1 | lib | `ledgered` 直接 `ledgerSlugs.has(slug)`，没走 BUG-546 的基名双向匹配 → 日期前缀 slug 误标未入台账 | `tests/lib/deliverables/deliverables-catalog.spec.ts` | B5-a |
-| [1205](../../bugs/BUG-1205-list-form-meta-parses-to-zero-fields.md) | P1 | lib/client | `parseMeta` 行 regex 不认 `- 字段: 值` 列表式（双实现同病）；`??` 兜底把空串当 present | `tests/lib/deliverables/*` + `tests/tools/*` | B5-a |
-| [1199](../../bugs/BUG-1199-deliverables-highlight-rescrolls-on-every-render.md) | P2 | client | `highlightedTarget` 从不消费；scroll effect 依赖每次新 identity 的 `filtered` → 每次重渲染重新 scrollIntoView | `tests/client/tabs/deliverables-tab-states.spec.ts` | B5-b |
-| [1204](../../bugs/BUG-1204-motion-dossier-citations-drop-after-240-line-preview.md) | P1 | client | citations 只从 `data.finalPreview`（240 行）抽 → 截断后引用静默丢 | `tests/client/ux/company-resources.spec.ts` | B5-c |
-| [1206](../../bugs/BUG-1206-role-profile-recent-motions-claims-nonparticipants.md) | P1 | client | `/全员|all/` 把历史 `全员五人` 匹配给现六人（含 CMO） → 5 条假参与 | 同上 | B5-d |
-| [1207](../../bugs/BUG-1207-role-profile-recent-motions-uses-file-order-not-date.md) | P2 | client | 近期动议取 ledger 文件序 `.slice(-8).reverse()`，没按 `row.date` 降序 | 同上 | B5-d |
+| [1188](../../_archive/fixed_bugs/BUG-1188-catalog-ledgered-misses-dated-slug-basename-match.md) | P1 | lib | `ledgered` 直接 `ledgerSlugs.has(slug)`，没走 BUG-546 的基名双向匹配 → 日期前缀 slug 误标未入台账 | `tests/lib/deliverables/deliverables-catalog.spec.ts` | B5-a |
+| [1205](../../_archive/fixed_bugs/BUG-1205-list-form-meta-parses-to-zero-fields.md) | P1 | lib/client | `parseMeta` 行 regex 不认 `- 字段: 值` 列表式（双实现同病）；`??` 兜底把空串当 present | `tests/lib/deliverables/*` + `tests/tools/*` | B5-a |
+| [1199](../../_archive/fixed_bugs/BUG-1199-deliverables-highlight-rescrolls-on-every-render.md) | P2 | client | `highlightedTarget` 从不消费；scroll effect 依赖每次新 identity 的 `filtered` → 每次重渲染重新 scrollIntoView | `tests/client/tabs/deliverables-tab-states.spec.ts` | B5-b |
+| [1204](../../_archive/fixed_bugs/BUG-1204-motion-dossier-citations-drop-after-240-line-preview.md) | P1 | client | citations 只从 `data.finalPreview`（240 行）抽 → 截断后引用静默丢 | `tests/client/ux/company-resources.spec.ts` | B5-c |
+| [1206](../../_archive/fixed_bugs/BUG-1206-role-profile-recent-motions-claims-nonparticipants.md) | P1 | client | `/全员|all/` 把历史 `全员五人` 匹配给现六人（含 CMO） → 5 条假参与 | 同上 | B5-d |
+| [1207](../../_archive/fixed_bugs/BUG-1207-role-profile-recent-motions-uses-file-order-not-date.md) | P2 | client | 近期动议取 ledger 文件序 `.slice(-8).reverse()`，没按 `row.date` 降序 | 同上 | B5-d |
 
 ## 2. 五批划分（按共享机制聚类；批内组仍按组各自落 commit）
 
@@ -90,4 +90,4 @@ intent: 记录用户 2026-12-27 授权系统化扫描并分批修复 _backlog/bu
 | B2 | ab74f2f8 | 待回填 | 逐卡见卡内 `## 修复证据`；8 套 163 用例、typecheck/lint 绿 | PASS（BLOCKER=0；3 条非阻断留痕） |
 | B3 | 首修 2bc55151；盲审 blocker 修复 8a4e7ea1 | 待回填 | 逐卡见卡内 `## 修复证据`；3 套 84 用例、typecheck/lint 绿 | PASS（首轮 1 blocker → 修复后 BLOCKER=0；4 条非阻断留痕） |
 | B4 | 首修 5f3bb0bd；盲审 blocker 修复 689ce295 | 待回填 | 逐卡见卡内 `## 修复证据`；3 套 55 用例、typecheck/lint 绿 | PASS（首轮 3 blocker → 修复后 BLOCKER=0；2 条非阻断留痕） |
-| B5 | 待开始 | 待开始 | — | — |
+| B5 | 首修 ed4fb82d；盲审 blocker 修复 9c3118a0 | 待回填 | 逐卡见卡内 `## 修复证据`；6 套 84 用例、typecheck/lint 绿 | PASS（首轮 1 blocker → 修复后 BLOCKER=0；4 条非阻断留痕） |

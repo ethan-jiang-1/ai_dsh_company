@@ -1,14 +1,16 @@
 ---
-status: 修复就绪
+status: 已修
 severity: P1
 opened: 2026-12-27
 ---
 
 # BUG-1204：动议卷宗的「附卷溯源」只从 240 行预览抽 → 截断后的引用被静默丢掉
 
-> 严重级别：P1（局部漏检：附卷引用数 6→2 / 8→6；引用就在 final.md 后半段）｜发现：2026-12-27｜状态：修复就绪
+> 严重级别：P1（局部漏检：附卷引用数 6→2 / 8→6；引用就在 final.md 后半段）｜发现：2026-12-27｜状态：已修（9c3118a0）｜授权：用户 2026-12-27（系统化扫描并分批修复 _backlog/bugs 28 张）｜审查：agent（独立盲审 9c3118a0）— PASS（首轮 1 blocker 修复后复验 BLOCKER=0；4 条非阻断留痕）
 >
-> 来源：[用户故事第二轮](../research/user-story-e2e-round2/README.md) 卷宗分支
+> 来源：[用户故事第二轮](../../research/user-story-e2e-round2/README.md) 卷宗分支
+>
+> **留痕**：commit 9c3118a05949d0671d1d8fbd1c761ec719134e29
 
 ## 症状
 
@@ -52,3 +54,12 @@ citations 从完整 final 取（如 reader 已读全文，别只给 preview；�
 ## 已修判定
 
 daughter 卷宗显示 6 个引用（含 coo/mrd/vp-eng/vp-sales），token-resale 8 个；预览截断照旧。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/client/ux/company-resources.tsx`、`packages/company-pack/src/client/contract/read-limits.ts`、`tests/client/ux/company-resources.spec.ts`
+- 红：修复前（未改产品代码、只加入带 BUG-1204 的回归测试）运行 `npx vitest run tests/lib/deliverables/deliverables-catalog.spec.ts tests/client/tabs/deliverables-tab-states.spec.ts tests/client/ux/company-resources.spec.ts -t "BUG-1188|BUG-1205|BUG-1199|BUG-1204|BUG-1206|BUG-1207"` 实测 6 failed（BUG-1204：240 行预览外的引用抽不到、无 finalFull 读面）；同一条命令修复后绿。
+- 绿：运行 `npx vitest run tests/lib/deliverables/deliverables-catalog.spec.ts tests/client/tabs/deliverables-tab-states.spec.ts tests/client/ux/company-resources.spec.ts -t "BUG-1188|BUG-1205|BUG-1199|BUG-1204|BUG-1206|BUG-1207"` 实测 6 passed；同批 6 套 84 用例全绿，typecheck/lint 绿。
+- 提交：commit ed4fb82da7070be253eb95c0ffa659238d85abd4
+
+盲审 blocker 修复在 commit 9c3118a0（上列改动面在该提交仍被触及的路径）。

@@ -1,11 +1,17 @@
 # fixed_bugs/ · 已修复缺陷卡（L0 热池）
 
-从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 133 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN+`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
+从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 139 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN+`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
 
 ## L0 热池清单（按编号倒序）
 
 | BUG | 状态 | opened | 标题 |
 |---|---|---|---|
+| [BUG-1207](BUG-1207-role-profile-recent-motions-uses-file-order-not-date.md) | 已修 | 2026-12-27 | BUG-1207：角色档案的「近期参与动议」取 ledger 文件顺序的末 8 条而非按日期 → 列表非单调、丢更新的动议 |
+| [BUG-1206](BUG-1206-role-profile-recent-motions-claims-nonparticipants.md) | 已修 | 2026-12-27 | BUG-1206：角色档案把 5 个「全员五人」历史动议算成 CMO 参与 |
+| [BUG-1205](BUG-1205-list-form-meta-parses-to-zero-fields.md) | 已修 | 2026-12-27 | BUG-1205：列表式 meta.md 解析为 0 字段：成品无日期/类型/摘要 |
+| [BUG-1204](BUG-1204-motion-dossier-citations-drop-after-240-line-preview.md) | 已修 | 2026-12-27 | BUG-1204：动议卷宗的「附卷溯源」只从 240 行预览抽 → 截断后的引用被静默丢掉 |
+| [BUG-1199](BUG-1199-deliverables-highlight-rescrolls-on-every-render.md) | 已修 | 2026-12-27 | BUG-1199：highlightedTarget 从不清理 → 每次重渲染都 scrollIntoView 抢滚动 |
+| [BUG-1188](BUG-1188-catalog-ledgered-misses-dated-slug-basename-match.md) | 已修 | 2026-12-27 | BUG-1188：成品目录把「已入台账」的日期前缀 slug 误标「未入台账」 |
 | [BUG-1211](BUG-1211-strategy-wiki-save-aba-guard-unlocks-new-save.md) | 已修 | 2026-12-27 | BUG-1211：StrategyPanel wiki 保存 A→B→A 的 finally 解掉新 save 的 busy（ABA） |
 | [BUG-1210](BUG-1210-missing-agentpresets-composed-fallback-hides-role-chip.md) | 已修 | 2026-12-27 | BUG-1210：无 agentPresets.composed fallback → 无 preset 记录的会话看不到角色 chip |
 | [BUG-1209](BUG-1209-empty-curated-roster-renders-blank-settings-section.md) | 已修 | 2026-12-27 | BUG-1209：空 roster 让设置「公司角色」渲染空 ul，无 empty 文案 |
