@@ -304,6 +304,8 @@ export function resolveSignoffRecordPath(role: string, deliverableSlug?: string)
   return `${RUN_BUNDLE_PATHS.signoffs}/${role}.md`
 }
 
+const SHA256_HEX_RE = /^[0-9a-f]{64}$/iu
+
 /** Render the owner-side signoff record written to `.dsh-company/signoffs/<role>.md` or per-deliverable path. */
 export function renderSignoffRecord(input: {
   readonly role: string
@@ -312,6 +314,7 @@ export function renderSignoffRecord(input: {
   readonly request: SignoffRequest
   readonly callId?: string
   readonly deliverableSlug?: string
+  readonly artifactSha256?: string
 }): string {
   const lines = [
     `# Signoff record · ${input.role}`,
@@ -320,6 +323,9 @@ export function renderSignoffRecord(input: {
     `- decidedAt: ${input.decidedAt}`,
     ...(input.deliverableSlug !== undefined && isValidDeliverableSlug(input.deliverableSlug)
       ? [`- deliverable: ${input.deliverableSlug}`]
+      : []),
+    ...(input.artifactSha256 !== undefined && SHA256_HEX_RE.test(input.artifactSha256)
+      ? [`- artifactSha256: ${input.artifactSha256.toLowerCase()}`]
       : []),
     ...(input.callId === undefined ? [] : [`- callId: ${input.callId}`]),
     `- line: ${cleanSingleLine(input.request.line)}`,

@@ -22,6 +22,7 @@ import { pathToFileURL } from 'node:url'
 const HEADER_RE = /^<!--\s*quality-loop:\s*(.+?)\s*-->\s*$/u
 const FIELD_SPLIT_RE = /\s+/u
 const BODY_SHA256_FIELD = 'body-sha256'
+const ARTIFACT_SHA256_FIELD = 'artifact-sha256'
 
 /** 正文口径：去掉结尾空白（文件尾随换行不算改了）。 */
 export function normalizeVerdictBody(text) {
@@ -31,6 +32,11 @@ export function normalizeVerdictBody(text) {
 /** 正文哈希（hex64）；与 audit 的 `verdictBodyHash` 同口径。 */
 export function hashBody(text) {
   return createHash('sha256').update(normalizeVerdictBody(text), 'utf8').digest('hex')
+}
+
+/** 被评产物原文哈希（raw UTF-8 hex64，供可选 `artifact-sha256` 使用）。 */
+export function hashArtifact(text) {
+  return createHash('sha256').update(String(text ?? ''), 'utf8').digest('hex')
 }
 
 /** 头行的字段区；不是头行 → null。 */
@@ -85,37 +91,53 @@ function hashedVerdictText(split) {
   return split.index === 0 ? split.body : JSON.stringify([split.index, split.preamble, split.body])
 }
 
-/** 回填头里的 body-sha256：重建 `<!-- quality-loop: <fields> -->`，重复 token 归一为唯一；正文一个字节不动。 */
-export function fixVerdictText(text) {
+/** 回填头里的 body-sha256（及可选 artifact-sha256）：重建 `<!-- quality-loop: <fields> -->`，重复 token 归一为唯一；正文一个字节不动。 */
+export function fixVerdictText(text, options) {
   const splitText = split(text)
   const { lines, index, header, region } = splitText
   const hash = hashBody(hashedVerdictText(splitText))
+  const artifactHash = typeof options?.artifactSha256 === 'string' ? options.artifactSha256.trim() : ''
   const next = []
   let filled = false
+  let filledArtifact = false
   for (const chunk of headerChunks(region)) {
     const eq = chunk.indexOf('=')
-    if ((eq > 0 ? chunk.slice(0, eq) : '') !== BODY_SHA256_FIELD) {
-      next.push(chunk)
+    const key = eq > 0 ? chunk.slice(0, eq) : ''
+    if (key === BODY_SHA256_FIELD) {
+      if (filled) continue
+      next.push(`${BODY_SHA256_FIELD}=${hash}`)
+      filled = true
       continue
     }
-    if (filled) continue
-    next.push(`${BODY_SHA256_FIELD}=${hash}`)
-    filled = true
+    if (artifactHash !== '' && key === ARTIFACT_SHA256_FIELD) {
+      if (filledArtifact) continue
+      next.push(`${ARTIFACT_SHA256_FIELD}=${artifactHash}`)
+      filledArtifact = true
+      continue
+    }
+    next.push(chunk)
   }
   if (!filled) throw new Error('头行缺 body-sha256 字段；请按 skill 的头行模板补齐')
+  if (artifactHash !== '' && !filledArtifact) next.push(`${ARTIFACT_SHA256_FIELD}=${artifactHash}`)
   const eol = header.endsWith('\r') ? '\r' : ''
   lines[index] = `<!-- quality-loop: ${next.join(' ')} -->${eol}`
   return lines.join('\n')
 }
 
-/** 核头里的 hash（第一个 token）与正文是否一致。 */
-export function checkVerdictText(text) {
+/** 核头里的 hash（第一个 token）与正文（及可选 artifact-sha256）是否一致。 */
+export function checkVerdictText(text, options) {
   const splitText = split(text)
   const { fields } = splitText
   const value = fields[BODY_SHA256_FIELD]
   const actual = value === undefined || value === '' ? null : value
   const expected = hashBody(hashedVerdictText(splitText))
-  return { ok: actual === expected, actual, expected }
+  const bodyOk = actual === expected
+  const expectedArtifact = typeof options?.artifactSha256 === 'string' ? options.artifactSha256.trim() : ''
+  if (expectedArtifact === '') return { ok: bodyOk, actual, expected }
+  const rawArtifact = fields[ARTIFACT_SHA256_FIELD]
+  const actualArtifact = rawArtifact === undefined || rawArtifact === '' ? null : rawArtifact
+  const artifactOk = actualArtifact === null ? true : actualArtifact === expectedArtifact
+  return { ok: bodyOk && artifactOk, actual, expected, artifactOk, actualArtifact, expectedArtifact }
 }
 
 function main(argv) {

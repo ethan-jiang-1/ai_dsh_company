@@ -4,6 +4,7 @@
  * 账本是 `presented` 的权威：true 来自会话事件，false 是操作员审计；索引只读它。
  * catalog.ts 保留目录扫描/生成；账本 I/O、迁移、观测抽取归本文件。
  */
+import { createHash } from 'node:crypto'
 import { isRelativeEscape } from '../../lib/shared/path-sanitize.ts'
 import { isAbsolute, join, relative, resolve } from 'node:path'
 import { deliverableSlug, normalizeRel, parseMeta, slugFromDirName, type DeliverablesCatalog } from '../../lib/deliverables/deliverables-catalog.ts'
@@ -27,11 +28,17 @@ import { writeFailureClause } from '../fs/write-failure.ts'
 import { errorMessage } from '../../lib/shared/error-message.ts'
 import {
   cloneOwnBoolMap,
+  cloneOwnStringMap,
   parsePresentedLedgerRecord,
   type PresentedLedger,
   type PresentedLedgerState,
 } from './presented-schema.ts'
-export { cloneOwnBoolMap, type PresentedLedger, type PresentedLedgerState }
+export { cloneOwnBoolMap, cloneOwnStringMap, type PresentedLedger, type PresentedLedgerState }
+
+/** Compute lowercase hex sha256 digest of a UTF-8 deliverable text. */
+export function sha256Text(text: string): string {
+  return createHash('sha256').update(text, 'utf8').digest('hex')
+}
 
 export const PRESENTED_LEDGER_REL = RUN_BUNDLE_PATHS.presented
 export const presentedLedgerPath = (workspace: string): string => join(workspace, PRESENTED_LEDGER_REL)
@@ -56,6 +63,24 @@ export function emptyPresentedLedger(now: Date = new Date()): PresentedLedger {
 export interface PresentedObservation {
   readonly paths?: Iterable<string>
   readonly slugs?: Iterable<string>
+  readonly finalSha256?: Readonly<Record<string, string>>
+}
+
+export interface PresentedFinalDrift {
+  readonly status: 'untracked' | 'match' | 'drift'
+  readonly recorded?: string
+  readonly actual?: string
+}
+
+/** Check whether a deliverable's current text drifted from its recorded `finalSha256` (legacy entries without hash return `untracked`). */
+export function presentedFinalDrift(ledger: PresentedLedger, rel: string, currentText: string): PresentedFinalDrift {
+  const norm = normalizeRel(rel)
+  const recorded = ownString(ledger.finalSha256, norm)
+  if (recorded === undefined) return { status: 'untracked' }
+  const actual = sha256Text(currentText)
+  return actual === recorded
+    ? { status: 'match', recorded, actual }
+    : { status: 'drift', recorded, actual }
 }
 
 export function writePresentedLedger(companyHome: string, ledger: PresentedLedger): void {
@@ -66,8 +91,16 @@ function ownBool(map: Readonly<Record<string, boolean>> | undefined, key: string
   return map !== undefined && Object.hasOwn(map, key) ? map[key] : undefined
 }
 
-function defineOwnBool(target: Record<string, boolean>, key: string, value: boolean): void {
+function ownString(map: Readonly<Record<string, string>> | undefined, key: string): string | undefined {
+  return map !== undefined && Object.hasOwn(map, key) ? map[key] : undefined
+}
+
+function defineOwnProp<V>(target: Record<string, V>, key: string, value: V): void {
   Object.defineProperty(target, key, { value, enumerable: true, writable: true, configurable: true })
+}
+
+function defineOwnBool(target: Record<string, boolean>, key: string, value: boolean): void {
+  defineOwnProp(target, key, value)
 }
 
 /** 合并一次观测（只把 true 写进账本；present 事件是“已声明”，不是 false）。 */
@@ -82,6 +115,7 @@ export function mergePresented(
   let dirSlugs: Record<string, boolean> | undefined = ledger.dirSlugs === undefined ? undefined : cloneOwnBoolMap(ledger.dirSlugs)
   // BUG-996：旧账本（无 dirSlugs）首次升级为 dirSlugs 时保存既有 slugs，防止历史归档延续丢 true。
   let legacySlugs: Record<string, boolean> | undefined = ledger.legacySlugs === undefined ? undefined : cloneOwnBoolMap(ledger.legacySlugs)
+  let finalSha256: Record<string, string> | undefined = ledger.finalSha256 === undefined ? undefined : cloneOwnStringMap(ledger.finalSha256)
   let changed = false
   for (const value of observation.paths ?? []) {
     const rel = normalizeRel(value)
@@ -105,6 +139,18 @@ export function mergePresented(
     if (value === '') continue
     if (ownBool(slugs, value) !== true) { defineOwnBool(slugs, value, true); changed = true }
   }
+  if (observation.finalSha256 !== undefined) {
+    for (const [rawRel, digest] of Object.entries(observation.finalSha256)) {
+      const rel = normalizeRel(rawRel)
+      if (rel === '' || !/^[0-9a-f]{64}$/u.test(digest)) continue
+      if (ownBool(paths, rel) === false) continue
+      if (ownString(finalSha256, rel) !== digest) {
+        finalSha256 ??= cloneOwnStringMap(undefined)
+        defineOwnProp(finalSha256, rel, digest)
+        changed = true
+      }
+    }
+  }
   if (!changed) return ledger
   return {
     schema: 1,
@@ -114,6 +160,7 @@ export function mergePresented(
     ...(dirSlugs === undefined ? {} : { dirSlugs }),
     ...(legacySlugs === undefined ? {} : { legacySlugs }),
     ...(ledger.dirVeto === undefined ? {} : { dirVeto: ledger.dirVeto }),
+    ...(finalSha256 === undefined ? {} : { finalSha256 }),
   }
 }
 
@@ -321,6 +368,14 @@ export function applyAuditToLedger(
 ): PresentedLedger {
   const paths = setOwnDictFlag(base.paths, rel, presented)
   let next: PresentedLedger = { ...base, schema: 1, updatedAt: now.toISOString(), paths, slugs: base.slugs }
+  if (presented) {
+    const read = readCompanyFile(companyHome, rel)
+    if (read.kind === 'text') {
+      const nextHashes = cloneOwnStringMap(next.finalSha256)
+      defineOwnProp(nextHashes, rel, sha256Text(read.text))
+      next = { ...next, finalSha256: nextHashes }
+    }
+  }
   // BUG-887 / BUG-996：archive 的审计结论只落精确路径；不得写 dirSlugs / slugs，亦不得删除保护 live 的共享 dirVeto。
   // BUG-897 由 presentedOf 对 archive 精确 path=true 优先于 dirVeto 实现。
   if (rel.startsWith(`${RUN_BUNDLE_PATHS.archive}/`)) {
@@ -427,6 +482,7 @@ export async function presentedFromSessions(
   const root = canonicalPath(companyHome)
   const paths = new Set<string>()
   const slugs = new Set<string>()
+  let finalSha256: Record<string, string> | undefined
   let scanned = 0
   let failed = 0
   const sessions = await query.listSessions(signal)
@@ -445,6 +501,10 @@ export async function presentedFromSessions(
         const observed = presentedFromEvent(event, companyHome)
         for (const path of observed.paths) paths.add(path)
         for (const slug of observed.slugs) slugs.add(slug)
+        if (observed.finalSha256 !== undefined) {
+          finalSha256 ??= cloneOwnStringMap(undefined)
+          for (const [k, v] of Object.entries(observed.finalSha256)) defineOwnProp(finalSha256, k, v)
+        }
       }
     } catch {
       failed += 1
@@ -452,17 +512,27 @@ export async function presentedFromSessions(
       try { observation?.[Symbol.dispose]?.() } catch { /* intentional-fallback: 观察租约释放失败不影响已收集结果 */ }
     }
   }
-  return { paths, slugs, scanned, failed }
+  return {
+    paths,
+    slugs,
+    ...(finalSha256 === undefined ? {} : { finalSha256 }),
+    scanned,
+    failed,
+  }
 }
 
 /**
- * 从 `deliverables/presented` 事件里抽 workspace 相对路径。
+ * 从 `deliverables/presented` 事件里抽 workspace 相对路径（并同步记录在盘 `final.md` 的 sha256）。
  * @param event - 会话事件（data.files[].path 为绝对路径，present 工具写的就是这个形状）。
  * @param companyHome - 公司盘根。
  */
-export function presentedFromEvent(event: unknown, companyHome: string): { paths: Set<string>; slugs: Set<string> } {
+export function presentedFromEvent(
+  event: unknown,
+  companyHome: string,
+): { paths: Set<string>; slugs: Set<string>; finalSha256?: Readonly<Record<string, string>> } {
   const paths = new Set<string>()
   const slugs = new Set<string>()
+  let finalSha256: Record<string, string> | undefined
   const files = (event as { data?: { files?: unknown } } | null | undefined)?.data?.files
   if (!Array.isArray(files)) return { paths, slugs }
   for (const item of files) {
@@ -481,7 +551,12 @@ export function presentedFromEvent(event: unknown, companyHome: string): { paths
     if (dirName === '') continue
     paths.add(rel)
     slugs.add(presentedSlugOf(companyHome, match[1] ?? RUN_BUNDLE_PATHS.deliverables, dirName))
+    const finalFile = readCompanyFile(companyHome, rel)
+    if (finalFile.kind === 'text') {
+      finalSha256 ??= cloneOwnStringMap(undefined)
+      defineOwnProp(finalSha256, rel, sha256Text(finalFile.text))
+    }
   }
-  return { paths, slugs }
+  return finalSha256 === undefined ? { paths, slugs } : { paths, slugs, finalSha256 }
 }
 

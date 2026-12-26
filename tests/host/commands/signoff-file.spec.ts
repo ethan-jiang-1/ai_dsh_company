@@ -704,4 +704,39 @@ describe('BUG-843：side 会话合法签核、用户轮优先、写锁与回执�
     expect(approvalCalls).toBe(1)
     expect(readCollaborationInbox(workspace).signoffRequests[0]?.status).toBe('decided')
   })
+
+  it('W3-S1：提供 deliverableSlug 且产物存在时写入 artifactSha256；无 slug 或未落稿时不阻断且逐字节保持旧格式', async () => {
+    const { createHash } = await import('node:crypto')
+    const { workspace, signoff } = harness()
+
+    // 1. 无 deliverableSlug：不输出 artifactSha256
+    await signoff.execute(
+      { line: '毛利线', summary: '无产物先签' },
+      { agent: { ctx: agentCtx('cfo') }, cwd: workspace, signal: new AbortController().signal },
+    )
+    const flatText = readFileSync(join(workspace, '.dsh-company/signoffs/cfo.md'), 'utf8')
+    expect(flatText).not.toContain('- artifactSha256:')
+
+    // 2. 有 deliverableSlug 但产物尚未落盘：不阻断签批且不输出 artifactSha256
+    const preRes = await signoff.execute(
+      { line: '毛利线', summary: '[deliverable: pending-deal] 预签' },
+      { agent: { ctx: agentCtx('cfo') }, cwd: workspace, signal: new AbortController().signal },
+    )
+    expect(preRes.decision).toBe('allowed-once')
+    const pendingText = readFileSync(join(workspace, '.dsh-company/deliverables/pending-deal/signoffs/cfo.md'), 'utf8')
+    expect(pendingText).not.toContain('- artifactSha256:')
+
+    // 3. 有 deliverableSlug 且 final.md 存在：输出精确 sha256
+    const finalContent = '# Deal Final v1\nMargin 24%\n'
+    mkdirSync(join(workspace, '.dsh-company/deliverables/priced-deal'), { recursive: true })
+    writeFileSync(join(workspace, '.dsh-company/deliverables/priced-deal/final.md'), finalContent, 'utf8')
+    const pricedRes = await signoff.execute(
+      { line: '毛利线', summary: '[deliverable: priced-deal] 终稿双签' },
+      { agent: { ctx: agentCtx('cfo') }, cwd: workspace, signal: new AbortController().signal },
+    )
+    expect(pricedRes.decision).toBe('allowed-once')
+    const pricedText = readFileSync(join(workspace, '.dsh-company/deliverables/priced-deal/signoffs/cfo.md'), 'utf8')
+    const expectedSha = createHash('sha256').update(finalContent, 'utf8').digest('hex')
+    expect(pricedText).toContain(`- artifactSha256: ${expectedSha}`)
+  })
 })

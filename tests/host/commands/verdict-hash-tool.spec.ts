@@ -13,7 +13,17 @@ afterEach(() => {
 
 interface ToolDef {
   readonly name: string
-  execute(args: unknown, exec: unknown): Promise<{ ok: boolean; note: string; actual?: string; expected?: string }>
+  execute(args: unknown, exec: unknown): Promise<{
+    ok: boolean
+    note: string
+    errorCode?: string
+    hash?: string
+    actual?: string
+    expected?: string
+    artifactHash?: string
+    actualArtifact?: string
+    expectedArtifact?: string
+  }>
 }
 
 function setup(ws: string): ToolDef {
@@ -45,12 +55,50 @@ describe('BUG-1097：verdict-hash-tool check 范围与文件大小守卫', () =>
 
     const outside = await tool.execute({ action: 'check', path: '.dsh-company/collaboration.json' }, exec)
     expect(outside.ok).toBe(false)
+    expect(outside.errorCode).toBe('PATH_FORBIDDEN')
     expect(outside.expected).toBeUndefined()
     expect(outside.note).toMatch(/Forbidden|只能访问/u)
 
     const huge = await tool.execute({ action: 'check', path: '.dsh-company/deliverables/m1/quality-loop/big.md' }, exec)
     expect(huge.ok).toBe(false)
+    expect(huge.errorCode).toBe('FILE_TOO_LARGE')
     expect(huge.expected).toBeUndefined()
     expect(huge.note).toMatch(/2 MiB/u)
+  })
+
+  it('W3-S1：返回稳定机读 errorCode，并在 verdict 声明 artifact-sha256 时自动绑定与检出产物漂移', async () => {
+    const parent = mkdtempSync(join(tmpdir(), 'w3s1-verdict-'))
+    dirs.push(parent)
+    const ws = join(parent, 'ws')
+    const qlDir = join(ws, '.dsh-company/deliverables/m2/quality-loop')
+    mkdirSync(qlDir, { recursive: true })
+    writeFileSync(join(parent, 'escape.md'), '# outside\n', 'utf8')
+    writeFileSync(join(ws, '.dsh-company/deliverables/m2/final.md'), '# Artifact v1\n', 'utf8')
+    const verdictRel = '.dsh-company/deliverables/m2/quality-loop/verdict-r1.md'
+    writeFileSync(
+      join(ws, verdictRel),
+      '<!-- quality-loop: round=1 session=s1 preset=quality-loop-verifier depth=2 producer=p1 method=requirements-trace@1.0.0 body-sha256=to-fill artifact-sha256=to-fill -->\n## Verdict: pass\n',
+      'utf8',
+    )
+    const tool = setup(ws)
+    const exec = { agent: { session: { id: 'ceo-1', header: { cwd: ws } } } }
+
+    expect(await tool.execute({ action: 'check' }, exec)).toMatchObject({ ok: false, errorCode: 'PATH_REQUIRED' })
+    expect(await tool.execute({ action: 'check', path: '../escape.md' }, exec)).toMatchObject({ ok: false, errorCode: 'PATH_FORBIDDEN' })
+    expect(await tool.execute({ action: 'check', path: '.dsh-company/deliverables/m2/quality-loop/missing.md' }, exec)).toMatchObject({ ok: false, errorCode: 'PATH_INVALID' })
+
+    const fixed = await tool.execute({ action: 'fix', path: verdictRel }, exec)
+    expect(fixed.ok).toBe(true)
+    expect(fixed.artifactHash).toMatch(/^[0-9a-f]{64}$/u)
+
+    const checkedOk = await tool.execute({ action: 'check', path: verdictRel }, exec)
+    expect(checkedOk.ok).toBe(true)
+    expect(checkedOk.actualArtifact).toBe(fixed.artifactHash)
+
+    // 篡改 final.md 后 check 返回 ARTIFACT_MISMATCH
+    writeFileSync(join(ws, '.dsh-company/deliverables/m2/final.md'), '# Artifact v2 tampered\n', 'utf8')
+    const checkedDrift = await tool.execute({ action: 'check', path: verdictRel }, exec)
+    expect(checkedDrift.ok).toBe(false)
+    expect(checkedDrift.errorCode).toBe('ARTIFACT_MISMATCH')
   })
 })

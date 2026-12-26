@@ -617,3 +617,61 @@ describe('R8-F8 BUG-1163 verdict preamble covered by body-sha256', () => {
     expect(checkVerdictTextInPack(good, verdictBodyHash).ok).toBe(true)
   })
 })
+
+describe('W3-S1：verdict 可选 artifact-sha256 三解析器 parity 与产物篡改检出', () => {
+  it('三解析器一致解析/回填/校验 artifact-sha256，篡改产物即判失败，旧 verdict 无该字段豁免', () => {
+    const artifactV1 = '# Draft PRD v1\nREQ-001\n'
+    const artifactV2 = '# Draft PRD v2 TAMPERED\nREQ-001\n'
+    const shaV1 = createHash('sha256').update(artifactV1, 'utf8').digest('hex')
+    const shaV2 = createHash('sha256').update(artifactV2, 'utf8').digest('hex')
+    const rawWithPlaceholder = `<!-- quality-loop: round=1 session=s1 preset=quality-loop-verifier depth=2 producer=p1 method=requirements-trace@1.0.0 body-sha256=to-fill artifact-sha256=to-fill -->\n${BODY}`
+
+    const packFixed = fixVerdictTextInPack(rawWithPlaceholder, verdictBodyHash, { artifactSha256: shaV1 })
+    const mjsFixed = fixVerdictText(rawWithPlaceholder, { artifactSha256: shaV1 })
+    expect(mjsFixed).toBe(packFixed.text)
+    expect(parseVerdictHeader(packFixed.text)?.artifactSha256).toBe(shaV1)
+
+    // 产物未改：三方均绿
+    expect(checkVerdictTextInPack(packFixed.text, verdictBodyHash, { artifactSha256: shaV1 })).toMatchObject({
+      ok: true,
+      artifactOk: true,
+      actualArtifact: shaV1,
+      expectedArtifact: shaV1,
+    })
+    expect(checkVerdictTextInMjs(packFixed.text, { artifactSha256: shaV1 })).toMatchObject({
+      ok: true,
+      artifactOk: true,
+      actualArtifact: shaV1,
+      expectedArtifact: shaV1,
+    })
+    expect(codes(auditQualityLoop(input({
+      rounds: [{ ...input().rounds[0], verdictText: packFixed.text, artifactText: artifactV1 }],
+    })))).toEqual([])
+
+    // 产物被篡改：三方一致报错（artifact-modified）
+    expect(checkVerdictTextInPack(packFixed.text, verdictBodyHash, { artifactSha256: shaV2 })).toMatchObject({
+      ok: false,
+      artifactOk: false,
+      actualArtifact: shaV1,
+      expectedArtifact: shaV2,
+    })
+    expect(checkVerdictTextInMjs(packFixed.text, { artifactSha256: shaV2 })).toMatchObject({
+      ok: false,
+      artifactOk: false,
+      actualArtifact: shaV1,
+      expectedArtifact: shaV2,
+    })
+    expect(codes(auditQualityLoop(input({
+      rounds: [{ ...input().rounds[0], verdictText: packFixed.text, artifactText: artifactV2 }],
+    })))).toContain('artifact-modified')
+
+    // 旧 verdict 无 artifact-sha256 字段：传入 artifactSha256 仍豁免兼容
+    const legacy = `${header(BODY)}\n${BODY}`
+    expect(parseVerdictHeader(legacy)?.artifactSha256).toBeUndefined()
+    expect(checkVerdictTextInPack(legacy, verdictBodyHash, { artifactSha256: shaV2 }).ok).toBe(true)
+    expect(checkVerdictTextInMjs(legacy, { artifactSha256: shaV2 }).ok).toBe(true)
+    expect(codes(auditQualityLoop(input({
+      rounds: [{ ...input().rounds[0], verdictText: legacy, artifactText: artifactV2 }],
+    })))).toEqual([])
+  })
+})

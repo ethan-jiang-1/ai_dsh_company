@@ -663,3 +663,57 @@ describe('presented-schema 单源解析：高版本 unsupported 与 __proto__ �
     expect(Object.hasOwn(protoState.ledger.paths, '__proto__')).toBe(true)
   })
 })
+
+describe('W3-S1：presented-ledger 可选 finalSha256 绑定与向后兼容', () => {
+  it('呈交记录落盘 finalSha256 并检出呈交后篡改；旧账本无该字段不报 corrupt 且判 untracked', async () => {
+    const {
+      presentedFromEvent,
+      presentedFinalDrift,
+      readPresentedLedger,
+      presentedLedgerPath,
+      sha256Text,
+    } = await import('../../../packages/company-pack/src/host/ledger/presented-ledger.ts')
+
+    const dir = join(env.workspace, RUN_BUNDLE_PATHS.deliverables, '2026-12-26-hash-deal')
+    const rel = `${RUN_BUNDLE_PATHS.deliverables}/2026-12-26-hash-deal/final.md`
+    mkdirSync(dir, { recursive: true })
+    writeFileSync(join(dir, 'final.md'), '# Original Final v1\n', 'utf8')
+
+    // 1. 旧账本缺少 finalSha256 视为合法并返 untracked
+    const legacyRaw = JSON.stringify({
+      schema: 1,
+      updatedAt: '2026-12-25T00:00:00.000Z',
+      paths: { [rel]: true },
+      slugs: { 'hash-deal': true },
+    })
+    mkdirSync(join(env.workspace, RUN_BUNDLE_PATHS.kb), { recursive: true })
+    writeFileSync(presentedLedgerPath(env.workspace), legacyRaw, 'utf8')
+    const legacyState = readPresentedLedger(env.workspace)
+    expect(legacyState.status).toBe('ok')
+    if (legacyState.status !== 'ok') return
+    expect(presentedFinalDrift(legacyState.ledger, rel, '# Modified\n')).toEqual({ status: 'untracked' })
+
+    // 2. 新呈交事件写入 finalSha256 并穿透 domain/file store，修改 final.md 后检出 drift
+    const store = await createPresentedLedgerStore(new Context(), env.home, env.workspace)
+    const obs = presentedFromEvent({ data: { files: [{ path: join(dir, 'final.md') }] } }, env.workspace)
+    expect(obs.finalSha256?.[rel]).toBe(sha256Text('# Original Final v1\n'))
+    const recorded = await recordLedger(store, obs, new Date('2026-12-26T00:00:00.000Z'))
+    expect(recorded.warning).toBeUndefined()
+    const reread = store.read()
+    expect(reread.status).toBe('ok')
+    if (reread.status !== 'ok') return
+    expect(Object.getPrototypeOf(reread.ledger.finalSha256)).toBeNull()
+    expect(presentedFinalDrift(reread.ledger, rel, '# Original Final v1\n').status).toBe('match')
+    expect(presentedFinalDrift(reread.ledger, rel, '# Tampered After Present\n')).toMatchObject({
+      status: 'drift',
+      recorded: sha256Text('# Original Final v1\n'),
+      actual: sha256Text('# Tampered After Present\n'),
+    })
+
+    // 3. 人工 audit true 同步刷新 finalSha256
+    writeFileSync(join(dir, 'final.md'), '# Audited Final v2\n', 'utf8')
+    const audited = await auditLedger(env.workspace, store, rel, true, new Date('2026-12-26T01:00:00.000Z'))
+    expect(audited.warning).toBeUndefined()
+    expect(audited.ledger?.finalSha256?.[rel]).toBe(sha256Text('# Audited Final v2\n'))
+  })
+})

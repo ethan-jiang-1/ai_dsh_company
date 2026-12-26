@@ -1547,6 +1547,24 @@ export function registerCultivation(
         properties: {
           id: { type: 'string', required: true },
           recorded: { type: 'boolean', required: true },
+          errorCode: {
+            type: 'string',
+            enum: [
+              'SESSION_CONTEXT_REQUIRED',
+              'WRITE_PAUSED',
+              'SCOPE_FORBIDDEN',
+              'UNKNOWN_ROLE',
+              'ROLE_KIND_MISMATCH',
+              'INVALID_KIND',
+              'EMPTY_EXPECTATION',
+              'EXPECTATION_TOO_LONG',
+              'EMPTY_BODY',
+              'BODY_TOO_LONG',
+              'INVALID_RECORD_SHAPE',
+              'UNSAFE_PATH',
+              'WRITE_FAILED',
+            ],
+          },
           note: { type: 'string', required: true },
         },
       },
@@ -1556,37 +1574,37 @@ export function registerCultivation(
     async execute(args, exec) {
       const face = await resolveSessionFace(ctx, exec.agent, exec.signal)
       if (face === null) {
-        return { id: '', recorded: false, note: t('提案需要公司角色会话上下文（agent preset + cwd）。', 'A proposal needs a company role session context (agent preset + cwd).') }
+        return { id: '', recorded: false, errorCode: 'SESSION_CONTEXT_REQUIRED' as const, note: t('提案需要公司角色会话上下文（agent preset + cwd）。', 'A proposal needs a company role session context (agent preset + cwd).') }
       }
       const liveBlock = companyWriteBlockReason()
       if (dataBlocked || liveBlock !== null) {
         const liveBlockEn = liveBlock !== null ? companyWriteBlockReasonEn() ?? undefined : undefined
         const pair = blockedCompanyTextPair(liveBlock ?? blockedReason, '记录提案', 'recording a proposal', liveBlockEn ?? blockedReasonEn)
-        return { id: '', recorded: false, note: t(pair.zh, pair.en) }
+        return { id: '', recorded: false, errorCode: 'WRITE_PAUSED' as const, note: t(pair.zh, pair.en) }
       }
       const scope = companyScopeOf(face, companyHome)
       if (scope.problem !== undefined) {
-        return { id: '', recorded: false, note: t(scope.problem, scope.problemEn ?? scope.problem) }
+        return { id: '', recorded: false, errorCode: 'SCOPE_FORBIDDEN' as const, note: t(scope.problem, scope.problemEn ?? scope.problem) }
       }
       if (!ROSTER.has(args.targetRole)) {
-        return { id: '', recorded: false, note: t(`目标角色 ${args.targetRole} 不在名册（${CULTIVATION_ROLES.join('/')}）。`, `Target role ${args.targetRole} is not on the roster (${CULTIVATION_ROLES.join('/')}).`) }
+        return { id: '', recorded: false, errorCode: 'UNKNOWN_ROLE' as const, note: t(`目标角色 ${args.targetRole} 不在名册（${CULTIVATION_ROLES.join('/')}）。`, `Target role ${args.targetRole} is not on the roster (${CULTIVATION_ROLES.join('/')}).`) }
       }
       if (args.kind === 'correction' && args.targetRole !== face.role) {
-        return { id: '', recorded: false, note: t(`纠正只指向自己的角色（当前会话 = ${face.role}）；给别的角色用 suggestion。`, `A correction targets your own role (this session = ${face.role}); use a suggestion for other roles.`) }
+        return { id: '', recorded: false, errorCode: 'ROLE_KIND_MISMATCH' as const, note: t(`纠正只指向自己的角色（当前会话 = ${face.role}）；给别的角色用 suggestion。`, `A correction targets your own role (this session = ${face.role}); use a suggestion for other roles.`) }
       }
       if (args.kind === 'suggestion' && args.targetRole === face.role) {
-        return { id: '', recorded: false, note: t('给自己的角色用 correction；suggestion 指向别的角色。', 'Use correction for your own role; suggestion targets another role.') }
+        return { id: '', recorded: false, errorCode: 'ROLE_KIND_MISMATCH' as const, note: t('给自己的角色用 correction；suggestion 指向别的角色。', 'Use correction for your own role; suggestion targets another role.') }
       }
       if (args.kind !== 'correction' && args.kind !== 'suggestion') {
-        return { id: '', recorded: false, note: t('kind 只认 correction / suggestion。', 'kind accepts correction or suggestion only.') }
+        return { id: '', recorded: false, errorCode: 'INVALID_KIND' as const, note: t('kind 只认 correction / suggestion。', 'kind accepts correction or suggestion only.') }
       }
       // 模型入口与人类入口共用同一份目标域校验：空/空白不写盘，回执说真话（BUG-092）。
       const expectation = args.expectation.trim()
       const body = args.body.trim()
-      if (expectation === '') return { id: '', recorded: false, note: t('期望行为不能为空（一句话，写清想要的行为）。', 'The expected behavior cannot be empty (one sentence describing what you want).') }
-      if (expectation.length > 500) return { id: '', recorded: false, note: t(EXPECTATION_TOO_LONG_ZH, 'The expected behavior is limited to 500 characters; condense it into one sentence.') }
-      if (body === '') return { id: '', recorded: false, note: t('正文不能为空（写清做法与证据）。', 'The body cannot be empty (write the practice and its evidence).') }
-      if (body.length > 16_000) return { id: '', recorded: false, note: t(BODY_TOO_LONG_ZH, 'The body is limited to 16000 characters; keep the most relevant practice and evidence.') }
+      if (expectation === '') return { id: '', recorded: false, errorCode: 'EMPTY_EXPECTATION' as const, note: t('期望行为不能为空（一句话，写清想要的行为）。', 'The expected behavior cannot be empty (one sentence describing what you want).') }
+      if (expectation.length > 500) return { id: '', recorded: false, errorCode: 'EXPECTATION_TOO_LONG' as const, note: t(EXPECTATION_TOO_LONG_ZH, 'The expected behavior is limited to 500 characters; condense it into one sentence.') }
+      if (body === '') return { id: '', recorded: false, errorCode: 'EMPTY_BODY' as const, note: t('正文不能为空（写清做法与证据）。', 'The body cannot be empty (write the practice and its evidence).') }
+      if (body.length > 16_000) return { id: '', recorded: false, errorCode: 'BODY_TOO_LONG' as const, note: t(BODY_TOO_LONG_ZH, 'The body is limited to 16000 characters; keep the most relevant practice and evidence.') }
       const source = args.source?.trim()
       const draft = {
         kind: args.kind === 'suggestion' ? 'suggestion' as const : 'correction' as const,
@@ -1599,7 +1617,7 @@ export function registerCultivation(
       }
       // 写入前做一次序列化→解析往返：目标域读不回来的形状不落盘，避免 recorded:true 的坏记录。
       if (parseRecord('proposal-preview', recordText(draft)) === null) {
-        return { id: '', recorded: false, note: t('记录形状不合法（序列化后无法解析），未写盘。', 'The record shape is invalid (cannot be parsed after serialization); nothing was written.') }
+        return { id: '', recorded: false, errorCode: 'INVALID_RECORD_SHAPE' as const, note: t('记录形状不合法（序列化后无法解析），未写盘。', 'The record shape is invalid (cannot be parsed after serialization); nothing was written.') }
       }
       const recordsDir = join(scope.root, RECORDS_REL)
       const isSignalAborted = (): boolean => (
@@ -1618,11 +1636,11 @@ export function registerCultivation(
       } catch (error) {
         const unsafeNote = unsafeCultivationErrorText(error, t)
         if (unsafeNote !== undefined) {
-          return { id: '', recorded: false, note: unsafeNote }
+          return { id: '', recorded: false, errorCode: 'UNSAFE_PATH' as const, note: unsafeNote }
         }
-        if (error instanceof CompanyWriteBlockedError) return { id: '', recorded: false, note: redactHostPaths(t(error.message, error.messageEn)) }
+        if (error instanceof CompanyWriteBlockedError) return { id: '', recorded: false, errorCode: 'WRITE_PAUSED' as const, note: redactHostPaths(t(error.message, error.messageEn)) }
         if (isSignalAborted()) throw error
-        return { id: '', recorded: false, note: redactHostPaths(writeFailureClause(error, (zh, en) => t(zh, en))) }
+        return { id: '', recorded: false, errorCode: 'WRITE_FAILED' as const, note: redactHostPaths(writeFailureClause(error, (zh, en) => t(zh, en))) }
       }
       return {
         id,

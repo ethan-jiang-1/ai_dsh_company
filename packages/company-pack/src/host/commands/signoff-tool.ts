@@ -5,16 +5,19 @@
  * fail-closed；事件对 `approval/asked` + `approval/decided` 进会话日志。浏览器侧由官方
  * `ui-approval` 面板应答（web bundle 已挂），注意力中心观察者（client 半）跨会话显示。
  */
+import { createHash } from 'node:crypto'
 import type { Context } from '@deepseek-ai/cordis'
 import { defineTool } from '@deepseek-ai/dsh-tools'
 import {
   extractSignoffDeliverableSlug,
   extractSignoffRequestId,
+  isValidDeliverableSlug,
   renderSignoffRecord,
   resolveSignoffRecordPath,
   signoffDecisionNote,
   signoffReason,
 } from '../../lib/accounting/signoff.ts'
+import { RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
 import {
   encodeHubNoticePayload,
   markSignoffRequestDecided,
@@ -368,6 +371,14 @@ export function registerSignoffTool(ctx: Context, options: {
         }
       }
       if (!preservedExisting) {
+        let artifactSha256: string | undefined
+        if (deliverableSlug !== undefined && isValidDeliverableSlug(deliverableSlug)) {
+          const artifactText = readCompanyText(root, `${RUN_BUNDLE_PATHS.deliverables}/${deliverableSlug}/final.md`)
+            ?? readCompanyText(root, `${RUN_BUNDLE_PATHS.deliverables}/${deliverableSlug}/drafts/${role}.md`)
+          if (artifactText !== undefined) {
+            artifactSha256 = createHash('sha256').update(artifactText, 'utf8').digest('hex')
+          }
+        }
         try {
           writeCompanyAtomic(root, recordPath, renderSignoffRecord({
             role,
@@ -375,6 +386,7 @@ export function registerSignoffTool(ctx: Context, options: {
             decidedAt,
             request: args,
             ...(deliverableSlug === undefined ? {} : { deliverableSlug }),
+            ...(artifactSha256 === undefined ? {} : { artifactSha256 }),
             ...optionalCallId(exec),
           }))
         } catch (error) {

@@ -19,6 +19,8 @@ const FIELD_SPLIT_RE = /\s+/u
 
 /** Header field name carrying the normalized-body sha256. */
 export const BODY_SHA256_FIELD = 'body-sha256'
+/** Optional header field name carrying the reviewed artifact's raw UTF-8 sha256. */
+export const ARTIFACT_SHA256_FIELD = 'artifact-sha256'
 
 export interface SplitVerdictResult {
   readonly lines: string[]
@@ -99,6 +101,16 @@ export function verdictBodySha256(fields: Readonly<Record<string, string>>): str
   return typeof value === 'string' && value !== '' ? value : null
 }
 
+/**
+ * Optional header `artifact-sha256` value, first occurrence only.
+ * @param fields - Parsed header fields (first-wins map).
+ * @returns Hex digest, or `null` when absent or empty (legacy verdicts exempt).
+ */
+export function verdictArtifactSha256(fields: Readonly<Record<string, string>>): string | null {
+  const value = fields[ARTIFACT_SHA256_FIELD]
+  return typeof value === 'string' && value !== '' ? value : null
+}
+
 /** Parse verdict file into header line index, fields, and verbatim body text after header. */
 export function splitVerdictText(text: string): SplitVerdictResult {
   const lines = text.split('\n')
@@ -130,39 +142,72 @@ export function splitVerdictText(text: string): SplitVerdictResult {
 export function fixVerdictText(
   text: string,
   hashNormalized: (normalizedBody: string) => string,
+  options?: { readonly artifactSha256?: string | undefined },
 ): { readonly text: string; readonly hash: string } {
   const split = splitVerdictText(text)
   const { lines, index, header, region } = split
   const hash = hashNormalized(normalizeVerdictBody(hashedVerdictText(split)))
+  const artifactHash = options?.artifactSha256?.trim()
   const next: string[] = []
   let filled = false
+  let filledArtifact = false
   for (const chunk of headerChunks(region)) {
     const eq = chunk.indexOf('=')
-    if ((eq > 0 ? chunk.slice(0, eq) : '') !== BODY_SHA256_FIELD) {
-      next.push(chunk)
+    const key = eq > 0 ? chunk.slice(0, eq) : ''
+    if (key === BODY_SHA256_FIELD) {
+      if (filled) continue
+      next.push(`${BODY_SHA256_FIELD}=${hash}`)
+      filled = true
       continue
     }
-    if (filled) continue
-    next.push(`${BODY_SHA256_FIELD}=${hash}`)
-    filled = true
+    if (artifactHash !== undefined && artifactHash !== '' && key === ARTIFACT_SHA256_FIELD) {
+      if (filledArtifact) continue
+      next.push(`${ARTIFACT_SHA256_FIELD}=${artifactHash}`)
+      filledArtifact = true
+      continue
+    }
+    next.push(chunk)
   }
   if (!filled) throw new Error('Missing `body-sha256=` field in quality-loop header line.')
+  if (artifactHash !== undefined && artifactHash !== '' && !filledArtifact) {
+    next.push(`${ARTIFACT_SHA256_FIELD}=${artifactHash}`)
+  }
   const eol = header.endsWith('\r') ? '\r' : ''
   lines[index] = `<!-- quality-loop: ${next.join(' ')} -->${eol}`
   return { text: lines.join('\n'), hash }
 }
 
-/** Verify whether the header `body-sha256` (first token) matches the normalized verdict body hash. */
-export function checkVerdictText(
-  text: string,
-  hashNormalized: (normalizedBody: string) => string,
-): {
+export interface CheckVerdictResult {
   readonly ok: boolean
   readonly actual: string | null
   readonly expected: string
-} {
+  readonly artifactOk?: boolean
+  readonly actualArtifact?: string | null
+  readonly expectedArtifact?: string
+}
+
+/** Verify whether the header `body-sha256` (and optional `artifact-sha256` when present) matches. */
+export function checkVerdictText(
+  text: string,
+  hashNormalized: (normalizedBody: string) => string,
+  options?: { readonly artifactSha256?: string | undefined },
+): CheckVerdictResult {
   const split = splitVerdictText(text)
   const actual = verdictBodySha256(split.fields)
   const expected = hashNormalized(normalizeVerdictBody(hashedVerdictText(split)))
-  return { ok: actual === expected, actual, expected }
+  const bodyOk = actual === expected
+  const expectedArtifact = options?.artifactSha256?.trim() ?? ''
+  if (expectedArtifact === '') {
+    return { ok: bodyOk, actual, expected }
+  }
+  const actualArtifact = verdictArtifactSha256(split.fields)
+  const artifactOk = actualArtifact === null ? true : actualArtifact === expectedArtifact
+  return {
+    ok: bodyOk && artifactOk,
+    actual,
+    expected,
+    artifactOk,
+    actualArtifact,
+    expectedArtifact,
+  }
 }

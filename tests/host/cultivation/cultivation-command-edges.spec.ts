@@ -169,13 +169,21 @@ describe('cultivation_propose 的入参校验边界', () => {
       const longExpectation = await run(proposal, workspace, {
         kind: 'correction', targetRole: 'ceo', expectation: 'a'.repeat(501), body: '正文',
       })
-      expect(longExpectation.recorded).toBe(false)
+      expect(longExpectation).toMatchObject({ recorded: false, errorCode: 'EXPECTATION_TOO_LONG' })
       expect(longExpectation.note).toContain('500')
       const longBody = await run(proposal, workspace, {
         kind: 'correction', targetRole: 'ceo', expectation: '一句话期望', body: 'b'.repeat(16_001),
       })
-      expect(longBody.recorded).toBe(false)
+      expect(longBody).toMatchObject({ recorded: false, errorCode: 'BODY_TOO_LONG' })
       expect(longBody.note).toContain('16000')
+      const badRole = await run(proposal, workspace, {
+        kind: 'suggestion', targetRole: 'ghost', expectation: '期望', body: '正文',
+      })
+      expect(badRole).toMatchObject({ recorded: false, errorCode: 'UNKNOWN_ROLE' })
+      const mismatch = await run(proposal, workspace, {
+        kind: 'suggestion', targetRole: 'ceo', expectation: '期望', body: '正文',
+      })
+      expect(mismatch).toMatchObject({ recorded: false, errorCode: 'ROLE_KIND_MISMATCH' })
       expect(readdirSync(join(workspace, '.dsh-company/cultivation/records'))).toHaveLength(0)
     })
   })

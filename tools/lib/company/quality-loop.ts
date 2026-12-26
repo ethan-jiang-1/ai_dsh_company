@@ -60,6 +60,11 @@ export function verdictBodyHash(text: unknown): string {
   return createHash('sha256').update(normalizeVerdictBody(text), 'utf8').digest('hex')
 }
 
+/** 被评产物原文哈希（raw UTF-8 hex64，供可选 `artifact-sha256` 对账）。 */
+export function verdictArtifactHash(text: unknown): string {
+  return createHash('sha256').update(unknownText(text), 'utf8').digest('hex')
+}
+
 export interface VerdictHeader {
   round: string | null
   session: string | null
@@ -68,6 +73,7 @@ export interface VerdictHeader {
   producer: string | null
   method: string | null
   bodySha256: string | null
+  artifactSha256?: string | undefined
 }
 
 /** 解析 `k=v` 头行。缺头或格式不对 → null（调用方 fail-closed，不猜；字段口径见文件头注）。 */
@@ -76,6 +82,7 @@ export function parseVerdictHeader(text: string): VerdictHeader | null {
     const fields = headerFields(line)
     if (fields === null) continue
     const sha = fields['body-sha256']
+    const artSha = fields['artifact-sha256']
     return {
       round: fields.round ?? null,
       session: fields.session ?? null,
@@ -84,6 +91,7 @@ export function parseVerdictHeader(text: string): VerdictHeader | null {
       producer: fields.producer ?? null,
       method: fields.method ?? null,
       bodySha256: sha === undefined || sha === '' ? null : sha,
+      ...(artSha === undefined || artSha === '' ? {} : { artifactSha256: artSha }),
     }
   }
   return null
@@ -259,6 +267,8 @@ export interface QualityLoopRoundInput {
   round: number
   verdictText: string
   dispositionsText?: string | null | undefined
+  /** 可选：该轮被评产物的当前原文，用于校验可选头字段 `artifact-sha256`（旧 verdict 缺该字段豁免）。 */
+  artifactText?: string | null | undefined
 }
 
 export interface QualityLoopSessionInput {
@@ -389,6 +399,14 @@ export function auditQualityLoop(input: QualityLoopAuditInput): QualityLoopAudit
         `${where}：正文 sha256=${bodyHash.slice(0, 12)}… ≠ 头里 ${String(header.bodySha256).slice(0, 12)}…`
         + '（裁决被改过，或头算错了；若用 `tail -n +2 | shasum` 算过，尾随换行会让它差一位——'
         + '用无 shell 工具 `quality_loop_verdict_hash` 或 `verdict-hash.mjs --fix` 重算）')
+    }
+    if (header.artifactSha256 !== undefined && typeof round.artifactText === 'string') {
+      const actualArtifactHash = verdictArtifactHash(round.artifactText)
+      if (actualArtifactHash !== header.artifactSha256) {
+        add('artifact-modified',
+          `${where}：被评产物 sha256=${actualArtifactHash.slice(0, 12)}… ≠ 头里 artifact-sha256=${header.artifactSha256.slice(0, 12)}…`
+          + '（裁决签发后产物已被修改，须开复验轮或重算裁决）')
+      }
     }
     if (producer !== null && verifierMethod !== null && header.method !== null
       && header.method !== `${String(verifierMethod.method)}@${String(verifierMethod.version)}`) {

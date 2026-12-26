@@ -30,6 +30,8 @@ export interface PresentedLedger {
    * 用它承载「这条成品被判定未交付」，避免 slug 旧 true 在归档后翻案，也不污染同 slug 的新成品。
    */
   readonly dirVeto?: Readonly<Record<string, boolean>>
+  /** 工作区相对路径 → 呈交/审计时刻的 `final.md` UTF-8 sha256（可选，缺省视为旧账本免验）。 */
+  readonly finalSha256?: Readonly<Record<string, string>>
 }
 
 export type PresentedLedgerState =
@@ -38,9 +40,10 @@ export type PresentedLedgerState =
   | { readonly status: 'corrupt'; readonly path: string; readonly error: string }
   | { readonly status: 'unsupported'; readonly path: string; readonly schema: number; readonly error: string }
 
-/** Copy own enumerable boolean entries into a null-prototype dictionary (preserves `'__proto__'`). */
-export function cloneOwnBoolMap(base: Readonly<Record<string, boolean>> | undefined): Record<string, boolean> {
-  const next = Object.create(null) as Record<string, boolean>
+const SHA256_HEX_RE = /^[0-9a-f]{64}$/u
+
+function cloneOwnRecord<V>(base: Readonly<Record<string, V>> | undefined): Record<string, V> {
+  const next = Object.create(null) as Record<string, V>
   if (base !== undefined) {
     for (const [k, v] of Object.entries(base)) {
       Object.defineProperty(next, k, { value: v, enumerable: true, writable: true, configurable: true })
@@ -49,16 +52,36 @@ export function cloneOwnBoolMap(base: Readonly<Record<string, boolean>> | undefi
   return next
 }
 
-function isBoolMap(value: unknown): value is Record<string, boolean> {
+/** Copy own enumerable boolean entries into a null-prototype dictionary (preserves `'__proto__'`). */
+export function cloneOwnBoolMap(base: Readonly<Record<string, boolean>> | undefined): Record<string, boolean> {
+  return cloneOwnRecord(base)
+}
+
+/** Copy own enumerable string entries into a null-prototype dictionary (preserves `'__proto__'`). */
+export function cloneOwnStringMap(base: Readonly<Record<string, string>> | undefined): Record<string, string> {
+  return cloneOwnRecord(base)
+}
+
+function isPlainObject(value: unknown): value is object {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
   const proto: unknown = Object.getPrototypeOf(value)
-  if (proto !== Object.prototype && proto !== null) return false
-  return Object.values(value).every(entry => typeof entry === 'boolean')
+  return proto === Object.prototype || proto === null
+}
+
+function isBoolMap(value: unknown): value is Record<string, boolean> {
+  return isPlainObject(value) && Object.values(value).every(entry => typeof entry === 'boolean')
+}
+
+function isSha256Map(value: unknown): value is Record<string, string> {
+  return isPlainObject(value) && Object.values(value).every(entry => typeof entry === 'string' && SHA256_HEX_RE.test(entry))
 }
 
 // BUG-1065：Zod v4 的 z.record() 会静默剥离 '__proto__' 键；用自定义 schema + null 原型克隆保留自有属性。
 export const presentedBoolMapSchema = z.custom<Record<string, boolean>>(isBoolMap, { message: 'expected boolean map' })
   .transform(value => cloneOwnBoolMap(value))
+
+export const presentedSha256MapSchema = z.custom<Record<string, string>>(isSha256Map, { message: 'expected sha256 hex map' })
+  .transform(value => cloneOwnStringMap(value))
 
 /** 读取校验 schema：`workspace` 允许缺省以兼容文件账本与旧 fallback 账本。 */
 export const presentedLedgerReadSchema = z.object({
@@ -70,6 +93,7 @@ export const presentedLedgerReadSchema = z.object({
   dirSlugs: presentedBoolMapSchema.optional(),
   legacySlugs: presentedBoolMapSchema.optional(),
   dirVeto: presentedBoolMapSchema.optional(),
+  finalSha256: presentedSha256MapSchema.optional(),
 })
 
 /** 一段 workspace 在 domain 里的记录 schema。 */
@@ -105,6 +129,7 @@ export function parsePresentedLedgerRecord(raw: unknown, path: string): Presente
       ...(value.dirSlugs === undefined ? {} : { dirSlugs: value.dirSlugs }),
       ...(value.legacySlugs === undefined ? {} : { legacySlugs: value.legacySlugs }),
       ...(value.dirVeto === undefined ? {} : { dirVeto: value.dirVeto }),
+      ...(value.finalSha256 === undefined ? {} : { finalSha256: value.finalSha256 }),
     },
   }
 }

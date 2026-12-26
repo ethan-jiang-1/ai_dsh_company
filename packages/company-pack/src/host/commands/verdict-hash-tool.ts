@@ -7,7 +7,14 @@ import { createHash } from 'node:crypto'
 import { isAbsolute, relative, resolve } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import { defineTool } from '@deepseek-ai/dsh-tools'
-import { checkVerdictText, fixVerdictText, normalizeVerdictBody } from '../../lib/docs/verdict-hash.ts'
+import {
+  ARTIFACT_SHA256_FIELD,
+  checkVerdictText,
+  fixVerdictText,
+  normalizeVerdictBody,
+  splitVerdictText,
+  verdictArtifactSha256,
+} from '../../lib/docs/verdict-hash.ts'
 import { RUN_BUNDLE_DIR, RUN_BUNDLE_DIR_RE } from '../../lib/shared/run-bundle-paths.ts'
 import { sessionHeaderCwd } from '../../lib/shared/session-header.ts'
 import type { CompanyLanguageState } from '../language/company-language.ts'
@@ -29,6 +36,22 @@ export interface VerdictHashToolOptions {
   readonly language?: Pick<CompanyLanguageState, 'text' | 'subscribe'> | undefined
 }
 
+export const VERDICT_HASH_ERROR_CODES = [
+  'WORKSPACE_UNRESOLVED',
+  'PATH_REQUIRED',
+  'PATH_FORBIDDEN',
+  'PATH_INVALID',
+  'FILE_TOO_LARGE',
+  'READ_ONLY_SANDBOX',
+  'WRITE_PAUSED',
+  'HASH_MISMATCH',
+  'ARTIFACT_MISMATCH',
+  'INVALID_VERDICT',
+  'INTERNAL_ERROR',
+] as const
+
+export type VerdictHashErrorCode = (typeof VERDICT_HASH_ERROR_CODES)[number]
+
 /** Compute lowercase hex sha256 digest of a normalized UTF-8 string. */
 export function verdictBodyHash(text: string): string {
   return sha256Normalized(normalizeVerdictBody(text))
@@ -38,7 +61,44 @@ function sha256Normalized(normalizedBody: string): string {
   return createHash('sha256').update(normalizedBody, 'utf8').digest('hex')
 }
 
-const VERDICT_REL_RE = new RegExp(`^${RUN_BUNDLE_DIR_RE}/deliverables/[^/]+/quality-loop/[^/]+\\.md$`)
+function sha256RawUtf8(text: string): string {
+  return createHash('sha256').update(text, 'utf8').digest('hex')
+}
+
+const VERDICT_REL_RE = new RegExp(`^(${RUN_BUNDLE_DIR_RE}/deliverables/[^/]+)/quality-loop/[^/]+\\.md$`)
+const BRIEF_ARTIFACT_ROW_RE = /^\|\s*产物路径\s*\|\s*`?([^|`\n]+?)`?\s*\|/mu
+
+function resolveReviewedArtifactSha256(
+  anchorRoot: string,
+  deliverableDirRel: string,
+  headerArtifactField: string | undefined,
+): string | undefined {
+  const candidates: string[] = []
+  if (headerArtifactField !== undefined && headerArtifactField.trim() !== '') {
+    candidates.push(headerArtifactField.trim())
+  }
+  const briefPath = resolve(anchorRoot, deliverableDirRel, 'quality-loop/brief.md')
+  if (plainFileProblem(anchorRoot, briefPath) === null) {
+    const brief = readBoundedRegularFileNoFollow(briefPath, 256 * 1024)
+    if (brief.ok) {
+      const m = BRIEF_ARTIFACT_ROW_RE.exec(brief.text)
+      if (m?.[1] !== undefined && m[1].trim() !== '') candidates.push(m[1].trim())
+    }
+  }
+  candidates.push('final.md')
+
+  const deliverableAbs = canonicalPath(resolve(anchorRoot, deliverableDirRel))
+  for (const rawCandidate of candidates) {
+    const candidateAbs = rawCandidate.startsWith(`${RUN_BUNDLE_DIR}/`)
+      ? resolve(anchorRoot, rawCandidate)
+      : resolve(anchorRoot, deliverableDirRel, rawCandidate)
+    if (plainFileProblem(anchorRoot, candidateAbs) !== null) continue
+    if (!isInside(deliverableAbs, canonicalPath(candidateAbs))) continue
+    const bounded = readBoundedRegularFileNoFollow(candidateAbs, 2 * 1024 * 1024)
+    if (bounded.ok) return sha256RawUtf8(bounded.text)
+  }
+  return undefined
+}
 
 interface SandboxPolicyLike {
   resolve?(request: { readonly session?: unknown }): { readonly mode?: unknown } | undefined
@@ -126,6 +186,10 @@ export function registerVerdictHashTool(ctx: Context, options: VerdictHashToolOp
           hash: { type: 'string' },
           actual: { type: 'string' },
           expected: { type: 'string' },
+          artifactHash: { type: 'string' },
+          actualArtifact: { type: 'string' },
+          expectedArtifact: { type: 'string' },
+          errorCode: { type: 'string', enum: [...VERDICT_HASH_ERROR_CODES] },
           note: { type: 'string', required: true },
         },
       },
@@ -143,6 +207,7 @@ export function registerVerdictHashTool(ctx: Context, options: VerdictHashToolOp
         if (anchorRoot === undefined) {
           return {
             ok: false,
+            errorCode: 'WORKSPACE_UNRESOLVED' as const,
             note: text('无法解析当前会话的工作区目录，verdict 文件访问失败。', 'Cannot resolve active workspace directory for verdict file access.'),
           }
         }
@@ -150,6 +215,7 @@ export function registerVerdictHashTool(ctx: Context, options: VerdictHashToolOp
         if (rawPath === '') {
           return {
             ok: false,
+            errorCode: 'PATH_REQUIRED' as const,
             note: text('`fix` / `check` 需要 `path` 参数。', 'Parameter `path` is required when action is `fix` or `check`.'),
           }
         }
@@ -158,6 +224,7 @@ export function registerVerdictHashTool(ctx: Context, options: VerdictHashToolOp
         if (problem !== null) {
           return {
             ok: false,
+            errorCode: problem === 'outside' ? 'PATH_FORBIDDEN' as const : 'PATH_INVALID' as const,
             note: problem === 'outside'
               ? text(`禁止：路径解析到工作区之外（${rawPath}）。`, `Forbidden: path resolves outside workspace (${rawPath}).`)
               : text(`verdict 文件不可用（${problem}）：${rawPath}。`, `Invalid or unreadable verdict file (${problem}): ${rawPath}.`),
@@ -166,16 +233,20 @@ export function registerVerdictHashTool(ctx: Context, options: VerdictHashToolOp
         try {
           // BUG-1097：check 与 fix 共享 VERDICT_REL_RE 范围校验及 2 MiB 同步读盘上限。
           const relPosix = relative(canonicalPath(anchorRoot), canonicalPath(target)).replaceAll('\\', '/')
-          if (!VERDICT_REL_RE.test(relPosix)) {
+          const relMatch = VERDICT_REL_RE.exec(relPosix)
+          if (relMatch === null) {
             return {
               ok: false,
+              errorCode: 'PATH_FORBIDDEN' as const,
               note: `Forbidden: access is restricted to quality-loop verdict markdown files under .dsh-company/deliverables/<slug>/quality-loop/*.md (${rawPath}).`,
             }
           }
+          const deliverableDirRel = relMatch[1] ?? ''
           const bounded = readBoundedRegularFileNoFollow(target, 2 * 1024 * 1024)
           if (!bounded.ok) {
             return {
               ok: false,
+              errorCode: bounded.reason === 'not-file' ? 'PATH_INVALID' as const : 'FILE_TOO_LARGE' as const,
               note: bounded.reason === 'not-file'
                 ? `Verdict path is not a regular file: ${rawPath}.`
                 : 'Verdict file exceeds 2 MiB limit.',
@@ -199,42 +270,96 @@ export function registerVerdictHashTool(ctx: Context, options: VerdictHashToolOp
               ? policySvc.resolve(agentCtx?.session === undefined ? {} : { session: agentCtx.session })
               : undefined
             if (resolvedPolicy?.mode === 'read-only') {
-              return { ok: false, note: 'Cannot modify verdict file in read-only sandbox mode.' }
+              return { ok: false, errorCode: 'READ_ONLY_SANDBOX' as const, note: 'Cannot modify verdict file in read-only sandbox mode.' }
             }
             const liveBlocked = companyWriteBlockReason()
             if (options.dataBlocked === true || liveBlocked !== null) {
               const reason = liveBlocked !== null
                 ? (companyWriteBlockReasonEn() ?? liveBlocked)
                 : (options.blockedReasonEn ?? options.blockedReason ?? 'workspace writes paused')
-              return { ok: false, note: text(`公司数据已停写（${liveBlocked ?? options.blockedReason ?? 'workspace writes paused'}）。`, `Company data writes are paused (${reason}).`) }
+              return {
+                ok: false,
+                errorCode: 'WRITE_PAUSED' as const,
+                note: text(`公司数据已停写（${liveBlocked ?? options.blockedReason ?? 'workspace writes paused'}）。`, `Company data writes are paused (${reason}).`),
+              }
             }
             const targetBlock = targetWorkspaceWriteBlockReason(anchorRoot)
             if (targetBlock !== null) {
-              return { ok: false, note: text(`公司数据已停写（${targetBlock.zh}）。`, `Company data writes are paused (${targetBlock.en}).`) }
+              return {
+                ok: false,
+                errorCode: 'WRITE_PAUSED' as const,
+                note: text(`公司数据已停写（${targetBlock.zh}）。`, `Company data writes are paused (${targetBlock.en}).`),
+              }
             }
-            const { text: updated, hash } = fixVerdictText(current, sha256Normalized)
+            const split = splitVerdictText(current)
+            const wantsArtifact = Object.hasOwn(split.fields, ARTIFACT_SHA256_FIELD)
+            const artifactSha256 = wantsArtifact
+              ? resolveReviewedArtifactSha256(anchorRoot, deliverableDirRel, split.fields.artifact)
+              : undefined
+            const { text: updated, hash } = fixVerdictText(
+              current,
+              sha256Normalized,
+              artifactSha256 === undefined ? undefined : { artifactSha256 },
+            )
             writeVerdictFileAtomic(anchorRoot, relPosix, updated)
-            return { ok: true, hash, note: `body-sha256=${hash}` }
+            return {
+              ok: true,
+              hash,
+              ...(artifactSha256 === undefined ? {} : { artifactHash: artifactSha256 }),
+              note: artifactSha256 === undefined ? `body-sha256=${hash}` : `body-sha256=${hash} artifact-sha256=${artifactSha256}`,
+            }
           }
-          const checked = checkVerdictText(current, sha256Normalized)
+          const split = splitVerdictText(current)
+          const actualArtifactField = verdictArtifactSha256(split.fields)
+          const expectedArtifactSha = actualArtifactField === null
+            ? undefined
+            : resolveReviewedArtifactSha256(anchorRoot, deliverableDirRel, split.fields.artifact)
+          const checked = checkVerdictText(
+            current,
+            sha256Normalized,
+            expectedArtifactSha === undefined ? undefined : { artifactSha256: expectedArtifactSha },
+          )
+          const artifactFields = {
+            ...(checked.actualArtifact !== undefined && checked.actualArtifact !== null
+              ? { actualArtifact: checked.actualArtifact }
+              : {}),
+            ...(checked.expectedArtifact === undefined ? {} : { expectedArtifact: checked.expectedArtifact }),
+          }
           if (checked.ok) {
             return {
               ok: true,
               ...(checked.actual === null ? {} : { actual: checked.actual }),
               expected: checked.expected,
-              note: `ok body-sha256=${String(checked.actual)}`,
+              ...artifactFields,
+              note: checked.actualArtifact !== undefined && checked.actualArtifact !== null
+                ? `ok body-sha256=${String(checked.actual)} artifact-sha256=${checked.actualArtifact}`
+                : `ok body-sha256=${String(checked.actual)}`,
             }
           }
+          const bodyFailed = checked.actual !== checked.expected
           return {
             ok: false,
+            errorCode: bodyFailed ? 'HASH_MISMATCH' as const : 'ARTIFACT_MISMATCH' as const,
             ...(checked.actual === null ? {} : { actual: checked.actual }),
             expected: checked.expected,
-            note: text(`不一致 actual=${String(checked.actual)} expected=${checked.expected}`, `mismatch actual=${String(checked.actual)} expected=${checked.expected}`),
+            ...artifactFields,
+            note: bodyFailed
+              ? text(
+                `不一致 actual=${String(checked.actual)} expected=${checked.expected}`,
+                `mismatch actual=${String(checked.actual)} expected=${checked.expected}`,
+              )
+              : text(
+                `被评产物哈希不一致 actual=${String(checked.actualArtifact)} expected=${String(checked.expectedArtifact)}`,
+                `artifact mismatch actual=${String(checked.actualArtifact)} expected=${String(checked.expectedArtifact)}`,
+              ),
           }
         } catch (error) {
+          const msg = error instanceof Error ? error.message : String(error)
+          const isVerdictShape = /quality-loop header|body-sha256/iu.test(msg)
           return {
             ok: false,
-            note: redactHostPaths(error instanceof Error ? error.message : String(error)),
+            errorCode: isVerdictShape ? 'INVALID_VERDICT' as const : 'INTERNAL_ERROR' as const,
+            note: redactHostPaths(msg),
           }
         }
       }
