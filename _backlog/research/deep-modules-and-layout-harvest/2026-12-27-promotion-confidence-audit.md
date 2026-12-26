@@ -106,3 +106,5 @@ intent: 把 6 个 hotspot 候选按「可 promote 成 issue」标准重查：逐
 2. H1：若要推，先开 design-it-twice（3 套互斥约束成功标准 = 7 处全部换装后 typecheck/lint/全量 test 绿，且门禁/失败语义不变）。
 3. H2：先做 cut 设计与探针；C1/C3/H3 作为后续 Worth exploring，不抢跑。
 4. 本轮树保持 `d6a29713` 干净；探针 diff 只在 `/tmp/c2-full-probe.diff`（不入库，想复现可照 1.2 重跑）。
+
+5. **2026-12-27**：用户 promote 指令 → C2 已升格为 [2026-12-27-delete-legacy-five-tabs.md](../../issues/2026-12-27-delete-legacy-five-tabs.md)（`status: 待落地`，`去向: implementation`）。其余候选仍未 promote。
