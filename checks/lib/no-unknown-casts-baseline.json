@@ -271,9 +271,6 @@
   "tests/host/workspace/workspace-doors.spec.ts": {
     "38a7cf3dfd5da2f739390f5b233b97731f3bfa1ac3a51fdb8e1594735764bb80": 1
   },
-  "tests/lib/cultivation/cultivation.spec.ts": {
-    "1dab3851848cf4f1715fcb949acbfa2679885c90da5b368b7fb2bc86097ec8c6": 1
-  },
   "tests/lib/presence/presence-board.spec.ts": {
     "07b637f468751f1f783fe46fca533a2f977aa28005bd6ba30f8be4f1221e4472": 1,
     "5d1d6527b34cfc604fca8e1b677f69c1fc3ab420cbacec5a0166b40f5d19ecf2": 1

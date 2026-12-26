@@ -495,7 +495,7 @@ export function cultivationErrnoCodeOf(error: unknown): string | undefined {
 /**
  * 失败原因的**无路径**短句（BUG-648）。
  *
- * 撤回等动作原来把 `errorMessage(error)` 直接拼进回执，Node 的消息里带主机绝对路径
+ * 撤回等动作原来把 `(error as Error).message` 直接拼进回执，Node 的消息里带主机绝对路径
  * （`Permission denied: '<home>/…/methods/vp-eng/method-…'`）——产品面不该出现内部路径。
  * 这里只留 errno 码或错误类名，足够定位又不泄漏内部结构。
  * @param error - 捕获到的异常。

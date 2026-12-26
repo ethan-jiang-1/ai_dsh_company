@@ -13,7 +13,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { repositoryRoot as ROOT } from '../../../tools/lib/core/repository-layout.ts'
 import { CultivationBoard } from '../../../packages/company-pack/src/client/cultivation/CultivationBoard.tsx'
-import type { CultivationRecord, CultivationRow } from '../../../packages/company-pack/src/lib/cultivation/cultivation.ts'
+import type { CultivationRecord, CultivationRecordBase, CultivationRow } from '../../../packages/company-pack/src/lib/cultivation/cultivation.ts'
 import type { CultivationContext } from '../../../packages/company-pack/src/lib/cultivation/cultivation-context.ts'
 
 /** 最小行/记录 fixture（形状见 lib/cultivation.ts）。 */
@@ -21,14 +21,51 @@ const journalRow = (over: Partial<CultivationRow> = {}): CultivationRow => ({
   role: 'ceo', label: 'CEO', count: 2, reach: 'ok', entries: [],
   ...over,
 })
-const record = (over: Partial<CultivationRecord> = {}): CultivationRecord => ({
-  id: '20261013-120000-closing',
-  kind: 'correction', targetRole: 'ceo', proposerRole: 'ceo', proposerKind: 'human',
-  source: 'deliverables/x/final.md', expectation: '收口前逐项列出未决项', status: 'open',
-  title: '做法：收口盘点先列未决清单。',
-  body: '',
-  ...over,
-})
+type RecordOverrides = Partial<CultivationRecordBase> & (
+  | { readonly status?: 'open' }
+  | { readonly status: 'adopted'; readonly methodSlug?: string; readonly verification?: 'pending' | 'pass' | 'fail'; readonly decidedAt?: string; readonly revokedAt?: string; readonly publicTitle?: boolean }
+  | { readonly status: 'rejected'; readonly reason?: string; readonly decidedAt?: string }
+)
+const record = (over: RecordOverrides = {}): CultivationRecord => {
+  const base: CultivationRecordBase = {
+    id: over.id ?? '20261013-120000-closing',
+    kind: over.kind ?? 'correction',
+    targetRole: over.targetRole ?? 'ceo',
+    proposerRole: over.proposerRole ?? 'ceo',
+    proposerKind: over.proposerKind ?? 'human',
+    source: over.source ?? 'deliverables/x/final.md',
+    expectation: over.expectation ?? '收口前逐项列出未决项',
+    title: over.title ?? '做法：收口盘点先列未决清单。',
+    body: over.body ?? '',
+    ...(over.schema === undefined ? {} : { schema: over.schema }),
+    ...(over.work === undefined ? {} : { work: over.work }),
+    ...(over.verificationHistory === undefined ? {} : { verificationHistory: over.verificationHistory }),
+    ...(over.verificationHistoryProblem === undefined ? {} : { verificationHistoryProblem: over.verificationHistoryProblem }),
+    ...(over.bodyTruncated === undefined ? {} : { bodyTruncated: over.bodyTruncated }),
+    ...(over.contexts === undefined ? {} : { contexts: over.contexts }),
+    ...(over.contextProblem === undefined ? {} : { contextProblem: over.contextProblem }),
+  }
+  if (over.status === 'adopted') {
+    return {
+      ...base,
+      status: 'adopted',
+      ...(over.methodSlug === undefined ? {} : { methodSlug: over.methodSlug }),
+      ...(over.verification === undefined ? {} : { verification: over.verification }),
+      ...(over.decidedAt === undefined ? {} : { decidedAt: over.decidedAt }),
+      ...(over.revokedAt === undefined ? {} : { revokedAt: over.revokedAt }),
+      ...(over.publicTitle === undefined ? {} : { publicTitle: over.publicTitle }),
+    }
+  }
+  if (over.status === 'rejected') {
+    return {
+      ...base,
+      status: 'rejected',
+      ...(over.reason === undefined ? {} : { reason: over.reason }),
+      ...(over.decidedAt === undefined ? {} : { decidedAt: over.decidedAt }),
+    }
+  }
+  return { ...base, status: 'open' }
+}
 
 const render = (over: Record<string, unknown> = {}) => renderToStaticMarkup(createElement(CultivationBoard, {
   viewerRole: 'ceo',

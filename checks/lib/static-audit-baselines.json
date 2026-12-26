@@ -176,7 +176,6 @@
     "tests/host/logging/host-observability.spec.ts": 2,
     "tests/host/run-bundle/for-each-agent.spec.ts": 2,
     "tests/host/workspace/workspace-doors.spec.ts": 1,
-    "tests/lib/cultivation/cultivation.spec.ts": 1,
     "tests/lib/presence/presence-board.spec.ts": 2,
     "tests/presets/delegation-capabilities.spec.ts": 1,
     "tests/presets/delegation-composition.spec.ts": 1,
@@ -721,11 +720,6 @@
       "expiresAt": "2027-06-30"
     },
     "tests/host/workspace/workspace-doors.spec.ts": {
-      "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
-      "approver": "maintainer",
-      "expiresAt": "2027-06-30"
-    },
-    "tests/lib/cultivation/cultivation.spec.ts": {
       "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
       "approver": "maintainer",
       "expiresAt": "2027-06-30"
@@ -1630,11 +1624,6 @@
         "expiresAt": "2027-06-30"
       },
       "tests/host/workspace/workspace-doors.spec.ts": {
-        "reason": "tests as unknown as 双重断言 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
-        "approver": "maintainer",
-        "expiresAt": "2027-06-30"
-      },
-      "tests/lib/cultivation/cultivation.spec.ts": {
         "reason": "tests as unknown as 双重断言 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
         "approver": "maintainer",
         "expiresAt": "2027-06-30"

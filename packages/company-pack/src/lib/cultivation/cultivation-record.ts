@@ -36,7 +36,7 @@ export interface CultivationVerification {
   readonly at: string
 }
 
-export interface CultivationRecord {
+export interface CultivationRecordBase {
   /** 文件名去 `.md`（时间戳前缀 ⇒ 文件名倒序 ≈ 最新在前）。 */
   readonly id: string
   /** 记录格式版本；旧记录缺字段按 1 读（2026-10-28 数据卡 v2：记录也要可迁移）。 */
@@ -54,23 +54,11 @@ export interface CultivationRecord {
   readonly work?: string
   /** 期望行为一句话。 */
   readonly expectation: string
-  readonly status: 'open' | 'adopted' | 'rejected'
-  /** 采纳后部署进方法层的方法名（status=adopted 时在场）。 */
-  readonly methodSlug?: string
-  /** 拒绝理由（status=rejected 时在场）。 */
-  readonly reason?: string
-  /** 验证态（人判定后回填；缺席 = 未验证）。 */
-  readonly verification?: 'pending' | 'pass' | 'fail'
   /** 每次验证对应的一条后续工作证据；旧记录缺席时按空历史读取。 */
   readonly verificationHistory?: readonly CultivationVerification[]
   /** 坏历史单独告警，主培养记录仍保留。 */
   /** 验证历史损坏代号（`corrupt`）；人话在 client 字典。 */
   readonly verificationHistoryProblem?: string | null
-  readonly decidedAt?: string
-  /** 方法撤回时间（在场 = 方法已从方法层删除，新会话不再加载）。 */
-  readonly revokedAt?: string
-  /** Optional opt-in flag exposing this adopted rule title on `kb/<role>/interface.md`. */
-  readonly publicTitle?: boolean
   /** 正文首句（收件箱预览标题）。 */
   readonly title: string
   /** 正文是否只加载了摘要（面板分段读；true = 展开也不是全文）。 */
@@ -88,7 +76,49 @@ export interface CultivationRecord {
   readonly contextProblem?: string | null
 }
 
-/** 记录 frontmatter 的可选透传字段（解析 → 领域形状）。 */
+/** 待决策的培养记录（open 态不得同时携带采纳方法、拒绝理由或裁决时间）。 */
+export interface OpenCultivationRecord extends CultivationRecordBase {
+  readonly status: 'open'
+  readonly methodSlug?: undefined
+  readonly reason?: undefined
+  readonly verification?: undefined
+  readonly decidedAt?: undefined
+  readonly revokedAt?: undefined
+  readonly publicTitle?: undefined
+}
+
+/** 已采纳的培养记录（允许 methodSlug/verification/decidedAt/revokedAt/publicTitle，禁止 reason）。 */
+export interface AdoptedCultivationRecord extends CultivationRecordBase {
+  readonly status: 'adopted'
+  /** 采纳后部署进方法层的方法名（status=adopted 时在场；兼容旧记录可缺省）。 */
+  readonly methodSlug?: string
+  readonly reason?: undefined
+  /** 验证态（人判定后回填；缺席 = 未验证）。 */
+  readonly verification?: 'pending' | 'pass' | 'fail'
+  readonly decidedAt?: string
+  /** 方法撤回时间（在场 = 方法已从方法层删除，新会话不再加载）。 */
+  readonly revokedAt?: string
+  /** Optional opt-in flag exposing this adopted rule title on `kb/<role>/interface.md`. */
+  readonly publicTitle?: boolean
+}
+
+/** 已拒绝的培养记录（允许 reason/decidedAt，禁止 methodSlug/verification/revokedAt/publicTitle）。 */
+export interface RejectedCultivationRecord extends CultivationRecordBase {
+  readonly status: 'rejected'
+  readonly methodSlug?: undefined
+  /** 拒绝理由（status=rejected 时在场）。 */
+  readonly reason?: string
+  readonly verification?: undefined
+  readonly decidedAt?: string
+  readonly revokedAt?: undefined
+  readonly publicTitle?: undefined
+}
+
+export type CultivationRecord =
+  | OpenCultivationRecord
+  | AdoptedCultivationRecord
+  | RejectedCultivationRecord
+
 export const WORK_TEXT_LIMIT = 2_000
 export const VERIFICATION_HISTORY_LIMIT = 20
 export const VERIFICATION_EVIDENCE_LIMIT = 1_000
@@ -234,7 +264,7 @@ export function parseRecord(id: string, text: string): CultivationRecord | null 
   const revokedAt = optField('revokedAt')
   const publicTitleRaw = fields.get('publicTitle')
   const publicTitle = publicTitleRaw === 'true' ? true : publicTitleRaw === 'false' ? false : undefined
-  return {
+  const base: CultivationRecordBase = {
     id,
     schema,
     kind,
@@ -243,7 +273,6 @@ export function parseRecord(id: string, text: string): CultivationRecord | null 
     proposerKind,
     source: fields.get('source') ?? '',
     expectation,
-    status,
     title: journalTitle(body),
     body: body.trim(),
     contexts: contextRead.contexts,
@@ -252,12 +281,24 @@ export function parseRecord(id: string, text: string): CultivationRecord | null 
     verificationHistory: verificationHistory ?? [],
     verificationHistoryProblem,
     ...(work === undefined ? {} : { work }),
-    ...(methodSlug === undefined ? {} : { methodSlug }),
+  }
+  if (status === 'open') return { ...base, status: 'open' }
+  if (status === 'adopted') {
+    return {
+      ...base,
+      status: 'adopted',
+      ...(methodSlug === undefined ? {} : { methodSlug }),
+      ...(decidedAt === undefined ? {} : { decidedAt }),
+      ...(revokedAt === undefined ? {} : { revokedAt }),
+      ...(verification === undefined ? {} : { verification }),
+      ...(publicTitle === undefined ? {} : { publicTitle }),
+    }
+  }
+  return {
+    ...base,
+    status: 'rejected',
     ...(reason === undefined ? {} : { reason }),
     ...(decidedAt === undefined ? {} : { decidedAt }),
-    ...(revokedAt === undefined ? {} : { revokedAt }),
-    ...(verification === undefined ? {} : { verification }),
-    ...(publicTitle === undefined ? {} : { publicTitle }),
   }
 }
 
@@ -312,16 +353,16 @@ export function timeLabel(at: number, now: number): string {
 /** 按目标角色分箱后的收件箱（培养卡 V7：归属过滤 + 回执）。 */
 export interface RecordInbox {
   /** 待我决策：open 且目标是我（跨角色建议进我屋也算）。 */
-  readonly needsDecision: readonly CultivationRecord[]
+  readonly needsDecision: readonly OpenCultivationRecord[]
   /** 我提交的（全部状态——被采纳/被拒绝的带回执）。 */
   readonly mine: readonly CultivationRecord[]
   /** 我的分身已采纳的方法（新会话生效；含撤回标记）。 */
-  readonly adoptedForViewer: readonly CultivationRecord[]
+  readonly adoptedForViewer: readonly AdoptedCultivationRecord[]
   /**
    * 我已处理（目标是我、已拒绝——理由留档）。
    * **不含自己提的**：自己的记录已经在 `mine` 里带回执，两处都放会让同一行出现两次（BUG-309）。
    */
-  readonly processedForViewer: readonly CultivationRecord[]
+  readonly processedForViewer: readonly RejectedCultivationRecord[]
 }
 
 /**
@@ -331,10 +372,10 @@ export interface RecordInbox {
 export function recordInbox(records: readonly CultivationRecord[], viewerRole: string): RecordInbox {
   const viewer = viewerRole.trim()
   if (viewer === '') return { needsDecision: [], mine: [], adoptedForViewer: [], processedForViewer: [] }
-  const needsDecision: CultivationRecord[] = []
+  const needsDecision: OpenCultivationRecord[] = []
   const mine: CultivationRecord[] = []
-  const adoptedForViewer: CultivationRecord[] = []
-  const processedForViewer: CultivationRecord[] = []
+  const adoptedForViewer: AdoptedCultivationRecord[] = []
+  const processedForViewer: RejectedCultivationRecord[] = []
   for (const record of records) {
     if (record.status === 'open' && record.targetRole === viewer) needsDecision.push(record)
     if (record.proposerRole === viewer) mine.push(record)

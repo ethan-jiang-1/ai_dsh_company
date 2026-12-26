@@ -270,6 +270,7 @@ export class CuratedPresetSettingsController {
   allById: Readonly<Record<string, AgentPresetRowLike>> = {}
   private loading: Promise<void> | undefined
   private loadSeq = 0
+  private savingInFlight = false
 
   constructor(
     private readonly remote: PresetRosterRemoteLike,
@@ -303,7 +304,7 @@ export class CuratedPresetSettingsController {
       if (seq !== this.loadSeq) return
       if (!roster.ok) {
         const cur = this.store.getSnapshot()
-        this.setState({ status: 'error', error: roster.error, saving: false, options: cur.options, defaultId: cur.defaultId })
+        this.setState({ status: 'error', error: roster.error, saving: this.savingInFlight, options: cur.options, defaultId: cur.defaultId })
         return
       }
       const { presets } = roster.value
@@ -314,11 +315,10 @@ export class CuratedPresetSettingsController {
       }
       const filtered = filterCuratedOptions(presets, this.config)
       this.allById = filtered.allById
-      const cur = this.store.getSnapshot()
       this.setState({
         status: 'ready',
         error: null,
-        saving: cur.status === 'ready' ? cur.saving : false,
+        saving: this.savingInFlight,
         options: filtered.options,
         defaultId: filtered.defaultId,
       })
@@ -328,7 +328,7 @@ export class CuratedPresetSettingsController {
       this.setState({
         status: 'error',
         error: error instanceof Error ? error.message : String(error),
-        saving: false,
+        saving: this.savingInFlight,
         options: cur.options,
         defaultId: cur.defaultId,
       })
@@ -341,9 +341,12 @@ export class CuratedPresetSettingsController {
     sync?: (selectedId: string) => Promise<string | undefined>,
   ): Promise<void> {
     const start = this.store.getSnapshot()
-    if (start.saving) return
+    if (this.savingInFlight || start.saving) return
+    this.savingInFlight = true
     if (start.status === 'ready') {
       this.setState({ ...start, saving: true, error: null })
+    } else if (start.status === 'error') {
+      this.setState({ ...start, saving: true })
     }
     try {
       const settings = this.settingsRemote()
@@ -383,8 +386,9 @@ export class CuratedPresetSettingsController {
         this.setState({ status: 'error', error: message, saving: false, options: cur.options, defaultId: cur.defaultId })
       }
     } finally {
+      this.savingInFlight = false
       const cur = this.store.getSnapshot()
-      if (cur.status === 'ready' && cur.saving) {
+      if ((cur.status === 'ready' || cur.status === 'error') && cur.saving) {
         this.setState({ ...cur, saving: false })
       }
     }

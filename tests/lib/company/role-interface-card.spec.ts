@@ -11,23 +11,38 @@ import {
   parseRoleInterfaceCard,
   renderRoleInterfaceCard,
 } from '../../../packages/company-pack/src/lib/company/role-interface-card.ts'
-import type { CultivationRecord } from '../../../packages/company-pack/src/lib/cultivation/cultivation-record.ts'
+import type { CultivationRecord, CultivationRecordBase } from '../../../packages/company-pack/src/lib/cultivation/cultivation-record.ts'
 
-function rec(overrides: Partial<CultivationRecord> & { readonly id: string }): CultivationRecord {
+type RecOverrides = Partial<CultivationRecordBase> & { readonly id: string } & (
+  | { readonly status?: 'adopted'; readonly methodSlug?: string; readonly verification?: 'pending' | 'pass' | 'fail'; readonly revokedAt?: string; readonly publicTitle?: boolean }
+  | { readonly status: 'open' }
+  | { readonly status: 'rejected'; readonly reason?: string }
+)
+
+function rec(overrides: RecOverrides): CultivationRecord {
+  const base: CultivationRecordBase = {
+    id: overrides.id,
+    kind: overrides.kind ?? 'correction',
+    targetRole: overrides.targetRole ?? 'cfo',
+    proposerRole: overrides.proposerRole ?? 'cfo',
+    proposerKind: overrides.proposerKind ?? 'human',
+    source: overrides.source ?? 'src',
+    expectation: overrides.expectation ?? 'default expectation',
+    body: overrides.body ?? 'SECRET-BODY-DO-NOT-LEAK',
+    work: overrides.work ?? 'SECRET-WORK-DO-NOT-LEAK',
+    title: overrides.title ?? 'SECRET-TITLE',
+  }
+  if (overrides.status === 'open') return { ...base, status: 'open' }
+  if (overrides.status === 'rejected') {
+    return { ...base, status: 'rejected', ...(overrides.reason === undefined ? {} : { reason: overrides.reason }) }
+  }
   return {
-    kind: 'correction',
-    targetRole: 'cfo',
-    proposerRole: 'cfo',
-    proposerKind: 'human',
-    source: 'src',
-    expectation: 'default expectation',
+    ...base,
     status: 'adopted',
-    methodSlug: `method-${overrides.id}`,
-    body: 'SECRET-BODY-DO-NOT-LEAK',
-    work: 'SECRET-WORK-DO-NOT-LEAK',
-    verification: 'pass',
-    title: 'SECRET-TITLE',
-    ...overrides,
+    methodSlug: overrides.methodSlug ?? `method-${overrides.id}`,
+    verification: overrides.verification ?? 'pass',
+    ...(overrides.revokedAt === undefined ? {} : { revokedAt: overrides.revokedAt }),
+    ...(overrides.publicTitle === undefined ? {} : { publicTitle: overrides.publicTitle }),
   }
 }
 
@@ -38,7 +53,7 @@ describe('role-interface-card (2B-1)', () => {
       rec({ id: '2', expectation: 'SECRET-UNCHECKED-RULE-TITLE', publicTitle: false }),
       rec({ id: '3', expectation: 'SECRET-DEFAULT-RULE-TITLE' }),
       rec({ id: '4', expectation: 'REVOKED-RULE', publicTitle: true, revokedAt: '2026-12-19T00:00:00.000Z' }),
-      rec({ id: '5', expectation: 'OPEN-RULE', status: 'open', publicTitle: true }),
+      rec({ id: '5', expectation: 'OPEN-RULE', status: 'open' }),
       rec({ id: '6', expectation: 'OTHER-ROLE-RULE', targetRole: 'cmo', publicTitle: true }),
     ]
     const card = deriveRoleInterfaceCardFromRecords('cfo', records)

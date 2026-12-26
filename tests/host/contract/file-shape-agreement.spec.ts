@@ -133,7 +133,7 @@ const STATE_READERS = [
     missing: { status: 'missing' },
     unsafe: { status: 'corrupt', error: '账本路径不安全（symlink/目录/越界），拒绝读取' },
     corrupt: { status: 'corrupt' }, empty: { status: 'corrupt' },
-    badShape: { status: 'corrupt', error: 'paths 不是 boolean map' },
+    badShape: { status: 'corrupt', error: 'paths: expected boolean map' },
     badShapeText: '{"schema":1,"updatedAt":"2026-11-20T00:00:00.000Z","paths":{"deliverables/alpha/final.md":"false"},"slugs":{"beta":true}}\n',
     text: '{"schema":1,"updatedAt":"2026-11-20T00:00:00.000Z","paths":{"deliverables/alpha/final.md":false},"slugs":{"beta":true}}\n',
     expected: { status: 'ok', ledger: { schema: 1, updatedAt: '2026-11-20T00:00:00.000Z', paths: { 'deliverables/alpha/final.md': false }, slugs: { beta: true } } },

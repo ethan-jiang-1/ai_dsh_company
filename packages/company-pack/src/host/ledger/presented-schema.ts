@@ -89,7 +89,9 @@ export function parsePresentedLedgerRecord(raw: unknown, path: string): Presente
   }
   const parsed = presentedLedgerReadSchema.safeParse(raw)
   if (!parsed.success) {
-    return { status: 'corrupt', path, error: parsed.error.issues[0]?.message ?? 'invalid ledger record' }
+    const issue = parsed.error.issues[0]
+    const field = issue !== undefined && issue.path.length > 0 ? `${issue.path.join('.')}: ` : ''
+    return { status: 'corrupt', path, error: `${field}${issue?.message ?? 'invalid ledger record'}` }
   }
   const value = parsed.data
   return {

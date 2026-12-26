@@ -1,7 +1,7 @@
 /** Host `companyDelegationTerminal` projection: pure fold/view. */
 import { Context } from '@deepseek-ai/cordis'
 import { describe, expect, it } from 'vitest'
-import { delegationTerminalDefinition, registerDelegationTerminal } from '../../../packages/company-pack/src/host/delegation/delegation-terminal.ts'
+import { delegationTerminalDefinition, registerDelegationTerminal, registerOptionalSessionProjection } from '../../../packages/company-pack/src/host/delegation/delegation-terminal.ts'
 
 describe('companyDelegationTerminal projection', () => {
   it('folds turn/end reason into view; ignores other events', () => {
@@ -44,5 +44,14 @@ describe('companyDelegationTerminal projection', () => {
     await Promise.resolve()
     expect((registered as { key?: string }).key).toBe(delegationTerminalDefinition.key)
     await ctx.fiber.dispose()
+
+    // Malformed or partial sessionProjections service is ignored safely without throwing.
+    const callbacks: Array<(scope: unknown) => Promise<void> | void> = []
+    const stubCtx = { inject: (_deps: readonly string[], cb: (scope: unknown) => Promise<void> | void) => { callbacks.push(cb) } }
+    registerOptionalSessionProjection(stubCtx, delegationTerminalDefinition)
+    expect(callbacks).toHaveLength(1)
+    await expect(callbacks[0]?.(null)).resolves.toBeUndefined()
+    await expect(callbacks[0]?.({ sessionProjections: null })).resolves.toBeUndefined()
+    await expect(callbacks[0]?.({ sessionProjections: {} })).resolves.toBeUndefined()
   })
 })

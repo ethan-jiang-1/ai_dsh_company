@@ -213,10 +213,10 @@ export class HubStore {
     try {
       writeHostAtomic(this.seqWatermarkPath, `${JSON.stringify({ instanceId: this.instanceId, maxSeq: this.seqWatermark })}\n`)
     } catch (error: unknown) {
-      // Best-effort watermark write: DB correctness does not depend on it, so tolerate transient FS errors without aborting commits.
+      // Best-effort watermark write: DB correctness does not depend on it, so tolerate expected FS errors without aborting commits.
       const code = isRecord(error) && typeof error.code === 'string' ? error.code : ''
       if (code === 'ENOENT' || code === 'EACCES' || code === 'EPERM' || code === 'EROFS' || code === 'ENOSPC' || code === 'EXDEV') return
-      return
+      throw error
     }
   }
 
@@ -723,10 +723,11 @@ export class HubStore {
     let bodyDiagnostic: string | undefined
     try {
       const parsed: unknown = JSON.parse(String(row.body))
-      if (isRecord(parsed)) {
-        if (typeof parsed.text === 'string') bodyText = parsed.text
-        if (typeof parsed.diagnostic === 'string') bodyDiagnostic = parsed.diagnostic
+      if (!isRecord(parsed)) {
+        return { result: { id: String(row.id), ok: false, diagnostic: 'malformed result body' } }
       }
+      if (typeof parsed.text === 'string') bodyText = parsed.text
+      if (typeof parsed.diagnostic === 'string') bodyDiagnostic = parsed.diagnostic
     } catch {
       return { result: { id: String(row.id), ok: false, diagnostic: 'malformed result body' } }
     }

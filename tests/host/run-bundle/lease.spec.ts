@@ -379,4 +379,19 @@ describe('BUG-1000：writer lease 0 字节宽限、别名重入与 symlink 隔�
       rmSync(base, { recursive: true, force: true })
     }
   })
+
+  it('非对象 JSON 锁记录（数组）视作坏锁并允许过期后接管（W1-S1）', () => {
+    const home = mkdtempSync(join(tmpdir(), 'company-lease-nonobj-'))
+    try {
+      const path = leasePath(home)
+      writeFileSync(path, '[]')
+      const aged = new Date(Date.now() - 10_000)
+      utimesSync(path, aged, aged)
+      const res = acquireCompanyLease(home, new Date())
+      expect(res.acquired).toBe(true)
+      if (res.acquired) res.release()
+    } finally {
+      rmSync(home, { recursive: true, force: true })
+    }
+  })
 })

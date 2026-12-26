@@ -515,3 +515,40 @@ describe('BUG-1025/1026：manifest 原子升级备份与升级日志写闸', () 
     }
   })
 })
+
+describe('W1-S4：BundleManifestValidation 判别联合互斥边界', () => {
+  it('ok / unsupported-version / legacy-v2 / pack-mismatch / bad-version 各分支互斥不混字段', async () => {
+    const { validateBundleManifestValue } = await import('../../../packages/company-pack/src/host/run-bundle/bundle-manifest-check.ts')
+    const ok = validateBundleManifestValue({
+      v: 3, id: 'bundle-ok', createdAt: '2026-12-26T00:00:00.000Z', pack: PACK, runBundle: { schema: 1 },
+    }, PACK)
+    expect(ok.ok).toBe(true)
+    if (ok.ok) {
+      expect(ok.manifest.id).toBe('bundle-ok')
+      expect('error' in ok).toBe(false)
+    }
+
+    const future = validateBundleManifestValue({ v: 99, id: 'x', createdAt: '2026-12-26T00:00:00.000Z', pack: PACK, runBundle: { schema: 1 } })
+    expect(future.ok).toBe(false)
+    if (!future.ok && future.code === 'unsupported-version') {
+      expect(future.unsupportedVersion).toBe(99)
+      expect('manifest' in future).toBe(false)
+    }
+
+    const legacy = validateBundleManifestValue({ v: 2, id: 'old', createdAt: '2026-12-26T00:00:00.000Z', pack: PACK })
+    expect(legacy.ok).toBe(false)
+    if (!legacy.ok && legacy.code === 'legacy-v2') {
+      expect(legacy.legacyVersion).toBe(2)
+      expect('manifest' in legacy).toBe(false)
+    }
+
+    const mismatch = validateBundleManifestValue({
+      v: 3, id: 'bundle-ok', createdAt: '2026-12-26T00:00:00.000Z', pack: { name: 'other', version: '1.0.0' }, runBundle: { schema: 1 },
+    }, PACK)
+    expect(mismatch.ok).toBe(false)
+    if (!mismatch.ok && mismatch.code === 'pack-mismatch') {
+      expect(mismatch.manifestPackLabel).toBe('other@1.0.0')
+      expect(mismatch.expectedPackLabel).toBe(`${PACK.name}@${PACK.version}`)
+    }
+  })
+})

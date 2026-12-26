@@ -222,21 +222,85 @@ describe('培养记录：写读往返与坏形状', () => {
     expect(parseRecord('r', '---\nkind: weird\n---\n正文')).toBeNull()
     expect(parseRecord('r', '---\nkind: correction\n---\n正文')).toBeNull() // 缺 targetRole 等
   })
+
+  it('W1-S4：CultivationRecord 按 status 判别联合剥离跨状态非法字段', () => {
+    const dirtyOpen = parseRecord('r-open', recordText(draft).replace(
+      'status: open',
+      'status: open\nmethodSlug: stray-method\nreason: stray-reason\ndecidedAt: 2026-12-26T00:00:00.000Z\nrevokedAt: 2026-12-26T00:00:00.000Z\nverification: pass\npublicTitle: true',
+    ))!
+    expect(dirtyOpen.status).toBe('open')
+    expect(dirtyOpen.methodSlug).toBeUndefined()
+    expect(dirtyOpen.reason).toBeUndefined()
+    expect(dirtyOpen.decidedAt).toBeUndefined()
+    expect(dirtyOpen.revokedAt).toBeUndefined()
+    expect(dirtyOpen.verification).toBeUndefined()
+    expect(dirtyOpen.publicTitle).toBeUndefined()
+
+    const dirtyAdopted = parseRecord('r-adopted', recordText(draft).replace(
+      'status: open',
+      'status: adopted\nmethodSlug: keep-me\nreason: stray-reason\npublicTitle: true',
+    ))!
+    expect(dirtyAdopted.status).toBe('adopted')
+    if (dirtyAdopted.status === 'adopted') {
+      expect(dirtyAdopted.methodSlug).toBe('keep-me')
+      expect(dirtyAdopted.publicTitle).toBe(true)
+      expect(dirtyAdopted.reason).toBeUndefined()
+    }
+
+    const dirtyRejected = parseRecord('r-rejected', recordText(draft).replace(
+      'status: open',
+      'status: rejected\nreason: keep-reason\nmethodSlug: stray-method\nrevokedAt: 2026-12-26T00:00:00.000Z\nverification: pass\npublicTitle: true',
+    ))!
+    expect(dirtyRejected.status).toBe('rejected')
+    if (dirtyRejected.status === 'rejected') {
+      expect(dirtyRejected.reason).toBe('keep-reason')
+      expect(dirtyRejected.methodSlug).toBeUndefined()
+      expect(dirtyRejected.revokedAt).toBeUndefined()
+      expect(dirtyRejected.verification).toBeUndefined()
+      expect(dirtyRejected.publicTitle).toBeUndefined()
+    }
+  })
 })
 
 describe('recordInbox：按 viewer 角色分箱（V7 归属过滤 + 回执）', () => {
-  const base = (over: Partial<CultivationRecord>): CultivationRecord => ({
-    id: 'r',
-    kind: 'correction',
-    targetRole: 'ceo',
-    proposerRole: 'ceo',
-    proposerKind: 'human',
-    source: 's',
-    expectation: 'e',
-    status: 'open',
-    title: 't',
-    ...over,
-  }) as unknown as CultivationRecord
+  type BaseOverrides = Partial<Omit<CultivationRecord, 'status' | 'methodSlug' | 'reason' | 'verification' | 'decidedAt' | 'revokedAt' | 'publicTitle'>> & (
+    | { readonly status?: 'open' }
+    | { readonly status: 'adopted'; readonly methodSlug?: string; readonly verification?: 'pending' | 'pass' | 'fail'; readonly decidedAt?: string; readonly revokedAt?: string; readonly publicTitle?: boolean }
+    | { readonly status: 'rejected'; readonly reason?: string; readonly decidedAt?: string }
+  )
+  const base = (over: BaseOverrides): CultivationRecord => {
+    const common = {
+      id: over.id ?? 'r',
+      kind: over.kind ?? 'correction',
+      targetRole: over.targetRole ?? 'ceo',
+      proposerRole: over.proposerRole ?? 'ceo',
+      proposerKind: over.proposerKind ?? 'human',
+      source: over.source ?? 's',
+      expectation: over.expectation ?? 'e',
+      title: over.title ?? 't',
+      body: over.body ?? '',
+    } as const
+    if (over.status === 'adopted') {
+      return {
+        ...common,
+        status: 'adopted',
+        ...(over.methodSlug === undefined ? {} : { methodSlug: over.methodSlug }),
+        ...(over.verification === undefined ? {} : { verification: over.verification }),
+        ...(over.decidedAt === undefined ? {} : { decidedAt: over.decidedAt }),
+        ...(over.revokedAt === undefined ? {} : { revokedAt: over.revokedAt }),
+        ...(over.publicTitle === undefined ? {} : { publicTitle: over.publicTitle }),
+      }
+    }
+    if (over.status === 'rejected') {
+      return {
+        ...common,
+        status: 'rejected',
+        ...(over.reason === undefined ? {} : { reason: over.reason }),
+        ...(over.decidedAt === undefined ? {} : { decidedAt: over.decidedAt }),
+      }
+    }
+    return { ...common, status: 'open' }
+  }
 
   it('需要我处理 = open 且 target=viewer；我的提案含回执；已采纳 = adopted 且 target=viewer', () => {
     const records = [

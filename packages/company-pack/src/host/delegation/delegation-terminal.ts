@@ -62,9 +62,11 @@ export const delegationTerminalDefinition = {
  * @param ctx - host context.
  * @param definition - session projection definition.
  */
-export function registerOptionalSessionProjection(ctx: Context, definition: unknown): void {
-  if (cordisInjectFn(ctx) === undefined) return
-  ctx.inject(['sessionProjections'], async (scope) => {
+export function registerOptionalSessionProjection(ctx: unknown, definition: unknown): void {
+  const inject = cordisInjectFn(ctx)
+  if (inject === undefined) return
+  inject.call(ctx, ['sessionProjections'], async (scope: unknown) => {
+    if (scope === null || typeof scope !== 'object') return
     const rawRegistry: unknown = Reflect.get(scope, 'sessionProjections')
     if (rawRegistry === null || typeof rawRegistry !== 'object') return
     const register: unknown = Reflect.get(rawRegistry, 'register')

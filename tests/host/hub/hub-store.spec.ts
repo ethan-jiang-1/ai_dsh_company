@@ -2,7 +2,8 @@
 //   拒绝 seatEpoch < existing.seat_epoch 后绿。
 // 负例留证 2026-12-19：Hub 缺合法角色、已注册目标席位与禁自问校验（BUG-770）；统一用 isRoleId 与存在性校验后绿。
 // 负例留证 2026-12-19：listDocs 直接拼接 SQL LIKE 未转义 _/%/\\ 通配符（BUG-771）；加 ESCAPE 转义后绿。
-import { copyFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, copyFileSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { DatabaseSync } from 'node:sqlite'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -396,10 +397,64 @@ describe('BUG-1076：HubStore.messageView 不暴露 claimToken', () => {
   })
 })
 
-describe('seqWatermarkPath 使用原子写避免半截状态破坏回拷防线（W1-S2）', () => {
-  it('hub-store 写 seq-watermark 走 writeHostAtomic 且不留 .tmp 残留', () => {
-    const src = readFileSync(join(process.cwd(), 'packages/company-pack/src/host/hub/hub-store.ts'), 'utf8')
-    expect(src).toContain('writeHostAtomic(this.seqWatermarkPath')
-    expect(src).not.toContain('writeHostLocalText(this.seqWatermarkPath')
+describe('seqWatermarkPath 原子写、零 .tmp 残留与结果畸形载荷拒绝（W1-S2）', () => {
+  it('真实文件 HubStore 写入 seq-watermark 且无 .tmp 残留；只读目录优雅降级；非对象 JSON result 判 malformed', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'hub-store-wm-'))
+    const dbPath = join(dir, 'hub.sqlite')
+    const wmPath = `${dbPath}.seq-watermark.json`
+    let consultId = ''
+    try {
+      const s = new HubStore({ dbPath, companyId: 'co' })
+      try {
+        s.registerSeat({ seat: 'ceo', nodeId: 'ceo-node', token: 'ceo-token', seatEpoch: 1 })
+        s.registerSeat({ seat: 'cfo', nodeId: 'cfo-node', token: 'cfo-token', seatEpoch: 1 })
+        const consult = s.claimOrSubscribe({ from: 'ceo', to: 'cfo', threadKey: 't-wm', prompt: 'Q-wm' })
+        consultId = consult.id
+        s.claimMessage(consult.id, 'cfo', 'tok-wm')
+        s.postResult(consult.id, 'cfo', { ok: true, text: 'OK' }, 'tok-wm')
+
+        expect(existsSync(wmPath)).toBe(true)
+        const wm = JSON.parse(readFileSync(wmPath, 'utf8')) as { instanceId: string; maxSeq: number }
+        expect(wm.instanceId).toBe(s.instanceId)
+        expect(wm.maxSeq).toBeGreaterThanOrEqual(2)
+        expect(readdirSync(dir).filter(f => f.includes('.tmp'))).toEqual([])
+      } finally {
+        s.close()
+      }
+
+      // 篡改 result body 为合法 JSON 非对象（数组）→ resultFor 必须判 ok:false + malformed result body
+      const rawDb = new DatabaseSync(dbPath)
+      try {
+        rawDb.prepare("UPDATE messages SET body = '[]' WHERE kind = 'result'").run()
+      } finally {
+        rawDb.close()
+      }
+      const reopened = new HubStore({ dbPath, companyId: 'co' })
+      try {
+        expect(reopened.getMessage(consultId, 'ceo').result).toMatchObject({ ok: false, diagnostic: 'malformed result body' })
+      } finally {
+        reopened.close()
+      }
+
+      // 打开后去掉目录写权限，验证 watermark 原子写命中 EACCES 时不中断既有 DB 提交（跳过 root 用户）
+      if (process.getuid?.() !== 0) {
+        const roDir = mkdtempSync(join(tmpdir(), 'hub-store-ro-'))
+        const roDbPath = join(roDir, 'hub.sqlite')
+        const roStore = new HubStore({ dbPath: roDbPath, companyId: 'co' })
+        try {
+          roStore.registerSeat({ seat: 'ceo', nodeId: 'ceo-node', token: 'ceo-token', seatEpoch: 1 })
+          roStore.registerSeat({ seat: 'cfo', nodeId: 'cfo-node', token: 'cfo-token', seatEpoch: 1 })
+          chmodSync(roDir, 0o555)
+          const notice = roStore.postNotice({ from: 'ceo', to: 'cfo', threadKey: 't-ro', body: 'hi' })
+          expect(notice.id).not.toBe('')
+        } finally {
+          chmodSync(roDir, 0o755)
+          roStore.close()
+          rmSync(roDir, { recursive: true, force: true })
+        }
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
   })
 })

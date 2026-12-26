@@ -44,19 +44,22 @@ function isPositiveSafeInt(value: unknown): value is number {
 
 function parsePulseSeat(value: unknown): CompanySessionPulseSeatSnapshot | undefined {
   if (!isRecord(value)) return undefined
-  if (typeof value.id !== 'string') return undefined
-  if (typeof value.status !== 'string' || !VALID_SEAT_STATUS.has(value.status)) return undefined
-  if (typeof value.mode !== 'string' || !VALID_SEAT_MODE.has(value.mode)) return undefined
-  if (value.roleId !== undefined && typeof value.roleId !== 'string') return undefined
-  if (value.label !== undefined && typeof value.label !== 'string') return undefined
-  if (value.childSessionId !== undefined && typeof value.childSessionId !== 'string') return undefined
+  if (!Object.hasOwn(value, 'id') || typeof value.id !== 'string') return undefined
+  if (!Object.hasOwn(value, 'status') || typeof value.status !== 'string' || !VALID_SEAT_STATUS.has(value.status)) return undefined
+  if (!Object.hasOwn(value, 'mode') || typeof value.mode !== 'string' || !VALID_SEAT_MODE.has(value.mode)) return undefined
+  const roleId = Object.hasOwn(value, 'roleId') ? value.roleId : undefined
+  const label = Object.hasOwn(value, 'label') ? value.label : undefined
+  const childSessionId = Object.hasOwn(value, 'childSessionId') ? value.childSessionId : undefined
+  if (roleId !== undefined && typeof roleId !== 'string') return undefined
+  if (label !== undefined && typeof label !== 'string') return undefined
+  if (childSessionId !== undefined && typeof childSessionId !== 'string') return undefined
   return {
     id: value.id,
     status: value.status as CompanySessionPulseSeatStatus,
     mode: value.mode as CompanySessionPulseSeatMode,
-    ...(value.roleId === undefined ? {} : { roleId: value.roleId }),
-    ...(value.label === undefined ? {} : { label: value.label }),
-    ...(value.childSessionId === undefined ? {} : { childSessionId: value.childSessionId }),
+    ...(roleId === undefined ? {} : { roleId }),
+    ...(label === undefined ? {} : { label }),
+    ...(childSessionId === undefined ? {} : { childSessionId }),
   }
 }
 

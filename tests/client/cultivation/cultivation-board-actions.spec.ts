@@ -36,28 +36,59 @@ import {
   type ActionOutcome,
   type CultivationActions,
 } from '../../../packages/company-pack/src/client/contract/cultivation-actions.ts'
-import type { CultivationRecord } from '../../../packages/company-pack/src/lib/cultivation/cultivation.ts'
+import type { CultivationRecord, CultivationRecordBase } from '../../../packages/company-pack/src/lib/cultivation/cultivation.ts'
 
 const CULTIVATION_COPY = cultivationCopyFor('zh')
 
 // React 18 的 act 语义开关（不设它 act 会告警、更新时机也不受控）。
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
-/** 一条 open 记录（点名给我的纠正）。 */
-function record(over: Partial<CultivationRecord> = {}): CultivationRecord {
-  return {
-    id: 'r-1',
-    kind: 'correction',
-    targetRole: 'ceo',
-    proposerRole: 'ceo',
-    proposerKind: 'agent',
-    source: '（会话内提交）',
-    expectation: '收口前逐项列出未决项',
-    status: 'open',
-    title: '做法：收口盘点先列未决清单。',
-    body: '',
-    ...over,
+type RecordOverrides = Partial<CultivationRecordBase> & (
+  | { readonly status?: 'open' }
+  | { readonly status: 'adopted'; readonly methodSlug?: string; readonly verification?: 'pending' | 'pass' | 'fail'; readonly decidedAt?: string; readonly revokedAt?: string; readonly publicTitle?: boolean }
+  | { readonly status: 'rejected'; readonly reason?: string; readonly decidedAt?: string }
+)
+
+/** 一条培养记录（默认 open；按 status 构造判别联合，不混跨状态字段）。 */
+function record(over: RecordOverrides = {}): CultivationRecord {
+  const base: CultivationRecordBase = {
+    id: over.id ?? 'r-1',
+    kind: over.kind ?? 'correction',
+    targetRole: over.targetRole ?? 'ceo',
+    proposerRole: over.proposerRole ?? 'ceo',
+    proposerKind: over.proposerKind ?? 'agent',
+    source: over.source ?? '（会话内提交）',
+    expectation: over.expectation ?? '收口前逐项列出未决项',
+    title: over.title ?? '做法：收口盘点先列未决清单。',
+    body: over.body ?? '',
+    ...(over.schema === undefined ? {} : { schema: over.schema }),
+    ...(over.work === undefined ? {} : { work: over.work }),
+    ...(over.verificationHistory === undefined ? {} : { verificationHistory: over.verificationHistory }),
+    ...(over.verificationHistoryProblem === undefined ? {} : { verificationHistoryProblem: over.verificationHistoryProblem }),
+    ...(over.bodyTruncated === undefined ? {} : { bodyTruncated: over.bodyTruncated }),
+    ...(over.contexts === undefined ? {} : { contexts: over.contexts }),
+    ...(over.contextProblem === undefined ? {} : { contextProblem: over.contextProblem }),
   }
+  if (over.status === 'adopted') {
+    return {
+      ...base,
+      status: 'adopted',
+      ...(over.methodSlug === undefined ? {} : { methodSlug: over.methodSlug }),
+      ...(over.verification === undefined ? {} : { verification: over.verification }),
+      ...(over.decidedAt === undefined ? {} : { decidedAt: over.decidedAt }),
+      ...(over.revokedAt === undefined ? {} : { revokedAt: over.revokedAt }),
+      ...(over.publicTitle === undefined ? {} : { publicTitle: over.publicTitle }),
+    }
+  }
+  if (over.status === 'rejected') {
+    return {
+      ...base,
+      status: 'rejected',
+      ...(over.reason === undefined ? {} : { reason: over.reason }),
+      ...(over.decidedAt === undefined ? {} : { decidedAt: over.decidedAt }),
+    }
+  }
+  return { ...base, status: 'open' }
 }
 
 /** 记录调用的桩动作面。 */

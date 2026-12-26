@@ -996,7 +996,8 @@ function containsNeverType(typeNode: ts.TypeNode): boolean {
 }
 
 function isJsonParseCall(expr: ts.Expression): boolean {
-  const inner = ts.isParenthesizedExpression(expr) ? expr.expression : expr
+  let inner = expr
+  while (ts.isParenthesizedExpression(inner)) inner = inner.expression
   if (!ts.isCallExpression(inner)) return false
   const callee = inner.expression
   return (
@@ -1005,6 +1006,12 @@ function isJsonParseCall(expr: ts.Expression): boolean {
     && callee.expression.text === 'JSON'
     && callee.name.text === 'parse'
   )
+}
+
+function isUnknownTypeNode(typeNode: ts.TypeNode): boolean {
+  let current = typeNode
+  while (ts.isParenthesizedTypeNode(current)) current = current.type
+  return current.kind === ts.SyntaxKind.UnknownKeyword
 }
 
 function isAsUnknownAsExpr(node: ts.Node): boolean {
@@ -1023,7 +1030,10 @@ function isRecordUnknownType(node: ts.Node): boolean {
       && args[0]?.kind === ts.SyntaxKind.StringKeyword
       && args[1]?.kind === ts.SyntaxKind.UnknownKeyword
   }
-  if (ts.isTypeLiteralNode(node) && node.members.length === 1) {
+  if (
+    (ts.isTypeLiteralNode(node) || (ts.isInterfaceDeclaration(node) && (node.heritageClauses?.length ?? 0) === 0))
+    && node.members.length === 1
+  ) {
     const member = node.members[0]
     if (member !== undefined && ts.isIndexSignatureDeclaration(member) && member.parameters.length === 1) {
       const param = member.parameters[0]
@@ -1157,7 +1167,7 @@ function checkTypeEscapesAndSmells(
       } else if (isAsUnknownAsExpr(node)) {
         fileAsUnknownAs += 1
         metrics.asUnknownAs += 1
-      } else if (isJsonParseCall(node.expression) && node.type.kind !== ts.SyntaxKind.UnknownKeyword) {
+      } else if (isJsonParseCall(node.expression) && !isUnknownTypeNode(node.type)) {
         metrics.jsonParseAs += 1
         const { line, col } = lineOf(sf, node)
         violations.push({

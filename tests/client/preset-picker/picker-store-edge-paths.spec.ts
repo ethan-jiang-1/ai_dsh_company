@@ -305,4 +305,74 @@ describe('CuratedPresetSettingsController 错误与并发边界', () => {
     expect(controller.store.getSnapshot().defaultId).toBe('')
     expect(controller.store.getSnapshot().error).toBeNull()
   })
+
+  it('status=error 与 status=idle 下并发 makeDefault 仍走互斥锁且立即置 saving=true（W1-S4 判别联合）', async () => {
+    let listOk = false
+    let releaseUpdate: (() => void) | undefined
+    const update = vi.fn<SettingsRemoteLike['update']>(async (_ns, patch) => {
+      await new Promise<void>((resolve) => { releaseUpdate = resolve })
+      listOk = true
+      return { ok: true as const, value: { selectedDefault: patch.selectedDefault } }
+    })
+    const controller = new CuratedPresetSettingsController(
+      {
+        list: async () => listOk
+          ? { ok: true, value: { presets: ROWS } }
+          : { ok: false, error: { message: 'transient roster failure' } },
+        select: async (_sid, id) => ({ ok: true, value: id }),
+      },
+      CONFIG,
+      () => ({ update }),
+      () => 'unavailable',
+    )
+
+    // 先加载成功一次拿 options，再触发一次 reload 失败进入 status='error' 但仍展示列表的场景
+    listOk = true
+    await controller.load()
+    expect(controller.store.getSnapshot().status).toBe('ready')
+    listOk = false
+    await controller.load({ force: true })
+    const errSnap = controller.store.getSnapshot()
+    expect(errSnap.status).toBe('error')
+    expect(errSnap.error).toBe('transient roster failure')
+    expect(errSnap.saving).toBe(false)
+    expect(errSnap.options).toHaveLength(2)
+
+    // 在 status='error' 下发起 makeDefault：立刻 saving=true 且第二次并发调用被互斥锁拦下
+    const first = controller.makeDefault('cfo')
+    await Promise.resolve()
+    const inflight = controller.store.getSnapshot()
+    expect(inflight.status).toBe('error')
+    expect(inflight.saving).toBe(true)
+    await controller.makeDefault('ceo')
+    expect(update).toHaveBeenCalledTimes(1)
+    releaseUpdate?.()
+    await first
+    const settled = controller.store.getSnapshot()
+    expect(settled.status).toBe('ready')
+    expect(settled.saving).toBe(false)
+    expect(settled.error).toBeNull()
+
+    // status='idle' 尚未 load 时也受 savingInFlight 互斥保护
+    let releaseIdle: (() => void) | undefined
+    const idleUpdate = vi.fn<SettingsRemoteLike['update']>(async (_ns, patch) => {
+      await new Promise<void>((resolve) => { releaseIdle = resolve })
+      return { ok: true as const, value: { selectedDefault: patch.selectedDefault } }
+    })
+    const idleController = new CuratedPresetSettingsController(
+      { list: async () => ({ ok: true, value: { presets: ROWS } }), select: async (_sid, id) => ({ ok: true, value: id }) },
+      CONFIG,
+      () => ({ update: idleUpdate }),
+      () => 'unavailable',
+    )
+    expect(idleController.store.getSnapshot().status).toBe('idle')
+    const idleFirst = idleController.makeDefault('cfo')
+    await Promise.resolve()
+    await idleController.makeDefault('ceo')
+    expect(idleUpdate).toHaveBeenCalledTimes(1)
+    releaseIdle?.()
+    await idleFirst
+    expect(idleController.store.getSnapshot().status).toBe('ready')
+    expect(idleController.store.getSnapshot().saving).toBe(false)
+  })
 })

@@ -475,6 +475,34 @@ describe('Scenario: 值班 consult 编排与接线', () => {
 const _replyShape: DutyConsultReply = { ok: false, failure: 'invalid' }
 void _replyShape
 
+describe('W1-S4：DutyConsultReply 判别联合互斥形状', () => {
+  it('成功回执必带 text 且不含 failure；失败回执必带 failure 且不含 text', async () => {
+    const okPort = new ScriptedPort(messageId => turn(messageId, 'UNION-OK', 'completed'))
+    const failPort = new ScriptedPort(messageId => [
+      { delayMs: 0, event: { type: 'turn/start', turn: 1 } },
+      { delayMs: 0, event: { type: 'user/message', id: messageId } },
+      { delayMs: 0, event: { type: 'turn/end', turn: 1, reason: 'blocked' } },
+    ])
+    try {
+      const okReply = await makeShell(okPort).consult(input({ consultId: 'u-ok' }))
+      expect(okReply.ok).toBe(true)
+      if (okReply.ok) {
+        expect(okReply.text).toBe('UNION-OK')
+        expect('failure' in okReply).toBe(false)
+      }
+      const failReply = await makeShell(failPort).consult(input({ consultId: 'u-fail' }))
+      expect(failReply.ok).toBe(false)
+      if (!failReply.ok) {
+        expect(failReply.failure).toBe('blocked')
+        expect('text' in failReply).toBe(false)
+      }
+    } finally {
+      okPort.dispose()
+      failPort.dispose()
+    }
+  })
+})
+
 // 负例留证 2026-12-21：BUG-916 —— DutyShell.consult 在已 abort 的 signal 下仍先 ensure（打开/恢复值班会话）。
 describe('BUG-916：已 abort 的 consult 不先 ensure', () => {
   it('BUG-916：已 abort 的 signal → failure=aborted 且 ensure 不被调用', async () => {

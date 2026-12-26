@@ -4,7 +4,7 @@
  * zh 仍是缺省。证明边界 = 注册面与停写分支；真 locale 切换由 `company-language` spec 守。
  */
 import { Context } from '@deepseek-ai/cordis'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createCompanyLanguageState } from '../../../packages/company-pack/src/host/language/company-language.ts'
 import { registerDeliverablesCommand } from '../../../packages/company-pack/src/host/commands/deliverables-command.ts'
 import { registerPrdCommand } from '../../../packages/company-pack/src/host/commands/prd-command.ts'
@@ -177,6 +177,33 @@ describe('host 命令面语言合同（BUG-338）', () => {
       expect(result.kind, def.name).toBe('error')
       expect(result.text, def.name).toContain('writer lease held by pid 123')
       assertEnglishUiClean(result.text, `${def.name} en blockedReasonEn`)
+    }
+  })
+
+  it('ctx.effect 探测抛错时跳过语言重注册而不破坏既有注册', async () => {
+    const { registerLocalizedRegistration } = await import('../../../packages/company-pack/src/host/commands/localized-command.ts')
+    const root = new Context()
+    const language = createCompanyLanguageState('zh')
+    let calls = 0
+    let disposed = 0
+    let probeReady = false
+    const origEffect = root.effect.bind(root)
+    const spy = vi.spyOn(root, 'effect').mockImplementation(((cb: () => () => void, label?: string) => {
+      if (probeReady && label === 'company-pack.localized-active-probe') throw new Error('inactive')
+      return origEffect(cb, label)
+    }) as typeof root.effect)
+    try {
+      registerLocalizedRegistration(root, () => {
+        calls += 1
+        return () => { disposed += 1 }
+      }, language)
+      probeReady = true
+      language.set('en')
+      expect(calls).toBe(1)
+      expect(disposed).toBe(0)
+    } finally {
+      spy.mockRestore()
+      await root.fiber.dispose()
     }
   })
 })

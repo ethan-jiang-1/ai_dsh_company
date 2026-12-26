@@ -532,6 +532,20 @@ describe('meta 字段结构感知与列表口径（BUG-374/375）', () => {
       const badRes = await mount(workspace, { contentDir: badRules }).handler({ rawInput: 'check 2026-11-07-demo' })
       expect(badRes.kind).toBe('success')
       expect(badRes.text).toContain('sow.md')
+
+      // 非对象 JSON（数组）回退内置默认提醒
+      writeFileSync(join(badRules, 'delivery-modes/project-services/delivery-rules.json'), '[]')
+      const arrRes = await mount(workspace, { contentDir: badRules }).handler({ rawInput: 'check 2026-11-07-demo' })
+      expect(arrRes.kind).toBe('success')
+      expect(arrRes.text).toContain('sow.md')
+
+      // 缺 v1Reminder 且含非 record doc 项时回退 documents 键并过滤坏项
+      writeFileSync(join(badRules, 'delivery-modes/project-services/delivery-rules.json'), JSON.stringify({
+        documents: { good: { file: 'drafts/sow.md' }, bad: null },
+      }))
+      const fallbackKeysRes = await mount(workspace, { contentDir: badRules }).handler({ rawInput: 'check 2026-11-07-demo' })
+      expect(fallbackKeysRes.kind).toBe('success')
+      expect(fallbackKeysRes.text).toContain('sow.md')
     } finally {
       cleanup()
       rmSync(badRules, { recursive: true, force: true })

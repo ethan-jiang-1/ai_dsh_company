@@ -147,7 +147,7 @@ export type CuratedPresetSettingsState =
   | {
     readonly status: 'error'
     readonly error: string
-    readonly saving: false
+    readonly saving: boolean
     readonly options: readonly CuratedPresetOption[]
     readonly defaultId: string
   }
