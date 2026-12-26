@@ -31,11 +31,11 @@ intent: 记录用户 2026-12-27 授权系统化扫描并分批修复 _backlog/bu
 | [1195](../../_archive/fixed_bugs/BUG-1195-corrupt-collaboration-inbox-silently-renders-empty-buckets.md) | P1 | client | 用宽松 `parseCollaborationInbox` 折 EMPTY，未消费 `parseCollaborationInboxResult` 的失败 → 坏 JSON 静默空桶 | 同上 | B3-b |
 | [1191](../../_archive/fixed_bugs/BUG-1191-hq-bucket1-fromseat-raw-role-id.md) | P2 | client | bucket1 `fromSeat` 直接渲染裸 role id，没走 `isRoleId/roleText` | 同上 | B3-c |
 | [1185](../../_archive/fixed_bugs/BUG-1185-seat-terminal-unavailable-shown-as-done.md) | P1 | client | `authoritativeTreeSeatStatus` 对非 running 只排 `FAILURE_TERMINALS` → `unavailable` 被兜成 done | `tests/client/ux/company-hub-tabs.spec.ts` / `delegation-invariants.spec.ts` | B3-d |
-| [1208](../../bugs/BUG-1208-preset-chip-silently-drops-selection-on-selectable-session.md) | P1 | client | `CuratedPresetSeatController.select` 先 `stage` 再因 `!blank` clear → current 改而 RPC 没发（缺 `agentPresetSelectable` 分支） | `tests/client/preset-picker/*.spec.ts` | B4-a |
-| [1210](../../bugs/BUG-1210-missing-agentpresets-composed-fallback-hides-role-chip.md) | P1 | client | `load()` 只读 `presetOfSession`，无 `agentPresets.composed` fallback → `current:''` chip 不渲染 | 同上 | B4-a |
-| [1209](../../bugs/BUG-1209-empty-curated-roster-renders-blank-settings-section.md) | P2 | client | `CuratedPresetSettingsSection` 只在 `status==='ready'` 渲染 settingsEmpty → unavailable 空 ul | 同上 | B4-a |
-| [1192](../../bugs/BUG-1192-strategy-wiki-blur-swallows-next-click.md) | P1 | client | wiki `onBlur` autosave 同步 `setBusy(true)` 把同级 select disabled → blur 先于 mousedown 吞掉第一次点击 | `tests/client/startup/strategy-panel.spec.ts` | B4-b |
-| [1211](../../bugs/BUG-1211-strategy-wiki-save-aba-guard-unlocks-new-save.md) | P1 | client | save finally 只用 session-id 相等判当前 → A→B→A 的旧 save 解掉新 save 的 busy | 同上 | B4-b |
+| [1208](../../_archive/fixed_bugs/BUG-1208-preset-chip-silently-drops-selection-on-selectable-session.md) | P1 | client | `CuratedPresetSeatController.select` 先 `stage` 再因 `!blank` clear → current 改而 RPC 没发（缺 `agentPresetSelectable` 分支） | `tests/client/preset-picker/*.spec.ts` | B4-a |
+| [1210](../../_archive/fixed_bugs/BUG-1210-missing-agentpresets-composed-fallback-hides-role-chip.md) | P1 | client | `load()` 只读 `presetOfSession`，无 `agentPresets.composed` fallback → `current:''` chip 不渲染 | 同上 | B4-a |
+| [1209](../../_archive/fixed_bugs/BUG-1209-empty-curated-roster-renders-blank-settings-section.md) | P2 | client | `CuratedPresetSettingsSection` 只在 `status==='ready'` 渲染 settingsEmpty → unavailable 空 ul | 同上 | B4-a |
+| [1192](../../_archive/fixed_bugs/BUG-1192-strategy-wiki-blur-swallows-next-click.md) | P1 | client | wiki `onBlur` autosave 同步 `setBusy(true)` 把同级 select disabled → blur 先于 mousedown 吞掉第一次点击 | `tests/client/startup/strategy-panel.spec.ts` | B4-b |
+| [1211](../../_archive/fixed_bugs/BUG-1211-strategy-wiki-save-aba-guard-unlocks-new-save.md) | P1 | client | save finally 只用 session-id 相等判当前 → A→B→A 的旧 save 解掉新 save 的 busy | 同上 | B4-b |
 | [1188](../../bugs/BUG-1188-catalog-ledgered-misses-dated-slug-basename-match.md) | P1 | lib | `ledgered` 直接 `ledgerSlugs.has(slug)`，没走 BUG-546 的基名双向匹配 → 日期前缀 slug 误标未入台账 | `tests/lib/deliverables/deliverables-catalog.spec.ts` | B5-a |
 | [1205](../../bugs/BUG-1205-list-form-meta-parses-to-zero-fields.md) | P1 | lib/client | `parseMeta` 行 regex 不认 `- 字段: 值` 列表式（双实现同病）；`??` 兜底把空串当 present | `tests/lib/deliverables/*` + `tests/tools/*` | B5-a |
 | [1199](../../bugs/BUG-1199-deliverables-highlight-rescrolls-on-every-render.md) | P2 | client | `highlightedTarget` 从不消费；scroll effect 依赖每次新 identity 的 `filtered` → 每次重渲染重新 scrollIntoView | `tests/client/tabs/deliverables-tab-states.spec.ts` | B5-b |
@@ -89,5 +89,5 @@ intent: 记录用户 2026-12-27 授权系统化扫描并分批修复 _backlog/bu
 | B1 | 首修 d75b884a；盲审 blocker 修复 5ae9de73 | d3d391ae | 逐卡见卡内 `## 修复证据`（红→绿同一命令）；4 套 124 用例、typecheck/lint 绿 | PASS（首轮 3 blocker → 修复后 BLOCKER=0；2 条非阻断留痕） |
 | B2 | ab74f2f8 | 待回填 | 逐卡见卡内 `## 修复证据`；8 套 163 用例、typecheck/lint 绿 | PASS（BLOCKER=0；3 条非阻断留痕） |
 | B3 | 首修 2bc55151；盲审 blocker 修复 8a4e7ea1 | 待回填 | 逐卡见卡内 `## 修复证据`；3 套 84 用例、typecheck/lint 绿 | PASS（首轮 1 blocker → 修复后 BLOCKER=0；4 条非阻断留痕） |
-| B4 | 待开始 | 待开始 | — | — |
+| B4 | 首修 5f3bb0bd；盲审 blocker 修复 689ce295 | 待回填 | 逐卡见卡内 `## 修复证据`；3 套 55 用例、typecheck/lint 绿 | PASS（首轮 3 blocker → 修复后 BLOCKER=0；2 条非阻断留痕） |
 | B5 | 待开始 | 待开始 | — | — |

@@ -21,6 +21,7 @@ client UI：RoleProfileTab「近期参与动议」（`company-resources.tsx:1452
 ## 复现
 
 ```sh
+cd "$(git rev-parse --show-toplevel)" && npx vitest run tests/client/ux/company-resources.spec.ts -t "BUG-1206/1207"
 cd "$(git rev-parse --show-toplevel)" && PLAYWRIGHT_BROWSERS_PATH="$PWD/runtime/pw-browsers" npx tsx runtime/tmp/hunt-resources-role-evidence.ts
 # date order: 2026-12-10 > 2026-12-08 > 2026-11-05 > 2026-10-28 > 2026-10-10 > 2026-10-17 > 2026-10-16 > 2026-10-13 sortedDesc= false
 ```

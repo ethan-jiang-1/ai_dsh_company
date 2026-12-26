@@ -1,14 +1,16 @@
 ---
-status: 修复就绪
+status: 已修
 severity: P1
 opened: 2026-12-27
 ---
 
 # BUG-1208：非 blank 但仍可选角色的会话，点 preset chip 会静默丢选择 → 显示 CFO 但实际仍是 CEO
 
-> 严重级别：P1（判据分裂：chip 显示 CFO，session 实际还在跑 CEO；无 RPC、无报错）｜发现：2026-12-27｜状态：修复就绪
+> 严重级别：P1（判据分裂：chip 显示 CFO，session 实际还在跑 CEO；无 RPC、无报错）｜发现：2026-12-27｜状态：已修（689ce295）｜授权：用户 2026-12-27（系统化扫描并分批修复 _backlog/bugs 28 张）｜审查：agent（独立盲审 689ce295）— PASS（首轮 3 blocker 修复后复验 BLOCKER=0；2 条非阻断留痕）
 >
-> 来源：[用户故事第二轮](../research/user-story-e2e-round2/README.md) preset chip 分支
+> 来源：[用户故事第二轮](../../research/user-story-e2e-round2/README.md) preset chip 分支
+>
+> **留痕**：commit 689ce295fd6a6b15b0e2942aa464168e2867dfc9
 
 ## 症状
 
@@ -48,3 +50,10 @@ cd "$(git rev-parse --show-toplevel)" && npx vitest run --config runtime/tmp/hun
 ## 已修判定
 
 `{blank:false, agentPresetSelectable:true, agentPreset:'ceo'}` 选 cfo → 调 select RPC 且 current 成为 cfo；不可选时 current 不得变。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/client/preset-picker/picker-store.ts`、`packages/company-pack/src/client/preset-picker/types.ts`、`tests/client/preset-picker/curated-preset-picker.spec.ts`
+- 红：修复前（未改产品代码、只加入带 BUG-1208 的回归测试）运行 `npx vitest run tests/client/preset-picker/curated-preset-picker.spec.ts -t "BUG-1208|BUG-1210|BUG-1209"` 实测 3 failed（BUG-1208：selectable 会话 select 返回 unchanged、无 RPC）；同一条命令修复后绿。
+- 绿：运行 `npx vitest run tests/client/preset-picker/curated-preset-picker.spec.ts -t "BUG-1208|BUG-1210|BUG-1209"` 实测 3 passed；同批 3 套 55 用例全绿，typecheck/lint 绿。
+- 提交：commit 689ce295fd6a6b15b0e2942aa464168e2867dfc9

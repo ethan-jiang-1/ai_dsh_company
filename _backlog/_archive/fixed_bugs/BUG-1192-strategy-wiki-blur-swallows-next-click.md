@@ -1,14 +1,16 @@
 ---
-status: 修复就绪
+status: 已修
 severity: P1
 opened: 2026-12-27
 ---
 
 # BUG-1192：改完 wiki 后立刻点另一个策略字段，第一次点击被 blur 自动保存的 disabled 吞掉
 
-> 严重级别：P1（用户交互：每次改 wiki 再改下拉都要点两次，第一下无声丢失）｜发现：2026-12-27｜状态：修复就绪
+> 严重级别：P1（用户交互：每次改 wiki 再改下拉都要点两次，第一下无声丢失）｜发现：2026-12-27｜状态：已修（689ce295）｜授权：用户 2026-12-27（系统化扫描并分批修复 _backlog/bugs 28 张）｜审查：agent（独立盲审 689ce295）— PASS（首轮 3 blocker 修复后复验 BLOCKER=0；2 条非阻断留痕）
 >
-> 来源：[用户故事第二轮](../research/user-story-e2e-round2/README.md) C-21
+> 来源：[用户故事第二轮](../../research/user-story-e2e-round2/README.md) C-21
+>
+> **留痕**：commit 689ce295fd6a6b15b0e2942aa464168e2867dfc9
 
 ## 症状
 
@@ -51,3 +53,10 @@ cd "$(git rev-parse --show-toplevel)" && npx tsx runtime/tmp/hunt-chrome-live-06
 ## 已修判定
 
 同一真浏览器步骤：编辑 wiki 后第一次点 productType 即 `aria-expanded=true` / menu 出现；无需求等或第二次点。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/client/startup/StrategyPanel.tsx`、`tests/client/startup/strategy-panel.spec.ts`
+- 红：修复前（未改产品代码、只加入带 BUG-1192 的回归测试）运行 `npx vitest run tests/client/startup/strategy-panel.spec.ts -t "BUG-1192|BUG-1211"` 实测 2 failed（BUG-1192：wiki blur 保存时同级 select disabled=true、第一次点击被吞）；同一条命令修复后绿。
+- 绿：运行 `npx vitest run tests/client/startup/strategy-panel.spec.ts -t "BUG-1192|BUG-1211"` 实测 2 passed；同批 3 套 55 用例全绿，typecheck/lint 绿。
+- 提交：commit 689ce295fd6a6b15b0e2942aa464168e2867dfc9

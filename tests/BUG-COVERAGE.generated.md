@@ -7,8 +7,8 @@
 
 | 指标 | 数量 |
 |---|---|
-| 已修卡 | 1149 |
-| 有具名守卫 | 1044 |
+| 已修卡 | 1154 |
+| 有具名守卫 | 1049 |
 | 无具名守卫 | 105 |
 | 覆盖率 | 90.9% |
 
@@ -39,6 +39,7 @@
 | tests/host/company-node/hub-duty.spec.ts | 14 | 763、777、791、793、820、821、858、883、894、908、932、970、977、1015 |
 | tests/lib/docs/requirements-check.spec.ts | 14 | 160、169、338、370、382、420、491、492、504、505、543、900、939、942 |
 | tests/checks/round7-gate-hardening.test.ts | 13 | 1071、1111、1112、1113、1114、1115、1116、1117、1118、1119、1120、1121、1122 |
+| tests/client/startup/strategy-panel.spec.ts | 12 | 297、301、394、419、439、451、564、582、628、1052、1192、1211 |
 | tests/client/wiring/attention-source.spec.ts | 12 | 404、438、450、455、535、563、621、812、938、1046、1147、1196 |
 | tests/host/ledger/presented-domain.spec.ts | 12 | 346、457、466、477、478、479、576、652、1032、1065、1093、1159 |
 | tests/checks/gates-negative.test.ts | 11 | 816、831、849、867、910、923、1053、1056、1133、1135、1136 |
@@ -49,7 +50,6 @@
 | tests/host/hub/hub-store.spec.ts | 11 | 764、770、771、804、820、842、855、871、969、1014、1076 |
 | tests/checks/ci-security-gates-round2.test.ts | 10 | 878、879、890、891、992、993、994、1057、1058、1059 |
 | tests/checks/fix-evidence.test.ts | 10 | 177、178、181、182、867、873、925、995、1055、1134 |
-| tests/client/startup/strategy-panel.spec.ts | 10 | 297、301、394、419、439、451、564、582、628、1052 |
 | tests/client/ux/company-resources.spec.ts | 10 | 411、416、489、522、546、548、627、987、1011、1044 |
 | tests/host/commands/prd-gate.spec.ts | 10 | 421、467、494、528、543、702、703、714、801、1089 |
 | tests/host/company-node/collaboration-inbox-store.spec.ts | 10 | 777、778、793、807、810、819、822、974、975、1016 |
@@ -114,6 +114,7 @@
 | tests/checks/pre-push-surfaces.test.ts | 4 | 199、201、406、407 |
 | tests/client/contract/catalog-contract.spec.ts | 4 | 324、568、986、1044 |
 | tests/client/cultivation/cultivation-context-picker.spec.ts | 4 | 366、396、400、1101 |
+| tests/client/preset-picker/curated-preset-picker.spec.ts | 4 | 829、1208、1209、1210 |
 | tests/client/startup/command-scope-hint.spec.ts | 4 | 290、293、393、400 |
 | tests/client/ux/board-decision-card.spec.ts | 4 | 604、625、1201、1202 |
 | tests/client/ux/delegation-invariants.spec.ts | 4 | 583、584、585、621 |
@@ -218,7 +219,6 @@
 | tests/tools/docker-verify.spec.ts | 2 | 880、911 |
 | tests/tools/kb-seeds.spec.ts | 2 | 054、268 |
 | tests/checks/dev-instance-and-probe.test.ts | 1 | 575 |
-| tests/client/preset-picker/curated-preset-picker.spec.ts | 1 | 829 |
 | tests/client/preset-picker/picker-store-edge-paths.spec.ts | 1 | 1104 |
 | tests/client/tabs/attention-tab-edge-paths.spec.ts | 1 | 1045 |
 | tests/client/ui/styles-contrast.spec.ts | 1 | 609 |
@@ -1447,6 +1447,7 @@
 | 1189 | 2026-12-27 | tests/client/ux/company-hq.spec.ts |
 | 1190 | 2026-12-27 | tests/client/ux/company-hq.spec.ts |
 | 1191 | 2026-12-27 | tests/client/ux/company-hq.spec.ts |
+| 1192 | 2026-12-27 | tests/client/startup/strategy-panel.spec.ts |
 | 1193 | 2026-12-27 | tests/client/ux/signoff-card.spec.ts |
 | 1194 | 2026-12-27 | tests/client/ux/company-hq.spec.ts |
 | 1195 | 2026-12-27 | tests/client/ux/company-hq.spec.ts |
@@ -1457,3 +1458,7 @@
 | 1201 | 2026-12-27 | tests/client/ux/board-decision-card.spec.ts |
 | 1202 | 2026-12-27 | tests/client/ux/board-decision-card.spec.ts |
 | 1203 | 2026-12-27 | tests/lib/accounting/signoff.spec.ts |
+| 1208 | 2026-12-27 | tests/client/preset-picker/curated-preset-picker.spec.ts |
+| 1209 | 2026-12-27 | tests/client/preset-picker/curated-preset-picker.spec.ts |
+| 1210 | 2026-12-27 | tests/client/preset-picker/curated-preset-picker.spec.ts |
+| 1211 | 2026-12-27 | tests/client/startup/strategy-panel.spec.ts |

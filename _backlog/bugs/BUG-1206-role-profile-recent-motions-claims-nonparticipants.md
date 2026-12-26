@@ -21,6 +21,7 @@ client UI：HQ 高管班子 → 查看档案 → RoleProfileTab → 「近期参
 ## 复现
 
 ```sh
+cd "$(git rev-parse --show-toplevel)" && npx vitest run tests/client/ux/company-resources.spec.ts -t "BUG-1206/1207"
 cd "$(git rev-parse --show-toplevel)" && PLAYWRIGHT_BROWSERS_PATH="$PWD/runtime/pw-browsers" npx tsx runtime/tmp/hunt-resources-role-evidence.ts
 # rows where actual CMO participant: [pengzhou-talent-2026, mindsleap-fundraising-bp, reconciliation-product]
 # rows shown but CMO not participant: [datacenter-cpu-gpu-2026 (全员五人), ai-transformation-2026-v2 (全员五人), nearshore-annual-quote-2026 (全员五人), role-boundary-diagnosis-2026 (全员五人), all-in-ai-2026 (全员五人)]

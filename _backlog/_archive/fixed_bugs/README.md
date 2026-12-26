@@ -1,11 +1,16 @@
 # fixed_bugs/ · 已修复缺陷卡（L0 热池）
 
-从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 128 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN+`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
+从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 133 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN+`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
 
 ## L0 热池清单（按编号倒序）
 
 | BUG | 状态 | opened | 标题 |
 |---|---|---|---|
+| [BUG-1211](BUG-1211-strategy-wiki-save-aba-guard-unlocks-new-save.md) | 已修 | 2026-12-27 | BUG-1211：StrategyPanel wiki 保存 A→B→A 的 finally 解掉新 save 的 busy（ABA） |
+| [BUG-1210](BUG-1210-missing-agentpresets-composed-fallback-hides-role-chip.md) | 已修 | 2026-12-27 | BUG-1210：无 agentPresets.composed fallback → 无 preset 记录的会话看不到角色 chip |
+| [BUG-1209](BUG-1209-empty-curated-roster-renders-blank-settings-section.md) | 已修 | 2026-12-27 | BUG-1209：空 roster 让设置「公司角色」渲染空 ul，无 empty 文案 |
+| [BUG-1208](BUG-1208-preset-chip-silently-drops-selection-on-selectable-session.md) | 已修 | 2026-12-27 | BUG-1208：非 blank 但可选角色的会话点 chip 静默丢选择：显示 CFO 实际 CEO |
+| [BUG-1192](BUG-1192-strategy-wiki-blur-swallows-next-click.md) | 已修 | 2026-12-27 | BUG-1192：改完 wiki 立刻点 productType，第一次点击被 blur 自动保存的 disabled 吞掉 |
 | [BUG-1195](BUG-1195-corrupt-collaboration-inbox-silently-renders-empty-buckets.md) | 已修 | 2026-12-27 | BUG-1195：collaboration-inbox 坏 JSON 静默当空，四桶无告警 |
 | [BUG-1194](BUG-1194-multinode-suggest-signoff-runs-in-main-session-not-self-seat.md) | 已修 | 2026-12-27 | BUG-1194：多节点「提建议/请求签字」用主视图会话而非 self 席位 → proposerRole 记错 |
 | [BUG-1191](BUG-1191-hq-bucket1-fromseat-raw-role-id.md) | 已修 | 2026-12-27 | BUG-1191：多节点四桶第 1 桶 fromSeat 显示裸 `ceo` 而非本地化角色标签 |
