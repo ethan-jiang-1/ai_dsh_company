@@ -236,6 +236,9 @@ function updateCardMetadata(
     const sep = currentLine.includes('|') && !currentLine.includes('｜') ? ' | ' : ' ｜ '
     headerLines[statusLineIdx] = `${currentLine}${sep}审查：${trimmedReview}`
   }
+  if (trimmedDest !== '' && !destUpdated && statusLineIdx >= 0) {
+    headerLines.splice(statusLineIdx + 1, 0, '>', `> **结论/去向**：${trimmedDest}`)
+  }
 
   return `${headerLines.join('\n')}${body}`
 }
@@ -307,11 +310,19 @@ function walkMarkdownFiles(root: string, relDir: string, skipDirs: ReadonlySet<s
 function consumerLinksOfTopic(root: string, topicRel: string): string[] {
   const bannerPath = join(root, topicRel, 'README.md')
   if (!existsSync(bannerPath)) return []
-  const banner = readFileSync(bannerPath, 'utf8')
-  const consumerLine = /^>\s*消费者：(.+)$/mu.exec(banner)?.[1]
-  if (consumerLine === undefined) return []
+  const lines = readFileSync(bannerPath, 'utf8').split('\n')
+  const startIdx = lines.findIndex(line => /^>\s*消费者[：:]/u.test(line))
+  if (startIdx < 0) return []
+  const collected: string[] = [lines[startIdx] ?? '']
+  for (let i = startIdx + 1; i < lines.length; i += 1) {
+    const line = lines[i] ?? ''
+    if (!line.startsWith('>')) break
+    if (/^>\s*(?:问题|产出的卡|结论|归档)[：:]/u.test(line)) break
+    collected.push(line)
+  }
+  const consumerBlock = collected.join('\n')
   const targets: string[] = []
-  for (const match of consumerLine.matchAll(MD_LINK_RE)) {
+  for (const match of consumerBlock.matchAll(MD_LINK_RE)) {
     const href = match[2] ?? ''
     if (isExternalHref(href)) continue
     const { pathPart } = splitHref(href)
@@ -506,7 +517,7 @@ export function planBacklogClose(root: string, options: BacklogCloseOptions): Ba
   ])
   for (const rel of [...inboundCandidates].sort()) {
     if (rel.startsWith('notes/archived/')) continue
-    if (movedOldSet.has(rel) || rel === activeReadmeRel || rel === archiveReadmeRel) continue
+    if (movedOldSet.has(rel)) continue
     const abs = join(root, rel)
     if (!existsSync(abs)) continue
     const current = writes.get(rel) ?? readFileSync(abs, 'utf8')

@@ -591,5 +591,85 @@ describe('W4-S1：backlog-close 与 notes-archive 纯逻辑沙盒闭环', () => 
       lifecycle: 'implemented',
       root,
     })).toEqual([])
+
+    // 5. WARNING 1-3 收尾：bugs/README 研究提示随迁改链、缺「结论/去向」自动插入、ASCII 冒号与多行消费者均识别
+    write(root, '_backlog/bugs/README.md', '# bugs\n> 关联：[w1-topic](../research/w1-topic/README.md)\n| [BUG-998](BUG-998-w.md) |\n')
+    const bug998 = [
+      '---',
+      'status: 修复就绪',
+      'severity: P1',
+      'opened: 2026-12-26',
+      '---',
+      '# BUG-998',
+      '> 严重级别：P1 ｜ 发现：2026-12-26 ｜ 状态：修复就绪',
+      '',
+    ].join('\n')
+    write(root, '_backlog/bugs/BUG-998-w.md', bug998)
+    const resIndex2 = [
+      '# research',
+      '| [doc-topic](doc-topic/README.md) |',
+      '| [w1-topic](w1-topic/README.md) |',
+      '| [multi-topic](multi-topic/README.md) |',
+      '',
+    ].join('\n')
+    write(root, '_backlog/research/README.md', resIndex2)
+    const w1Topic = [
+      '---',
+      'status: 已定性',
+      'opened: 2026-12-26',
+      '---',
+      '# W1',
+      '> 问题：p',
+      '> 消费者：[BUG-998](../../bugs/BUG-998-w.md)',
+      '> 产出的卡：—',
+      '> 结论：ok',
+      '',
+    ].join('\n')
+    write(root, '_backlog/research/w1-topic/README.md', w1Topic)
+    const w1Plan = planBacklogClose(root, {
+      cardRel: '_backlog/bugs/BUG-998-w.md',
+      review: 'agent — BLOCKER=0',
+      date: '2026-12-26',
+      archiveResearch: true,
+    })
+    applyBacklogClosePlan(root, w1Plan)
+    expect(readFileSync(join(root, '_backlog/bugs/README.md'), 'utf8')).toContain('../_archive/research/w1-topic/README.md')
+
+    write(root, '_backlog/research/multi-topic/README.md', [
+      '---',
+      'status: 已定性',
+      'opened: 2026-12-26',
+      '---',
+      '# Multi',
+      '> 问题：p',
+      '> 消费者: [nodest](../../issues/2026-12-26-nodest.md)',
+      '>   · [policy](../../../docs/policy.md)',
+      '> 产出的卡：—',
+      '> 结论：ok',
+      '',
+    ].join('\n'))
+    write(root, '_backlog/issues/README.md', '# issues\n| [2026-12-26-nodest.md](2026-12-26-nodest.md) |\n')
+    const nodestCard = [
+      '---',
+      'status: 推敲中',
+      'opened: 2026-12-26',
+      '---',
+      '# NoDest',
+      '> 立卡：2026-12-26 ｜ 状态：推敲中 ｜ 类型：Task ｜ 毕业：做 ｜ 可关闭：否',
+      '',
+    ].join('\n')
+    write(root, '_backlog/issues/2026-12-26-nodest.md', nodestCard)
+    const nodestPlan = planBacklogClose(root, {
+      cardRel: '_backlog/issues/2026-12-26-nodest.md',
+      review: 'agent — BLOCKER=0',
+      destination: 'note — [new](../../../notes/implemented/process/2026-12-26-new.md)',
+      date: '2026-12-26',
+      archiveResearch: true,
+    })
+    expect(nodestPlan.orphanResearch).toEqual([])
+    applyBacklogClosePlan(root, nodestPlan)
+    expect(readFileSync(join(root, '_backlog/_archive/settled_issues/2026-12-26-nodest.md'), 'utf8'))
+      .toContain('> **结论/去向**：note — [new](../../../notes/implemented/process/2026-12-26-new.md)')
+    expect(backlogLivenessProblems(join(root, '_backlog'))).toEqual([])
   })
 })
