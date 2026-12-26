@@ -8,7 +8,7 @@ opened: 2026-12-27
 > 问题：上一轮 28 张缺陷（BUG-1184..1211）刚修完，插件在真实的边界/并发/截断/多节点场景里还有哪些 P0/P1 缺陷？从「启动 → 模拟 → 留痕 → 日志 → 截屏 → 还原」看，E2E 工具还缺什么、值不值得投？
 > 消费者：用户 2026-12-27「看看刚才提交的调整 → 拟订多样的端到端测试 → 开始敲打这个插件 → 至少 20 个 P0/P1 bug」委托。
 > 产出的卡：[2026-12-27-defect-tally.md](2026-12-27-defect-tally.md)（46 张 `BUG-1212..1257`：**21 P1 + 25 P2**，逐卡链接在总表）；[story charters](2026-12-27-story-charters.md) · [探索记录](2026-12-27-exploration-log.md) · [E2E 投资复核](2026-12-27-e2e-tooling-investment.md)
-> 结论：修复后的插件仍有成片的**边界假绿与判据分裂**——HQ 历史扫描在途的空态/共享源 ready 语义、self 席位缺席回落、截断边界（interface.md / finalFull 2000 行 / 缺料恢复只读 240 行）、date-pending 排序、StrategyPanel 排队覆盖、desk 抬头丢 activeDelegations——共 46 张（21 P1）。工具面不需要新框架；上一轮提的两处薄缝（回执身份 + token 落盘、具名 journey）仍未落地，本轮也不扩框架。
+> 结论：修复后的插件仍有成片的**边界假绿与判据分裂**——HQ 历史扫描在途的空态/共享源 ready 语义、self 席位缺席回落、截断边界（interface.md / finalFull 2000 行 / 缺料恢复只读 240 行）、date-pending 排序、StrategyPanel 排队覆盖、desk 抬头丢 activeDelegations——共 46 张（21 P1）。工具面不需要新框架；本轮只落地「receipt 卫生 + 身份」这条薄修补（token 脱敏、argv/gitSha/seed/steps 指纹），journey manifest 与 per-step 证据仍待。
 
 ## 材料
 
