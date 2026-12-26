@@ -10,6 +10,7 @@
 import { splitTableRow } from './markdown-table.ts'
 import {
   deliverableSlug,
+  ledgerHasSlug,
 } from '../../../packages/company-pack/src/lib/deliverables/deliverables-catalog.ts'
 import {
   metaFieldOf,
@@ -121,7 +122,7 @@ export function buildDeliverablesCatalog({
       root: entry.root,
       dir: entry.dir,
       path: `${entry.root}/${entry.dir}/final.md`,
-      ledgered: ledgerSlugs.has(slug),
+      ledgered: ledgerHasSlug(ledgerSlugs, slug),
       presented: entry.presented ?? null,
       metaProblem: metaProblems.length === 0 ? null : metaProblems.join('；'),
     })

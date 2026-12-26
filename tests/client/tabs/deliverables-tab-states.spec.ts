@@ -768,3 +768,59 @@ describe('Deliverables 目录解析、筛选、地址与契约（含 BUG-298 / B
     expect(host.textContent).toContain('plain')
   })
 })
+
+// 负例留证 2026-12-27：highlightedTarget 从未消费、scroll effect 依赖每次新 identity 的 filtered → 无关重渲染重滚，BUG-1199 用例红；一次性 scrollRequest 后绿。BUG-1199
+describe('BUG-1199：highlightedTarget 只滚一次，无关重渲染不重滚', () => {
+  it('publish 后 1 次 scrollIntoView；fresh catalog 重渲染不再滚；再次 publish 可再滚', async () => {
+    const original = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollIntoView')
+    const scrollSpy = vi.fn()
+    Object.defineProperty(Element.prototype, 'scrollIntoView', { value: scrollSpy, configurable: true, writable: true })
+    try {
+      const focusStore = createDeliverablesFocusStore()
+      const entry = {
+        slug: '2026-11-05-foo', kickoff: '2026-11-05', type: 'decision', result: 'completed',
+        summary: 'foo summary', root: RUN_BUNDLE_PATHS.deliverables, dir: '2026-11-05-foo',
+        path: `${RUN_BUNDLE_PATHS.deliverables}/2026-11-05-foo/final.md`, ledgered: true, presented: null, metaProblem: null,
+      }
+      const catalog = { schema: 1 as const, generatedAt: '2026-12-27T00:00:00Z', skipped: 0, entries: [entry] }
+      focusStore.publish(entry.path)
+      const host = await mount(createElement(DeliverablesView, {
+        catalog,
+        sessionId: asSessionId('session-1'),
+        openFinal: () => {},
+        focusStore,
+        t,
+      }))
+      expect(host.querySelector('[data-highlighted="true"]')).not.toBeNull()
+      expect(scrollSpy).toHaveBeenCalledTimes(1)
+
+      // 无关重渲染：fresh catalog 对象/数组（DeliverablesTab 每次 parseCatalog 都是新 identity）
+      await act(async () => {
+        mounted?.render(createElement(DeliverablesView, {
+          catalog: { ...catalog, entries: [...catalog.entries] },
+          sessionId: asSessionId('session-1'),
+          openFinal: () => {},
+          focusStore,
+          t,
+        }))
+      })
+      expect(scrollSpy).toHaveBeenCalledTimes(1)
+
+      // 再次 focus 同一目标 → 允许再滚一次
+      focusStore.publish(entry.path)
+      await act(async () => {
+        mounted?.render(createElement(DeliverablesView, {
+          catalog: { ...catalog, entries: [...catalog.entries] },
+          sessionId: asSessionId('session-1'),
+          openFinal: () => {},
+          focusStore,
+          t,
+        }))
+      })
+      expect(scrollSpy).toHaveBeenCalledTimes(2)
+    } finally {
+      if (original !== undefined) Object.defineProperty(Element.prototype, 'scrollIntoView', original)
+      else Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
+    }
+  })
+})

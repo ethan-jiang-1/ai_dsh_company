@@ -110,6 +110,8 @@ export function DeliverablesView({ catalog, sessionId, openFinal, openMotion, on
     const focus = focusStore?.get() ?? null
     return focus === null ? null : focus.target
   })
+  // BUG-1199：滚动是一次性动作（focus 请求的 nonce），与高亮样式解耦——否则每次无关重渲染都会重滚。
+  const [scrollRequest, setScrollRequest] = useState(0)
   const listRef = useRef<HTMLDivElement | null>(null)
   const prevSessionRef = useRef(sessionId)
   const markdownLabels = useMemo(() => companyMarkdownLabels(t), [t])
@@ -127,6 +129,7 @@ export function DeliverablesView({ catalog, sessionId, openFinal, openMotion, on
       const focus = focusStore.get()
       if (focus === null) return
       setHighlightedTarget(focus.target)
+      setScrollRequest(value => value + 1)
       if (isRequirementRef(focus.target)) setSearchQuery(focus.target)
       else setSearchQuery('')
       setFilter('all')
@@ -176,10 +179,10 @@ export function DeliverablesView({ catalog, sessionId, openFinal, openMotion, on
         || entry.kickoff.toLowerCase().includes(trimmedSearch)
         || (entry.type === '' ? '' : catalogTypeLabel(entry.type, t).toLowerCase()).includes(trimmedSearch))
   useEffect(() => {
-    if (highlightedTarget === null || listRef.current === null) return
+    if (scrollRequest === 0 || highlightedTarget === null || listRef.current === null) return
     const targetEl = listRef.current.querySelector('[data-highlighted="true"]') as { readonly scrollIntoView?: (options?: ScrollIntoViewOptions) => void } | null
     targetEl?.scrollIntoView?.({ block: 'nearest' })
-  }, [highlightedTarget, filtered])
+  }, [scrollRequest, highlightedTarget])
   const groups = useMemo(() => {
     const byMonth = new Map<string, DeliverablesCatalogEntry[]>()
     for (const entry of filtered) {

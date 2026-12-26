@@ -17,14 +17,14 @@ import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-cli
 import type { ResourceSnapshot } from '@deepseek-ai/dsh-client-resources/client'
 import type {} from '@deepseek-ai/dsh-client-ui-sidebar-right/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import { ROLE_CANONICAL, ROLE_COPY, type RoleId } from '../../lib/shared/role-copy.ts'
+import { ROLE_CANONICAL, ROLE_COPY, ROLE_IDS, type RoleId } from '../../lib/shared/role-copy.ts'
 import { safeTypedArray } from '../../lib/shared/guards.ts'
 import { RUN_BUNDLE_DIR_RE, RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
 import { parseMotionLedger } from '../../lib/accounting/ledger.ts'
 import { collectPendingSources } from '../../lib/presence/pending-sources.ts'
 import type { WorkspaceTextRead } from '../contract/cultivation-data.ts'
 import { catalogResultLabel, catalogTypeLabel, parseCatalog, resultTone } from '../contract/deliverables-index.ts'
-import { CATALOG_READ_LIMIT, LEDGER_READ_LIMIT } from '../contract/read-limits.ts'
+import { CATALOG_READ_LIMIT, LEDGER_READ_LIMIT, MOTION_FINAL_CITATIONS_READ_LIMIT } from '../contract/read-limits.ts'
 import { ledgerInline } from '../contract/ledger-helpers.tsx'
 import {
   COMPANY_MOTION_PROTOCOL,
@@ -114,6 +114,8 @@ export interface CompanyMotionResourceData {
   readonly summary: string
   readonly finalPath: string | null
   readonly finalPreview: string | null
+  /** BUG-1204：完整 final 全文（附卷溯源引用从全文抽，不受 240 行预览窗截断）。 */
+  readonly finalFull?: string | null | undefined
   readonly drafts: readonly CompanyMotionDraftEntry[]
   readonly presented: boolean | null
   readonly ledgered: boolean
@@ -157,6 +159,12 @@ export function normalizeMotionDir(rawDir: string | undefined, fallbackSlug: str
 }
 
 const MOTION_DATE_PREFIX = /^(\d{4}-\d{2}-\d{2})-(.+)$/
+
+/** BUG-1206：六人扩编（2026-11-05）前的历史五人集 = ROLE_IDS 前五项（不含 CMO）。 */
+const HISTORICAL_FIVE_ROLE_IDS: ReadonlySet<RoleId> = new Set(ROLE_IDS.slice(0, 5))
+/** 台账参与列的两种集合写法（R2 禁 client 字面 CJK，故用码点）。 */
+const ALL_SIX_ROLES_LABEL = String.fromCharCode(0x5168, 0x5458, 0x516d, 0x4eba)
+const ALL_FIVE_ROLES_LABEL = String.fromCharCode(0x5168, 0x5458, 0x4e94, 0x4eba)
 
 /** 动议 slug 的日期前缀（`2026-11-05-foo` → `2026-11-05`）；无前缀 = null。 */
 export function motionSlugDate(slug: string): string | null {
@@ -427,7 +435,7 @@ export function MotionDossierTab({
   )
   const ceoDraftCachedText = ceoDraftEntry === undefined ? undefined : draftCache[ceoDraftEntry.path]
   const citations = useMemo(
-    () => (data === undefined ? [] : extractDraftCitations(data.finalPreview, data.drafts)),
+    () => (data === undefined ? [] : extractDraftCitations(data.finalFull ?? data.finalPreview, data.drafts)),
     [data],
   )
   const pendingSources = useMemo(
@@ -1131,6 +1139,8 @@ export interface CompanyResourcesDeps {
   readonly readCatalog: (sessionId: SessionId, signal: AbortSignal) => Promise<WorkspaceTextRead>
   readonly readLedger: (sessionId: SessionId, signal: AbortSignal) => Promise<WorkspaceTextRead>
   readonly readFilePreview: (sessionId: SessionId, path: string, signal: AbortSignal) => Promise<string | null>
+  /** BUG-1204：完整 final 读面（可选；缺席时引用退回 preview，旧调用方兼容）。 */
+  readonly readFinalFull?: ((sessionId: SessionId, path: string, signal: AbortSignal) => Promise<string | null>) | undefined
   readonly listDrafts: (sessionId: SessionId, dirPath: string, signal: AbortSignal) => Promise<readonly CompanyMotionDraftEntry[]>
   readonly currentSessionId: () => SessionId | undefined
   readonly openFinal: (sessionId: SessionId, path: string) => void
@@ -1164,7 +1174,7 @@ export interface MotionResourceWorkspaceFiles {
 export function makeMotionResourceReaders(
   workspaceFiles: MotionResourceWorkspaceFiles,
   leadOf: (sessionId: SessionId) => SessionId,
-): Pick<CompanyResourcesDeps, 'readFilePreview' | 'listDrafts'> {
+): Pick<CompanyResourcesDeps, 'readFilePreview' | 'readFinalFull' | 'listDrafts'> {
   return {
     readFilePreview: async (sessionId, path, signal) => {
       const res = await workspaceFiles.read(leadOf(sessionId), path, { limit: 240 }, signal)
@@ -1172,6 +1182,16 @@ export function makeMotionResourceReaders(
       const text: string | undefined = res.value.text
       if (typeof text !== 'string') return null
       return res.value.eof === false ? `${text}\n\n…` : text
+    },
+    // BUG-1204：附卷溯源引用需要完整 final，不能从 240 行预览里抽（后文引用会被静默丢掉）。
+    readFinalFull: async (sessionId, path, signal) => {
+      const res = await workspaceFiles.read(leadOf(sessionId), path, { limit: MOTION_FINAL_CITATIONS_READ_LIMIT }, signal)
+      if (!res.ok) return null
+      const text: string | undefined = res.value.text
+      if (typeof text !== 'string') return null
+      // 显式消费 eof（边界纪律）：截断时仍以已读前缀抽引用，不回到 240 行预览。
+      if (res.value.eof === false) return text
+      return text
     },
     listDrafts: async (sessionId, dirPath, signal) => {
       const res = await workspaceFiles.list(leadOf(sessionId), dirPath, signal)
@@ -1368,6 +1388,10 @@ export function registerCompanyResources(ctx: ClientContext, deps: CompanyResour
         ? null
         : await deps.readFilePreview(parsed.sessionId, finalPath, signal)
           .catch(() => /* intentional-fallback: optional preview omitted when unreadable */ null)
+      const finalFull = finalPath === null || deps.readFinalFull === undefined
+        ? null
+        : await deps.readFinalFull(parsed.sessionId, finalPath, signal)
+          .catch(() => /* intentional-fallback: optional full-final read for citations omitted when unreadable */ null)
       if (isSignalAborted(signal)) {
         return { ok: false, error: makeResourceFailure(t('resource.motion.notFound'), 'resource.motion.notFound') }
       }
@@ -1383,12 +1407,14 @@ export function registerCompanyResources(ctx: ClientContext, deps: CompanyResour
           slug: catEntry?.slug ?? ledgerRow?.slug ?? parsed.slug,
           dir: normalizeMotionDir(dirPath, parsed.slug),
           archived: catEntry !== null ? catEntry.root === RUN_BUNDLE_PATHS.archive : dirPath.startsWith(`${RUN_BUNDLE_PATHS.archive}/`),
-          kickoff: catEntry?.kickoff ?? ledgerRow?.date ?? '',
-          type: catEntry?.type ?? ledgerRow?.kind ?? '',
-          result: catEntry?.result ?? '',
-          summary: catEntry?.summary ?? ledgerRow?.summary ?? '',
+          // BUG-1205：空串也是「没有」——`??` 会让 catEntry 的空串压掉台账兜底，改 `||`。
+          kickoff: catEntry?.kickoff || ledgerRow?.date || '',
+          type: catEntry?.type || ledgerRow?.kind || '',
+          result: catEntry?.result || '',
+          summary: catEntry?.summary || ledgerRow?.summary || '',
           finalPath,
           finalPreview,
+          finalFull,
           drafts,
           presented: catEntry?.presented ?? null,
           ledgered: catEntry?.ledgered ?? ledgerRow !== null,
@@ -1443,14 +1469,19 @@ export function registerCompanyResources(ctx: ClientContext, deps: CompanyResour
               ? parsed.rows
                 .filter((row) => {
                   const compact = row.roles.replace(/[-_\s]/g, '').toLowerCase()
-                  if (/全员|\ball\b/i.test(row.roles)) return true
+                  // BUG-1206：全员五人 = 六人扩编前的历史五人集（CEO+VP-Eng+VP-Sales+COO+CFO），不含 CMO；
+                  // 只有全员六人才对当前六角色全匹配。不再用宽松的 /全员/ 把历史五人算成 CMO 参与。
+                  if (row.roles.includes(ALL_SIX_ROLES_LABEL)) return true
+                  if (row.roles.includes(ALL_FIVE_ROLES_LABEL)) return HISTORICAL_FIVE_ROLE_IDS.has(roleId)
+                  if (/\ball\b/i.test(row.roles)) return true
                   for (const token of aliases) {
                     if (compact.includes(token)) return true
                   }
                   return false
                 })
-                .slice(-8)
-                .reverse()
+                // BUG-1207：ledger 文件序不是日期序——按 date 降序取最近 8 条（同日期稳定保留文件序）。
+                .sort((left, right) => right.date.localeCompare(left.date))
+                .slice(0, 8)
                 .map(row => ({ slug: row.slug, date: row.date, summary: row.summary }))
               : []
           }

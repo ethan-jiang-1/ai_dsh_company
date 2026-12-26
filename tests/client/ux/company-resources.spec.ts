@@ -1405,4 +1405,142 @@ describe('Wave W2 company resource URIs & views', () => {
     }
     expect(execute).not.toHaveBeenCalled()
   })
+
+  it('BUG-1204：makeMotionResourceReaders.readFinalFull 读全文（limit > 240），finalFull 里的引用可渲染', async () => {
+    const limits: number[] = []
+    const readers = makeMotionResourceReaders({
+      read: async (_sid, _path, opts) => {
+        limits.push(opts.limit)
+        return { ok: true, value: { text: '# Full\n引用', eof: true } }
+      },
+      list: async () => ({ ok: true, value: { entries: [] } }),
+    }, id => id)
+    const sig = new AbortController().signal
+    expect(await readers.readFilePreview('s-1' as SessionId, 'final.md', sig)).toBe('# Full\n引用')
+    expect(await readers.readFinalFull!('s-1' as SessionId, 'final.md', sig)).toBe('# Full\n引用')
+    expect(limits[1]).toBeGreaterThan(240)
+
+    const slug = '2026-12-27-daughter'
+    const drafts = [{ name: 'coo.md', path: `${RUN_BUNDLE_PATHS.deliverables}/${slug}/drafts/coo.md` }]
+    const address = companyMotionAddress('s-1' as SessionId, slug)
+    const snapshot = {
+      status: 'live' as const,
+      value: {
+        sessionId: 's-1' as SessionId,
+        slug,
+        kickoff: '2026-12-27',
+        type: 'decision',
+        result: 'completed',
+        summary: 'summary',
+        finalPath: `${RUN_BUNDLE_PATHS.deliverables}/${slug}/final.md`,
+        finalPreview: '# 终稿\n前 240 行没有引用\n…',
+        finalFull: `${'# 终稿\n' + '前文\n'.repeat(300)}详见 drafts/coo.md#关键数字`,
+        drafts,
+        presented: false,
+        ledgered: true,
+        participants: 'CEO',
+        wallClock: '1m',
+      },
+      failure: undefined,
+    }
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    try {
+      await act(async () => {
+        root.render(createElement(MotionDossierTab, {
+          sessionId: 's-1' as SessionId,
+          useTabInfo: () => ({ tab: { id: 'tab-m', contentId: address } }),
+          useResource: () => snapshot,
+          openFinal: vi.fn(),
+          openCultivation: vi.fn(),
+          t: makeT(zh),
+        } as ComponentProps<typeof MotionDossierTab>))
+      })
+      expect(host.querySelector('[data-motion-citation="coo.md"]')).not.toBeNull()
+    } finally {
+      act(() => { root.unmount() })
+      host.remove()
+    }
+  })
+
+  it('BUG-1205：catEntry 空串不压台账兜底（kickoff/type/summary 取 ledgerRow）', async () => {
+    const slug = '2026-12-08-mindsleap-fundraising-bp'
+    const catalogJson = JSON.stringify({
+      schema: 1,
+      generatedAt: '2026-12-08T00:00:00Z',
+      entries: [{
+        slug, kickoff: '', type: '', result: '', summary: '',
+        root: RUN_BUNDLE_PATHS.deliverables, dir: slug,
+        path: `${RUN_BUNDLE_PATHS.deliverables}/${slug}/final.md`,
+        ledgered: false, presented: null,
+      }],
+    })
+    const ledgerMd = [
+      '| slug | 日期 | 类型 | 参与 | 墙钟 | 成品 | 一句话结论 |',
+      '|---|---|---|---|---|---|---|',
+      '| mindsleap-fundraising-bp | 2026-12-08 | 生产（对外融资材料） | CEO+VP-Sales+COO+CFO+CMO | 未记 | ✅ | 主线收敛为「AI 原生组织转型的产业化交付网络」 |',
+    ].join('\n')
+    const mounted = await mountCompanyResources({
+      readCatalog: async () => ({ ok: true, eof: true, text: catalogJson }),
+      readLedger: async () => ({ ok: true, eof: true, text: ledgerMd }),
+      readFilePreview: async () => '# final',
+      listDrafts: async () => [],
+      currentSessionId: () => 's-1' as SessionId,
+      openFinal: vi.fn(),
+      openCultivation: vi.fn(),
+      startRoleSession: vi.fn(),
+    })
+    try {
+      const frames: unknown[] = []
+      for await (const frame of mounted.providers.get(COMPANY_MOTION_PROTOCOL)!.open(
+        companyMotionAddress('s-1' as SessionId, slug), { signal: new AbortController().signal },
+      )) frames.push(frame)
+      const value = (frames[0] as { value: { kickoff: string; type: string; summary: string } }).value
+      expect(value.kickoff).toBe('2026-12-08')
+      expect(value.type).toContain('对外融资材料')
+      expect(value.summary).toContain('主线收敛为')
+    } finally {
+      await mounted.harness.dispose()
+    }
+  })
+
+  it('BUG-1206/1207：角色近期动议排除 全员五人 的 CMO，并按 date 降序取最新 8 条', async () => {
+    const order = [5, 1, 9, 3, 7, 2, 10, 4, 8, 6]
+    const fiveRows = order.map(n => `| m-${String(n).padStart(2, '0')} | 2026-10-${String(n).padStart(2, '0')} | decision | 全员五人 | 1m | ✅ | 五人行${String(n)} |`)
+    const ledgerMd = [
+      '| slug | 日期 | 类型 | 参与 | 墙钟 | 成品 | 一句话结论 |',
+      '|---|---|---|---|---|---|---|',
+      ...fiveRows,
+      '| m-c | 2026-11-05 | decision | 全员六人 | 1m | ✅ | 六人全 |',
+      '| m-d | 2026-12-10 | decision | CMO | 1m | ✅ | CMO 单 |',
+    ].join('\n')
+    const mounted = await mountCompanyResources({
+      readCatalog: async () => ({ ok: true, eof: true, text: JSON.stringify({ schema: 1, entries: [] }) }),
+      readLedger: async () => ({ ok: true, eof: true, text: ledgerMd }),
+      readFilePreview: async () => null,
+      listDrafts: async () => [],
+      currentSessionId: () => 's-1' as SessionId,
+      openFinal: vi.fn(),
+      openCultivation: vi.fn(),
+      startRoleSession: vi.fn(),
+    })
+    try {
+      const collect = async (role: 'cmo' | 'cfo') => {
+        const frames: unknown[] = []
+        for await (const frame of mounted.providers.get(COMPANY_ROLE_PROTOCOL)!.open(
+          companyRoleAddress(role), { signal: new AbortController().signal },
+        )) frames.push(frame)
+        return (frames[0] as { value: { recentMotions: Array<{ slug: string; date: string }> } }).value.recentMotions
+      }
+      const cmo = await collect('cmo')
+      expect(cmo.map(r => r.slug)).toEqual(['m-d', 'm-c'])
+      const cfo = await collect('cfo')
+      expect(cfo.map(r => r.slug)).toEqual(['m-c', 'm-10', 'm-09', 'm-08', 'm-07', 'm-06', 'm-05', 'm-04'])
+      expect(cfo.every((row, idx) => idx === 0 || (cfo[idx - 1]?.date ?? '') >= row.date)).toBe(true)
+    } finally {
+      await mounted.harness.dispose()
+    }
+  })
+
 })

@@ -32,3 +32,6 @@ export const COLLABORATION_INBOX_READ_LIMIT = 4500
 
 /** 公司脉搏本地元数据快照（`collaboration-pulse.json`）。 */
 export const COLLABORATION_PULSE_READ_LIMIT = 120
+
+/** 动议终稿全文（附卷溯源引用从全文抽，240 行预览仅供展示——BUG-1204）。 */
+export const MOTION_FINAL_CITATIONS_READ_LIMIT = 2000

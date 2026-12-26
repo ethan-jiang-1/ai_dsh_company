@@ -32,6 +32,9 @@ export const META_LEGACY_FIELD_NAMES: Readonly<Record<string, string>> = {
   类型: 'type',
   结果: 'result',
   一句话结论: 'summary',
+  // BUG-1205：live 列表式 meta 的旧中文词（`- 启动日期: …` / `- 产品类型: …`）。
+  启动日期: 'kickoff',
+  产品类型: 'type',
 }
 
 /**
@@ -102,7 +105,9 @@ export function parseMeta(body: string): MetaFields {
   for (const [index, entry] of scan.lines.entries()) {
     const isFrontmatter = scan.frontmatterEndOffset !== undefined && index > 0 && index < scan.frontmatterEndOffset
     if (!entry.structural && !isFrontmatter) continue
-    const match = /^([\w一-鿿]+)\s*[:：]\s*(.*)$/.exec(entry.text.trim())
+    // BUG-1205：列表式 meta（`- 字段: 值` / `* ` / `1. `）先剥列表标记，再走同一 `字段: 值` regex。
+    const fieldText = entry.text.trim().replace(/^(?:[-*+]|\d+[.)])\s+/, '')
+    const match = /^([\w一-鿿]+)\s*[:：]\s*(.*)$/.exec(fieldText)
     if (match === null) continue
     // 两个捕获组在 `match !== null` 时必然存在（正则 `(.*)`）；String 避免不可达的 `??` 分支/断言空洞。
     const key = String(match[1])
@@ -212,6 +217,20 @@ export function metaProblemsOf(fields: ReadonlyMap<string, string>): string[] {
   if (slug !== '' && /^\d{4}-\d{2}-\d{2}-/.test(slug)) problems.push('slug 字段写剥前缀形式（不带日期前缀——日期住 kickoff 字段）')
   return problems
 }
+/**
+ * BUG-1188：台账 slug 与成品 slug 的基名双向匹配（`2026-11-05-foo` ↔ `foo`）——与卷宗 BUG-546 的
+ * `motionSlugMatches` 同判据；日期前缀不改变身份。台账解析本身不改。
+ */
+export function ledgerHasSlug(ledgerSlugs: ReadonlySet<string>, slug: string): boolean {
+  if (ledgerSlugs.has(slug)) return true
+  const base = slugFromDirName(slug)
+  if (base !== slug && ledgerSlugs.has(base)) return true
+  for (const candidate of ledgerSlugs) {
+    if (slugFromDirName(candidate) === base) return true
+  }
+  return false
+}
+
 /** 把扫描结果折成稳定目录（kickoff 倒序、同日起 slug 升序）。 */
 export function buildDeliverablesCatalog(input: {
   readonly entries: readonly CatalogScanEntry[]
@@ -232,7 +251,7 @@ export function buildDeliverablesCatalog(input: {
       root: entry.root,
       dir: entry.dir,
       path: `${entry.root}/${entry.dir}/final.md`,
-      ledgered: input.ledgerSlugs.has(slug),
+      ledgered: ledgerHasSlug(input.ledgerSlugs, slug),
       presented: entry.presented ?? null,
       metaProblem: metaProblems.length === 0 ? null : metaProblems.join('；'),
     })

@@ -124,7 +124,9 @@ export function parseMeta(body: string): ParsedMeta {
   for (const [index, entry] of structuralLines(normalized).entries()) {
     const isFrontmatter = fmEnd !== -1 && index > 0 && index < fmEnd
     if (!entry.structural && !isFrontmatter) continue
-    const m = /^([\w一-鿿]+)\s*[:：]\s*(.*)$/.exec(entry.text.trim())
+    // BUG-1205：列表式 meta（`- 字段: 值` / `* ` / `1. `）先剥列表标记，再走同一 `字段: 值` regex。
+    const fieldText = entry.text.trim().replace(/^(?:[-*+]|\d+[.)])\s+/, '')
+    const m = /^([\w一-鿿]+)\s*[:：]\s*(.*)$/.exec(fieldText)
     if (m === null) continue
     const key = String(m[1])
     const rawValue = String(m[2]).trim()
@@ -152,6 +154,8 @@ export const META_LEGACY_FIELD_NAMES: Readonly<Record<string, string>> = {
   类型: 'type',
   结果: 'result',
   一句话结论: 'summary',
+  启动日期: 'kickoff',
+  产品类型: 'type',
 }
 
 /**

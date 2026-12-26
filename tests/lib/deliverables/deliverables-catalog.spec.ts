@@ -78,3 +78,52 @@ describe('BUG-1068：parseMeta 保留 # 文本且不静默清空非法引号值'
     expect(meta.problems).toEqual(['quoted: trailing-after-quote'])
   })
 })
+
+// 负例留证 2026-12-27：ledgered 直接用 ledgerSlugs.has(slug) → 日期前缀 slug 对不上基名台账行，BUG-1188 用例红；基名双向匹配后绿。BUG-1188
+// 负例留证 2026-12-27：parseMeta 只认行首字段 → 列表式 meta（- 字段: 值）解析 0 字段，BUG-1205 用例红；剥列表标记 + 旧词映射后绿。BUG-1205
+describe('BUG-1188 / BUG-1205：台账基名匹配与列表式 meta', () => {
+  it('BUG-1188：日期前缀 slug 用基名匹配 ledger → ledgered true；无基名匹配仍 false；反向也匹配', async () => {
+    const { buildDeliverablesCatalog, ledgerHasSlug } = await import('../../../packages/company-pack/src/lib/deliverables/deliverables-catalog.ts')
+    const fields = (slug: string) => new Map<string, string>([['slug', slug], ['kickoff', '2026-11-05'], ['type', 'decision'], ['summary', 's']])
+    const catalog = buildDeliverablesCatalog({
+      entries: [
+        { root: '.dsh-company/deliverables', dir: '2026-11-05-reconciliation-product', fields: fields('2026-11-05-reconciliation-product'), final: true },
+        { root: '.dsh-company/deliverables', dir: '2026-11-06-not-in-ledger', fields: fields('2026-11-06-not-in-ledger'), final: true },
+      ],
+      ledgerSlugs: new Set(['reconciliation-product']),
+      generatedAt: '2026-12-27T00:00:00Z',
+    })
+    const bySlug = new Map(catalog.entries.map(entry => [entry.slug, entry]))
+    expect(bySlug.get('2026-11-05-reconciliation-product')?.ledgered).toBe(true)
+    expect(bySlug.get('2026-11-06-not-in-ledger')?.ledgered).toBe(false)
+    expect(catalog.counts.unledgered).toBe(1)
+    expect(ledgerHasSlug(new Set(['2026-11-05-foo']), 'foo')).toBe(true)
+    expect(ledgerHasSlug(new Set(['foo']), 'bar')).toBe(false)
+  })
+
+  it('BUG-1205：列表式 meta 解析出字段，启动日期/产品类型 legacy 词可读，且 tools 孪生同判据', async () => {
+    const { metaFieldOf, metaProblemsOf } = await import('../../../packages/company-pack/src/lib/deliverables/deliverables-catalog.ts')
+    const { parseMeta: parseMetaTools } = await import('../../../tools/lib/company/deliverables.ts')
+    const body = [
+      '# meta',
+      '',
+      '- 事项: MindsLeap 心智悦动融资 BP',
+      '- slug: mindsleap-fundraising-bp',
+      '- 启动日期: 2026-12-08',
+      '- 产品类型: 不适用（对外融资材料，非产品定义件）',
+      '- 一句话结论: 主线收敛为「AI 原生组织转型的产业化交付网络」',
+    ].join('\n')
+    const meta = parseMeta(body)
+    expect(meta.fields.size).toBeGreaterThan(0)
+    expect(meta.fields.get('slug')).toBe('mindsleap-fundraising-bp')
+    expect(metaFieldOf(meta.fields, 'kickoff')).toBe('2026-12-08')
+    expect(metaFieldOf(meta.fields, 'type')).toContain('对外融资材料')
+    expect(metaFieldOf(meta.fields, 'summary')).toContain('主线收敛为')
+    // 两侧 parseMeta 对列表式同判据（字段逐字相同）
+    const toolsMeta = parseMetaTools(body)
+    expect([...toolsMeta.fields.entries()]).toEqual([...meta.fields.entries()])
+    // 正常 line 解析不受影响
+    expect(parseMeta('kickoff: 2026-12-08\ntype: decision\n').fields.get('type')).toBe('decision')
+    expect(metaProblemsOf(parseMeta('kickoff: 2026-12-08\ntype: decision\n').fields)).toEqual([])
+  })
+})
