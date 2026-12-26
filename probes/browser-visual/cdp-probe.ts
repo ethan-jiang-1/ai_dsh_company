@@ -568,6 +568,64 @@ const closeGetStarted = async (): Promise<unknown> => {
   return res
 }
 
+/**
+ * 串联清理首启引导模态（预览版说明 → Get started），并确认 `#root` 解除 `inert`。
+ * 两个模态都经 `OnboardingModal` 把 `#root.inert` 置为 true；不先清理的话，
+ * `Menu.tsx` 的 MutationObserver 会在点开工作区菜单的同一拍把它立刻关掉。
+ */
+const dismissOnboardingModals = async (): Promise<void> => {
+  if (attachPort !== undefined) {
+    if (verdict.getStarted === undefined || verdict.getStarted === 'absent') {
+      verdict.getStarted = 'skipped-attach'
+    }
+    return
+  }
+  const noticeNames = ['Internal Testing Notice', 'Preview Notice', '内部测试说明', '预览版说明']
+  const pushDismissed = (label: string): void => {
+    if (!verdict.modalsDismissed.includes(label)) verdict.modalsDismissed.push(label)
+  }
+  for (let pass = 0; pass < 3; pass += 1) {
+    let acted = false
+    for (const name of noticeNames) {
+      const dismissed = await evaluate(`(() => {
+        const dialogs = [...document.querySelectorAll('[role="dialog"]')];
+        const dlg = dialogs.find(d => (d.innerText ?? '').includes(${JSON.stringify(name)}));
+        if (dlg === undefined) return 'absent';
+        const btn = [...dlg.querySelectorAll('button')].find(b => {
+          const text = (b.textContent ?? '').trim();
+          return text.includes('Continue') || text.includes('继续');
+        });
+        if (btn === undefined) return 'no-continue';
+        btn.click();
+        return 'dismissed';
+      })()`)
+      if (dismissed === 'dismissed') {
+        pushDismissed(name)
+        acted = true
+      }
+    }
+    const getStarted = await closeGetStarted()
+    if (getStarted === 'dismissed') {
+      verdict.getStarted = 'dismissed'
+      pushDismissed('Get started')
+      acted = true
+    } else if (verdict.getStarted !== 'dismissed') {
+      verdict.getStarted = getStarted
+    }
+    const cleared = await waitForCondition(
+      'document.querySelector(\'[role="dialog"]\') === null && document.getElementById(\'root\')?.inert !== true',
+      800,
+      80,
+    )
+    if (cleared && !acted) break
+    if (cleared) {
+      // 刚点掉 step-1 模态后，step-2（Get started）可能紧随异步配置写入挂载；短等一拍确认。
+      const stayClear = !(await waitForCondition('document.querySelector(\'[role="dialog"]\') !== null', 250, 50))
+      if (stayClear) break
+    }
+  }
+}
+
 /** 失败现场：截图 + body 文本 + verdict + console，落到 runtime 诊断区（不再只打印 JSON）。 */
 async function writeEvidence(reason: string): Promise<string> {
   const dir = diagnosisDir(repositoryRoot, 'cdp-probe')
@@ -601,6 +659,7 @@ try {
   )
   let composerReady = false
   if (shellReady) {
+    await dismissOnboardingModals()
     const onHqOnly = await evaluate(`(() => {
       const hq = document.querySelector('[data-hq-container="960"]') !== null;
       const composer = document.querySelector('[data-composer-input][contenteditable="true"]') !== null;
@@ -621,8 +680,11 @@ try {
   verdict.composerReady = composerReady
   // BUG-1181：全新浏览器上下文没有已选工作区时，从 HQ「返回对话」后聊天 hero 停在「选择工作区」，
   // [data-composer-input][contenteditable="true"] 不存在 → composerReady=false（window --restart 自检
-  // 与 ui-scene --isolated 偶发 FAIL）。像用户一样：点工作区 chip → 选一个工作区 → 点「新会话」。
+  // 与 ui-scene --isolated 偶发 FAIL）。像用户一样：先清引导模态解 inert，点工作区 chip 选盘并等
+  // openWorkspace 落会话，必要时再点「新会话」。
   const pickWorkspaceWhenUnselected = async (): Promise<boolean> => {
+    await dismissOnboardingModals()
+    await waitForCondition('document.getElementById(\'root\')?.inert !== true', 2000, 100)
     // 聊天 hero 可能还在渲染（高负载下 12s 预算不够）——先等「选择工作区」态出现。
     await waitForCondition('/选择工作区|Choose a? ?workspace/i.test(document.body.innerText)', 5000, 100)
     const bodyText = await evaluate('document.body.innerText').catch(() => '')
@@ -644,7 +706,11 @@ try {
     })()`) === true
     if (!chosen) return false
     await waitForCondition('document.querySelectorAll(\'[role="menuitem"]\').length === 0', 4000, 100)
-    for (let attempt = 0; attempt < 3; attempt += 1) {
+    // onPick(workspaceId) 触发异步 openWorkspace；先等它挂出 composer，避免立即点「新会话」被 beginNavigation 中止。
+    if (await waitForCondition('document.querySelector(\'[data-composer-input][contenteditable="true"]\') !== null', 8000, 200)) {
+      return true
+    }
+    for (let attempt = 0; attempt < 2; attempt += 1) {
       await evaluate(`(() => {
         const btn = [...document.querySelectorAll('button')].find(b => /^(新会话|New Session)/.test((b.textContent ?? '').trim()));
         if (btn !== undefined) btn.click();
@@ -674,32 +740,8 @@ try {
     }
   }
 
-  // 首启双模态（0.2.0 起两个：Internal Testing Notice + Preview Notice；Continue 同名按钮）。
-  // 每个新浏览器上下文都会再弹——CDP 探针每次都是新上下文，必须处理。
-  // 2026-11-12：DSH 的预览版说明在中文界面下标题/按钮是中文；只认英文会让隔离金样被模态挡住（实测）。
-  for (const name of attachPort === undefined ? ['Internal Testing Notice', 'Preview Notice', '内部测试说明', '预览版说明'] : []) {
-    const dismissed = await evaluate(`(() => {
-      const dialogs = [...document.querySelectorAll('[role="dialog"]')];
-      const dlg = dialogs.find(d => (d.innerText ?? '').includes(${JSON.stringify(name)}));
-      if (dlg === undefined) return 'absent';
-      const btn = [...dlg.querySelectorAll('button')].find(b => {
-        const text = (b.textContent ?? '').trim();
-        return text.includes('Continue') || text.includes('继续');
-      });
-      if (btn === undefined) return 'no-continue';
-      btn.click();
-      return 'dismissed';
-    })()`)
-    if (dismissed === 'dismissed') verdict.modalsDismissed.push(name)
-  }
-  // 隔离 home 没配凭据时会出现 “Get started / Add API Key / Sign in” 引导模态；它不是页面崩溃，
-  // 但会挡截图与点击。关掉它（有 Close 按钮点 Close，否则点右上角 ×），让空壳可见。
-  const getStarted = attachPort === undefined ? await closeGetStarted() : 'skipped-attach'
-  verdict.getStarted = getStarted
-  if (getStarted === 'dismissed') verdict.modalsDismissed.push('Get started')
-  if (verdict.modalsDismissed.length > 0) {
-    await waitForCondition('document.querySelector(\'[role="dialog"]\') === null', 1000, 100)
-  }
+  // 首启引导模态复检（可能晚于壳就绪 1–2s 出现）；已在 shellReady 后清过时此处秒退。
+  await dismissOnboardingModals()
 
   // 品牌（AppFrame 主标题，DSH_CLIENT_TITLE 构建期注入）
   verdict.brandPresent = await evaluate('/DSH (梦之队|Dream Team)/.test(document.body.innerText)') === true

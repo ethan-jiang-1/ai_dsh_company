@@ -25,4 +25,22 @@ describe('cdp-probe 工作区未选恢复（BUG-1181）', () => {
     expect(SOURCE).toContain('/选择工作区|Choose a? ?workspace/i')
     expect(SOURCE).toContain('/^(新会话|New Session)/')
   })
+
+  it('先清 OnboardingModal 解除 #root inert 再开工作区菜单，且选盘后先等 openWorkspace 挂出 composer', () => {
+    const callDismiss = SOURCE.indexOf('await dismissOnboardingModals()')
+    const callRecover = SOURCE.indexOf('composerReady = await pickWorkspaceWhenUnselected()')
+    expect(callDismiss).toBeGreaterThan(-1)
+    expect(callRecover).toBeGreaterThan(callDismiss)
+    expect(SOURCE).toContain("document.getElementById(\\'root\\')?.inert !== true")
+
+    const chosenIdx = SOURCE.indexOf('preferred.click()')
+    const waitComposerIdx = SOURCE.indexOf(
+      "waitForCondition('document.querySelector(\\'[data-composer-input][contenteditable=\"true\"]\\') !== null', 8000, 200)",
+      chosenIdx,
+    )
+    const newSessionLoopIdx = SOURCE.indexOf('for (let attempt = 0; attempt < 2; attempt += 1)', chosenIdx)
+    expect(chosenIdx).toBeGreaterThan(-1)
+    expect(waitComposerIdx).toBeGreaterThan(chosenIdx)
+    expect(newSessionLoopIdx).toBeGreaterThan(waitComposerIdx)
+  })
 })
