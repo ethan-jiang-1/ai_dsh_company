@@ -50,6 +50,25 @@ describe('buildDeliverablesCatalog', () => {
 
   it('按 kickoff 倒序、同日起 slug 升序', () => {
     expect(catalog.entries.map(entry => entry.kickoff)).toEqual(['2026-10-18', '2026-10-17', ''])
+    const tied = buildDeliverablesCatalog({
+      generatedAt: '2026-10-19T00:00:00.000Z',
+      ledgerSlugs: new Set(),
+      entries: [
+        {
+          root: '.dsh-company/deliverables',
+          dir: '2026-10-18-z-item',
+          fields: fields({ slug: 'z-item', kickoff: '2026-10-18', type: 'diagnostic', result: 'completed' }),
+          final: true,
+        },
+        {
+          root: '.dsh-company/deliverables',
+          dir: '2026-10-18-a-item',
+          fields: fields({ slug: 'a-item', kickoff: '2026-10-18', type: 'diagnostic', result: 'completed' }),
+          final: true,
+        },
+      ],
+    })
+    expect(tied.entries.map(entry => entry.slug)).toEqual(['a-item', 'z-item'])
   })
 
   it('计数分开活跃 / 归档 / 台账外', () => {

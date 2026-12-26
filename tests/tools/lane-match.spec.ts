@@ -171,6 +171,12 @@ describe('planPrePush 按改动面精准选步', () => {
     expect(prepushScript.targetedSpecs).toContain('tests/repo/structure/entry-import-graph.spec.ts')
     expect(prepushScript.targetedSpecs).toContain('tests/repo/budget/asset-lanes.spec.ts')
 
+    const simRun = planPrePush(['tools/sim/deploy/run.ts'])
+    expect(simRun.targetedSpecs).toContain('tests/tools/deploy-sim.spec.ts')
+    expect(simRun.targetedSpecs).toContain('tests/tools/sim-registry.spec.ts')
+    expect(simRun.targetedSpecs).toContain('tests/tools/pev-audit.spec.ts')
+    expect(simRun.targetedSpecs).toContain('tests/tools/deploy-assets.spec.ts')
+
     const probePlan = planPrePush(['probes/lib/x.ts', 'probes/analyze/orient-probe.ts'])
     expect(probePlan.relatedFiles).toEqual(['probes/lib/x.ts'])
     expect(probePlan.targetedSpecs).toEqual(['tests/repo/structure/entry-import-graph.spec.ts'])

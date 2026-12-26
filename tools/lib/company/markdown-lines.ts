@@ -22,8 +22,7 @@ export function structuralLines(text: string): CompanyMarkdownLine[] {
   let inComment = false
   // BUG-1142：frontmatter 边界与 core `frontmatterEndOffset` 同判据（要求块内有合法映射键；拒绝散文/空块/无空格冒号块）。
   const fmEnd = frontmatterEndIndex(raw)
-  for (let index = 0; index < raw.length; index += 1) {
-    const line = raw[index] ?? ''
+  for (const [index, line] of raw.entries()) {
     if (index <= fmEnd) { out.push({ text: line, structural: false }); continue }
     if (fence !== null) {
       out.push({ text: line, structural: false })
@@ -41,8 +40,8 @@ export function structuralLines(text: string): CompanyMarkdownLine[] {
     }
     const fenceMatch = /^\s*(`{3,}|~{3,})/.exec(line)
     if (fenceMatch !== null) {
-      const marker = fenceMatch[1] ?? '```'
-      fence = { char: marker[0] ?? '`', length: marker.length }
+      const marker = fenceMatch[0].trimStart()
+      fence = { char: marker.charAt(0), length: marker.length }
       out.push({ text: line, structural: false })
       continue
     }
