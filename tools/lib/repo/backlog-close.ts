@@ -6,10 +6,11 @@
  * 2. Rewrite relative Markdown links inside the moved card for its new archive directory depth.
  * 3. Remove the card row from the active pool README and prepend it to the target archive README
  *    (keeping `共 N 张` counts aligned).
- * 4. Rewrite live inbound links pointing to the moved card across `_backlog/`, `docs/`, and active `notes/`
- *    without ever touching sealed `notes/archived/` files.
- * 5. Detect active `_backlog/research/<topic>/` directories whose consumers are all settled
- *    (and optionally plan archiving them into `_backlog/_archive/research/<topic>/`).
+ * 4. Rewrite live inbound links pointing to moved cards/research across all `md-links` source trees
+ *    (`sourceMarkdownFiles`), `tests/`, and `_backlog/_archive/` without ever touching sealed `notes/archived/`.
+ * 5. Detect active `_backlog/research/<topic>/` directories whose consumers are all settled (for both
+ *    issue and bug cards) and optionally plan archiving them into `_backlog/_archive/research/<topic>/`
+ *    while preserving relative links to non-Markdown assets (`.html`, `.png`, subdirs).
  */
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join, posix, relative } from 'node:path'
@@ -99,12 +100,27 @@ function relativeHref(fromDirPosix: string, targetRelPosix: string): string {
   return rel
 }
 
+function resolveMovedTarget(
+  resolvedOld: string,
+  pathMap: ReadonlyMap<string, string>,
+  dirPrefixMap: ReadonlyMap<string, string>,
+): string | undefined {
+  const exact = pathMap.get(resolvedOld)
+  if (exact !== undefined) return exact
+  for (const [oldDir, newDir] of dirPrefixMap) {
+    if (resolvedOld === oldDir) return newDir
+    if (resolvedOld.startsWith(`${oldDir}/`)) return `${newDir}${resolvedOld.slice(oldDir.length)}`
+  }
+  return undefined
+}
+
 /** Recompute all relative links inside a moved Markdown file given its old and new repo-relative paths. */
 export function rebaseMovedFileLinks(
   text: string,
   fromRel: string,
   toRel: string,
   pathMap: ReadonlyMap<string, string> = new Map(),
+  dirPrefixMap: ReadonlyMap<string, string> = new Map(),
 ): string {
   const fromDir = posix.dirname(fromRel)
   const toDir = posix.dirname(toRel)
@@ -113,18 +129,19 @@ export function rebaseMovedFileLinks(
     const { pathPart, hashPart } = splitHref(href)
     if (pathPart === '') return href
     const resolvedOld = normalizePosix(posix.join(fromDir, pathPart))
-    const resolvedNew = pathMap.get(resolvedOld) ?? resolvedOld
+    const resolvedNew = resolveMovedTarget(resolvedOld, pathMap, dirPrefixMap) ?? resolvedOld
     const nextRel = posix.relative(toDir, resolvedNew)
     const cleanRel = !nextRel.startsWith('.') && !nextRel.startsWith('/') ? `./${nextRel}` : nextRel
     return `${cleanRel}${hashPart}`
   })
 }
 
-/** Rewrite inbound Markdown links in `docRel` that point to any moved file in `pathMap`. */
+/** Rewrite inbound Markdown links in `docRel` that point to any moved file or directory prefix. */
 export function rewriteInboundLinks(
   text: string,
   docRel: string,
   pathMap: ReadonlyMap<string, string>,
+  dirPrefixMap: ReadonlyMap<string, string> = new Map(),
 ): string {
   const docDir = posix.dirname(docRel)
   return rewriteMarkdownLinksOutsideFences(text, (href) => {
@@ -132,7 +149,7 @@ export function rewriteInboundLinks(
     const { pathPart, hashPart } = splitHref(href)
     if (pathPart === '') return href
     const resolved = normalizePosix(posix.join(docDir, pathPart))
-    const mapped = pathMap.get(resolved)
+    const mapped = resolveMovedTarget(resolved, pathMap, dirPrefixMap)
     if (mapped === undefined) return href
     return `${relativeHref(docDir, mapped)}${hashPart}`
   })
@@ -287,25 +304,32 @@ function walkMarkdownFiles(root: string, relDir: string, skipDirs: ReadonlySet<s
   return out
 }
 
-function topicHasOtherActiveConsumer(
-  root: string,
-  topicRel: string,
-  movingCardRel: string,
-): boolean {
+function consumerLinksOfTopic(root: string, topicRel: string): string[] {
   const bannerPath = join(root, topicRel, 'README.md')
-  if (!existsSync(bannerPath)) return false
+  if (!existsSync(bannerPath)) return []
   const banner = readFileSync(bannerPath, 'utf8')
   const consumerLine = /^>\s*消费者：(.+)$/mu.exec(banner)?.[1]
-  if (consumerLine === undefined) return false
+  if (consumerLine === undefined) return []
+  const targets: string[] = []
   for (const match of consumerLine.matchAll(MD_LINK_RE)) {
     const href = match[2] ?? ''
     if (isExternalHref(href)) continue
     const { pathPart } = splitHref(href)
     if (pathPart === '') continue
-    const resolved = normalizePosix(posix.join(topicRel, pathPart))
+    targets.push(normalizePosix(posix.join(topicRel, pathPart)))
+  }
+  return targets
+}
+
+function topicHasOtherActiveConsumer(
+  root: string,
+  topicRel: string,
+  movingCardRel: string,
+): boolean {
+  for (const resolved of consumerLinksOfTopic(root, topicRel)) {
     if (resolved === movingCardRel) continue
     if (resolved.startsWith('_backlog/_archive/') || resolved.startsWith('notes/archived/')) continue
-    if (resolved.startsWith('_backlog/issues/') || resolved.startsWith('_backlog/bugs/')) return true
+    return true
   }
   return false
 }
@@ -314,11 +338,20 @@ function detectOrphanResearch(root: string, movingCardRel: string): string[] {
   const researchDir = join(root, '_backlog/research')
   if (!existsSync(researchDir)) return []
   const movingText = readFileSync(join(root, movingCardRel), 'utf8')
-  const referencedTopics = new Set<string>()
+  const candidateTopics = new Set<string>()
   for (const match of movingText.matchAll(/research\/([a-z0-9._-]+)\//giu)) {
-    if (match[1] !== undefined) referencedTopics.add(match[1])
+    if (match[1] !== undefined) candidateTopics.add(match[1])
   }
-  if (referencedTopics.size === 0) return []
+  // Also include active research topics whose `> 消费者：` line directly references the closing card
+  // (e.g. bug-hunt topics consumed by `_backlog/bugs/BUG-*.md` even when the bug card has no back-link).
+  for (const entry of readdirSync(researchDir, { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue
+    const topicRel = `_backlog/research/${entry.name}`
+    if (consumerLinksOfTopic(root, topicRel).includes(movingCardRel)) {
+      candidateTopics.add(entry.name)
+    }
+  }
+  if (candidateTopics.size === 0) return []
 
   const activeCardFiles = [
     ...walkMarkdownFiles(root, '_backlog/issues', new Set()),
@@ -327,7 +360,7 @@ function detectOrphanResearch(root: string, movingCardRel: string): string[] {
   const activeCardContents = activeCardFiles.map(rel => readFileSync(join(root, rel), 'utf8'))
 
   const orphans: string[] = []
-  for (const topic of [...referencedTopics].sort()) {
+  for (const topic of [...candidateTopics].sort()) {
     const topicRel = `_backlog/research/${topic}`
     if (!existsSync(join(root, topicRel, 'README.md'))) continue
     const referencedByOtherCard = activeCardContents.some(text => text.includes(`research/${topic}/`))
@@ -375,10 +408,11 @@ export function planBacklogClose(root: string, options: BacklogCloseOptions): Ba
 
   const moves: PlannedMove[] = [{ fromRel, toRel }]
   const pathMap = new Map<string, string>([[fromRel, toRel]])
-  const orphanResearch = isIssue ? detectOrphanResearch(root, fromRel) : []
+  const dirPrefixMap = new Map<string, string>()
+  const orphanResearch = detectOrphanResearch(root, fromRel)
   const warnings: string[] = []
 
-  // Optional research archive planning when all consuming issues are now settled.
+  // Optional research archive planning when all consuming issues/bugs are now settled.
   const researchMoves: Array<{ readonly oldDir: string; readonly newDir: string; readonly files: readonly string[] }> = []
   if (options.archiveResearch === true) {
     for (const topicRel of orphanResearch) {
@@ -390,6 +424,7 @@ export function planBacklogClose(root: string, options: BacklogCloseOptions): Ba
       }
       const topicFiles = walkMarkdownFiles(root, topicRel, new Set())
       moves.push({ fromRel: topicRel, toRel: destTopicRel })
+      dirPrefixMap.set(topicRel, destTopicRel)
       for (const f of topicFiles) {
         pathMap.set(f, f.replace(topicRel, destTopicRel))
       }
@@ -397,7 +432,7 @@ export function planBacklogClose(root: string, options: BacklogCloseOptions): Ba
     }
   } else if (orphanResearch.length > 0) {
     warnings.push(
-      `detected settled research topic(s) with zero remaining active issues: ${orphanResearch.join(', ')} (re-run with --archive-research to archive together)`,
+      `detected settled research topic(s) with zero remaining active consumers: ${orphanResearch.join(', ')} (re-run with --archive-research to archive together)`,
     )
   }
 
@@ -405,7 +440,7 @@ export function planBacklogClose(root: string, options: BacklogCloseOptions): Ba
 
   // 1. Rebase existing card links FIRST, then update metadata/destination (so target-relative --destination links stay intact).
   const rawCard = readFileSync(absCard, 'utf8')
-  const rebasedRaw = rebaseMovedFileLinks(rawCard, fromRel, toRel, pathMap)
+  const rebasedRaw = rebaseMovedFileLinks(rawCard, fromRel, toRel, pathMap, dirPrefixMap)
   const updatedCard = updateCardMetadata(rebasedRaw, outcome, options.review, options.destination)
   writes.set(toRel, updatedCard)
 
@@ -438,7 +473,7 @@ export function planBacklogClose(root: string, options: BacklogCloseOptions): Ba
       if (basename(oldFile) === 'README.md') {
         content = stampResearchArchiveBanner(content, options.date)
       }
-      const rebased = rebaseMovedFileLinks(content, oldFile, newFile, pathMap)
+      const rebased = rebaseMovedFileLinks(content, oldFile, newFile, pathMap, dirPrefixMap)
       if (basename(oldFile) === 'README.md') archivedBannerText = rebased
       writes.set(newFile, rebased)
     }
@@ -475,7 +510,7 @@ export function planBacklogClose(root: string, options: BacklogCloseOptions): Ba
     const abs = join(root, rel)
     if (!existsSync(abs)) continue
     const current = writes.get(rel) ?? readFileSync(abs, 'utf8')
-    const rewritten = rewriteInboundLinks(current, rel, pathMap)
+    const rewritten = rewriteInboundLinks(current, rel, pathMap, dirPrefixMap)
     if (rewritten !== current) writes.set(rel, rewritten)
   }
 

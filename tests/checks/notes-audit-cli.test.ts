@@ -327,6 +327,18 @@ test('W4-S1：notes:for-diff 按 git diff 批量汇总活跃 Owns Note 与 rejec
       { cwd: root, encoding: 'utf8' },
     )
     assert.equal(badDate.status, 2)
+
+    // 盲审回归（WARNING 5）：相对 --root 路径下 notes-archive 必须成功执行 git mv（暂存区呈 R），不得静默退回 renameSync
+    const parentDir = dirname(root)
+    const relRoot = root.slice(parentDir.length + 1)
+    const relMove = spawnSync(
+      process.execPath,
+      ['--import', TSX_LOADER, join(process.cwd(), 'tools/repo/notes-archive.ts'), '--root', relRoot, '--note', 'notes/implemented/process/2026-12-26-cn.md', '--date', '2026-12-26', '--no-seal'],
+      { cwd: parentDir, encoding: 'utf8' },
+    )
+    assert.equal(relMove.status, 0, relMove.stderr)
+    const st = git(['status', '--short'])
+    assert.match(st.stdout, /^RM\s+notes\/implemented\/process\/2026-12-26-cn\.md -> notes\/archived\/process\/2026-12-26-cn\.md/m)
   } finally {
     rmSync(root, { recursive: true, force: true })
   }

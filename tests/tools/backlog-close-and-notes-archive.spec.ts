@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { backlogLivenessProblems } from '../../checks/lib/backlog-liveness.ts'
+import { noteEdgeProblems } from '../../tools/lib/core/agent-note-edges.ts'
 import { validateMarkdownLinks } from '../../tools/lib/core/markdown-links.ts'
 import { applyBacklogClosePlan, planBacklogClose } from '../../tools/lib/repo/backlog-close.ts'
 import { applyNotesArchivePlan, planNotesArchive, stampArchivedHeader } from '../../tools/lib/repo/notes-archive.ts'
@@ -409,5 +410,186 @@ describe('W4-S1：backlog-close 与 notes-archive 纯逻辑沙盒闭环', () => 
       .toContain('../../../notes/archived/process/2026-12-26-reg.md')
     expect(validateMarkdownLinks(root).violations).toEqual([])
     expect(backlogLivenessProblems(join(root, '_backlog'))).toEqual([])
+  })
+
+  it('终审回归：非 md 研究资产链接保留、bug 卡独占研究同迁、docs 消费者保住研究、notes-archive 同步改写 Supersedes 过 noteEdgeProblems', () => {
+    const root = mkdtempSync(join(tmpdir(), 'w4-round2-reg-'))
+    sandboxes.push(root)
+    seedBacklogSkeleton(root)
+
+    write(root, 'docs/policy.md', '# Policy\n')
+    write(root, 'tests/tools/pin.spec.ts', '// pin\n')
+
+    // 1. BLOCKER 1: non-.md asset (prototype.html + ux/shot.png) inside moved research topic stays relative
+    const resIndex = [
+      '# research',
+      '| [proto-topic](proto-topic/README.md) |',
+      '| [bug-topic](bug-topic/README.md) |',
+      '| [doc-topic](doc-topic/README.md) |',
+      '',
+    ].join('\n')
+    write(root, '_backlog/research/README.md', resIndex)
+    const archResIndex = [
+      '# archived research',
+      '（共 0 题）',
+      '| 名头 | 材料 | 历史消费者 | 产出的卡 | 归档 |',
+      '|---|---|---|---|---|',
+      '',
+    ].join('\n')
+    write(root, '_backlog/_archive/research/README.md', archResIndex)
+    write(root, '_backlog/_archive/settled_issues/README.md', '# settled\n（共 0 张）\n| 日期 | 结论卡 | 状态 | 标题 |\n|---|---|---|---|\n')
+    write(root, '_backlog/_archive/fixed_bugs/README.md', '# fixed\n（共 0 张）\n| BUG | 状态 | opened | 标题 |\n|---|---|---|---|\n')
+    write(root, '_backlog/research/proto-topic/prototype.html', '<html>ok</html>\n')
+    write(root, '_backlog/research/proto-topic/ux/shot.png', 'png\n')
+    write(root, '_backlog/research/proto-topic/README.md', [
+      '---',
+      'status: 已定性',
+      'opened: 2026-12-26',
+      '---',
+      '# Proto Topic',
+      '> 问题：原型调研',
+      '> 消费者：[t1](../../issues/2026-12-26-t1.md)',
+      '> 产出的卡：[t1](../../issues/2026-12-26-t1.md)',
+      '> 结论：完成',
+      '',
+      '## 材料',
+      '- [原型](prototype.html)',
+      '- [截图](ux/shot.png)',
+      '',
+    ].join('\n'))
+    write(root, '_backlog/issues/README.md', '# issues\n| [2026-12-26-t1.md](2026-12-26-t1.md) |\n| [2026-12-26-t3.md](2026-12-26-t3.md) |\n')
+    write(root, '_backlog/issues/2026-12-26-t1.md', [
+      '---',
+      'status: 待落地',
+      'opened: 2026-12-26',
+      '---',
+      '# T1',
+      '> 立卡：2026-12-26 ｜ 状态：待落地 ｜ 类型：Task ｜ 毕业：做 ｜ 可关闭：否',
+      '> **结论/去向**：note — 待定',
+      '> **来源研究**：[proto](../research/proto-topic/README.md) · [html](../research/proto-topic/prototype.html)',
+      '',
+    ].join('\n'))
+    write(root, 'notes/implemented/process/2026-12-01-old.md', [
+      '# Agent Note: old',
+      '',
+      'Status: implemented',
+      '',
+      '> Owns: `docs/policy.md`',
+      '> Pin: `tests/tools/pin.spec.ts`',
+      '> Supersedes: 无',
+      '',
+    ].join('\n'))
+    write(root, 'notes/implemented/process/2026-12-26-new.md', [
+      '# Agent Note: new',
+      '',
+      'Status: implemented',
+      '',
+      '> Owns: `tests/tools/pin.spec.ts`',
+      '> Pin: `tests/tools/pin.spec.ts`',
+      '> Supersedes: 部分 notes/implemented/process/2026-12-01-old.md（收口替代）',
+      '',
+      '详见 `notes/implemented/process/2026-12-01-old.md`。',
+      '',
+    ].join('\n'))
+
+    const protoPlan = planBacklogClose(root, {
+      cardRel: '_backlog/issues/2026-12-26-t1.md',
+      review: 'agent — BLOCKER=0',
+      destination: 'note — 已落于 [new](../../../notes/implemented/process/2026-12-26-new.md)',
+      date: '2026-12-26',
+      archiveResearch: true,
+    })
+    applyBacklogClosePlan(root, protoPlan)
+    const archivedProtoReadme = readFileSync(join(root, '_backlog/_archive/research/proto-topic/README.md'), 'utf8')
+    expect(archivedProtoReadme).toContain('[原型](./prototype.html)')
+    expect(archivedProtoReadme).toContain('[截图](./ux/shot.png)')
+    expect(archivedProtoReadme).not.toContain('../../../research/proto-topic')
+    const archivedT1 = readFileSync(join(root, '_backlog/_archive/settled_issues/2026-12-26-t1.md'), 'utf8')
+    expect(archivedT1).toContain('[html](../research/proto-topic/prototype.html)')
+
+    // 2. BLOCKER 2: closing a bug card that is sole consumer of an active research topic detects & archives it
+    write(root, '_backlog/bugs/README.md', '# bugs\n| [BUG-999](BUG-999-test.md) |\n')
+    write(root, '_backlog/bugs/BUG-999-test.md', [
+      '---',
+      'status: 修复就绪',
+      'severity: P1',
+      'opened: 2026-12-26',
+      '---',
+      '# BUG-999：独占研究缺陷',
+      '> 严重级别：P1 ｜ 发现：2026-12-26 ｜ 状态：修复就绪',
+      '',
+    ].join('\n'))
+    write(root, '_backlog/research/bug-topic/README.md', [
+      '---',
+      'status: 已定性',
+      'opened: 2026-12-26',
+      '---',
+      '# Bug Topic',
+      '> 问题：缺陷根因调研',
+      '> 消费者：[BUG-999](../../bugs/BUG-999-test.md)',
+      '> 产出的卡：[BUG-999](../../bugs/BUG-999-test.md)',
+      '> 结论：根因明确',
+      '',
+    ].join('\n'))
+    const bugPlan = planBacklogClose(root, {
+      cardRel: '_backlog/bugs/BUG-999-test.md',
+      review: 'agent — BLOCKER=0',
+      date: '2026-12-26',
+      archiveResearch: true,
+    })
+    expect(bugPlan.orphanResearch).toEqual(['_backlog/research/bug-topic'])
+    applyBacklogClosePlan(root, bugPlan)
+    expect(existsSync(join(root, '_backlog/_archive/research/bug-topic/README.md'))).toBe(true)
+
+    // 3. WARNING 4: live docs/ consumer in > 消费者： prevents classifying research as orphan
+    write(root, '_backlog/research/doc-topic/README.md', [
+      '---',
+      'status: 已定性',
+      'opened: 2026-12-26',
+      '---',
+      '# Doc Topic',
+      '> 问题：被活文档引用的研究',
+      '> 消费者：[t3](../../issues/2026-12-26-t3.md) · [policy](../../../docs/policy.md)',
+      '> 产出的卡：[t3](../../issues/2026-12-26-t3.md)',
+      '> 结论：长期参考',
+      '',
+    ].join('\n'))
+    write(root, '_backlog/issues/2026-12-26-t3.md', [
+      '---',
+      'status: 待落地',
+      'opened: 2026-12-26',
+      '---',
+      '# T3',
+      '> 立卡：2026-12-26 ｜ 状态：待落地 ｜ 类型：Task ｜ 毕业：做 ｜ 可关闭：否',
+      '> **结论/去向**：note — 待定',
+      '> **来源研究**：[doc-topic](../research/doc-topic/README.md)',
+      '',
+    ].join('\n'))
+    const docConsumerPlan = planBacklogClose(root, {
+      cardRel: '_backlog/issues/2026-12-26-t3.md',
+      review: 'agent — BLOCKER=0',
+      destination: 'note — 已落于 [new](../../../notes/implemented/process/2026-12-26-new.md)',
+      date: '2026-12-26',
+      archiveResearch: true,
+    })
+    expect(docConsumerPlan.orphanResearch).toEqual([])
+    applyBacklogClosePlan(root, docConsumerPlan)
+    expect(backlogLivenessProblems(join(root, '_backlog'))).toEqual([])
+
+    // 4. BLOCKER 3: notes-archive rewrites repo-relative > Supersedes: & backticked path so noteEdgeProblems stays clean
+    const archiveOldPlan = planNotesArchive(root, {
+      noteRel: 'notes/implemented/process/2026-12-01-old.md',
+      date: '2026-12-26',
+    })
+    applyNotesArchivePlan(root, archiveOldPlan)
+    const updatedNew = readFileSync(join(root, 'notes/implemented/process/2026-12-26-new.md'), 'utf8')
+    expect(updatedNew).toContain('> Supersedes: 部分 notes/archived/process/2026-12-01-old.md（收口替代）')
+    expect(updatedNew).toContain('详见 `notes/archived/process/2026-12-01-old.md`。')
+    expect(noteEdgeProblems({
+      text: updatedNew,
+      file: 'notes/implemented/process/2026-12-26-new.md',
+      lifecycle: 'implemented',
+      root,
+    })).toEqual([])
   })
 })

@@ -5,10 +5,10 @@
  * 1. Validate source `notes/implemented/<class>/<file>.md` has `Status: implemented` at line 3.
  * 2. Insert `Archived: YYYY-MM-DD` at line 4 (exact line required by `notes-seal.ts`) without
  *    touching any outbound link in the archived note itself.
- * 3. Rewrite live inbound links pointing to the archived Note across `docs/`, active `notes/`
- *    (`implemented`/`proposed`/`rejected`), active `_backlog/` (`issues`/`bugs`/`research`),
- *    and root entry docs (`AGENTS.md`, `README.md`) — NEVER modifying sealed `notes/archived/`
- *    or `_backlog/_archive/` files.
+ * 3. Rewrite live inbound links & repo-relative `> Supersedes:` / backticked references pointing to the
+ *    archived Note across all `md-links` source trees (`sourceMarkdownFiles`), `tests/`, and
+ *    `_backlog/_archive/settled_issues/` (enforced by `backlog-liveness` `去向=note`) — NEVER modifying
+ *    sealed `notes/archived/` files.
  */
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join, posix, relative } from 'node:path'
@@ -65,6 +65,34 @@ export function stampArchivedHeader(text: string, date: string): string {
   return next.join('\n')
 }
 
+function rewriteRepoPathReferencesOutsideFences(
+  text: string,
+  fromRel: string,
+  toRel: string,
+): string {
+  const escaped = fromRel.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')
+  const supersRe = new RegExp(`(^>\\s*Supersedes:[^\\n]*?)${escaped}`, 'u')
+  const backtickRe = new RegExp(`(\`${escaped}(?:#[^\`\\s]*)?\`)`, 'gu')
+  const lines = text.split('\n')
+  let inFence = false
+  const out = lines.map((line) => {
+    if (/^\s*(?:`{3,}|~{3,})/u.test(line)) {
+      inFence = !inFence
+      return line
+    }
+    if (inFence) return line
+    let next = line
+    if (supersRe.test(next)) {
+      next = next.replace(supersRe, (_m, prefix: string) => `${prefix}${toRel}`)
+    }
+    if (next.includes(`\`${fromRel}`)) {
+      next = next.replace(backtickRe, (span: string) => span.replace(fromRel, () => toRel))
+    }
+    return next
+  })
+  return out.join('\n')
+}
+
 /** Build a deterministic archive plan for a live implemented Note without mutating any sealed archive file. */
 export function planNotesArchive(root: string, options: NotesArchiveOptions): NotesArchivePlan {
   const fromRel = normalizePosix(options.noteRel)
@@ -104,7 +132,8 @@ export function planNotesArchive(root: string, options: NotesArchiveOptions): No
     const abs = join(root, rel)
     if (!existsSync(abs)) continue
     const current = readFileSync(abs, 'utf8')
-    const rewritten = rewriteInboundLinks(current, rel, pathMap)
+    const linksRewritten = rewriteInboundLinks(current, rel, pathMap)
+    const rewritten = rewriteRepoPathReferencesOutsideFences(linksRewritten, fromRel, toRel)
     if (rewritten !== current) inboundWrites.push({ rel, content: rewritten })
   }
 
