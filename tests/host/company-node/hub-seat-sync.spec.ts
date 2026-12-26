@@ -165,3 +165,52 @@ describe('Hub seats 快照同步边界分支', () => {
     expect(readFileSync(file, 'utf8')).toBe(before)
   })
 })
+
+describe('collaboration.json 并发写入隔离（W1-S2）', () => {
+  it('syncHubSeatSnapshot 跨 await 期间并发 setCompanyPulseOptIn 后双方更新均保留', async () => {
+    const { setCompanyPulseOptIn } = await import('../../../packages/company-pack/src/host/company-node/hub-pulse-sync.ts')
+    const ws = workspace('concurrent-pulse-and-seats')
+    let releaseSeatsFetch!: () => void
+    const seatsGate = new Promise<void>((resolve) => { releaseSeatsFetch = resolve })
+    let seatsFetchStarted!: () => void
+    const started = new Promise<void>((resolve) => { seatsFetchStarted = resolve })
+
+    const seatPromise = syncHubSeatSnapshot({
+      workspace: ws,
+      token: 'hub-token',
+      fetchImpl: async () => {
+        seatsFetchStarted()
+        await seatsGate
+        return new Response(JSON.stringify({
+          ok: true,
+          seats: [{ seat: 'cfo', nodeId: 'cfo', endpoint: 'http://127.0.0.1:3172' }],
+        }), { status: 200, headers: { 'content-type': 'application/json' } })
+      },
+    })
+
+    await started
+    const pulseResult = await setCompanyPulseOptIn({
+      workspace: ws,
+      enabled: true,
+      hubUrl: 'http://127.0.0.1:3170',
+      hubToken: 'hub-token',
+      fetchImpl: async (url) => {
+        if (url.endsWith('/pulse/opt-in')) {
+          return new Response(JSON.stringify({ ok: true }), { status: 200 })
+        }
+        return new Response(JSON.stringify({ ok: true, finalDocs: 2, seats: [] }), { status: 200 })
+      },
+    })
+    expect(pulseResult.ok).toBe(true)
+
+    releaseSeatsFetch()
+    const seatResult = await seatPromise
+    expect(seatResult.changed).toBe(true)
+
+    const parsed = parseCollaborationSeats(readFileSync(join(ws, '.dsh-company', 'collaboration.json'), 'utf8'))
+    expect(parsed.ok).toBe(true)
+    if (!parsed.ok) return
+    expect(parsed.value.pulseOptIn).toBe(true)
+    expect(parsed.value.seats.cfo?.mode).toBe('remote')
+  })
+})

@@ -31,6 +31,7 @@ export interface CollaborationHubConfig {
 export type Tier1Scope = 'consult-only' | 'draft'
 
 export interface CollaborationSeatsConfig {
+  readonly schemaVersion?: 1
   readonly enabled: boolean
   readonly self?: string
   readonly seats: CollaborationSeatMap
@@ -67,6 +68,7 @@ export const LEGACY_COLLABORATION_SEATS: CollaborationSeatsConfig = Object.freez
 })
 
 interface ParsedCollaborationRecord {
+  readonly schemaVersion?: unknown
   readonly enabled?: unknown
   readonly self?: unknown
   readonly seats?: unknown
@@ -93,11 +95,18 @@ export function parseCollaborationSeats(raw: string): CollaborationSeatsParseRes
     return { ok: false, error: 'collaboration.json top level must be an object' }
   }
   const record = value as ParsedCollaborationRecord
+  let schemaVersion: 1 | undefined
+  if (record.schemaVersion !== undefined) {
+    if (record.schemaVersion !== 1) {
+      return { ok: false, error: `collaboration.json.schemaVersion unsupported (${JSON.stringify(record.schemaVersion)})` }
+    }
+    schemaVersion = 1
+  }
   if (typeof record.enabled !== 'boolean') {
     return { ok: false, error: 'collaboration.json.enabled must be boolean' }
   }
   if (!record.enabled) {
-    return { ok: true, value: { enabled: false, seats: {} } }
+    return { ok: true, value: { ...(schemaVersion === undefined ? {} : { schemaVersion }), enabled: false, seats: {} } }
   }
   if (typeof record.self !== 'string' || !isRoleId(record.self)) {
     return { ok: false, error: 'collaboration.json.self must be a company role id' }
@@ -168,6 +177,7 @@ export function parseCollaborationSeats(raw: string): CollaborationSeatsParseRes
   return {
     ok: true,
     value: {
+      ...(schemaVersion === undefined ? {} : { schemaVersion }),
       enabled: true,
       self: record.self,
       seats: normalized,

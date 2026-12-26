@@ -13,6 +13,7 @@ import {
   type HubSeatSnapshot,
 } from '../../lib/company/collaboration-seats.ts'
 import { defaultCompanyHubFetch, type CompanyHubFetch } from './provider.ts'
+import { withCollaborationWriteLock } from './collaboration-write-lock.ts'
 
 export interface HubSeatSyncOptions {
   readonly workspace: string
@@ -70,9 +71,16 @@ export async function syncHubSeatSnapshot(options: HubSeatSyncOptions): Promise<
     if (typeof parsedRow.seat !== 'string' || typeof parsedRow.nodeId !== 'string' || typeof parsedRow.endpoint !== 'string') continue
     seats.push({ seat: parsedRow.seat, nodeId: parsedRow.nodeId, endpoint: parsedRow.endpoint })
   }
-  const next = collaborationWithHubSeats(read.text, seats)
-  if (!next.ok) throw new Error(`seat snapshot sync: ${next.error}`)
-  if (next.text === read.text) return { changed: false }
-  writeCompanyAtomic(options.workspace, RUN_BUNDLE_PATHS.collaboration, next.text)
-  return { changed: true }
+  return withCollaborationWriteLock(options.workspace, () => {
+    const latest = readFileInsideState(options.workspace, file)
+    if (latest.kind !== 'text') return { changed: false }
+    const latestParsed = parseCollaborationSeats(latest.text)
+    if (!latestParsed.ok) throw new Error(`seat snapshot sync: ${latestParsed.error}`)
+    if (!latestParsed.value.enabled || latestParsed.value.hub === undefined) return { changed: false }
+    const next = collaborationWithHubSeats(latest.text, seats)
+    if (!next.ok) throw new Error(`seat snapshot sync: ${next.error}`)
+    if (next.text === latest.text) return { changed: false }
+    writeCompanyAtomic(options.workspace, RUN_BUNDLE_PATHS.collaboration, next.text)
+    return { changed: true }
+  })
 }

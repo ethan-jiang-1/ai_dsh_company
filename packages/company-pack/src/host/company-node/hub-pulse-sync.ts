@@ -10,6 +10,7 @@ import { parseCollaborationSeats } from '../../lib/company/collaboration-seats.t
 import { parseCollaborationPulse, type CollaborationPulseSeatCount } from '../../lib/company/collaboration-pulse.ts'
 import { RUN_BUNDLE_DIR, RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
 import { defaultCompanyHubFetch, type CompanyHubFetch } from './provider.ts'
+import { withCollaborationWriteLock } from './collaboration-write-lock.ts'
 
 export type PulseOptInResult =
   | { readonly ok: true; readonly enabled: boolean; readonly syncWarning?: string }
@@ -53,23 +54,14 @@ function readCollaboration(workspace: string): {
   return { parsed: parseCollaborationSeats(read.text), root }
 }
 
-const pulseOptInTails = new Map<string, Promise<void>>()
-
-export async function setCompanyPulseOptIn(options: {
+export function setCompanyPulseOptIn(options: {
   readonly workspace: string
   readonly enabled: boolean
   readonly hubUrl?: string
   readonly hubToken?: string
   readonly fetchImpl?: CompanyHubFetch
 }): Promise<PulseOptInResult> {
-  const previous = pulseOptInTails.get(options.workspace) ?? Promise.resolve()
-  const run = previous.then(() => setCompanyPulseOptInUnlocked(options))
-  const tail = run.then(() => undefined, () => undefined)
-  pulseOptInTails.set(options.workspace, tail)
-  void tail.finally(() => {
-    if (pulseOptInTails.get(options.workspace) === tail) pulseOptInTails.delete(options.workspace)
-  })
-  return run
+  return withCollaborationWriteLock(options.workspace, () => setCompanyPulseOptInUnlocked(options))
 }
 
 async function setCompanyPulseOptInUnlocked(options: {

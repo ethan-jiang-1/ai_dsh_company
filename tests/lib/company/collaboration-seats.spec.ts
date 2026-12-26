@@ -185,3 +185,19 @@ describe('BUG-860：Hub 模式缺 endpoint 的席位保留为 company-node', () 
     })).ok).toBe(false)
   })
 })
+
+describe('collaboration.json 可选 schemaVersion 读宽写严（W1-S2）', () => {
+  it('缺省与 schemaVersion:1 合法；高版本或非整数 schemaVersion fail-closed', () => {
+    const base = { enabled: true, self: 'ceo', seats: { cfo: { mode: 'local' } } }
+    expect(parseCollaborationSeats(JSON.stringify(base)).ok).toBe(true)
+    const v1 = parseCollaborationSeats(JSON.stringify({ schemaVersion: 1, ...base }))
+    expect(v1.ok).toBe(true)
+    if (v1.ok) expect(v1.value.schemaVersion).toBe(1)
+    for (const badVersion of [2, 0, -1, '1', 1.5, null]) {
+      const res = parseCollaborationSeats(JSON.stringify({ schemaVersion: badVersion, ...base }))
+      expect(res.ok, String(badVersion)).toBe(false)
+    }
+    const disabledBad = parseCollaborationSeats(JSON.stringify({ schemaVersion: 2, enabled: false, seats: {} }))
+    expect(disabledBad.ok).toBe(false)
+  })
+})

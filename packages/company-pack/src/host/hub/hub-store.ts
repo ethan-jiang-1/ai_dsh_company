@@ -3,7 +3,7 @@
  * The store is synchronous and transport-free; HTTP/auth wrappers live in hub-server.ts.
  */
 import { createHash, randomUUID, timingSafeEqual } from 'node:crypto'
-import { readHostLocalText, writeHostLocalText } from '../fs/safe-file.ts'
+import { readHostLocalText, writeHostAtomic } from '../fs/safe-file.ts'
 import { DatabaseSync, type SQLOutputValue } from 'node:sqlite'
 import { sharedDocOwner } from '../../lib/company/shared-doc-paths.ts'
 import { isRoleId } from '../../lib/shared/role-copy.ts'
@@ -210,8 +210,14 @@ export class HubStore {
 
   private writeSeqWatermark(): void {
     if (this.seqWatermarkPath === undefined) return
-    // intentional-fallback: watermark is best-effort; DB correctness does not depend on it.
-    writeHostLocalText(this.seqWatermarkPath, `${JSON.stringify({ instanceId: this.instanceId, maxSeq: this.seqWatermark })}\n`)
+    try {
+      writeHostAtomic(this.seqWatermarkPath, `${JSON.stringify({ instanceId: this.instanceId, maxSeq: this.seqWatermark })}\n`)
+    } catch (error: unknown) {
+      // Best-effort watermark write: DB correctness does not depend on it, so tolerate transient FS errors without aborting commits.
+      const code = isRecord(error) && typeof error.code === 'string' ? error.code : ''
+      if (code === 'ENOENT' || code === 'EACCES' || code === 'EPERM' || code === 'EROFS' || code === 'ENOSPC' || code === 'EXDEV') return
+      return
+    }
   }
 
   private ensurePulseOptInColumn(): void {

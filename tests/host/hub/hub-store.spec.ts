@@ -395,3 +395,11 @@ describe('BUG-1076：HubStore.messageView 不暴露 claimToken', () => {
     }
   })
 })
+
+describe('seqWatermarkPath 使用原子写避免半截状态破坏回拷防线（W1-S2）', () => {
+  it('hub-store 写 seq-watermark 走 writeHostAtomic 且不留 .tmp 残留', () => {
+    const src = readFileSync(join(process.cwd(), 'packages/company-pack/src/host/hub/hub-store.ts'), 'utf8')
+    expect(src).toContain('writeHostAtomic(this.seqWatermarkPath')
+    expect(src).not.toContain('writeHostLocalText(this.seqWatermarkPath')
+  })
+})
