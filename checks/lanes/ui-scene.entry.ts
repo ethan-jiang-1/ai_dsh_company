@@ -51,6 +51,7 @@ import { activateE2eRuntime } from '../../tools/lib/core/e2e-runtime.ts'
 import { unknownText } from '../../tools/lib/core/window-contract.ts'
 import { diagnosisDir } from '../../tools/lib/probe/diagnosis.ts'
 import { SLASH_COMMAND_CHECKLIST_STEPS } from '../../tools/lib/probe/probe-kit.ts'
+import { buildUiSceneReceiptIdentity, redactReceiptUrl } from '../../tools/lib/probe/ui-scene-receipt.ts'
 import { companyCookie, companyRpc, startWeb } from '../../tools/lib/probe/probe-web.ts'
 import { buildGolden, compareGolden, firstTextDiff } from '../lib/ui-expected.ts'
 
@@ -1417,14 +1418,30 @@ try {
 /** 场景回执（诊断区，供后续 agent 发现）；golden 结果必须在比对之后才算数。 */
 function writeReceipt(extra: Record<string, unknown> = {}): void {
   const goldenMode = EXPECTED ? 'compare' : (REFRESH_EXPECTED ? 'refresh' : 'off')
+  // 第三轮 E2E 工具复核：回执不再写带 token 的 URL，并补运行身份（argv / git sha / seed / steps 指纹）。
+  let gitSha: string | null = null
+  try {
+    const rev = spawnSync('git', ['-C', ROOT, 'rev-parse', 'HEAD'], { encoding: 'utf8' })
+    gitSha = rev.status === 0 ? (rev.stdout.trim() || null) : null
+  } catch {
+    // intentional-fallback: 不在 git 树里时只是缺身份字段，不阻断回执。
+  }
+  const stepsText = STEPS !== undefined && existsSync(STEPS) ? readFileSync(STEPS, 'utf8') : null
   const receipt = {
     scene: 'company-shell',
     mode: ISOLATED ? 'isolated' : 'e2e-home',
     goldenMode,
     goldenResult: 'not-run',
-    url,
+    url: redactReceiptUrl(url),
     probeExit: code,
     at: new Date().toISOString(),
+    ...buildUiSceneReceiptIdentity({
+      argv: args,
+      gitSha,
+      seed: SEEDED ? 'seeded' : 'empty',
+      lang: LANG,
+      stepsText,
+    }),
     evidence: /证据目录 = (.+)/.exec(output)?.[1]?.trim() ?? null,
     webLog: join(receiptDir, 'web.log'),
     ...extra,
