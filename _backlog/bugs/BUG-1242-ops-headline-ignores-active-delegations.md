@@ -1,0 +1,48 @@
+---
+status: 调查中
+severity: P1
+opened: 2026-12-27
+---
+
+# BUG-1242：本案现场顶部在有 seat 时无视 activeDelegations：在跑的工作流被说成「已交稿 / 暂无在途协同」
+
+> 严重级别：P1（假绿：activeDelegations>0 或 seat failed 时抬头仍说已完成/无在途）｜发现：2026-12-27｜状态：调查中
+>
+> 来源：[用户故事第三轮](../research/user-story-e2e-round3/README.md) · 缺陷总表 [2026-12-27-defect-tally](../research/user-story-e2e-round3/2026-12-27-defect-tally.md)
+
+## 症状
+
+`live-matter-desk` 顶部状态行 `activeCount = seats.length>0 ? seats.filter(running).length : reconciled.activeCount`：一旦有任意 seat（哪怕 done/failed），`pulse.activeDelegations` 被整个丢弃。实测：pulse {seats:[1 done], activeDelegations:1, activeSince} → 「本案 1 位高管已交稿」、无 [data-ops-elapsed]——active workflow（`wf:*`）或尚未有 seat 的 pending call 还在跑。另一例：单个 failed seat（activeDelegations 0）→ 抬头「本案现场当前暂无在途协同」，seat 行却 data-seat-status=failed。
+
+## 运行面
+
+client 右栏本案现场：顶部状态行 / active count 计算。
+
+## 复现
+
+```sh
+cd "$(git rev-parse --show-toplevel)" && npx vitest run --config _backlog/research/user-story-e2e-round3/probes/hunt-desk/hunt-desk-vitest.config.ts _backlog/research/user-story-e2e-round3/probes/hunt-desk/seat-status.spec.tsx -t "probe A" --reporter=verbose
+# probe E 同文件：一个 failed seat → text = "本案现场当前暂无在途协同"
+```
+
+## 根因与证据
+
+- `packages/company-pack/src/client/tabs/live-matter-desk.tsx:514-518`：`activeCount = seats.length>0 ? seats.filter(running).length : reconciled.activeCount`。
+- `:596-600`：状态行只据 activeCount 判 idle/done。
+- 同族 BUG-583（已修）曾处理 pulse fallback；修法把 pulse fallback 全删形成本段空白。
+
+## 失败类与同类排查
+
+失败类 9（状态汇总丢维度）。同族 BUG-583。
+
+## 最低层下沉
+
+client 纯函数（mergeExecutiveSeats / 状态行模型）+ 渲染。载体：`tests/client/tabs/live-matter-desk*.spec.tsx`。
+
+## 修复方案与范围
+
+activeCount 合并 activeDelegations / pending call 数（不因子集 seats 非空就丢）；failed/unknown 也要进抬头态（不是 idle）。
+
+## 已修判定
+
+done seat + activeDelegations=1 → 不出现「已交稿」，出现 elapsed；failed-only → 不出现「暂无在途协同」。

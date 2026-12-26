@@ -1,0 +1,47 @@
+---
+status: 调查中
+severity: P2
+opened: 2026-12-27
+---
+
+# BUG-1248：listRecentMotionDrafts 截在 8 条却打印「8 份草稿」：无 capped、最老动议的过程稿先被丢
+
+> 严重级别：P2（静默截断：9+ drafts 看不见，也无「还有 N 份」）｜发现：2026-12-27｜状态：调查中
+>
+> 来源：[用户故事第三轮](../research/user-story-e2e-round3/README.md) · 缺陷总表 [2026-12-27-defect-tally](../research/user-story-e2e-round3/2026-12-27-defect-tally.md)
+
+## 症状
+
+`listRecentMotionDrafts` 在 MAX_DRAFT_ITEMS=8 处截断（日期优先），UI 只显示「8 份草稿」，没有 capped 计数/「还有 N 份」。9+ 条跨 slug 时最老动议的草稿先被丢且无从得知；对照 activityCapped / historyTruncated / candidatesCapped 都有边界。
+
+## 运行面
+
+client 本案现场：边跑边读·过程草稿列表。
+
+## 复现
+
+```sh
+cd "$(git rev-parse --show-toplevel)"
+sed -n '70,120p' packages/company-pack/src/client/tabs/live-matter-desk.tsx
+# MAX_DRAFT_ITEMS = 8；UI :790 只渲染 items.length
+```
+
+## 根因与证据
+
+- `packages/company-pack/src/client/tabs/live-matter-desk.tsx:75`（MAX_DRAFT_ITEMS=8）、`:101-118`（slice）、`:790`（只印 count）。
+
+## 失败类与同类排查
+
+失败类 9（边界静默）。同族 BUG-1187 / BUG-1220。
+
+## 最低层下沉
+
+client 纯函数 + 渲染。载体：`tests/client/tabs/live-matter-desk*.spec.tsx`。
+
+## 修复方案与范围
+
+返回 capped/剩余数并在 UI 显示「还有 N 份草稿」；或升上限。
+
+## 已修判定
+
+9 条 drafts → 可见 8 + 提示还有 1，不得静默。

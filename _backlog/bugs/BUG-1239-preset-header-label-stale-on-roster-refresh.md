@@ -1,0 +1,48 @@
+---
+status: 调查中
+severity: P2
+opened: 2026-12-27
+---
+
+# BUG-1239：CuratedPresetHeaderLabel 只订阅 snapshot.status：roster 刷新后 name/description 不更新
+
+> 严重级别：P2（stale label：同 status ready→ready 不再渲染）｜发现：2026-12-27｜状态：调查中
+>
+> 来源：[用户故事第三轮](../research/user-story-e2e-round3/README.md) · 缺陷总表 [2026-12-27-defect-tally](../research/user-story-e2e-round3/2026-12-27-defect-tally.md)
+
+## 症状
+
+`CuratedPresetHeaderLabel` 的 `useCuratedPresetSettings(snapshot => snapshot.status)` 只按 status 选快照（useSyncExternalStoreWithSelector 的 Object.is）；roster 元数据刷新（status 仍 ready、allById 变了）不触发重渲染，label 的 name/description 留在旧值。注释却承诺「roster metadata refresh updates …」。
+
+## 运行面
+
+client preset-picker：header label 订阅。
+
+## 复现
+
+```sh
+cd "$(git rev-parse --show-toplevel)"
+sed -n '30,55p' packages/company-pack/src/client/preset-picker/CuratedPresetHeaderLabel.tsx
+# 选择器只返回 snapshot.status
+```
+
+## 根因与证据
+
+- `packages/company-pack/src/client/preset-picker/CuratedPresetHeaderLabel.tsx:37`（只选 status）、`:51`（读 allById）。
+- vendor `ui-renderer/src/client/bind.ts:24` useSyncExternalStoreWithSelector 的 Object.is。
+
+## 失败类与同类排查
+
+失败类 9（订阅粒度）。去重：无。
+
+## 最低层下沉
+
+client 订阅单测。载体：`tests/client/preset-picker/*.spec.ts*`。
+
+## 修复方案与范围
+
+选择器返回实际渲染依赖（allById 对应项的 name/description，或引用比较按版本）；补刷新用例。
+
+## 已修判定
+
+roster 刷新（同 status）后 label 跟着变。
