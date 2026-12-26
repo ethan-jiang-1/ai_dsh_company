@@ -8,7 +8,6 @@ issue 是「这一回要做这个」的显性化（Feature 或流程要求）：
 
 | 问题卡 | 状态 | 类型 | 毕业 | 摘要 |
 |---|---|---|---|---|
-| [2026-12-26-pstack05-w2-right-end-eval-integrity-and-double-edit.md](2026-12-26-pstack05-w2-right-end-eval-integrity-and-double-edit.md) | 待落地 | Task | 做 | P0/P1 · 右头 Eval 假证与漏洞修补（盲读/饱和态/ITT/10 禁词）、双编辑 Mock 清理与真入口 PID 进程组回收（100% keyless） |
 | [2026-12-26-pstack05-w3-agent-content-hash-guards-and-skill-diet.md](2026-12-26-pstack05-w3-agent-content-hash-guards-and-skill-diet.md) | 待落地 | Feature | 做 | P1 · 智能体三工件向后兼容内容哈希绑定、工具 `errorCode`、零误杀守卫下沉与定向 Skill 瘦身 |
 | [2026-12-26-pstack05-w4-maintenance-levers-and-skill-debloating.md](2026-12-26-pstack05-w4-maintenance-levers-and-skill-debloating.md) | 待落地 | Task | 做 | P2 · 维护面 3+1 个 `build-the-lever` 脚本杠杆、`.agents/skills/` 去官僚瘦身、精简子代理 kickoff 与自治前置 |
 

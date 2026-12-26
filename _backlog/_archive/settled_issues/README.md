@@ -1,11 +1,12 @@
 # settled_issues/ · 已有结论的问题（L0 热池）
 
-从 [`../../issues/`](../../issues/README.md) 迁入；结论与下游去向写在卡片顶部的 `> **结论/去向**` 块。本页独占本目录 L0 活卡索引（共 64 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- <stem>`。归档总枢见 [`../README.md`](../README.md)。
+从 [`../../issues/`](../../issues/README.md) 迁入；结论与下游去向写在卡片顶部的 `> **结论/去向**` 块。本页独占本目录 L0 活卡索引（共 65 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- <stem>`。归档总枢见 [`../README.md`](../README.md)。
 
 ## L0 热池清单（按日期倒序）
 
 | 日期 | 结论卡 | 状态 | 标题 |
 |---|---|---|---|
+| 2026-12-26 | [2026-12-26-pstack05-w2-right-end-eval-integrity-and-double-edit](2026-12-26-pstack05-w2-right-end-eval-integrity-and-double-edit.md) | 已结 | 推敲：右头 Eval 假证与漏洞修补、数字纪律与双编辑清理（P0/P1 · 假证纠正 / Verifier 盲读 / 饱和态与 ITT / 禁词 / Mock 与 PID 清理） |
 | 2026-12-26 | [2026-12-26-pstack05-w1-left-end-schema-and-write-safety](2026-12-26-pstack05-w1-left-end-schema-and-write-safety.md) | 已结 | 推敲：传统软件左头止血与权威 Schema 单源收口（P0 · 边界穿透 / 写入竞态 / 审计补洞 / 构造式建模） |
 | 2026-12-26 | [2026-12-26-multi-role-docker-usability-and-packaging](2026-12-26-multi-role-docker-usability-and-packaging.md) | 已结 | 推敲：多角色 Docker 本地运行体验、入口与交付形态收口 |
 | 2026-12-25 | [2026-12-25-user-story-e2e-exploration](2026-12-25-user-story-e2e-exploration.md) | 已结 | 推敲：用户故事驱动的轻量端到端探索（Story Charter 输入 + 最低层下沉 + 故事可发现率回顾） |

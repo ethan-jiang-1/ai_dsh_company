@@ -39,12 +39,12 @@
 
 ## 3. 证据纪律（DSH 教义的本仓投影）
 
-1. **验证世界，不信自报**：断言取自会话日志、在盘文件与 RPC/外部观察，自述不算证据。
-2. **mock 白名单**：只替非确定边界（模型/网络/时钟），下游保持真实现并自述边界。keyless 层零未白名单模块 mock（现两处：`foundation-safety` 的 `node:os`、下条 `node:fs` 例外）；`company-client-composition` 与 `probe-web.spec` 仅作参数注入假件。
-   - **定点文件读取观察例外**：`tests/host/contract/file-shape-agreement.spec.ts` 可包装 `node:fs.readFileSync`，仅对用例显式指定的绝对路径计数或注入一次失败/读后变更，其余调用必须真实 call-through；不得扩为普通业务 spec 计数器。
-3. **真实入口**："能跑"的证据取自真实形态（`pnpm dsh`、真挂载、发布产物）；手搭组装不算数。
-4. **单向归因**：单跑才绿 = spec 自身缺陷，不赖环境；测试获取的资源自己负责到 teardown。
-5. **掩盖黑名单**：禁加 sleep、盲扩超时、retry、整文件串行、弱化断言；retry 仅真模型档（`retry: 0` 由 `skip-budget.spec` 守卫）。诊断走 `flake-audit.ts`，不建 `.skip` quarantine。
+1. **验证世界，不信自报**：断言取自会话日志、在盘文件与外部观察，自述不算证据。
+2. **mock 白名单**：只替非确定边界（模型/网络/时钟），下游保真并自述边界。keyless 层零未白名单模块 mock（现两处：`foundation-safety` 的 `node:os`、下条 `node:fs` 例外）；`company-client-composition` 与 `probe-web.spec` 仅作参数注入。
+   - **定点读取观察例外**：`tests/host/contract/file-shape-agreement.spec.ts` 可包装 `node:fs.readFileSync`，仅对显式绝对路径计数或注入一次失败/读后变更，其余真实 call-through；禁扩为业务 spec 计数器。
+3. **真实入口**："能跑"取自真实形态（`pnpm dsh`/真挂载/发布产物）；手搭不算数。
+4. **单向归因**：单跑才绿 = spec 自身缺陷；测试自负资源 teardown。
+5. **掩盖黑名单**：禁 sleep、盲扩超时、retry、整文件串行、弱化断言；retry 仅真模型档（`retry: 0` 由 `skip-budget.spec` 守卫）。诊断走 `flake-audit.ts`，不建 `.skip` quarantine。
 6. **防假绿与反向断言 fail-closed**：命令链 `set -o pipefail`；自跳过不是成本信号（新增 skip 须配「预期 N 个真跑」守卫，全跳 = 假绿）。凡断言某禁用子集为 `0`（反向/缺席守卫），前置必须断言被扫全集 `> 0`，杜绝空列表真空假绿。
 7. **prove-it-red、默认根与共享层升格**：守卫须制造回归看红、还原看绿留证。标题带 `BUG-nnn` 的用例须对到真事故卡 + 同文件带 `// 负例留证 日期：…`（`guard-red-record` 强制）。安全/围栏 spec 禁全量注入替换默认解析器，至少保留一条走真实默认生产路径的集成用例。凡根因在横切共享语义或同模块二次复发，须先收口唯一原语并交付独立真值差分（如 `mdast`）或等价类矩阵。
 8. **红/场景先行**：机制面改动 = 实现前那个测试已存在且红（红→绿）；行为/UX 面 = 场景先立（Given/When/Then + 判据点名）；口头担忧第二次提起 → 立卡或明确否决，不留复发性话题。
@@ -79,6 +79,7 @@
   [L4](../notes/implemented/testing/2026-12-23-l4-behavior-eval-decontamination-and-baseline.md) ·
   [Flake/CI](../notes/implemented/testing/2026-12-24-flake-observability-wait-and-ci-cost-governance.md) ·
   [盲校](../notes/implemented/testing/2026-12-24-blind-verifier-calibration-and-ratchet-hardening.md) ·
+  [右头防漏](../notes/implemented/testing/2026-12-26-eval-integrity-explain-the-number-and-double-edit.md) ·
   [CPU让路](../notes/implemented/process/2026-12-24-cpu-budget-and-nice-priority.md) ·
   [否决变异](../notes/rejected/testing/2026-12-21-prepush-diff-mutation-and-archive-revert-gate.md)。
 - **矩阵**：`host-world-matrix`/`company-panel-contract-generator`/`company-ui-journeys`、`escape-rate-audit`。
