@@ -10,9 +10,9 @@ import { extname, join } from 'node:path'
 
 /** 公开入口所在目录（相对仓库根）。 */
 export const PUBLIC_DIRS = ['checks/lanes', 'checks/audit', 'probes']
-/** 工具面的四个用途组（目录 = 何时进这个门；清单 = 目录本身）。 */
-export const TOOL_GROUPS = ['dev', 'repo', 'release', 'deploy']
-/** 工具面顶层允许项：四组 + 实现层三目录 + README。其余一律算散件（文件 / 未知目录 / symlink）。 */
+/** 工具面的五个用途组（目录 = 何时进这个门；清单 = 目录本身）。 */
+export const TOOL_GROUPS = ['dev', 'repo', 'release', 'deploy', 'sim']
+/** 工具面顶层允许项：五组 + 实现层三目录 + README。其余一律算散件（文件 / 未知目录 / symlink）。 */
 export const TOOL_TOP_ALLOWED = new Set([...TOOL_GROUPS, 'lib', 'drivers', 'archive', 'README.md', 'AGENTS.md'])
 
 /**

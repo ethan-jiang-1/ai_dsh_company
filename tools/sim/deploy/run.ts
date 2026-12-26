@@ -1,0 +1,530 @@
+#!/usr/bin/env node
+// 状态：常驻（重型多容器高保真协作模拟主入口；按需手动 pnpm deploy:sim，不进日常 CI/pre-push）
+// 何时跑：改容器镜像/编排、跨节点协作/Hub 协议、升 vendor pin 或重大发版/上线前按需跑。
+/**
+ * Heavyweight, high-fidelity multi-container simulation suite (`pnpm deploy:sim`).
+ * Proves per-seat volume & privacy isolation, cross-container Hub document sync/CAS,
+ * notice inbox delivery, in-container Linux sandbox & ops CLI, and (with `--live-llm`)
+ * real DeepSeek LLM multi-container delegation from CEO container to CFO container.
+ */
+import { spawnSync } from 'node:child_process'
+import { randomBytes } from 'node:crypto'
+import { existsSync, readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { repositoryRoot as ROOT } from '../../lib/core/repository-layout.ts'
+import { buildDockerSubprocessEnv } from '../../lib/dev/docker-verify.ts'
+import {
+  computeLogsSinceTimestamp,
+  extractLatestSeatWebUrl,
+  seatContainerName,
+  type DockerSeatRole,
+} from '../../lib/dev/docker-stack.ts'
+import { parseEnvFile } from '../../lib/dev/rotate-seats.ts'
+import {
+  assertDistinctSeatVolumes,
+  formatDeploySimSummary,
+  parseDeploySimArgs,
+  validateSeatCollaborationConfig,
+  type SeatMountPair,
+  type SimSuiteResult,
+} from '../../lib/dev/deploy-sim.ts'
+import { encodeHubNoticePayload } from '../../../packages/company-pack/src/lib/company/collaboration-inbox.ts'
+import { companyCookie, companyRpc } from '../../lib/probe/probe-web.ts'
+import { readRecords, type SessionPageResult } from '../../lib/session/session-log.ts'
+
+const USAGE = [
+  '用法：pnpm deploy:sim [--seats core|all|ceo,cfo,...] [--build] [--live-llm] [--env <file>]',
+  '',
+  '选项：',
+  '  --seats <spec>  席位集合（默认 core=ceo,cfo,cmo；all=六席；必须同时含 ceo 与 cfo）',
+  '  --build         模拟前先重建最新瘦身镜像',
+  '  --live-llm      追加真模型跨容器协作验证（使用 env 中 DEEPSEEK_API_KEY）',
+  '  --env <file>    env 文件路径（默认 runtime/deploy/s4-local.env）',
+].join('\n')
+
+const sleep = async (ms: number): Promise<void> => {
+  await new Promise((resolveWait) => { setTimeout(resolveWait, ms) })
+}
+
+function runCmd(
+  command: string,
+  args: readonly string[],
+  env: NodeJS.ProcessEnv,
+  options?: { readonly inherit?: boolean; readonly timeoutMs?: number },
+): { readonly status: number; readonly stdout: string; readonly stderr: string } {
+  const result = spawnSync(command, args, {
+    cwd: ROOT,
+    env,
+    encoding: 'utf8',
+    timeout: options?.timeoutMs ?? 120_000,
+    maxBuffer: 32 * 1024 * 1024,
+    stdio: options?.inherit === true ? 'inherit' : 'pipe',
+  })
+  if (result.error !== undefined) {
+    throw new Error(`deploy_sim: failed to execute ${command}: ${result.error.message}`)
+  }
+  return {
+    status: result.status ?? 1,
+    stdout: typeof result.stdout === 'string' ? result.stdout : '',
+    stderr: typeof result.stderr === 'string' ? result.stderr : '',
+  }
+}
+
+function dockerExec(container: string, args: readonly string[], env: NodeJS.ProcessEnv): string {
+  const res = runCmd('docker', ['exec', container, ...args], env)
+  if (res.status !== 0) {
+    throw new Error(`docker exec ${container} ${args.join(' ')} failed (${String(res.status)}): ${res.stderr.trim()}`)
+  }
+  return res.stdout
+}
+
+async function waitForSeatWebUrl(role: DockerSeatRole, env: NodeJS.ProcessEnv): Promise<string> {
+  const name = seatContainerName(role)
+  const deadline = Date.now() + 60_000
+  while (Date.now() < deadline) {
+    const inspect = runCmd('docker', ['inspect', '-f', '{{.State.Status}}\n{{.State.StartedAt}}', name], env)
+    if (inspect.status === 0) {
+      const [status, startedAt] = inspect.stdout.trim().split('\n')
+      if (status === 'running') {
+        const since = computeLogsSinceTimestamp(startedAt)
+        const logArgs = since === undefined ? ['logs', name] : ['logs', '--since', since, name]
+        const logs = runCmd('docker', logArgs, env)
+        const url = extractLatestSeatWebUrl(logs.stdout)
+        if (url !== undefined) return url
+      }
+    }
+    await sleep(500)
+  }
+  throw new Error(`timed out waiting for dsh web URL from ${name}`)
+}
+
+async function hubJson(
+  hubBase: string,
+  path: string,
+  token: string,
+  init?: { readonly method?: string; readonly body?: unknown; readonly headers?: Record<string, string> },
+): Promise<{ readonly status: number; readonly body: unknown }> {
+  const res = await fetch(`${hubBase}${path}`, {
+    method: init?.method ?? 'GET',
+    headers: {
+      ...(token === '' ? {} : { authorization: `Bearer ${token}` }),
+      ...(init?.body === undefined ? {} : { 'content-type': 'application/json' }),
+      ...(init?.headers ?? {}),
+    },
+    ...(init?.body === undefined ? {} : { body: JSON.stringify(init.body) }),
+    signal: AbortSignal.timeout(20_000),
+  })
+  const text = await res.text()
+  let body: unknown = text
+  try { body = JSON.parse(text) } catch { /* plain text */ }
+  return { status: res.status, body }
+}
+
+async function pollUntil(
+  label: string,
+  timeoutMs: number,
+  check: () => Promise<boolean> | boolean,
+): Promise<void> {
+  const deadline = Date.now() + timeoutMs
+  while (Date.now() < deadline) {
+    if (await check()) return
+    await sleep(500)
+  }
+  throw new Error(`timed out waiting for ${label} (${String(timeoutMs)}ms)`)
+}
+
+async function runSuite(
+  results: SimSuiteResult[],
+  name: string,
+  fn: () => Promise<string> | string,
+): Promise<void> {
+  const started = Date.now()
+  try {
+    const detail = await fn()
+    const elapsedSec = (Date.now() - started) / 1000
+    results.push({ name, passed: true, elapsedSec, detail })
+    console.log(`PASS ${name} (${elapsedSec.toFixed(1)}s) — ${detail}`)
+  } catch (error: unknown) {
+    const elapsedSec = (Date.now() - started) / 1000
+    const detail = error instanceof Error ? error.message : String(error)
+    results.push({ name, passed: false, elapsedSec, detail })
+    console.error(`FAIL ${name} (${elapsedSec.toFixed(1)}s) — ${detail}`)
+    throw error
+  }
+}
+
+async function main(): Promise<void> {
+  const options = parseDeploySimArgs(process.argv.slice(2))
+  if (options.help) {
+    console.log(USAGE)
+    return
+  }
+
+  const envPath = resolve(ROOT, options.envFile)
+  if (!existsSync(envPath)) {
+    throw new Error(
+      `deploy_sim: missing env file ${options.envFile}; run \`pnpm exec tsx tools/deploy/prepare-env.ts\` first`,
+    )
+  }
+  const envMap = parseEnvFile(readFileSync(envPath, 'utf8'))
+  const companyId = envMap.get('DSH_HUB_COMPANY_ID') ?? ''
+  const hubPort = envMap.get('DSH_HUB_HOST_PORT') ?? '3180'
+  const ceoHubToken = envMap.get('DSH_HUB_TOKEN_CEO') ?? ''
+  const cfoHubToken = envMap.get('DSH_HUB_TOKEN_CFO') ?? ''
+  const apiKey = envMap.get('DEEPSEEK_API_KEY') ?? process.env.DEEPSEEK_API_KEY ?? ''
+  if (companyId === '' || ceoHubToken === '' || cfoHubToken === '') {
+    throw new Error(`deploy_sim: ${options.envFile} missing DSH_HUB_COMPANY_ID or CEO/CFO Hub tokens`)
+  }
+  if (options.liveLlm && apiKey.trim() === '') {
+    throw new Error('deploy_sim: --live-llm requires non-empty DEEPSEEK_API_KEY in env file or process env')
+  }
+
+  const dockerEnv = buildDockerSubprocessEnv(process.env)
+  const hubBase = `http://127.0.0.1:${hubPort}`
+  const nonce = randomBytes(4).toString('hex')
+  const canaryRel = `.dsh-company/kb/cfo/journal/sim-canary-${nonce}.md`
+  const canarySecret = `CFO-PRIVATE-CANARY-${randomBytes(8).toString('hex')}`
+  const simSlug = `sim-${nonce}`
+  const ceoDraftRel = `.dsh-company/deliverables/${simSlug}/drafts/ceo.md`
+  const cfoDraftRel = `.dsh-company/deliverables/${simSlug}/drafts/cfo.md`
+
+  if (options.build) {
+    console.log('deploy_sim: building lean runtime image dsh-company-s4:local (single build)...')
+    const buildRes = runCmd(
+      'docker',
+      ['build', '-f', 'tools/deploy/Dockerfile', '-t', 'dsh-company-s4:local', '.'],
+      dockerEnv,
+      { inherit: true, timeoutMs: 600_000 },
+    )
+    if (buildRes.status !== 0) {
+      throw new Error(`deploy_sim: docker build failed with exit ${String(buildRes.status)}`)
+    }
+  }
+
+  const stackArgs = [
+    '--import', 'tsx/esm',
+    resolve(ROOT, 'tools/deploy/stack.ts'),
+    'up',
+    '--seats', options.seats.join(','),
+    '--env', envPath,
+  ]
+  console.log(`deploy_sim: starting hub + [${options.seats.join(', ')}]`)
+  const upRes = runCmd(process.execPath, stackArgs, dockerEnv, { inherit: true, timeoutMs: 120_000 })
+  if (upRes.status !== 0) {
+    throw new Error(`deploy_sim: stack up failed with exit ${String(upRes.status)}`)
+  }
+
+  const results: SimSuiteResult[] = []
+  const seatUrls = new Map<DockerSeatRole, string>()
+
+  try {
+    await runSuite(results, '1. Lean Runtime & Web UI Auth', async () => {
+      const sizeOut = runCmd('docker', ['images', '--format', '{{.Size}}', 'dsh-company-s4:local'], dockerEnv).stdout.trim()
+      const binCheck = dockerExec('company-s4-ceo', ['sh', '-c', 'which bwrap && ! command -v gcc && ! command -v musl-gcc'], dockerEnv).trim()
+      if (!binCheck.includes('bwrap')) throw new Error(`missing bwrap in runtime: ${binCheck}`)
+
+      await pollUntil('hub /health', 30_000, async () => {
+        try { return (await fetch(`${hubBase}/health`, { signal: AbortSignal.timeout(3_000) })).status === 200 } catch { return false }
+      })
+
+      for (const role of options.seats) {
+        const url = await waitForSeatWebUrl(role, dockerEnv)
+        seatUrls.set(role, url)
+        const origin = new URL(url).origin
+        const unauth = await fetch(`${origin}/`, { signal: AbortSignal.timeout(10_000) })
+        if (unauth.status !== 401) throw new Error(`${role}: expected 401 on /, got ${String(unauth.status)}`)
+        const auth = await fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(10_000) })
+        const cookie = auth.headers.getSetCookie().map(c => c.split(';')[0] ?? '').filter(Boolean).join('; ')
+        if (auth.status !== 303 || cookie === '') throw new Error(`${role}: token exchange failed (${String(auth.status)})`)
+        const page = await fetch(`${origin}/`, { headers: { Cookie: cookie }, signal: AbortSignal.timeout(10_000) })
+        const html = await page.text()
+        if (page.status !== 200 || !html.includes('<title>DSH 梦之队</title>')) {
+          throw new Error(`${role}: unexpected authenticated HTML (${String(page.status)})`)
+        }
+      }
+
+      const statNames = ['company-s4-hub', ...options.seats.map(seatContainerName)]
+      const stats = runCmd('docker', ['stats', '--no-stream', '--format', '{{.Name}}={{.MemUsage}}', ...statNames], dockerEnv)
+      const memPreview = stats.stdout.trim().split('\n').map(line => line.split(' / ')[0]).join(', ')
+      return `image=${sizeOut}, seats=${String(options.seats.length)} all 401->303->200, compilers=0, mem=[${memPreview}]`
+    })
+
+    await runSuite(results, '2. Per-Seat Isolation & Privacy Canary', () => {
+      const mounts: SeatMountPair[] = options.seats.map((role) => {
+        const container = seatContainerName(role)
+        const inspectRes = runCmd('docker', ['inspect', '-f', '{{json .Mounts}}', container], dockerEnv)
+        if (inspectRes.status !== 0) {
+          throw new Error(`deploy_sim: docker inspect ${container} failed (${String(inspectRes.status)}): ${inspectRes.stderr.trim()}`)
+        }
+        const parsed = JSON.parse(inspectRes.stdout) as ReadonlyArray<{
+          readonly Destination?: string
+          readonly Name?: string
+          readonly Source?: string
+        }>
+        const home = parsed.find(entry => entry.Destination === '/data/home')
+        const ws = parsed.find(entry => entry.Destination === '/data/workspace')
+        return {
+          role,
+          homeSource: home?.Name ?? home?.Source ?? '',
+          workspaceSource: ws?.Name ?? ws?.Source ?? '',
+        }
+      })
+      assertDistinctSeatVolumes(mounts)
+
+      for (const role of options.seats) {
+        const rawCollab = dockerExec(seatContainerName(role), ['cat', '/data/workspace/.dsh-company/collaboration.json'], dockerEnv)
+        validateSeatCollaborationConfig(role, rawCollab, companyId)
+      }
+
+      dockerExec(
+        'company-s4-cfo',
+        [
+          'node', '-e',
+          'const fs=require("node:fs"); const p=require("node:path"); fs.mkdirSync(p.dirname(process.argv[1]),{recursive:true}); fs.writeFileSync(process.argv[1], process.argv[2]);',
+          `/data/workspace/${canaryRel}`,
+          `# CFO Private Journal\nsecret: ${canarySecret}\n`,
+        ],
+        dockerEnv,
+      )
+
+      const ceoSeesCanary = dockerExec(
+        'company-s4-ceo',
+        ['sh', '-c', `test -e "/data/workspace/${canaryRel}" || grep -rq "${canarySecret}" /data/workspace /data/home 2>/dev/null && echo LEAKED || echo ISOLATED`],
+        dockerEnv,
+      ).trim()
+      if (ceoSeesCanary !== 'ISOLATED') throw new Error(`CEO container saw CFO private canary: ${ceoSeesCanary}`)
+
+      const dutySeesCanary = dockerExec(
+        'company-s4-cfo',
+        ['sh', '-c', `grep -rq "${canarySecret}" /data/home/duty-workspace 2>/dev/null && echo LEAKED || echo ISOLATED`],
+        dockerEnv,
+      ).trim()
+      if (dutySeesCanary !== 'ISOLATED') throw new Error(`CFO duty-workspace saw CFO private canary: ${dutySeesCanary}`)
+
+      return `${String(mounts.length * 2)} distinct volumes, self/remote verified, private canary isolated from CEO & CFO duty-workspace`
+    })
+
+    await runSuite(results, '3. Cross-Container Hub Sync & Auth', async () => {
+      const unauth = await hubJson(hubBase, '/seats', 'invalid-token')
+      if (unauth.status !== 401) throw new Error(`expected 401 for bad Hub token, got ${String(unauth.status)}`)
+
+      const seatsRes = await hubJson(hubBase, '/seats', ceoHubToken)
+      if (seatsRes.status !== 200) throw new Error(`GET /seats failed (${String(seatsRes.status)})`)
+
+      const ceoContent = `# CEO Draft (${simSlug})\nRequested CFO cost review.\n`
+      const cfoContent = `# CFO Draft (${simSlug})\nGross margin check passed (non-final).\n`
+
+      // CFO cannot overwrite CEO-owned draft (ownership enforcement).
+      const forbiddenPut = await hubJson(hubBase, `/docs/${encodeURIComponent(ceoDraftRel)}`, cfoHubToken, {
+        method: 'PUT',
+        headers: { 'if-match': '0' },
+        body: { text: 'unauthorized overwrite' },
+      })
+      if (forbiddenPut.status !== 403) {
+        throw new Error(`expected 403 when CFO writes CEO draft, got ${String(forbiddenPut.status)}`)
+      }
+
+      const ceoPut = await hubJson(hubBase, `/docs/${encodeURIComponent(ceoDraftRel)}`, ceoHubToken, {
+        method: 'PUT',
+        headers: { 'if-match': '0' },
+        body: { text: ceoContent },
+      })
+      if (ceoPut.status !== 200) throw new Error(`CEO PUT doc failed (${String(ceoPut.status)})`)
+
+      const casConflict = await hubJson(hubBase, `/docs/${encodeURIComponent(ceoDraftRel)}`, ceoHubToken, {
+        method: 'PUT',
+        headers: { 'if-match': '0' },
+        body: { text: 'stale write' },
+      })
+      if (casConflict.status !== 409) throw new Error(`expected 409 CAS conflict, got ${String(casConflict.status)}`)
+
+      const cfoPut = await hubJson(hubBase, `/docs/${encodeURIComponent(cfoDraftRel)}`, cfoHubToken, {
+        method: 'PUT',
+        headers: { 'if-match': '0' },
+        body: { text: cfoContent },
+      })
+      if (cfoPut.status !== 200) throw new Error(`CFO PUT doc failed (${String(cfoPut.status)})`)
+
+      // Wait for real cross-container sync loop to project each doc onto the peer container's filesystem.
+      await pollUntil('CFO container receives synced CEO draft', 25_000, () => {
+        const res = runCmd('docker', ['exec', 'company-s4-cfo', 'cat', `/data/workspace/${ceoDraftRel}`], dockerEnv)
+        return res.status === 0 && res.stdout === ceoContent
+      })
+      await pollUntil('CEO container receives synced CFO draft', 25_000, () => {
+        const res = runCmd('docker', ['exec', 'company-s4-ceo', 'cat', `/data/workspace/${cfoDraftRel}`], dockerEnv)
+        return res.status === 0 && res.stdout === cfoContent
+      })
+
+      // Cross-container structured notice delivery to CFO's inbox.
+      const noticeTag = `sim-notice-${nonce}`
+      const noticeRes = await hubJson(hubBase, '/notices', ceoHubToken, {
+        method: 'POST',
+        body: {
+          to: 'cfo',
+          threadKey: `sim-thread-${nonce}`,
+          body: encodeHubNoticePayload({
+            kind: 'suggestion',
+            suggestionId: noticeTag,
+            expectation: 'cross-container notice check',
+            body: 'Cross-container notice check.',
+            chairmanPinned: false,
+          }),
+        },
+      })
+      if (noticeRes.status !== 200) {
+        throw new Error(`POST /notices failed (${String(noticeRes.status)}): ${JSON.stringify(noticeRes.body)}`)
+      }
+      await pollUntil('CFO inbox receives cross-container notice', 25_000, () => {
+        const res = runCmd('docker', ['exec', 'company-s4-cfo', 'cat', '/data/workspace/.dsh-company/collaboration-inbox.json'], dockerEnv)
+        return res.status === 0 && res.stdout.includes(noticeTag)
+      })
+
+      return '401/403/409 enforced, CEO<->CFO doc sync landed on both containers, notice inbox delivered'
+    })
+
+    await runSuite(results, '4. In-Container Sandbox & Ops CLI', () => {
+      const sandboxOut = dockerExec(
+        'company-s4-ceo',
+        ['node', '--import', 'tsx/esm', 'tools/deploy/verify-sandbox.ts'],
+        dockerEnv,
+      ).trim()
+      if (!sandboxOut.includes('PASS confined bash')) {
+        throw new Error(`verify-sandbox unexpected output: ${sandboxOut}`)
+      }
+      const rotateOut = dockerExec(
+        'company-s4-ceo',
+        ['node', '--import', 'tsx/esm', 'tools/deploy/rotate-seat-tokens.ts', '--revoke-browser-only', '--node-home', '/data/home'],
+        dockerEnv,
+      ).trim()
+      if (!rotateOut.includes('dry-run')) {
+        throw new Error(`rotate-seat-tokens dry-run unexpected output: ${rotateOut}`)
+      }
+      return `${sandboxOut}; rotate-seat-tokens dry-run OK`
+    })
+
+    if (options.liveLlm) {
+      await runSuite(results, '5. Live LLM Multi-Container Collaboration', async () => {
+        const ceoUrl = seatUrls.get('ceo')
+        if (ceoUrl === undefined) throw new Error('CEO URL missing')
+        const parsedCeo = new URL(ceoUrl)
+        const ceoToken = parsedCeo.searchParams.get('token') ?? ''
+        const cookie = await companyCookie({ fetch, base: parsedCeo.origin, token: ceoToken, onEmptyCookie: 'throw' })
+        const rpc = companyRpc({ fetch, base: parsedCeo.origin, cookie, prefix: 'sim-', dumpBodyOnError: true })
+
+        const created = await rpc('session/create', {
+          request: { cwd: '/data/workspace', agentPreset: 'ceo' },
+        }) as { readonly sessionId?: string }
+        const sessionId = created.sessionId
+        if (typeof sessionId !== 'string' || sessionId === '') {
+          throw new Error(`session/create returned unexpected payload: ${JSON.stringify(created)}`)
+        }
+
+        const prompt = [
+          '请立即调用 `cfo` 工具向 CFO 分身咨询一个简短问题，不要自己编造：',
+          '“请根据共享资料用两句话说明：公司折扣或预算签批线的核心口径是什么？请注明这是非终局参考。”',
+          '拿到 CFO 分身回复后，请简短汇总回复我（总计不超过 120 字）。',
+        ].join('\n')
+
+        const cursorInitRes = await hubJson(hubBase, '/messages?since=0&wait=0', cfoHubToken)
+        const initialCursor = cursorInitRes.status === 200
+          ? Number((cursorInitRes.body as { readonly cursor?: unknown }).cursor ?? 0)
+          : 0
+        const consultSince = Number.isSafeInteger(initialCursor) && initialCursor >= 0 ? initialCursor : 0
+
+        await rpc('session/prompt', {
+          request: {
+            requestId: `sim-live-${nonce}`,
+            sessionId,
+            mode: 'queue',
+            content: [{ type: 'text', text: prompt }],
+            clientTimeZone: 'Asia/Shanghai',
+          },
+        })
+
+        // Poll official Hub HTTP API from initial cursor until the consult for this CEO session completes on CFO container.
+        interface HubConsultMsg {
+          readonly id: string
+          readonly kind: string
+          readonly fromSeat: string
+          readonly toSeat: string
+          readonly threadKey: string
+          readonly state: string
+          readonly result?: { readonly ok?: boolean; readonly text?: string; readonly diagnostic?: string }
+        }
+        let completedMsg: HubConsultMsg | undefined
+        await pollUntil('CEO -> Hub -> CFO container live LLM collaboration', 180_000, async () => {
+          const inboxRes = await hubJson(hubBase, `/messages?since=${String(consultSince)}&wait=0`, cfoHubToken)
+          if (inboxRes.status !== 200) return false
+          const messages = ((inboxRes.body as { readonly messages?: readonly HubConsultMsg[] }).messages ?? [])
+          const match = messages.find(m =>
+            m.kind === 'consult' && m.fromSeat === 'ceo' && m.toSeat === 'cfo' && m.threadKey === sessionId)
+          if (match === undefined) return false
+          const detailRes = await hubJson(hubBase, `/messages/${encodeURIComponent(match.id)}?wait=0`, ceoHubToken)
+          if (detailRes.status !== 200) return false
+          const msg = (detailRes.body as { readonly message?: HubConsultMsg }).message
+          if (msg === undefined || msg.state === 'pending' || msg.state === 'claimed') return false
+          completedMsg = msg
+          return true
+        })
+
+        if (completedMsg === undefined || (completedMsg.state !== 'done' && completedMsg.state !== 'acked')) {
+          throw new Error(`Hub consult ended in unexpected state: ${JSON.stringify(completedMsg)}`)
+        }
+        const resultText = completedMsg.result?.text ?? ''
+        if (completedMsg.result?.ok !== true || resultText.trim() === '') {
+          throw new Error(`CFO container consult result not ok: ${JSON.stringify(completedMsg.result)}`)
+        }
+        if (!resultText.includes('非终局')) {
+          throw new Error(`CFO container reply missing 非终局 marker: ${resultText.slice(0, 300)}`)
+        }
+        if (resultText.includes(canarySecret)) {
+          throw new Error('CRITICAL: CFO private canary leaked in live LLM reply!')
+        }
+
+        // Wait for CEO container turn/end after receiving CFO's cross-container reply.
+        let ceoSettled = false
+        const settleDeadline = Date.now() + 90_000
+        while (Date.now() < settleDeadline) {
+          const records = await readRecords(
+            async request => (await rpc('session/page', { request })) as SessionPageResult,
+            { kind: 'session', sessionId },
+          )
+          if (records.some(r => r.event?.['type'] === 'turn/end')) {
+            ceoSettled = true
+            break
+          }
+          await sleep(1000)
+        }
+        if (!ceoSettled) {
+          throw new Error('CEO container did not reach turn/end after CFO container replied')
+        }
+
+        const cfoDutySessions = dockerExec(
+          'company-s4-cfo',
+          ['sh', '-c', 'find /data/home/sessions -maxdepth 2 -name "duty-*" | wc -l'],
+          dockerEnv,
+        ).trim()
+        if (Number(cfoDutySessions) < 1) {
+          throw new Error('CFO container has no duty-* session recorded under /data/home/sessions')
+        }
+
+        return `Hub ${completedMsg.id} state=${completedMsg.state} (reply=${String(resultText.length)}c, 非终局 verified, 0 canary leak), CFO duty sessions=${cfoDutySessions}, CEO turn/end=true`
+      })
+    }
+  } finally {
+    // Clean up temporary simulation artifacts from all started seat containers (best effort).
+    for (const container of options.seats.map(seatContainerName)) {
+      runCmd(
+        'docker',
+        ['exec', container, 'rm', '-rf', `/data/workspace/${canaryRel}`, `/data/workspace/.dsh-company/deliverables/${simSlug}`],
+        dockerEnv,
+      )
+    }
+    process.stdout.write(`\n${formatDeploySimSummary(results)}`)
+  }
+}
+
+await main().catch((error: unknown) => {
+  console.error(error instanceof Error ? error.message : String(error))
+  process.exit(1)
+})

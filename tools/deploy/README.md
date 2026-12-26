@@ -95,7 +95,7 @@ docker compose --env-file runtime/deploy/s4-local.env -f tools/deploy/compose.ya
 # Tier 1（~2s）：只校验 base/cloud compose 配置与 Caddyfile validate/adapt，不构建业务镜像
 pnpm exec tsx tools/deploy/verify-docker.ts --quick
 
-# Tier 2（增量，命中 vendor 缓存时 ~20s）：Tier 1 + 镜像构建 + setup --check + 临时 Hub/CEO Web UI 首屏冒烟
+# Tier 2（增量，命中 vendor 缓存时 ~50s）：Tier 1 + 镜像构建 + 容器产物与 verify-sandbox.ts 探活 + 临时 Hub/CEO Web UI 首屏冒烟
 pnpm exec tsx tools/deploy/verify-docker.ts
 
 # Tier 2 冷构建（Dockerfile / .dockerignore / 升 vendor pin / 周频 Linux CI）
@@ -103,6 +103,7 @@ pnpm exec tsx tools/deploy/verify-docker.ts --no-cache
 ```
 
 - `verify-docker.ts` 不进 `pnpm test` 与 `pre-push`（命中容器面时 `pre-push` 只打印非阻塞提醒）；每次运行自动清理临时网络、容器与默认临时标签。
+- **重型多容器隔离与真模型跨容器协作模拟**（证明每席独立卷、私有金丝雀隔离、Hub 同步/CAS/通知、容器沙箱及 `--live-llm` 真模型跨容器委派）统一收口在 [`tools/sim/deploy/`](../sim/deploy/README.md)（`pnpm deploy:sim`），同样与日常 CI / `pre-push` 解耦。
 - 业务/多席位协作/脚本错误分支优先走 `pnpm test`、`pnpm dev:team --with-hub` 与 `pnpm test:checks`（[deploy-scripts.test.ts](../../tests/checks/deploy-scripts.test.ts)），分层政策见 [docs/testing.md](../../docs/testing.md)。
 
 ## 环境与边界
@@ -112,9 +113,9 @@ pnpm exec tsx tools/deploy/verify-docker.ts --no-cache
   env 传入；节点入口拒绝 `0.0.0.0`。
 - 公司脉搏默认关；需要 Hub 元数据面时在 env 设 `DSH_HUB_PULSE_SEATS=ceo,cfo`（只返回白名单席位，
   不含正文）；不设则 `GET /pulse` 404。
-- `Dockerfile` 采用两阶段构建（`node:24.23.0-bookworm` `builder` → `node:24.23.0-bookworm-slim` `runtime`；详见 [Note](../../notes/implemented/architecture/2026-12-26-multi-role-docker-stack-cli-and-slim-runtime.md)）：
-  `builder` 按变更频率分层并用 BuildKit pnpm store cache mount 装依赖、编译 `vendor/dsh` 与 `landlock-run`/`system.node`、执行 `setup.ts --step pack && --check`；
-  `runtime` 仅保留 `bubblewrap`、`ca-certificates`、corepack 缓存与运行产物，剥离完整 Debian 开发镜像、`build-essential`、`musl-tools` 及 `.tsbuildinfo`/构建缓存，改动业务代码仍命中上游层缓存。
+- `Dockerfile` 采用两阶段瘦身构建（`node:24.23.0-bookworm` `builder` → `node:24.23.0-bookworm-slim` `runtime`，详见 [瘦身与模拟专区 Note](../../notes/implemented/architecture/2026-12-26-lean-docker-runtime-and-sim-zone.md) 与 [`tools/sim/deploy/README.md`](../sim/deploy/README.md)）：
+  `builder` 按变更频率分层并用 BuildKit pnpm cache mount 编译 `vendor-runtime`、`landlock-run`/`system.node` 与 `packages/company-pack`，通过上游 `dsh-python-runtime-closure` 导出单份生产闭包并物化外部工作区软链；
+  `runtime` 仅保留 `bubblewrap`、`ca-certificates`、`/app/dsh` 生产闭包、最小运维依赖（`tsx`/`yaml`）、`packages/company-pack`（软链共享 `/app/dsh/node_modules`）与 `tools/`，节点入口直接执行编译态 `bin.js`。
   不复制 `node_modules` / `runtime` / `.git` 或宿主机已构建产物（见根 `.dockerignore`）。
 - 镜像名 `dsh-company-s4:local`；容器名固定为 `company-s4-*`，**看名字就知道是谁**。
 - 若 `docker pull` 报 `docker-credential-desktop` 缺失：本机可用空临时 config + Docker Desktop socket：

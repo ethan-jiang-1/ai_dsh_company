@@ -318,7 +318,7 @@ export const SURFACE_RULES: SurfaceRule[] = [
     globs: [
       'packages/company-pack/src/**/README.md',
       'checks/README.md', 'checks/AGENTS.md', 'checks/INDEX.generated.md', 'checks/lib/**/*.md',
-      'tools/README.md', 'tools/AGENTS.md', 'tools/deploy/**/*.md', 'probes/README.md',
+      'tools/README.md', 'tools/AGENTS.md', 'tools/deploy/**/*.md', 'tools/sim/**/*.md', 'probes/README.md',
       'tests/README.md', 'tests/AGENTS.md', 'tests/failure-classes.md',
       'tests/CENSUS.generated.md', 'tests/BUG-COVERAGE.generated.md', 'tests/fixtures/README.md',
     ],
@@ -680,6 +680,9 @@ export function planPrePush(paths: readonly string[]): PrePushPlan {
         targetedSpecs.add('tests/tools/docker-stack.spec.ts')
         targetedSpecs.add('tests/tools/docker-verify.spec.ts')
         targetedSpecs.add('tests/tools/hub-backup.spec.ts')
+      } else if (path.startsWith('tools/sim/deploy/')) {
+        targetedSpecs.add('tests/tools/deploy-sim.spec.ts')
+        targetedSpecs.add('tests/tools/deploy-assets.spec.ts')
       } else if (path === 'tools/dev/team.ts') {
         targetedSpecs.add('tests/tools/team.spec.ts')
       } else if (path === 'tools/dev/hub-backup.ts') {

@@ -1,5 +1,7 @@
-# S4-local image: the same repo source + built company pack, run as either hub or one seat.
-# Multi-stage build: heavy build toolchain stays in `builder`; `runtime` runs on bookworm-slim.
+# S4-local image: lean multi-stage runtime built strictly from pinned vendor/dsh + current repo HEAD.
+# Stage 1 (`builder`) installs workspace deps, builds vendor-runtime/native/pack, runs `setup.ts --check`,
+# and exports a minimal production `@deepseek-ai/dsh` runtime closure + tiny ops deps (`tsx`, `yaml`).
+# Stage 2 (`runtime`) runs on bookworm-slim with bubblewrap only (~1.1 GB vs 6.13 GB full workspace).
 FROM node:24.23.0-bookworm AS builder
 
 WORKDIR /app
@@ -28,6 +30,21 @@ RUN pnpm exec tsx tools/dev/setup.ts --step vendor-runtime
 RUN pnpm --dir vendor/dsh exec tsx native/system/scripts/build.ts \
     && find vendor/dsh -name '*.tsbuildinfo' -delete
 
+# Export self-contained production dsh runtime closure (~1.1 GB vs ~4.2 GB dual dev node_modules)
+# via upstream's dependency-only `dsh-python-runtime-closure` (includes @deepseek-ai/dsh + all workspace peers),
+# then materialize any workspace symlinks pointing back to vendor/dsh in a separate fast layer.
+RUN --mount=type=cache,id=pnpm-store,target=/root/.local/share/pnpm/store \
+    pnpm --dir vendor/dsh --filter dsh-python-runtime-closure --prod --config.auto-install-peers=true --config.shamefully-hoist=true deploy --legacy /opt/dsh-stage/dsh
+COPY tools/lib/dev/materialize-deploy-runtime.ts ./tools/lib/dev/materialize-deploy-runtime.ts
+RUN pnpm exec tsx -e "import { materializeExternalWorkspaceSymlinks } from './tools/lib/dev/materialize-deploy-runtime.ts'; console.log('materialized workspace pkgs:', materializeExternalWorkspaceSymlinks('/opt/dsh-stage/dsh', '/app/vendor/dsh'))" \
+    && find /opt/dsh-stage/dsh -name '*.tsbuildinfo' -delete
+
+# Minimal ops deps (tsx + yaml) for container entry scripts (hub-entry/node-entry/rotate-seat-tokens/verify-sandbox).
+RUN --mount=type=cache,id=pnpm-store,target=/root/.local/share/pnpm/store \
+    mkdir -p /opt/dsh-stage/ops \
+    && node -e 'const pkg=JSON.parse(require("node:fs").readFileSync("package.json","utf8")); require("node:fs").writeFileSync("/opt/dsh-stage/ops/package.json", JSON.stringify({name:"dsh-company-container-ops",private:true,type:"module",dependencies:{tsx:pkg.devDependencies.tsx,yaml:pkg.devDependencies.yaml}},null,2))' \
+    && pnpm --dir /opt/dsh-stage/ops install --offline --prefer-offline --ignore-scripts
+
 # Frequently changing company-pack source & repo tools — rebuilds in seconds on cache hit.
 COPY packages ./packages
 COPY tools ./tools
@@ -35,22 +52,20 @@ RUN pnpm exec tsx tools/dev/setup.ts --step pack \
     && pnpm exec tsx tools/dev/setup.ts --check \
     && find packages/company-pack -name '*.tsbuildinfo' -delete
 
-# Lean runtime stage: drops full Debian dev base, build-essential, musl-tools, and build caches.
+# Lean runtime stage: drops full Debian dev base, compilers, dual workspace node_modules, and vendor sources.
 FROM node:24.23.0-bookworm-slim AS runtime
 
 WORKDIR /app
-RUN corepack enable \
-    && apt-get update \
+RUN apt-get update \
     && apt-get install -y --no-install-recommends bubblewrap ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 
-ENV COREPACK_HOME=/root/.cache/node/corepack
-COPY --from=builder /root/.cache/node/corepack /root/.cache/node/corepack
-COPY --from=builder /app/package.json /app/pnpm-lock.yaml /app/pnpm-workspace.yaml ./
-COPY --from=builder /app/tsconfig*.json ./
-COPY --from=builder /app/node_modules ./node_modules
-COPY --from=builder /app/vendor/dsh ./vendor/dsh
-COPY --from=builder /app/packages ./packages
+COPY --from=builder /app/package.json /app/pnpm-workspace.yaml ./
+COPY --from=builder /opt/dsh-stage/ops/node_modules ./node_modules
+COPY --from=builder /opt/dsh-stage/dsh ./dsh
+COPY --from=builder /app/packages/company-pack ./packages/company-pack
+RUN rm -rf /app/packages/company-pack/node_modules \
+    && ln -s ../../dsh/node_modules /app/packages/company-pack/node_modules
 COPY --from=builder /app/tools ./tools
 
 ENV NODE_ENV=production

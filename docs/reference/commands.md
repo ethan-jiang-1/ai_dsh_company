@@ -14,6 +14,7 @@
 | `pnpm e2e:clean` | 清理 E2E 运行时（默认 dry-run；`--apply` 删除；保留 `team-sim/`） | `tools/repo/e2e-clean.ts` |
 | `pnpm company` | dev 打包安装并起观察窗 | `tools/dev/company.ts` |
 | `pnpm dev:team` | 2–3 节点隔离协作（`--with-hub` 起 Hub） | `tools/dev/team.ts` |
+| `pnpm deploy:sim` | 重型多容器高保真隔离与协作模拟（支持 `--live-llm`，不进日常 CI） | `tools/sim/deploy/run.ts` |
 | `pnpm window` | 起观察窗 + 自检，尾行 `READY <token URL>` | `tools/dev/window.ts` |
 | `pnpm dev:pack` | 监听 src 增量重编类型与双半产物并刷指纹 | `tsc -b --watch` / `tsdown --watch` |
 | `pnpm dsh` | 跑钉 SHA 的 vendor DSH CLI（先 source env.sh） | `vendor/dsh/apps/cli/src/bin.ts` |

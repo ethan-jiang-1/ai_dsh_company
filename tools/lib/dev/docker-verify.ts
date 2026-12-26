@@ -30,6 +30,7 @@ export const DOCKER_FULL_SURFACE_GLOBS = [
   'tools/deploy/restore-local.sh',
   'tools/deploy/rotate-seat-tokens.ts',
   'tools/deploy/verify-docker.ts',
+  'tools/deploy/verify-sandbox.ts',
   'tools/dev/hooks-install.mjs',
   'tools/dev/setup.ts',
   'tools/lib/core/client-bundle.ts',
@@ -39,6 +40,7 @@ export const DOCKER_FULL_SURFACE_GLOBS = [
   'tools/lib/core/repository-layout.ts',
   'tools/lib/dev/team.ts',
   'tools/lib/dev/docker-verify.ts',
+  'tools/lib/dev/materialize-deploy-runtime.ts',
   'tools/lib/release/vendor-artifacts.ts',
   'packages/company-pack/package.json',
   'package.json',
@@ -217,12 +219,11 @@ export function buildDockerSubprocessEnv(
  */
 export const CONTAINER_ARTIFACT_CHECK_SCRIPT = [
   'set -e',
-  'test -s /app/vendor/dsh/apps/web/dist/index.html',
-  'test -s /app/vendor/dsh/apps/cli/lib/bin.js',
+  'test -s /app/dsh/node_modules/@deepseek-ai/dsh/lib/bin.js',
+  'test -n "$(find /app/dsh -path "*/dsh-web-frontend/dist/index.html" -size +0c)"',
   'test -s /app/packages/company-pack/lib/index.js',
   'test -s /app/packages/company-pack/lib/client.js',
-  'test -n "$(find /app/vendor/dsh/native/system/packages -name system.node)"',
-  '( test -n "$(find /app/vendor/dsh/native/system/packages -name landlock-run -type f -perm -u+x)" || command -v bwrap >/dev/null )',
-  'pnpm exec tsx tools/deploy/verify-sandbox.ts',
-  'pnpm exec tsx tools/dev/setup.ts --check',
+  'test -n "$(find /app/dsh -name system.node)"',
+  '( test -n "$(find /app/dsh -name landlock-run -type f -perm -u+x)" || command -v bwrap >/dev/null )',
+  'node --import tsx/esm tools/deploy/verify-sandbox.ts',
 ].join(' && ')

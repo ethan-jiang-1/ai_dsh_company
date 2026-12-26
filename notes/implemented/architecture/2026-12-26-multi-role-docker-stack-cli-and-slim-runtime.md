@@ -5,8 +5,7 @@ Status: implemented
 > Owns: `tools/deploy/stack.ts`
 > Pin: `tests/tools/docker-stack.spec.ts`
 > Supersedes: 部分 notes/implemented/architecture/2026-12-21-docker-verification-tiering-and-build-caching.md（将单阶段 Dockerfile 升级为两阶段 bookworm -> bookworm-slim 运行时镜像，保留分层缓存与验证分档口径）
-
-> （2026-12-26）
+> （2026-12-26；其中两阶段 runtime 镜像拷贝策略已被 [notes/implemented/architecture/2026-12-26-lean-docker-runtime-and-sim-zone.md](./2026-12-26-lean-docker-runtime-and-sim-zone.md) 部分取代，收敛为 `dsh-python-runtime-closure` 单份生产闭包）
 
 ## 问题
 
@@ -26,7 +25,7 @@ S4-cloud 远端上云认证于 2026-12-26 挂起（明确暂不做本地 Caddy �
    - `urls` 遍历目标席位容器运行状态，从容器日志中严格提取**最后一条** `dsh web:` URL（避免跨重启读到旧进程 token），默认将 `?token=` 脱敏为 `<redacted>`，仅在显式传入 `--show-token` 时向终端输出可点击登录链接（绝不落盘）。
 2. **两阶段瘦身 `Dockerfile`（`builder` → `runtime`）**：
    - `builder` 阶段沿用 `node:24.23.0-bookworm` 与原有按变更频率分层 + BuildKit pnpm cache mount，完成 `vendor-runtime`、`native/system`（`landlock-run` + `system.node`）与 `setup.ts --step pack && --check`，并清理 `.tsbuildinfo`。
-   - `runtime` 阶段切到 `node:24.23.0-bookworm-slim`，仅安装 `bubblewrap` 与 `ca-certificates`（剥离 `build-essential` 与 `musl-tools`），从 `builder` 仅复制 `/root/.cache/node/corepack`（保证容器内离线 `pnpm exec` 可用）、锁文件/tsconfig、`node_modules`、`vendor/dsh`，最后单独分层复制 `packages` 与 `tools` 以维持增量重建缓存。
+   - `runtime` 阶段切到 `node:24.23.0-bookworm-slim`，仅安装 `bubblewrap` 与 `ca-certificates`（剥离 `build-essential` 与 `musl-tools`），最初从 `builder` 复制 corepack 缓存与双份工作区（现已被 `2026-12-26-lean-docker-runtime-and-sim-zone.md` 进一步收敛为 `dsh-python-runtime-closure` 单份生产闭包，彻底不再复制 `/app/vendor/dsh`）。
 3. **主文档单行入口与路由登记**：
    - 根 `README.md` 仅新增一条指向 `tools/deploy/README.md` 的导航链接（遵守 one home per fact 与 `doc-budget`）；
    - `tools/deploy/README.md` 补充 `stack.ts` 快捷用法与两阶段镜像说明；`tools/lib/core/asset-lanes.ts` 将 `tests/tools/docker-stack.spec.ts` 接入 `tools/deploy/` 定向测试集。
@@ -45,6 +44,6 @@ S4-cloud 远端上云认证于 2026-12-26 挂起（明确暂不做本地 Caddy �
 ## 验证
 
 - [docker-stack.spec.ts](../../../tests/tools/docker-stack.spec.ts)：钉住角色表对齐、`all`/`core`/自定义子集解析与去重、非法参数 fail-closed、`hub` 前置、`down` 禁带 `-v`、跨重启取最新 `dsh web:` URL 及默认 token 脱敏（去掉脱敏、取首条旧 URL 或在 `down` 拼 `-v` 即红）。
-- [deploy-assets.spec.ts](../../../tests/tools/deploy-assets.spec.ts)：钉住两阶段 `bookworm` → `bookworm-slim` 结构、`runtime` 阶段不含 `build-essential`/`musl-tools` 且保留 `bubblewrap` 与 `vendor/dsh` 先于 `packages`/`tools` 分层顺序，以及 `README.md` 导航链接（退回单阶段或把编译器带入运行阶段即红）。
+- [deploy-assets.spec.ts](../../../tests/tools/deploy-assets.spec.ts)：钉住两阶段 `bookworm` → `bookworm-slim` 结构、`runtime` 阶段不含 `build-essential`/`musl-tools` 且保留 `bubblewrap`（现行闭包分层断言已随 `2026-12-26-lean-docker-runtime-and-sim-zone.md` 升级为 `/app/dsh` 生产闭包且不含 `/app/vendor/dsh`），以及 `README.md` 导航链接（退回单阶段或把编译器带入运行阶段即红）。
 - [deploy-scripts.test.ts](../../../tests/checks/deploy-scripts.test.ts)：用 PATH 假 `docker` 桩覆盖 `stack.ts` `--help`、缺 `.env` fail-fast、`--dry-run`、子集 `up`、安全 `down` 与 `urls` 脱敏/原样输出。
 - 真容器实证：通过 `tools/deploy/verify-docker.ts` 在真实 Docker daemon 上完成两阶段镜像构建、`verify-sandbox.ts` 沙箱探活、`setup.ts --check` 与临时 Hub/CEO Web UI 认证首屏冒烟（具体耗时与体积前后对比见提交记录与收尾回执）。

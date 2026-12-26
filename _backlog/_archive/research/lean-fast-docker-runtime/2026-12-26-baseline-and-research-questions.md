@@ -13,7 +13,7 @@ intent: 沉淀 2026-12-26 实测镜像体积账本，拆清剩余 4.2 GB 依赖�
 
 ## 2. 2026-12-26 实测基线账本
 
-两阶段 `bookworm` → `bookworm-slim` 改造已完成并验证（[2026-12-26 Note](../../../notes/implemented/architecture/2026-12-26-multi-role-docker-stack-cli-and-slim-runtime.md)）：
+两阶段 `bookworm` → `bookworm-slim` 改造已完成并验证（[2026-12-26 Note](../../../../notes/implemented/architecture/2026-12-26-multi-role-docker-stack-cli-and-slim-runtime.md)）：
 
 | 维度 | 改造前（单阶段 `bookworm`） | 改造后（两阶段 `bookworm-slim`） | 变化 |
 |---|---:|---:|---|
@@ -41,8 +41,20 @@ intent: 沉淀 2026-12-26 实测镜像体积账本，拆清剩余 4.2 GB 依赖�
 | **R3 · 共享单份 `node_modules` + 清理非运行目录（渐进式）** | 核查为何容器内需同时装根与 `vendor/dsh` 两份 `node_modules`（历史 BUG-761 `typert-loader` 缺 `zod`）；若能收敛为单份 hoisted/workspace 安装并剔除 `vendor/dsh/{docs,snapshots,benchmarks,website,tests}` 与测试/lint 工具 | 预期 **~1.8–2.5 GB**；改动最小 | 仍保留部分上游 optional 大包，体积天花板不如 R1 / R2 |
 | **R4 · 启动速度与内存优化（叠加在 R1/R2 之上）** | ① `node-entry.ts` / `hub-entry.ts` 预编译为纯 JS，免去容器每次启动 `node --import tsx/esm` 冷解析开销；② 容器常驻热镜像 + `stack.ts up --seats core`（3 席）作为默认快速排练档；③ 核查每席 ~250 MiB 内存构成与冷启动耗时瓶颈 | 目标容器冷启 **≤ 2s**、3 席总内存 **≤ 700 MiB** | 需实测 `tsx` 去掉后的启动时间收益与开发调试体验权衡 |
 
-## 4. 下一阶段调研步骤（待开展）
+## 4. 源码核证与实测结论（2026-12-26 已定性并落地）
 
-1. **源码核证**：查 `vendor/dsh/apps/cli/package.json`、`packages/bundle/web-app/package.json` 与 `scripts/release` 打包脚本，摸清上游官方 `@deepseek-ai/dsh` npm 包实际打包了哪些文件与依赖（为什么官方 npm 安装远小于 4.2 GB）。
-2. **原型对照**：在 `runtime/tmp/` 或临时 Dockerfile 上对比 **R1（tarball/官方包形态）** 与 **R2（源码仓裁剪闭环）** 的真实体积、冷建耗时、增量耗时、冷启耗时、内存占用与 `verify-sandbox.ts` / 6 席协作兼容性。
-3. **定性升格**：明确选定路线、与 `verify-docker.ts` / `docker-smoke.yml` 的验证契约后，将本题翻为 `已定性` 并升格为 `issues/` 实施卡。
+1. **为什么裸 `--filter @deepseek-ai/dsh` 失败而上游 `dsh-python-runtime-closure` 成功**：
+   - `vendor/dsh` 内部如 `dsh-app-boot` / `dsh-skill` 把 `@deepseek-ai/dsh-scope`、`@deepseek-ai/cordis-plugin-group` 声明在 `peerDependencies`（兼 `devDependencies`）而非 `dependencies`，裸 deploy `@deepseek-ai/dsh` 会漏装这些 `workspace:*` peer。
+   - 上游 `vendor/dsh/python/sdk-runtime/package.json`（`dsh-python-runtime-closure`）本身就是为运行时分发维护的 dependency-only 闭包清单，显式收齐 `@deepseek-ai/dsh`（含 `dsh-web-app` / `dsh-web-frontend`）及全部 `workspace:*` peer，**无需改动 `vendor/dsh/` 一字节**。
+2. **外部工作区软链与模块单实例收口**：
+   - `pnpm deploy --prod --legacy /opt/dsh-stage/dsh` 仍残留 69 处指向 `/app/vendor/dsh/...` 的相对软链及跨平台未安装可选包悬空链（如 Linux 下的 `dsh-cua-macos`）。`tools/lib/dev/materialize-deploy-runtime.ts` 在 `builder` 阶段将 69 个工作区包单副本物化进 `/opt/dsh-stage/dsh/.vendor-pkgs/` 并清理 `ENOENT` 悬空链，使 `runtime` 阶段完全脱离 `/app/vendor/dsh`。
+   - `runtime` 阶段将 `/app/packages/company-pack/node_modules` 软链指向 `../../dsh/node_modules`，既满足 `hub-entry.ts` / `node-entry.ts` 解析 `@deepseek-ai/dsh-session` 等依赖，又确保 DSH 加载 `company-pack` 时共享同一份 Cordis/DSH 运行时模块实例。
+3. **最终实测对照（macOS Docker Desktop `linux/aarch64`）**：
+   - 镜像体积：**`6.13 GB → 4.86 GB → 1.04 GB`**（-83%，达成 `≤ 1–1.5 GB` 目标；零编译器、零 `.tsbuildinfo`）。
+   - `tools/deploy/verify-docker.ts` 全量冒烟：**`52.3 s`**（`container artifacts & verify-sandbox.ts` `0.7 s`，Hub `/health` + CEO Web UI 200 冒烟 **`2.0 s`**，因为 `node-entry.ts` 直跑 `/app/dsh/node_modules/@deepseek-ai/dsh/lib/bin.js` 跳过 `tsx`）。
+   - `pnpm deploy:sim --live-llm`（Hub + CEO/CFO/CMO 4 容器）：4 套 keyless 隔离/隐私金丝雀/Hub 同步 CAS 通知/沙箱运维合计 **`3.9 s`**（4 容器总内存 ~747 MiB），叠加第 5 套真实 DeepSeek 模型跨容器委派（`CEO 容器 → Hub → CFO 容器 duty-workspace`，`非终局` 核验通过、0 金丝雀泄漏、CEO `turn/end=true`）总计 **`11.0 s`**（模型往返 `6.7 s`）。
+   - `pnpm deploy:sim --seats all`（全部 6 席 = 7 容器、12 个独立席位卷 + 1 Hub 卷）：4 套 keyless 合计 **`6.8 s`** 全绿。
+4. **为什么弃选 R1 与 R3**：
+   - **弃 R1（外部 npm tarball）**：依赖外网 registry 且无法在发版前验证未发布 `vendor/dsh` pin 或 `packages/company-pack` 本地改动；R2+R4 已压到 `1.04 GB` 且 100% 紧跟当前 HEAD、零外网依赖。
+   - **弃 R3（保留双/单完整工作区去 docs）**：仍残留 ~2+ GB 开发/可选重包，收益远不如 R2+R4。
+5. **归口与落地**：决策与守卫沉淀至 [瘦身运行时与模拟专区 Note](../../../../notes/implemented/architecture/2026-12-26-lean-docker-runtime-and-sim-zone.md)，全套多容器高保真模拟与一站式文档收口至 [`tools/sim/deploy/`](../../../../tools/sim/deploy/README.md)。

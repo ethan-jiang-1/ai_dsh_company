@@ -63,7 +63,6 @@ opened: YYYY-MM-DD
 
 | 研究题 | 状态 | 一句话 |
 |---|---|---|
-| [lean-fast-docker-runtime/](lean-fast-docker-runtime/README.md) · 又小又快的多角色 Docker 模拟环境 | 调研中 | 摸清如何把当前 4.86 GB 两阶段多角色镜像进一步压到 ≤1–1.5 GB 并实现秒级启停，同时保留高保真多节点实施模拟能力 |
 
 > 本页仅登记活跃研究题名与写作规范（受 `doc-budget` 活跃索引上限约束，不再堆叠历史归档迁移流水）。已归档研究题与 L1 冷账索引见 [研究归档](../_archive/research/README.md)，已剪枝 L2 原文按需运行 `pnpm backlog:history -- <slug>`；逐文件清单不在索引里重复。
 

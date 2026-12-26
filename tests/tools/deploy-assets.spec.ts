@@ -7,7 +7,7 @@
 // 负例留证 2026-12-20：BUG-814 —— Caddyfile 缺 Set-Cookie ; Secure 重写与 HSTS。
 // 负例留证 2026-12-20：BUG-815 —— Dockerfile 未跑 vendor/dsh build:artifacts 且 .dockerignore 未排除宿主残留产物。
 import { randomBytes } from 'node:crypto'
-import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { parse } from 'yaml'
@@ -16,6 +16,7 @@ import { HubStore } from '../../packages/company-pack/src/host/hub/hub-store.ts'
 import { startHubServer } from '../../packages/company-pack/src/host/hub/hub-server.ts'
 import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.ts'
 import { CONTAINER_ARTIFACT_CHECK_SCRIPT } from '../../tools/lib/dev/docker-verify.ts'
+import { materializeExternalWorkspaceSymlinks } from '../../tools/lib/dev/materialize-deploy-runtime.ts'
 import { openCompanyLogStream } from '../../tools/lib/dev/company-log.ts'
 import { missingHubBootstrapRoles, seedOrMergeNodeCollaboration } from '../../tools/lib/dev/team.ts'
 import {
@@ -446,7 +447,7 @@ describe('BUG-815：S4 Docker 镜像干净构建排除宿主产物并跑完整 v
     const dockerfile = readFileSync(join(ROOT, 'tools/deploy/Dockerfile'), 'utf8')
     const cacheMount = '--mount=type=cache,id=pnpm-store,target=/root/.local/share/pnpm/store'
     const cacheMounts = dockerfile.match(new RegExp(cacheMount.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&'), 'gu')) ?? []
-    expect(cacheMounts).toHaveLength(2)
+    expect(cacheMounts.length).toBeGreaterThanOrEqual(4)
     const artifactsIdx = dockerfile.indexOf('tools/dev/setup.ts --step vendor-runtime')
     const copyPackagesIdx = dockerfile.indexOf('COPY packages ./packages')
     const copyToolsIdx = dockerfile.indexOf('COPY tools ./tools')
@@ -472,7 +473,7 @@ describe('BUG-815：S4 Docker 镜像干净构建排除宿主产物并跑完整 v
     expect(vendorPkg.scripts?.['build:native-system']).toContain('native/system/scripts/build.ts --host-addon-only')
   })
 
-  it('uses a two-stage bookworm -> bookworm-slim Dockerfile that keeps build toolchains out of runtime', () => {
+  it('uses a two-stage bookworm -> bookworm-slim Dockerfile that exports production @deepseek-ai/dsh closure without dev toolchains', () => {
     const dockerfile = readFileSync(join(ROOT, 'tools/deploy/Dockerfile'), 'utf8')
     const builderMarker = 'FROM node:24.23.0-bookworm AS builder'
     const runtimeMarker = 'FROM node:24.23.0-bookworm-slim AS runtime'
@@ -484,21 +485,22 @@ describe('BUG-815：S4 Docker 镜像干净构建排除宿主产物并跑完整 v
     const runtimeStage = dockerfile.slice(runtimeIdx)
     const builderStage = dockerfile.slice(builderIdx, runtimeIdx)
     expect(builderStage).toContain("find vendor/dsh -name '*.tsbuildinfo' -delete")
+    expect(builderStage).toContain('pnpm --dir vendor/dsh --filter dsh-python-runtime-closure --prod --config.auto-install-peers=true --config.shamefully-hoist=true deploy --legacy /opt/dsh-stage/dsh')
     expect(builderStage).toContain("find packages/company-pack -name '*.tsbuildinfo' -delete")
     expect(builderStage.indexOf("find vendor/dsh -name '*.tsbuildinfo' -delete"))
       .toBeLessThan(builderStage.indexOf('COPY packages ./packages'))
     expect(runtimeStage).toContain('bubblewrap')
     expect(runtimeStage).not.toContain('build-essential')
     expect(runtimeStage).not.toContain('musl-tools')
-    expect(runtimeStage).toContain('ENV COREPACK_HOME=/root/.cache/node/corepack')
-    expect(runtimeStage).toContain('COPY --from=builder /root/.cache/node/corepack /root/.cache/node/corepack')
+    expect(runtimeStage).not.toContain('/app/vendor/dsh')
+    expect(runtimeStage).toContain('COPY --from=builder /opt/dsh-stage/dsh ./dsh')
 
-    const vendorCopyIdx = runtimeStage.indexOf('COPY --from=builder /app/vendor/dsh ./vendor/dsh')
-    const packagesCopyIdx = runtimeStage.indexOf('COPY --from=builder /app/packages ./packages')
+    const dshCopyIdx = runtimeStage.indexOf('COPY --from=builder /opt/dsh-stage/dsh ./dsh')
+    const packagesCopyIdx = runtimeStage.indexOf('COPY --from=builder /app/packages/company-pack ./packages/company-pack')
     const toolsCopyIdx = runtimeStage.indexOf('COPY --from=builder /app/tools ./tools')
-    expect(vendorCopyIdx).toBeGreaterThan(-1)
-    expect(packagesCopyIdx).toBeGreaterThan(vendorCopyIdx)
-    expect(toolsCopyIdx).toBeGreaterThan(vendorCopyIdx)
+    expect(dshCopyIdx).toBeGreaterThan(-1)
+    expect(packagesCopyIdx).toBeGreaterThan(dshCopyIdx)
+    expect(toolsCopyIdx).toBeGreaterThan(dshCopyIdx)
 
     const readme = readFileSync(join(ROOT, 'README.md'), 'utf8')
     expect(readme).toContain('./tools/deploy/README.md')
@@ -530,6 +532,48 @@ describe('BUG-815：S4 Docker 镜像干净构建排除宿主产物并跑完整 v
       expect(beforeVendorRuntime, `Dockerfile missing pre-COPY for ${rel}`).toContain(rel)
       expect(workflow, `docker-smoke.yml missing path trigger for ${rel}`).toContain(`'${rel}'`)
     }
+  })
+
+  it('materializes external workspace symlinks, prunes ENOENT optional links, filters tests/, and rejects outside escapes', () => {
+    const dir = makeTempDir()
+    const vendor = join(dir, 'vendor-dsh')
+    const pkgDir = join(vendor, 'vendor/cosmokit')
+    const deploy = join(dir, 'deploy-dsh')
+    mkdirSync(join(pkgDir, 'lib'), { recursive: true })
+    mkdirSync(join(pkgDir, 'node_modules/nested'), { recursive: true })
+    mkdirSync(join(pkgDir, 'tests'), { recursive: true })
+    writeFileSync(join(pkgDir, 'package.json'), '{"name":"@deepseek-ai/cosmokit"}\n')
+    writeFileSync(join(pkgDir, 'lib/index.js'), 'export const ok = true\n')
+    writeFileSync(join(pkgDir, 'tests/unit.spec.ts'), 'skip test\n')
+    writeFileSync(join(pkgDir, 'tsconfig.tsbuildinfo'), 'junk\n')
+    writeFileSync(join(pkgDir, 'node_modules/nested/skip.js'), 'skip\n')
+
+    const linkParent = join(deploy, 'node_modules/@deepseek-ai')
+    mkdirSync(linkParent, { recursive: true })
+    const linkPath = join(linkParent, 'cosmokit')
+    symlinkSync(pkgDir, linkPath)
+    // Uninstalled cross-platform optionalDependency dangling symlink should be pruned.
+    const danglingLink = join(linkParent, 'dsh-cua-macos')
+    symlinkSync(join(vendor, 'packages/computer-use/cua-macos-missing'), danglingLink)
+
+    const count = materializeExternalWorkspaceSymlinks(deploy, vendor)
+    expect(count).toBe(1)
+    expect(lstatSync(linkPath).isSymbolicLink()).toBe(true)
+    const resolved = realpathSync(linkPath)
+    expect(resolved.startsWith(realpathSync(deploy))).toBe(true)
+    expect(existsSync(join(resolved, 'lib/index.js'))).toBe(true)
+    expect(existsSync(join(resolved, 'tests'))).toBe(false)
+    expect(existsSync(join(resolved, 'tsconfig.tsbuildinfo'))).toBe(false)
+    expect(existsSync(join(resolved, 'node_modules'))).toBe(false)
+    expect(() => lstatSync(danglingLink)).toThrow()
+
+    // Symlink escaping outside BOTH deployRoot and vendorRoot must fail closed.
+    const outsideDir = join(dir, 'outside-secret')
+    mkdirSync(outsideDir, { recursive: true })
+    writeFileSync(join(outsideDir, 'secret.txt'), 'escape')
+    const escapeLink = join(linkParent, 'escape-pkg')
+    symlinkSync(outsideDir, escapeLink)
+    expect(() => materializeExternalWorkspaceSymlinks(deploy, vendor)).toThrow(/external symlink remains/u)
   })
 })
 

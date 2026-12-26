@@ -767,3 +767,30 @@ exit 99
   expect(logsFail.status).not.toBe(0)
   expect(logsFail.stderr).toContain('docker logs failed')
 })
+
+it('tools/sim/deploy/run.ts supports --help and fails fast on missing env or missing --live-llm key', () => {
+  const dir = makeTemp()
+  const runSim = (args: readonly string[], extraEnv?: NodeJS.ProcessEnv) =>
+    spawnSync(process.execPath, ['--import', 'tsx/esm', join(ROOT, 'tools/sim/deploy/run.ts'), ...args], {
+      encoding: 'utf8',
+      env: { ...process.env, DEEPSEEK_API_KEY: '', ...extraEnv },
+    })
+
+  const helpRes = runSim(['--help'])
+  expect(helpRes.status, helpRes.stderr).toBe(0)
+  expect(helpRes.stdout).toContain('--live-llm')
+
+  const missingEnvRes = runSim(['--env', join(dir, 'nope.env')])
+  expect(missingEnvRes.status).not.toBe(0)
+  expect(missingEnvRes.stderr).toContain('prepare-env.ts')
+
+  const envNoKey = join(dir, 'no-key.env')
+  writeFileSync(
+    envNoKey,
+    'DSH_HUB_COMPANY_ID=co-sim\nDSH_HUB_TOKEN_CEO=tok-ceo\nDSH_HUB_TOKEN_CFO=tok-cfo\n',
+    { mode: 0o600 },
+  )
+  const missingKeyRes = runSim(['--env', envNoKey, '--live-llm'])
+  expect(missingKeyRes.status).not.toBe(0)
+  expect(missingKeyRes.stderr).toContain('DEEPSEEK_API_KEY')
+})

@@ -178,9 +178,14 @@ async function main(): Promise<void> {
     .split(',')
     .map(value => value.trim())
     .filter(value => value !== '')
+  const deployedClosureBin = join(ROOT, 'dsh', 'node_modules', '@deepseek-ai', 'dsh', 'lib', 'bin.js')
+  const deployedDirectBin = join(ROOT, 'dsh', 'lib', 'bin.js')
+  const deployedDshBin = existsSync(deployedClosureBin) ? deployedClosureBin : deployedDirectBin
+  const dshEntryArgs = existsSync(deployedDshBin)
+    ? [deployedDshBin]
+    : ['--import', 'tsx/esm', join(ROOT, 'vendor/dsh/apps/cli/src/bin.ts')]
   const args = [
-    '--import', 'tsx/esm',
-    join(ROOT, 'vendor/dsh/apps/cli/src/bin.ts'),
+    ...dshEntryArgs,
     '--profile', 'company',
     '--',
     '--host', host,

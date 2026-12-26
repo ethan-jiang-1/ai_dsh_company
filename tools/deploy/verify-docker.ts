@@ -26,7 +26,7 @@ import {
 const USAGE = [
   '用法：pnpm exec tsx tools/deploy/verify-docker.ts [--quick|--full] [--no-cache] [--keep-image]',
   '      [--tag <name>] [--caddy-image <name>] [--timeout-sec <10..1800>]',
-  '默认 --full：先跑 Tier 1（compose config + Caddyfile 校验），再跑分层镜像构建、setup --check 与临时 Hub/CEO Web UI 冒烟。',
+  '默认 --full：先跑 Tier 1（compose config + Caddyfile 校验），再跑分层镜像构建、容器产物与沙箱探活（verify-sandbox.ts）及临时 Hub/CEO Web UI 冒烟。',
 ].join('\n')
 
 function formatElapsed(startMs: number): string {
@@ -241,7 +241,7 @@ async function runTier2Full(
     runDocker(['run', '--rm', '--entrypoint', 'sh', options.tag, '-c', artifactCheck], env, remainingMs, {
       label: 'container artifact check',
     })
-    console.log(`verify-docker: PASS container artifacts & setup --check (${formatElapsed(tArtifacts)})`)
+    console.log(`verify-docker: PASS container artifacts & verify-sandbox.ts (${formatElapsed(tArtifacts)})`)
 
     const tSmoke = Date.now()
     runDocker(['network', 'create', netName], env, remainingMs, { label: 'create smoke network' })

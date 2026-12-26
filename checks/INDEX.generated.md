@@ -42,7 +42,7 @@
 
 [cdp-probe](../probes/browser-visual/cdp-probe.ts)
 
-## 维护工具（tools/，40 = 38 tools + 2 queries）
+## 维护工具（tools/，41 = 39 tools + 2 queries）
 
 ### deploy/（7）
 
@@ -76,6 +76,10 @@
 [prune-runtime](../tools/repo/prune-runtime.ts) · [snapshot-motion](../tools/repo/snapshot-motion.ts)
 [snapshot-path](../tools/repo/snapshot-path.ts) · [sync-dsh](../tools/repo/sync-dsh.ts)
 [test-census](../tools/repo/test-census.ts)
+
+### sim/（1）
+
+[run](../tools/sim/deploy/run.ts)
 
 ## 结构门禁（checks/gates/，58 个模块）
 

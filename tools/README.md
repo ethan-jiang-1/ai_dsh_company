@@ -6,7 +6,7 @@
 > 本页是**目录规则**，不是文件清单（清单 = 目录本身，不手抄枚举）；逐工具入口与链接 = [检查索引](../checks/INDEX.generated.md) 的「维护工具」一节。
 > 为什么叫 `tools/` 不叫 `scripts/`：本仓的「脚本」= 验证面入口（`checks/` 的 lane / audit 与 `probes/` 的 probe，四道 `script-*` 门禁管它们的头注）；工具面是维护者按任务挑的那一类，故叫 tools。
 
-## 四组 = 你正处在哪一步
+## 五组 = 你正处在哪一步
 
 | 目录 | 什么时候进 | 跑完改什么 |
 |---|---|---|
@@ -14,8 +14,9 @@
 | [`repo/`](./repo/) | 维护仓库自身：收敛、索引 / census / 覆盖生成物、清理、**升 pin 簿记（`sync-dsh`）** | 会改仓库文件（tracked 或 gitignored） |
 | [`release/`](./release/) | 产出仓库外的字节：tarball、安装手册、市场索引 | `_dist/` 与发布 manifest |
 | [`deploy/`](./deploy/) | S4 部署：本机 Docker compose（hub + 六角色、私有网络、持久卷）；云端 TLS 模板另立 | 容器 / 卷 / 本地部署文件 |
+| [`sim/`](./sim/) | 重型按需模拟专区（如多容器部署协作模拟 `sim/deploy/`；不进日常 CI） | 启动/校验隔离模拟容器或临时状态 |
 
-`dev/`、`repo/`、`release/`、`deploy/` 都会留下东西（环境 / 仓库文件 / `_dist` / 容器卷）；`archive/` 只保留已耗仪器。拿不准时先看工具头注的「何时跑」，再决定进哪个门；只读视图（运行态、诊断、notes 审计、证据导出）不在这里，走 `probes/analyze/`（例外：纯查询 `repo/snapshot-path.ts` 已在例外表登记）。
+`dev/`、`repo/`、`release/`、`deploy/`、`sim/` 都会留下东西（环境 / 仓库文件 / `_dist` / 容器卷 / 模拟状态）；`archive/` 只保留已耗仪器。拿不准时先看工具头注的「何时跑」，再决定进哪个门；只读视图（运行态、诊断、notes 审计、证据导出）不在这里，走 `probes/analyze/`（例外：纯查询 `repo/snapshot-path.ts` 已在例外表登记）。
 
 **启动配置也在本面**：日常入口 = `source tools/dev/env.sh`（双 home + 裸 `dsh` 拦截 + pre-push 接线，见 [run-ops §1](../docs/guides/run-ops.md#1-运行环境双-home-与双-dsh-隔离)）；启动 overlay 住 [`dev/overlays/`](./dev/overlays/)，用 `--patch` 一次性叠加。跑过留下的状态不在这里，一律住顶层 `runtime/`（合同见 [runtime.md](../docs/contracts/runtime.md)）。
 
@@ -29,6 +30,6 @@
 ## 新增一件工具：四问
 
 1. **是入口还是纯逻辑？** 会被别的脚本 import 的判据/解析 → `lib/`；只有 `tsx tools/...` 才跑的 → 用途组之一。
-2. **它属于哪一步？** 装环境 → `dev/`；改仓库 → `repo/`；往外发 → `release/`；部署到本机容器 → `deploy/`。四步都不像 = 先别加工具，问是不是该进 `checks/` 或 `probes/`。
+2. **它属于哪一步？** 装环境 → `dev/`；改仓库 → `repo/`；往外发 → `release/`；部署到本机容器 → `deploy/`；重型按需模拟 → `sim/`。五步都不像 = 先别加工具，问是不是该进 `checks/` 或 `probes/`。
 3. **它默认安全吗？** 会删/会改的必须默认 dry-run（范本 = `repo/prune-runtime.ts`），确认旗标显式（`--apply` / `--write`）。
 4. **头注齐吗？** 第一屏必须有 `// 状态：` 与 `// 何时跑：`（`script-triggers` 门禁会查），自述里点名自己的新路径。

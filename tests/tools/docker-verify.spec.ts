@@ -43,11 +43,13 @@ describe('classifyDockerImpact', () => {
       'tools/deploy/Dockerfile',
       '.dockerignore',
       'tools/deploy/hub-entry.ts',
+      'tools/deploy/verify-sandbox.ts',
       'tools/dev/hooks-install.mjs',
       'tools/dev/setup.ts',
       'tools/lib/core/client-bundle.ts',
       'tools/lib/core/pin.ts',
       'tools/lib/dev/docker-verify.ts',
+      'tools/lib/dev/materialize-deploy-runtime.ts',
       'tools/lib/release/vendor-artifacts.ts',
       'packages/company-pack/package.json',
       'tsconfig.scripts.json',
@@ -175,6 +177,7 @@ describe('docker-smoke.yml CI workflow contract', () => {
       'tools/lib/core/client-bundle.ts',
       'tools/lib/core/pin.ts',
       'tools/lib/dev/docker-verify.ts',
+      'tools/lib/dev/materialize-deploy-runtime.ts',
       'tools/lib/release/vendor-artifacts.ts',
       'pnpm-lock.yaml',
       'vendor/dsh',
@@ -196,7 +199,8 @@ describe('BUG-880：artifactCheck 的 || 必须分组', () => {
     const parts = script.split('&&').map(part => part.trim())
     expect(parts.some(part => part.includes('||'))).toBe(true)
     expect(parts.filter(part => part.includes('||') && !(part.startsWith('(') && part.endsWith(')')))).toEqual([])
-    expect(script).toContain('test -s /app/vendor/dsh/apps/web/dist/index.html')
+    expect(script).toContain('test -s /app/dsh/node_modules/@deepseek-ai/dsh/lib/bin.js')
+    expect(script).toContain('dsh-web-frontend/dist/index.html')
   })
 })
 
