@@ -56,8 +56,34 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  plan:
+    name: plan-sim-matrix
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    if: >-
+      github.event_name == 'workflow_dispatch'
+      || (github.event_name == 'push' && (contains(github.event.head_commit.message, '[sim-deploy]') || contains(github.event.head_commit.message, '[sim-arm64]')))
+    outputs:
+      matrix: ${{ steps.select.outputs.matrix }}
+    steps:
+      - id: select
+        name: Select target runner matrix
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INCLUDE_ARM64: ${{ inputs.include_arm64 }}
+          COMMIT_MSG: ${{ github.event.head_commit.message }}
+        run: |
+          if { [ "$EVENT_NAME" = "workflow_dispatch" ] && [ "$INCLUDE_ARM64" = "true" ]; } \
+             || { [ "$EVENT_NAME" = "push" ] && [[ "$COMMIT_MSG" == *"[sim-arm64]"* ]]; }; then
+            echo 'matrix={"include":[{"arch":"amd64","platform":"linux/amd64","runner":"ubuntu-latest"},{"arch":"arm64","platform":"linux/arm64","runner":"ubuntu-24.04-arm"}]}' >> "$GITHUB_OUTPUT"
+          else
+            echo 'matrix={"include":[{"arch":"amd64","platform":"linux/amd64","runner":"ubuntu-latest"}]}' >> "$GITHUB_OUTPUT"
+          fi
+
   sim-deploy:
     name: sim-deploy (${{ matrix.arch }})
+    needs: plan
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 35
     permissions:
@@ -65,18 +91,7 @@ jobs:
       packages: write
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - arch: amd64
-            platform: linux/amd64
-            runner: ubuntu-latest
-          - arch: arm64
-            platform: linux/arm64
-            runner: ubuntu-24.04-arm
-    if: >-
-      (github.event_name == 'workflow_dispatch' && (matrix.arch == 'amd64' || inputs.include_arm64 == true))
-      || (github.event_name == 'push' && matrix.arch == 'amd64' && (contains(github.event.head_commit.message, '[sim-deploy]') || contains(github.event.head_commit.message, '[sim-arm64]')))
-      || (github.event_name == 'push' && matrix.arch == 'arm64' && contains(github.event.head_commit.message, '[sim-arm64]'))
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     steps:
       - uses: actions/checkout@v4
         with:

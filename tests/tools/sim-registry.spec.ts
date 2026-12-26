@@ -114,6 +114,24 @@ describe('.github/workflows/sim-deploy.yml L2 contract and security invariants',
     readonly with?: Record<string, unknown>
     readonly run?: string
   }
+  interface SimWorkflowJob {
+    readonly if?: string
+    readonly needs?: string | readonly string[]
+    readonly 'runs-on'?: string
+    readonly 'timeout-minutes'?: number
+    readonly outputs?: Record<string, string>
+    readonly permissions?: { readonly contents?: string; readonly packages?: string }
+    readonly strategy?: {
+      readonly matrix?: string | {
+        readonly include?: readonly {
+          readonly arch?: string
+          readonly platform?: string
+          readonly runner?: string
+        }[]
+      }
+    }
+    readonly steps?: readonly SimWorkflowStep[]
+  }
   interface SimWorkflow {
     readonly on?: {
       readonly workflow_dispatch?: Record<string, unknown>
@@ -124,23 +142,7 @@ describe('.github/workflows/sim-deploy.yml L2 contract and security invariants',
     }
     readonly permissions?: { readonly contents?: string }
     readonly concurrency?: { readonly group?: string; readonly 'cancel-in-progress'?: boolean }
-    readonly jobs?: {
-      readonly 'sim-deploy'?: {
-        readonly if?: string
-        readonly 'timeout-minutes'?: number
-        readonly permissions?: { readonly contents?: string; readonly packages?: string }
-        readonly strategy?: {
-          readonly matrix?: {
-            readonly include?: readonly {
-              readonly arch?: string
-              readonly platform?: string
-              readonly runner?: string
-            }[]
-          }
-        }
-        readonly steps?: readonly SimWorkflowStep[]
-      }
-    }
+    readonly jobs?: Record<string, SimWorkflowJob>
   }
 
   it('locks read-only top permissions, narrow paths, native ARM64, GHCR rolling cache, and sanitized cleanup', () => {
@@ -171,19 +173,52 @@ describe('.github/workflows/sim-deploy.yml L2 contract and security invariants',
       expect(pushPaths).toContain(required)
     }
 
-    const job = doc.jobs?.['sim-deploy']
-    expect(job?.['timeout-minutes']).toBeLessThanOrEqual(60)
-    expect(job?.if).toContain("github.event_name == 'workflow_dispatch'")
-    expect(job?.if).toContain('inputs.include_arm64 == true')
-    expect(job?.if).toContain('[sim-deploy]')
-    expect(job?.if).toContain('[sim-arm64]')
-    expect(job?.if).not.toMatch(/^\s*matrix\.arch\s*==\s*'amd64'\s*\|\|/u)
-    expect(job?.permissions).toEqual({ contents: 'read', packages: 'write' })
-    const matrix = job?.strategy?.matrix?.include ?? []
-    expect(matrix).toEqual([
-      { arch: 'amd64', platform: 'linux/amd64', runner: 'ubuntu-latest' },
-      { arch: 'arm64', platform: 'linux/arm64', runner: 'ubuntu-24.04-arm' },
+    const jobs = Object.entries(doc.jobs ?? {})
+    expect(jobs.length).toBeGreaterThan(0)
+    for (const [jobId, jobCfg] of jobs) {
+      expect(jobCfg.if ?? '', `matrix context forbidden in jobs.${jobId}.if`).not.toMatch(/\bmatrix\./u)
+      for (const step of jobCfg.steps ?? []) {
+        const runText = step.run ?? ''
+        expect(runText, `unsafe inputs interpolation in ${jobId}/${step.name ?? ''}`).not.toContain('${{ inputs.')
+        expect(runText, `unsafe matrix interpolation in ${jobId}/${step.name ?? ''}`).not.toContain('${{ matrix.')
+        expect(runText, `unsafe head_commit interpolation in ${jobId}/${step.name ?? ''}`).not.toContain('${{ github.event.head_commit.')
+      }
+    }
+
+    const planJob = doc.jobs?.plan
+    expect(planJob?.['runs-on']).toBe('ubuntu-latest')
+    expect(planJob?.['timeout-minutes']).toBeLessThanOrEqual(5)
+    expect(planJob?.if).toContain("github.event_name == 'workflow_dispatch'")
+    expect(planJob?.if).toContain('[sim-deploy]')
+    expect(planJob?.if).toContain('[sim-arm64]')
+    expect(planJob?.outputs?.matrix).toBe('${{ steps.select.outputs.matrix }}')
+    const selectStep = (planJob?.steps ?? []).find(step => typeof step.run === 'string' && step.run.includes('matrix='))
+    const matrixPayloads: unknown[] = []
+    for (const match of (selectStep?.run ?? '').matchAll(/echo 'matrix=(\{[^\n']+\})'/gu)) {
+      const parsed: unknown = JSON.parse(match[1] ?? '{}')
+      matrixPayloads.push(parsed)
+    }
+    expect(matrixPayloads).toEqual([
+      {
+        include: [
+          { arch: 'amd64', platform: 'linux/amd64', runner: 'ubuntu-latest' },
+          { arch: 'arm64', platform: 'linux/arm64', runner: 'ubuntu-24.04-arm' },
+        ],
+      },
+      {
+        include: [
+          { arch: 'amd64', platform: 'linux/amd64', runner: 'ubuntu-latest' },
+        ],
+      },
     ])
+
+    const job = doc.jobs?.['sim-deploy']
+    expect(job?.needs).toBe('plan')
+    expect(job?.if).toBeUndefined()
+    expect(job?.['timeout-minutes']).toBeLessThanOrEqual(60)
+    expect(job?.permissions).toEqual({ contents: 'read', packages: 'write' })
+    const matrixExpr = typeof job?.strategy?.matrix === 'string' ? job.strategy.matrix : ''
+    expect(matrixExpr).toContain('fromJSON(needs.plan.outputs.matrix)')
     expect(uncommented).not.toContain('setup-qemu-action')
     expect(uncommented).not.toContain('type=gha')
     expect(uncommented).not.toContain('--live-llm')
@@ -198,12 +233,6 @@ describe('.github/workflows/sim-deploy.yml L2 contract and security invariants',
     const cacheTo = typeof buildStep?.with?.['cache-to'] === 'string' ? buildStep.with['cache-to'] : ''
     expect(cacheTo).toContain('type=registry')
     expect(cacheTo).toContain("github.event_name != 'pull_request'")
-
-    for (const step of steps) {
-      const runText = step.run ?? ''
-      expect(runText, `unsafe inputs interpolation in ${step.name ?? ''}`).not.toContain('${{ inputs.')
-      expect(runText, `unsafe matrix interpolation in ${step.name ?? ''}`).not.toContain('${{ matrix.')
-    }
 
     const allRuns = steps.map(step => step.run ?? '').join('\n')
     expect(allRuns).toContain('--target github-actions')
