@@ -49,6 +49,7 @@ export interface DeploySimOptions {
   readonly portBase: number
   readonly build: boolean
   readonly liveLlm: boolean
+  readonly opsDrill: boolean
   readonly nonce?: string
   readonly manifestPath?: string
   readonly cleanupManifest?: string
@@ -89,6 +90,14 @@ export interface DeploySimLiveLlmCoord {
   readonly cfoInboxPath: string
 }
 
+export interface DeploySimOpsDrillCoord {
+  readonly anchorDocPath: string
+  readonly tamperPath: string
+  readonly rotatedRole: DockerSeatRole
+  readonly expectedMinSeatEpoch: number
+  readonly backupDirRemoved: string
+}
+
 export interface DeploySimHubCoord {
   readonly container: string
   readonly dbPath: string
@@ -114,6 +123,7 @@ export interface DeploySimTraceManifestInput {
   readonly seats: readonly DockerSeatRole[]
   readonly containers: readonly DeploySimContainerCoord[]
   readonly hub: DeploySimHubCoord
+  readonly opsDrill?: DeploySimOpsDrillCoord
   readonly liveLlm?: DeploySimLiveLlmCoord
 }
 
@@ -304,6 +314,9 @@ export function findManifestNeutralityViolations(rawJson: string): readonly stri
     if (path === '$.hub.simSlug') return value === `sim-${expectedNonce}`
     if (path === '$.hub.noticeTag') return value === `sim-notice-${expectedNonce}`
     if (path === '$.hub.threadKey') return value === `sim-thread-${expectedNonce}`
+    if (path === '$.opsDrill.anchorDocPath') return value === `.dsh-company/deliverables/sim-${expectedNonce}/drafts/ceo.md`
+    if (path === '$.opsDrill.tamperPath') return value === `/data/workspace/.dsh-company/sim-ops-tamper-${expectedNonce}.txt`
+    if (path === '$.opsDrill.backupDirRemoved') return value === `runtime/tmp/sim-ops-backup-${expectedNonce}`
     return false
   }
   const bannedLower = new Set(SIM_MANIFEST_BANNED_KEYS.map(key => key.toLowerCase()))
@@ -366,6 +379,15 @@ export function buildDeploySimTraceManifest(input: DeploySimTraceManifestInput):
     threadKey: input.hub.threadKey,
     simSlug: input.hub.simSlug,
   }
+  const opsDrill: DeploySimOpsDrillCoord | undefined = input.opsDrill === undefined
+    ? undefined
+    : {
+      anchorDocPath: input.opsDrill.anchorDocPath,
+      tamperPath: input.opsDrill.tamperPath,
+      rotatedRole: input.opsDrill.rotatedRole,
+      expectedMinSeatEpoch: input.opsDrill.expectedMinSeatEpoch,
+      backupDirRemoved: input.opsDrill.backupDirRemoved,
+    }
   const liveLlm: DeploySimLiveLlmCoord | undefined = input.liveLlm === undefined
     ? undefined
     : {
@@ -401,6 +423,7 @@ export function buildDeploySimTraceManifest(input: DeploySimTraceManifestInput):
       mounts: container.mounts.map(mount => ({ name: mount.name, destination: mount.destination })),
     })),
     hub,
+    ...(opsDrill === undefined ? {} : { opsDrill }),
     ...(liveLlm === undefined ? {} : { liveLlm }),
   }
 }
@@ -464,6 +487,35 @@ function parsePortsRecord(raw: unknown, seats: readonly DockerSeatRole[]): Deplo
   return { hub, seats: seatPorts }
 }
 
+function parseOpsDrill(raw: unknown, nonce: string): DeploySimOpsDrillCoord | undefined {
+  if (raw === undefined) return undefined
+  if (!isPlainRecord(raw)) throw new Error('deploy_sim: manifest.opsDrill must be an object')
+  const rotatedRole = readStringField(raw, 'rotatedRole', 'manifest.opsDrill')
+  if (!isDockerSeatRole(rotatedRole)) {
+    throw new Error(`deploy_sim: invalid manifest.opsDrill.rotatedRole=${JSON.stringify(rotatedRole)}`)
+  }
+  const expectedMinSeatEpoch = readNumberField(raw, 'expectedMinSeatEpoch', 'manifest.opsDrill')
+  if (!Number.isInteger(expectedMinSeatEpoch) || expectedMinSeatEpoch < 2) {
+    throw new Error(`deploy_sim: invalid manifest.opsDrill.expectedMinSeatEpoch=${String(expectedMinSeatEpoch)} (expected integer >= 2)`)
+  }
+  const anchorDocPath = readStringField(raw, 'anchorDocPath', 'manifest.opsDrill')
+  const expectedAnchor = `.dsh-company/deliverables/sim-${nonce}/drafts/ceo.md`
+  if (anchorDocPath !== expectedAnchor) {
+    throw new Error(`deploy_sim: invalid manifest.opsDrill.anchorDocPath=${JSON.stringify(anchorDocPath)}`)
+  }
+  const tamperPath = readStringField(raw, 'tamperPath', 'manifest.opsDrill')
+  const expectedTamper = `/data/workspace/.dsh-company/sim-ops-tamper-${nonce}.txt`
+  if (tamperPath !== expectedTamper) {
+    throw new Error(`deploy_sim: invalid manifest.opsDrill.tamperPath=${JSON.stringify(tamperPath)}`)
+  }
+  const backupDirRemoved = readStringField(raw, 'backupDirRemoved', 'manifest.opsDrill')
+  const expectedBackupDir = `runtime/tmp/sim-ops-backup-${nonce}`
+  if (backupDirRemoved !== expectedBackupDir) {
+    throw new Error(`deploy_sim: invalid manifest.opsDrill.backupDirRemoved=${JSON.stringify(backupDirRemoved)}`)
+  }
+  return { anchorDocPath, tamperPath, rotatedRole, expectedMinSeatEpoch, backupDirRemoved }
+}
+
 function parseLiveLlm(raw: unknown): DeploySimLiveLlmCoord | undefined {
   if (raw === undefined) return undefined
   if (!isPlainRecord(raw)) throw new Error('deploy_sim: manifest.liveLlm must be an object')
@@ -516,6 +568,7 @@ export function parseDeploySimTraceManifest(rawJson: string): DeploySimTraceMani
     threadKey,
     simSlug,
   }
+  const opsDrill = parseOpsDrill(parsed.opsDrill, nonce)
   const liveLlm = parseLiveLlm(parsed.liveLlm)
 
   let mode: DeploySimMode
@@ -577,6 +630,7 @@ export function parseDeploySimTraceManifest(rawJson: string): DeploySimTraceMani
     seats,
     containers,
     hub,
+    ...(opsDrill === undefined ? {} : { opsDrill }),
     ...(liveLlm === undefined ? {} : { liveLlm }),
   }
 }
@@ -606,6 +660,7 @@ export function parseDeploySimArgs(argv: readonly string[]): DeploySimOptions {
       portBase: DEFAULT_ISOLATED_SIM_PORT_BASE,
       build: false,
       liveLlm: false,
+      opsDrill: false,
       help: true,
     }
   }
@@ -618,6 +673,7 @@ export function parseDeploySimArgs(argv: readonly string[]): DeploySimOptions {
   let portBaseExplicit: number | undefined
   let build = false
   let liveLlm = false
+  let opsDrill = false
   let nonce: string | undefined
   let manifestPath: string | undefined
   let cleanupManifest: string | undefined
@@ -644,6 +700,8 @@ export function parseDeploySimArgs(argv: readonly string[]): DeploySimOptions {
       build = true
     } else if (arg === '--live-llm') {
       liveLlm = true
+    } else if (arg === '--ops-drill') {
+      opsDrill = true
     } else if (arg === '--nonce') {
       nonce = validateSimNonce(readNextValue(argv, i, '--nonce'))
       i += 1
@@ -663,12 +721,12 @@ export function parseDeploySimArgs(argv: readonly string[]): DeploySimOptions {
   }
   if (cleanupManifest !== undefined) {
     if (
-      build || liveLlm || nonce !== undefined || manifestPath !== undefined
+      build || liveLlm || opsDrill || nonce !== undefined || manifestPath !== undefined
       || sharedFlag || isolatedFlag || seatsExplicit || portBaseExplicit !== undefined
     ) {
       throw new Error(
         'deploy_sim: --cleanup cannot be combined with run flags '
-        + '(--build, --live-llm, --nonce, --manifest, --seats, --isolated, --shared-stack, --port-base)',
+        + '(--build, --live-llm, --ops-drill, --nonce, --manifest, --seats, --isolated, --shared-stack, --port-base)',
       )
     }
     return {
@@ -678,12 +736,23 @@ export function parseDeploySimArgs(argv: readonly string[]): DeploySimOptions {
       portBase: DEFAULT_ISOLATED_SIM_PORT_BASE,
       build: false,
       liveLlm: false,
+      opsDrill: false,
       cleanupManifest,
       help: false,
     }
   }
   if (mode === 'shared' && portBaseExplicit !== undefined) {
     throw new Error('deploy_sim: --port-base is only supported in isolated mode (not --shared-stack)')
+  }
+  if (mode === 'shared' && opsDrill) {
+    throw new Error('deploy_sim: --ops-drill is only supported in isolated mode (not --shared-stack)')
+  }
+  if (opsDrill) {
+    if (!seatsExplicit) {
+      seats = [...DOCKER_SEAT_ORDER]
+    } else if (DOCKER_SEAT_ORDER.some(role => !seats.includes(role))) {
+      throw new Error('deploy_sim: --ops-drill requires --seats all (or omit --seats) to cover all 13 backup volumes')
+    }
   }
   if (!seats.includes('ceo') || !seats.includes('cfo')) {
     throw new Error('deploy_sim: --seats must include both "ceo" and "cfo" for cross-seat collaboration proof')
@@ -696,6 +765,7 @@ export function parseDeploySimArgs(argv: readonly string[]): DeploySimOptions {
     portBase,
     build,
     liveLlm,
+    opsDrill,
     ...(nonce === undefined ? {} : { nonce }),
     ...(manifestPath === undefined ? {} : { manifestPath }),
     help: false,

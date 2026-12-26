@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # S4-local offline backup: stop the seven containers, archive all 13 named volumes, restart.
 # Usage: bash tools/deploy/backup-local.sh
-# Env: S4_ENV_FILE (default runtime/deploy/s4-local.env), S4_BACKUP_DIR (default runtime/deploy/backups)
+# Env: S4_ENV_FILE (default runtime/deploy/s4-local.env), S4_BACKUP_DIR (default runtime/deploy/backups),
+#      S4_VOLUME_PREFIX (default company-s4), S4_COMPOSE_PROJECT (optional compose -p name), S4_COMPOSE_FILES (optional :-joined overrides).
 set -euo pipefail
 umask 077
 
@@ -9,7 +10,20 @@ ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 ENV_FILE="${S4_ENV_FILE:-$ROOT/runtime/deploy/s4-local.env}"
 OUT_DIR="${S4_BACKUP_DIR:-$ROOT/runtime/deploy/backups}"
 COMPOSE="$ROOT/tools/deploy/compose.yaml"
-COMPOSE_ARGS=(-f "$COMPOSE")
+VOLUME_PREFIX="${S4_VOLUME_PREFIX:-company-s4}"
+if [[ ! "$VOLUME_PREFIX" =~ ^[a-z0-9][a-z0-9-]{0,62}$ ]]; then
+  echo "s4-backup: invalid S4_VOLUME_PREFIX: $VOLUME_PREFIX" >&2
+  exit 2
+fi
+COMPOSE_ARGS=()
+if [[ -n "${S4_COMPOSE_PROJECT:-}" ]]; then
+  if [[ ! "$S4_COMPOSE_PROJECT" =~ ^[a-z0-9][a-z0-9_-]{0,62}$ ]]; then
+    echo "s4-backup: invalid S4_COMPOSE_PROJECT: $S4_COMPOSE_PROJECT" >&2
+    exit 2
+  fi
+  COMPOSE_ARGS+=(-p "$S4_COMPOSE_PROJECT")
+fi
+COMPOSE_ARGS+=(-f "$COMPOSE")
 if [[ "${S4_CLOUD:-0}" == "1" || "${S4_COMPOSE_TLS:-0}" == "1" ]]; then
   COMPOSE_ARGS+=(-f "$ROOT/tools/deploy/cloud/compose.tls.yaml")
 fi
@@ -21,13 +35,13 @@ if [[ -n "${S4_COMPOSE_FILES:-}" ]]; then
 fi
 IMAGE="dsh-company-s4:local"
 VOLUMES=(
-  company-s4-hub-data
-  company-s4-ceo-home company-s4-ceo-workspace
-  company-s4-cfo-home company-s4-cfo-workspace
-  company-s4-cmo-home company-s4-cmo-workspace
-  company-s4-vp-eng-home company-s4-vp-eng-workspace
-  company-s4-vp-sales-home company-s4-vp-sales-workspace
-  company-s4-coo-home company-s4-coo-workspace
+  "${VOLUME_PREFIX}-hub-data"
+  "${VOLUME_PREFIX}-ceo-home" "${VOLUME_PREFIX}-ceo-workspace"
+  "${VOLUME_PREFIX}-cfo-home" "${VOLUME_PREFIX}-cfo-workspace"
+  "${VOLUME_PREFIX}-cmo-home" "${VOLUME_PREFIX}-cmo-workspace"
+  "${VOLUME_PREFIX}-vp-eng-home" "${VOLUME_PREFIX}-vp-eng-workspace"
+  "${VOLUME_PREFIX}-vp-sales-home" "${VOLUME_PREFIX}-vp-sales-workspace"
+  "${VOLUME_PREFIX}-coo-home" "${VOLUME_PREFIX}-coo-workspace"
 )
 
 if [[ ! -f "$ENV_FILE" ]]; then

@@ -38,7 +38,7 @@ Status: implemented
 
 ## 后果
 
-- **买到**：每次默认跑 `pnpm deploy:sim` 都是真 0 卷冷启且零污染日常栈；Validator 与 Planner 从手写一次性脚本解放出来，专注于语义审查与异常分级；Manifest 自带 `gitDirty` 洁净锚点，`pev-audit.ts` 可在秒级内机械复核防串通。
+- **买到**：每次默认跑 `pnpm deploy:sim` 都是真 0 卷冷启且零污染日常栈；Validator 与 Planner 从手写一次性脚本解放出来，专注于语义审查与异常分级；Manifest 自带 `gitDirty` 洁净锚点，`pev-audit.ts` 可在秒级内机械复核防串通（隔离栈运维韧性演练已由 [2026-12-26-isolated-ops-drill-and-prefixed-backup.md](./2026-12-26-isolated-ops-drill-and-prefixed-backup.md) 参数化复用生产备份/恢复脚本）。
 - **付出**：`tools/sim/` 多了 `compose.isolated.yaml`、`inspect.ts`、`pev-audit.ts` 三个文件，以及 `tools/lib/dev/pev-audit.ts` 一个纯逻辑模块；隔离模拟并发起跑时需用 `--port-base` 避开默认 `3280..3286` 端口段。
 - **未覆盖边界**：`403`/`409` 与金丝雀植入动作本身仍是运行期瞬时断言，不入 SQLite；终判仍需配合静态审阅 `run.ts` 与 `inspect.ts` 的独立直查抽检。`policy.md` §P7 已登记：尚无 pre-push 门禁拦截「未跑 P-E-V 却口头宣称模拟通过」。
 

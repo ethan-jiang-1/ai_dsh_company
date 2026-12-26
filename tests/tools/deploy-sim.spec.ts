@@ -32,6 +32,7 @@ describe('deploy-sim pure helpers', () => {
       portBase: DEFAULT_ISOLATED_SIM_PORT_BASE,
       build: false,
       liveLlm: false,
+      opsDrill: false,
       help: false,
     })
     expect(parseDeploySimArgs(['--shared-stack'])).toEqual({
@@ -41,6 +42,7 @@ describe('deploy-sim pure helpers', () => {
       portBase: DEFAULT_SHARED_SIM_PORT_BASE,
       build: false,
       liveLlm: false,
+      opsDrill: false,
       help: false,
     })
     expect(parseDeploySimArgs([
@@ -48,6 +50,7 @@ describe('deploy-sim pure helpers', () => {
       '--port-base', '3380',
       '--seats', 'all',
       '--build',
+      '--ops-drill',
       '--live-llm',
       '--env', '/tmp/e.env',
       '--nonce', 'pev-20261226-ab12',
@@ -59,10 +62,12 @@ describe('deploy-sim pure helpers', () => {
       portBase: 3380,
       build: true,
       liveLlm: true,
+      opsDrill: true,
       nonce: 'pev-20261226-ab12',
       manifestPath: 'runtime/tmp/pev-manifest.json',
       help: false,
     })
+    expect(parseDeploySimArgs(['--ops-drill']).seats).toEqual(['ceo', 'cfo', 'cmo', 'vp-eng', 'vp-sales', 'coo'])
     expect(parseDeploySimArgs(['--cleanup', 'runtime/tmp/m.json'])).toEqual({
       mode: 'isolated',
       seats: ['ceo', 'cfo', 'cmo'],
@@ -70,11 +75,15 @@ describe('deploy-sim pure helpers', () => {
       portBase: DEFAULT_ISOLATED_SIM_PORT_BASE,
       build: false,
       liveLlm: false,
+      opsDrill: false,
       cleanupManifest: 'runtime/tmp/m.json',
       help: false,
     })
     expect(() => parseDeploySimArgs(['--isolated', '--shared-stack'])).toThrow(/mutually exclusive/u)
     expect(() => parseDeploySimArgs(['--shared-stack', '--port-base', '3380'])).toThrow(/only supported in isolated mode/u)
+    expect(() => parseDeploySimArgs(['--shared-stack', '--ops-drill'])).toThrow(/only supported in isolated mode/u)
+    expect(() => parseDeploySimArgs(['--ops-drill', '--seats', 'core'])).toThrow(/requires --seats all/u)
+    expect(() => parseDeploySimArgs(['--cleanup', 'm.json', '--ops-drill'])).toThrow(/cannot be combined/u)
     expect(() => parseDeploySimArgs(['--cleanup', 'm.json', '--live-llm'])).toThrow(/cannot be combined/u)
     expect(() => parseDeploySimArgs(['--port-base', '80'])).toThrow(/invalid --port-base/u)
     expect(() => parseDeploySimArgs(['--seats', 'ceo,cmo'])).toThrow(/must include both "ceo" and "cfo"/u)
@@ -255,6 +264,13 @@ describe('deploy-sim pure helpers', () => {
         threadKey: 'sim-thread-pev-sk-01',
         simSlug: 'sim-pev-sk-01',
       },
+      opsDrill: {
+        anchorDocPath: '.dsh-company/deliverables/sim-pev-sk-01/drafts/ceo.md',
+        tamperPath: '/data/workspace/.dsh-company/sim-ops-tamper-pev-sk-01.txt',
+        rotatedRole: 'cfo',
+        expectedMinSeatEpoch: 2,
+        backupDirRemoved: 'runtime/tmp/sim-ops-backup-pev-sk-01',
+      },
       liveLlm: {
         ceoContainer: 'company-s4-sim-pev-sk-01-ceo',
         ceoSessionId: 'session-1',
@@ -264,6 +280,34 @@ describe('deploy-sim pure helpers', () => {
       },
     })
     expect(findManifestNeutralityViolations(skNonceManifest)).toEqual([])
+    const parsedOps = parseDeploySimTraceManifest(skNonceManifest)
+    expect(parsedOps.opsDrill).toEqual({
+      anchorDocPath: '.dsh-company/deliverables/sim-pev-sk-01/drafts/ceo.md',
+      tamperPath: '/data/workspace/.dsh-company/sim-ops-tamper-pev-sk-01.txt',
+      rotatedRole: 'cfo',
+      expectedMinSeatEpoch: 2,
+      backupDirRemoved: 'runtime/tmp/sim-ops-backup-pev-sk-01',
+    })
+    expect(() => parseDeploySimTraceManifest(JSON.stringify({
+      ...manifest,
+      opsDrill: {
+        anchorDocPath: '.dsh-company/deliverables/sim-pev-20261226-ab12/drafts/ceo.md',
+        tamperPath: '/data/workspace/.dsh-company/sim-ops-tamper-pev-20261226-ab12.txt',
+        rotatedRole: 'cfo',
+        expectedMinSeatEpoch: 1,
+        backupDirRemoved: 'runtime/tmp/sim-ops-backup-pev-20261226-ab12',
+      },
+    }))).toThrow(/expectedMinSeatEpoch/u)
+    expect(() => parseDeploySimTraceManifest(JSON.stringify({
+      ...manifest,
+      opsDrill: {
+        anchorDocPath: '.dsh-company/deliverables/sim-wrong/drafts/ceo.md',
+        tamperPath: '/data/workspace/.dsh-company/sim-ops-tamper-pev-20261226-ab12.txt',
+        rotatedRole: 'cfo',
+        expectedMinSeatEpoch: 2,
+        backupDirRemoved: 'runtime/tmp/sim-ops-backup-pev-20261226-ab12',
+      },
+    }))).toThrow(/anchorDocPath/u)
     // Real sk- secrets and verdict text MUST be rejected even inside coordinate fields.
     const fakeLongSecret = ['sk', '0123456789abcdef0123456789abcdef'].join('-')
     const fakeLiveSecret = ['sk', 'live-1234567890abcdef'].join('-')

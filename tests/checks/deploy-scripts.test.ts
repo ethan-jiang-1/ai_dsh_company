@@ -105,15 +105,15 @@ exit 99
   return logFile
 }
 
-function createVolumeTree(dataRoot: string, marker: string): void {
+function createVolumeTree(dataRoot: string, marker: string, prefix = 'company-s4'): void {
   const volumes = [
-    'company-s4-hub-data',
-    'company-s4-ceo-home', 'company-s4-ceo-workspace',
-    'company-s4-cfo-home', 'company-s4-cfo-workspace',
-    'company-s4-cmo-home', 'company-s4-cmo-workspace',
-    'company-s4-vp-eng-home', 'company-s4-vp-eng-workspace',
-    'company-s4-vp-sales-home', 'company-s4-vp-sales-workspace',
-    'company-s4-coo-home', 'company-s4-coo-workspace',
+    `${prefix}-hub-data`,
+    `${prefix}-ceo-home`, `${prefix}-ceo-workspace`,
+    `${prefix}-cfo-home`, `${prefix}-cfo-workspace`,
+    `${prefix}-cmo-home`, `${prefix}-cmo-workspace`,
+    `${prefix}-vp-eng-home`, `${prefix}-vp-eng-workspace`,
+    `${prefix}-vp-sales-home`, `${prefix}-vp-sales-workspace`,
+    `${prefix}-coo-home`, `${prefix}-coo-workspace`,
   ]
   for (const vol of volumes) {
     mkdirSync(join(dataRoot, vol), { recursive: true })
@@ -818,6 +818,10 @@ it('tools/sim/deploy/run.ts supports --help and fails fast on missing env, missi
   const unsafeCleanup = runSim(['--cleanup', sharedManifest, '--env', envNoKey])
   expect(unsafeCleanup.status).not.toBe(0)
   expect(unsafeCleanup.stderr).toContain('refusing --cleanup')
+
+  const unsafeOps = runSim(['--env', envNoKey, '--shared-stack', '--ops-drill'])
+  expect(unsafeOps.status).not.toBe(0)
+  expect(unsafeOps.stderr).toContain('--ops-drill is only supported in isolated mode')
 })
 
 it('tools/sim/deploy/inspect.ts and tools/sim/pev-audit.ts support --help and fail-closed validation', () => {
@@ -978,4 +982,79 @@ it('S4 M1: bare Node 24 runs hub-entry.ts without tsx, node-entry --bootstrap-on
   expect(captured).toContain('BROWSER=off\n')
   expect(captured).toContain('LEFT=0\n')
   expect(captured).toContain('--profile company -- --host 127.0.0.1 --port 3000 --no-open')
+})
+
+it('S4 M2: backup-local.sh and restore-local.sh honor valid S4_VOLUME_PREFIX/S4_COMPOSE_PROJECT and reject invalid values before docker', () => {
+  const dir = makeTemp()
+  const binDir = join(dir, 'bin')
+  mkdirSync(binDir)
+  const logFile = makeFakeDocker(binDir)
+  const envFile = join(dir, 's4.env')
+  writeFileSync(envFile, 'DSH_HUB_COMPANY_ID=co\n', { mode: 0o600 })
+  const dataRoot = join(dir, 'data')
+  const prefix = 'company-s4-sim-m2test'
+  const project = 'company-s4-sim-m2test'
+  createVolumeTree(dataRoot, 'prefixed', prefix)
+  const outDir = join(dir, 'backups')
+  const baseEnv: NodeJS.ProcessEnv = {
+    ...process.env,
+    PATH: `${binDir}:${process.env.PATH ?? ''}`,
+    FAKE_DOCKER_LOG: logFile,
+    FAKE_DATA_ROOT: dataRoot,
+    S4_ENV_FILE: envFile,
+    S4_BACKUP_DIR: outDir,
+    S4_VOLUME_PREFIX: prefix,
+    S4_COMPOSE_PROJECT: project,
+  }
+
+  // Invalid prefix / project must fail closed with exit 2 BEFORE calling docker.
+  for (const [label, extra] of [
+    ['bad prefix traversal', { S4_VOLUME_PREFIX: '../bad' }],
+    ['bad prefix uppercase', { S4_VOLUME_PREFIX: 'BAD' }],
+    ['bad prefix colon', { S4_VOLUME_PREFIX: 'a:b' }],
+    ['bad project slash', { S4_COMPOSE_PROJECT: 'bad/proj' }],
+  ] as const) {
+    const bkBad = spawnSync('bash', [join(ROOT, 'tools/deploy/backup-local.sh')], {
+      env: { ...baseEnv, ...extra },
+      encoding: 'utf8',
+    })
+    expect(bkBad.status, label).toBe(2)
+  }
+  expect(existsSync(logFile)).toBe(false)
+
+  // Valid custom prefix/project archives and restores all 13 prefixed volumes cleanly.
+  const bkOk = spawnSync('bash', [join(ROOT, 'tools/deploy/backup-local.sh')], { env: baseEnv, encoding: 'utf8' })
+  expect(bkOk.status, bkOk.stderr).toBe(0)
+  const bkLog = readFileSync(logFile, 'utf8')
+  expect(bkLog).toContain(`-p ${project}`)
+  expect(bkLog).toContain(`${prefix}-hub-data`)
+  const archives = readdirSync(outDir)
+  expect(archives).toHaveLength(1)
+  const archive = join(outDir, archives[0]!)
+
+  // Invalid prefix/project also fail closed on restore-local.sh before touching docker.
+  rmSync(logFile)
+  const rsBad = spawnSync('bash', [join(ROOT, 'tools/deploy/restore-local.sh'), archive, '--yes'], {
+    env: { ...baseEnv, S4_VOLUME_PREFIX: 'BAD' },
+    encoding: 'utf8',
+  })
+  expect(rsBad.status).toBe(2)
+  expect(existsSync(logFile)).toBe(false)
+
+  // Cross-stack restore (default company-s4 prefix vs prefixed archive) must refuse before stopping stack.
+  const rsCross = spawnSync('bash', [join(ROOT, 'tools/deploy/restore-local.sh'), archive, '--yes'], {
+    env: { ...baseEnv, S4_VOLUME_PREFIX: 'company-s4' },
+    encoding: 'utf8',
+  })
+  expect(rsCross.status).not.toBe(0)
+  expect(rsCross.stderr).toContain('unexpected top-level entry')
+  expect(existsSync(logFile)).toBe(false)
+
+  rmSync(join(dataRoot, `${prefix}-hub-data`), { recursive: true, force: true })
+  mkdirSync(join(dataRoot, `${prefix}-hub-data`), { recursive: true })
+  writeFileSync(join(dataRoot, `${prefix}-hub-data`, 'marker.txt'), 'corrupted\n')
+  const rsOk = spawnSync('bash', [join(ROOT, 'tools/deploy/restore-local.sh'), archive, '--yes'], { env: baseEnv, encoding: 'utf8' })
+  expect(rsOk.status, rsOk.stderr).toBe(0)
+  expect(readFileSync(join(dataRoot, `${prefix}-hub-data`, 'marker.txt'), 'utf8')).toBe(`prefixed:${prefix}-hub-data\n`)
+  expect(readFileSync(logFile, 'utf8')).toContain(`-p ${project}`)
 })

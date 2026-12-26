@@ -10,8 +10,8 @@
  */
 import { spawnSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { dirname, resolve } from 'node:path'
+import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { dirname, join, resolve } from 'node:path'
 import { repositoryRoot as ROOT } from '../../lib/core/repository-layout.ts'
 import { buildDockerSubprocessEnv } from '../../lib/dev/docker-verify.ts'
 import {
@@ -37,6 +37,7 @@ import {
   validateSeatCollaborationConfig,
   type DeploySimContainerCoord,
   type DeploySimLiveLlmCoord,
+  type DeploySimOpsDrillCoord,
   type SeatMountPair,
   type SimSuiteResult,
 } from '../../lib/dev/deploy-sim.ts'
@@ -48,15 +49,16 @@ const BASE_COMPOSE_FILE = resolve(ROOT, 'tools/deploy/compose.yaml')
 const ISOLATED_COMPOSE_FILE = resolve(ROOT, 'tools/sim/deploy/compose.isolated.yaml')
 
 const USAGE = [
-  '用法：pnpm deploy:sim [--isolated|--shared-stack] [--port-base <port>] [--seats core|all|ceo,cfo,...] [--build] [--live-llm] [--env <file>] [--nonce <id>] [--manifest <file>]',
+  '用法：pnpm deploy:sim [--isolated|--shared-stack] [--port-base <port>] [--seats core|all|ceo,cfo,...] [--build] [--ops-drill] [--live-llm] [--env <file>] [--nonce <id>] [--manifest <file>]',
   '      pnpm deploy:sim --cleanup <manifest-file> [--env <file>]',
   '',
   '选项：',
   '  --isolated         默认：使用独立 compose project（company-s4-sim-<slug>）与 0 卷冷启（端口 3280..3286），零污染日常栈',
   '  --shared-stack     复用持久化日常栈 company-s4-local（端口 3180..3186）',
   '  --port-base <port> 隔离模式起始端口（默认 3280，Hub=base，六席=base+1..+6）',
-  '  --seats <spec>     席位集合（默认 core=ceo,cfo,cmo；all=六席；必须同时含 ceo 与 cfo）',
+  '  --seats <spec>     席位集合（默认 core=ceo,cfo,cmo；all=六席；--ops-drill 默认 all 且要求全 6 席）',
   '  --build            模拟前先重建最新瘦身镜像',
+  '  --ops-drill        仅隔离模式：追加重启持久性 + 真 backup/restore-local 往返 + cfo token 热轮换与浏览器 Cookie 吊销演练',
   '  --live-llm         追加真模型跨容器协作验证（使用 env 中 DEEPSEEK_API_KEY）',
   '  --env <file>       env 文件路径（默认 runtime/deploy/s4-local.env）',
   '  --nonce <id>       P-E-V 一次性挑战串（4–64 位 [a-zA-Z0-9_-]；默认自动生成）',
@@ -226,7 +228,7 @@ async function main(): Promise<void> {
   const envMap = parseEnvFile(readFileSync(envPath, 'utf8'))
   const companyId = envMap.get('DSH_HUB_COMPANY_ID') ?? ''
   const ceoHubToken = envMap.get('DSH_HUB_TOKEN_CEO') ?? ''
-  const cfoHubToken = envMap.get('DSH_HUB_TOKEN_CFO') ?? ''
+  let cfoHubToken = envMap.get('DSH_HUB_TOKEN_CFO') ?? ''
   const apiKey = envMap.get('DEEPSEEK_API_KEY') ?? process.env.DEEPSEEK_API_KEY ?? ''
   if (companyId === '' || ceoHubToken === '' || cfoHubToken === '') {
     throw new Error(`deploy_sim: ${options.envFile} missing DSH_HUB_COMPANY_ID or CEO/CFO Hub tokens`)
@@ -262,6 +264,19 @@ async function main(): Promise<void> {
   const simSlug = `sim-${nonce}`
   const ceoDraftRel = `.dsh-company/deliverables/${simSlug}/drafts/ceo.md`
   const cfoDraftRel = `.dsh-company/deliverables/${simSlug}/drafts/cfo.md`
+  const drillDir = options.opsDrill ? resolve(ROOT, 'runtime/tmp', `sim-ops-${nonce}`) : undefined
+  const drillBackupDirRel = `runtime/tmp/sim-ops-backup-${nonce}`
+  const drillBackupDir = options.opsDrill ? resolve(ROOT, drillBackupDirRel) : undefined
+  let activeEnvPath = envPath
+  if (drillDir !== undefined) {
+    mkdirSync(drillDir, { recursive: true, mode: 0o700 })
+    chmodSync(drillDir, 0o700)
+    const drillEnvPath = join(drillDir, 's4-drill.env')
+    copyFileSync(envPath, drillEnvPath)
+    chmodSync(drillEnvPath, 0o600)
+    activeEnvPath = drillEnvPath
+  }
+  let opsDrillCoord: DeploySimOpsDrillCoord | undefined
   let liveLlmCoord: DeploySimLiveLlmCoord | undefined
 
   if (options.build) {
@@ -281,7 +296,7 @@ async function main(): Promise<void> {
     console.log(`deploy_sim: preparing clean 0-volume isolated stack ${namespace.project} (ports ${String(portConfig.hub)}..${String(portConfig.hub + 6)})`)
     const preClean = runCmd(
       'docker',
-      isolatedComposeArgs(namespace.project, envPath, ['down', '-v', '--remove-orphans']),
+      isolatedComposeArgs(namespace.project, activeEnvPath, ['down', '-v', '--remove-orphans']),
       dockerEnv,
       { timeoutMs: 120_000 },
     )
@@ -290,7 +305,7 @@ async function main(): Promise<void> {
     }
     const upRes = runCmd(
       'docker',
-      isolatedComposeArgs(namespace.project, envPath, ['up', '-d', 'hub', ...options.seats]),
+      isolatedComposeArgs(namespace.project, activeEnvPath, ['up', '-d', 'hub', ...options.seats]),
       dockerEnv,
       { inherit: true, timeoutMs: 120_000 },
     )
@@ -496,6 +511,241 @@ async function main(): Promise<void> {
       }
       return `${sandboxOut}; rotate-seat-tokens dry-run OK`
     })
+
+    if (options.opsDrill && drillBackupDir !== undefined) {
+      await runSuite(results, '4b. Ops Resilience Drill', async () => {
+        // Phase A: restart persistence (hub, ceo, cfo).
+        const preDocRes = await hubJson(hubBase, `/docs/${encodeURIComponent(ceoDraftRel)}`, ceoHubToken)
+        if (preDocRes.status !== 200) {
+          throw new Error(`pre-restart GET ceo draft failed (${String(preDocRes.status)})`)
+        }
+        const preDoc = (preDocRes.body as { readonly doc?: { readonly text?: unknown; readonly version?: unknown } }).doc
+        const preBody = typeof preDoc?.text === 'string' ? preDoc.text : ''
+        const preVersion = typeof preDoc?.version === 'number' ? preDoc.version : -1
+        if (preBody === '' || preVersion < 1) {
+          throw new Error(`unexpected pre-restart doc state: version=${String(preVersion)}`)
+        }
+        const restartRes = runCmd(
+          'docker',
+          isolatedComposeArgs(namespace.project, activeEnvPath, ['restart', 'hub', 'ceo', 'cfo']),
+          dockerEnv,
+          { timeoutMs: 120_000 },
+        )
+        if (restartRes.status !== 0) {
+          throw new Error(`compose restart failed (${String(restartRes.status)}): ${restartRes.stderr.trim()}`)
+        }
+        await pollUntil('hub /health after restart', 30_000, async () => {
+          try { return (await fetch(`${hubBase}/health`, { signal: AbortSignal.timeout(3_000) })).status === 200 } catch { return false }
+        })
+        seatUrls.set('ceo', await waitForSeatWebUrl(ceoContainer, dockerEnv))
+        seatUrls.set('cfo', await waitForSeatWebUrl(cfoContainer, dockerEnv))
+        const postRestartDocRes = await hubJson(hubBase, `/docs/${encodeURIComponent(ceoDraftRel)}`, ceoHubToken)
+        const postRestartDoc = (postRestartDocRes.body as { readonly doc?: { readonly text?: unknown; readonly version?: unknown } }).doc
+        if (postRestartDocRes.status !== 200 || postRestartDoc?.text !== preBody || postRestartDoc.version !== preVersion) {
+          throw new Error(`Hub doc did not persist across restart (status=${String(postRestartDocRes.status)})`)
+        }
+        for (const cName of [ceoContainer, cfoContainer]) {
+          const catRes = runCmd('docker', ['exec', cName, 'cat', `/data/workspace/${ceoDraftRel}`], dockerEnv)
+          if (catRes.status !== 0 || catRes.stdout !== preBody) {
+            throw new Error(`${cName} lost ${ceoDraftRel} across restart`)
+          }
+        }
+
+        // Phase B: real backup-local.sh -> destructive tamper -> real restore-local.sh --yes.
+        const opsScriptEnv: NodeJS.ProcessEnv = {
+          ...dockerEnv,
+          S4_ENV_FILE: activeEnvPath,
+          S4_BACKUP_DIR: drillBackupDir,
+          S4_COMPOSE_FILES: ISOLATED_COMPOSE_FILE,
+          S4_COMPOSE_PROJECT: namespace.project,
+          S4_VOLUME_PREFIX: namespace.prefix,
+        }
+        const bkRes = runCmd('bash', [resolve(ROOT, 'tools/deploy/backup-local.sh')], opsScriptEnv, { timeoutMs: 180_000 })
+        if (bkRes.status !== 0) {
+          throw new Error(`backup-local.sh failed (${String(bkRes.status)}): ${bkRes.stderr.trim()}`)
+        }
+        const archives = readdirSync(drillBackupDir).filter(name => name.endsWith('.tgz'))
+        if (archives.length !== 1 || archives[0] === undefined) {
+          throw new Error(`expected 1 backup archive, found ${String(archives.length)}`)
+        }
+        const archivePath = join(drillBackupDir, archives[0])
+        const archiveStat = statSync(archivePath)
+        if (archiveStat.size === 0 || (archiveStat.mode & 0o777) !== 0o600) {
+          throw new Error(`bad backup archive metadata: size=${String(archiveStat.size)} mode=${(archiveStat.mode & 0o777).toString(8)}`)
+        }
+        await pollUntil('hub /health after backup restart', 30_000, async () => {
+          try { return (await fetch(`${hubBase}/health`, { signal: AbortSignal.timeout(3_000) })).status === 200 } catch { return false }
+        })
+
+        const tamperPath = `/data/workspace/.dsh-company/sim-ops-tamper-${nonce}.txt`
+        dockerExec(
+          ceoContainer,
+          ['node', '-e', 'require("node:fs").writeFileSync(process.argv[1], "tamper")', tamperPath],
+          dockerEnv,
+        )
+        const tamperPut = await hubJson(hubBase, `/docs/${encodeURIComponent(ceoDraftRel)}`, ceoHubToken, {
+          method: 'PUT',
+          headers: { 'if-match': String(preVersion) },
+          body: { text: `# TAMPERED ${nonce}\n` },
+        })
+        if (tamperPut.status !== 200) {
+          throw new Error(`failed to tamper Hub doc before restore (${String(tamperPut.status)})`)
+        }
+        const rsRes = runCmd('bash', [resolve(ROOT, 'tools/deploy/restore-local.sh'), archivePath, '--yes'], opsScriptEnv, { timeoutMs: 180_000 })
+        if (rsRes.status !== 0) {
+          throw new Error(`restore-local.sh failed (${String(rsRes.status)}): ${rsRes.stderr.trim()}`)
+        }
+        await pollUntil('hub /health after restore', 30_000, async () => {
+          try { return (await fetch(`${hubBase}/health`, { signal: AbortSignal.timeout(3_000) })).status === 200 } catch { return false }
+        })
+        for (const role of options.seats) {
+          seatUrls.set(role, await waitForSeatWebUrl(simContainerName(namespace.prefix, role), dockerEnv))
+        }
+        const tamperGone = runCmd('docker', ['exec', ceoContainer, 'test', '!', '-e', tamperPath], dockerEnv)
+        if (tamperGone.status !== 0) {
+          throw new Error(`tamper file survived restore-local.sh: ${tamperPath}`)
+        }
+        const restoredDocRes = await hubJson(hubBase, `/docs/${encodeURIComponent(ceoDraftRel)}`, ceoHubToken)
+        const restoredDoc = (restoredDocRes.body as { readonly doc?: { readonly text?: unknown; readonly version?: unknown } }).doc
+        if (restoredDocRes.status !== 200 || restoredDoc?.text !== preBody || restoredDoc.version !== preVersion) {
+          throw new Error(`Hub SQLite did not restore byte-for-byte (status=${String(restoredDocRes.status)})`)
+        }
+        const restoredDisk = runCmd('docker', ['exec', ceoContainer, 'cat', `/data/workspace/${ceoDraftRel}`], dockerEnv)
+        if (restoredDisk.status !== 0 || restoredDisk.stdout !== preBody) {
+          throw new Error('CEO volume draft did not restore byte-for-byte')
+        }
+        rmSync(drillBackupDir, { recursive: true, force: true })
+
+        // Phase C: live token rotation + browser-session cookie revocation on cfo (isolated env copy only).
+        const preCfoUrl = seatUrls.get('cfo')
+        if (preCfoUrl === undefined) throw new Error('CFO URL missing before rotation')
+        const parsedPreCfo = new URL(preCfoUrl)
+        const oldCfoCookie = await companyCookie({
+          fetch,
+          base: parsedPreCfo.origin,
+          token: parsedPreCfo.searchParams.get('token') ?? '',
+          onEmptyCookie: 'throw',
+        })
+        const preCookieOk = await fetch(`${parsedPreCfo.origin}/`, {
+          headers: { Cookie: oldCfoCookie },
+          signal: AbortSignal.timeout(10_000),
+        })
+        if (preCookieOk.status !== 200) {
+          throw new Error(`CFO cookie sanity check failed before rotation (${String(preCookieOk.status)})`)
+        }
+
+        const oldCfoHubToken = cfoHubToken
+        const rotateRes = runCmd(
+          process.execPath,
+          [
+            resolve(ROOT, 'tools/deploy/rotate-seat-tokens.ts'),
+            '--env', activeEnvPath,
+            '--hub-url', hubBase,
+            '--roles', 'cfo',
+            '--revoke-browser',
+            '--apply',
+          ],
+          dockerEnv,
+          { timeoutMs: 60_000 },
+        )
+        if (rotateRes.status !== 0) {
+          throw new Error(`rotate-seat-tokens failed (${String(rotateRes.status)}): ${rotateRes.stderr.trim()}`)
+        }
+        const rotatedEnv = parseEnvFile(readFileSync(activeEnvPath, 'utf8'))
+        const newCfoHubToken = rotatedEnv.get('DSH_HUB_TOKEN_CFO') ?? ''
+        if (newCfoHubToken === '' || newCfoHubToken === oldCfoHubToken) {
+          throw new Error('rotate-seat-tokens did not write a new DSH_HUB_TOKEN_CFO to isolated drill env')
+        }
+        if (rotateRes.stdout.includes(oldCfoHubToken) || rotateRes.stdout.includes(newCfoHubToken)) {
+          throw new Error('CRITICAL: rotate-seat-tokens stdout leaked a raw token!')
+        }
+        const epochMatch = /seatEpoch=(\d+)/u.exec(rotateRes.stdout)
+        const seatEpoch = epochMatch?.[1] === undefined ? 0 : Number(epochMatch[1])
+        if (seatEpoch < 2) {
+          throw new Error(`expected seatEpoch >= 2 after rotation, got stdout: ${rotateRes.stdout.trim()}`)
+        }
+
+        const oldBearerRes = await hubJson(hubBase, '/seats', oldCfoHubToken)
+        if (oldBearerRes.status !== 401) {
+          throw new Error(`expected old CFO Hub token to return 401, got ${String(oldBearerRes.status)}`)
+        }
+        const newBearerRes = await hubJson(hubBase, '/seats', newCfoHubToken)
+        if (newBearerRes.status !== 200) {
+          throw new Error(`expected new CFO Hub token to return 200, got ${String(newBearerRes.status)}`)
+        }
+
+        const revokeOut = dockerExec(
+          cfoContainer,
+          ['node', 'tools/deploy/rotate-seat-tokens.ts', '--revoke-browser-only', '--node-home', '/data/home', '--apply'],
+          dockerEnv,
+        )
+        if (!revokeOut.includes('revoked')) {
+          throw new Error(`expected container browser-session revocation to report revoked, got: ${revokeOut.trim()}`)
+        }
+
+        const recreateRes = runCmd(
+          'docker',
+          isolatedComposeArgs(namespace.project, activeEnvPath, ['up', '-d', '--force-recreate', 'cfo']),
+          dockerEnv,
+          { timeoutMs: 120_000 },
+        )
+        if (recreateRes.status !== 0) {
+          throw new Error(`force-recreate cfo failed (${String(recreateRes.status)}): ${recreateRes.stderr.trim()}`)
+        }
+        const newCfoUrl = await waitForSeatWebUrl(cfoContainer, dockerEnv)
+        seatUrls.set('cfo', newCfoUrl)
+        const parsedNewCfo = new URL(newCfoUrl)
+        const oldCookieAfter = await fetch(`${parsedNewCfo.origin}/`, {
+          headers: { Cookie: oldCfoCookie },
+          signal: AbortSignal.timeout(10_000),
+        })
+        if (oldCookieAfter.status !== 401) {
+          throw new Error(`expected revoked CFO browser cookie to return 401, got ${String(oldCookieAfter.status)}`)
+        }
+        const freshCookie = await companyCookie({
+          fetch,
+          base: parsedNewCfo.origin,
+          token: parsedNewCfo.searchParams.get('token') ?? '',
+          onEmptyCookie: 'throw',
+        })
+        const freshPage = await fetch(`${parsedNewCfo.origin}/`, {
+          headers: { Cookie: freshCookie },
+          signal: AbortSignal.timeout(10_000),
+        })
+        if (freshPage.status !== 200) {
+          throw new Error(`fresh CFO auth after rotation failed (${String(freshPage.status)})`)
+        }
+
+        const curCfoDocRes = await hubJson(hubBase, `/docs/${encodeURIComponent(cfoDraftRel)}`, newCfoHubToken)
+        const curCfoVer = ((curCfoDocRes.body as { readonly doc?: { readonly version?: unknown } }).doc?.version)
+        if (curCfoDocRes.status !== 200 || typeof curCfoVer !== 'number') {
+          throw new Error(`failed to read CFO draft after rotation (${String(curCfoDocRes.status)})`)
+        }
+        const postRotContent = `# CFO Post-Rotation Draft (${simSlug})\n`
+        const postRotPut = await hubJson(hubBase, `/docs/${encodeURIComponent(cfoDraftRel)}`, newCfoHubToken, {
+          method: 'PUT',
+          headers: { 'if-match': String(curCfoVer) },
+          body: { text: postRotContent },
+        })
+        if (postRotPut.status !== 200) {
+          throw new Error(`CFO post-rotation PUT failed (${String(postRotPut.status)})`)
+        }
+        await pollUntil('CEO receives CFO post-rotation draft sync', 25_000, () => {
+          const cat = runCmd('docker', ['exec', ceoContainer, 'cat', `/data/workspace/${cfoDraftRel}`], dockerEnv)
+          return cat.status === 0 && cat.stdout === postRotContent
+        })
+
+        cfoHubToken = newCfoHubToken
+        opsDrillCoord = {
+          anchorDocPath: ceoDraftRel,
+          tamperPath,
+          rotatedRole: 'cfo',
+          expectedMinSeatEpoch: seatEpoch,
+          backupDirRemoved: drillBackupDirRel,
+        }
+        return `restart persisted; backup->tamper->restore byte-exact (${String(archiveStat.size)}B); cfo seatEpoch=${String(seatEpoch)} (old bearer=401, old cookie=401, post-rotation sync OK)`
+      })
+    }
 
     if (options.liveLlm) {
       await runSuite(results, '5. Live LLM Multi-Container Collaboration', async () => {
@@ -718,6 +968,9 @@ async function main(): Promise<void> {
         await sleep(250)
       }
     }
+    // Always remove temporary ops-drill env copy and backup archive dir (contains secrets).
+    if (drillBackupDir !== undefined) rmSync(drillBackupDir, { recursive: true, force: true })
+    if (drillDir !== undefined) rmSync(drillDir, { recursive: true, force: true })
     let manifestWritten = false
     if (options.manifestPath !== undefined) {
       try {
@@ -786,6 +1039,7 @@ async function main(): Promise<void> {
             threadKey: `sim-thread-${nonce}`,
             simSlug,
           },
+          ...(opsDrillCoord === undefined ? {} : { opsDrill: opsDrillCoord }),
           ...(liveLlmCoord === undefined ? {} : { liveLlm: liveLlmCoord }),
         })
         const absManifest = resolve(ROOT, options.manifestPath)

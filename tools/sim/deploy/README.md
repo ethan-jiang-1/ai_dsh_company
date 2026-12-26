@@ -45,7 +45,7 @@
 | 启动语义 | 启动前对本隔离 project 执行 `down -v`，确保 **0 卷冷启** | 保留 13 个历史卷，适合人工开 Web UI 长期试用 |
 | 清理方式 | `pnpm deploy:sim --cleanup <manifest>`（拒绝拆除 `shared`） | `pnpm exec tsx tools/deploy/stack.ts down`（永远不删卷） |
 
-> 决策背景见 [轨道工具与隔离模拟 Note](../../../notes/implemented/process/2026-12-26-pev-paved-road-tools-and-isolated-sim.md)、[Node 24 无外壳启动 Note](../../../notes/implemented/architecture/2026-12-26-s4-node24-native-exec-no-wrapper.md) 与 [瘦身运行时 Note](../../../notes/implemented/architecture/2026-12-26-lean-docker-runtime-and-sim-zone.md)。
+> 决策背景见 [轨道工具与隔离模拟 Note](../../../notes/implemented/process/2026-12-26-pev-paved-road-tools-and-isolated-sim.md)、[隔离运维演练 Note](../../../notes/implemented/process/2026-12-26-isolated-ops-drill-and-prefixed-backup.md)、[Node 24 无外壳启动 Note](../../../notes/implemented/architecture/2026-12-26-s4-node24-native-exec-no-wrapper.md) 与 [瘦身运行时 Note](../../../notes/implemented/architecture/2026-12-26-lean-docker-runtime-and-sim-zone.md)。
 
 ---
 
@@ -58,16 +58,19 @@ pnpm exec tsx tools/deploy/prepare-env.ts
 # 1) 默认隔离 0 卷冷启快排（Hub + CEO/CFO/CMO 4 容器，端口 3280..3283，零污染日常栈）
 pnpm deploy:sim
 
-# 2) 全量 6 席 + 真模型协作 P-E-V 盲验执行（按需追加 --build；导出 Manifest v2）
+# 2) 全量 6 席 + 隔离运维演练（重启持久性 + 真 backup/restore-local 往返 + cfo token 热轮换与 Cookie 吊销，零碰日常栈与 s4-local.env）
+pnpm deploy:sim --ops-drill --nonce pev-20261226-ops --manifest runtime/tmp/pev-manifest-pev-20261226-ops.json
+
+# 3) 全量 6 席 + 真模型协作 P-E-V 盲验执行（按需追加 --build / --ops-drill；导出 Manifest v2）
 pnpm deploy:sim --seats all --live-llm --nonce pev-20261226-demo --manifest runtime/tmp/pev-manifest-pev-20261226-demo.json
 
-# 3) 只读取证快照（Validator 使用；再补 ≥2 条独立直查与语义审查）
+# 4) 只读取证快照（Validator 使用；再补 ≥2 条独立直查与语义审查）
 pnpm exec tsx tools/sim/deploy/inspect.ts --manifest runtime/tmp/pev-manifest-pev-20261226-demo.json --window-start <T_START> --window-end <T_END>
 
-# 4) 三代理防串通与 Manifest 洁净锚点机械审计（Planner 收口使用；未提交开发树演练可加 --allow-dirty）
+# 5) 三代理防串通与 Manifest 洁净锚点机械审计（Planner 收口使用；未提交开发树演练可加 --allow-dirty）
 pnpm exec tsx tools/sim/pev-audit.ts --planner <P_ID> --executor <E_ID> --validator <V_ID> --manifest runtime/tmp/pev-manifest-pev-20261226-demo.json
 
-# 5) 验毕安全拆除隔离模拟栈及其临时卷（拒绝拆除 company-s4-local）
+# 6) 验毕安全拆除隔离模拟栈及其临时卷（拒绝拆除 company-s4-local）
 pnpm deploy:sim --cleanup runtime/tmp/pev-manifest-pev-20261226-demo.json
 ```
 
@@ -102,4 +105,5 @@ pnpm deploy:sim --cleanup runtime/tmp/pev-manifest-pev-20261226-demo.json
 | **2. Per-Seat Isolation & Privacy Canary** | 每席独立命名卷、`collaboration.json`、CFO 私有金丝雀对 CEO 与 CFO `duty-workspace` 零可见 | 卷复用、`self` 错乱或金丝雀泄漏 |
 | **3. Cross-Container Hub Sync & Auth** | 无效 token 401、跨席写 403、并发 CAS 409、CEO↔CFO 双向同步与通知收件箱送达 | 认证越权、CAS 失效或未同步落盘 |
 | **4. In-Container Sandbox & Ops CLI** | 容器内 `verify-sandbox.ts` 与 `rotate-seat-tokens.ts --revoke-browser-only` dry-run | 沙箱或运维脚本不可用 |
+| **4b. Ops Resilience Drill**（`--ops-drill`） | 重启持久性、参数化 `backup-local.sh`→篡改→`restore-local.sh --yes` 往返、及 `cfo` token 热轮换+浏览器 Cookie 吊销后继续同步（临时 env 副本，零碰 `s4-local.env`） | 丢状态、恢复错卷、旧 token/Cookie 未 401 或泄露 token |
 | **5. Live LLM Multi-Container Collaboration** | CEO 容器真会话委派 `cfo` → Hub → CFO 容器独立 `duty-*` 会话代答（带「非终局」）→ CEO `turn/end` | 未走 Hub/CFO、无「非终局」、未 `turn/end` 或泄漏 |

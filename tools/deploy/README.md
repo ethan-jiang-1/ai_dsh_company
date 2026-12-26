@@ -69,7 +69,7 @@ bash tools/deploy/backup-local.sh
 bash tools/deploy/restore-local.sh runtime/deploy/backups/s4-local-<stamp>.tgz --yes
 ```
 
-- 备份文件 0600（经容器 stdout 流式写回宿主临时文件并校验后原子改名，含节点 home 里的 token / API key）；与 `runtime/deploy/s4-local.env` 同保护等级。
+- 备份文件 0600（经容器 stdout 流式写回宿主临时文件并校验后原子改名，含节点 home 里的 token / API key）；与 `runtime/deploy/s4-local.env` 同保护等级。支持 `S4_VOLUME_PREFIX`（默认 `company-s4`）与 `S4_COMPOSE_PROJECT` 参数化，供隔离模拟演练直接复用生产脚本（见 [隔离运维演练 Note](../../notes/implemented/process/2026-12-26-isolated-ops-drill-and-prefixed-backup.md)）。
 - 恢复是**整卷替换**：先在宿主机 `tar -tzf` 预校验归档完整性、路径安全性与 `company-s4-hub-data/` 目录，停栈后先解包到容器临时目录校验无误，再清空 13 卷并切换（失败时故意保持停栈，避免拉起空 `hub.sqlite`）。必须用备份当时同一份 `s4-local.env`。
 - 备份期间七容器短暂停止；不要在备份进行中手动 `docker compose start`。
 

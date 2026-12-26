@@ -152,6 +152,7 @@ const db = new DatabaseSync(dbPath, { readOnly: true });
 const escapedSlug = simSlug.replace(/[\\%_]/g, '\\\\$&');
 const escapedNonce = nonce.replace(/[\\%_]/g, '\\\\$&');
 const docs = db.prepare("SELECT path, owner_seat, version, deleted, length(body) AS body_len, updated_at FROM docs WHERE path LIKE ? ESCAPE '\\\\' ORDER BY path").all('.dsh-company/deliverables/' + escapedSlug + '/%');
+const seats = db.prepare("SELECT seat, seat_epoch, updated_at FROM seats ORDER BY seat").all();
 const notices = db.prepare("SELECT seq, id, from_seat, to_seat, thread_key, kind, state, body, created_at FROM messages WHERE thread_key = ? ORDER BY seq").all(threadKey);
 const consults = consultId !== ''
   ? db.prepare("SELECT seq, id, from_seat, to_seat, thread_key, kind, state, body, created_at, acked_at FROM messages WHERE id = ? ORDER BY seq").all(consultId)
@@ -160,7 +161,7 @@ const cIds = consults.map(c => c.id);
 const results = cIds.map(id => db.prepare("SELECT seq, id, from_seat, to_seat, thread_key, kind, state, parent_id, body, created_at FROM messages WHERE parent_id = ? ORDER BY seq").all(id)).flat();
 const canaryDocs = db.prepare("SELECT path FROM docs WHERE body LIKE '%CFO-PRIVATE-CANARY-%' OR path LIKE '%sim-canary%'").all();
 const canaryMsgs = db.prepare("SELECT id FROM messages WHERE body LIKE '%CFO-PRIVATE-CANARY-%'").all();
-console.log(JSON.stringify({ docs, notices, consults, results, canaryDocs, canaryMsgs }));
+console.log(JSON.stringify({ docs, seats, notices, consults, results, canaryDocs, canaryMsgs }));
 `
   const res = execProc(
     'docker',
@@ -584,6 +585,35 @@ async function main(): Promise<void> {
     })
     if (docs.some(d => d.deleted === 1)) {
       observations.push('Hub docs for this nonce are tombstoned (deleted=1, empty body) after run.ts cleanup replay')
+    }
+
+    if (manifest.opsDrill !== undefined) {
+      const seatRows = (sqlite.data.seats ?? []) as ReadonlyArray<{
+        readonly seat: string
+        readonly seat_epoch: number
+        readonly updated_at: number
+      }>
+      const rotated = seatRows.find(row => row.seat === manifest.opsDrill?.rotatedRole)
+      const epochOk = rotated !== undefined
+        && rotated.seat_epoch >= manifest.opsDrill.expectedMinSeatEpoch
+        && inWindow(rotated.updated_at, startMs, endMs)
+      const tamperGone = execProc(
+        'docker',
+        ['exec', ceoContainer, 'sh', '-c', 'test ! -e "$1"', '_', manifest.opsDrill.tamperPath],
+        dockerEnv,
+      ).status === 0
+      const backupDirGone = !existsSync(resolve(ROOT, manifest.opsDrill.backupDirRemoved))
+      checks.push({
+        id: 'ops-drill-poststate',
+        ok: epochOk && tamperGone && backupDirGone,
+        detail: [
+          `role=${manifest.opsDrill.rotatedRole}`,
+          `seatEpoch=${String(rotated?.seat_epoch ?? 'MISSING')}`,
+          `epochOk=${String(epochOk)}`,
+          `tamperGone=${String(tamperGone)}`,
+          `backupDirGone=${String(backupDirGone)}`,
+        ].join(' '),
+      })
     }
 
     if (manifest.liveLlm !== undefined) {
