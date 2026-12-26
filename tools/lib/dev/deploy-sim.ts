@@ -13,6 +13,11 @@ import {
   readCliFlagValue,
   type DockerSeatRole,
 } from './docker-stack.ts'
+import {
+  DEFAULT_DEPLOY_SIM_TARGET,
+  parseSimTarget,
+  type SimTargetId,
+} from '../sim/registry.ts'
 
 export type DeploySimMode = 'isolated' | 'shared'
 
@@ -52,6 +57,8 @@ const SAFE_SIM_MOUNT_RE = new RegExp(
 )
 
 export interface DeploySimOptions {
+  readonly target: SimTargetId
+  readonly listTargets: boolean
   readonly mode: DeploySimMode
   readonly seats: readonly DockerSeatRole[]
   readonly envFile: string
@@ -811,6 +818,8 @@ function parseTargetSeatsList(raw: string, seats: readonly DockerSeatRole[]): re
 export function parseDeploySimArgs(argv: readonly string[]): DeploySimOptions {
   if (argv.includes('--help') || argv.includes('-h')) {
     return {
+      target: DEFAULT_DEPLOY_SIM_TARGET,
+      listTargets: false,
       mode: 'isolated',
       seats: [...DOCKER_CORE_SEATS],
       envFile: DEFAULT_DOCKER_ENV_REL,
@@ -823,6 +832,9 @@ export function parseDeploySimArgs(argv: readonly string[]): DeploySimOptions {
       help: true,
     }
   }
+  let target: SimTargetId = DEFAULT_DEPLOY_SIM_TARGET
+  let targetExplicit = false
+  let listTargets = false
   let mode: DeploySimMode = 'isolated'
   let isolatedFlag = false
   let sharedFlag = false
@@ -850,6 +862,12 @@ export function parseDeploySimArgs(argv: readonly string[]): DeploySimOptions {
         envFile = common.value
       }
       i += 1
+    } else if (arg === '--target') {
+      target = parseSimTarget(readNextValue(argv, i, '--target'))
+      targetExplicit = true
+      i += 1
+    } else if (arg === '--list-targets') {
+      listTargets = true
     } else if (arg === '--isolated') {
       isolatedFlag = true
       mode = 'isolated'
@@ -887,17 +905,41 @@ export function parseDeploySimArgs(argv: readonly string[]): DeploySimOptions {
   if (isolatedFlag && sharedFlag) {
     throw new Error('deploy_sim: --isolated and --shared-stack are mutually exclusive')
   }
+  if (listTargets) {
+    if (
+      build || liveLlm || opsDrill || faultDrill || targetSeatsRaw !== undefined || nonce !== undefined || manifestPath !== undefined
+      || cleanupManifest !== undefined || sharedFlag || isolatedFlag || seatsExplicit || portBaseExplicit !== undefined || targetExplicit
+    ) {
+      throw new Error('deploy_sim: --list-targets cannot be combined with run or cleanup flags')
+    }
+    return {
+      target: DEFAULT_DEPLOY_SIM_TARGET,
+      listTargets: true,
+      mode: 'isolated',
+      seats: [...DOCKER_CORE_SEATS],
+      envFile,
+      portBase: DEFAULT_ISOLATED_SIM_PORT_BASE,
+      build: false,
+      liveLlm: false,
+      opsDrill: false,
+      faultDrill: false,
+      targetSeats: defaultTargetSeats(DOCKER_CORE_SEATS),
+      help: false,
+    }
+  }
   if (cleanupManifest !== undefined) {
     if (
       build || liveLlm || opsDrill || faultDrill || targetSeatsRaw !== undefined || nonce !== undefined || manifestPath !== undefined
-      || sharedFlag || isolatedFlag || seatsExplicit || portBaseExplicit !== undefined
+      || sharedFlag || isolatedFlag || seatsExplicit || portBaseExplicit !== undefined || targetExplicit
     ) {
       throw new Error(
         'deploy_sim: --cleanup cannot be combined with run flags '
-        + '(--build, --live-llm, --ops-drill, --fault-drill, --target-seats, --nonce, --manifest, --seats, --isolated, --shared-stack, --port-base)',
+        + '(--build, --live-llm, --ops-drill, --fault-drill, --target-seats, --nonce, --manifest, --seats, --isolated, --shared-stack, --port-base, --target)',
       )
     }
     return {
+      target: DEFAULT_DEPLOY_SIM_TARGET,
+      listTargets: false,
       mode: 'isolated',
       seats: [...DOCKER_CORE_SEATS],
       envFile,
@@ -936,6 +978,8 @@ export function parseDeploySimArgs(argv: readonly string[]): DeploySimOptions {
   const targetSeats = targetSeatsRaw === undefined ? defaultTargetSeats(seats) : parseTargetSeatsList(targetSeatsRaw, seats)
   const portBase = portBaseExplicit ?? (mode === 'isolated' ? DEFAULT_ISOLATED_SIM_PORT_BASE : DEFAULT_SHARED_SIM_PORT_BASE)
   return {
+    target,
+    listTargets: false,
     mode,
     seats,
     envFile,

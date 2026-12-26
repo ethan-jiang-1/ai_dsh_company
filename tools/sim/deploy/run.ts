@@ -46,6 +46,7 @@ import {
   type SimSuiteResult,
 } from '../../lib/dev/deploy-sim.ts'
 import { encodeHubNoticePayload } from '../../../packages/company-pack/src/lib/company/collaboration-inbox.ts'
+import { formatSimCatalogText, resolveDeploySimTargetExecution } from '../../lib/sim/registry.ts'
 import { companyCookie, companyRpc } from '../../lib/probe/probe-web.ts'
 import { readRecords, type SessionPageResult } from '../../lib/session/session-log.ts'
 
@@ -53,10 +54,13 @@ const BASE_COMPOSE_FILE = resolve(ROOT, 'tools/deploy/compose.yaml')
 const ISOLATED_COMPOSE_FILE = resolve(ROOT, 'tools/sim/deploy/compose.isolated.yaml')
 
 const USAGE = [
-  '用法：pnpm deploy:sim [--isolated|--shared-stack] [--port-base <port>] [--seats core|all|ceo,cfo,...] [--build] [--ops-drill] [--fault-drill] [--live-llm] [--target-seats <csv>] [--env <file>] [--nonce <id>] [--manifest <file>]',
+  '用法：pnpm deploy:sim [--target <id>] [--isolated|--shared-stack] [--port-base <port>] [--seats core|all|ceo,cfo,...] [--build] [--ops-drill] [--fault-drill] [--live-llm] [--target-seats <csv>] [--env <file>] [--nonce <id>] [--manifest <file>]',
   '      pnpm deploy:sim --cleanup <manifest-file> [--env <file>]',
+  '      pnpm deploy:sim --list-targets',
   '',
   '选项：',
+  '  --target <id>          运行载体（默认 local-docker；CI 内支持 github-actions；其余占位目标会显式 fail-fast，见 --list-targets）',
+  '  --list-targets         打印全 tools/sim/ 模拟主题与运行载体支持矩阵（含占位原因与解封指针）后退出',
   '  --isolated             默认：使用独立 compose project（company-s4-sim-<slug>）与 0 卷冷启（端口 3280..3286），零污染日常栈',
   '  --shared-stack         复用持久化日常栈 company-s4-local（端口 3180..3186）',
   '  --port-base <port>     隔离模式起始端口（默认 3280，Hub=base，六席=base+1..+6）',
@@ -262,11 +266,20 @@ async function main(): Promise<void> {
     console.log(USAGE)
     return
   }
+  if (options.listTargets) {
+    console.log(formatSimCatalogText())
+    return
+  }
 
   const envPath = resolve(ROOT, options.envFile)
   if (options.cleanupManifest !== undefined) {
     handleCleanup(options.cleanupManifest, envPath)
     return
+  }
+
+  const targetExec = resolveDeploySimTargetExecution(options.target, process.env)
+  if (!targetExec.runnable) {
+    throw new Error(`deploy_sim: ${targetExec.reason}`)
   }
 
   if (!existsSync(envPath)) {

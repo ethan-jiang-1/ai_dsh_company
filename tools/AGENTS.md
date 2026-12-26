@@ -12,7 +12,7 @@
 | 产出仓库外的发布字节与安装手册 | [`release/`](./release/) | `release.ts` · `export-dist.ts` · `market-index.ts` |
 | S4 部署：本地 Docker 栈 / 之后的云端 TLS 模板 | [`deploy/`](./deploy/) | `compose.yaml` · `Dockerfile` · `stack.ts` · `prepare-env.ts` |
 | 重型按需模拟专区（与日常 CI/pre-push 解耦；验收必走 P-E-V） | [`sim/`](./sim/) | [`sim/README.md`](./sim/README.md) · [`sim/deploy/`](./sim/deploy/)（`pnpm deploy:sim`） · [P-E-V 纪律](../.agents/skills/pev-verification/SKILL.md) |
-| 共享地基，不是入口；只被其他工具 import | [`lib/`](./lib/) | `core/` · `dev/` · `probe/` · `release/` · `repo/` · `session/` · `company/` · `eval/` |
+| 共享地基，不是入口；只被其他工具 import | [`lib/`](./lib/) | `core/` · `dev/` · `probe/` · `release/` · `repo/` · `session/` · `company/` · `eval/` · `sim/` |
 | 真实进程 / 浏览器 / 子进程驱动，只由入口调用 | [`drivers/`](./drivers/) | `playwright.ts` · `cdp-driver.ts` · `dev-process.ts` |
 | 已耗的一次性仪器 | [`archive/`](./archive/) | 保留只为可复现 |
 

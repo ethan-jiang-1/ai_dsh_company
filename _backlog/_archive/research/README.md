@@ -1,6 +1,6 @@
 # research/ · 归档研究题（L0 热池）
 
-从活跃区迁入的题目录：slug 与题名页原样保留；触发条件与模型见[活跃页](../../research/README.md)。本页独占本目录 L0 题名索引（共 47 题）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- <slug>`。归档总枢见 [`../README.md`](../README.md)。
+从活跃区迁入的题目录：slug 与题名页原样保留；触发条件与模型见[活跃页](../../research/README.md)。本页独占本目录 L0 题名索引（共 48 题）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- <slug>`。归档总枢见 [`../README.md`](../README.md)。
 
 归档是冻结证据，**不是实施授权**；引用归档材料不使研究「复活」。跨卡、长期仍需使用的现行参考不住这里——登记在 [`docs/README.md`](../../../docs/README.md) 与其实际 owner。
 
@@ -14,6 +14,7 @@
 
 | 名头 | 材料 | 历史消费者 | 产出的卡 | 归档 |
 |---|---|---|---|---|
+| [sim-matrix-and-github-resources/](sim-matrix-and-github-resources/README.md) · `tools/sim/` 两轴占位矩阵与 GitHub Public 仓库云端资源利用调研（选定 P1 双面互锁占位 + 独立 L2 `sim-deploy.yml` + GHCR 滚动缓存 + 周频原生 ARM64） | 2 份 | 用户 2026-12-26 探索与 Owner 授权（[sim 注册表与 L2 工作流 Note](../../../notes/implemented/architecture/2026-12-26-sim-registry-and-cloud-l2-workflow.md)） | —（按授权直接落地阶段 1） | 2026-12-26 |
 | [lean-fast-docker-runtime/](lean-fast-docker-runtime/README.md) · 又小又快的多角色 Docker 模拟环境（选定 R2+R4：`dsh-python-runtime-closure` 生产闭包 + 直跑 `bin.js` + `tools/sim/deploy/`，镜像 6.13 GB → 1.04 GB，真模型跨容器协作 11s 全绿） | 1 份 | 用户 2026-12-26 显性委托（[栈 CLI 基线 Note](../../../notes/implemented/architecture/2026-12-26-multi-role-docker-stack-cli-and-slim-runtime.md) · [瘦身与模拟专区 Note](../../../notes/implemented/architecture/2026-12-26-lean-docker-runtime-and-sim-zone.md)） | —（按授权直接落地 `tools/sim/deploy/`） | 2026-12-26 |
 | [user-story-e2e-exploration/](user-story-e2e-exploration/README.md) · 用户故事驱动的轻量端到端探索第一轮（12 条 Story Charter → 3 张 BUG 卡；故事可发现率 2/30 → 不铺开） | 4 份 | 用户 2026-12-25「用户故事驱动的轻量端到端探索」委托；[issue 卡](../settled_issues/2026-12-25-user-story-e2e-exploration.md) | [BUG-1181..1183（3 张，调查中）](../fixed_bugs/README.md) | 2026-12-25 |
 | [bug-hunt-round8/](bug-hunt-round8/README.md) · 第八轮全仓找 bug：RE-51 / RE-31 深化 × 第七轮后新代码未猎区 × 契约数据与测试自身完整性（八路侦察 → 48 张 P0/P1 缺陷卡） | 2 份 | 用户 2026-12-24 第八轮找 bug 与全量修复委托 | [BUG-1133..1180（48 张，已修）](../fixed_bugs/README.md) | 2026-12-24 |

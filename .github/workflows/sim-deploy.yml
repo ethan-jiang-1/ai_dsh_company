@@ -1,0 +1,182 @@
+# L2 隔离多容器高保真模拟工作流（ubuntu-latest x64 + 按需原生 ubuntu-24.04-arm）。
+# 触发纪律：100% 显式按需（workflow_dispatch 或提交消息含 [sim-deploy] / [sim-arm64]）；
+# 常规 push / PR / 定时任务零触发，绝不拖慢平时研发流程。
+# 分工边界（见 notes/implemented/architecture/2026-12-26-sim-registry-and-cloud-l2-workflow.md）：
+# - 日常宿主单测/门禁/真浏览器仍由 ci.yml（macos-latest）单一认证；
+# - L1 单构建容器冒烟仍由 docker-smoke.yml（ubuntu-latest + verify-docker.ts）负责；
+# - 本工作流专职 L2 全量 keyless 多容器隔离模拟（tools/sim/deploy/run.ts + inspect.ts），
+#   使用 GHCR 专用滚动 tag 缓存（type=registry,mode=max）避免挤占 10 GB actions/cache 额度。
+# 安全红线：
+# - NEVER 改为 pull_request_target；PR 不触发本工作流且 cache-to 对 PR 事件保持关闭；
+# - 仅上传 runtime/reports/sim-deploy 脱敏报告，严禁上传 runtime/deploy/*.env 或 backup .tgz。
+name: sim-deploy
+
+on:
+  workflow_dispatch:
+    inputs:
+      seats:
+        description: 'Seat set to simulate (all or core)'
+        required: false
+        type: choice
+        default: all
+        options:
+          - all
+          - core
+      include_arm64:
+        description: 'Also run native ubuntu-24.04-arm matrix leg (no QEMU)'
+        required: false
+        type: boolean
+        default: false
+      no_cache:
+        description: 'Ignore GHCR buildcache for this run'
+        required: false
+        type: boolean
+        default: false
+  push:
+    paths:
+      - 'tools/sim/deploy/**'
+      - 'tools/deploy/**'
+      - 'tools/lib/sim/**'
+      - 'tools/lib/dev/deploy-sim.ts'
+      - 'tools/lib/dev/docker-stack.ts'
+      - 'tools/lib/dev/docker-verify.ts'
+      - 'tools/lib/dev/materialize-deploy-runtime.ts'
+      - 'tools/lib/dev/rotate-seats.ts'
+      - 'packages/company-pack/src/host/hub/**'
+      - 'packages/company-pack/src/host/company-node/**'
+      - '.dockerignore'
+      - 'vendor/dsh'
+      - '.github/workflows/sim-deploy.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sim-deploy-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  sim-deploy:
+    name: sim-deploy (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 35
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            platform: linux/amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            platform: linux/arm64
+            runner: ubuntu-24.04-arm
+    if: >-
+      (github.event_name == 'workflow_dispatch' && (matrix.arch == 'amd64' || inputs.include_arm64 == true))
+      || (github.event_name == 'push' && matrix.arch == 'amd64' && (contains(github.event.head_commit.message, '[sim-deploy]') || contains(github.event.head_commit.message, '[sim-arm64]')))
+      || (github.event_name == 'push' && matrix.arch == 'arm64' && contains(github.event.head_commit.message, '[sim-arm64]'))
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: false
+
+      - name: Init vendor/dsh submodule (shallow at pinned commit)
+        run: |
+          git submodule update --init --depth 1 vendor/dsh || git submodule update --init vendor/dsh
+
+      - name: Inspect disk space and reclaim unused SDKs when below 25 GB
+        run: |
+          df -h /
+          avail_gb=$(df -BG --output=avail / | tail -n 1 | tr -dc '0-9')
+          if [ "${avail_gb:-0}" -lt 25 ]; then
+            echo "Available disk ${avail_gb}G < 25G; removing unused preinstalled SDKs"
+            sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+            df -h /
+          fi
+
+      - run: corepack enable pnpm
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Compute lowercase GHCR cache ref
+        env:
+          RAW_REPO: ${{ github.repository }}
+          SIM_ARCH: ${{ matrix.arch }}
+        run: |
+          repo_lc="${RAW_REPO,,}"
+          echo "CACHE_REF=ghcr.io/${repo_lc}/s4-sim-cache:buildcache-${SIM_ARCH}" >> "$GITHUB_ENV"
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR (cache-to disabled on PRs)
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build lean runtime image with GHCR rolling buildcache
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: tools/deploy/Dockerfile
+          platforms: ${{ matrix.platform }}
+          load: true
+          push: false
+          tags: dsh-company-s4:local
+          cache-from: ${{ inputs.no_cache != true && format('type=registry,ref={0}', env.CACHE_REF) || '' }}
+          cache-to: ${{ github.event_name != 'pull_request' && inputs.no_cache != true && format('type=registry,ref={0},mode=max,ignore-error=true', env.CACHE_REF) || '' }}
+
+      - name: Run isolated L2 multi-container simulation and forensic snapshot
+        env:
+          SIM_SEATS: ${{ inputs.seats || 'all' }}
+          SIM_ARCH: ${{ matrix.arch }}
+          SIM_NONCE: ci-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.arch }}
+        run: |
+          set -euo pipefail
+          mkdir -p runtime/tmp runtime/reports/sim-deploy
+          pnpm exec tsx tools/deploy/prepare-env.ts --force
+          manifest="runtime/tmp/sim-manifest-${SIM_NONCE}.json"
+          sim_args=(--target github-actions --seats "$SIM_SEATS" --fault-drill --nonce "$SIM_NONCE" --manifest "$manifest")
+          if [ "$SIM_SEATS" = "all" ]; then
+            sim_args+=(--ops-drill)
+          fi
+          sim_status=0
+          pnpm deploy:sim "${sim_args[@]}" 2>&1 \
+            | sed -E 's/token=[^&[:space:]"'\'']+/token=<redacted>/g' \
+            | tee "runtime/reports/sim-deploy/run-${SIM_ARCH}.log" || sim_status=$?
+          inspect_status=0
+          if [ -f "$manifest" ]; then
+            pnpm exec tsx tools/sim/deploy/inspect.ts --manifest "$manifest" \
+              | tee "runtime/reports/sim-deploy/inspect-${SIM_ARCH}.md" >> "$GITHUB_STEP_SUMMARY" || inspect_status=$?
+            cp "$manifest" "runtime/reports/sim-deploy/manifest-${SIM_ARCH}.json"
+          fi
+          if [ "$sim_status" -ne 0 ]; then exit "$sim_status"; fi
+          if [ "$inspect_status" -ne 0 ]; then exit "$inspect_status"; fi
+
+      - name: Clean up isolated stack and ephemeral secrets
+        if: always()
+        env:
+          SIM_NONCE: ci-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.arch }}
+        run: |
+          manifest="runtime/tmp/sim-manifest-${SIM_NONCE}.json"
+          if [ -f "$manifest" ]; then
+            pnpm deploy:sim --cleanup "$manifest" || true
+          fi
+          rm -f runtime/deploy/s4-local.env
+
+      - name: Upload sanitized failure diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sim-deploy-failure-${{ matrix.arch }}-${{ github.run_id }}-${{ github.run_attempt }}
+          if-no-files-found: ignore
+          retention-days: 7
+          path: runtime/reports/sim-deploy

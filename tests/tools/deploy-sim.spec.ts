@@ -26,6 +26,8 @@ describe('deploy-sim pure helpers', () => {
   it('parses deploy_sim CLI flags with isolated cold-start default, --shared-stack, --port-base, and --cleanup', () => {
     expect(parseDeploySimArgs(['--help']).help).toBe(true)
     expect(parseDeploySimArgs([])).toEqual({
+      target: 'local-docker',
+      listTargets: false,
       mode: 'isolated',
       seats: ['ceo', 'cfo', 'cmo'],
       envFile: 'runtime/deploy/s4-local.env',
@@ -38,6 +40,8 @@ describe('deploy-sim pure helpers', () => {
       help: false,
     })
     expect(parseDeploySimArgs(['--shared-stack'])).toEqual({
+      target: 'local-docker',
+      listTargets: false,
       mode: 'shared',
       seats: ['ceo', 'cfo', 'cmo'],
       envFile: 'runtime/deploy/s4-local.env',
@@ -50,6 +54,7 @@ describe('deploy-sim pure helpers', () => {
       help: false,
     })
     expect(parseDeploySimArgs([
+      '--target', 'github-actions',
       '--isolated',
       '--port-base', '3380',
       '--seats', 'all',
@@ -62,6 +67,8 @@ describe('deploy-sim pure helpers', () => {
       '--nonce', 'pev-20261226-ab12',
       '--manifest', 'runtime/tmp/pev-manifest.json',
     ])).toEqual({
+      target: 'github-actions',
+      listTargets: false,
       mode: 'isolated',
       seats: ['ceo', 'cfo', 'cmo', 'vp-eng', 'vp-sales', 'coo'],
       envFile: '/tmp/e.env',
@@ -75,9 +82,13 @@ describe('deploy-sim pure helpers', () => {
       manifestPath: 'runtime/tmp/pev-manifest.json',
       help: false,
     })
+    expect(parseDeploySimArgs(['--target', 'local-vm']).target).toBe('local-vm')
+    expect(parseDeploySimArgs(['--list-targets']).listTargets).toBe(true)
     expect(parseDeploySimArgs(['--ops-drill']).seats).toEqual(['ceo', 'cfo', 'cmo', 'vp-eng', 'vp-sales', 'coo'])
     expect(parseDeploySimArgs(['--seats', 'ceo,cfo']).targetSeats).toEqual(['cfo'])
     expect(parseDeploySimArgs(['--cleanup', 'runtime/tmp/m.json'])).toEqual({
+      target: 'local-docker',
+      listTargets: false,
       mode: 'isolated',
       seats: ['ceo', 'cfo', 'cmo'],
       envFile: 'runtime/deploy/s4-local.env',
@@ -90,6 +101,11 @@ describe('deploy-sim pure helpers', () => {
       cleanupManifest: 'runtime/tmp/m.json',
       help: false,
     })
+    expect(() => parseDeploySimArgs(['--target', 'bogus'])).toThrow(/unknown --target/u)
+    expect(() => parseDeploySimArgs(['--list-targets', '--build'])).toThrow(/--list-targets cannot be combined/u)
+    expect(() => parseDeploySimArgs(['--list-targets', '--cleanup', 'm.json'])).toThrow(/--list-targets cannot be combined/u)
+    expect(() => parseDeploySimArgs(['--list-targets', '--target', 'local-docker'])).toThrow(/--list-targets cannot be combined/u)
+    expect(() => parseDeploySimArgs(['--cleanup', 'm.json', '--target', 'local-docker'])).toThrow(/cannot be combined/u)
     expect(() => parseDeploySimArgs(['--isolated', '--shared-stack'])).toThrow(/mutually exclusive/u)
     expect(() => parseDeploySimArgs(['--shared-stack', '--port-base', '3380'])).toThrow(/only supported in isolated mode/u)
     expect(() => parseDeploySimArgs(['--shared-stack', '--ops-drill'])).toThrow(/only supported in isolated mode/u)

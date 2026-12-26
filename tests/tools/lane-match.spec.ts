@@ -189,6 +189,8 @@ describe('planPrePush 按改动面精准选步', () => {
       'tests/repo/release/setup-invocation.spec.ts',
       'tests/repo/pack/pack-engines.spec.ts',
       'tests/repo/structure/runtime-layout.spec.ts',
+      'tests/tools/docker-verify.spec.ts',
+      'tests/tools/sim-registry.spec.ts',
     ])
   })
 

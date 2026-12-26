@@ -830,6 +830,21 @@ it('tools/sim/deploy/run.ts supports --help and fails fast on missing env, missi
   const badTarget = runSim(['--env', envNoKey, '--target-seats', 'ceo'])
   expect(badTarget.status).not.toBe(0)
   expect(badTarget.stderr).toContain('cannot include "ceo"')
+
+  const listRes = runSim(['--list-targets'])
+  expect(listRes.status, listRes.stderr).toBe(0)
+  for (const id of ['deploy', 'multi-browser', 'local-docker', 'github-actions', 'cloud-ssh', 'k8s']) {
+    expect(listRes.stdout).toContain(id)
+  }
+
+  const unsupportedRes = runSim(['--target', 'local-vm', '--env', join(dir, 'nope.env')])
+  expect(unsupportedRes.status).not.toBe(0)
+  expect(unsupportedRes.stderr).toContain('local-vm')
+  expect(unsupportedRes.stderr).toContain('unsupported')
+
+  const ghaLocalRes = runSim(['--target', 'github-actions', '--env', join(dir, 'nope.env')], { GITHUB_ACTIONS: '' })
+  expect(ghaLocalRes.status).not.toBe(0)
+  expect(ghaLocalRes.stderr).toContain('gh workflow run sim-deploy.yml')
 })
 
 it('tools/sim/deploy/inspect.ts and tools/sim/pev-audit.ts support --help and fail-closed validation', () => {

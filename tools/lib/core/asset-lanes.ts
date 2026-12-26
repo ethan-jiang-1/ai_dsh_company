@@ -682,6 +682,7 @@ export function planPrePush(paths: readonly string[]): PrePushPlan {
         targetedSpecs.add('tests/tools/hub-backup.spec.ts')
       } else if (path.startsWith('tools/sim/')) {
         targetedSpecs.add('tests/tools/deploy-sim.spec.ts')
+        targetedSpecs.add('tests/tools/sim-registry.spec.ts')
         targetedSpecs.add('tests/tools/pev-audit.spec.ts')
         targetedSpecs.add('tests/tools/deploy-assets.spec.ts')
       } else if (path === 'tools/dev/team.ts') {
@@ -737,6 +738,8 @@ export function planPrePush(paths: readonly string[]): PrePushPlan {
       targetedSpecs.add('tests/repo/release/setup-invocation.spec.ts')
       targetedSpecs.add('tests/repo/pack/pack-engines.spec.ts')
       targetedSpecs.add('tests/repo/structure/runtime-layout.spec.ts')
+      targetedSpecs.add('tests/tools/docker-verify.spec.ts')
+      targetedSpecs.add('tests/tools/sim-registry.spec.ts')
       continue
     }
     if (
