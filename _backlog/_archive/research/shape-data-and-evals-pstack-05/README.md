@@ -6,9 +6,10 @@ opened: 2026-12-26
 # 围绕两头 Schema 与验收塑形：全仓实证 × pstack 05 深度消化与验证计划
 
 > 问题：在 2026-12-23–26 刚完成 `pstack-04` 消化、L1 结构减熵、L4 行为评测净化、盲校与 P-E-V 盲验后，外部资料 `pstack/_for_coding_agents/05-shape-data-and-evals`（传统软件 × 智能体系统双对照：左头 Data/Schema、中间脚本杠杆与反官僚、右头行为契约/数字纪律/盲测 Eval）还有多少真高杠杆缺口值得借鉴？动筋骨前必须算清哪些向后兼容、既有测试/回放冲突与流程验证账，如何拆成低爆炸半径、先测后改的正交候选 Issue？
-> 消费者：用户 2026-12-26 委托，并由以下 4 张问题卡消费（3 已结 / 1 活跃）：[W1 左头止血（P0·已结）](../../_archive/settled_issues/2026-12-26-pstack05-w1-left-end-schema-and-write-safety.md) · [W2 右头 Eval 与双编辑（P0/P1·已结）](../../_archive/settled_issues/2026-12-26-pstack05-w2-right-end-eval-integrity-and-double-edit.md) · [W3 智能体内容哈希与守卫下沉（P1·已结）](../../_archive/settled_issues/2026-12-26-pstack05-w3-agent-content-hash-guards-and-skill-diet.md) · [W4 维护脚本与 Skill 瘦身（P2）](../../issues/2026-12-26-pstack05-w4-maintenance-levers-and-skill-debloating.md)
-> 产出的卡：[W1 左头止血（P0·已结）](../../_archive/settled_issues/2026-12-26-pstack05-w1-left-end-schema-and-write-safety.md) · [W2 右头 Eval 与双编辑（P0/P1·已结）](../../_archive/settled_issues/2026-12-26-pstack05-w2-right-end-eval-integrity-and-double-edit.md) · [W3 智能体内容哈希与守卫下沉（P1·已结）](../../_archive/settled_issues/2026-12-26-pstack05-w3-agent-content-hash-guards-and-skill-diet.md) · [W4 维护脚本与 Skill 瘦身（P2）](../../issues/2026-12-26-pstack05-w4-maintenance-levers-and-skill-debloating.md)
+> 消费者：用户 2026-12-26 委托，并由以下 4 张问题卡消费（4 已结 / 0 活跃）：[W1 左头止血（P0·已结）](../../settled_issues/2026-12-26-pstack05-w1-left-end-schema-and-write-safety.md) · [W2 右头 Eval 与双编辑（P0/P1·已结）](../../settled_issues/2026-12-26-pstack05-w2-right-end-eval-integrity-and-double-edit.md) · [W3 智能体内容哈希与守卫下沉（P1·已结）](../../settled_issues/2026-12-26-pstack05-w3-agent-content-hash-guards-and-skill-diet.md) · [W4 维护脚本与 Skill 瘦身（P2·已结）](../../settled_issues/2026-12-26-pstack05-w4-maintenance-levers-and-skill-debloating.md)
+> 产出的卡：[W1 左头止血（P0·已结）](../../settled_issues/2026-12-26-pstack05-w1-left-end-schema-and-write-safety.md) · [W2 右头 Eval 与双编辑（P0/P1·已结）](../../settled_issues/2026-12-26-pstack05-w2-right-end-eval-integrity-and-double-edit.md) · [W3 智能体内容哈希与守卫下沉（P1·已结）](../../settled_issues/2026-12-26-pstack05-w3-agent-content-hash-guards-and-skill-diet.md) · [W4 维护脚本与 Skill 瘦身（P2·已结）](../../settled_issues/2026-12-26-pstack05-w4-maintenance-levers-and-skill-debloating.md)
 > 结论：`05-shape-data-and-evals` 约 50% 已落地、10%–15% 触碰既定 ADR 红线，真正高杠杆可吸收缺口约 35%–40%；经源码级动筋骨深挖提前避开 9 颗兼容/回放/门禁雷、并经 Owner 自我质询砍掉 6 项高债伪杠杆后，收敛并升格为 4 张边界正交、自带逐切片红→绿测试与流程验证计划的 `待落地` Issue（W1→W2→W3→W4），待用户从 issue 逐张审阅并授权实施。
+> 归档：2026-12-26
 
 ## 核心判断摘要（已定性并升格为 4 张正交问题卡）
 
@@ -29,6 +30,6 @@ opened: 2026-12-26
 
 | 文件 | 作用 | 日期 |
 |---|---|---|
-| [2026-12-26-repo-baseline-and-impact-audit.md](2026-12-26-repo-baseline-and-impact-audit.md) | 四切面全仓实证基线（`src/` 261 文件、`presets/` 11 角色、`tests/` 487 spec、11 个开发 skill）与动筋骨前 9 类兼容/测试/门禁冲突清点 | 2026-12-26 |
-| [2026-12-26-pstack-05-digestion-matrix.md](2026-12-26-pstack-05-digestion-matrix.md) | `05-shape-data-and-evals` 全 6 份材料逐条消化矩阵：已有/更优、直接吸收、适配本仓改造与明确否决（附既定 ADR 护栏） | 2026-12-26 |
-| [2026-12-26-owner-interrogation-and-verification-plan.md](2026-12-26-owner-interrogation-and-verification-plan.md) | Owner 自我质询（砍掉 6 项伪杠杆/高危设想）+ 4 张正交候选 Issue 蓝图 + 逐切片红→绿测试/门禁/盲审/回滚验证计划 | 2026-12-26 |
+| [2026-12-26-repo-baseline-and-impact-audit.md](./2026-12-26-repo-baseline-and-impact-audit.md) | 四切面全仓实证基线（`src/` 261 文件、`presets/` 11 角色、`tests/` 487 spec、11 个开发 skill）与动筋骨前 9 类兼容/测试/门禁冲突清点 | 2026-12-26 |
+| [2026-12-26-pstack-05-digestion-matrix.md](./2026-12-26-pstack-05-digestion-matrix.md) | `05-shape-data-and-evals` 全 6 份材料逐条消化矩阵：已有/更优、直接吸收、适配本仓改造与明确否决（附既定 ADR 护栏） | 2026-12-26 |
+| [2026-12-26-owner-interrogation-and-verification-plan.md](./2026-12-26-owner-interrogation-and-verification-plan.md) | Owner 自我质询（砍掉 6 项伪杠杆/高危设想）+ 4 张正交候选 Issue 蓝图 + 逐切片红→绿测试/门禁/盲审/回滚验证计划 | 2026-12-26 |

@@ -20,9 +20,9 @@ intent: 将外部资料 05-shape-data-and-evals 全部核心原则与原语对�
 | 构造式建模 + 最简全函数刹车 | **适配吸收（克制执行）** | 读状态多已判别联合；但 `BundleManifestValidation` / `DutyConsultReply` / `CuratedPresetSettingsState` / `CultivationRecord` 仍用可选字段或注释写不变量 | 只重构这 4 处真正逼出防御分支/强转的类型 + 抽 `errorMessage()`（消 74 处 `as Error`）与 `cordis-introspect.ts`（砍半 `srcAsUnknownAs`）；严格保留流式 JSON / 历史日志全函数容错 |
 | 并发拆写与幂等收敛 | **已有（修 2 处真洞）** | `writeCompanyAtomic` + `lease.ts` + `revoke-journal.ts` + `hub-docs` `If-Match` 已很强 | 补齐 `hub-store.ts` `seqWatermarkPath` 改 `writeHostAtomic`、`hub-seat-sync.ts` 与 `hub-pulse-sync.ts` 共享 `collaboration.json` 写锁 + fetch 后重读 + 可选 `schemaVersion` |
 | 智能体缝隙 1：派活 5 项 + 结构化回执丢弃 | **部分适配（受 P0 约束）** | `vendor/dsh` `tool-subagent` 入参仅 `{description, name?, prompt}`，P0 禁改上游；本仓未校验回执缺项 | **开发侧**补子代理精简 kickoff 合同；**产品侧**不强改上游入参，改由 `compliance-guards` 下沉零误杀机械前置（`wait_agent <= 180s`、`quality_loop` `method:` 必填与串行） |
-| 智能体缝隙 2：Tool 契约结构化 + 应用驱动六节 / `feature map` | **适配吸收** | 6 个自定义 tool 有 JSON schema，但 `verdict-hash-tool` / `cultivation_propose` 缺 `errorCode` 枚举；无单页 `feature map` | 给两个工具补 `errorCode` 枚举；在 [docs/guides/cdp-probe.md](../../../docs/guides/cdp-probe.md) 原地补薄版 `feature map`（不建第二份事实源，注意 `doc-budget`） |
+| 智能体缝隙 2：Tool 契约结构化 + 应用驱动六节 / `feature map` | **适配吸收** | 6 个自定义 tool 有 JSON schema，但 `verdict-hash-tool` / `cultivation_propose` 缺 `errorCode` 枚举；无单页 `feature map` | 给两个工具补 `errorCode` 枚举；在 [docs/guides/cdp-probe.md](../../../../docs/guides/cdp-probe.md) 原地补薄版 `feature map`（不建第二份事实源，注意 `doc-budget`） |
 | 智能体缝隙 3：上下文指针 + 内容身份绑定（类 `git patch-id`） | **直接吸收（高杠杆）** | 仅 `verdict-r<N>.md` 绑自身 `body-sha256`；被评产物、`presented-ledger`、`signoffs/<role>.md` 全停留在易变路径 | 给 `verdict-r<N>.md`（三方孪生）、`presented-ledger`、`signoffs/<role>.md` 补齐**向后兼容的可选内容 sha256 绑定**，并在 `prd-gate` 零冲突下沉 `to-fill` 与 `quality-loop/` 存在时的裁决/blocker 校核 |
-| 写码前主控先拍 `named data shape`（两套互斥形状择一） | **直接吸收** | [dev-loop.md](../../../docs/guides/dev-loop.md)「设计四问」未要求拍定具名数据形状与两套互斥形态对比 | 补进 `dev-loop.md` 设计前置与 Plan Mode 模板（轻量化 2 行，不膨胀字节） |
+| 写码前主控先拍 `named data shape`（两套互斥形状择一） | **直接吸收** | [dev-loop.md](../../../../docs/guides/dev-loop.md)「设计四问」未要求拍定具名数据形状与两套互斥形态对比 | 补进 `dev-loop.md` 设计前置与 Plan Mode 模板（轻量化 2 行，不膨胀字节） |
 
 ---
 
@@ -37,7 +37,7 @@ intent: 将外部资料 05-shape-data-and-evals 全部核心原则与原语对�
 | 放手自治前“赢得信任 4 条件” + 每阶段 `stop-the-line` | **适配吸收** | `policy §P1/§P3` 已有轻任务三上限与停机条件，但缺新循环人工陪跑 + transcript 固化前置与中间阶段拉停回退协议 | 在 `policy §P1/§P3` 轻补前置与阶段拉停条款，并将 §P3 三上限补登进 §P7 台账 |
 | 用代码规划（`prototype` 退路，不纸面硬规划） | **适配吸收** | `_backlog/methods/requirements-probes.md` 已有 `prototype`，但与主线 `dev-loop` Plan Mode 断层 | 在 `dev-loop` 显式接通“陌生域允许 `runtime/tmp/` ≤10min 一次性 scratch prototype（丢弃）→ 带真实形状进 Plan Mode” |
 | `arena` 多模型并行竞争底座 | **暂不引入** | 当前主机单模型日常开发 + §P3 轻任务预算，多模型自动竞争维护税高 | 保留在人工探索手段，不建自动化脚本 |
-| 仓内入库 `decisions.tsv`（长期决策轨） | **明确否决** | 撞毁 `one home per fact` 与 [2026-12-04-retire-decision-ledger-one-home.md](../../../notes/implemented/simplification/2026-12-04-retire-decision-ledger-one-home.md)、[2026-10-04-parallel-adr-dir-and-generated-note-index.md](../../../notes/rejected/process/2026-10-04-parallel-adr-dir-and-generated-note-index.md) | 永不入 git 建长期决策表 |
+| 仓内入库 `decisions.tsv`（长期决策轨） | **明确否决** | 撞毁 `one home per fact` 与 [2026-12-04-retire-decision-ledger-one-home.md](../../../../notes/implemented/simplification/2026-12-04-retire-decision-ledger-one-home.md)、[2026-10-04-parallel-adr-dir-and-generated-note-index.md](../../../../notes/rejected/process/2026-10-04-parallel-adr-dir-and-generated-note-index.md) | 永不入 git 建长期决策表 |
 | 只追加临时执行态 TSV（`phase=start` + 指针证据 + 异厂商 `Attention` 投喂） | **严格有界改造** | `runtime/` 封闭九槽禁 `runtime/goals/`；长程 `/goal` 与 Eval 爬山确有断点续跑与坐标投喂需求 | **仅限 `runtime/reports/goals/` 与 `runtime/reports/eval/`（gitignored）**，仅当实际跑长程 `/goal` 或 Eval 多轮爬山时按需产出，绝不与六行回执双份手抄 |
 
 ---
