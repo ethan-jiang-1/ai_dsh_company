@@ -1,12 +1,12 @@
 ---
-status: 调查中
+status: 修复就绪
 severity: P1
 opened: 2026-12-27
 ---
 
 # BUG-1201：BoardDecisionCard 破坏 DSH ask_user_question 的「(Recommended)」选项契约（不预选、后缀泄漏进答案）
 
-> 严重级别：P1（答案值被污染 + 与 vendor QuestionComposer 契约分裂）｜发现：2026-12-27｜状态：调查中
+> 严重级别：P1（答案值被污染 + 与 vendor QuestionComposer 契约分裂）｜发现：2026-12-27｜状态：修复就绪
 >
 > 来源：[用户故事第二轮](../research/user-story-e2e-round2/README.md) 询问/决定卡分支
 

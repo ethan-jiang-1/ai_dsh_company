@@ -1,12 +1,12 @@
 ---
-status: 调查中
+status: 修复就绪
 severity: P1
 opened: 2026-12-27
 ---
 
 # BUG-1202：BoardDecisionCard 没有 ask_user_question 的「跳过」路：多题批必须全答才能提交
 
-> 严重级别：P1（流程堵死：多题询问只答一题时 submit 灰掉，无跳过控件，只能编答案或取消）｜发现：2026-12-27｜状态：调查中
+> 严重级别：P1（流程堵死：多题询问只答一题时 submit 灰掉，无跳过控件，只能编答案或取消）｜发现：2026-12-27｜状态：修复就绪
 >
 > 来源：[用户故事第二轮](../research/user-story-e2e-round2/README.md) 询问/决定卡分支
 

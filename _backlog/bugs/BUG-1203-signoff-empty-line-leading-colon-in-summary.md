@@ -1,12 +1,12 @@
 ---
-status: 调查中
+status: 修复就绪
 severity: P2
 opened: 2026-12-27
 ---
 
 # BUG-1203：parseSignoffReason 的 line 为空时把分隔符留在 summary 前面（`：折扣线特批…`）
 
-> 严重级别：P2（边界文案：空 line 时 summary 带前导全角冒号，且没有「签字红线」行）｜发现：2026-12-27｜状态：调查中
+> 严重级别：P2（边界文案：空 line 时 summary 带前导全角冒号，且没有「签字红线」行）｜发现：2026-12-27｜状态：修复就绪
 >
 > 来源：[用户故事第二轮](../research/user-story-e2e-round2/README.md) signoff 分支
 

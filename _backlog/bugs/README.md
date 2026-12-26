@@ -16,15 +16,15 @@
 | [BUG-1190](BUG-1190-company-charter-truncation-silent.md) | P1 | 调查中 | company.md 读至 200 行上限（eof=false）无截断提示，半份底牌当完整 |
 | [BUG-1191](BUG-1191-hq-bucket1-fromseat-raw-role-id.md) | P2 | 调查中 | 多节点四桶第 1 桶 fromSeat 显示裸 `ceo` 而非本地化角色标签 |
 | [BUG-1192](BUG-1192-strategy-wiki-blur-swallows-next-click.md) | P1 | 调查中 | 改完 wiki 立刻点 productType，第一次点击被 blur 自动保存的 disabled 吞掉 |
-| [BUG-1193](BUG-1193-signoff-empty-localized-reason-shadows-english.md) | P2 | 调查中 | signoff displayReason 的 zh 空串遮住 en fallback |
+| [BUG-1193](BUG-1193-signoff-empty-localized-reason-shadows-english.md) | P2 | 修复就绪 | signoff displayReason 的 zh 空串遮住 en fallback |
 | [BUG-1194](BUG-1194-multinode-suggest-signoff-runs-in-main-session-not-self-seat.md) | P1 | 调查中 | 多节点「提建议/请求签字」用主视图会话而非 self 席位 → proposerRole 记错 |
 | [BUG-1195](BUG-1195-corrupt-collaboration-inbox-silently-renders-empty-buckets.md) | P1 | 调查中 | collaboration-inbox 坏 JSON 静默当空，四桶无告警 |
 | [BUG-1198](BUG-1198-hq-rules-role-filter-survives-scope-switch.md) | P1 | 调查中 | HQ 规矩 role 筛选跨 scope 残留 → 新盘有规矩却「暂无」 |
 | [BUG-1199](BUG-1199-deliverables-highlight-rescrolls-on-every-render.md) | P2 | 调查中 | highlightedTarget 从不清理 → 每次重渲染都 scrollIntoView 抢滚动 |
-| [BUG-1200](BUG-1200-attention-rows-leak-request-signoff-markup-and-ignore-displayreason.md) | P1 | 调查中 | 待拍板行泄漏 request_signoff 内部标记并忽略 displayReason（EN 仍中文） |
-| [BUG-1201](BUG-1201-board-decision-card-breaks-recommended-option-contract.md) | P1 | 调查中 | BoardDecisionCard 破坏 (Recommended) 契约：不预选、后缀进答案 |
-| [BUG-1202](BUG-1202-board-decision-card-has-no-skip-path-for-question-batches.md) | P1 | 调查中 | BoardDecisionCard 无 ask_user_question 的跳过路，多题批必须全答 |
-| [BUG-1203](BUG-1203-signoff-empty-line-leading-colon-in-summary.md) | P2 | 调查中 | signoff line 为空时 summary 留着前导全角冒号 |
+| [BUG-1200](BUG-1200-attention-rows-leak-request-signoff-markup-and-ignore-displayreason.md) | P1 | 修复就绪 | 待拍板行泄漏 request_signoff 内部标记并忽略 displayReason（EN 仍中文） |
+| [BUG-1201](BUG-1201-board-decision-card-breaks-recommended-option-contract.md) | P1 | 修复就绪 | BoardDecisionCard 破坏 (Recommended) 契约：不预选、后缀进答案 |
+| [BUG-1202](BUG-1202-board-decision-card-has-no-skip-path-for-question-batches.md) | P1 | 修复就绪 | BoardDecisionCard 无 ask_user_question 的跳过路，多题批必须全答 |
+| [BUG-1203](BUG-1203-signoff-empty-line-leading-colon-in-summary.md) | P2 | 修复就绪 | signoff line 为空时 summary 留着前导全角冒号 |
 | [BUG-1204](BUG-1204-motion-dossier-citations-drop-after-240-line-preview.md) | P1 | 调查中 | 卷宗附卷溯源只抽 240 行预览 → 截断后的引用被静默丢 |
 | [BUG-1205](BUG-1205-list-form-meta-parses-to-zero-fields.md) | P1 | 调查中 | 列表式 meta.md 解析为 0 字段：成品无日期/类型/摘要 |
 | [BUG-1206](BUG-1206-role-profile-recent-motions-claims-nonparticipants.md) | P1 | 调查中 | 角色档案把 5 个「全员五人」历史动议算成 CMO 参与 |

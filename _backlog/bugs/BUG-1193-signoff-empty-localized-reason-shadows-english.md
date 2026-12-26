@@ -1,12 +1,12 @@
 ---
-status: 调查中
+status: 修复就绪
 severity: P2
 opened: 2026-12-27
 ---
 
 # BUG-1193：signoff displayReason 的 zh 为空串时遮住 en fallback，理由显示空白
 
-> 严重级别：P2（边界：本地化为空串仍被当有效候选）｜发现：2026-12-27｜状态：调查中
+> 严重级别：P2（边界：本地化为空串仍被当有效候选）｜发现：2026-12-27｜状态：修复就绪
 >
 > 来源：[用户故事第二轮](../research/user-story-e2e-round2/README.md) C-26
 

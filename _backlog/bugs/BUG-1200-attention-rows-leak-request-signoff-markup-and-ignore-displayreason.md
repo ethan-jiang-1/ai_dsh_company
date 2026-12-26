@@ -1,12 +1,12 @@
 ---
-status: 调查中
+status: 修复就绪
 severity: P1
 opened: 2026-12-27
 ---
 
 # BUG-1200：待拍板行泄漏 request_signoff 的内部结构标记并忽略 displayReason（EN 界面仍中文）
 
-> 严重级别：P1（判据分裂：同一 signoff 在 composer 是干净本地化文案，在待拍板列表是 raw 标记串；EN 界面也泄中文）｜发现：2026-12-27｜状态：调查中
+> 严重级别：P1（判据分裂：同一 signoff 在 composer 是干净本地化文案，在待拍板列表是 raw 标记串；EN 界面也泄中文）｜发现：2026-12-27｜状态：修复就绪
 >
 > 来源：[用户故事第二轮](../research/user-story-e2e-round2/README.md) signoff 分支
 
