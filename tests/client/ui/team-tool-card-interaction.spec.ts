@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { TeamToolCard } from '../../../packages/company-pack/src/client/ui/TeamToolCard.tsx'
 
 describe('团队工具卡交互（静默轻行与聚焦卡）', () => {
-  it('交互：静默轻行与聚焦卡支持点击/键盘展开、inspect 与报错/中止态', async () => {
+  it('交互：静默轻行与聚焦卡支持点击/键盘展开与 inspect（报错态）', async () => {
     const { act } = await import('react')
     const { createRoot } = await import('react-dom/client')
     const { vi } = await import('vitest')
