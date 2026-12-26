@@ -112,7 +112,9 @@ describe('readSavedWorkspace / writeSavedWorkspace', () => {
   })
 
   it('env = 系统临时根 → fail loud（不是可用 workspace）', () => {
-    const result = resolveWorkspace({ dshHome, envWorkspace: '/tmp', cwd: ws })
+    // Use a non-/tmp dshHome so Linux (where os.tmpdir() is /tmp) reaches the system-temp-root check instead of "contains DSH_HOME".
+    const nonTmpHome = join(homedir(), '.dsh-workspace-resolution-test-home')
+    const result = resolveWorkspace({ dshHome: nonTmpHome, envWorkspace: '/tmp', cwd: ws })
     expect(result.workspace).toBeUndefined()
     expect(result.error).toContain('系统临时根')
   })

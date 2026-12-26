@@ -151,6 +151,8 @@ describe('E2E 专用 home：共享安装态，不共享会话', () => {
       JSON.stringify({ schema: 1, pid: process.ppid }),
       'utf8',
     )
+    // Simulate a second process invoking from dev home (macOS /var vs /private/var previously masked the missing reset).
+    process.env.DSH_HOME = source
     expect(() => activateE2eRuntime(repo, 'fixture')).toThrow(/另一个 writer/)
   })
 })
