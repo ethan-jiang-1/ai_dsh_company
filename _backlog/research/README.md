@@ -63,6 +63,7 @@ opened: YYYY-MM-DD
 
 | 研究题 | 状态 | 一句话 |
 |---|---|---|
+| [user-story-e2e-round2](user-story-e2e-round2/README.md) | 调研中 | 界面调整后的 24 条 Story Charter、E2E 工具投资裁决与首批缺陷卡（`BUG-1184..1193`） |
 
 > 本页仅登记活跃研究题名与写作规范（受 `doc-budget` 活跃索引上限约束，不再堆叠历史归档迁移流水）。已归档研究题与 L1 冷账索引见 [研究归档](../_archive/research/README.md)，已剪枝 L2 原文按需运行 `pnpm backlog:history -- <slug>`；逐文件清单不在索引里重复。
 
