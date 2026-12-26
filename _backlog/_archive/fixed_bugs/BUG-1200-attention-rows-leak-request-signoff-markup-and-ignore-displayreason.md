@@ -1,14 +1,16 @@
 ---
-status: 修复就绪
+status: 已修
 severity: P1
 opened: 2026-12-27
 ---
 
 # BUG-1200：待拍板行泄漏 request_signoff 的内部结构标记并忽略 displayReason（EN 界面仍中文）
 
-> 严重级别：P1（判据分裂：同一 signoff 在 composer 是干净本地化文案，在待拍板列表是 raw 标记串；EN 界面也泄中文）｜发现：2026-12-27｜状态：修复就绪
+> 严重级别：P1（判据分裂：同一 signoff 在 composer 是干净本地化文案，在待拍板列表是 raw 标记串；EN 界面也泄中文）｜发现：2026-12-27｜状态：已修（ab74f2f8）｜授权：用户 2026-12-27（系统化扫描并分批修复 _backlog/bugs 28 张）｜审查：agent（独立盲审 ab74f2f8）— PASS（BLOCKER=0；3 条非阻断留痕）
 >
-> 来源：[用户故事第二轮](../research/user-story-e2e-round2/README.md) signoff 分支
+> 来源：[用户故事第二轮](../../research/user-story-e2e-round2/README.md) signoff 分支
+>
+> **留痕**：commit ab74f2f8e602eebd9e874494e8dca2ab9e36a493
 
 ## 症状
 
@@ -53,3 +55,10 @@ cd "$(git rev-parse --show-toplevel)" && npx tsx runtime/tmp/hunt-signoff-attent
 ## 已修判定
 
 同一 live-shaped pending：待拍板行显示本地化干净文案；EN 行为英文；不含 `[metric]`/`[stance]`。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/lib/presence/attention.ts`、`packages/company-pack/src/client/wiring/attention-observers.ts`、`packages/company-pack/src/client/contract/attention-format.ts`、`tests/client/wiring/attention-observers.spec.ts`
+- 红：修复前（未改产品代码、只加入带 BUG-1200 的回归测试）运行 `npx vitest run tests/client/wiring/attention-observers.spec.ts -t "BUG-1200"` 实测 2 failed（raw reason 泄漏 [metric]/[stance]）；同一条命令修复后绿。
+- 绿：运行 `npx vitest run tests/client/wiring/attention-observers.spec.ts -t "BUG-1200"` 实测 2 passed；同批 8 套 163 用例全绿，typecheck/lint 绿。
+- 提交：commit ab74f2f8e602eebd9e874494e8dca2ab9e36a493

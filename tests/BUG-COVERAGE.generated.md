@@ -7,8 +7,8 @@
 
 | 指标 | 数量 |
 |---|---|
-| 已修卡 | 1137 |
-| 有具名守卫 | 1032 |
+| 已修卡 | 1142 |
+| 有具名守卫 | 1037 |
 | 无具名守卫 | 105 |
 | 覆盖率 | 90.8% |
 
@@ -57,6 +57,7 @@
 | tests/client/ui/brand.spec.ts | 9 | 341、368、394、472、592、608、1110、1153、1154 |
 | tests/client/tabs/deliverables-tab-states.spec.ts | 8 | 298、310、395、398、412、418、447、517 |
 | tests/client/ux/company-hub-tabs.spec.ts | 8 | 387、403、583、585、596、603、622、863 |
+| tests/client/ux/signoff-card.spec.ts | 8 | 389、392、401、419、516、626、985、1193 |
 | tests/host/commands/delivery-command.spec.ts | 8 | 373、375、380、421、512、660、685、930 |
 | tests/host/run-bundle/bootstrap.spec.ts | 8 | 128、143、507、918、991、1028、1072、1151 |
 | tests/tools/content-contract.spec.ts | 8 | 265、266、267、268、269、270、273、274 |
@@ -67,7 +68,6 @@
 | tests/client/cultivation/cultivation-context-data.spec.ts | 7 | 366、468、485、684、863、913、957 |
 | tests/client/tabs/company-panels.spec.ts | 7 | 027、277、278、336、354、358、401 |
 | tests/client/ux/inline-coaching-overlay.spec.ts | 7 | 628、670、673、691、692、829、1048 |
-| tests/client/ux/signoff-card.spec.ts | 7 | 389、392、401、419、516、626、985 |
 | tests/host/company-node/hub-pulse-sync.spec.ts | 7 | 783、784、786、787、790、862、1084 |
 | tests/host/cultivation/cultivation-context.spec.ts | 7 | 405、498、499、949、950、952、1007 |
 | tests/host/cultivation/revoke-journal.spec.ts | 7 | 033、800、886、919、947、948、951 |
@@ -96,11 +96,13 @@
 | tests/client/ux/ambient-chrome.spec.ts | 5 | 393、398、400、404、550 |
 | tests/client/ux/company-guide.spec.ts | 5 | 593、618、644、666、1106 |
 | tests/client/ux/contextual-actions.spec.ts | 5 | 393、469、541、863、1108 |
+| tests/client/wiring/attention-observers.spec.ts | 5 | 299、312、331、597、1200 |
 | tests/client/wiring/company-context-wiring.spec.ts | 5 | 366、393、461、482、1107 |
 | tests/client/wiring/instance-guard.spec.ts | 5 | 364、397、403、551、989 |
 | tests/host/company-node/duty-shell.spec.ts | 5 | 823、916、933、973、1082 |
 | tests/host/delegation/duty-tool-guard.spec.ts | 5 | 756、808、854、984、1090 |
 | tests/host/fs/safe-file.spec.ts | 5 | 664、666、836、945、964 |
+| tests/lib/accounting/signoff.spec.ts | 5 | 367、626、998、1004、1203 |
 | tests/lib/company/duty-owner-answer.spec.ts | 5 | 823、838、972、1043、1069 |
 | tests/lib/docs/markdown-shape.property.spec.ts | 5 | 152、181、380、503、1073 |
 | tests/presets/presets.spec.ts | 5 | 021、055、430、442、521 |
@@ -113,9 +115,9 @@
 | tests/client/contract/catalog-contract.spec.ts | 4 | 324、568、986、1044 |
 | tests/client/cultivation/cultivation-context-picker.spec.ts | 4 | 366、396、400、1101 |
 | tests/client/startup/command-scope-hint.spec.ts | 4 | 290、293、393、400 |
+| tests/client/ux/board-decision-card.spec.ts | 4 | 604、625、1201、1202 |
 | tests/client/ux/delegation-invariants.spec.ts | 4 | 583、584、585、621 |
 | tests/client/ux/subagent-chat-title.spec.ts | 4 | 636、668、679、1109 |
-| tests/client/wiring/attention-observers.spec.ts | 4 | 299、312、331、597 |
 | tests/client/wiring/sidebar-tree-keyboard.spec.ts | 4 | 570、606、614、620 |
 | tests/host/commands/command-language.spec.ts | 4 | 338、510、514、576 |
 | tests/host/company-node/provider.spec.ts | 4 | 820、861、921、976 |
@@ -126,7 +128,6 @@
 | tests/host/run-bundle/write-gate.spec.ts | 4 | 144、149、405、1088 |
 | tests/host/workspace/workspace-doors.spec.ts | 4 | 369、462、475、1022 |
 | tests/lib/accounting/ledger.spec.ts | 4 | 204、311、356、1164 |
-| tests/lib/accounting/signoff.spec.ts | 4 | 367、626、998、1004 |
 | tests/lib/cultivation/cultivation-record-time.spec.ts | 4 | 300、302、335、955 |
 | tests/lib/docs/yaml-scalar.spec.ts | 4 | 368、1041、1074、1162 |
 | tests/lib/shared/text-and-status.spec.ts | 4 | 361、390、1040、1075 |
@@ -174,7 +175,6 @@
 | tests/client/ui/delegation-card.spec.ts | 2 | 616、1107 |
 | tests/client/ui/role-badge.spec.ts | 2 | 445、581 |
 | tests/client/ui/settings-narrow-layout.spec.ts | 2 | 571、586 |
-| tests/client/ux/board-decision-card.spec.ts | 2 | 604、625 |
 | tests/client/ux/company-user-text.spec.ts | 2 | 417、448 |
 | tests/client/ux/cultivation-selection-action.spec.ts | 2 | 669、693 |
 | tests/client/ux/register-s2-ux.spec.ts | 2 | 549、593 |
@@ -1443,5 +1443,10 @@
 | 1184 | 2026-12-27 | tests/client/tabs/attention-tab.spec.ts |
 | 1186 | 2026-12-27 | tests/client/tabs/attention-tab.spec.ts |
 | 1187 | 2026-12-27 | tests/client/tabs/attention-tab.spec.ts |
+| 1193 | 2026-12-27 | tests/client/ux/signoff-card.spec.ts |
 | 1196 | 2026-12-27 | tests/client/wiring/attention-source.spec.ts |
 | 1197 | 2026-12-27 | tests/client/ux/company-hq.spec.ts |
+| 1200 | 2026-12-27 | tests/client/wiring/attention-observers.spec.ts |
+| 1201 | 2026-12-27 | tests/client/ux/board-decision-card.spec.ts |
+| 1202 | 2026-12-27 | tests/client/ux/board-decision-card.spec.ts |
+| 1203 | 2026-12-27 | tests/lib/accounting/signoff.spec.ts |

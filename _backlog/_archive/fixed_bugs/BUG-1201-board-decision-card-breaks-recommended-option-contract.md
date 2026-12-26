@@ -1,14 +1,16 @@
 ---
-status: 修复就绪
+status: 已修
 severity: P1
 opened: 2026-12-27
 ---
 
 # BUG-1201：BoardDecisionCard 破坏 DSH ask_user_question 的「(Recommended)」选项契约（不预选、后缀泄漏进答案）
 
-> 严重级别：P1（答案值被污染 + 与 vendor QuestionComposer 契约分裂）｜发现：2026-12-27｜状态：修复就绪
+> 严重级别：P1（答案值被污染 + 与 vendor QuestionComposer 契约分裂）｜发现：2026-12-27｜状态：已修（ab74f2f8）｜授权：用户 2026-12-27（系统化扫描并分批修复 _backlog/bugs 28 张）｜审查：agent（独立盲审 ab74f2f8）— PASS（BLOCKER=0；3 条非阻断留痕）
 >
-> 来源：[用户故事第二轮](../research/user-story-e2e-round2/README.md) 询问/决定卡分支
+> 来源：[用户故事第二轮](../../research/user-story-e2e-round2/README.md) 询问/决定卡分支
+>
+> **留痕**：commit ab74f2f8e602eebd9e874494e8dca2ab9e36a493
 
 ## 症状
 
@@ -52,3 +54,10 @@ cd "$(git rev-parse --show-toplevel)" && npx vitest run --config runtime/tmp/hun
 ## 已修判定
 
 同一 3 项推荐选项：初始 recommended 项 aria-pressed=true；提交 payload 的 selected 无 `（推荐）` 后缀；history selected（无后缀）能高亮原 option。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/client/ux/board-decision-card.tsx`、`packages/company-pack/src/client/locales.ts`、`tests/client/ux/board-decision-card.spec.ts`
+- 红：修复前（未改产品代码、只加入带 BUG-1201 的回归测试）运行 `npx vitest run tests/client/ux/board-decision-card.spec.ts -t "BUG-1201|BUG-1202"` 实测 2 failed（推荐项不预选、无 skip 路）；同一条命令修复后绿。
+- 绿：运行 `npx vitest run tests/client/ux/board-decision-card.spec.ts -t "BUG-1201|BUG-1202"` 实测 2 passed；同批 8 套 163 用例全绿，typecheck/lint 绿。
+- 提交：commit ab74f2f8e602eebd9e874494e8dca2ab9e36a493

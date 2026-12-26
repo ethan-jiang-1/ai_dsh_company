@@ -1,11 +1,16 @@
 # fixed_bugs/ · 已修复缺陷卡（L0 热池）
 
-从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 116 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN+`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
+从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 121 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN+`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
 
 ## L0 热池清单（按编号倒序）
 
 | BUG | 状态 | opened | 标题 |
 |---|---|---|---|
+| [BUG-1202](BUG-1202-board-decision-card-has-no-skip-path-for-question-batches.md) | 已修 | 2026-12-27 | BUG-1202：BoardDecisionCard 无 ask_user_question 的跳过路，多题批必须全答 |
+| [BUG-1201](BUG-1201-board-decision-card-breaks-recommended-option-contract.md) | 已修 | 2026-12-27 | BUG-1201：BoardDecisionCard 破坏 (Recommended) 契约：不预选、后缀进答案 |
+| [BUG-1200](BUG-1200-attention-rows-leak-request-signoff-markup-and-ignore-displayreason.md) | 已修 | 2026-12-27 | BUG-1200：待拍板行泄漏 request_signoff 内部标记并忽略 displayReason（EN 仍中文） |
+| [BUG-1203](BUG-1203-signoff-empty-line-leading-colon-in-summary.md) | 已修 | 2026-12-27 | BUG-1203：signoff line 为空时 summary 留着前导全角冒号 |
+| [BUG-1193](BUG-1193-signoff-empty-localized-reason-shadows-english.md) | 已修 | 2026-12-27 | BUG-1193：signoff displayReason 的 zh 空串遮住 en fallback |
 | [BUG-1197](BUG-1197-hq-unknown-workspace-boundary-collapses-to-exact-zero.md) | 已修 | 2026-12-27 | BUG-1197：HQ 把 historyCandidates ok:false 压成 0：绝对「没有待办」+ 精确 0 角标 |
 | [BUG-1196](BUG-1196-attention-badge-drops-catalog-only-subagent-todo.md) | 已修 | 2026-12-27 | BUG-1196：只有 subagentCatalog 的待办被合并角标源丢掉（角标 0，页签 1） |
 | [BUG-1187](BUG-1187-attention-events-window-copy-1000-vs-follow-50.md) | 已修 | 2026-12-27 | BUG-1187：边界文案说 1000 事件，follow 快照在 50 条消息处已截 |
