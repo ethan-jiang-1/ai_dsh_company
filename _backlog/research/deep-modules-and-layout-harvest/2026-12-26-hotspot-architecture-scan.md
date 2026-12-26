@@ -45,7 +45,7 @@ churn 前列（次数）：`client/locales.ts` 98 · `client/index.ts` 89 · `sr
 
 ## C2 · 五只旧页签只剩测试消费者（Strong）
 
-- **Files**：`client/tabs/company-tabs.tsx:69,101,191,315,329`（`BoardTab` / `DagTab` / `PresenceTab` / `BudgetTab` / `TasksTab`）· `client/tabs/company-tab-registration.ts:82-126`（生产只注册 ops / archive 两个聚合页签）· `client/tabs/live-matter-desk.tsx:37`（生产只从 `company-tabs.tsx` 取 `boardRoleLabel`）· `tests/client/tabs/company-tabs-body.spec.ts:17-18`
+- **Files**：`client/tabs/company-tabs.tsx:69,101,191,315,329`（`BoardTab` / `DagTab` / `PresenceTab` / `BudgetTab` / `TasksTab`）· `client/tabs/company-tab-registration.ts:82-126`（生产只注册 ops / archive 两个聚合页签）· `client/tabs/live-matter-desk.tsx:37`（生产只从 `company-tabs.tsx` 取 `boardRoleLabel`）· `company-tabs-body.spec.ts（已删）`
 - **Problem**：两页签汇流后，生产没有任何调用方 import 这五个旧 `*Tab` 组件；只有测试仍在 import 并把它们钉成「可用面」。它们还牵扯只被它们使用的 `PresencePanel` / `BudgetPanel` 与整个 `TasksPanel`。**读代码时说不清哪份是活的**；UI 修改还会照着「九页签」旧接口复制到死面上（如 `historyTruncated` 同时改活/死两处）。
 - **Solution**：纯删除五个 tab 体及其专属 props / type、只被它们用的面板与测试；`boardRoleLabel` 移给唯一活消费者（`live-matter-desk.tsx`）或留一个极小 helper。不留 deprecated 导出、不造替代抽象。
 - **Benefits**：Deletion Test = **删掉复杂度直接消失**（无调用方要接回）；同时删掉复制的 UI 修改义务与那一大段 spec。

@@ -63,7 +63,7 @@ function DependencyLabel({
 
 /**
  * 任务板表格视图（纯展示）：成员行 + 共享任务表（owner / 依赖 / 修订号）。
- * 「任务板」平台页签体（`company-tabs.tsx` 的 `TasksTab`）用它渲染。
+ * 原「任务板」平台页签体已随旧五页签删除；本组件暂无生产消费者。
  *
  * 行与看板同源：走 `tasksFromTeamView`（过滤 deleted、owner 显示名、revision 归一），
  * 不再直接吃 raw `view.tasks`——否则 deleted 会进表、deleted 的映射永远不命中。
@@ -161,8 +161,7 @@ export type TasksActionProps =
 
 /**
  * 任务板入口按钮（条目 ② S3）：点击打开右栏平台页签——页签可被拖出成浮窗（可移动/可缩放），
- * 从根上消灭"两个 anchored 弹窗互盖、都不能移动"（原始投诉）。表格本体在「任务板」页签体里
- * （`company-tabs.tsx` 的 `TasksTab`，与本文件共用 `TasksTableView`）。
+ * 从根上消灭"两个 anchored 弹窗互盖、都不能移动"（原始投诉）。表格本体是本文的 `TasksTableView`。
  * @param props - 槽运行时 props 与注入面。
  * @returns 头部按钮（带活动任务计数）。
  */

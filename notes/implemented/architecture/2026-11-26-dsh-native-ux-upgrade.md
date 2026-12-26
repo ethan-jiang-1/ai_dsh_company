@@ -57,7 +57,7 @@ Status: implemented
 ## 语义审阅
 
 - **首轮盲审（`acae8b6a-0228-4a6e-858a-99dcec14bd87`，HOLD ARCHIVAL → 4 Blocker）**：核对 `vendor/dsh` 与全仓 diff 后指出 ① `PanelFrame` 使用不存在的 `useTabInfo().floating` 影子契约；② `MotionCommandDock` 仅发 toast 未调 `inputActions.setDraft`、`signoff-tool.ts` 未传 `displayReason`、`openCultivation` 丢弃上下文、`openSubagentAside` 与 `quiet` 分栏未接通及 `deliverables.file.actions` 缺失；③ `probes/browser-visual/` 4 支旧探针传退役单页签名；④ 本 Note 引用已删除旧单测路径、提前写终态结论且 `notes-link` 需归档后闭环。
-- **二轮盲审与最终清零（`acae8b6a-0228-4a6e-858a-99dcec14bd87`）**：确认上述 4 项架构/功能阻断已全部真实清零（0 架构/契约/L2-L3/`PLATFORM_MODULES`/`vendor` 违例，450 项中英字典完全对称），仅指出二轮新补单测 `tests/client/tabs/company-tabs-body.spec.ts` 中 3 处 `async function*` 缺 `yield` 的 `oxlint(require-yield)` 告警及 3 个未用 `trigger.*` 字典键；已改用 `[Symbol.asyncIterator]` 异步错误迭代并清理未用键，随后完成归档迁出并重跑全量门禁与真浏览器复验全部通过。
+- **二轮盲审与最终清零（`acae8b6a-0228-4a6e-858a-99dcec14bd87`）**：确认上述 4 项架构/功能阻断已全部真实清零（0 架构/契约/L2-L3/`PLATFORM_MODULES`/`vendor` 违例，450 项中英字典完全对称），仅指出二轮新补单测 company-tabs-body.spec.ts（已随旧五页签删除） 中 3 处 `async function*` 缺 `yield` 的 `oxlint(require-yield)` 告警及 3 个未用 `trigger.*` 字典键；已改用 `[Symbol.asyncIterator]` 异步错误迭代并清理未用键，随后完成归档迁出并重跑全量门禁与真浏览器复验全部通过。
 
 ## 未覆盖轴
 

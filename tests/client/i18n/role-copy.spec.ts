@@ -10,7 +10,7 @@ import {
   DELEGATION_TOOL_ROLES, ROLE_CANONICAL, ROLE_COPY, ROLE_IDS, roleCopyOf, roleLabelFor,
 } from '../../../packages/company-pack/src/lib/shared/role-copy.ts'
 import {
-  delegationRoleText, presenceRoleText, roleText,
+  delegationRoleText, presenceRoleText, roleText, roleTextForCanonical,
 } from '../../../packages/company-pack/src/client/roles.ts'
 import { PRESET_DISPLAY_NAMES, PRESET_KEYS, PRESET_SHORT_LABELS } from '../../../packages/company-pack/src/lib/presence/presence-status.ts'
 import { en, zh, type CompanyT } from '../../../packages/company-pack/src/client/locales.ts'
@@ -77,5 +77,10 @@ describe('表达层取用', () => {
     expect(roleLabelFor('cfo', 'zh')).toBe('CFO · 首席财务官')
     expect(roleLabelFor('cfo', 'en')).toBe('CFO')
     expect(roleLabelFor('standard', 'zh')).toBe('standard')
+  })
+
+  it('roleTextForCanonical：未知 canonical 原样返回', () => {
+    expect(roleTextForCanonical('VP-Eng', t)).toBe('VP-Eng · 工程副总裁')
+    expect(roleTextForCanonical('standard', t)).toBe('standard')
   })
 })

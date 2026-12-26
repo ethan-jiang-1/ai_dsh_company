@@ -13,9 +13,9 @@ import { writeFileSync } from 'node:fs'
 import { describe, expect, it, vi } from 'vitest'
 import { dagDependencyChain, DagPanel, fitScale, wrapTitle } from '../../../packages/company-pack/src/client/tabs/company-panels.tsx'
 import { PanelFrame } from '../../../packages/company-pack/src/client/tabs/company-tabs.tsx'
-import { DelegationFlowPanel } from '../../../packages/company-pack/src/client/tabs/DelegationFlowPanel.tsx'
+import { DelegationFlowPanel, inspectDelegationFlowNode } from '../../../packages/company-pack/src/client/tabs/DelegationFlowPanel.tsx'
 import { en } from '../../../packages/company-pack/src/client/locales.ts'
-import { buildDelegationTree } from '../../../packages/company-pack/src/lib/delegation/delegation-tree.ts'
+import { buildDelegationTree, type DelegationNode } from '../../../packages/company-pack/src/lib/delegation/delegation-tree.ts'
 import { layoutDag } from '../../../packages/company-pack/src/lib/presence/dag.ts'
 import type { TaskRow } from '../../../packages/company-pack/src/lib/presence/board.ts'
 import { assertEnglishUiClean } from '../../support/i18n-assertions.ts'
@@ -401,4 +401,51 @@ describe('DelegationFlowPanel（只读树、BUG-337、BUG-397、BUG-418 键盘�
     act(() => { root.unmount() })
     host.remove()
   })
+
+  it('inspectDelegationFlowNode：无旁路处理器不建回调；有处理器时透传 sessionId 与节点的父/模式', () => {
+    expect(inspectDelegationFlowNode('session-test', undefined)).toBeUndefined()
+    const calls: unknown[] = []
+    const inspect = inspectDelegationFlowNode('session-test', (sessionId, memberId, target) => {
+      calls.push([sessionId, memberId, target])
+    })
+    expect(inspect).toBeTypeOf('function')
+    const childNode: DelegationNode = {
+      id: 'child', parentId: 'parent-x', depth: 1, label: 'child', preset: null, mode: 'one-shot',
+      status: 'inactive', terminal: 'unavailable', missing: false, children: [],
+    }
+    const orphanNode: DelegationNode = {
+      id: 'orphan', parentId: null, depth: 1, label: 'orphan', preset: null, mode: null,
+      status: 'inactive', terminal: 'unavailable', missing: false, children: [],
+    }
+    inspect!(childNode)
+    inspect!(orphanNode)
+    expect(calls).toEqual([
+      ['session-test', 'child', { parentId: 'parent-x', mode: 'one-shot' }],
+      ['session-test', 'orphan', { parentId: 'session-test', mode: null }],
+    ])
+  })
+})
+
+it('DagPanel：负责人无可开旁路子会话时给出提示', () => {
+  ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+  const layout = layoutDag([task('t1')])
+  const onInspectAssignee = vi.fn(() => false)
+  const host = document.createElement('div')
+  document.body.append(host)
+  const root = createRoot(host)
+  try {
+    act(() => {
+      root.render(createElement(DagPanel, { layout, onInspectAssignee }))
+    })
+    const node = host.querySelector('[data-task-id="t1"]') as SVGGElement
+    act(() => { node.dispatchEvent(new MouseEvent('click', { bubbles: true })) })
+    const inspectBtn = host.querySelector('[data-dag-inspect-owner]') as HTMLButtonElement
+    expect(inspectBtn).not.toBeNull()
+    act(() => { inspectBtn.click() })
+    expect(onInspectAssignee).toHaveBeenCalledWith('vp-eng')
+    expect(host.querySelector('[role="status"]')?.textContent).toBe('该任务负责人暂无活跃旁路子会话。')
+  } finally {
+    act(() => { root.unmount() })
+    host.remove()
+  }
 })

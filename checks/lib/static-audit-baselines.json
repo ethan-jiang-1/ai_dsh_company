@@ -4,7 +4,6 @@
     "packages/company-pack/src/client/index.ts": 2,
     "packages/company-pack/src/client/contract/attention-history.ts": 1,
     "packages/company-pack/src/client/startup/StrategyButton.tsx": 1,
-    "packages/company-pack/src/client/tabs/company-tabs.tsx": 1,
     "packages/company-pack/src/client/ux/ambient-chrome.tsx": 1,
     "packages/company-pack/src/client/ux/company-hq.tsx": 2,
     "packages/company-pack/src/client/ux/company-resources.tsx": 1,
@@ -68,7 +67,6 @@
     "tests/client/startup/strategy-panel.spec.ts": 17,
     "tests/client/tabs/company-panels.spec.ts": 10,
     "tests/client/tabs/company-tab-registration.spec.ts": 6,
-    "tests/client/tabs/company-tabs-body.spec.ts": 18,
     "tests/client/tabs/dag-panel.spec.ts": 1,
     "tests/client/tabs/ledger-tab.spec.ts": 1,
     "tests/client/tabs/panel-frame.spec.ts": 3,
@@ -434,11 +432,6 @@
       "approver": "maintainer",
       "expiresAt": "2027-06-30"
     },
-    "packages/company-pack/src/client/tabs/company-tabs.tsx": {
-      "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
-      "approver": "maintainer",
-      "expiresAt": "2027-06-30"
-    },
     "packages/company-pack/src/client/ux/ambient-chrome.tsx": {
       "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
       "approver": "maintainer",
@@ -792,11 +785,6 @@
         "approver": "maintainer",
         "expiresAt": "2027-06-30"
       },
-      "packages/company-pack/src/client/tabs/company-tabs.tsx": {
-        "reason": "src as unknown 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
-        "approver": "maintainer",
-        "expiresAt": "2027-06-30"
-      },
       "packages/company-pack/src/client/ux/ambient-chrome.tsx": {
         "reason": "src as unknown 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
         "approver": "maintainer",
@@ -1092,11 +1080,6 @@
         "expiresAt": "2027-06-30"
       },
       "tests/client/tabs/company-tab-registration.spec.ts": {
-        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
-        "approver": "maintainer",
-        "expiresAt": "2027-06-30"
-      },
-      "tests/client/tabs/company-tabs-body.spec.ts": {
         "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
         "approver": "maintainer",
         "expiresAt": "2027-06-30"

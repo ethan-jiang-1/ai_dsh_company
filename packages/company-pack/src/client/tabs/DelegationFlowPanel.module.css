@@ -1,4 +1,4 @@
-/* 委派流程（DagTab 体内；只读树）。类名与委派卡 .wk-delegation 分开，避免吃卡片色带。 */
+/* 委派流程（live-matter-desk 页内；只读树）。类名与委派卡 .wk-delegation 分开，避免吃卡片色带。 */
 .wk-delegation-flow { margin-top: 10px; border-top: 0.5px solid var(--dsw-alias-border-l2); padding-top: 8px; }
 .wk-delegation-flow-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; margin-bottom: 6px; }
 .wk-delegation-flow-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; }

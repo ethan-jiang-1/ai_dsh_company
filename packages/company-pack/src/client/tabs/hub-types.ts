@@ -19,7 +19,7 @@ export interface LiveDraftEntry {
   readonly fileName: string
 }
 
-/** 成员点击与旁路深链的公共注入契约（PresenceTab 与 OpsHub 共用）。 */
+/** 成员点击与旁路深链的公共注入契约（OpsHub 使用）。 */
 export interface PresenceMemberActionProps {
   readonly openMember: (sessionId: SessionId, member: {
     readonly id: string

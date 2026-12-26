@@ -139,7 +139,6 @@
 | tests/client/company-client-lifecycle-and-surface.spec.ts | 3 | 610、612、1105 |
 | tests/client/company-ui-journeys.spec.ts | 3 | 562、564、573 |
 | tests/client/cultivation/cultivation-context.spec.ts | 3 | 405、415、500 |
-| tests/client/tabs/company-tabs-body.spec.ts | 3 | 390、582、602 |
 | tests/client/tabs/panel-frame.spec.ts | 3 | 391、398、403 |
 | tests/client/ux/company-turn-tail.spec.ts | 3 | 399、417、599 |
 | tests/client/ux/huddle-ribbon.spec.ts | 3 | 583、587、598 |
@@ -688,7 +687,7 @@
 | 387 | 2026-11-15 | tests/client/ui/client-css.spec.ts；tests/client/ux/company-hub-tabs.spec.ts |
 | 388 | 2026-11-15 | tests/client/contract/attention-parity.property.spec.ts；tests/client/tabs/attention-tab.spec.ts；tests/client/wiring/attention.spec.ts |
 | 389 | 2026-11-15 | tests/client/ux/signoff-card.spec.ts；tests/host/commands/signoff-language.spec.ts |
-| 390 | 2026-11-15 | tests/client/tabs/attention-tab.spec.ts；tests/client/tabs/company-tabs-body.spec.ts；tests/client/ux/company-hq.spec.ts；tests/lib/presence/presence-board.spec.ts；tests/lib/shared/text-and-status.spec.ts |
+| 390 | 2026-11-15 | tests/client/tabs/attention-tab.spec.ts；tests/client/ux/company-hq.spec.ts；tests/lib/presence/presence-board.spec.ts；tests/lib/shared/text-and-status.spec.ts |
 | 391 | 2026-11-15 | tests/client/cultivation/cultivation-copy.spec.ts；tests/client/i18n/locales.spec.ts；tests/client/tabs/panel-frame.spec.ts |
 | 392 | 2026-11-15 | tests/client/ux/signoff-card.spec.ts |
 | 393 | 2026-11-15 | tests/client/startup/command-scope-hint.spec.ts；tests/client/ux/ambient-chrome.spec.ts；tests/client/ux/company-hq.spec.ts；tests/client/ux/contextual-actions.spec.ts；tests/client/wiring/company-context-wiring.spec.ts |
@@ -879,7 +878,7 @@
 | 579 | 2026-11-15 | tests/client/cultivation/cultivation-board.spec.ts；tests/client/cultivation/cultivation-copy.spec.ts |
 | 580 | 2026-11-15 | tests/repo/structure/dev-entry-guards.spec.ts |
 | 581 | 2026-11-15 | tests/client/ui/role-badge.spec.ts；tests/client/ux/session-chrome.spec.ts |
-| 582 | 2026-11-15 | tests/client/contract/company-data-lifecycle.spec.ts；tests/client/startup/strategy-panel.spec.ts；tests/client/tabs/company-tabs-body.spec.ts |
+| 582 | 2026-11-15 | tests/client/contract/company-data-lifecycle.spec.ts；tests/client/startup/strategy-panel.spec.ts |
 | 583 | 2026-11-15 | tests/client/ux/company-hub-tabs.spec.ts；tests/client/ux/delegation-invariants.spec.ts；tests/client/ux/huddle-ribbon.spec.ts |
 | 584 | 2026-11-15 | tests/client/ux/delegation-invariants.spec.ts；tests/lib/delegation/delegation-tree.spec.ts |
 | 585 | 2026-11-15 | tests/client/tabs/dag-panel.spec.ts；tests/client/ux/company-hub-tabs.spec.ts；tests/client/ux/delegation-invariants.spec.ts |
@@ -899,7 +898,7 @@
 | 599 | 2026-11-15 | tests/client/ux/company-turn-tail.spec.ts |
 | 600 | 2026-11-15 | tests/client/ux/company-hq.spec.ts |
 | 601 | 2026-11-15 | tests/client/ux/company-hq.spec.ts；tests/client/wiring/company-session-adapters.spec.ts |
-| 602 | 2026-11-15 | tests/client/tabs/company-tabs-body.spec.ts；tests/client/ux/company-triggers-shortcuts.spec.ts；tests/client/wiring/member-navigation.spec.ts |
+| 602 | 2026-11-15 | tests/client/ux/company-triggers-shortcuts.spec.ts；tests/client/wiring/member-navigation.spec.ts |
 | 603 | 2026-11-15 | tests/client/ux/company-hub-tabs.spec.ts |
 | 604 | 2026-11-15 | tests/client/ux/board-decision-card.spec.ts |
 | 605 | 2026-11-15 | tests/client/tabs/company-tab-registration.spec.ts |

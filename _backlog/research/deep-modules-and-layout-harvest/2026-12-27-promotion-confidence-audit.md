@@ -28,14 +28,14 @@ intent: 把 6 个 hotspot 候选按「可 promote 成 issue」标准重查：逐
 
 - 生产侧 import `company-tabs.tsx` 的只有 `client/tabs/live-matter-desk.tsx:37`，且只取 `boardRoleLabel`。无其它 src 调用 `BoardTab` / `DagTab` / `PresenceTab` / `BudgetTab` / `TasksTab`（逐符号全仓搜；余下命中是注释）。
 - `packages/company-pack/package.json` 的 `exports` 只开 `.` / `./client` / `./locale/*.json` / `./icon` / `./package.json`；`src/client/index.ts` 只导 `inject` / `apply`，**旧页签不是公开 API**。
-- 唯一测试进口是 `tests/client/tabs/company-tabs-body.spec.ts`。`company-tabs.tsx` 还 re-export `PanelFrame` / `isFloatingPaneInfo` / `type PanelFrameProps` / `type PresenceMemberActionProps`；其中 `PanelFrame`、`isFloatingPaneInfo` 被 `tests/client/tabs/dag-panel.spec.ts`、`panel-frame.spec.ts`（以及 `company-panels.spec.ts` 的 `boardRoleLabel` import）用到——**这 4 个 re-export 不能顺手删**（除非同 diff 改测试 import 到 `client/contract/PanelFrame.tsx`）。
+- 唯一测试进口是 `company-tabs-body.spec.ts`（已删）。`company-tabs.tsx` 还 re-export `PanelFrame` / `isFloatingPaneInfo` / `type PanelFrameProps` / `type PresenceMemberActionProps`；其中 `PanelFrame`、`isFloatingPaneInfo` 被 `tests/client/tabs/dag-panel.spec.ts`、`panel-frame.spec.ts`（以及 `company-panels.spec.ts` 的 `boardRoleLabel` import）用到——**这 4 个 re-export 不能顺手删**（除非同 diff 改测试 import 到 `client/contract/PanelFrame.tsx`）。
 - `docs/`、`snapshots/` 搜不到旧符号/旧页签名；`tests/ui/company-tab-catalog.spec.ts` 钉的是 `company-tab-registration.ts` 的 2 个聚合页签（`公司-ops` / `company-archive`），与旧组件无关。
 - 不只是「`BoardTab` 被引用」：`company-tabs.tsx` 里的内部 helper `memberTone` / `delegationSnapshotInput` / `presenceBadgeRole` 也只服务旧页签；删 tab 后一并成为死代码。
 - 相牵连的「只被旧页签用」的组件：`PresencePanel` / `BudgetPanel` / `TasksPanel.tsx`（`TasksAction` / `TasksTableView`）只在旧页签 + 测试中出现。**本轮探针不动它们**（见 1.4 的范围边界）。
 
 ### 1.2 探针：在真实工作树上真的删一遍
 
-做法（全部用可还原的工作树编辑）：把 `company-tabs.tsx` 缩到只留 `boardRoleLabel` + 4 个兼容 re-export；删 `tests/client/tabs/company-tabs-body.spec.ts`；按失败报告修机械面；跑门禁；最后 `git checkout -- .` 还原。
+做法（全部用可还原的工作树编辑）：把 `company-tabs.tsx` 缩到只留 `boardRoleLabel` + 4 个兼容 re-export；删 `company-tabs-body.spec.ts`；按失败报告修机械面；跑门禁；最后 `git checkout -- .` 还原。
 
 **第一次只删代码+spec：**
 
@@ -55,7 +55,7 @@ intent: 把 6 个 hotspot 候选按「可 promote 成 issue」标准重查：逐
 | 面 | 具体 | 为什么必须 |
 |---|---|---|
 | 代码 | `client/tabs/company-tabs.tsx` 删 5 个 tab + 内部 helper；保留 `boardRoleLabel` 与 4 个 re-export（或不保留、同 diff 改测试 import） | 本次主体 |
-| 测试 | 删 `tests/client/tabs/company-tabs-body.spec.ts`（595 行 / 全部是旧页签）；**不要**碰 `company-panels.spec.ts` 里还活着的 BoardPanel/DagPanel 用例 | 只删对被删对象负责的 spec |
+| 测试 | 删 `company-tabs-body.spec.ts`（595 行 / 全部是旧页签）；**不要**碰 `company-panels.spec.ts` 里还活着的 BoardPanel/DagPanel 用例 | 只删对被删对象负责的 spec |
 | 生成物 | `tests/BUG-COVERAGE.generated.md` 用 `pnpm exec tsx tools/repo/bug-coverage.ts --write` 重生成 | 否则 bug-coverage.spec 红 |
 | 基线 | `checks/lib/static-audit-baselines.json`（prune-baselines 后手删 `unknownCastExemptionMeta` 一条）；`checks/lib/no-unknown-casts-baseline.json`（1 条 hash 基线被 --prune 删） | lint R3 |
 | 活 note 链 | `notes/implemented/testing/2026-11-29-test-assets-wave2-client-slot-runtime.md`（2 处链接）、`notes/implemented/architecture/2026-11-26-dsh-native-ux-upgrade.md`（1 处反引号）改成「已随旧五页签删除」或去掉链接 | 否则 verify 5 红 / link-debt |
