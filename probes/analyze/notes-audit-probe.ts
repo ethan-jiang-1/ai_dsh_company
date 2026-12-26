@@ -17,21 +17,21 @@ import { parseMarkdownAst } from '../../tools/lib/core/markdown-links.ts'
 import { structuralLines } from '../../tools/lib/core/repo-markdown.ts'
 import { auditNotes, collectCurrentDocs, lifecycleOf, noteLinks, noteStatus, noteTitle, type NoteDocument } from '../../tools/lib/session/notes-audit.ts'
 
-const USAGE = '用法：pnpm exec tsx probes/analyze/notes-audit-probe.ts [--root <仓库根>] [--json] [--strict] [--for <path>] [--archived] [--drift] [--max-drift-days <N>]'
+const USAGE = '用法：pnpm exec tsx probes/analyze/notes-audit-probe.ts [--root <仓库根>] [--json] [--strict] [--for <path>] [--for-diff] [--base <git-ref>] [--archived] [--drift] [--max-drift-days <N>]'
 const argv = process.argv.slice(2)
 if (argv.includes('--help') || argv.includes('-h')) {
   console.log(USAGE)
   process.exit(0)
 }
-const KNOWN = new Set(['--json', '--strict', '--root', '--for', '--archived', '--drift', '--max-drift-days', '--help'])
+const KNOWN = new Set(['--json', '--strict', '--root', '--for', '--for-diff', '--base', '--archived', '--drift', '--max-drift-days', '--help'])
 for (let i = 0; i < argv.length; i++) {
   const token = argv[i]
   if (token === undefined || !token.startsWith('--')) continue
   if (!KNOWN.has(token)) {
-    console.error(`未知旗标 ${token}——认识：--root <仓库根> / --json / --strict / --for <path> / --archived / --drift / --max-drift-days <N>`)
+    console.error(`未知旗标 ${token}——认识：--root <仓库根> / --json / --strict / --for <path> / --for-diff / --base <ref> / --archived / --drift / --max-drift-days <N>`)
     process.exit(2)
   }
-  if (token === '--root' || token === '--for' || token === '--max-drift-days') {
+  if (token === '--root' || token === '--for' || token === '--base' || token === '--max-drift-days') {
     const next = argv[i + 1]
     if (next === undefined || next.startsWith('--')) {
       console.error(USAGE)
@@ -46,6 +46,9 @@ const asJson = argv.includes('--json')
 const strict = argv.includes('--strict')
 const forAt = argv.indexOf('--for')
 const forPath = forAt === -1 ? undefined : argv[forAt + 1]
+const forDiff = argv.includes('--for-diff')
+const baseAt = argv.indexOf('--base')
+const diffBase = baseAt === -1 ? undefined : argv[baseAt + 1]
 const includeArchived = argv.includes('--archived')
 const drift = argv.includes('--drift')
 const maxDriftAt = argv.indexOf('--max-drift-days')
@@ -230,11 +233,8 @@ function mtimeSeconds(path: string): number | undefined {
   try { return Math.floor(statSync(path).mtimeMs / 1000) } catch { return undefined }
 }
 
-// 点查：改这个面之前该看哪几篇。默认仅查活跃树（implemented/rejected/proposed；历史考古加 --archived），
-// 按 Owns 精确/前缀 → rejected 护栏 → 合同出链反查 → 活跃引用 →（仅 --archived）冻结归档分层排序，
-// 当 <path> 为盘上 .md 合同/文档或目录时自动反查其出链指向的活跃 Note。
-if (forPath !== undefined) {
-  const rawFor = (forPath.split('#')[0] ?? '').trim()
+function queryNotesForPath(rawTarget: string) {
+  const rawFor = (rawTarget.split('#')[0] ?? '').trim()
   const wanted = rawFor.startsWith('/') ? '' : normalizeRepoPath(rawFor)
   const invalidTarget = wanted === '' || wanted === '.' || wanted === '..' || wanted.startsWith('../')
   const contractLinked = invalidTarget ? new Set<string>() : collectContractLinkedNotes(root, wanted)
@@ -276,6 +276,88 @@ if (forPath !== undefined) {
   const hiddenArchivedCount = (includeArchived || asJson)
     ? 0
     : archivedNotes.map(classify).filter(item => item !== null).length
+  return { wanted, invalidTarget, hits, hiddenArchivedCount }
+}
+
+function readGitDiffPaths(baseRef: string | undefined): string[] {
+  const run = (gitArgs: readonly string[]): string[] => {
+    try {
+      const out = execFileSync('git', ['-C', root, ...gitArgs], {
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'ignore'],
+      })
+      return out.split('\n').map(line => line.trim()).filter(Boolean)
+    } catch {
+      return []
+    }
+  }
+  const files = baseRef === undefined
+    ? [...run(['diff', '--name-only']), ...run(['diff', '--cached', '--name-only'])]
+    : run(['diff', '--name-only', `${baseRef}...HEAD`])
+  return [...new Set(files.map(normalizeRepoPath))].sort()
+}
+
+if (forDiff) {
+  const changedFiles = readGitDiffPaths(diffBase)
+  const merged = new Map<string, {
+    file: string
+    lifecycle: string
+    match: string
+    tier: number
+    title: string | null
+    status: string | null
+    owns: string | undefined
+    pin: string | undefined
+    supersedes: string | undefined
+    matchedPaths: Set<string>
+  }>()
+  for (const changed of changedFiles) {
+    const { hits } = queryNotesForPath(changed)
+    for (const hit of hits) {
+      const existing = merged.get(hit.file)
+      if (existing === undefined) {
+        merged.set(hit.file, {
+          file: hit.file,
+          lifecycle: hit.lifecycle,
+          match: hit.match,
+          tier: hit.tier,
+          title: noteTitle(hit.note.text),
+          status: hit.status,
+          ...hit.edges,
+          matchedPaths: new Set([changed]),
+        })
+      } else {
+        existing.matchedPaths.add(changed)
+        if (hit.tier < existing.tier) {
+          existing.tier = hit.tier
+          existing.match = hit.match
+        }
+      }
+    }
+  }
+  const ordered = [...merged.values()]
+    .sort((a, b) => a.tier - b.tier || a.file.localeCompare(b.file))
+    .map(item => ({ ...item, matchedPaths: [...item.matchedPaths].sort() }))
+  if (asJson) {
+    process.stdout.write(`${JSON.stringify({ changedFiles, hits: ordered }, null, 2)}\n`)
+  } else {
+    process.stdout.write(
+      `notes:for-diff (${diffBase ?? 'working-tree+staged'}) — ${String(changedFiles.length)} 变更文件 → ${String(ordered.length)} 篇关联 Note\n`,
+    )
+    for (const item of ordered.slice(0, 20)) {
+      process.stdout.write(`  · [${item.lifecycle}/${item.match}] ${item.file} ← ${item.matchedPaths.join(', ')}\n`)
+      process.stdout.write(`      ${item.title ?? '（无标题）'}\n`)
+    }
+    if (ordered.length > 20) process.stdout.write(`  … 另有 ${String(ordered.length - 20)} 条\n`)
+  }
+  process.exit(0)
+}
+
+// 点查：改这个面之前该看哪几篇。默认仅查活跃树（implemented/rejected/proposed；历史考古加 --archived），
+// 按 Owns 精确/前缀 → rejected 护栏 → 合同出链反查 → 活跃引用 →（仅 --archived）冻结归档分层排序，
+// 当 <path> 为盘上 .md 合同/文档或目录时自动反查其出链指向的活跃 Note。
+if (forPath !== undefined) {
+  const { wanted, invalidTarget, hits, hiddenArchivedCount } = queryNotesForPath(forPath)
 
   if (asJson) {
     process.stdout.write(`${JSON.stringify(hits.map(({ note, lifecycle, status, match, edges }) => ({

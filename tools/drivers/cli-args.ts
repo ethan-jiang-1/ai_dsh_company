@@ -122,3 +122,13 @@ export function exitOnUnknownFlags(argv: readonly string[], options: KnownFlagsO
     process.exit(2)
   }
 }
+
+/** Read an optional `--flag value` or `--flag=value` argument from `argv`. */
+export function readOptionalFlagValue(argv: readonly string[], name: string): string | undefined {
+  for (let i = 0; i < argv.length; i += 1) {
+    const token = argv[i]
+    if (token === name) return argv[i + 1]
+    if (token?.startsWith(`${name}=`) === true) return token.slice(name.length + 1)
+  }
+  return undefined
+}

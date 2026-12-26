@@ -244,3 +244,52 @@ test('2026-12-24：notes:drift --max-drift-days 超阈值退出 1 并提示封�
     rmSync(root, { recursive: true, force: true })
   }
 })
+
+test('W4-S1：notes:for-diff 按 git diff 批量汇总活跃 Owns Note 与 rejected 护栏，且新杠杆 CLI 拒未知旗标', () => {
+  const root = mkdtempSync(join(tmpdir(), 'notes-for-diff-cli-'))
+  try {
+    write(root, 'packages/app/index.ts', 'export const v = 1\n')
+    write(
+      root,
+      'notes/implemented/architecture/2026-12-26-owner.md',
+      '# Agent Note: owner\n\nStatus: implemented\n\n> Owns: `packages/app/index.ts`\n> Pin: 无 — 测试\n> Supersedes: 无\n\n## 问题\n\nx\n',
+    )
+    write(
+      root,
+      'notes/rejected/architecture/2026-12-26-guard.md',
+      '# Agent Note: guard\n\nStatus: rejected — ban\n\n## 问题\n\n涉及 `packages/app/index.ts`\n',
+    )
+    const git = (gitArgs: readonly string[]) => spawnSync('git', ['-C', root, ...gitArgs], { encoding: 'utf8' })
+    assert.equal(git(['init']).status, 0)
+    assert.equal(git(['config', 'user.email', 'test@example.com']).status, 0)
+    assert.equal(git(['config', 'user.name', 'Test']).status, 0)
+    assert.equal(git(['add', '-A']).status, 0)
+    assert.equal(git(['commit', '-m', 'init']).status, 0)
+
+    // 修改 packages/app/index.ts 后，--for-diff 必须命中 owner 与 rejected guard
+    write(root, 'packages/app/index.ts', 'export const v = 2\n')
+    const diffRes = runProbe(['--root', root, '--for-diff', '--json'], root)
+    assert.equal(diffRes.status, 0, diffRes.stderr)
+    const payload = JSON.parse(diffRes.stdout) as {
+      changedFiles: string[]
+      hits: Array<{ file: string; lifecycle: string; matchedPaths: string[] }>
+    }
+    assert.deepEqual(payload.changedFiles, ['packages/app/index.ts'])
+    assert.deepEqual(payload.hits.map(h => h.file), [
+      'notes/implemented/architecture/2026-12-26-owner.md',
+      'notes/rejected/architecture/2026-12-26-guard.md',
+    ])
+    assert.deepEqual(payload.hits[0]?.matchedPaths, ['packages/app/index.ts'])
+
+    // 验证 backlog-close 与 notes-archive CLI 对未知旗标 fail-closed (exit 2) 且 --help 退出 0
+    for (const script of ['tools/repo/backlog-close.ts', 'tools/repo/notes-archive.ts']) {
+      const absScript = join(process.cwd(), script)
+      const help = spawnSync(process.execPath, ['--import', TSX_LOADER, absScript, '--help'], { cwd: root, encoding: 'utf8' })
+      assert.equal(help.status, 0, help.stderr)
+      const badFlag = spawnSync(process.execPath, ['--import', TSX_LOADER, absScript, '--unknown-flag'], { cwd: root, encoding: 'utf8' })
+      assert.equal(badFlag.status, 2)
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})

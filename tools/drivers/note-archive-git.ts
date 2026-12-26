@@ -1,5 +1,6 @@
 import { spawnSync } from 'node:child_process'
-import { realpathSync } from 'node:fs'
+import { existsSync, mkdirSync, realpathSync, renameSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 import { ARCHIVE_MANIFEST_REL, parseArchiveManifest, type ArchiveManifest } from '../lib/core/note-archive.ts'
 
 /**
@@ -25,4 +26,14 @@ export function readGitArchiveBaseline(root: string, rejectAction: string): Arch
   if (show.error !== undefined) throw show.error
   if (show.status !== 0) throw new Error(`HEAD 里有清单但读不出内容——append-only 无法确认，${rejectAction}`)
   return parseArchiveManifest(show.stdout)
+}
+
+/** Move a file or directory via `git mv` when inside a git repo, falling back to `renameSync`. */
+export function moveGitOrRename(root: string, fromAbs: string, toAbs: string): void {
+  mkdirSync(dirname(toAbs), { recursive: true })
+  if (existsSync(join(root, '.git'))) {
+    const res = spawnSync('git', ['-C', root, 'mv', fromAbs, toAbs], { encoding: 'utf8' })
+    if (res.status === 0) return
+  }
+  renameSync(fromAbs, toAbs)
 }
