@@ -1,12 +1,12 @@
 ---
-status: 调查中
+status: 修复就绪
 severity: P1
 opened: 2026-12-27
 ---
 
 # BUG-1185：delegation terminal=`unavailable` 的席位被显示为 done /「已交稿」
 
-> 严重级别：P1（判据分裂：把「未知/缺终态」当「已完成」，席位与 DelegationFlowPanel 两处结论相反）｜发现：2026-12-27｜状态：调查中
+> 严重级别：P1（判据分裂：把「未知/缺终态」当「已完成」，席位与 DelegationFlowPanel 两处结论相反）｜发现：2026-12-27｜状态：修复就绪
 >
 > 来源：[用户故事第二轮](../research/user-story-e2e-round2/README.md) C-23
 

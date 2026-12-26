@@ -1,12 +1,12 @@
 ---
-status: 调查中
+status: 修复就绪
 severity: P1
 opened: 2026-12-27
 ---
 
 # BUG-1194：多节点「提建议 / 请求签字」走主视图会话而非 self 席位 → proposerRole 记错
 
-> 严重级别：P1（多节点席位归属错：self=ceo 但动作记到主视图的 vp-eng 会话；同族 BUG-864 只修了采纳/拒绝）｜发现：2026-12-27｜状态：调查中
+> 严重级别：P1（多节点席位归属错：self=ceo 但动作记到主视图的 vp-eng 会话；同族 BUG-864 只修了采纳/拒绝）｜发现：2026-12-27｜状态：修复就绪
 >
 > 来源：[用户故事第二轮](../research/user-story-e2e-round2/README.md) 多节点协作分支
 

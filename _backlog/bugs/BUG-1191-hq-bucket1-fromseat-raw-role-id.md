@@ -1,12 +1,12 @@
 ---
-status: 调查中
+status: 修复就绪
 severity: P2
 opened: 2026-12-27
 ---
 
 # BUG-1191：多节点「待你亲自回答」的 fromSeat 渲染裸 role id（`ceo`），不是本地化角色标签
 
-> 严重级别：P2（文案/本地化不一致：其它桶/席位都走 roleText）｜发现：2026-12-27｜状态：调查中
+> 严重级别：P2（文案/本地化不一致：其它桶/席位都走 roleText）｜发现：2026-12-27｜状态：修复就绪
 >
 > 来源：[用户故事第二轮](../research/user-story-e2e-round2/README.md) C-25
 
