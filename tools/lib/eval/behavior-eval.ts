@@ -457,7 +457,7 @@ function computeCaseMetrics(
   caseId: string,
   group: readonly TrialRecord[],
   k: number,
-  tier?: string | undefined,
+  tier?: string,
 ): CaseMetricsSummary {
   const n = group.length
   const c = group.filter(t => t.outcome === 1).length
@@ -576,7 +576,8 @@ export function summarizeCaseTrials(
   const tierOf = (caseId: string): string | undefined => {
     const map = options.caseTiers
     if (map === undefined) return undefined
-    return map instanceof Map ? map.get(caseId) : map[caseId]
+    if (map instanceof Map) return (map as ReadonlyMap<string, string>).get(caseId)
+    return (map as Readonly<Record<string, string>>)[caseId]
   }
 
   const cases: Record<string, CaseMetricsSummary> = {}

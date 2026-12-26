@@ -296,7 +296,7 @@ console.log(
   + `PP=${fmtNullable(report.explain.pp.meanPassRate)} | `
   + `reg(n=${String(report.summary.byTier.regression.caseCount)}, pass^k=${fmtNullable(report.summary.byTier.regression.meanPassPowerK)}) `
   + `cap(n=${String(report.summary.byTier.capability.caseCount)}, pass^k=${fmtNullable(report.summary.byTier.capability.meanPassPowerK)}) | `
-  + `${report.explain.noiseFloorNote}`,
+  + report.explain.noiseFloorNote,
 )
 if (report.comparison !== null) {
   const { nfr, noiseFloor } = report.comparison

@@ -49,6 +49,38 @@ export interface OutboundConsultQuery {
   readonly threadKey: string
 }
 
+export interface DutyHostDeps {
+  readonly startHubDutyWorker: typeof startHubDutyWorker
+  readonly postHubNoticeDurably: typeof postHubNoticeDurably
+  readonly flushHubNoticeOutbox: typeof flushHubNoticeOutbox
+  readonly startHubDocsBridge: typeof startHubDocsBridge
+  readonly refreshCompanyPulseIfEnabled: typeof refreshCompanyPulseIfEnabled
+  readonly startOwnerAnswerRelay: typeof startOwnerAnswerRelay
+  readonly registerCompanyNodeConsultRoute: typeof registerCompanyNodeConsultRoute
+  readonly createDutyShell: (options: ConstructorParameters<typeof DutyShell>[0]) => Pick<DutyShell, 'consult' | 'dispose'>
+  readonly createDutyAgentPort: typeof createDutyAgentPort
+  readonly routeIncomingHubNotice: typeof routeIncomingHubNotice
+  readonly deliverPendingOwnerAnswers: typeof deliverPendingOwnerAnswers
+  readonly readCollaborationInboxState: typeof readCollaborationInboxState
+  readonly updateCollaborationInbox: typeof updateCollaborationInbox
+}
+
+const DEFAULT_DUTY_HOST_DEPS: DutyHostDeps = {
+  startHubDutyWorker,
+  postHubNoticeDurably,
+  flushHubNoticeOutbox,
+  startHubDocsBridge,
+  refreshCompanyPulseIfEnabled,
+  startOwnerAnswerRelay,
+  registerCompanyNodeConsultRoute,
+  createDutyShell: options => new DutyShell(options),
+  createDutyAgentPort,
+  routeIncomingHubNotice,
+  deliverPendingOwnerAnswers,
+  readCollaborationInboxState,
+  updateCollaborationInbox,
+}
+
 export interface RegisterDutyConsultHostOptions {
   readonly self: string | undefined
   readonly dshHome: string
@@ -57,12 +89,14 @@ export interface RegisterDutyConsultHostOptions {
   readonly hubToken?: string
   readonly tier1Scope?: 'consult-only' | 'draft'
   readonly isOutboundConsult?: (query: OutboundConsultQuery) => boolean
+  readonly deps?: Partial<DutyHostDeps>
 }
 
 /** Hub 模式下 DutyShell 的单轮预算（30 分钟）；provider 的 timeout 必须 ≥ 它（BUG-921）。 */
 export const HUB_DUTY_CONSULT_TIMEOUT_MS = 30 * 60 * 1000
 
 export function registerDutyConsultHost(ctx: Context, options: RegisterDutyConsultHostOptions): void {
+  const deps: DutyHostDeps = options.deps === undefined ? DEFAULT_DUTY_HOST_DEPS : { ...DEFAULT_DUTY_HOST_DEPS, ...options.deps }
   const self = options.self
   if (self === undefined) return
   const writeBlock = companyWriteBlockReason()
@@ -122,9 +156,9 @@ export function registerDutyConsultHost(ctx: Context, options: RegisterDutyConsu
         )
         return
       }
-      const shell = new DutyShell({
+      const shell = deps.createDutyShell({
         self,
-        agentPort: createDutyAgentPort(services, {
+        agentPort: deps.createDutyAgentPort(services, {
           dutyWorkspace,
           ...(options.tier1Scope === undefined ? {} : { tier1Scope: options.tier1Scope }),
         }),
@@ -135,7 +169,7 @@ export function registerDutyConsultHost(ctx: Context, options: RegisterDutyConsu
             const text = answer.text ?? answer.diagnostic ?? 'owner answered without text'
             if (options.ownerWorkspace !== '') {
               try {
-                updateCollaborationInbox(options.ownerWorkspace, (current) => {
+                deps.updateCollaborationInbox(options.ownerWorkspace, (current) => {
                   const prev = current.dutyAnswered.find(item => item.consultId === answer.consultId)
                   return upsertDutyAnsweredEntry(current, {
                     consultId: answer.consultId,
@@ -153,7 +187,7 @@ export function registerDutyConsultHost(ctx: Context, options: RegisterDutyConsu
               }
             }
             try {
-              await postHubNoticeDurably({
+              await deps.postHubNoticeDurably({
                 workspace: options.ownerWorkspace,
                 hubUrl: hub.url,
                 token: hubToken,
@@ -180,7 +214,7 @@ export function registerDutyConsultHost(ctx: Context, options: RegisterDutyConsu
       const matchesOutboundConsult = (query: OutboundConsultQuery): boolean => {
         if (options.isOutboundConsult?.(query) === true) return true
         if (options.ownerWorkspace.trim() === '') return false
-        const inbox = readCollaborationInboxState(options.ownerWorkspace)
+        const inbox = deps.readCollaborationInboxState(options.ownerWorkspace)
         if (inbox.kind !== 'ok') return false
         return (inbox.snapshot.outboundConsults ?? []).some(entry => (
           entry.consultId === query.consultId
@@ -191,12 +225,12 @@ export function registerDutyConsultHost(ctx: Context, options: RegisterDutyConsu
       if (hub !== undefined) {
         let lastInboxProblem = ''
         scope.effect(() => {
-          const initialInbox = options.ownerWorkspace === '' ? { kind: 'missing' as const } : readCollaborationInboxState(options.ownerWorkspace)
+          const initialInbox = options.ownerWorkspace === '' ? { kind: 'missing' as const } : deps.readCollaborationInboxState(options.ownerWorkspace)
           const initialCursor = initialInbox.kind === 'ok' && initialInbox.snapshot.hubInstanceId !== undefined
             ? initialInbox.snapshot.lastNoticeSeq
             : 0
           const initialHubInstanceId = initialInbox.kind === 'ok' ? initialInbox.snapshot.hubInstanceId : undefined
-          const worker = startHubDutyWorker({
+          const worker = deps.startHubDutyWorker({
             seat: self,
             hubUrl: hub.url,
             token: hubToken,
@@ -206,7 +240,7 @@ export function registerDutyConsultHost(ctx: Context, options: RegisterDutyConsu
               const reply = await shell.consult(input, signal)
               if (options.ownerWorkspace !== '' && reply.sessionId !== undefined) {
                 try {
-                  updateCollaborationInbox(options.ownerWorkspace, current => upsertDutyAnsweredEntry(current, {
+                  deps.updateCollaborationInbox(options.ownerWorkspace, current => upsertDutyAnsweredEntry(current, {
                     consultId: input.consultId,
                     dutySessionId: reply.sessionId as string,
                     fromSeat: input.from,
@@ -223,7 +257,7 @@ export function registerDutyConsultHost(ctx: Context, options: RegisterDutyConsu
               return reply
             },
             notice: (message) => {
-              return routeIncomingHubNotice({
+              return deps.routeIncomingHubNotice({
                 workspace: options.ownerWorkspace,
                 self,
                 message,
@@ -241,7 +275,7 @@ export function registerDutyConsultHost(ctx: Context, options: RegisterDutyConsu
           })
           return () => { void worker.stop() }
         }, 'company-node: hub duty worker')
-        scope.effect(() => startOwnerAnswerRelay({
+        scope.effect(() => deps.startOwnerAnswerRelay({
           subscribe: (listener) => {
             const stop = scope.on('session/event', (session, event) => { listener(session, event) })
             return () => { stop() }
@@ -256,7 +290,7 @@ export function registerDutyConsultHost(ctx: Context, options: RegisterDutyConsu
         }), 'company-node: owner-answer relay')
         const roots = [options.ownerWorkspace, dutyWorkspace].filter(root => root !== '')
         scope.effect(() => {
-          const bridge = startHubDocsBridge({
+          const bridge = deps.startHubDocsBridge({
             seat: self,
             hubUrl: hub.url,
             token: hubToken,
@@ -270,7 +304,7 @@ export function registerDutyConsultHost(ctx: Context, options: RegisterDutyConsu
         scope.effect(() => {
           const controller = new AbortController()
           const tick = (): void => {
-            void refreshCompanyPulseIfEnabled({
+            void deps.refreshCompanyPulseIfEnabled({
               workspace: options.ownerWorkspace,
               hubUrl: hub.url,
               hubToken,
@@ -291,7 +325,7 @@ export function registerDutyConsultHost(ctx: Context, options: RegisterDutyConsu
         scope.effect(() => {
           const flush = (): void => {
             try {
-              deliverPendingOwnerAnswers({
+              deps.deliverPendingOwnerAnswers({
                 workspace: options.ownerWorkspace,
                 deliverOwnerAnswer: (msg, text) => deliverOwnerAnswerNotice(ctx, services, msg, text, matchesOutboundConsult),
               })
@@ -308,7 +342,7 @@ export function registerDutyConsultHost(ctx: Context, options: RegisterDutyConsu
           const flush = (): void => {
             if (flushing) return
             flushing = true
-            void flushHubNoticeOutbox({
+            void deps.flushHubNoticeOutbox({
               workspace: options.ownerWorkspace,
               hubUrl: hub.url,
               hubToken,
@@ -324,7 +358,7 @@ export function registerDutyConsultHost(ctx: Context, options: RegisterDutyConsu
         return
       }
       scope.effect(
-        () => registerCompanyNodeConsultRoute(webServer, {
+        () => deps.registerCompanyNodeConsultRoute(webServer, {
           token: process.env[COMPANY_NODE_TOKEN_ENV],
           consult: (input, signal) => shell.consult(input, signal),
         }),

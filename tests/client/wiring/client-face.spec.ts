@@ -1,8 +1,10 @@
-import { repositoryRoot as ROOT } from '../../../tools/lib/core/repository-layout.ts'
+// @vitest-environment happy-dom
 import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { DELEGATION_TOOL_KEYS } from '../../../packages/company-pack/src/client/wiring/delegation-keys.ts'
+import { TEAM_TOOL_KEYS } from '../../../packages/company-pack/src/client/contract/team-tool-keys.ts'
+import * as companyClientPlugin from '../../../packages/company-pack/src/client/index.ts'
 import { makeWorkspaceTextReader } from '../../../packages/company-pack/src/client/contract/cultivation-data.ts'
 import { createCompanyDataPlane, WORKSPACE_TEXT_PATHS } from '../../../packages/company-pack/src/client/contract/company-data-plane.ts'
 import { Context } from '@deepseek-ai/cordis'
@@ -10,7 +12,7 @@ import { TestSessions } from '@deepseek-ai/dsh-client-test-runtime'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { readAllClientCss } from '../../support/client-css-sources.ts'
 
-const PACK = join(ROOT, 'packages/company-pack')
+const PACK = resolve('packages/company-pack')
 const PRESETS_DIR = join(PACK, 'presets')
 
 describe('client 面（R3：委派工具卡）', () => {
@@ -52,26 +54,56 @@ describe('client 面（R3：委派工具卡）', () => {
     ])
   })
 
-  it('client 入口确实注册了 tool.call.toolview，且 key 走共享常量（不写死）', () => {
-    const index = readFileSync(join(PACK, 'src/client/index.ts'), 'utf8')
-    expect(index, 'client 入口没有注册 tool.call.toolview').toContain("'tool.call.toolview'")
-    expect(index, '注册必须遍历 DELEGATION_TOOL_KEYS').toContain('DELEGATION_TOOL_KEYS')
-    // 委派卡只依赖 slots，不该被 team remote 的缺席拖住（与品牌/任务板分开 inject）。
-    expect(index, "委派卡应单独 ctx.inject(['slots'], …)").toMatch(/ctx\.inject\(\['slots'\]/)
-  })
-
-  it('tool.call.toolview 注册必须带 priority -1（同键同优先级 = 注册 throw）', () => {
+  it('client 入口在无 team/workspaceFiles remote 时仍注册全部委派/团队 tool.call.toolview，且每条带负优先级（行为断言，不扫 index.ts 源码）', async () => {
     // rc.2 的 vendor details-toolview 也在 spawn_teammate / send_message / list_agents / team_task_* 上
     // 注册（priority 0）；keyed 槽"同键同优先级"直接 throw（vendor ui-slots：lowest renders）。
-    // ⚠ 这条**只能靠源码钉**：2026-09-26 实测把 priority 去掉后 `client-load-smoke` 仍全绿
-    //   （冲突要等该 key 的一次工具调用渲染才炸）⇒ 加载档不是这个虫类的防线。
-    const index = readFileSync(join(PACK, 'src/client/index.ts'), 'utf8')
-    const calls = [...index.matchAll(/registerCompanySlot\(\s*[^,]+,\s*\{([^}]*)/g)].map(match => match[1]!)
-    const toolviews = calls.filter(call => call.includes("'tool.call.toolview'"))
-    expect(toolviews.length, 'tool.call.toolview 注册数变了，复核本断言').toBe(2)
-    for (const call of toolviews) {
-      expect(call, '缺 priority（或非负）= 与 vendor details-toolview 同键同优先级 ⇒ 注册 throw').toMatch(/priority:\s*-\d/)
+    // 直接对真实 client apply() 注入最小 slots/locale/sessions 与空 remote（无 team/workspaceFiles），
+    // 既证不依赖 team remote，也证全部键在场且 priority < 0。
+    const registered: Array<{ readonly name: string; readonly key?: string; readonly priority?: number }> = []
+    const errors: unknown[] = []
+    const rootCtx = new Context()
+    rootCtx.on('internal/error', (err) => { errors.push(err) })
+    const sessions = new TestSessions(async (fn) => { await fn() }, rootCtx)
+    const provide = (name: string, value: unknown): void => {
+      const fn = Reflect.get(rootCtx, 'provide') as (key: string, val: unknown) => void
+      fn.call(rootCtx, name, value)
     }
+    provide('slots', {
+      inject(_name: string, fn: () => () => void) {
+        return fn()
+      },
+      register(def: { readonly name: string; readonly key?: string; readonly priority?: number }) {
+        registered.push(def)
+        return () => {}
+      },
+    })
+    provide('remote', {})
+    provide('sessions', sessions)
+    provide('locale', {
+      register: () => () => {},
+      current: { getSnapshot: () => 'zh', subscribe: () => () => {} },
+      bind: () => (k: string) => k,
+    })
+    const fiber = rootCtx.plugin({
+      name: 'dsh-company-pack-client-test',
+      inject: companyClientPlugin.inject,
+      apply: companyClientPlugin.apply,
+    })
+    await fiber.ready
+    await Promise.resolve()
+    expect(errors).toEqual([])
+
+    const toolviews = registered.filter(entry => entry.name === 'tool.call.toolview')
+    const keys = new Set(toolviews.map(entry => entry.key))
+    for (const key of [...DELEGATION_TOOL_KEYS, ...TEAM_TOOL_KEYS]) {
+      expect(keys.has(key), `missing tool.call.toolview registration for ${key}`).toBe(true)
+    }
+    expect(toolviews.length).toBeGreaterThanOrEqual(DELEGATION_TOOL_KEYS.length + TEAM_TOOL_KEYS.length)
+    for (const entry of toolviews) {
+      expect(typeof entry.priority, `tool.call.toolview(${entry.key ?? ''}) 缺 priority`).toBe('number')
+      expect(entry.priority, `tool.call.toolview(${entry.key ?? ''}) 须带负 priority 压过 vendor priority 0`).toBeLessThan(0)
+    }
+    await rootCtx.fiber.dispose()
   })
 
   it('createCompanyDataPlane.rawFollow 透传可选 assistantStream', async () => {

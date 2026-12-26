@@ -166,13 +166,15 @@ describe('客户端 CSS：角色色调（字母之外的第二个通道，2026-1
 
   it('六角色各有色调规则（cfo/coo/vp-eng/vp-sales/cmo 走 static 色相，ceo 走 adaptive 品牌对）', () => {
     const found = tones()
-    expect(found.map(t => t.selector)).toEqual([
+    const expectedSelectors = [
       ".wk-role-badge[data-wk-role='cfo']",
       ".wk-role-badge[data-wk-role='coo']",
       ".wk-role-badge[data-wk-role='vp-eng']",
       ".wk-role-badge[data-wk-role='vp-sales']",
       ".wk-role-badge[data-wk-role='cmo']",
-    ])
+    ]
+    expect(found).toHaveLength(expectedSelectors.length)
+    expect(new Set(found.map(t => t.selector))).toEqual(new Set(expectedSelectors))
     expect(found.every(t => t.background.includes('var(--dsw-') && t.color.includes('var(--dsw-')),
       `色调必须只用令牌：${found.map(t => `${t.selector} ${t.background}`).join('；')}`).toBe(true)
   })

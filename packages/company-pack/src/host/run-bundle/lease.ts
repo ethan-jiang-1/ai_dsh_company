@@ -44,21 +44,25 @@ export function parseLinuxProcStartTicks(statText: string): string | undefined {
   return typeof ticks === 'string' && /^\d+$/u.test(ticks) ? ticks : undefined
 }
 
-function defaultProcStartToken(targetPid: number): string | undefined {
+/** 从 Linux `/proc` 构造进程启动指纹（可注入只读 `/proc` 读取器以供无 mock 单测覆盖）。 */
+export function readProcStartToken(
+  targetPid: number,
+  readProcText: (path: string) => string = readHostTextStrict,
+): string | undefined {
   if (!Number.isSafeInteger(targetPid) || targetPid <= 0) return undefined
   try {
-    const ticks = parseLinuxProcStartTicks(readHostTextStrict(`/proc/${String(targetPid)}/stat`))
+    const ticks = parseLinuxProcStartTicks(readProcText(`/proc/${String(targetPid)}/stat`))
     if (ticks === undefined) return undefined
     let bootId = 'noboot'
     try {
-      const rawBootId = readHostTextStrict('/proc/sys/kernel/random/boot_id').trim()
+      const rawBootId = readProcText('/proc/sys/kernel/random/boot_id').trim()
       if (rawBootId !== '') bootId = rawBootId
     } catch {
       /* intentional-fallback: boot_id may be unreadable in restricted sandboxes */
     }
     let pid1Ticks = '0'
     try {
-      pid1Ticks = parseLinuxProcStartTicks(readHostTextStrict('/proc/1/stat')) ?? '0'
+      pid1Ticks = parseLinuxProcStartTicks(readProcText('/proc/1/stat')) ?? '0'
     } catch {
       /* intentional-fallback: /proc/1/stat may be restricted; still distinguish by boot_id + hostname + pid ticks */
     }
@@ -67,6 +71,10 @@ function defaultProcStartToken(targetPid: number): string | undefined {
     /* intentional-fallback: non-Linux hosts or exited processes have no /proc/<pid>/stat */
     return undefined
   }
+}
+
+function defaultProcStartToken(targetPid: number): string | undefined {
+  return readProcStartToken(targetPid)
 }
 
 export type LeaseResult =
