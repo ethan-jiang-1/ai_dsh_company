@@ -278,8 +278,8 @@ export class CuratedPresetSettingsController {
     private readonly unavailableMessage: () => string,
   ) {}
 
-  private set(patch: Partial<CuratedPresetSettingsState>): void {
-    this.store.set({ ...this.store.getSnapshot(), ...patch })
+  private setState(next: CuratedPresetSettingsState): void {
+    this.store.set(next)
   }
 
   /** Load or refresh the roster; concurrent calls share one in-flight request unless `force` is set (BUG-829). */
@@ -294,35 +294,43 @@ export class CuratedPresetSettingsController {
   }
 
   private async readRosterState(seq: number): Promise<void> {
-    if (this.store.getSnapshot().status === 'idle') {
-      this.set({ status: 'loading', error: null })
+    const prev = this.store.getSnapshot()
+    if (prev.status === 'idle') {
+      this.setState({ status: 'loading', error: null, saving: false, options: prev.options, defaultId: prev.defaultId })
     }
     try {
       const roster = await readRoster(this.remote)
       if (seq !== this.loadSeq) return
       if (!roster.ok) {
-        this.set({ status: 'error', error: roster.error })
+        const cur = this.store.getSnapshot()
+        this.setState({ status: 'error', error: roster.error, saving: false, options: cur.options, defaultId: cur.defaultId })
         return
       }
       const { presets } = roster.value
       if (presets.length === 0) {
         this.allById = {}
-        this.set({ status: 'unavailable', error: null, options: [], defaultId: '' })
+        this.setState({ status: 'unavailable', error: null, saving: false, options: [], defaultId: '' })
         return
       }
       const filtered = filterCuratedOptions(presets, this.config)
       this.allById = filtered.allById
-      this.set({
+      const cur = this.store.getSnapshot()
+      this.setState({
         status: 'ready',
         error: null,
+        saving: cur.status === 'ready' ? cur.saving : false,
         options: filtered.options,
         defaultId: filtered.defaultId,
       })
     } catch (error) {
       if (seq !== this.loadSeq) return
-      this.set({
+      const cur = this.store.getSnapshot()
+      this.setState({
         status: 'error',
         error: error instanceof Error ? error.message : String(error),
+        saving: false,
+        options: cur.options,
+        defaultId: cur.defaultId,
       })
     }
   }
@@ -332,12 +340,20 @@ export class CuratedPresetSettingsController {
     id: string,
     sync?: (selectedId: string) => Promise<string | undefined>,
   ): Promise<void> {
-    if (this.store.getSnapshot().saving) return
-    this.set({ saving: true, error: null })
+    const start = this.store.getSnapshot()
+    if (start.saving) return
+    if (start.status === 'ready') {
+      this.setState({ ...start, saving: true, error: null })
+    }
     try {
       const settings = this.settingsRemote()
       if (settings === undefined) {
-        this.set({ error: this.unavailableMessage() })
+        const cur = this.store.getSnapshot()
+        if (cur.status === 'ready') {
+          this.setState({ ...cur, saving: false, error: this.unavailableMessage() })
+        } else {
+          this.setState({ status: 'error', error: this.unavailableMessage(), saving: false, options: cur.options, defaultId: cur.defaultId })
+        }
         return
       }
       const response = await settings.update(AGENT_PRESET_SETTINGS_NS, { selectedDefault: id }, undefined)
@@ -347,10 +363,11 @@ export class CuratedPresetSettingsController {
       }
       // BUG-990：更新成功后若强制重载失败，不得把旧默认回写同步给当前空白会话。
       await this.load({ force: true })
-      if (this.store.getSnapshot().error !== null) {
-        throw new Error(this.store.getSnapshot().error ?? 'Failed to reload preset default')
+      const reloaded = this.store.getSnapshot()
+      if (reloaded.error !== null) {
+        throw new Error(reloaded.error)
       }
-      const nextDefault = this.store.getSnapshot().defaultId
+      const nextDefault = reloaded.defaultId
       if (nextDefault !== '') {
         const syncError = await sync?.(nextDefault)
         if (syncError !== undefined) {
@@ -358,9 +375,18 @@ export class CuratedPresetSettingsController {
         }
       }
     } catch (error) {
-      this.set({ error: error instanceof Error ? error.message : String(error) })
+      const message = error instanceof Error ? error.message : String(error)
+      const cur = this.store.getSnapshot()
+      if (cur.status === 'ready') {
+        this.setState({ ...cur, saving: false, error: message })
+      } else {
+        this.setState({ status: 'error', error: message, saving: false, options: cur.options, defaultId: cur.defaultId })
+      }
     } finally {
-      this.set({ saving: false })
+      const cur = this.store.getSnapshot()
+      if (cur.status === 'ready' && cur.saving) {
+        this.setState({ ...cur, saving: false })
+      }
     }
   }
 }

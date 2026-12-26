@@ -418,7 +418,7 @@ async function handleConsult(
     await retryDutyOp(() => client.postResult(message.id, {
       ok: reply.ok,
       ...(reply.text == null ? {} : { text: reply.text }),
-      ...(reply.ok ? {} : { diagnostic: reply.diagnostic ?? reply.failure ?? 'duty consult failed' }),
+      ...(reply.ok ? {} : { diagnostic: reply.diagnostic ?? reply.failure }),
     }, combined), combined, [100, 300, 900])
   } finally {
     if (inFlightControllers.get(controllerKey) === localAbort) {

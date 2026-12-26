@@ -28,17 +28,27 @@ export type DutyConsultFailure =
   | 'invalid'
   | 'not-configured'
 
-export interface DutyConsultReply {
-  readonly ok: boolean
-  readonly text?: string
-  readonly failure?: DutyConsultFailure
-  readonly diagnostic?: string
-  readonly generation?: number
-  readonly sessionId?: string
-  readonly needsOwner?: boolean
-}
+export type DutyConsultReply =
+  | {
+    readonly ok: true
+    readonly text: string
+    readonly failure?: never
+    readonly diagnostic?: string
+    readonly generation?: number
+    readonly sessionId?: string
+    readonly needsOwner?: boolean
+  }
+  | {
+    readonly ok: false
+    readonly failure: DutyConsultFailure
+    readonly text?: string
+    readonly diagnostic?: string
+    readonly generation?: number
+    readonly sessionId?: string
+    readonly needsOwner?: boolean
+  }
 
-export interface DutyOwnerAnswer {
+interface DutyOwnerAnswerBase {
   readonly sessionId: string
   readonly consultId: string
   readonly from: string
@@ -46,11 +56,21 @@ export interface DutyOwnerAnswer {
   readonly threadKey: string
   readonly generation: number
   readonly questionCallId?: string
-  readonly ok: boolean
-  readonly text?: string
-  readonly failure?: DutyConsultFailure
-  readonly diagnostic?: string
 }
+
+export type DutyOwnerAnswer =
+  | (DutyOwnerAnswerBase & {
+    readonly ok: true
+    readonly text: string
+    readonly failure?: never
+    readonly diagnostic?: string
+  })
+  | (DutyOwnerAnswerBase & {
+    readonly ok: false
+    readonly failure: DutyConsultFailure
+    readonly text?: string
+    readonly diagnostic?: string
+  })
 
 export interface DutyAgentEnsureInput {
   readonly id: SessionId
@@ -293,7 +313,7 @@ export class DutyShell {
         if (outcome === undefined) continue
         activeTrackers.delete(key)
         const reply = this.replyFromOutcome(outcome, sessionId, generation)
-        const answer: DutyOwnerAnswer = {
+        const baseAnswer: DutyOwnerAnswerBase = {
           consultId: input.consultId,
           from: input.from,
           to: input.to,
@@ -301,11 +321,21 @@ export class DutyShell {
           sessionId: String(sessionId),
           generation,
           questionCallId: entry.answerCallId,
-          ok: reply.ok,
-          ...(reply.text === undefined ? {} : { text: reply.text }),
-          ...(reply.failure === undefined ? {} : { failure: reply.failure }),
-          ...(reply.diagnostic === undefined ? {} : { diagnostic: reply.diagnostic }),
         }
+        const answer: DutyOwnerAnswer = reply.ok
+          ? {
+            ...baseAnswer,
+            ok: true,
+            text: reply.text,
+            ...(reply.diagnostic === undefined ? {} : { diagnostic: reply.diagnostic }),
+          }
+          : {
+            ...baseAnswer,
+            ok: false,
+            failure: reply.failure,
+            ...(reply.text === undefined ? {} : { text: reply.text }),
+            ...(reply.diagnostic === undefined ? {} : { diagnostic: reply.diagnostic }),
+          }
         try {
           const reported = this.options.onOwnerAnswer?.(answer)
           if (reported !== undefined) {

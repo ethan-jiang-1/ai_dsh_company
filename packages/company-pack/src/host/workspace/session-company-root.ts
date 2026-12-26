@@ -47,8 +47,7 @@ function isUnsupportedOrUnparseableBundle(root: string): boolean {
     // BUG-885：与 bundle-manifest.ts / safe-file.ts 同一判据——任何 !ok 且非 legacy 的 manifest 都是受阻根
     //（旧 blockedCodes 只认 5 个 code，missing-created-at / missing-pack / bad-run-bundle / pack-mismatch 漏）。
     const validation = validateBundleManifestValue(parsed, currentPackMetadata())
-    return validation.unsupportedVersion !== undefined
-      || (!validation.ok && validation.legacyVersion === undefined)
+    return !validation.ok && validation.code !== 'legacy-v2'
   } catch {
     return true
   }

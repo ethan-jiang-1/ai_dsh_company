@@ -129,13 +129,28 @@ export type CuratedPresetApplyOutcome =
   | { readonly kind: 'refused'; readonly reason: string }
 
 /** Settings section snapshot consumed by {@link CuratedPresetSettingsSection}. */
-export interface CuratedPresetSettingsState {
-  readonly status: 'idle' | 'loading' | 'ready' | 'unavailable' | 'error'
-  readonly error: string | null
-  readonly saving: boolean
-  readonly options: readonly CuratedPresetOption[]
-  readonly defaultId: string
-}
+export type CuratedPresetSettingsState =
+  | {
+    readonly status: 'idle' | 'loading' | 'unavailable'
+    readonly error: null
+    readonly saving: false
+    readonly options: readonly CuratedPresetOption[]
+    readonly defaultId: string
+  }
+  | {
+    readonly status: 'ready'
+    readonly error: string | null
+    readonly saving: boolean
+    readonly options: readonly CuratedPresetOption[]
+    readonly defaultId: string
+  }
+  | {
+    readonly status: 'error'
+    readonly error: string
+    readonly saving: false
+    readonly options: readonly CuratedPresetOption[]
+    readonly defaultId: string
+  }
 
 /** Display copy resolved for one preset ID. */
 export interface ResolvedPresetDisplay {

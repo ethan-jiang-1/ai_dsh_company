@@ -62,9 +62,6 @@
   "packages/company-pack/src/host/startup/startup-watch.ts": {
     "fb31e068f035238c35251421e782629f963514233451cd2aa8ea62ef076d1fff": 1
   },
-  "packages/company-pack/src/lib/cultivation/cultivation-record.ts": {
-    "8ee471fb77bb09de1d1a431a74dbb6ebfeacc43e3f233dc32efa449b85295d91": 1
-  },
   "packages/company-pack/src/lib/docs/prd-check.ts": {
     "f9bb842e06b5ed41c3fe8a5f5ebc4b4972b0a113b098fe1857a97dc0e6337891": 1
   },

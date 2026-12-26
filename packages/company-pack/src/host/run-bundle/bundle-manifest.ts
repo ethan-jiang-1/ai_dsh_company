@@ -184,16 +184,8 @@ export function targetWorkspaceWriteBlockReason(
   return null
 }
 
-interface ManifestValidation {
-  readonly ok: boolean
-  readonly manifest?: BundleManifest
-  readonly error?: string
-  readonly unsupportedVersion?: number
-  readonly legacyVersion?: number
-}
-
 /** 校验 v3 身份形状；委托纯叶子模块 `bundle-manifest-check.ts` 并映射为既有中文错误文（BUG-256）。 */
-function validateBundleManifest(value: unknown, expectedPack?: PackMetadata): ManifestValidation {
+function validateBundleManifest(value: unknown, expectedPack?: PackMetadata): ReturnType<typeof validateBundleManifestValue> {
   const result = validateBundleManifestValue(value, expectedPack)
   if (result.ok) return result
   switch (result.code) {
@@ -206,9 +198,8 @@ function validateBundleManifest(value: unknown, expectedPack?: PackMetadata): Ma
     case 'missing-created-at': return { ...result, error: 'createdAt 缺失' }
     case 'bad-created-at': return { ...result, error: 'createdAt 不是 ISO 往返日期' }
     case 'missing-pack': return { ...result, error: 'pack.name/pack.version 缺失' }
-    case 'pack-mismatch': return { ...result, error: `pack 名称不匹配（manifest ${result.manifestPackLabel ?? ''}；当前 ${result.expectedPackLabel ?? ''}）` }
+    case 'pack-mismatch': return { ...result, error: `pack 名称不匹配（manifest ${result.manifestPackLabel}；当前 ${result.expectedPackLabel}）` }
     case 'bad-run-bundle': return { ...result, error: 'runBundle.schema 缺失或不是 1' }
-    default: return result
   }
 }
 
@@ -221,22 +212,20 @@ export function readBundleManifestState(workspace: string, expectedPack?: PackMe
   try {
     const raw: unknown = JSON.parse(read.text)
     const validation = validateBundleManifest(raw, expectedPack)
-    if (validation.unsupportedVersion !== undefined) {
+    if (validation.ok) return { status: 'ok', path, manifest: validation.manifest }
+    if (validation.code === 'unsupported-version') {
       return {
         status: 'unsupported',
         path,
         version: validation.unsupportedVersion,
-        error: validation.error ?? 'unsupported',
+        error: validation.error,
       }
     }
-    if (validation.legacyVersion === 2) {
+    if (validation.code === 'legacy-v2') {
       const legacy = isRecord(raw) ? raw : {}
       return { status: 'legacy', path, version: 2, manifest: legacy }
     }
-    if (!validation.ok || validation.manifest === undefined) {
-      return { status: 'corrupt', path, error: validation.error ?? 'invalid' }
-    }
-    return { status: 'ok', path, manifest: validation.manifest }
+    return { status: 'corrupt', path, error: validation.error }
   } catch (error) {
     return { status: 'corrupt', path, error: errorMessage(error) }
   }

@@ -180,7 +180,7 @@ describe('S2 Hub duty worker', () => {
 
 describe('hub-duty 边界/校验分支', () => {
   it('rejects empty seat, token or hubUrl at start', () => {
-    const base = { seat: 'ceo', hubUrl: 'http://hub.local', token: 'tok', consult: async () => ({ ok: true }) }
+    const base = { seat: 'ceo', hubUrl: 'http://hub.local', token: 'tok', consult: async () => ({ ok: true as const, text: '' }) }
     expect(() => startHubDutyWorker({ ...base, seat: '' })).toThrow(/needs seat/)
     expect(() => startHubDutyWorker({ ...base, token: '' })).toThrow(/needs seat/)
     expect(() => startHubDutyWorker({ ...base, hubUrl: '' })).toThrow(/needs seat/)

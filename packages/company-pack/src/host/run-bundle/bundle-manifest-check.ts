@@ -34,17 +34,17 @@ export type BundleManifestValidationCode =
   | 'pack-mismatch'
   | 'bad-run-bundle'
 
-export interface BundleManifestValidation {
-  readonly ok: boolean
-  readonly code?: BundleManifestValidationCode
-  readonly manifest?: BundleManifestValue
-  readonly error?: string
-  readonly unsupportedVersion?: number
-  readonly legacyVersion?: number
-  readonly versionDetail?: number | string
-  readonly manifestPackLabel?: string
-  readonly expectedPackLabel?: string
-}
+export type BundleManifestValidation =
+  | { readonly ok: true; readonly manifest: BundleManifestValue }
+  | { readonly ok: false; readonly code: 'unsupported-version'; readonly unsupportedVersion: number; readonly error: string }
+  | { readonly ok: false; readonly code: 'legacy-v2'; readonly legacyVersion: 2; readonly error: string }
+  | { readonly ok: false; readonly code: 'bad-version' | 'unsupported-exact-version'; readonly versionDetail: number | string; readonly error: string }
+  | { readonly ok: false; readonly code: 'pack-mismatch'; readonly manifestPackLabel: string; readonly expectedPackLabel: string; readonly error: string }
+  | {
+    readonly ok: false
+    readonly code: 'not-object' | 'bad-id' | 'missing-created-at' | 'bad-created-at' | 'missing-pack' | 'bad-run-bundle'
+    readonly error: string
+  }
 
 /** Valid single-segment bundle id safe for joining under `company/identity/`. */
 export function isSafeBundleId(value: unknown): value is string {

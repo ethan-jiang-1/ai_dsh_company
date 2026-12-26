@@ -89,8 +89,6 @@ export interface CultivationRecord {
 }
 
 /** 记录 frontmatter 的可选透传字段（解析 → 领域形状）。 */
-const OPTIONAL_FIELDS = ['work', 'methodSlug', 'reason', 'decidedAt', 'revokedAt'] as const
-
 export const WORK_TEXT_LIMIT = 2_000
 export const VERIFICATION_HISTORY_LIMIT = 20
 export const VERIFICATION_EVIDENCE_LIMIT = 1_000
@@ -225,8 +223,18 @@ export function parseRecord(id: string, text: string): CultivationRecord | null 
   const verificationHistoryProblem = verificationHistory === null ? 'corrupt' : null
   const body = parsed.body
   const contextRead = parseContextPayload(fields.get('contexts'))
-  // 可选字段先聚成普通对象再收窄成领域形状（避免对 readonly 接口的索引签名强转）。
-  const loose: Record<string, unknown> = {
+  const optField = (key: 'work' | 'methodSlug' | 'reason' | 'decidedAt' | 'revokedAt'): string | undefined => {
+    const value = fields.get(key)
+    return value !== undefined && value !== '' ? value : undefined
+  }
+  const work = optField('work')
+  const methodSlug = optField('methodSlug')
+  const reason = optField('reason')
+  const decidedAt = optField('decidedAt')
+  const revokedAt = optField('revokedAt')
+  const publicTitleRaw = fields.get('publicTitle')
+  const publicTitle = publicTitleRaw === 'true' ? true : publicTitleRaw === 'false' ? false : undefined
+  return {
     id,
     schema,
     kind,
@@ -243,16 +251,14 @@ export function parseRecord(id: string, text: string): CultivationRecord | null 
     contextProblem: contextRead.problem === null ? null : 'corrupt',
     verificationHistory: verificationHistory ?? [],
     verificationHistoryProblem,
+    ...(work === undefined ? {} : { work }),
+    ...(methodSlug === undefined ? {} : { methodSlug }),
+    ...(reason === undefined ? {} : { reason }),
+    ...(decidedAt === undefined ? {} : { decidedAt }),
+    ...(revokedAt === undefined ? {} : { revokedAt }),
+    ...(verification === undefined ? {} : { verification }),
+    ...(publicTitle === undefined ? {} : { publicTitle }),
   }
-  for (const key of OPTIONAL_FIELDS) {
-    const value = fields.get(key)
-    if (value !== undefined && value !== '') loose[key] = value
-  }
-  if (verification !== undefined) loose.verification = verification
-  const publicTitleRaw = fields.get('publicTitle')
-  if (publicTitleRaw === 'true') loose.publicTitle = true
-  else if (publicTitleRaw === 'false') loose.publicTitle = false
-  return loose as unknown as CultivationRecord
 }
 
 /**

@@ -357,7 +357,7 @@ function isTargetWorkspaceManifestBlocked(root: string): boolean {
   try {
     const parsed: unknown = JSON.parse(readFileSync(manifestPath, 'utf8'))
     const validation = validateBundleManifestValue(parsed)
-    return !validation.ok && validation.legacyVersion === undefined
+    return !validation.ok && validation.code !== 'legacy-v2'
   } catch {
     return true
   }

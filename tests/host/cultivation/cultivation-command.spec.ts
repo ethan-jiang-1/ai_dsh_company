@@ -1046,11 +1046,10 @@ describe('BUG-658：命令边界 errno 文案对读/写都成立', () => {
     expect(text).not.toContain('写入培养数据失败（')
   })
 
-  it('BUG-658：边界改用新名，旧名只是别名（不再被调用）', () => {
+  it('BUG-658：边界改用新名，旧别名已彻底清理不再存在', () => {
     const source = readFileSync('packages/company-pack/src/host/cultivation/cultivation.ts', 'utf8')
     expect(source).toContain('const ioErrnoText = cultivationIoErrnoText(error, t)')
-    expect(source).not.toContain('cultivationWriteErrnoText(error, t)')
-    expect(source).toContain('@deprecated 用 {@link cultivationIoErrnoText}')
+    expect(source).not.toContain('cultivationWriteErrnoText')
   })
 })
 

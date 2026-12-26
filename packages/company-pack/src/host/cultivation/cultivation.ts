@@ -526,9 +526,6 @@ export function cultivationIoErrnoText(error: unknown, t: CultivationText): stri
   )
 }
 
-/** @deprecated 用 {@link cultivationIoErrnoText}（BUG-658：这层也接住读取失败，旧名会误导）。 */
-export const cultivationWriteErrnoText = cultivationIoErrnoText
-
 function unsafeCultivationErrorText(error: unknown, t: CultivationText): string | undefined {
   if (error instanceof UnsafeCultivationPathError) {
     // BUG-663：message 里是 <home>/… 绝对路径，渲染前收敛成相对位置。
