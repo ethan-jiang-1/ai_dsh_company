@@ -8,7 +8,10 @@ issue 是「这一回要做这个」的显性化（Feature 或流程要求）：
 
 | 问题卡 | 状态 | 类型 | 毕业 | 摘要 |
 |---|---|---|---|---|
-| _当前无活跃问题卡_ | — | — | — | 本地多角色 Docker 卡已归档 [settled_issues](../_archive/settled_issues/README.md)；S4-cloud 上云认证已挂起 [suspended_issues](../_archive/suspended_issues/README.md)（触发器见 [triggers.md](../triggers.md)） |
+| [2026-12-26-pstack05-w1-left-end-schema-and-write-safety.md](2026-12-26-pstack05-w1-left-end-schema-and-write-safety.md) | 待落地 | Task | 做 | P0 · 传统软件左头止血：4 处边界穿透、2 处写入竞态、静态审计绕过封堵与 4 处构造式建模（100% keyless） |
+| [2026-12-26-pstack05-w2-right-end-eval-integrity-and-double-edit.md](2026-12-26-pstack05-w2-right-end-eval-integrity-and-double-edit.md) | 待落地 | Task | 做 | P0/P1 · 右头 Eval 假证与漏洞修补（盲读/饱和态/ITT/10 禁词）、双编辑 Mock 清理与真入口 PID 进程组回收（100% keyless） |
+| [2026-12-26-pstack05-w3-agent-content-hash-guards-and-skill-diet.md](2026-12-26-pstack05-w3-agent-content-hash-guards-and-skill-diet.md) | 待落地 | Feature | 做 | P1 · 智能体三工件向后兼容内容哈希绑定、工具 `errorCode`、零误杀守卫下沉与定向 Skill 瘦身 |
+| [2026-12-26-pstack05-w4-maintenance-levers-and-skill-debloating.md](2026-12-26-pstack05-w4-maintenance-levers-and-skill-debloating.md) | 待落地 | Task | 做 | P2 · 维护面 3+1 个 `build-the-lever` 脚本杠杆、`.agents/skills/` 去官僚瘦身、精简子代理 kickoff 与自治前置 |
 
 > 本页仅登记活跃问题卡与写卡规范（受 `doc-budget` 活跃索引上限约束，不再堆叠已结卡摘要或近期归档墙）。已结卡片与 L1 冷账索引见 [`_archive/settled_issues/`](../_archive/settled_issues/README.md)，叫停问题见 [`_archive/suspended_issues/`](../_archive/suspended_issues/README.md)，已剪枝 L2 原文按需运行 `pnpm backlog:history -- <stem>`；现行决策与合同索引见 [`docs/`](../../docs/README.md)。
 
