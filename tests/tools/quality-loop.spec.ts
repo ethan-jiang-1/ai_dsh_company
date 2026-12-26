@@ -665,7 +665,7 @@ describe('W3-S1：verdict 可选 artifact-sha256 三解析器 parity 与产物�
       rounds: [{ ...input().rounds[0], verdictText: packFixed.text, artifactText: artifactV2 }],
     })))).toContain('artifact-modified')
 
-    // 旧 verdict 无 artifact-sha256 字段：传入 artifactSha256 仍豁免兼容
+    // 旧 verdict 无 artifact-sha256 字段：传入 artifactSha256 仍豁免兼容；fix 可追加或去重 artifact-sha256
     const legacy = `${header(BODY)}\n${BODY}`
     expect(parseVerdictHeader(legacy)?.artifactSha256).toBeUndefined()
     expect(checkVerdictTextInPack(legacy, verdictBodyHash, { artifactSha256: shaV2 }).ok).toBe(true)
@@ -673,5 +673,13 @@ describe('W3-S1：verdict 可选 artifact-sha256 三解析器 parity 与产物�
     expect(codes(auditQualityLoop(input({
       rounds: [{ ...input().rounds[0], verdictText: legacy, artifactText: artifactV2 }],
     })))).toEqual([])
+    const appendedPack = fixVerdictTextInPack(legacy, verdictBodyHash, { artifactSha256: shaV1 })
+    expect(fixVerdictText(legacy, { artifactSha256: shaV1 })).toBe(appendedPack.text)
+    expect(parseVerdictHeader(appendedPack.text)?.artifactSha256).toBe(shaV1)
+
+    const dupArt = `<!-- quality-loop: round=1 session=s1 preset=quality-loop-verifier depth=2 producer=p1 method=requirements-trace@1.0.0 body-sha256=to-fill artifact-sha256=dead artifact-sha256=beef -->\n${BODY}`
+    const dedupPack = fixVerdictTextInPack(dupArt, verdictBodyHash, { artifactSha256: shaV1 })
+    expect(fixVerdictText(dupArt, { artifactSha256: shaV1 })).toBe(dedupPack.text)
+    expect(dedupPack.text.split('\n')[0]?.match(/artifact-sha256=/gu)?.length).toBe(1)
   })
 })

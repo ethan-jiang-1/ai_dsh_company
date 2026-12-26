@@ -33,7 +33,7 @@ A child cannot see what you just read this round (fresh); the brief must be self
 
 - **Depth is absolute at parent+1**; `maxDepth` is the limit of **that row**, not a chain budget. If your direct child delegates again, read its own preset row (e.g. vp-eng's generic `subagent` row).
 - Long chains (CEO→VP→workflow→subagent; VP-Eng→workflow→subagent) need depth, fan-out, and concurrency budgets; see the capability section and each preset row.
-- The root gate = Team Lead; a named child is not a member. **Do not mix the two control planes**: members are addressed by name, subagent children by session id.
+- The root gate = Team Lead; a named child is not a member. **Do not mix the two control planes**: address both members and subagent children by agent name (never raw session id).
 - Mark missing data `unavailable`; do not describe "missing" as a status.
 
 ## 5 Result readability

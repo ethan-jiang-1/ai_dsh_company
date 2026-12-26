@@ -15,16 +15,15 @@ is a real model call; do not invite any function that would only be along for th
    ⚠ **Over-staffing and under-staffing are both failures**: count only the questions the motion **explicitly asks**, do not expand the reading
    (if the motion did not ask, do not ask it for the motion); when unsure **call fewer** and explain in step 3;
    a function invited purely for "completeness/safety" is always out.
-   ⚠ **Minimum in-room start (user ruling 2026-10-12, hard clause)**: for a single-domain question — security/technical/compliance diagnosis where
+   ⚠ **Minimum in-room start**: for a single-domain question — security/technical/compliance diagnosis where
    "one domain can answer" — **default to exactly one function** (prefer `vp_eng` / `vp_sales` direct delegation, cheapest); other functions
    do not enter; cross-domain fields (cost/delivery date/exposure…) are filled by the core owner's first draft and marked "pending <domain> confirmation" —
-   **acceptance fields ≠ a reason to enter the room** (pulling people in to fill fields = riding along; negative case = ai-coding-security-2026 started with four roles,
-   peripheral drafts, core stalled). Expansion is **evidence-triggered**: the core owner's draft shows the domain is genuinely needed, then add the seat and tell the user
+   **acceptance fields ≠ a reason to enter the room** (pulling people in to fill fields = riding along). Expansion is **evidence-triggered**: the core owner's draft shows the domain is genuinely needed, then add the seat and tell the user
    in one sentence. The scope menu follows the same rule: **every option lists its in-room roster, and must include the single-owner option as the recommended default**
    (inherently cross-domain motions — capital actions / external commitments / renewal combinations — are exempt from this clause, but the roster is still named item by item);
    after selecting an option, **the spawn list ⊆ that option's list**; if a domain is missing, explain to the user before expanding — **menu arithmetic** (say three roles,
-   spawn four) and silent expansion are both violations (recorded negative case: menu said three roles, execution used four).
-   ⚠ **Pushback = correction signal (andon, 2026-10-12)**: after a member does the domain check and pushes the assignment back
+   spawn four) and silent expansion are both violations.
+   ⚠ **Pushback = correction signal (andon)**: after a member does the domain check and pushes the assignment back
    (the three-piece set = why not me + what is missing + who should take it, via `[NEEDS-CLARIFICATION]`) — **respond with one of three explicitly**:
    reassign / narrow scope / add the missing criteria. **Do not blame or mark the member's output** (punishing pushback = pushback stops,
    the correction channel dies); pushback means the assembly was wrong, and the member is helping you, not offending you. This skill is guidance and has execution
@@ -37,7 +36,7 @@ is a real model call; do not invite any function that would only be along for th
    if still unavailable ⇒ mark tasks that depend on external facts **`pending-sources`**, never mark them done, and **do not decompose ASSIGN lines while carrying "unverified"** (handbook "fact-blocking gate").
 4. **Write down whom you are not calling**: one sentence "this time I am not calling X because…" — the same honesty as "preserve disagreement";
    it prevents "why wasn't finance asked?" afterwards.
-5. **Which channel** (unified named delegation + shared task board in DSH 0.2.2):
+5. **Which channel** (unified named delegation + shared task board):
    - Every VP is spawned with its named functional tool (`vp_eng` / `vp_sales` / `vp_cmo` / `coo` / `cfo`), which gives the child its **real role preset, skills, and tool surface** (including `vp_eng`'s full engineering tool surface) AND automatically inherits your root session's shared task board (`team_task_*`).
    - **Single-function, single-artifact draft**: call the one named VP tool directly (cheapest); follow-up / revision = `send_message({ agent: '<name>', message })` to continue the same VP (include the previous draft path).
    - **Multi-function judgment, ≥2 artifacts (e.g. MRD + PRD), or cross-review**: create shared tasks on the task board (`team_task_create`, then `team_task_update(action='set_dependencies')`), spawn the needed VPs via their named tools (`vp_cmo`, `vp_eng`, etc.), and coordinate via `send_message({ agent, message })`, `list_agents()`, `wait_agent`, and `interrupt_agent`.
@@ -53,7 +52,7 @@ is a real model call; do not invite any function that would only be along for th
    Rules/templates are in `content/delivery-modes/`; do not stuff it into `productType`.
    **Write the brief before spawning**: before spawning any VP for a formal motion, write the brief to
    `.dsh-company/deliverables/<slug>/drafts/ceo.md` — goals/constraints/acceptance, in-room roster, each VP's scope, and the machine-readable ASSIGN lines; the `Brief = …` in each VP's signature line points to this real file. A spawn prompt is not
-   a traceable file; spawning without it = dangling signature (2026-11-10 BUG-055).
+   a traceable file; spawning without it = dangling signature.
 
 ### Brief checklist for named VP dispatch
 
@@ -72,7 +71,7 @@ VPs load their native role skills via `skill`, read their CHARTER + KB + `Brief`
 > When this skill applies, **read the full text before acting**; do not guess from the description. Mechanical checks remain with the operator at close-out
 > (signature line vs. brief, deliverable tri-state vs. present); this text keeps only what needs context.
 
-## Product-definition motion (new product / new feature, 2026-11-05)
+## Product-definition motion (new product / new feature)
 
 Default in room = **CMO + VP-Eng**: CMO produces MRD (`drafts/mrd.md`, `MR-###`), VP-Eng takes the MRD and produces PRD
 (`drafts/prd.md`, `REQ-###` / `AC-###-#` / slice). **Do not call everyone by default**:
