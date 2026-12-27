@@ -35,7 +35,7 @@ import { BoardPanel, DagPanel, StateNote, StreamErrorNotice, activityText } from
 import { DelegationFlowPanel, inspectDelegationFlowNode } from './DelegationFlowPanel.tsx'
 import { isFloatingPaneInfo } from '../contract/PanelFrame.tsx'
 import { boardRoleLabel } from './company-tabs.tsx'
-import type { LiveDraftEntry, OpsHubTabProps } from './hub-types.ts'
+import type { LiveDraftEntry, LiveDraftList, OpsHubTabProps } from './hub-types.ts'
 import type { HubSubViewState } from '../contract/hub-subview-store.ts'
 import { cx } from '../contract/cx.ts'
 import roleBadgeCss from '../contract/RoleBadge.module.css'
@@ -75,15 +75,15 @@ export interface LiveDraftsWorkspaceFilesFace {
 const MAX_DRAFT_ITEMS = 8
 
 /** 列出近期动议目录里已落盘的过程草稿（`.dsh-company/deliverables/<slug>/drafts/*.md`）。 */
-export async function listRecentMotionDrafts(
+export async function listRecentMotionDraftsBounded(
   workspaceFiles: LiveDraftsWorkspaceFilesFace,
   leadOf: (sessionId: SessionId) => SessionId,
   sessionId: SessionId,
   signal: AbortSignal,
-): Promise<readonly LiveDraftEntry[]> {
+): Promise<LiveDraftList> {
   const leadId = leadOf(sessionId)
   const rootRes = await workspaceFiles.list(leadId, RUN_BUNDLE_PATHS.deliverables, signal)
-  if (!rootRes.ok || signal.aborted) return []
+  if (!rootRes.ok || signal.aborted) return { items: [], total: 0, remaining: 0 }
   const dirNames = (rootRes.value.entries ?? [])
     .filter(entry => entry.type === 'directory')
     .map(entry => entry.name)
@@ -98,8 +98,9 @@ export async function listRecentMotionDrafts(
 
   const isAborted = (sig: { readonly aborted: boolean }): boolean => sig.aborted
   const drafts: LiveDraftEntry[] = []
+  let total = 0
   for (const slug of dirNames) {
-    if (isAborted(signal) || drafts.length >= MAX_DRAFT_ITEMS) break
+    if (isAborted(signal)) break
     const draftsDir = `${RUN_BUNDLE_PATHS.deliverables}/${slug}/drafts`
     try {
       const listRes = await workspaceFiles.list(leadId, draftsDir, signal)
@@ -110,14 +111,25 @@ export async function listRecentMotionDrafts(
         .filter(name => name.endsWith('.md') && !name.startsWith('.'))
         .sort((a, b) => a.localeCompare(b))
       for (const fileName of files) {
-        if (drafts.length >= MAX_DRAFT_ITEMS) break
-        drafts.push({ path: `${draftsDir}/${fileName}`, slug, fileName })
+        total += 1
+        // BUG-1248：展示封顶 8，但继续数 total——UI 才能说「还有 N 份」而不是静默丢。
+        if (drafts.length < MAX_DRAFT_ITEMS) drafts.push({ path: `${draftsDir}/${fileName}`, slug, fileName })
       }
     } catch {
       // intentional-fallback: 动议尚未建立 drafts/ 目录时跳过，不阻塞其余草稿展示。
     }
   }
-  return drafts
+  return { items: drafts, total, remaining: Math.max(0, total - drafts.length) }
+}
+
+/** 兼容入口：只要 8 条 items（旧调用/测试）。带边界的结果请用 {@link listRecentMotionDraftsBounded}。 */
+export async function listRecentMotionDrafts(
+  workspaceFiles: LiveDraftsWorkspaceFilesFace,
+  leadOf: (sessionId: SessionId) => SessionId,
+  sessionId: SessionId,
+  signal: AbortSignal,
+): Promise<readonly LiveDraftEntry[]> {
+  return (await listRecentMotionDraftsBounded(workspaceFiles, leadOf, sessionId, signal)).items
 }
 
 export interface MainComposerControlLike {
@@ -339,13 +351,14 @@ export function mergeExecutiveSeats(input: {
       id: row.id,
       roleId,
       displayName: roleId !== null ? roleText(roleId, 'label', input.t) : presenceRoleText(row, input.t),
+      // BUG-1245：明确失败优先于 running / done / unknown（stale running 不得盖掉已报告的 failed）。
       status: authStatus === undefined
         ? rowStatus
-        : authStatus === 'unknown'
-          // BUG-1185 盲审：unknown 只表示「没有成功终态的证据」，不能盖掉 row 已明确报告的 failed。
-          ? (rowStatus === 'failed' ? 'failed' : 'unknown')
-          : (authStatus === 'done' && rowStatus === 'failed' ? 'failed' : authStatus),
-      mode: isExternal ? 'unknown' : (nodeMode !== 'unknown' ? nodeMode : 'continuable'),
+        : rowStatus === 'failed'
+          ? 'failed'
+          : authStatus,
+      // BUG-1244：mode 未知就如实 unknown，不许造一个 continuable（会错显示「推门直聊」）。
+      mode: isExternal ? 'unknown' : nodeMode,
       task: row.currentTasks !== null && row.currentTasks.length > 0 ? row.currentTasks[0] ?? null : null,
       childSessionId: isExternal ? null : row.id,
       parentId: node?.parentId ?? input.leadSessionId,
@@ -376,7 +389,7 @@ export function mergeExecutiveSeats(input: {
       : authStatus === 'unknown'
         // BUG-1185 盲审：unknown 不得盖掉 pulse / 已存在席位明确报告的 failed（否则重派入口消失）。
         ? (existing?.status === 'failed' || seat.status === 'failed' ? 'failed' : 'unknown')
-        : (authStatus === 'done' && (existing?.status === 'failed' || seat.status === 'failed') ? 'failed' : authStatus)
+        : ((existing?.status === 'failed' || seat.status === 'failed') ? 'failed' : authStatus)
     byKey.set(key, {
       id: key,
       roleId,
@@ -511,28 +524,34 @@ export function LiveMatterDesk(props: OpsHubTabProps & { readonly t: CompanyT })
   }), [data.rows, tree.nodes, pulse?.seats, leadSessionId, t])
 
   const reconciled = reconcilePulseDelegations(pulse, byId, String(leadSessionId), projectionsBySession)
-  const activeCount = seats.length > 0
-    ? seats.filter(seat => seat.status === 'running').length
-    : reconciled.activeCount
+  const runningSeatCount = seats.filter(seat => seat.status === 'running').length
   const doneCount = seats.filter(seat => seat.status === 'done').length
+  const failedCount = seats.filter(seat => seat.status === 'failed').length
+  const unknownCount = seats.filter(seat => seat.status === 'unknown').length
+  // BUG-1242：seats 非空也不是唯一事实——activeDelegations 可能包含 wf:* / 尚无 seat 的在跑工作流。
+  // BUG-583 护栏：权威树已判 failed 的 seat 不算在途（1 个 failed 抵消 1 个过期的 activeDelegations）。
+  const pulseActive = Math.max(0, (pulse?.activeDelegations ?? 0) - failedCount)
+  const activeCount = Math.max(seats.length > 0 ? runningSeatCount : reconciled.activeCount, pulseActive)
   const activeSince = activeCount > 0 ? pulse?.activeSince : undefined
 
   const [draftState, setDraftState] = useState<{
     readonly sessionId: SessionId
     readonly drafts: readonly LiveDraftEntry[]
+    readonly total: number
     readonly ceoDraftText: string | null
-  }>(() => ({ sessionId: props.sessionId, drafts: [], ceoDraftText: null }))
+  }>(() => ({ sessionId: props.sessionId, drafts: [], total: 0, ceoDraftText: null }))
   const pulseRev = pulse?.revision ?? 0
   useEffect(() => {
     if (listDrafts === undefined) {
-      setDraftState({ sessionId: props.sessionId, drafts: [], ceoDraftText: null })
+      setDraftState({ sessionId: props.sessionId, drafts: [], total: 0, ceoDraftText: null })
       return
     }
     const controller = new AbortController()
     void (async () => {
       try {
-        const items = await listDrafts(props.sessionId, controller.signal)
+        const draftList = await listDrafts(props.sessionId, controller.signal)
         if (controller.signal.aborted) return
+        const items = draftList.items
         const ceoDraft = items.find(entry => entry.fileName.toLowerCase() === 'ceo.md')
         let ceoText: string | null = null
         if (ceoDraft !== undefined && readDraftText !== undefined) {
@@ -541,12 +560,12 @@ export function LiveMatterDesk(props: OpsHubTabProps & { readonly t: CompanyT })
         }
         const signalAborted: { readonly aborted: boolean } = controller.signal
         if (!signalAborted.aborted) {
-          setDraftState({ sessionId: props.sessionId, drafts: items, ceoDraftText: ceoText })
+          setDraftState({ sessionId: props.sessionId, drafts: items, total: draftList.total, ceoDraftText: ceoText })
         }
       } catch {
         // intentional-fallback: 草稿目录尚不存在或暂不可读时不报错阻塞本案现场。
         if (!controller.signal.aborted) {
-          setDraftState({ sessionId: props.sessionId, drafts: [], ceoDraftText: null })
+          setDraftState({ sessionId: props.sessionId, drafts: [], total: 0, ceoDraftText: null })
         }
       }
     })()
@@ -554,6 +573,7 @@ export function LiveMatterDesk(props: OpsHubTabProps & { readonly t: CompanyT })
   }, [listDrafts, readDraftText, props.sessionId, pulseRev])
   const sameSessionDrafts = draftState.sessionId === props.sessionId
   const drafts = sameSessionDrafts ? draftState.drafts : []
+  const draftsCapped = sameSessionDrafts ? Math.max(0, draftState.total - drafts.length) : 0
   const ceoDraftText = sameSessionDrafts ? draftState.ceoDraftText : null
 
   const getPending = useCallback(() => attention.list(), [attention])
@@ -595,9 +615,13 @@ export function LiveMatterDesk(props: OpsHubTabProps & { readonly t: CompanyT })
 
   const statusHeadline = activeCount > 0
     ? t('ops.statusActive', { active: activeCount, done: doneCount })
-    : doneCount > 0
-      ? t('ops.statusDone', { done: doneCount })
-      : t('ops.statusIdle')
+    : failedCount > 0
+      ? t('ops.statusFailed', { failed: failedCount, done: doneCount })
+      : unknownCount > 0
+        ? t('ops.statusUnknown', { unknown: unknownCount, done: doneCount })
+        : doneCount > 0
+          ? t('ops.statusDone', { done: doneCount })
+          : t('ops.statusIdle')
 
   return (
     <div
@@ -610,7 +634,7 @@ export function LiveMatterDesk(props: OpsHubTabProps & { readonly t: CompanyT })
         <div className={cx(s['wk-ops-head-copy'])}>
           <div className={cx(s['wk-ops-title'])}>{t('ops.liveDeskTitle')}</div>
           <div className={cx(s['wk-ops-status-line'])}>
-            <StateDot state={activeCount > 0 ? 'ongoing' : 'idle'} />
+            <StateDot state={activeCount > 0 ? 'ongoing' : (failedCount > 0 || unknownCount > 0) ? 'warning' : 'idle'} />
             <span>{statusHeadline}</span>
             {activeCount > 0 ? <LiveElapsedClock activeSince={activeSince} t={t} /> : null}
           </div>
@@ -788,6 +812,11 @@ export function LiveMatterDesk(props: OpsHubTabProps & { readonly t: CompanyT })
             {drafts.length > 0 ? (
               <span className={cx(primitivesCss['wk-meta'])}>
                 {drafts.length === 1 ? t('ops.draftsCountOne') : t('ops.draftsCount', { count: drafts.length })}
+              </span>
+            ) : null}
+            {draftsCapped > 0 ? (
+              <span className={cx(primitivesCss['wk-meta'])} data-ops-drafts-capped="">
+                {t('ops.draftsCapped', { count: draftsCapped })}
               </span>
             ) : null}
           </div>

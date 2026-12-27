@@ -313,3 +313,43 @@ describe('useCompanyData 订阅生命周期', () => {
     host.remove()
   })
 })
+
+// 负例留证 2026-12-27：useCompanyData 的 streamWindow 不带会话归属 → 切 A→B 的首帧把 A 的 OLD-TASK 并进 B tasks，BUG-1243 用例红；带 sessionId 后绿。BUG-1243
+describe('B5 · useCompanyData 流窗口会话归属（BUG-1243）', () => {
+  it('BUG-1243：切换会话首帧不混入旧会话的 stream 事件任务', async () => {
+    const oldTaskEvent: TeamEventLike = {
+      type: 'team/task', time: 1,
+      data: { teamId: 's-a', task: { id: 'OLD-TASK', revision: 1, subject: 'OLD SESSION TASK', status: 'pending' } },
+    }
+    const chA = channel([{ kind: 'history', events: [oldTaskEvent] }])
+    const chB = channel([])
+    const follow = async function* (sid: SessionId, signal: AbortSignal): AsyncIterable<TeamStreamFrame> {
+      if (sid === 's-a') yield* chA.follow(sid, signal)
+      else yield* chB.follow(sid, signal)
+    }
+    const store: SessionsStoreLike = {
+      projectionsBySession: {
+        's-a': { values: { agentTeam: { members: [], tasks: [] } } },
+        's-b': { values: { agentTeam: { members: [], tasks: [
+          { id: 'NEW-TASK', subject: 'NEW SESSION TASK', status: 'pending', ownerName: 'lead', revision: 1, blockedBy: [], ready: true },
+        ] } } },
+      },
+    }
+    const h = mountHarness({
+      sessionId: SessionId('s-a'), store, injected: injectedOf(follow), stream: true,
+    })
+    try {
+      await h.rerender({})
+      await h.rerender({})
+      expect(h.last().tasks.some(task => task.id === 'OLD-TASK')).toBe(true)
+      const before = h.snapshots.length
+      await h.rerender({ sessionId: SessionId('s-b') })
+      const after = h.snapshots.slice(before)
+      expect(after.length).toBeGreaterThan(0)
+      expect(after.every(snap => !snap.tasks.some(task => task.id === 'OLD-TASK'))).toBe(true)
+      expect(h.last().tasks.map(task => task.id)).toContain('NEW-TASK')
+    } finally {
+      h.unmount()
+    }
+  })
+})

@@ -48,8 +48,12 @@ function modeLabel(mode: string, t: CompanyT): string {
   return mode
 }
 
-function stateOf(node: DelegationNode): 'ongoing' | 'idle' | 'warning' {
+const FAILURE_TERMINALS = new Set(['failed', 'interrupted', 'aborted', 'max-tokens', 'refusal', 'lost'])
+
+export function delegationFlowStateOf(node: DelegationNode): 'ongoing' | 'idle' | 'warning' {
   if (node.missing || node.status === 'unknown') return 'warning'
+  // BUG-1246：terminal 失败/中断的节点没有 running 也绝不是 idle——状态点给 warning。
+  if (FAILURE_TERMINALS.has(node.terminal)) return 'warning'
   return node.status === 'running' ? 'ongoing' : 'idle'
 }
 
@@ -127,7 +131,7 @@ export function DelegationFlowPanel({
                   aria-hidden="true"
                 />
               ))}
-              <StateDot state={stateOf(node)} />
+              <StateDot state={delegationFlowStateOf(node)} />
               <span className={cx(s['wk-delegation-flow-label'])}>{node.label}</span>
               {node.preset !== null && <Tag tone="info">{presetLabel(node.preset, t)}</Tag>}
               {node.mode !== null && <Tag tone="outline">{modeLabel(node.mode, t)}</Tag>}

@@ -120,7 +120,11 @@ export function useCompanyData(
 ): CompanyData {
   const { follow, leadOf } = injected
   const stream = options.stream === true
-  const [streamWindow, setStreamWindow] = useState<StreamWindow>(EMPTY_STREAM_WINDOW)
+  // BUG-1243：streamWindow 必须带会话归属——切会话首帧不得拿旧会话事件并进新会话的 tasks/activity。
+  const [streamState, setStreamState] = useState<{ readonly sessionId: SessionId; readonly window: StreamWindow }>(
+    () => ({ sessionId, window: EMPTY_STREAM_WINDOW }),
+  )
+  const streamWindow = streamState.sessionId === sessionId ? streamState.window : EMPTY_STREAM_WINDOW
   const events = streamWindow.items
   const [streamError, setStreamError] = useState<string | null>(null)
 
@@ -149,13 +153,16 @@ export function useCompanyData(
   useEffect(() => {
     if (!stream) return
     const controller = new AbortController()
-    setStreamWindow(EMPTY_STREAM_WINDOW)
+    setStreamState({ sessionId, window: EMPTY_STREAM_WINDOW })
     setStreamError(null)
     void (async () => {
       try {
         for await (const frame of follow(sessionId, controller.signal)) {
           if (controller.signal.aborted) return
-          setStreamWindow(prev => applyStreamFrame(prev, frame))
+          setStreamState(prev => ({
+            sessionId,
+            window: applyStreamFrame(prev.sessionId === sessionId ? prev.window : EMPTY_STREAM_WINDOW, frame),
+          }))
         }
       } catch (cause) {
         if (!controller.signal.aborted) {

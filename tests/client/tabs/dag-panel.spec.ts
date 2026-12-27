@@ -13,7 +13,7 @@ import { writeFileSync } from 'node:fs'
 import { describe, expect, it, vi } from 'vitest'
 import { dagDependencyChain, DagPanel, fitScale, wrapTitle } from '../../../packages/company-pack/src/client/tabs/company-panels.tsx'
 import { PanelFrame } from '../../../packages/company-pack/src/client/tabs/company-tabs.tsx'
-import { DelegationFlowPanel, inspectDelegationFlowNode } from '../../../packages/company-pack/src/client/tabs/DelegationFlowPanel.tsx'
+import { DelegationFlowPanel, delegationFlowStateOf, inspectDelegationFlowNode } from '../../../packages/company-pack/src/client/tabs/DelegationFlowPanel.tsx'
 import { en } from '../../../packages/company-pack/src/client/locales.ts'
 import { buildDelegationTree, type DelegationNode } from '../../../packages/company-pack/src/lib/delegation/delegation-tree.ts'
 import { layoutDag } from '../../../packages/company-pack/src/lib/presence/dag.ts'
@@ -448,4 +448,22 @@ it('DagPanel：负责人无可开旁路子会话时给出提示', () => {
     act(() => { root.unmount() })
     host.remove()
   }
+})
+
+// 负例留证 2026-12-27：stateOf 忽略 terminal 失败 → failed/interrupted 节点给 idle 状态点，BUG-1246 用例红；failure terminal → warning 后绿。BUG-1246
+describe('B5 · DelegationFlowPanel terminal failure 状态点（BUG-1246）', () => {
+  it('BUG-1246：failed/interrupted 节点给 warning（不是 idle）；running 仍 ongoing', () => {
+    const tree = buildDelegationTree({
+      byId: {
+        root: { running: true, projectionValues: { agentPreset: 'ceo', subagentCatalog: [
+          { id: 'child-fail', label: 'worker-fail', mode: 'continuable' },
+          { id: 'child-run', label: 'worker-run', mode: 'continuable' },
+        ] } },
+        'child-fail': { parentId: 'root', origin: 'subagent', running: false, projectionValues: { companyDelegationTerminal: { lastTurnEnd: 'error' } } },
+        'child-run': { parentId: 'root', origin: 'subagent', running: true, projectionValues: {} },
+      },
+    }, 'root')
+    expect(delegationFlowStateOf(tree.nodes.find(node => node.id === 'child-fail')!)).toBe('warning')
+    expect(delegationFlowStateOf(tree.nodes.find(node => node.id === 'child-run')!)).toBe('ongoing')
+  })
 })

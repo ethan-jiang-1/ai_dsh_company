@@ -19,6 +19,13 @@ export interface LiveDraftEntry {
   readonly fileName: string
 }
 
+/** BUG-1248：过程草稿列表的边界结果（items 封顶 8；total/capped 不静默）。 */
+export interface LiveDraftList {
+  readonly items: readonly LiveDraftEntry[]
+  readonly total: number
+  readonly remaining: number
+}
+
 /** 成员点击与旁路深链的公共注入契约（OpsHub 使用）。 */
 export interface PresenceMemberActionProps {
   readonly openMember: (sessionId: SessionId, member: {
@@ -48,7 +55,7 @@ export interface OpsHubInjected extends HubCommonInjected, CompanyDataInjected, 
   readonly openSession: (target: AttentionOpenTarget) => void
   readonly relayToMain?: ((sessionId: SessionId, roleId: RoleId) => void) | undefined
   readonly prefillMainComposer?: ((sessionId: SessionId, prompt: string) => void) | undefined
-  readonly listDrafts?: ((sessionId: SessionId, signal: AbortSignal) => Promise<readonly LiveDraftEntry[]>) | undefined
+  readonly listDrafts?: ((sessionId: SessionId, signal: AbortSignal) => Promise<LiveDraftList>) | undefined
   readonly readDraftText?: ((sessionId: SessionId, path: string, signal: AbortSignal) => Promise<string | null>) | undefined
   readonly openDraft?: ((sessionId: SessionId, path: string) => void) | undefined
   readonly consumeOpsFocus?: (() => void) | undefined

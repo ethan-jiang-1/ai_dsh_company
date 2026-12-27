@@ -10,7 +10,7 @@ import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { zh, type CompanyKey } from '../../../packages/company-pack/src/client/locales.ts'
 import { ArchiveHubTab, CompanyTabMenuItems, OpsHubTab } from '../../../packages/company-pack/src/client/tabs/company-hub-tabs.tsx'
 import liveMatterCss from '../../../packages/company-pack/src/client/tabs/live-matter-desk.module.css'
-import { cancelPendingLeadDelivery, listRecentMotionDrafts, mergeExecutiveSeats, prefillPromptToMain, relayMentionToMain } from '../../../packages/company-pack/src/client/tabs/live-matter-desk.tsx'
+import { cancelPendingLeadDelivery, listRecentMotionDrafts, listRecentMotionDraftsBounded, mergeExecutiveSeats, prefillPromptToMain, relayMentionToMain } from '../../../packages/company-pack/src/client/tabs/live-matter-desk.tsx'
 import { createHubSubViewStore, type HubSubViewState } from '../../../packages/company-pack/src/client/contract/hub-subview-store.ts'
 import { createAttentionRegistry } from '../../../packages/company-pack/src/client/contract/attention-registry.ts'
 import { RUN_BUNDLE_PATHS } from '../../../packages/company-pack/src/lib/shared/run-bundle-paths.ts'
@@ -81,9 +81,11 @@ describe('Wave W1 cohesive 2-hub tabs & tab menu actions', () => {
     const openMemberAside = vi.fn()
     const relayToMain = vi.fn()
     const openDraft = vi.fn()
-    const listDrafts = vi.fn(async () => [
-      { path: '.dsh-company/deliverables/m-1/drafts/mrd.md', slug: 'm-1', fileName: 'mrd.md' },
-    ])
+    const listDrafts = vi.fn(async () => ({
+      items: [{ path: '.dsh-company/deliverables/m-1/drafts/mrd.md', slug: 'm-1', fileName: 'mrd.md' }],
+      total: 1,
+      capped: 0,
+    }))
     const useSessions = (sel: (s: unknown) => unknown) => sel({
       byId: {
         's-ops-1': { id: 's-ops-1', title: '定价方案' },
@@ -524,9 +526,11 @@ describe('Wave W1 cohesive 2-hub tabs & tab menu actions', () => {
         sessionId: 's-ops-rec',
         useSessions: useSessionsFailed,
         prefillMainComposer,
-        listDrafts: vi.fn(async () => [
-          { path: `${RUN_BUNDLE_PATHS.deliverables}/2026-12-06-x/drafts/ceo.md`, slug: '2026-12-06-x', fileName: 'ceo.md' },
-        ]),
+        listDrafts: vi.fn(async () => ({
+          items: [{ path: `${RUN_BUNDLE_PATHS.deliverables}/2026-12-06-x/drafts/ceo.md`, slug: '2026-12-06-x', fileName: 'ceo.md' }],
+          total: 1,
+          capped: 0,
+        })),
         readDraftText: vi.fn(async () => 'ASSIGN｜T1｜vp-sales｜竞品报价单｜deps: none｜status: pending-sources｜assumption: 暂按目录价'),
       })))
       await Promise.resolve()
@@ -1095,5 +1099,141 @@ describe('BUG-1185 盲审：unknown 不得盖掉 row/pulse 的 failed', () => {
       t: t!,
     })
     expect(withPulse.find(seat => seat.id === 'c-pulse')?.status).toBe('failed')
+  })
+})
+
+// B5 回归组：desk 抬头/席位合并/草稿边界。
+// 负例留证 2026-12-27：done seat + activeDelegations=1 被说成「已交稿」；failed-only 被说成「暂无在途协同」，BUG-1242 用例红；合并 activeDelegations + failed 抬头后绿。BUG-1242
+// 负例留证 2026-12-27：row+tree node mode unknown 被强改成 continuable，BUG-1244 用例红；保持 unknown 后绿。BUG-1244
+// 负例留证 2026-12-27：tree running 盖掉 row 明确 failed → 遇阻/重派消失，BUG-1245 用例红；failed 优先后绿。BUG-1245
+// 负例留证 2026-12-27：listRecentMotionDrafts 截 8 无 capped → 9 条只印「8 份草稿」，BUG-1248 用例红；bounded 返回 total/capped + UI 提示后绿。BUG-1248
+describe('B5 · 本案现场状态汇总与草稿边界', () => {
+  it('BUG-1242：done seat + activeDelegations=1 仍显示在途 + elapsed；failed-only 不显示暂无在途', async () => {
+    const rt1 = baseRuntime()
+    const host1 = document.createElement('div')
+    document.body.append(host1)
+    const root1 = createRoot(host1)
+    const useSessionsDone = (sel: (s: unknown) => unknown) => sel({
+      byId: {
+        'lead-1242': {
+          id: 'lead-1242', running: true,
+          projectionValues: {
+            agentPreset: 'ceo',
+            subagentCatalog: [{ id: 'c-1242-done', name: 'cfo', mode: 'one-shot', label: 'CFO' }],
+            companySessionPulse: {
+              revision: 1, activeDelegations: 1, activeSince: Date.now() - 5_000,
+              seats: [{ id: 'c-1242-done', childSessionId: 'c-1242-done', roleId: 'cfo', label: '财务', status: 'done', mode: 'one-shot' }],
+            },
+          },
+        },
+        'c-1242-done': {
+          id: 'c-1242-done', parentId: 'lead-1242', origin: 'subagent', running: false,
+          projectionValues: { agentPreset: 'cfo', companyDelegationTerminal: { lastTurnEnd: 'completed' } },
+        },
+      },
+      projectionsBySession: {},
+    })
+    await act(async () => { root1.render(createElement(OpsHubTab, opsProps(rt1, { sessionId: 'lead-1242', useSessions: useSessionsDone }))) })
+    expect(host1.querySelector('[data-ops-elapsed]')).not.toBeNull()
+    expect(host1.textContent).toContain(zh['ops.statusActive'].replace('{active}', '1').replace('{done}', '1'))
+    expect(host1.textContent).not.toContain(zh['ops.statusDone'].replace('{done}', '1'))
+    act(() => { root1.unmount() }); host1.remove()
+
+    const rt2 = baseRuntime()
+    const host2 = document.createElement('div')
+    document.body.append(host2)
+    const root2 = createRoot(host2)
+    const useSessionsFailed = (sel: (s: unknown) => unknown) => sel({
+      byId: {
+        'lead-1242f': {
+          id: 'lead-1242f', running: false,
+          projectionValues: {
+            agentPreset: 'ceo',
+            subagentCatalog: [{ id: 'c-1242-fail', name: 'vp-eng', mode: 'continuable', label: 'VP-Eng' }],
+            companySessionPulse: {
+              revision: 1, activeDelegations: 0, activeSince: Date.now() - 5_000,
+              seats: [{ id: 'c-1242-fail', childSessionId: 'c-1242-fail', roleId: 'vp-eng', label: '技术评审', status: 'running', mode: 'continuable' }],
+            },
+          },
+        },
+        'c-1242-fail': {
+          id: 'c-1242-fail', parentId: 'lead-1242f', origin: 'subagent', running: false,
+          projectionValues: { agentPreset: 'vp-eng', companyDelegationTerminal: { lastTurnEnd: 'interrupted' } },
+        },
+      },
+      projectionsBySession: {},
+    })
+    await act(async () => { root2.render(createElement(OpsHubTab, opsProps(rt2, { sessionId: 'lead-1242f', useSessions: useSessionsFailed }))) })
+    expect(host2.querySelector('[data-ops-elapsed]')).toBeNull()
+    expect(host2.textContent).toContain(zh['ops.statusFailed'].replace('{failed}', '1').replace('{done}', '0'))
+    expect(host2.textContent).not.toContain(zh['ops.statusIdle'])
+    act(() => { root2.unmount() }); host2.remove()
+  })
+
+  it('BUG-1244：row + tree node mode unknown 保持 unknown，不造 continuable', () => {
+    const seats = mergeExecutiveSeats({
+      rows: [{ id: 'c-mode', name: 'cfo', displayName: 'CFO', role: 'teammate', status: 'running', statusLabel: 'running', currentTasks: null }],
+      pulseSeats: [],
+      leadSessionId: 'lead',
+      t: t!,
+      treeNodes: [
+        { id: 'lead', parentId: null, depth: 0, preset: 'ceo', label: 'CEO', mode: null, status: 'running' },
+        { id: 'c-mode', parentId: 'lead', depth: 1, preset: 'cfo', label: 'cfo', mode: 'unknown', status: 'running' },
+      ],
+    })
+    expect(seats.find(seat => seat.id === 'c-mode')?.mode).toBe('unknown')
+  })
+
+  it('BUG-1245：authoritative tree running 不得盖掉 row 明确的 failed', () => {
+    const seats = mergeExecutiveSeats({
+      rows: [{ id: 'c-run-fail', name: 'cfo', displayName: 'CFO', role: 'teammate', status: 'failed', statusLabel: 'failed', currentTasks: null }],
+      pulseSeats: [],
+      leadSessionId: 'lead',
+      t: t!,
+      treeNodes: [
+        { id: 'lead', parentId: null, depth: 0, preset: 'ceo', label: 'CEO', mode: null, status: 'running' },
+        { id: 'c-run-fail', parentId: 'lead', depth: 1, preset: 'cfo', label: 'cfo', mode: 'continuable', status: 'running' },
+      ],
+    })
+    expect(seats.find(seat => seat.id === 'c-run-fail')?.status).toBe('failed')
+  })
+
+  it('BUG-1248：9 份草稿 → 可见 8 + 「还有 1 份草稿未显示」', async () => {
+    const files = Array.from({ length: 9 }, (_, i) => ({ name: `cfo-${String(i)}.md`, type: 'file' as const }))
+    const workspaceFiles = {
+      list: vi.fn(async (_sid: string, path: string) => (
+        path === RUN_BUNDLE_PATHS.deliverables
+          ? { ok: true as const, value: { entries: [{ name: '2026-12-27-x', type: 'directory' as const }] } }
+          : { ok: true as const, value: { entries: files } }
+      )),
+    }
+    const result = await listRecentMotionDraftsBounded(workspaceFiles, sid => sid, 's-lead' as SessionId, new AbortController().signal)
+    expect(result.items).toHaveLength(8)
+    expect(result.total).toBe(9)
+    expect(result.remaining).toBe(1)
+
+    const rt = baseRuntime()
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    const useSessionsOk = (sel: (s: unknown) => unknown) => sel({
+      byId: {
+        's-1248': { id: 's-1248', cwd: '/ws', updatedAt: 1, running: false, blank: false, projectionValues: { agentPreset: 'ceo' } },
+      },
+      projectionsBySession: {},
+    })
+    try {
+      await act(async () => {
+        root.render(createElement(OpsHubTab, opsProps(rt, {
+          sessionId: 's-1248', useSessions: useSessionsOk,
+          listDrafts: vi.fn(async () => result),
+        })))
+        await Promise.resolve(); await Promise.resolve()
+      })
+      expect(host.querySelectorAll('[data-ops-draft]')).toHaveLength(8)
+      expect(host.querySelector('[data-ops-drafts-capped]')?.textContent).toContain('还有 1 份草稿未显示')
+    } finally {
+      act(() => { root.unmount() }); host.remove()
+    }
   })
 })

@@ -49,7 +49,7 @@ import { RUN_BUNDLE_PATHS } from '../lib/shared/run-bundle-paths.ts'
 import { makeOpenMember } from './wiring/member-navigation.ts'
 import { applyTitleSnapshot, titleUpdateFor } from './wiring/title-state.ts'
 import { registerCompanyTabs } from './tabs/company-tab-registration.ts'
-import { cancelPendingLeadDelivery, listRecentMotionDrafts, prefillPromptToMain, relayMentionToMain } from './tabs/live-matter-desk.tsx'
+import { cancelPendingLeadDelivery, listRecentMotionDraftsBounded, prefillPromptToMain, relayMentionToMain } from './tabs/live-matter-desk.tsx'
 import { DeliverablesTab } from './tabs/DeliverablesTab.tsx'
 import { LedgerTab } from './tabs/LedgerTab.tsx'
 import type { WorkspaceTextRead } from './contract/cultivation-data.ts'
@@ -654,7 +654,7 @@ function registerCompanyTabsWiring(
       })
     }
     const listDrafts = (sessionId: SessionId, signal: AbortSignal) =>
-      listRecentMotionDrafts(scoped.remote.workspaceFiles, leadOf, sessionId, signal)
+      listRecentMotionDraftsBounded(scoped.remote.workspaceFiles, leadOf, sessionId, signal)
     const { readFilePreview: readDraftText } = makeMotionResourceReaders(scoped.remote.workspaceFiles, leadOf)
     const openDraft = (sessionId: SessionId, path: string): void => {
       void openOnSessionSurface(scoped.sidebarRight, returnToMainFn, () => {
