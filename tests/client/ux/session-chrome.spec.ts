@@ -534,6 +534,22 @@ it('BUG-1256：1 条 completion 不计入待拍板且不让 CEO 普通会话 hov
       }))
     })
     expect(host.querySelector('[data-company-session-pulse]')).not.toBeNull()
+
+    const noByIdSessions = ((sel: (state: {
+      readonly projectionsBySession: Readonly<Record<string, { readonly values: { readonly agentPreset: string } }>>
+    }) => unknown) => sel({
+      projectionsBySession: { 's-no-byid': { values: { agentPreset: 'cfo' } } },
+    })) as ComponentProps<typeof SessionRowPulseHover>['useSessions']
+    await act(async () => {
+      root.render(pulseEl({
+        sessionId: asSessionId('s-no-byid'),
+        useSessions: noByIdSessions,
+        useWorkspaces: emptyWorkspaces,
+        useAttentionItems: makeAttentionItemsHook([]),
+        t: makeT(zh),
+      }))
+    })
+    expect(host.querySelector('[data-company-session-pulse]')).not.toBeNull()
   } finally {
     act(() => { root.unmount() })
     host.remove()

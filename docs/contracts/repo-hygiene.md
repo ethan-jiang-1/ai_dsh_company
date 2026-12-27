@@ -18,7 +18,7 @@
 - tests、gates、probes、tools、可复跑的 smoke/探针入口，以及它们的小型合成 fixture。
 - 当前合同文档、决策 Note、归档卡（它们是项目记忆，不是运行残留）。
 - 启动配置（`tools/dev/env.sh`、overlay）与安装/发布合同。
-- **判定**：换一台同支持矩阵的机器 clone 后，缺了它就无法安装、构建、验证或继续开发 ⇒ 必须 tracked。
+- **判定**：换机 clone 后缺它无法安装、构建、验证或开发 ⇒ tracked。
 
 ## 三、不进 git（机器状态）
 
@@ -26,7 +26,7 @@
 - 构建产物（`lib/`、`dist/`、`*.tsbuildinfo`）、覆盖率观察档（`coverage/`）、依赖树、pnpm store、缓存。
 - 导出 tarball、备份、排练盘、外部工具任务态。
 - OS/编辑器残渣（`.DS_Store`、`Thumbs.db`、`._*`、`*.swp`、`*.bak`、`*.orig`、`*.rej`、`.claude/settings.local.json`）。
-- **判定**：可由命令重建、只对这台机器有意义、或可能含真实数据/凭据 ⇒ 不 tracked。
+- **判定**：可重建、本机独有或含真实数据/凭据 ⇒ 不 tracked。
 - `runtime/` 与 `company-workspace/` 整树保持零 tracked 例外（`runtime/` 槽位与清扫策略见 [runtime.md](./runtime.md)）。
 
 ## 四、跨环境规则（不假定大家环境一致）
@@ -65,6 +65,6 @@
 
 - 边界：`.gitignore`（`runtime/`/`company-workspace/` 整树忽略）、`.rgignore`（屏蔽 `/notes/archived/` 与 `/_backlog/_archive/`）、`.gitattributes`（LF/二进制）、`_backlog/_archive/` 三层代谢（L0 热窗 / L1 `ledger`+`escape-stats` / L2 `backlog:history`）。
 - 门禁：`gitignore-shape`、`tracked-secrets`、`tracked-portability`、`backlog-liveness`。
-- CI：[fresh-clone](../../.github/workflows/fresh-clone.yml)（`ubuntu-latest`，全链验证）。
+- CI：[fresh-clone](../../.github/workflows/fresh-clone.yml)（`ubuntu-latest`）。
 - 决策 Note：[CI Linux/本地 macOS](../../notes/implemented/process/2026-12-26-github-ci-linux-local-macos-split.md) · [repo-closed](../../notes/implemented/process/2026-12-13-repo-closed-gates-and-ci-hygiene.md)
-  · [缓存/flake](../../notes/implemented/process/2026-12-13-closing-cost-ci-cache-and-flake-governance.md) · [归档代谢](../../notes/implemented/process/2026-12-13-backlog-archive-metabolism.md)。
+  · [缓存/flake](../../notes/implemented/process/2026-12-13-closing-cost-ci-cache-and-flake-governance.md) · [归档代谢](../../notes/implemented/process/2026-12-13-backlog-archive-metabolism.md) · [gap 收口](../../notes/implemented/process/2026-12-27-gap-closure-ast-guards-and-state-machines.md)。

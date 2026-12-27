@@ -355,4 +355,50 @@ describe('R8-F9 BUG-1160 pendingReconcile during reconcile', () => {
     stop()
     return host.fiber.dispose()
   })
+
+  it('无 get/inject 的最小上下文仍可读取直挂 agents 并忽略 stop 后的晚到回调', async () => {
+    const listeners = new Map<string, ((payload?: unknown) => void)[]>()
+    let attached = 0
+    const minimalCtx = {
+      agents: {
+        list: () => [{
+          ctx: {
+            inject: (_deps: readonly string[], cb: (scope: unknown) => void) => {
+              attached += 1
+              cb({})
+              return { dispose: () => {} }
+            },
+          },
+        }],
+      },
+      on: (name: string, fn: (payload?: unknown) => void) => {
+        listeners.set(name, [...(listeners.get(name) ?? []), fn])
+        return () => {}
+      },
+    }
+    const stop = Reflect.apply(injectEachAgent, undefined, [minimalCtx, [], () => {}]) as () => void
+    expect(attached).toBe(1)
+
+    const lateCtx = new Context()
+    let injectedLate = false
+    const stopLate = Reflect.apply(injectEachAgent, undefined, [{
+      on: (name: string, fn: (payload?: unknown) => void) => {
+        listeners.set(name, [...(listeners.get(name) ?? []), fn])
+        return () => {}
+      },
+      inject: (_deps: readonly string[], cb: (scope: Context) => void) => {
+        injectedLate = true
+        setTimeout(() => { cb(lateCtx) }, 0)
+        return { dispose: () => {} }
+      },
+      effect: (fn: () => () => void) => fn(),
+    }, [], () => {}]) as () => void
+    expect(injectedLate).toBe(true)
+
+    stop()
+    stopLate()
+    for (const fn of listeners.get('tools/change') ?? []) fn()
+    await new Promise((resolve) => { setTimeout(resolve, 10) })
+    await lateCtx.fiber.dispose()
+  })
 })
