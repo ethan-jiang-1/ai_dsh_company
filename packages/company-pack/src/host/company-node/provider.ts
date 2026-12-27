@@ -15,7 +15,7 @@ import {
   type SubagentRun,
   type SubagentStopReason,
 } from '@deepseek-ai/dsh-subagent'
-import { errorMessage, isAbortError } from '../../lib/shared/error-message.ts'
+import { errorMessage, isAbortError, warnUnlessAbort } from '../../lib/shared/error-message.ts'
 import type { CollaborationHubConfig, RemoteSeatEndpoint } from '../../lib/company/collaboration-seats.ts'
 import { asRecord } from '../../lib/shared/guards.ts'
 
@@ -251,7 +251,10 @@ function startHubRun(
   const callerAborted = (): boolean => callerSignal.aborted
   let settled = false
   const result: Promise<SubagentResult> = consultHub(consult, fetchImpl, signal, callerAborted, onOutboundConsult)
-    .catch((): SubagentResult => errorResult('error', `company-node: consult to ${consult.to} failed`))
+    .catch((error: unknown): SubagentResult => {
+      warnUnlessAbort(`company-node:consultHub:${consult.to}`, error)
+      return errorResult('error', `company-node: consult to ${consult.to} failed`)
+    })
     .finally(() => { settled = true })
   let disposed = false
   return {
@@ -483,7 +486,10 @@ function startRun(
   let settled = false
   const id = newRunId()
   const result: Promise<SubagentResult> = consultRemote(consult, fetchImpl, signal, timeoutSignal, controller.signal, parentSignal)
-    .catch((): SubagentResult => errorResult('error', `company-node: consult to ${consult.to} failed`))
+    .catch((error: unknown): SubagentResult => {
+      warnUnlessAbort(`company-node:consultRemote:${consult.to}`, error)
+      return errorResult('error', `company-node: consult to ${consult.to} failed`)
+    })
     .finally(() => { settled = true })
   let disposed = false
   return {

@@ -62,6 +62,7 @@ import { createComposeIntentStore } from '../../../packages/company-pack/src/cli
 import { decodeContextToken } from '../../../packages/company-pack/src/lib/cultivation/cultivation-context.ts'
 import type { SharedHistorySnapshot } from '../../../packages/company-pack/src/client/contract/attention-source.ts'
 import { ASKS_CAP } from '../../../packages/company-pack/src/lib/presence/attention.ts'
+import * as attentionHistoryModule from '../../../packages/company-pack/src/client/contract/attention-history.ts'
 import { HISTORY_PAGE_MESSAGES } from '../../../packages/company-pack/src/client/contract/attention-history.ts'
 
 const CULTIVATION_COPY = cultivationCopyFor('zh')
@@ -6156,6 +6157,67 @@ describe('B3 · HQ 跨 scope 状态、错误态与席位路由（BUG-1189/1198/1
       console.warn = origWarn
       if (origDesc !== undefined) Object.defineProperty(globalThis, 'localStorage', origDesc)
       else Reflect.deleteProperty(globalThis, 'localStorage')
+    }
+  })
+
+  it('hq-loaders 与 history-scan 遇到 Promise reject 时记录告警并安全降级', async () => {
+    const hqStore = createHqSectionStore()
+    hqStore.select('overview')
+    const viewerSeatsStore = createViewerSeatsStore()
+    expect(viewerSeatsStore.applyText(JSON.stringify({
+      enabled: true,
+      self: 'ceo',
+      seats: { cfo: { mode: 'remote', node: 'cfo-1', url: 'http://127.0.0.1:4101' } },
+    }))).toBe(true)
+    const warnings: string[] = []
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation((...args: unknown[]) => {
+      warnings.push(args.map(String).join(' '))
+    })
+    const historySpy = vi.spyOn(attentionHistoryModule, 'readPendingAcrossSessions')
+      .mockRejectedValueOnce(new Error('history boom'))
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    const session = { id: 's-1' as SessionId, cwd: '/ws', blank: false, projectionValues: { agentPreset: 'ceo' } }
+    try {
+      await act(async () => {
+        root.render(createElement(CompanyHqPage, hqPageProps({
+          t: makeT(zh),
+          useHqSection: <S>(sel: (v: HqSection) => S) => sel(hqStore.store.getSnapshot()),
+          useAttentionItems: <S>(sel: (v: readonly unknown[]) => S) => sel([]),
+          selectSection: (s: HqSection) => { hqStore.select(s) },
+          returnToChat: vi.fn(),
+          openSession: vi.fn(),
+          useSessions: <S>(sel: (v: { byId: Record<string, unknown>; projectionsBySession: Record<string, unknown> }) => S) =>
+            sel({ byId: { 's-1': session }, projectionsBySession: {} }),
+          sessions: { retain: vi.fn(), create: vi.fn() },
+          cultivationFiles: emptyCultivationFiles(),
+          cultivationActions: () => ({ run: vi.fn(async () => ({ ok: true as const, text: 'ok' })) }),
+          followEvents: async function* () {},
+          readLedger: vi.fn(async () => ({ ok: true as const, eof: true, text: '' })),
+          readCatalog: vi.fn(async () => ({ ok: true as const, eof: true, text: '' })),
+          readWorkspaceFile: vi.fn(() => Promise.reject(new Error('ws read boom'))),
+          readCompanyDoc: vi.fn(() => Promise.reject(new Error('charter boom'))),
+          readPolicyLines: vi.fn(() => Promise.reject(new Error('policy boom'))),
+          pageHistory: vi.fn(async () => ({ ok: true as const, value: { records: [], hasMore: false } })),
+          contextSources: vi.fn(emptyContextSources),
+          openContext: vi.fn(async () => ({ ok: true as const })),
+          openFinal: vi.fn(),
+          viewerSeatsStore,
+        })))
+      })
+      await act(async () => { await new Promise(resolve => setTimeout(resolve, 20)) })
+      expect(warnings.some(msg => msg.includes('company:hq history-scan'))).toBe(true)
+      expect(warnings.some(msg => msg.includes('company:hq role-interface'))).toBe(true)
+      expect(warnings.some(msg => msg.includes('company:hq collaboration-inbox'))).toBe(true)
+      expect(warnings.some(msg => msg.includes('company:hq collaboration-pulse'))).toBe(true)
+      expect(warnings.some(msg => msg.includes('company:hq charter'))).toBe(true)
+      expect(warnings.some(msg => msg.includes('company:hq policy-lines'))).toBe(true)
+    } finally {
+      historySpy.mockRestore()
+      warnSpy.mockRestore()
+      await act(async () => { root.unmount() })
+      host.remove()
     }
   })
 })

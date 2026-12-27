@@ -628,6 +628,37 @@ function resolveDescriptorObject(arg: ts.Expression | undefined): ts.ObjectLiter
   return undefined
 }
 
+function enclosingFunctionName(node: ts.Node): string | undefined {
+  let cur: ts.Node = node.parent
+  while (!ts.isSourceFile(cur)) {
+    if (ts.isFunctionDeclaration(cur) && cur.name !== undefined) {
+      return cur.name.text
+    }
+    cur = cur.parent
+  }
+  return undefined
+}
+
+function isCompanySlotWrapperCall(node: ts.CallExpression): boolean {
+  const fnName = enclosingFunctionName(node)
+  if (fnName === 'registerCompanySlotEntry' && isSlotsRegisterCall(node.expression)) {
+    const firstArg = node.arguments[0]
+    return firstArg !== undefined
+      && ts.isCallExpression(firstArg)
+      && ts.isIdentifier(firstArg.expression)
+      && firstArg.expression.text === 'buildCompanySlotRecord'
+  }
+  if (
+    fnName === 'registerCompanySlot'
+    && ts.isIdentifier(node.expression)
+    && node.expression.text === 'registerCompanySlotEntry'
+  ) {
+    const secondArg = node.arguments[1]
+    return secondArg !== undefined && ts.isIdentifier(secondArg) && secondArg.text === 'definition'
+  }
+  return false
+}
+
 function checkSlotWalk(root: string, fail: (msg: string) => void): { declared: number; registrations: number } {
   const vendorRoot = existsSync(join(root, 'vendor/dsh/packages')) ? join(root, 'vendor/dsh') : join(REPO_ROOT, 'vendor/dsh')
   const vendorSources = globSync('packages/**/src/**/*.{ts,tsx}', { cwd: vendorRoot }).map(rel =>
@@ -648,11 +679,14 @@ function checkSlotWalk(root: string, fail: (msg: string) => void): { declared: n
     const text = readFileSync(file, 'utf8')
     if (!text.includes('register')) continue
     const rel = posixRel(root, file)
-    if (rel === SLOT_WRAPPER_OWNER_FILE) continue
     const sf = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, resolveScriptKind(file))
     const loopVars = collectLocalLoopArrayBindings(sf, staticBindings)
     const visit = (node: ts.Node): void => {
       if (ts.isCallExpression(node)) {
+        if (rel === SLOT_WRAPPER_OWNER_FILE && isCompanySlotWrapperCall(node)) {
+          ts.forEachChild(node, visit)
+          return
+        }
         let isSlotRegistration = false
         let descriptorArg: ts.Expression | undefined
         if (isSlotsRegisterCall(node.expression)) {

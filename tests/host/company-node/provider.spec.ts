@@ -4,7 +4,7 @@
  *       Bearer POST、失败诊断、120s 超时与幂等 dispose；不把 token/路径写进 diagnostic。
  * 不证明：对端值班外壳、真实双节点网络、DSH manager 发布后的取消（后续 keyless/真实场景另证）。
  */
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { repositoryRoot as ROOT } from '../../../tools/lib/core/repository-layout.ts'
@@ -429,5 +429,42 @@ describe('BUG-976：acked+ok:false 与直连 ok:false 返回 error', () => {
     const result = await (await provider.start(makeRequest())).result
     expect(result.stopReason).toBe('error')
     expect(result.diagnostic).toContain('worker failed')
+  })
+
+  it('startHubRun 与 startRun 的 .catch 兜底记录告警并保持 fail-closed 错误文本', async () => {
+    const warnings: string[] = []
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation((...args: unknown[]) => {
+      warnings.push(args.map(String).join(' '))
+    })
+    try {
+      const badHubSeats: CompanyNodeSeatDirectory = {
+        self: 'ceo',
+        remoteSeat: seat => REMOTE_SEATS.remoteSeat(seat),
+        hub: {
+          companyId: 'co-test',
+          get url(): string {
+            throw new Error('hub url getter boom')
+          },
+        },
+      }
+      const hubProvider = providerWithFetch(waitingFetch, { seats: badHubSeats, hubToken: () => 'hub-token' })
+      const hubRes = await (await hubProvider.start(makeRequest())).result
+      expect(hubRes.stopReason).toBe('error')
+      expect(hubRes.diagnostic).toBe('company-node: consult to cfo failed')
+      expect(warnings.some(msg => msg.includes('company-node:consultHub:cfo'))).toBe(true)
+
+      const badResponseFetch: CompanyNodeFetch = async () => ({
+        get ok(): boolean {
+          throw new Error('response ok getter boom')
+        },
+      } as Response)
+      const remoteProvider = providerWithFetch(badResponseFetch, { seats: REMOTE_SEATS, token: () => 'peer-token' })
+      const remoteRes = await (await remoteProvider.start(makeRequest())).result
+      expect(remoteRes.stopReason).toBe('error')
+      expect(remoteRes.diagnostic).toBe('company-node: consult to cfo failed')
+      expect(warnings.some(msg => msg.includes('company-node:consultRemote:cfo'))).toBe(true)
+    } finally {
+      warnSpy.mockRestore()
+    }
   })
 })

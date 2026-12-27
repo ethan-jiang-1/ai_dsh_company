@@ -1088,18 +1088,28 @@ function isIdentifierReference(node: ts.Identifier): boolean {
 }
 
 function isDiscardedBindingReference(node: ts.Identifier): boolean {
-  const parent = node.parent
-  if (ts.isVoidExpression(parent) && parent.expression === node && ts.isExpressionStatement(parent.parent)) {
+  let expr: ts.Node = node
+  while (ts.isParenthesizedExpression(expr.parent)) {
+    expr = expr.parent
+  }
+  const parent = expr.parent
+  if (
+    ts.isVoidExpression(parent)
+    && parent.expression === expr
+    && (
+      ts.isExpressionStatement(parent.parent)
+      || (ts.isArrowFunction(parent.parent) && parent.parent.body === parent)
+    )
+  ) {
     return true
   }
-  if (ts.isExpressionStatement(parent) && parent.expression === node) {
+  if (ts.isExpressionStatement(parent) && parent.expression === expr) {
     return true
   }
   if (
     ts.isVariableDeclaration(parent)
-    && parent.initializer === node
+    && parent.initializer === expr
     && ts.isIdentifier(parent.name)
-    && parent.name.text.startsWith('_')
   ) {
     const aliasName = parent.name.text
     let scopeBlock: ts.Node = parent.parent
@@ -1165,24 +1175,33 @@ function classifyPromiseCatchCall(node: ts.Node, sf: ts.SourceFile, fullText: st
   if (!ts.isPropertyAccessExpression(callee) || callee.name.text !== 'catch') return 'none'
   const handler = node.arguments[0]
   if (handler === undefined || (!ts.isArrowFunction(handler) && !ts.isFunctionExpression(handler))) return 'none'
-  const rawHandler = fullText.slice(handler.getStart(sf), handler.getEnd())
-  if (rawHandler.includes('intentional-fallback:')) {
-    const firstParam = handler.parameters[0]
+  const handlerStart = handler.getStart(sf)
+  const handlerEnd = handler.getEnd()
+  const hasIntentionalComment = collectCommentRanges(sf, fullText).some(
+    range => range.pos >= handlerStart && range.end <= handlerEnd
+      && fullText.slice(range.pos, range.end).includes('intentional-fallback:'),
+  )
+  const firstParam = handler.parameters[0]
+  const isSilentBody = (): boolean => {
+    if (ts.isBlock(handler.body)) {
+      const stmts = handler.body.statements
+      if (stmts.length === 0) return true
+      const only = stmts[0]
+      return stmts.length === 1 && only !== undefined && ts.isReturnStatement(only)
+        && (only.expression === undefined || isSilentEmptyFallbackExpr(only.expression))
+    }
+    return isSilentEmptyFallbackExpr(handler.body)
+  }
+  if (hasIntentionalComment) {
     if (firstParam === undefined || !bindingReferencedInNode(firstParam.name, handler.body)) {
       return 'unfiltered-fallback'
     }
     return 'none'
   }
-  if (ts.isBlock(handler.body)) {
-    const stmts = handler.body.statements
-    if (stmts.length === 0) return 'silent'
-    const only = stmts[0]
-    if (stmts.length === 1 && only !== undefined && ts.isReturnStatement(only)) {
-      return only.expression === undefined || isSilentEmptyFallbackExpr(only.expression) ? 'silent' : 'none'
-    }
-    return 'none'
+  if (firstParam === undefined || !bindingReferencedInNode(firstParam.name, handler.body)) {
+    return isSilentBody() ? 'silent' : 'unfiltered-fallback'
   }
-  return isSilentEmptyFallbackExpr(handler.body) ? 'silent' : 'none'
+  return isSilentBody() ? 'silent' : 'none'
 }
 
 function checkTypeEscapesAndSmells(

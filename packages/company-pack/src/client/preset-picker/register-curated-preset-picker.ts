@@ -58,7 +58,6 @@ const BUILTIN_NAME_KEYS: Readonly<Record<string, CompanyKey>> = {
 
 interface RemoteRegistryView {
   readonly agentPresets: PresetRosterRemoteLike
-  readonly settings?: SettingsRemoteLike
 }
 
 function readSettingsRemote(

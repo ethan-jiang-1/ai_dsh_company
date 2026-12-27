@@ -9,14 +9,17 @@
 import { Context, Service } from '@deepseek-ai/cordis'
 export { Context, Service }
 
+/** Runtime dynamic-dispatch helper emitting `agent/created` without `as never` casts (no compile-time event-map check). */
 export function emitAgentCreated(ctx: Context, agent: unknown): void {
   Reflect.apply(Reflect.get(ctx, 'emit'), ctx, ['agent/created', { agent }])
 }
 
+/** Runtime dynamic-dispatch helper emitting `agent/disposed` without `as never` casts (no compile-time event-map check). */
 export function emitAgentDisposed(ctx: Context, agent: unknown): void {
   Reflect.apply(Reflect.get(ctx, 'emit'), ctx, ['agent/disposed', { agent }])
 }
 
+/** Runtime dynamic-dispatch helper calling `ctx.provide` without `as never` casts (no compile-time service-map check). */
 function provideSvc(ctx: Context, name: string, value: object): void {
   Reflect.apply(Reflect.get(ctx, 'provide'), ctx, [name, value])
 }

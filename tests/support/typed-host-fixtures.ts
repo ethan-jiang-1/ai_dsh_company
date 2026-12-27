@@ -13,7 +13,10 @@ export function asCommandId(raw: string): CommandId {
   return raw as CommandId
 }
 
-/** Type-checked service registration using `Reflect.apply` to avoid `as never` in test doubles. */
+/**
+ * Runtime dynamic-dispatch service registration using `Reflect.apply` to avoid `as never`
+ * and cross-realm `Context.sessions` merge collisions (no compile-time service-map check).
+ */
 export function provideTypedService(ctx: Context, key: string, service: object): void {
   const provide = Reflect.get(ctx, 'provide')
   if (typeof provide === 'function') {
@@ -21,7 +24,10 @@ export function provideTypedService(ctx: Context, key: string, service: object):
   }
 }
 
-/** Invoke a Cordis event via `Reflect.apply` without `as unknown as` casts on `Context`. */
+/**
+ * Runtime dynamic-dispatch Cordis event emitter using `Reflect.apply` to avoid `as unknown as`
+ * casts on `Context` (no compile-time event-map check).
+ */
 export function emitTypedHostEvent(ctx: Context, event: string, payload: unknown): void {
   const emit = Reflect.get(ctx, 'emit')
   if (typeof emit === 'function') {

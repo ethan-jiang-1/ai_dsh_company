@@ -635,7 +635,8 @@ export function MotionDossierTab({
         setCopyFeedback('copied')
         scheduleCopyReset()
       })
-      .catch(() => {
+      .catch((error: unknown) => {
+        warnUnlessAbort('company:motion-copy', error)
         if (!mountedRef.current) return
         setCopyFeedback('failed')
         scheduleCopyReset()

@@ -652,6 +652,39 @@ describe('读盘失败的分级告警（BUG-291 / BUG-302）', () => {
     } finally { log.restore() }
   })
 
+  it('可选 records-archive 缺失（workspace-file/not-found）不告警；越界与必选 records 缺失仍告警（BUG-291）', async () => {
+    const log = captureWarn()
+    try {
+      const notFound = { ok: false as const, error: { code: 'workspace-file/not-found' } }
+      const filesMissing = makeCultivationFiles({
+        workspaceFiles: {
+          list: async () => notFound,
+          read: async () => ({ ok: true as const, value: { text: '', eof: true } }),
+        },
+      }, id => id)
+      expect(await filesMissing.listArchivedRecords?.(sid('s1'), new AbortController().signal))
+        .toEqual({ ok: false, reason: 'dir-denied' })
+      expect(log.warns).toEqual([])
+
+      expect(await filesMissing.listRecords(sid('s1'), new AbortController().signal))
+        .toEqual({ ok: false, reason: 'dir-denied' })
+      expect(log.warns).toHaveLength(1)
+      expect(log.warns[0]).toContain('.dsh-company/cultivation/records')
+
+      const outside = { ok: false as const, error: { code: 'workspace-file/outside-workspace' } }
+      const filesOutside = makeCultivationFiles({
+        workspaceFiles: {
+          list: async () => outside,
+          read: async () => ({ ok: true as const, value: { text: '', eof: true } }),
+        },
+      }, id => id)
+      expect(await filesOutside.listArchivedRecords?.(sid('s1'), new AbortController().signal))
+        .toEqual({ ok: false, reason: 'dir-denied' })
+      expect(log.warns).toHaveLength(2)
+      expect(log.warns[1]).toContain('records-archive')
+    } finally { log.restore() }
+  })
+
   it('取消（gateway/cancelled）与已 abort 的请求都不告警，但仍是 dir-denied', async () => {
     const log = captureWarn()
     try {

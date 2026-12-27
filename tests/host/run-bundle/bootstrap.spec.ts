@@ -18,7 +18,8 @@ import { homedir, tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
 import { repositoryRoot as ROOT } from '../../../tools/lib/core/repository-layout.ts'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import * as safeFile from '../../../packages/company-pack/src/host/fs/safe-file.ts'
 import { apply } from '../../../packages/company-pack/src/index.ts'
 import { provideTypedService } from '../../support/typed-host-fixtures.ts'
 import { loadCompanyFixture } from '../../support/company-fixture.ts'
@@ -731,6 +732,35 @@ describe('BUG-1028：applyBootstrap 写闸前不得创建工作区目录', () =>
       expect(res.created).toEqual([])
       expect(res.warnings.length).toBeGreaterThan(0)
     } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
+
+  it('applyBootstrap replace 失败且父目录复检抛异常时走 warnUnlessMissingFile 且不误删 tmp', () => {
+    const root = mkdtempSync(join(tmpdir(), 'bootstrap-recheck-'))
+    const ws = join(root, 'ws')
+    const subDir = join(ws, '.dsh-company/kb')
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const renameSpy = vi.spyOn(safeFile, 'renameHostPath').mockImplementationOnce(() => {
+      rmSync(subDir, { recursive: true, force: true })
+      throw new Error('simulated rename failure')
+    })
+    try {
+      mkdirSync(subDir, { recursive: true })
+      const res = applyBootstrap({
+        workspace: ws,
+        contentDir: root,
+        creates: 1,
+        skips: 0,
+        warnings: [],
+        entries: [{ rel: '.dsh-company/kb/a.md', kind: 'file', action: 'create', mode: 'replace', payload: { kind: 'content', text: 'NEW' } }],
+      })
+      expect(res.created).toEqual([])
+      expect(res.warnings.some(w => w.includes('simulated rename failure'))).toBe(true)
+      expect(renameSpy).toHaveBeenCalledTimes(1)
+    } finally {
+      renameSpy.mockRestore()
+      warnSpy.mockRestore()
       rmSync(root, { recursive: true, force: true })
     }
   })

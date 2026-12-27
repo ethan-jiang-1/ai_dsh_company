@@ -465,4 +465,28 @@ describe('checks/gates/cordis-health', () => {
     expect(failures.some(m => m.includes('cordis-tool-timeout:') && m.includes('importedTool'))).toBe(true)
     expect(failures.some(m => m.includes('cordis-tool-timeout:') && m.includes('index_no_timeout'))).toBe(true)
   })
+
+  it('cordis-slot-walk only exempts buildCompanySlotRecord inside registerCompanySlotEntry, not the whole company-slot-register.ts file', () => {
+    const wrapperRoot = createHealthyFixture()
+    writeFixtureFile(
+      wrapperRoot,
+      'packages/company-pack/src/client/contract/company-slot-register.ts',
+      [
+        'function buildCompanySlotRecord(def: unknown) { return def }',
+        'export function registerCompanySlotEntry(slots: { register: (d: unknown, c: unknown) => void }, def: unknown, cmp: unknown) {',
+        '  return slots.register(buildCompanySlotRecord(def), cmp)',
+        '}',
+        'export function registerCompanySlot(slots: { inject: (n: string, cb: () => void) => void; register: (d: unknown, c: unknown) => void }, definition: { name: string }, cmp: unknown) {',
+        '  slots.inject(definition.name, () => registerCompanySlotEntry(slots, definition, cmp))',
+        '}',
+        'export function rogue(slots: { register: (d: unknown, c: unknown) => void }, cmp: unknown) {',
+        "  return slots.register({ name: 'rogue.undeclared.slot' }, cmp)",
+        '}',
+      ].join('\n'),
+    )
+    const failures = runGate(wrapperRoot)
+    expect(failures.some(m => m.includes('cordis-slot-walk:') && m.includes('rogue.undeclared.slot'))).toBe(true)
+    expect(failures.some(m => m.includes('buildCompanySlotRecord'))).toBe(false)
+    expect(failures.some(m => m.includes("描述符 'definition'"))).toBe(false)
+  })
 })

@@ -163,14 +163,21 @@ export function asWindowReader(
  * @param leadOf - 子代理会话归到 Lead（读取经 Lead 的工作区身份）。
  */
 export function makeCultivationFiles(remote: RemoteNamespaceFace, leadOf: (sessionId: SessionId) => SessionId): CultivationFiles {
-  const listDir = async (sessionId: SessionId, dir: string, signal: AbortSignal): Promise<DirListing> => {
+  const listDir = async (
+    sessionId: SessionId,
+    dir: string,
+    signal: AbortSignal,
+    options?: { readonly optional?: boolean },
+  ): Promise<DirListing> => {
     try {
       const result = await remote.workspaceFiles.list(leadOf(sessionId), dir, signal)
       // 静默 null 曾让「面板说读不到、盘上明明有」无从诊断（BUG-291）：失败必须点名目录与原因。
       if (!result.ok) {
-        // React 切页签/卸载触发的 AbortController 取消（gateway/cancelled）属于正常中断，不刷告警污染控制台。
+        // React 切页签/卸载触发的 AbortController 取消（gateway/cancelled）属于正常中断；
+        // 可选目录（如按需创建的 records-archive/）的 workspace-file/not-found 属于合法空态，不刷告警。
         const code = (result as { readonly error?: { readonly code?: unknown } }).error?.code
-        if (!signal.aborted && code !== 'gateway/cancelled') {
+        const optionalMissing = options?.optional === true && code === 'workspace-file/not-found'
+        if (!signal.aborted && code !== 'gateway/cancelled' && !optionalMissing) {
           // 代号而不是中文（BUG-302）：这里的结果会进面板文案，翻译必须由字典做。
           console.warn(`[company] dir listing denied: ${dir}`, JSON.stringify(result))
         }
@@ -199,7 +206,7 @@ export function makeCultivationFiles(remote: RemoteNamespaceFace, leadOf: (sessi
     readHead: (sessionId, path, signal) => asWindowReader(readText(path, 240))(sessionId, signal),
     readJournalMore: (sessionId, path, signal) => asWindowReader(readText(path, JOURNAL_MORE_LIMIT))(sessionId, signal),
     listRecords: (sessionId, signal) => listDir(sessionId, RUN_BUNDLE_PATHS.records, signal),
-    listArchivedRecords: (sessionId, signal) => listDir(sessionId, RUN_BUNDLE_PATHS.recordsArchive, signal),
+    listArchivedRecords: (sessionId, signal) => listDir(sessionId, RUN_BUNDLE_PATHS.recordsArchive, signal, { optional: true }),
     readRecordHead: (sessionId, path, signal) => asWindowReader(readText(path, 60))(sessionId, signal),
     readRecord: (sessionId, path, signal) => readText(path, RECORD_READ_LIMIT)(sessionId, signal),
   }

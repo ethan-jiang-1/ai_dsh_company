@@ -1,9 +1,16 @@
 // @vitest-environment happy-dom
 /** Wave W2 `userText` 语义芯片（@角色 / REQ-### / MR-###）与 keyed ReferenceChip 渲染单测。 */
-import { act, createElement, useSyncExternalStore, type ComponentProps } from 'react'
+import { act, createElement, useSyncExternalStore } from 'react'
 import { createRoot } from 'react-dom/client'
 import { describe, expect, it, vi } from 'vitest'
-import { asSessionId, makeCompanyT, makeSessionListState, makeSessionSummary } from '../../support/typed-client-fixtures.ts'
+import {
+  asSessionId,
+  makeCompanyT,
+  makeSessionListState,
+  makeSessionsMapHook,
+  makeSessionSummary,
+  makeStandardSessionSlotProps,
+} from '../../support/typed-client-fixtures.ts'
 import { en, zh } from '../../../packages/company-pack/src/client/locales.ts'
 import {
   COMPANY_REQ_RULE_ID,
@@ -72,14 +79,26 @@ describe('Wave W2 company userText rules', () => {
     document.body.append(host)
     const root = createRoot(host)
 
+    const companySessions = makeSessionsMapHook({
+      byId: {
+        's-role-1': { projectionValues: { agentPreset: 'ceo' } },
+        's-req-1': { projectionValues: { agentPreset: 'ceo' } },
+        's-role-2': { projectionValues: { agentPreset: 'ceo' } },
+      },
+    })
+
     await act(async () => {
       root.render(createElement(CompanyRoleReference, {
+        ...makeStandardSessionSlotProps(asSessionId('s-role-1'), {
+          useSessions: companySessions,
+          useProjection: () => undefined,
+        }),
         node: { id: COMPANY_ROLE_RULE_ID, start: 0, end: 7, data: { roleId: 'vp-eng', raw: '@vp-eng' } },
         raw: '@vp-eng',
         interactive: true,
         openRole,
         t: makeT(zh),
-      } satisfies Pick<ComponentProps<typeof CompanyRoleReference>, 'node' | 'raw' | 'interactive' | 'openRole' | 't'> as ComponentProps<typeof CompanyRoleReference>))
+      }))
     })
     const roleBtn = host.querySelector('[data-ref-chip="session"]') as HTMLButtonElement | null
     expect(roleBtn).not.toBeNull()
@@ -91,12 +110,16 @@ describe('Wave W2 company userText rules', () => {
 
     await act(async () => {
       root.render(createElement(CompanyReqReference, {
+        ...makeStandardSessionSlotProps(asSessionId('s-req-1'), {
+          useSessions: companySessions,
+          useProjection: () => undefined,
+        }),
         node: { id: COMPANY_REQ_RULE_ID, start: 0, end: 7, data: { refId: 'REQ-001', kind: 'REQ', raw: 'REQ-001' } },
         raw: 'REQ-001',
         interactive: true,
         openReq,
         t: makeT(en),
-      } satisfies Pick<ComponentProps<typeof CompanyReqReference>, 'node' | 'raw' | 'interactive' | 'openReq' | 't'> as ComponentProps<typeof CompanyReqReference>))
+      }))
     })
     const reqBtn = host.querySelector('[data-ref-chip="file"]') as HTMLButtonElement | null
     expect(reqBtn).not.toBeNull()
@@ -107,12 +130,16 @@ describe('Wave W2 company userText rules', () => {
     // Non-interactive preview renders static span without button activation
     await act(async () => {
       root.render(createElement(CompanyRoleReference, {
+        ...makeStandardSessionSlotProps(asSessionId('s-role-2'), {
+          useSessions: companySessions,
+          useProjection: () => undefined,
+        }),
         node: { id: COMPANY_ROLE_RULE_ID, start: 0, end: 4, data: { roleId: 'ceo', raw: '@ceo' } },
         raw: '@ceo',
         interactive: false,
         openRole,
         t: makeT(en),
-      } satisfies Pick<ComponentProps<typeof CompanyRoleReference>, 'node' | 'raw' | 'interactive' | 'openRole' | 't'> as ComponentProps<typeof CompanyRoleReference>))
+      }))
     })
     expect(host.querySelector('button[data-ref-chip]')).toBeNull()
     expect(host.querySelector('span[data-ref-chip="session"]')?.textContent).toContain('CEO')
@@ -175,25 +202,27 @@ describe('Wave W2 company userText rules', () => {
     await act(async () => {
       root.render(createElement('div', null,
         createElement(CompanyRoleReference, {
-          sessionId: asSessionId('s1'),
-          useSessions,
-          useProjection: () => undefined,
+          ...makeStandardSessionSlotProps(asSessionId('s1'), {
+            useSessions,
+            useProjection: () => undefined,
+          }),
           node: { id: COMPANY_ROLE_RULE_ID, start: 0, end: 4, data: { roleId: 'ceo', raw: '@ceo' } },
           raw: '@ceo',
           interactive: true,
           openRole,
           t: makeT(zh),
-        } as ComponentProps<typeof CompanyRoleReference>),
+        }),
         createElement(CompanyReqReference, {
-          sessionId: asSessionId('s1'),
-          useSessions,
-          useProjection: () => undefined,
+          ...makeStandardSessionSlotProps(asSessionId('s1'), {
+            useSessions,
+            useProjection: () => undefined,
+          }),
           node: { id: COMPANY_REQ_RULE_ID, start: 0, end: 7, data: { refId: 'REQ-001', kind: 'REQ', raw: 'REQ-001' } },
           raw: 'REQ-001',
           interactive: true,
           openReq,
           t: makeT(zh),
-        } as ComponentProps<typeof CompanyReqReference>),
+        }),
       ))
     })
 
@@ -209,6 +238,32 @@ describe('Wave W2 company userText rules', () => {
 
     expect(host.querySelector(`.${companyUserTextCss['wk-role-chip-wrap']}`)).not.toBeNull()
     expect(host.querySelector(`.${companyUserTextCss['wk-req-chip-wrap']}`)).not.toBeNull()
+
+    act(() => { root.unmount() })
+    host.remove()
+  })
+
+  it('独立组件未注入 useSessions/useProjection 时仍保留预览渲染（noopHook 回退路径）', async () => {
+    const openRole = vi.fn()
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    const props = {
+      ...makeStandardSessionSlotProps(asSessionId('s-standalone')),
+      node: { id: COMPANY_ROLE_RULE_ID, start: 0, end: 7, data: { roleId: 'vp-eng' as const, raw: '@vp-eng' } },
+      raw: '@vp-eng',
+      interactive: true,
+      openRole,
+      t: makeT(zh),
+    }
+    Reflect.deleteProperty(props, 'sessionId')
+    Reflect.deleteProperty(props, 'useSessions')
+    Reflect.deleteProperty(props, 'useProjection')
+
+    await act(async () => {
+      root.render(createElement(CompanyRoleReference, props))
+    })
+    expect(host.querySelector('[data-ref-chip="session"]')?.textContent).toContain('VP-Eng')
 
     act(() => { root.unmount() })
     host.remove()

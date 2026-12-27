@@ -526,4 +526,41 @@ describe('company-static-audit · 破壁 2 收口（异步注释豁免与 void e
     expect(report.metrics.unfilteredFallbackCatch).toBe(3)
     expect(report.violations.some(v => v.rule === 'R4:hygiene-ratchet' && v.file === rel)).toBe(true)
   })
+
+  it('括号 void (err)、箭头体 () => void err、非下划线别名、无参 .catch 与字符串字面量伪造 intentional-fallback 均被拦截', () => {
+    const rel = 'packages/company-pack/src/host/r4-blind-review-bypasses.ts'
+    const report = runVirtual(rel, `
+      export function badParenVoid(p: Promise<unknown>) {
+        return p.catch((err: unknown) => { void (err); return { ok: false as const, reason: 'read-failed' } })
+      }
+      export function badArrowVoid(p: Promise<unknown>) {
+        return p.catch((err: unknown) => void err)
+      }
+      export function badArrowParenVoid(p: Promise<unknown>) {
+        return p.catch((err: unknown) => void (err))
+      }
+      export function badNonUnderscoreAlias(p: Promise<unknown>) {
+        return p.catch((err: unknown) => { const alias = err; void alias; return { ok: false as const, reason: 'read-failed' } })
+      }
+      export function badNoParamObject(p: Promise<unknown>) {
+        return p.catch(() => ({ ok: false as const, reason: 'read-failed' }))
+      }
+      export function badStringLiteralMarker(p: Promise<unknown>) {
+        return p.catch((err: unknown) => { const tag = 'intentional-fallback: fake'; void tag; void err; return { ok: false as const, reason: 'read-failed' } })
+      }
+      export function badSyncParenVoid() {
+        try { throw new Error('x') } catch (err) { /* intentional-fallback: ignore */ void (err); return undefined }
+      }
+      export function badSyncAlias() {
+        try { throw new Error('x') } catch (err) { /* intentional-fallback: ignore */ const alias = err; void alias; return undefined }
+      }
+      export function goodArrowLogger(p: Promise<unknown>, warn: (e: unknown) => void) {
+        return p.catch((error: unknown) => { warn(error); return { ok: false as const, reason: 'read-failed' } })
+      }
+    `, { baselines: { srcUnfilteredFallbackCatch: {}, srcSilentCatchReturn: {} }, r4Caps: { silentCatch: 0, silentPromiseCatch: 0 } })
+    expect(report.metrics.unfilteredFallbackCatch).toBe(6)
+    expect(report.metrics.silentPromiseCatch).toBe(2)
+    expect(report.violations.some(v => v.rule === 'R4:hygiene-ratchet' && v.file === rel)).toBe(true)
+    expect(report.violations.some(v => v.rule === 'R4:silent-promise-catch' && v.file === rel)).toBe(true)
+  })
 })

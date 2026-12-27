@@ -235,6 +235,79 @@ export function makeToolResultNode(input: {
   }
 }
 
+function unexpectedStandardHook(): never {
+  throw new Error('Unexpected standard slot hook call in unit test')
+}
+
+type SessionStandardPropsBase = Omit<PropsRuntime<'sidebar.right.pane.tab'>, 'useTabInfo'>
+
+const UNUSED_INPUT_ACTIONS: SessionStandardPropsBase['inputActions'] = {
+  captureInsertion: unexpectedStandardHook,
+  insertText: unexpectedStandardHook,
+  insertQuote: unexpectedStandardHook,
+  setDraft: unexpectedStandardHook,
+  persistDraft: unexpectedStandardHook,
+  addAttachments: unexpectedStandardHook,
+  removeAttachment: unexpectedStandardHook,
+  pruneAttachments: unexpectedStandardHook,
+  submit: unexpectedStandardHook,
+}
+
+/**
+ * Complete `SessionStandardProps & GlobalStandardProps` defaults where every unused hook
+ * throws loudly at runtime, avoiding partial `as ComponentProps<...>` casts in unit specs.
+ * Compile-time checks fail whenever upstream adds a new required standard prop.
+ */
+export function makeStandardSessionSlotProps(
+  sessionId: SessionId,
+  overrides?: {
+    readonly useSessions?: SessionStandardPropsBase['useSessions']
+    readonly useProjection?: SessionStandardPropsBase['useProjection']
+    readonly useResource?: SessionStandardPropsBase['useResource']
+  },
+): SessionStandardPropsBase {
+  return {
+    sessionId,
+    useSession: unexpectedStandardHook,
+    useSessionStatus: unexpectedStandardHook,
+    useProjection: overrides?.useProjection ?? unexpectedStandardHook,
+    useAccess: unexpectedStandardHook,
+    useConversation: unexpectedStandardHook,
+    useInput: unexpectedStandardHook,
+    inputActions: UNUSED_INPUT_ACTIONS,
+    useChat: unexpectedStandardHook,
+    usePanelInfo: unexpectedStandardHook,
+    useContextMenu: unexpectedStandardHook,
+    useRemoteAccess: unexpectedStandardHook,
+    useSessions: overrides?.useSessions ?? unexpectedStandardHook,
+    useSessionRetainInfo: unexpectedStandardHook,
+    useSessionAccess: unexpectedStandardHook,
+    useWorkspaces: unexpectedStandardHook,
+    useWorkspaceAccess: unexpectedStandardHook,
+    useDocumentPortal: unexpectedStandardHook,
+    useDocumentViewport: unexpectedStandardHook,
+    useTheme: unexpectedStandardHook,
+    useResource: overrides?.useResource ?? unexpectedStandardHook,
+  }
+}
+
+export interface TestResourceSnapshot<T> {
+  readonly status: 'none' | 'loading' | 'live' | 'failed'
+  readonly value: T | undefined
+  readonly failure: {
+    readonly message: string
+    readonly code?: string | undefined
+    readonly details?: Readonly<Record<string, unknown>> | undefined
+  } | undefined
+}
+
+/** Single-protocol `useResource` adapter matching vendor `useResource` test fixtures. */
+export function makeProtocolResourceHook<T>(
+  read: (address: string) => TestResourceSnapshot<T>,
+): SessionStandardPropsBase['useResource'] {
+  return ((address: string) => read(address)) as SessionStandardPropsBase['useResource']
+}
+
 export function makeStartupRemote(overrides?: {
   readonly workspaceFiles?: Partial<StartupHandlersRemote['workspaceFiles']>
   readonly commands?: Partial<StartupHandlersRemote['commands']>

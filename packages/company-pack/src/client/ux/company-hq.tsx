@@ -83,6 +83,7 @@ import { SegmentedTabPanels } from '../contract/SegmentedTabPanels.tsx'
 import { formatAttentionWhat } from '../contract/attention-format.ts'
 import { readPresetFromSnapshot } from '../contract/RoleBadge.tsx'
 import { cx } from '../contract/cx.ts'
+import { warnUnlessAbort } from '../../lib/shared/error-message.ts'
 import s from './company-hq.module.css'
 import uxSharedCss from './ux-shared.module.css'
 import {
@@ -587,7 +588,10 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
     const controller = new AbortController()
     void readPendingAcrossSessions(pageHistory, targets, controller.signal)
       .then((rebuilt) => { if (!controller.signal.aborted) setHistoryScanState(finishHistoryScan(historyScan.idsKey, rebuilt)) })
-      .catch(() => { if (!controller.signal.aborted) setHistoryScanState(failHistoryScan(historyScan.idsKey, targets.length)) })
+      .catch((error: unknown) => {
+        warnUnlessAbort('company:hq history-scan', error)
+        if (!controller.signal.aborted) setHistoryScanState(failHistoryScan(historyScan.idsKey, targets.length))
+      })
     return () => { controller.abort() }
   // eslint-disable-next-line react-hooks/exhaustive-deps -- targets identity is encoded in historyScan.idsKey
   }, [historyScan.idsKey, historyScan.pulseKey, pageHistory, useSharedHistory, sharedHistory, primaryCwd, knownCultivationIds.size])

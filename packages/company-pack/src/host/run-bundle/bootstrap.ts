@@ -471,7 +471,12 @@ export function applyBootstrap(plan: BootstrapPlan): BootstrapResult {
         } catch (error) {
           // BUG-1072：仅当父目录 realpath 未发生漂移时才删除临时文件，防跟随被替换软链删盘外文件。
           let sameParent = false
-          try { sameParent = realpathStrict(dirname(target)) === expectedParentReal } catch { sameParent = false }
+          try {
+            sameParent = realpathStrict(dirname(target)) === expectedParentReal
+          } catch (parentError: unknown) {
+            warnUnlessMissingFile('company-pack:bootstrap recheck parent', parentError)
+            sameParent = false
+          }
           if (sameParent) {
             try {
               unlinkHostPath(temporary)

@@ -25,10 +25,19 @@ import {
   parseCompanyRoleTarget,
   registerCompanyResources,
   RoleProfileTab,
+  type CompanyMotionResourceData,
+  type CompanyRoleResourceData,
 } from '../../../packages/company-pack/src/client/ux/company-resources.tsx'
 import { RUN_BUNDLE_PATHS } from '../../../packages/company-pack/src/lib/shared/run-bundle-paths.ts'
 import { createCompanySlotRuntime, declareTestSlots } from '../../support/company-slot-runtime.ts'
-import { asSessionId, makeCompanyT, makeSidebarTabInfo } from '../../support/typed-client-fixtures.ts'
+import {
+  asSessionId,
+  makeCompanyT,
+  makeProtocolResourceHook,
+  makeSidebarTabInfo,
+  makeStandardSessionSlotProps,
+  type TestResourceSnapshot,
+} from '../../support/typed-client-fixtures.ts'
 import companyResourcesCss from '../../../packages/company-pack/src/client/ux/company-resources.module.css'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -40,13 +49,27 @@ type RoleProps = ComponentProps<typeof RoleProfileTab>
 const motionEl = (
   p: Pick<MotionProps, 'sessionId' | 'useTabInfo' | 'openFinal' | 'openCultivation' | 't'>
     & Partial<Pick<MotionProps, 'runCheck' | 'readDraftPreview' | 'requestRevision' | 'onCopyBrief' | 'reloadResource'>>
-    & { readonly useResource: (uri: string) => unknown },
-) => createElement(MotionDossierTab, p as MotionProps)
+    & { readonly useResource: (uri: string) => TestResourceSnapshot<CompanyMotionResourceData> },
+) => {
+  const useResource = makeProtocolResourceHook(p.useResource)
+  return createElement(MotionDossierTab, {
+    ...makeStandardSessionSlotProps(p.sessionId, { useResource }),
+    ...p,
+    useResource,
+  })
+}
 const roleEl = (
   p: Pick<RoleProps, 'sessionId' | 'useTabInfo' | 'startRoleSession' | 'openCultivation' | 'openMotion' | 't'>
     & Partial<Pick<RoleProps, 'reloadResource'>>
-    & { readonly useResource: (uri: string) => unknown },
-) => createElement(RoleProfileTab, p as RoleProps)
+    & { readonly useResource: (uri: string) => TestResourceSnapshot<CompanyRoleResourceData> },
+) => {
+  const useResource = makeProtocolResourceHook(p.useResource)
+  return createElement(RoleProfileTab, {
+    ...makeStandardSessionSlotProps(p.sessionId, { useResource }),
+    ...p,
+    useResource,
+  })
+}
 
 describe('Wave W2 company resource URIs & views', () => {
   it('BUG-987：编解码 company-motion:// 与 company-role:// 地址并拒绝畸形/越界路径', () => {
@@ -1168,6 +1191,34 @@ describe('Wave W2 company resource URIs & views', () => {
     await act(async () => { copyBtn.click(); await Promise.resolve() })
     expect(copiedTexts).toHaveLength(1)
     expect(copiedTexts[0]).not.toContain('.dsh-company/')
+
+    // 3b) Copy failure logs warning and switches feedback to failed state
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    try {
+      await act(async () => {
+        root.render(createElement(MotionDossierTab, {
+          sessionId: 's-1' as SessionId,
+          useTabInfo: () => ({ tab: { id: 'tab-m3', contentId: address } }),
+          useResource: () => snapshot,
+          openFinal: vi.fn(),
+          openCultivation: vi.fn(),
+          runCheck,
+          readDraftPreview,
+          requestRevision: (sid: SessionId, prompt: string) => { revisionPrompts.push({ sid, prompt }) },
+          onCopyBrief: () => Promise.reject(new Error('clipboard blocked')),
+          t: makeT(zh),
+        } as ComponentProps<typeof MotionDossierTab>))
+      })
+      const failCopyBtn = host.querySelector('[data-motion-copy-brief]') as HTMLButtonElement
+      await act(async () => {
+        failCopyBtn.click()
+        await Promise.resolve()
+        await Promise.resolve()
+      })
+      expect(warnSpy.mock.calls.some(call => String(call[0]).includes('company:motion-copy'))).toBe(true)
+    } finally {
+      warnSpy.mockRestore()
+    }
 
     // 4) Unified 1-button pre-delivery check runs req -> prd -> delivery sequentially
     const unifiedBtn = host.querySelector('[data-motion-unified-check]') as HTMLButtonElement

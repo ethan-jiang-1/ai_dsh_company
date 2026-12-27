@@ -119,15 +119,24 @@ export function useHqCollaborationData({
       Promise.all(
         ROLE_IDS.map(async (roleId) => {
           const res = await readWorkspaceFile(primaryId, `${RUN_BUNDLE_PATHS.kb}/${roleId}/interface.md`, INTERFACE_CARD_READ_LIMIT, controller.signal)
-            .catch(() => ({ ok: false as const, reason: 'read-failed' }))
+            .catch((error: unknown) => {
+              warnUnlessAbort(`company:hq role-interface ${roleId}`, error)
+              return { ok: false as const, reason: 'read-failed' }
+            })
           const card = res.ok ? parseRoleInterfaceCard(res.text) : null
           return [roleId, card, res.ok && !res.eof] as const
         }),
       ),
       readWorkspaceFile(primaryId, RUN_BUNDLE_PATHS.collaborationInbox, COLLABORATION_INBOX_READ_LIMIT, controller.signal)
-        .catch(() => ({ ok: false as const, reason: 'read-failed' })),
+        .catch((error: unknown) => {
+          warnUnlessAbort('company:hq collaboration-inbox', error)
+          return { ok: false as const, reason: 'read-failed' }
+        }),
       readWorkspaceFile(primaryId, RUN_BUNDLE_PATHS.collaborationPulse, COLLABORATION_PULSE_READ_LIMIT, controller.signal)
-        .catch(() => ({ ok: false as const, reason: 'read-failed' })),
+        .catch((error: unknown) => {
+          warnUnlessAbort('company:hq collaboration-pulse', error)
+          return { ok: false as const, reason: 'read-failed' }
+        }),
     ]).then(async ([entries, inboxRes, pulseRes]) => {
       if (controller.signal.aborted) return
       const next: Partial<Record<RoleId, RoleInterfaceCard>> = {}
@@ -229,10 +238,16 @@ export function useHqCharterData({
     ))
     void Promise.all([
       readCompanyDoc !== undefined
-        ? readCompanyDoc(primaryId, controller.signal).catch(() => ({ ok: false as const, reason: 'read-failed' }))
+        ? readCompanyDoc(primaryId, controller.signal).catch((error: unknown) => {
+          warnUnlessAbort('company:hq charter', error)
+          return { ok: false as const, reason: 'read-failed' }
+        })
         : Promise.resolve({ ok: false as const, reason: 'unavailable' }),
       readPolicyLines !== undefined
-        ? readPolicyLines(primaryId, controller.signal).catch(() => ({ ok: false as const, reason: 'read-failed' }))
+        ? readPolicyLines(primaryId, controller.signal).catch((error: unknown) => {
+          warnUnlessAbort('company:hq policy-lines', error)
+          return { ok: false as const, reason: 'read-failed' }
+        })
         : Promise.resolve({ ok: false as const, reason: 'unavailable' }),
     ]).then(([companyRes, policyRes]) => {
       if (controller.signal.aborted) return
