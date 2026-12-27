@@ -10,13 +10,6 @@
 
 | 缺陷卡 | 严重级 | 状态 | 一句话 |
 |---|---|---|---|
-| [BUG-1242](BUG-1242-ops-headline-ignores-active-delegations.md) | P1 | 调查中 | 本案现场顶部在有 seat 时无视 activeDelegations：在跑的工作流被说成「已交稿 / 暂无在途协同」 |
-| [BUG-1243](BUG-1243-company-data-stream-window-not-session-scoped.md) | P1 | 调查中 | useCompanyData 的 streamWindow 未按会话归属：切换会话首帧把旧会话任务/活动并进新会话 |
-| [BUG-1244](BUG-1244-seat-unknown-mode-coerced-to-continuable.md) | P2 | 调查中 | mergeExecutiveSeats 把 presence 行的 unknown mode 强制成 continuable → 错显示「推门直聊」/错 mode |
-| [BUG-1245](BUG-1245-seat-running-overrides-explicit-failed.md) | P1 | 调查中 | authoritative tree 的 running 盖掉 presence 行明确的 failed：遇阻标签与「一键重派」消失 |
-| [BUG-1246](BUG-1246-delegation-flow-terminal-failure-shows-idle.md) | P2 | 调查中 | DelegationFlowPanel 的 stateOf 忽略 terminal 失败：failed/interrupted 节点给 idle 状态点 |
-| [BUG-1247](BUG-1247-tasks-action-count-ignores-stream-overlay.md) | P2 | 调查中 | TasksAction 头的「任务板 (N)」只读 agentTeam 投影，不含 follow 流 overlay → 与看板数不一致 |
-| [BUG-1248](BUG-1248-recent-drafts-cap-eight-silent.md) | P2 | 调查中 | listRecentMotionDrafts 截在 8 条却打印「8 份草稿」：无 capped、最老动议的过程稿先被丢 |
 | [BUG-1250](BUG-1250-coaching-scene-clipped-double-brace.md) | P2 | 调查中 | coaching.sceneClipped 用了双大括号 {{limit}}：翻译后显示字面量 {6000} |
 | [BUG-1252](BUG-1252-subagent-chat-title-root-overridden.md) | P1 | 调查中 | subagent-chat-title 把所有 subagentchat 页签（含根会话）都改名：根会话显示「成员对话」 |
 | [BUG-1253](BUG-1253-sidebar-tree-keyboard-arrow-semantics.md) | P2 | 调查中 | 侧栏树键盘 ←/→ 语义错：leaf 的 ← 跳到平级上一行，展开行的 → 跳到下一行而不是首个子项 |

@@ -1,11 +1,18 @@
 # fixed_bugs/ · 已修复缺陷卡（L0 热池）
 
-从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 172 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN+`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
+从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 179 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN+`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
 
 ## L0 热池清单（按编号倒序）
 
 | BUG | 状态 | opened | 标题 |
 |---|---|---|---|
+| [BUG-1248](BUG-1248-recent-drafts-cap-eight-silent.md) | 已修 | 2026-12-27 | BUG-1248：listRecentMotionDrafts 截在 8 条却打印「8 份草稿」：无 capped、最老动议的过程稿先被丢 |
+| [BUG-1247](BUG-1247-tasks-action-count-ignores-stream-overlay.md) | 已结 | 2026-12-27 | BUG-1247：TasksAction 头的「任务板 (N)」只读 agentTeam 投影，不含 follow 流 overlay → 与看板数不一致 |
+| [BUG-1246](BUG-1246-delegation-flow-terminal-failure-shows-idle.md) | 已修 | 2026-12-27 | BUG-1246：DelegationFlowPanel 的 stateOf 忽略 terminal 失败：failed/interrupted 节点给 idle 状态点 |
+| [BUG-1245](BUG-1245-seat-running-overrides-explicit-failed.md) | 已修 | 2026-12-27 | BUG-1245：authoritative tree 的 running 盖掉 presence 行明确的 failed：遇阻标签与「一键重派」消失 |
+| [BUG-1244](BUG-1244-seat-unknown-mode-coerced-to-continuable.md) | 已修 | 2026-12-27 | BUG-1244：mergeExecutiveSeats 把 presence 行的 unknown mode 强制成 continuable → 错显示「推门直聊」/错 mode |
+| [BUG-1243](BUG-1243-company-data-stream-window-not-session-scoped.md) | 已修 | 2026-12-27 | BUG-1243：useCompanyData 的 streamWindow 未按会话归属：切换会话首帧把旧会话任务/活动并进新会话 |
+| [BUG-1242](BUG-1242-ops-headline-ignores-active-delegations.md) | 已修 | 2026-12-27 | BUG-1242：本案现场顶部在有 seat 时无视 activeDelegations：在跑的工作流被说成「已交稿 / 暂无在途协同」 |
 | [BUG-1241](BUG-1241-composed-preset-fallback-cached-forever.md) | 已结 | 2026-12-27 | BUG-1241（非缺陷/撤回：原诊断被证伪；保留防御性护栏） |
 | [BUG-1240](BUG-1240-strategy-wiki-dir-named-auto-unsavable.md) | 已修 | 2026-12-27 | BUG-1240：wiki 目录名字面量叫 “auto” 永远存不进去（host 把 auto 解析成 null） |
 | [BUG-1239](BUG-1239-preset-header-label-stale-on-roster-refresh.md) | 已修 | 2026-12-27 | BUG-1239：CuratedPresetHeaderLabel 只订阅 snapshot.status：roster 刷新后 name/description 不更新 |

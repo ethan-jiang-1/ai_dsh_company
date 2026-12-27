@@ -54,13 +54,13 @@ intent: 一页看全本轮抓到的缺陷与聚类，逐条可点回卡；只报
 
 ### desk / host 状态（BUG-1242..1249）
 
-| [BUG-1242](../../bugs/BUG-1242-ops-headline-ignores-active-delegations.md) | P1 | 本案现场顶部在有 seat 时无视 activeDelegations：在跑的工作流被说成「已交稿 / 暂无在途协同」 |
-| [BUG-1243](../../bugs/BUG-1243-company-data-stream-window-not-session-scoped.md) | P1 | useCompanyData 的 streamWindow 未按会话归属：切换会话首帧把旧会话任务/活动并进新会话 |
-| [BUG-1244](../../bugs/BUG-1244-seat-unknown-mode-coerced-to-continuable.md) | P2 | mergeExecutiveSeats 把 presence 行的 unknown mode 强制成 continuable → 错显示「推门直聊」/错 mode |
-| [BUG-1245](../../bugs/BUG-1245-seat-running-overrides-explicit-failed.md) | P1 | authoritative tree 的 running 盖掉 presence 行明确的 failed：遇阻标签与「一键重派」消失 |
-| [BUG-1246](../../bugs/BUG-1246-delegation-flow-terminal-failure-shows-idle.md) | P2 | DelegationFlowPanel 的 stateOf 忽略 terminal 失败：failed/interrupted 节点给 idle 状态点 |
-| [BUG-1247](../../bugs/BUG-1247-tasks-action-count-ignores-stream-overlay.md) | P2 | TasksAction 头的「任务板 (N)」只读 agentTeam 投影，不含 follow 流 overlay → 与看板数不一致 |
-| [BUG-1248](../../bugs/BUG-1248-recent-drafts-cap-eight-silent.md) | P2 | listRecentMotionDrafts 截在 8 条却打印「8 份草稿」：无 capped、最老动议的过程稿先被丢 |
+| [BUG-1242](../../_archive/fixed_bugs/BUG-1242-ops-headline-ignores-active-delegations.md) | P1 | 本案现场顶部在有 seat 时无视 activeDelegations：在跑的工作流被说成「已交稿 / 暂无在途协同」 |
+| [BUG-1243](../../_archive/fixed_bugs/BUG-1243-company-data-stream-window-not-session-scoped.md) | P1 | useCompanyData 的 streamWindow 未按会话归属：切换会话首帧把旧会话任务/活动并进新会话 |
+| [BUG-1244](../../_archive/fixed_bugs/BUG-1244-seat-unknown-mode-coerced-to-continuable.md) | P2 | mergeExecutiveSeats 把 presence 行的 unknown mode 强制成 continuable → 错显示「推门直聊」/错 mode |
+| [BUG-1245](../../_archive/fixed_bugs/BUG-1245-seat-running-overrides-explicit-failed.md) | P1 | authoritative tree 的 running 盖掉 presence 行明确的 failed：遇阻标签与「一键重派」消失 |
+| [BUG-1246](../../_archive/fixed_bugs/BUG-1246-delegation-flow-terminal-failure-shows-idle.md) | P2 | DelegationFlowPanel 的 stateOf 忽略 terminal 失败：failed/interrupted 节点给 idle 状态点 |
+| [BUG-1247](../../_archive/fixed_bugs/BUG-1247-tasks-action-count-ignores-stream-overlay.md) | P2 | TasksAction 头的「任务板 (N)」只读 agentTeam 投影，不含 follow 流 overlay → 与看板数不一致 |
+| [BUG-1248](../../_archive/fixed_bugs/BUG-1248-recent-drafts-cap-eight-silent.md) | P2 | listRecentMotionDrafts 截在 8 条却打印「8 份草稿」：无 capped、最老动议的过程稿先被丢 |
 | [BUG-1249](../../_archive/fixed_bugs/BUG-1249-subagent-history-targets-unbounded.md) | P2 | subagentHistoryTargets 只限深度不限总量：无 cap/capped 计数，可拉起 N 次 pageHistory |
 
 ### chrome / i18n / a11y（BUG-1250..1257）

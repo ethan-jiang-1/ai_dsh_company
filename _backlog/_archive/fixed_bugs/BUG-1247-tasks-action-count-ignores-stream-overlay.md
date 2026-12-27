@@ -1,14 +1,16 @@
 ---
-status: 调查中
+status: 已结
 severity: P2
 opened: 2026-12-27
 ---
 
 # BUG-1247：TasksAction 头的「任务板 (N)」只读 agentTeam 投影，不含 follow 流 overlay → 与看板数不一致
 
-> 严重级别：P2（计数分裂：投影滞后时 header N 与看板任务数不同）｜发现：2026-12-27｜状态：调查中
+> 严重级别：P2（计数分裂：投影滞后时 header N 与看板任务数不同）｜发现：2026-12-27｜状态：已结（非缺陷 / 撤回：原症状无生产可达路径）｜授权：用户 2026-12-27｜审查：agent（独立盲审 85ef86c4 复核）— PASS（确认无生产注册；按撤回先例）
 >
-> 来源：[用户故事第三轮](../research/user-story-e2e-round3/README.md) · 缺陷总表 [2026-12-27-defect-tally](../research/user-story-e2e-round3/2026-12-27-defect-tally.md)
+> 来源：[用户故事第三轮](../../research/user-story-e2e-round3/README.md) · 缺陷总表 [2026-12-27-defect-tally](../../research/user-story-e2e-round3/2026-12-27-defect-tally.md)
+>
+> **留痕**：commit c0a425864948d4673a38e092d4a34c4eb96ea471（非缺陷撤回，无系统面改动）
 
 > **复核结论（2026-12-27）**：**非缺陷 / 撤回**——`TasksAction` 自 W1 IA cleanup 后没有生产注册，原症状没有用户可达路径。
 
