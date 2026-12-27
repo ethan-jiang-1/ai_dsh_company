@@ -114,7 +114,10 @@ function resolveSessionWorkspaces(
     try {
       const live = wd.get(agent.session)
       if (typeof live === 'string' && live.trim() !== '') liveCwd = live
-    } catch { /* intentional-fallback: fall back to frozen header cwd */ }
+    } catch (error: unknown) {
+      // intentional-fallback: fall back to frozen header cwd
+      console.warn(`[company-pack] verdict-hash workingDirectory.get failed: ${String(error)}`)
+    }
   }
   const headerCwd = sessionHeaderCwd(agent?.session)
   const configured = configuredWorkspace !== undefined && configuredWorkspace.trim() !== '' ? configuredWorkspace : undefined

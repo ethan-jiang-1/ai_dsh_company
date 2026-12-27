@@ -6,6 +6,7 @@
  */
 import type { ToolCallViewProps } from '@deepseek-ai/dsh-client-ui-tool/client'
 import { isRecord } from '../shared/guards.ts'
+import { rethrowUnlessSyntaxError } from '../shared/error-message.ts'
 
 /** 卡片生命周期。 */
 export type CardState = 'running' | 'ok' | 'error' | 'stopped'
@@ -68,8 +69,9 @@ export function parseArgsObject(argsRaw: string): Record<string, unknown> | null
   try {
     const parsed = JSON.parse(argsRaw) as unknown
     if (isRecord(parsed)) return parsed
-  } catch {
+  } catch (error: unknown) {
     // intentional-fallback: 截断的 JSON 交给调用方回退。
+    rethrowUnlessSyntaxError(error)
   }
   return null
 }

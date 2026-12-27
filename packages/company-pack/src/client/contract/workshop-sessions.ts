@@ -8,6 +8,7 @@ import { useEffect, useState } from 'react'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { en, zh } from '../locales.ts'
 import { UPSTREAM_DOM_ANCHORS } from './dom-anchors.ts'
+import { warnUnlessStorageBlocked } from '../../lib/shared/error-message.ts'
 
 const WORKSHOP_TITLE_PREFIXES: readonly string[] = [
   zh['hq.cultivationSessionPrefix'],
@@ -79,7 +80,10 @@ export function readStoredWorkshopSessionIds(): readonly string[] {
       const val = localStorage.getItem(key)
       if (val !== null && val.trim() !== '') out.push(val.trim())
     }
-  } catch { /* intentional-fallback: sandboxed localStorage 不可读时仅依会话标题识别 */ }
+  } catch (error: unknown) {
+    // intentional-fallback: sandboxed localStorage 不可读时仅依会话标题识别
+    warnUnlessStorageBlocked('company:workshop-sessions', error)
+  }
   return out
 }
 

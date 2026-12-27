@@ -753,7 +753,8 @@ function resolveGateCwdSync(ctx: Context, exec: GuardExecutionLike): string | un
       const service = lookup.call(targetCtx, 'workingDirectory') as WorkingDirectorySyncLike | undefined
       const live = service?.get?.(session)
       return typeof live === 'string' && live.trim() !== '' ? live : undefined
-    } catch {
+    } catch (error: unknown) {
+      console.warn(`[company-pack] prd-gate workingDirectory lookup failed: ${errorMessage(error)}`)
       return undefined
     }
   }
@@ -804,8 +805,9 @@ export function registerPrdGate(ctx: Context, overrides: Partial<PrdGateDeps> = 
       }, deps.logger)
       try {
         deps.logger?.warn?.('prd-gate: unexpected error while gating present', error)
-      } catch {
+      } catch (logError: unknown) {
         // intentional-fallback: 日志器抛错不得绕过 fail-closed 返回
+        process.stderr.write(`company-pack: prd-gate logger failed (${errorMessage(logError)})\n`)
       }
       const tr = deps.text ?? ((zh: string): string => zh)
       return tr(

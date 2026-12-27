@@ -23,7 +23,7 @@ import { basename, dirname, join } from 'node:path'
 import { blockCompanyWrites, unblockCompanyWrites } from './write-gate.ts'
 import { writeFailureClause } from '../fs/write-failure.ts'
 import { isRecord } from '../../lib/shared/guards.ts'
-import { errorMessage } from '../../lib/shared/error-message.ts'
+import { errorMessage, warnUnlessLockContention, warnUnlessMissingFile, warnUnlessSyntaxError } from '../../lib/shared/error-message.ts'
 
 export const LEASE_FILENAME = 'company-pack.lock'
 
@@ -57,18 +57,21 @@ export function readProcStartToken(
     try {
       const rawBootId = readProcText('/proc/sys/kernel/random/boot_id').trim()
       if (rawBootId !== '') bootId = rawBootId
-    } catch {
-      /* intentional-fallback: boot_id may be unreadable in restricted sandboxes */
+    } catch (error: unknown) {
+      // intentional-fallback: boot_id may be unreadable in restricted sandboxes
+      warnUnlessMissingFile('company-pack:lease boot_id', error)
     }
     let pid1Ticks = '0'
     try {
       pid1Ticks = parseLinuxProcStartTicks(readProcText('/proc/1/stat')) ?? '0'
-    } catch {
-      /* intentional-fallback: /proc/1/stat may be restricted; still distinguish by boot_id + hostname + pid ticks */
+    } catch (error: unknown) {
+      // intentional-fallback: /proc/1/stat may be restricted; still distinguish by boot_id + hostname + pid ticks
+      warnUnlessMissingFile('company-pack:lease pid1 stat', error)
     }
     return `${bootId}:${hostname()}:${pid1Ticks}:${ticks}`
-  } catch {
-    /* intentional-fallback: non-Linux hosts or exited processes have no /proc/<pid>/stat */
+  } catch (error: unknown) {
+    // intentional-fallback: non-Linux hosts or exited processes have no /proc/<pid>/stat
+    warnUnlessMissingFile('company-pack:lease proc stat', error)
     return undefined
   }
 }
@@ -139,8 +142,9 @@ export function touchLease(path: string, token: string): boolean {
     const now = new Date()
     touchHostPath(path, now, now)
     return true
-  } catch {
-    // 锁被删/替换：旧 writer 必须停止写，不能静默继续。
+  } catch (error: unknown) {
+    // intentional-fallback: lock removed or replaced; old writer must pause writes
+    warnUnlessMissingFile('company-pack:touchLease', error)
     return false
   }
 }
@@ -158,7 +162,9 @@ function parseHolder(text: string): LeaseHolder | null {
       startedAt: raw.startedAt,
       ...(raw.procStartToken === undefined ? {} : { procStartToken: raw.procStartToken }),
     }
-  } catch {
+  } catch (error: unknown) {
+    // intentional-fallback: corrupt lease JSON treated as unreadable holder
+    warnUnlessSyntaxError('company-pack:parseHolder', error)
     return null
   }
 }
@@ -172,7 +178,10 @@ function releaseLease(key: string, path: string): void {
     const raw = readRegularLockText(path)
     const current = raw === null ? null : parseHolder(raw)
     if (current?.token === entry.holder.token) unlinkHostPath(path)
-  } catch { /* intentional-fallback: 文件已被删/替换，不删别人的锁 */ }
+  } catch (error: unknown) {
+    // intentional-fallback: file already removed/replaced; do not delete another holder's lock
+    warnUnlessMissingFile('company-pack:releaseLease cleanup', error)
+  }
   held.delete(key)
 }
 
@@ -201,8 +210,9 @@ export function readCompanyLeaseStatus(dshHome: string): CompanyLeaseStatus {
   try {
     const raw = readRegularLockText(path)
     if (raw !== null) onDisk = parseHolder(raw)
-  } catch {
-    // intentional-fallback: 锁文件不存在或不可读按无盘上锁处理
+  } catch (error: unknown) {
+    // intentional-fallback: absent or unreadable lock file treated as unlocked on disk
+    warnUnlessMissingFile('company-pack:readCompanyLeaseStatus', error)
   }
   if (local !== undefined) {
     if (onDisk?.token === local.holder.token) {
@@ -230,7 +240,9 @@ function withTakeoverGuard(path: string, recordFingerprint: string, operation: (
   const token = randomUUID()
   try {
     writeFileExclusive(guardPath, `${String(process.pid)}:${token}\n`)
-  } catch {
+  } catch (error: unknown) {
+    // intentional-fallback: contention on takeover guard returns false
+    warnUnlessLockContention('company-pack:takeover guard write', error)
     return false
   }
   try {
@@ -241,7 +253,10 @@ function withTakeoverGuard(path: string, recordFingerprint: string, operation: (
       if (raw !== null && raw.trim() === `${String(process.pid)}:${token}`) {
         unlinkHostPath(guardPath)
       }
-    } catch { /* intentional-fallback: takeover guard already removed or replaced */ }
+    } catch (cleanupError: unknown) {
+      // intentional-fallback: takeover guard already removed or replaced
+      warnUnlessMissingFile('company-pack:takeover guard cleanup', cleanupError)
+    }
   }
 }
 
@@ -408,13 +423,14 @@ export function acquireCompanyLease(
         }
         if (infoNow.isSymbolicLink() || !infoNow.isFile()) return false
         if (infoNow.ino !== lockInfo.ino || infoNow.dev !== lockInfo.dev) return false
-        let rawNow
-        try { rawNow = readHostTextStrict(path) } catch { return false }
+        const rawNow = readHostTextStrict(path)
         if (rawNow !== rawBefore) return false
         unlinkHostPath(path)
         writeFileExclusive(path, text)
         return true
-      } catch {
+      } catch (takeoverError: unknown) {
+        // intentional-fallback: takeover race or IO error fails closed
+        warnUnlessLockContention('company-pack:lease takeover', takeoverError)
         return false
       }
     })

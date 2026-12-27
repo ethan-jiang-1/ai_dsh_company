@@ -7,6 +7,7 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type { CompanyLanguageState } from '../language/company-language.ts'
 import { cordisEffectFn, isCordisFiberInactive } from '../shared/cordis-introspect.ts'
+import { errorMessage } from '../../lib/shared/error-message.ts'
 
 /** vendor `commands.register` 的入参类型（避免为一个签名引整个包）。 */
 export type CommandDefinition = Parameters<Context['commands']['register']>[0]
@@ -19,7 +20,8 @@ function isEffectContextActive(ctx: Context): boolean {
     const probe = effect.call(ctx, () => () => {}, 'company-pack.localized-active-probe')
     probe()
     return true
-  } catch {
+  } catch (error: unknown) {
+    console.warn(`[company-pack] localized effect probe failed: ${errorMessage(error)}`)
     return false
   }
 }
@@ -50,8 +52,11 @@ export function registerLocalizedRegistration(
     dispose()
     try {
       dispose = register()
-    } catch {
+    } catch (error: unknown) {
       // intentional-fallback: 并发卸载窗口已失活时不再冒泡未捕获异常
+      if (!isCordisFiberInactive(ctx)) {
+        console.warn(`[company-pack] localized re-register failed: ${errorMessage(error)}`)
+      }
     }
   })
 }

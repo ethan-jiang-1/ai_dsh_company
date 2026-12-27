@@ -13,6 +13,7 @@ import { ensureCompanyDir, readCompanyText, writeCompanyAtomic } from '../run-bu
 import { isRecord } from '../../lib/shared/guards.ts'
 import { lstatEntry, removeHostPath } from '../fs/safe-file.ts'
 import { join } from 'node:path'
+import { warnUnlessMissingFile } from '../../lib/shared/error-message.ts'
 import { applyRecordUpdates, isSafeRecordId, type CultivationStorage } from './cultivation-storage.ts'
 import { RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
 
@@ -70,7 +71,8 @@ export function readPendingRevoke(companyRoot: string): PendingRevoke | null {
       createdAt: raw.createdAt,
       records,
     }
-  } catch {
+  } catch (error: unknown) {
+    if (!(error instanceof SyntaxError)) warnUnlessMissingFile('company-pack:revoke journal read', error)
     return null
   }
 }

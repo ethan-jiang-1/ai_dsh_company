@@ -146,8 +146,9 @@ export function HqCultivationWorkshop({
     releasedRefsRef.current.add(targetRef)
     try {
       targetRef.release()
-    } catch {
-      /* intentional-fallback: already released */
+    } catch (error: unknown) {
+      // intentional-fallback: already released
+      if (!isAbortError(error)) console.warn(`[company] workshop releaseRef failed: ${errorMessage(error)}`)
     }
   }, [])
 
@@ -318,10 +319,16 @@ export function HqCultivationWorkshop({
         try {
           await orphanRef.ready
           await renameWorkshopSession(refSessionId(orphanRef, created), orphanRef)
-        } catch {
-          /* intentional-fallback: orphan cleanup rename failure must not block return */
+        } catch (cleanupError: unknown) {
+          // intentional-fallback: orphan cleanup rename failure must not block return
+          if (!isAbortError(cleanupError)) console.warn(`[company] workshop orphan rename failed: ${errorMessage(cleanupError)}`)
         } finally {
-          try { orphanRef.release() } catch { /* intentional-fallback: already released */ }
+          try {
+            orphanRef.release()
+          } catch (releaseError: unknown) {
+            // intentional-fallback: already released
+            if (!isAbortError(releaseError)) console.warn(`[company] workshop orphan release failed: ${errorMessage(releaseError)}`)
+          }
         }
       }
       if (isCancelled()) {

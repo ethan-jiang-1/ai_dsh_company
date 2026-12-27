@@ -29,7 +29,7 @@ import { targetWorkspaceWriteBlockReason } from '../run-bundle/bundle-manifest.t
 import { ensureCompanyRoot, readCompanyText } from '../run-bundle/company-root.ts'
 import { randomUUID } from 'node:crypto'
 import type { PresentedLedger, PresentedLedgerState } from './presented-ledger.ts'
-import { errorMessage } from '../../lib/shared/error-message.ts'
+import { errorMessage, warnUnlessMissingFile, warnUnlessParseOrMissingFile, warnUnlessSyntaxError } from '../../lib/shared/error-message.ts'
 
 const EXPORT_README = `# 治理导出（derived）
 
@@ -80,13 +80,28 @@ export function swapDirWithBackup(
     rename(staging, target)
   } catch (error) {
     if (hadTarget) {
-      try { rename(backup, target) } catch { /* intentional-fallback: 回滚失败也要保留并抛出原错误 */ }
+      try {
+        rename(backup, target)
+      } catch (rollbackError: unknown) {
+        // intentional-fallback: rollback failure must still preserve and rethrow original error
+        console.warn(`[company-pack] governance-export rollback failed: ${errorMessage(rollbackError)}`)
+      }
     }
-    try { rm(staging, { recursive: true, force: true }) } catch { /* intentional-fallback: 清理失败不掩原错误 */ }
+    try {
+      rm(staging, { recursive: true, force: true })
+    } catch (cleanupError: unknown) {
+      // intentional-fallback: staging cleanup failure must not mask original error
+      warnUnlessMissingFile('company-pack:governance-export staging cleanup', cleanupError)
+    }
     throw error
   }
   if (hadTarget) {
-    try { rm(backup, { recursive: true, force: true }) } catch { /* intentional-fallback: 备份清理失败只留垃圾目录 */ }
+    try {
+      rm(backup, { recursive: true, force: true })
+    } catch (cleanupError: unknown) {
+      // intentional-fallback: backup cleanup failure leaves stale backup dir only
+      warnUnlessMissingFile('company-pack:governance-export backup cleanup', cleanupError)
+    }
   }
 }
 
@@ -102,7 +117,9 @@ function hasSymlinkDescendant(dir: string): boolean {
   let entries
   try {
     entries = listDirectoryEntries(dir)
-  } catch {
+  } catch (error: unknown) {
+    // intentional-fallback: unreadable directory fails closed as unsafe
+    warnUnlessMissingFile('company-pack:governance-export dir scan', error)
     return true
   }
   for (const entry of entries) {
@@ -202,7 +219,11 @@ export function exportGovernance(options: {
       try {
         copyHostFile(oldLedgerPath, join(staging, 'ledger.json'))
         return true
-      } catch { return false }
+      } catch (error: unknown) {
+        // intentional-fallback: missing/unreadable prior ledger skips carryover
+        warnUnlessMissingFile('company-pack:governance-export ledger carryover', error)
+        return false
+      }
     }
 
     if (options.ledger === undefined) {
@@ -220,7 +241,10 @@ export function exportGovernance(options: {
             unchanged = isRecord(existing)
               && existing.source === options.ledger.kind
               && JSON.stringify(existing.ledger) === JSON.stringify(state.ledger)
-          } catch { /* intentional-fallback: 不存在或坏文件则重写 */ }
+          } catch (error: unknown) {
+            // intentional-fallback: missing or corrupt prior ledger triggers rewrite
+            warnUnlessParseOrMissingFile('company-pack:governance-export prior ledger read', error)
+          }
         }
         if (!unchanged) {
           writeFileExclusive(join(staging, 'ledger.json'), `${JSON.stringify({
@@ -251,7 +275,12 @@ export function exportGovernance(options: {
     swapDirWithBackup(staging, exportRoot)
   } catch (error) {
     warnings.push(`exports 导出失败（旧快照保留）：${errorMessage(error)}`)
-    try { removeHostPath(staging, { recursive: true, force: true }) } catch { /* intentional-fallback: 清理失败不掩原错误 */ }
+    try {
+      removeHostPath(staging, { recursive: true, force: true })
+    } catch (cleanupError: unknown) {
+      // intentional-fallback: cleanup failure must not mask primary export error
+      warnUnlessMissingFile('company-pack:governance-export staging remove', cleanupError)
+    }
     return { methods: false, ledger: false, warnings }
   }
   return { methods, ledger, warnings }
@@ -261,5 +290,11 @@ export function exportGovernance(options: {
 export function readLedgerExport(workspace: string): unknown {
   const text = readCompanyText(workspace, 'exports/ledger.json')
   if (text === undefined) return undefined
-  try { return JSON.parse(text) } catch { return undefined }
+  try {
+    return JSON.parse(text)
+  } catch (error: unknown) {
+    // intentional-fallback: corrupt export JSON treated as absent
+    warnUnlessSyntaxError('company-pack:readLedgerExport', error)
+    return undefined
+  }
 }

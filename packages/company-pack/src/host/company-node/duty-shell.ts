@@ -347,8 +347,9 @@ export class DutyShell {
               }
             })
           }
-        } catch {
-          /* intentional-fallback: a relay failure must not break the duty session or its next owner turn */
+        } catch (error: unknown) {
+          // intentional-fallback: a relay failure must not break the duty session or its next owner turn
+          console.warn(`[company-pack] duty owner-answer relay threw: ${errorMessage(error)}`)
         }
       }
       if (pending.size === 0 && activeTrackers.size === 0) cleanup()
@@ -385,8 +386,11 @@ export class DutyShell {
         if (outcome === 'timeout' || outcome.kind === 'aborted') {
           try {
             agent.abort?.(outcome === 'timeout' ? 'duty consult timed out' : 'duty consult aborted')
-          } catch {
+          } catch (error: unknown) {
             // intentional-fallback: cancel errors must not mask the aborted/timeout reply
+            if (!isAbortError(error)) {
+              console.warn(`[company-pack] duty consult abort threw: ${errorMessage(error)}`)
+            }
           }
         }
         resolve(outcome)

@@ -67,8 +67,11 @@ function loadSyncedBaselines(roots: readonly string[]): Map<string, SyncedDocBas
         if (!row || typeof row.version !== 'number' || typeof row.sha256 !== 'string' || typeof row.deleted !== 'boolean') continue
         map.set(`${root}\u0000${path}`, { version: row.version, sha256: row.sha256, deleted: row.deleted })
       }
-    } catch {
+    } catch (error: unknown) {
       // intentional-fallback: corrupt baseline is discarded; the next tick rebuilds it from observed sync state.
+      if (!(error instanceof SyntaxError)) {
+        console.warn(`[company-pack] hub-docs baseline read failed: ${String(error)}`)
+      }
     }
   }
   return map

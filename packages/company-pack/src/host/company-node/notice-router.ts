@@ -5,6 +5,7 @@
  * (and `suggestion` writes a local `open` cultivation record) without waking any model.
  */
 import { join } from 'node:path'
+import { errorMessage } from '../../lib/shared/error-message.ts'
 import {
   advanceNoticeSeq,
   applySignoffReceipt,
@@ -127,7 +128,8 @@ function routeIncomingHubNoticeInner(input: RouteHubNoticeInput, hasWorkspace: b
         }
         return bounded
       })
-    } catch {
+    } catch (error: unknown) {
+      console.warn(`[company-pack] notice-router inbox update failed: ${errorMessage(error)}`)
       return false
     }
     if (state.backpressured) return false
@@ -140,8 +142,9 @@ function routeIncomingHubNoticeInner(input: RouteHubNoticeInput, hasWorkspace: b
     if (delivered) {
       try {
         updateCollaborationInbox(workspace, current => dropPendingOwnerAnswers(current, new Set([message.id])))
-      } catch {
+      } catch (error: unknown) {
         // intentional-fallback: owner answer already delivered and watermark advanced; best-effort dequeue.
+        console.warn(`[company-pack] notice-router dequeue failed: ${errorMessage(error)}`)
       }
     }
     return true

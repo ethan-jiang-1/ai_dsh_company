@@ -8,6 +8,7 @@
 import type { Context } from '@deepseek-ai/cordis'
 import { RUN_BUNDLE_DIR } from '../../lib/shared/run-bundle-paths.ts'
 import { join } from 'node:path'
+import { warnUnlessMissingFile } from '../../lib/shared/error-message.ts'
 import { blockedCompanyTextPair } from './blocked-text.ts'
 import { registerLocalizedCommand } from './localized-command.ts'
 import type { CompanyLanguageState } from '../language/company-language.ts'
@@ -60,7 +61,8 @@ export function listContentSubdirs(contentDir: string, family: string): string[]
       .filter(entry => entry.isDirectory())
       .map(entry => entry.name)
       .sort()
-  } catch {
+  } catch (error: unknown) {
+    warnUnlessMissingFile(`company-pack:listContentSubdirs(${family})`, error)
     return []
   }
 }

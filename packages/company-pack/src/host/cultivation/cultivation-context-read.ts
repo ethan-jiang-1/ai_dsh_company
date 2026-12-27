@@ -113,8 +113,9 @@ async function readSessionContext(
         if (isRecord(first) && first.status === 'fulfilled' && isRecord(first.value) && typeof first.value.title === 'string') {
           title = first.value.title.trim()
         }
-      } catch {
+      } catch (error: unknown) {
         // intentional-fallback: title is presentation-only; the turn text is the evidence.
+        console.warn(`[company-pack] cultivation context title read failed: ${String(error)}`)
       }
     }
     const turnLabel = t(`第 ${String(picked.turn)} 轮`, `Turn ${String(picked.turn)}`)

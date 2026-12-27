@@ -173,8 +173,15 @@ describe('client module readiness', () => {
   })
 
   it('图读取抛错时 report 报 unavailable，start 不反咬启动', async () => {
+    const warnings: string[] = []
     const ctx = new Context()
     disposers.push(() => ctx.fiber.dispose())
+    ctx.logger.exporter({
+      levels: { default: 2 },
+      export(message) {
+        if (message.type === 'warn') warnings.push(message.args.map(String).join(' '))
+      },
+    })
     const serviceName: string = 'clientModules'
     ctx.provide(serviceName, {
       graph: () => { throw new Error('graph unavailable') },
@@ -185,6 +192,8 @@ describe('client module readiness', () => {
     expect(() => { readiness.start() }).not.toThrow()
     await new Promise((resolve) => { setTimeout(resolve, 10) })
     expect(readiness.report().state).toBe('unavailable')
+    expect(warnings.some(msg => msg.includes('clientModules.graph() failed') && msg.includes('graph unavailable'))).toBe(true)
+    expect(warnings.some(msg => msg.includes('client-readiness audit failed') && msg.includes('graph unavailable'))).toBe(true)
   })
 
   it('宽限期内本包行未出现不告警，超过宽限期才点名', async () => {

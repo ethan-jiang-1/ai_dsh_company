@@ -29,6 +29,7 @@ import { createStartupStore } from '../../../packages/company-pack/src/client/co
 import { createViewerSeatsStore } from '../../../packages/company-pack/src/client/contract/viewer-seats.ts'
 import {
   clearHiddenWorkshopSidebarRows,
+  readStoredWorkshopSessionIds,
   syncHiddenWorkshopSidebarRows,
 } from '../../../packages/company-pack/src/client/contract/workshop-sessions.ts'
 import { EMPTY_STARTUP_OPTIONS, EMPTY_STARTUP_SETTINGS } from '../../../packages/company-pack/src/lib/startup/startup-settings.ts'
@@ -6132,6 +6133,29 @@ describe('B3 · HQ 跨 scope 状态、错误态与席位路由（BUG-1189/1198/1
     } finally {
       await act(async () => { root.unmount() })
       host.remove()
+    }
+  })
+
+  it('readStoredWorkshopSessionIds 遇非 SecurityError 的 localStorage 异常时记录告警并返回空表', () => {
+    const warnings: string[] = []
+    const origWarn = console.warn
+    const origDesc = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
+    console.warn = (...args: unknown[]) => { warnings.push(args.map(String).join(' ')) }
+    Object.defineProperty(globalThis, 'localStorage', {
+      value: {
+        get length() { throw new Error('storage corrupted') },
+        key: () => null,
+        getItem: () => null,
+      },
+      configurable: true,
+    })
+    try {
+      expect(readStoredWorkshopSessionIds()).toEqual([])
+      expect(warnings.some(msg => msg.includes('workshop-sessions') && msg.includes('storage corrupted'))).toBe(true)
+    } finally {
+      console.warn = origWarn
+      if (origDesc !== undefined) Object.defineProperty(globalThis, 'localStorage', origDesc)
+      else Reflect.deleteProperty(globalThis, 'localStorage')
     }
   })
 })

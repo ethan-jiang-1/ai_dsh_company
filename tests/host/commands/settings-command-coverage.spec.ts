@@ -107,4 +107,28 @@ describe('/company-settings 覆盖率补钉', () => {
       spy.mockRestore()
     }
   })
+
+  it('set 与 reset 写盘成功后派生 refresh 抛错仅告警，不回滚成功回执', async () => {
+    const root = workspace()
+    mkdirSync(join(root, '.dsh-company/startup-options.json'), { recursive: true })
+    const warnings: string[] = []
+    const origWarn = console.warn
+    console.warn = (...args: unknown[]) => { warnings.push(args.map(String).join(' ')) }
+    try {
+      const def = mount(root)
+      const setRes = await def.handler({
+        rawInput: 'set productType business-software',
+        agent: { session: { header: { cwd: root } } },
+      })
+      const resetRes = await def.handler({
+        rawInput: 'reset',
+        agent: { session: { header: { cwd: root } } },
+      })
+      expect(setRes.kind).toBe('success')
+      expect(resetRes.kind).toBe('success')
+      expect(warnings.filter(msg => msg.includes('settings') && msg.includes('refresh failed')).length).toBeGreaterThanOrEqual(2)
+    } finally {
+      console.warn = origWarn
+    }
+  })
 })

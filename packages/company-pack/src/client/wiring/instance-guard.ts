@@ -6,6 +6,7 @@
 
 import { zh, type CompanyT } from '../locales.ts'
 import { isRecord } from '../../lib/shared/guards.ts'
+import { warnUnlessStorageBlocked, warnUnlessSyntaxError } from '../../lib/shared/error-message.ts'
 
 export const HEARTBEAT_KEY = 'dsh-company-pack/instances/v1'
 const KEY = HEARTBEAT_KEY
@@ -22,7 +23,9 @@ export function shouldWarn(raw: string | null, now: number, selfId: string, t?: 
   let parsed: unknown = {}
   try {
     parsed = raw ? JSON.parse(raw) : {}
-  } catch {
+  } catch (error: unknown) {
+    // intentional-fallback: corrupt heartbeat JSON treated as absent
+    warnUnlessSyntaxError('company:instance-guard parse', error)
     return null
   }
   // BUG-989：合法 JSON `"null"` / 数组 / 原始值不是对象，不得抛 TypeError 阻断启动。
@@ -50,10 +53,16 @@ function writeBeat(selfId: string): void {
           }
         }
       }
-    } catch { /* intentional-fallback: reset corrupt heartbeat store */ }
+    } catch (error: unknown) {
+      // intentional-fallback: reset corrupt heartbeat store
+      warnUnlessSyntaxError('company:instance-guard read', error)
+    }
     beats[selfId] = now
     win.localStorage.setItem(KEY, JSON.stringify(beats))
-  } catch { /* intentional-fallback: localStorage 不可用（隐私模式等）探活退场 */ }
+  } catch (error: unknown) {
+    // intentional-fallback: localStorage 不可用（隐私模式等）探活退场
+    warnUnlessStorageBlocked('company:instance-guard write', error)
+  }
 }
 
 function upsertBanner(doc: Document, message: string): void {
@@ -110,7 +119,10 @@ export function startInstanceGuard(
       if (!isRecord(parsed)) return
       Reflect.deleteProperty(parsed, selfId)
       win.localStorage.setItem(KEY, JSON.stringify(parsed))
-    } catch { /* intentional-fallback: localStorage 不可用卸载清理退场 */ }
+    } catch (error: unknown) {
+      // intentional-fallback: localStorage 不可用卸载清理退场
+      warnUnlessStorageBlocked('company:instance-guard unload', error)
+    }
   }
   win()?.addEventListener('beforeunload', onUnload)
   return () => {

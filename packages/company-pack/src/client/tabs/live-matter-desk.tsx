@@ -116,8 +116,11 @@ export async function listRecentMotionDraftsBounded(
         // BUG-1248：展示封顶 8，但继续数 total——UI 才能说「还有 N 份」而不是静默丢。
         if (drafts.length < MAX_DRAFT_ITEMS) drafts.push({ path: `${draftsDir}/${fileName}`, slug, fileName })
       }
-    } catch {
+    } catch (error: unknown) {
       // intentional-fallback: 动议尚未建立 drafts/ 目录时跳过，不阻塞其余草稿展示。
+      if (!isAbortError(error) && !errorMessage(error).includes('ENOENT')) {
+        console.warn(`[company] drafts dir read failed: ${errorMessage(error)}`)
+      }
     }
   }
   return { items: drafts, total, remaining: Math.max(0, total - drafts.length) }
@@ -574,8 +577,11 @@ export function LiveMatterDesk(props: OpsHubTabProps & { readonly t: CompanyT })
         if (!signalAborted.aborted) {
           setDraftState({ sessionId: props.sessionId, drafts: items, total: draftList.total, ceoDraftText: ceoText })
         }
-      } catch {
+      } catch (error: unknown) {
         // intentional-fallback: 草稿目录尚不存在或暂不可读时不报错阻塞本案现场。
+        if (!controller.signal.aborted && !isAbortError(error)) {
+          console.warn(`[company] draft state scan failed: ${errorMessage(error)}`)
+        }
         if (!controller.signal.aborted) {
           setDraftState({ sessionId: props.sessionId, drafts: [], total: 0, ceoDraftText: null })
         }

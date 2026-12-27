@@ -98,4 +98,25 @@ describe('存取层：损坏数据 fail-soft', () => {
       expect(loadFloatRect(storage, key), key).toBeNull()
     }
   })
+
+  it('saveFloatRect 遇存储异常不抛错，且非 SecurityError/QuotaExceededError 会告警', () => {
+    const warnings: string[] = []
+    const origWarn = console.warn
+    console.warn = (...args: unknown[]) => { warnings.push(args.map(String).join(' ')) }
+    try {
+      saveFloatRect({ setItem: () => { throw new Error('disk io') } }, 'dsh-company-pack/board', { x: 0, y: 0, width: 300, height: 200 })
+      expect(warnings.some(msg => msg.includes('float-geometry persist') && msg.includes('disk io'))).toBe(true)
+      warnings.length = 0
+      saveFloatRect({
+        setItem: () => {
+          const err = new Error('blocked')
+          err.name = 'SecurityError'
+          throw err
+        },
+      }, 'dsh-company-pack/board', { x: 0, y: 0, width: 300, height: 200 })
+      expect(warnings).toEqual([])
+    } finally {
+      console.warn = origWarn
+    }
+  })
 })

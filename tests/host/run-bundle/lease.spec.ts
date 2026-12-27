@@ -8,7 +8,8 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import { blockedCompanyText } from '../../../packages/company-pack/src/host/commands/blocked-text.ts'
-import { acquireCompanyLease, leasePath, parseLinuxProcStartTicks, readCompanyLeaseStatus, touchLease } from '../../../packages/company-pack/src/host/run-bundle/lease.ts'
+import { acquireCompanyLease, LEASE_HEARTBEAT_MS, leasePath, parseLinuxProcStartTicks, readCompanyLeaseStatus, touchLease } from '../../../packages/company-pack/src/host/run-bundle/lease.ts'
+import { unblockCompanyWrites } from '../../../packages/company-pack/src/host/run-bundle/write-gate.ts'
 
 describe('同 home writer lease（2026-10-27 R2）', () => {
   it('同进程可重入；全部 release 后锁文件消失', () => {
@@ -391,6 +392,90 @@ describe('BUG-1000：writer lease 0 字节宽限、别名重入与 symlink 隔�
       expect(res.acquired).toBe(true)
       if (res.acquired) res.release()
     } finally {
+      rmSync(home, { recursive: true, force: true })
+    }
+  })
+
+  it('touchLease 与 readCompanyLeaseStatus 遇到非 ENOENT 错误时记录告警并 fail-closed', () => {
+    const home = mkdtempSync(join(tmpdir(), 'company-lease-warn-'))
+    const warnings: string[] = []
+    const origWarn = console.warn
+    console.warn = (...args: unknown[]) => { warnings.push(args.map(String).join(' ')) }
+    try {
+      const held = acquireCompanyLease(home)
+      expect(held.acquired).toBe(true)
+      if (!held.acquired) return
+      const blocker = join(home, 'not-a-dir')
+      writeFileSync(blocker, 'x')
+      expect(touchLease(join(blocker, 'company-pack.lock'), 'bad-token')).toBe(false)
+      if (process.getuid?.() !== 0) {
+        chmodSync(leasePath(home), 0o000)
+        try {
+          readCompanyLeaseStatus(home)
+          expect(warnings.some(msg => msg.includes('readCompanyLeaseStatus'))).toBe(true)
+          held.release()
+          expect(warnings.some(msg => msg.includes('releaseLease cleanup'))).toBe(true)
+        } finally {
+          chmodSync(leasePath(home), 0o644)
+        }
+      } else {
+        held.release()
+      }
+
+      // Also cover non-EEXIST takeover guard failure (lock dir read-only on dead path)
+      const gHome = mkdtempSync(join(tmpdir(), 'company-lease-guard-'))
+      try {
+        const gPath = leasePath(gHome)
+        writeFileSync(gPath, JSON.stringify({ schema: 1, pid: 0, token: 'dead-guard', startedAt: 'x' }))
+        const aged = new Date(Date.now() - 10_000)
+        utimesSync(gPath, aged, aged)
+        const dir = dirname(gPath)
+        if (process.getuid?.() !== 0) {
+          chmodSync(dir, 0o555)
+          try {
+            expect(acquireCompanyLease(gHome, new Date()).acquired).toBe(false)
+          } finally {
+            chmodSync(dir, 0o755)
+          }
+        }
+      } finally {
+        rmSync(gHome, { recursive: true, force: true })
+      }
+    } finally {
+      console.warn = origWarn
+      rmSync(home, { recursive: true, force: true })
+    }
+  })
+
+  it('BUG-1000：新建 0 字节锁在宽限期内拒绝接管，防止打断 wx->write 窗口', () => {
+    const home = mkdtempSync(join(tmpdir(), 'company-lease-empty-'))
+    try {
+      const now = new Date()
+      writeFileSync(leasePath(home), '')
+      const res = acquireCompanyLease(home, now)
+      expect(res.acquired).toBe(false)
+      if (!res.acquired) expect(res.reason).toContain('being created')
+    } finally {
+      rmSync(home, { recursive: true, force: true })
+    }
+  })
+
+  it('心跳检测到锁已被外部接管时触发 onLost 并停写公司数据', () => {
+    vi.useFakeTimers()
+    const home = mkdtempSync(join(tmpdir(), 'company-lease-heartbeat-loss-'))
+    const owner = Symbol('test-heartbeat-loss')
+    const lost: string[] = []
+    try {
+      const held = acquireCompanyLease(home, new Date(), process.pid, (reason) => { lost.push(reason) }, undefined, owner)
+      expect(held.acquired).toBe(true)
+      writeFileSync(leasePath(home), JSON.stringify({ schema: 1, pid: 99999, token: 'other-writer', startedAt: new Date().toISOString() }))
+      expect(readCompanyLeaseStatus(home).state).toBe('held-other')
+      vi.advanceTimersByTime(LEASE_HEARTBEAT_MS + 1)
+      expect(lost).toHaveLength(1)
+      expect(lost[0]).toContain('接管')
+    } finally {
+      unblockCompanyWrites(owner)
+      vi.useRealTimers()
       rmSync(home, { recursive: true, force: true })
     }
   })

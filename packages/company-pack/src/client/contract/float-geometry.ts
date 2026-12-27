@@ -10,6 +10,8 @@
  * 不报错——这是 UI 偏好不是机制数据，丢了无损失。
  */
 
+import { warnUnlessParseOrStorageError, warnUnlessStorageBlocked } from '../../lib/shared/error-message.ts'
+
 /** 浮窗矩形（与 vendor `FloatRect` 同形 {x,y,width,height}，CSS 像素；自声明避免 client 面引 vendor 内部路径）。 */
 export interface FloatRectLike {
   readonly x: number
@@ -67,8 +69,9 @@ export function clampRect(rect: FloatRectLike, viewportWidth: number, viewportHe
 export function saveFloatRect(storage: Pick<Storage, 'setItem'>, tabId: string, rect: FloatRectLike): void {
   try {
     storage.setItem(storageKey(tabId), JSON.stringify(rect))
-  } catch {
-    /* intentional-fallback: 隐私模式 / 配额超限 ⇒ 不记忆，回平台默认位 */
+  } catch (error: unknown) {
+    // intentional-fallback: 隐私模式 / 配额超限 ⇒ 不记忆，回平台默认位
+    warnUnlessStorageBlocked('company:float-geometry persist', error)
   }
 }
 
@@ -94,7 +97,8 @@ export function loadFloatRect(storage: Pick<Storage, 'getItem' | 'setItem'>, tab
     const rect = { x, y, width, height }
     if (migrated) saveFloatRect(storage, tabId, rect)
     return rect
-  } catch {
+  } catch (error: unknown) {
+    warnUnlessParseOrStorageError('company:float-geometry load', error)
     return null
   }
 }

@@ -243,8 +243,11 @@ function readAllPersistedBoardDrafts(): Record<string, PersistedBoardDraft> {
     const parsed: unknown = JSON.parse(raw)
     if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return {}
     return parsed as Record<string, PersistedBoardDraft>
-  } catch {
+  } catch (error: unknown) {
     // intentional-fallback: localStorage 不可用或损坏时安全回退空草稿表，不阻断决策卡渲染。
+    if (!(error instanceof SyntaxError) && !isAbortError(error)) {
+      console.warn(`[company] board draft read failed: ${formatErrorMessage(error)}`)
+    }
     return {}
   }
 }
@@ -261,8 +264,11 @@ function writeAllPersistedBoardDrafts(store: Record<string, PersistedBoardDraft>
       ? Object.fromEntries(keys.slice(keys.length - BOARD_DECISION_DRAFT_MAX_KEYS).map(k => [k, store[k]]))
       : store
     window.localStorage.setItem(BOARD_DECISION_DRAFT_STORAGE_KEY, JSON.stringify(trimmed))
-  } catch {
+  } catch (error: unknown) {
     // intentional-fallback: 隐私模式或存储配额满时降级为内存态，不阻断用户提交决策。
+    if (!isAbortError(error)) {
+      console.warn(`[company] board draft persist failed: ${formatErrorMessage(error)}`)
+    }
   }
 }
 
@@ -472,8 +478,11 @@ function BoardDecisionCardBody({ matched, t }: BoardDecisionComposerProps): Reac
     if (isReadOnly || matched.dismissal === 'hide') {
       try {
         await matched.dismiss()
-      } catch {
+      } catch (error: unknown) {
         // intentional-fallback: 只读回看或 hide 态撤离面板不写后端，失败不阻塞。
+        if (!isAbortError(error)) {
+          console.warn(`[company] board decision hide dismiss failed: ${formatErrorMessage(error)}`)
+        }
       }
       return
     }

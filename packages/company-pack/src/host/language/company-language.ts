@@ -11,6 +11,7 @@
  */
 import type { Context } from '@deepseek-ai/cordis'
 import type { CompanyLanguage } from '../../lib/shared/role-copy.ts'
+import { errorMessage } from '../../lib/shared/error-message.ts'
 import { cordisInjectFn } from '../shared/cordis-introspect.ts'
 
 export type { CompanyLanguage }
@@ -48,7 +49,8 @@ export function readPreference(settings: SettingsLike): unknown {
     const descriptor = settings.describe().find(row => row.ns === 'locale')
     const value = descriptor?.value
     return value !== null && typeof value === 'object' ? (value as { preference?: unknown }).preference : undefined
-  } catch {
+  } catch (error: unknown) {
+    console.warn(`[company-pack] company language preference read failed: ${errorMessage(error)}`)
     return undefined
   }
 }

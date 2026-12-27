@@ -13,6 +13,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { TabId } from '@deepseek-ai/dsh-client-ui-dockkit/client'
 import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
+import { warnUnlessAbort } from '../../lib/shared/error-message.ts'
 import { isDutySessionId } from '../../lib/company/duty-session.ts'
 import { Button, Tag } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import {
@@ -258,9 +259,10 @@ export function AttentionTab(props: AttentionTabProps) {
       try {
         const rebuilt = await readPendingAcrossSessions(pageHistory, scanTargets, controller.signal)
         if (!controller.signal.aborted && loadSeqRef.current === reqSeq) setHistory(rebuilt)
-      } catch {
+      } catch (error: unknown) {
         // intentional-fallback: 整体失败（罕见）——落「有 N 个会话读不到」结束在途态，绝不假称没有。
         if (!controller.signal.aborted && loadSeqRef.current === reqSeq) {
+          warnUnlessAbort('company:attention-history', error)
           setHistory({ items: [], asksCapped: 0, scanned: 0, failed: scanTargets.length, window: 'none' })
         }
       }

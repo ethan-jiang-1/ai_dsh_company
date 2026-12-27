@@ -85,14 +85,20 @@ export function openSplitPreset(
   }
   const isNarrow = viewportWidth !== undefined && viewportWidth < 768
   const safeTry = (fn: () => void): void => {
-    try { fn() } catch { /* intentional-fallback: 右栏未挂会话面或窗格不足时安全退避，不抛裸异常（BUG-393）。 */ }
+    try {
+      fn()
+    } catch (error: unknown) {
+      // intentional-fallback: 右栏未挂会话面或窗格不足时安全退避，不抛裸异常。
+      console.warn(`[company] shortcut sidebar action skipped: ${String(error)}`)
+    }
   }
   // BUG-556：`preferNewPane` 在上游按真实分栏能力静默降级，降级后会顶掉当前页签；
   // 这里先用 `split()` 拿到真实新窗格 id，再把第二页签显式落位，分不开就保留源页签。
   const splitIntoNewPane = () => {
     try {
       return sidebarRight.split?.()
-    } catch {
+    } catch (error: unknown) {
+      console.warn(`[company] shortcut sidebar split skipped: ${String(error)}`)
       return undefined
     }
   }

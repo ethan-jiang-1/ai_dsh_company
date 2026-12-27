@@ -44,8 +44,11 @@ function disposeFiberSafely(fiber: DisposableFiber | undefined): void {
         }
       })
     }
-  } catch {
+  } catch (error: unknown) {
     // intentional-fallback: idempotent teardown when agent scope already unwound
+    if (!isAbortError(error)) {
+      console.warn(`[company-pack] agent fiber dispose threw: ${errorMessage(error)}`)
+    }
   }
 }
 
@@ -116,8 +119,11 @@ export function injectEachAgent<A extends AgentWithContext>(
         if (disposed) return
         callback(scope, agent)
       })
-    } catch {
+    } catch (error: unknown) {
       // intentional-fallback: agent scope rejected registration because it is already closing
+      if (!isAbortError(error)) {
+        console.warn(`[company-pack] agent fiber inject threw: ${errorMessage(error)}`)
+      }
       return
     } finally {
       attaching.delete(agent)

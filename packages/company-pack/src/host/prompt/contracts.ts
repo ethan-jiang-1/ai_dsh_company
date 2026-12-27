@@ -46,7 +46,8 @@ function hasWorkflowTool(scope: Context): boolean {
   if (tools === undefined) return false
   try {
     return tools.get('workflow', scopeOf(scope)) !== undefined
-  } catch {
+  } catch (error: unknown) {
+    console.warn(`[company-pack] workflow contract tool probe failed: ${errorMessage(error)}`)
     return false
   }
 }

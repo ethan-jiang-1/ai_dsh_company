@@ -156,7 +156,8 @@ async function resolveAgentCwd(ctx: Context, agent: AgentLike | undefined, signa
     try {
       const get = (target as unknown as { get?: (name: string) => unknown }).get
       return typeof get === 'function' ? get.call(target, 'workingDirectory') as WorkingDirectoryLike | undefined : undefined
-    } catch {
+    } catch (error: unknown) {
+      console.warn(`[company-pack] cultivation workingDirectory lookup failed: ${errorMessage(error)}`)
       return undefined
     }
   }
@@ -166,13 +167,19 @@ async function resolveAgentCwd(ctx: Context, agent: AgentLike | undefined, signa
       try {
         const ensured = await service.ensure(agent, signal)
         if (typeof ensured === 'string' && ensured !== '') return ensured
-      } catch { /* intentional-fallback: ensure 失败时回退同步 get 或 header.cwd */ }
+      } catch (error: unknown) {
+        // intentional-fallback: ensure 失败时回退同步 get 或 header.cwd
+        if (!signal?.aborted) console.warn(`[company-pack] cultivation cwd ensure failed: ${errorMessage(error)}`)
+      }
     }
     if (typeof service.get === 'function' && agent.session !== undefined) {
       try {
         const current = service.get(agent.session)
         if (typeof current === 'string' && current !== '') return current
-      } catch { /* intentional-fallback: get 失败时回退 headerCwd */ }
+      } catch (error: unknown) {
+        // intentional-fallback: get 失败时回退 headerCwd
+        console.warn(`[company-pack] cultivation cwd get failed: ${errorMessage(error)}`)
+      }
     }
   }
   return headerCwd
@@ -190,7 +197,8 @@ function sandboxPolicyOf(ctx: Context, agent: unknown): unknown {
     if (service?.resolve === undefined) return undefined
     const session = (agent as AgentLike | undefined)?.session
     return service.resolve(session === undefined ? {} : { session })
-  } catch {
+  } catch (error: unknown) {
+    console.warn(`[company-pack] cultivation role resolve failed: ${errorMessage(error)}`)
     return undefined
   }
 }
@@ -683,7 +691,12 @@ function deploySkillAndMarkAdopted(
       }
     }
   } catch (error) {
-    try { storage.removeMethod(cultivationRoot, targetRole, slug) } catch { /* intentional-fallback: preserve original failure */ }
+    try {
+      storage.removeMethod(cultivationRoot, targetRole, slug)
+    } catch (cleanupError: unknown) {
+      // intentional-fallback: preserve original failure
+      console.warn(`[company-pack] cultivation rollback removeMethod failed: ${errorMessage(cleanupError)}`)
+    }
     throw error
   }
   return null
@@ -896,7 +909,10 @@ async function commandEnact(
         if (latest !== null && latest.text !== expectedText) return
       }
       storage.removeRecord?.(recordsDir, id)
-    } catch { /* intentional-fallback: preserve primary deploy error */ }
+    } catch (cleanupError: unknown) {
+      // intentional-fallback: preserve primary deploy error
+      console.warn(`[company-pack] cultivation cleanupNewRecord failed: ${errorMessage(cleanupError)}`)
+    }
   }
   let createdText: string | undefined
   try {

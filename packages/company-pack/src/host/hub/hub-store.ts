@@ -189,8 +189,12 @@ export class HubStore {
         recordedId = parsed.instanceId
         if (typeof parsed.maxSeq === 'number' && Number.isSafeInteger(parsed.maxSeq)) recorded = parsed.maxSeq
       }
-    } catch {
+    } catch (error: unknown) {
       // intentional-fallback: no watermark yet (first run / corrupt watermark) — seed from the DB below.
+      const code: unknown = typeof error === 'object' && error !== null ? Reflect.get(error, 'code') : undefined
+      if (code !== 'ENOENT' && !(error instanceof SyntaxError)) {
+        console.warn(`[company-pack] hub-store watermark read failed: ${String(error)}`)
+      }
     }
     const dbMax = this.maxSeq()
     if (recorded !== undefined && recordedId === this.instanceId && dbMax < recorded) {

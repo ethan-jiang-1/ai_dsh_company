@@ -40,6 +40,7 @@ import {
   recordText,
   type CultivationRecord,
 } from '../../lib/cultivation/cultivation.ts'
+import { errorMessage, warnUnlessMissingFile } from '../../lib/shared/error-message.ts'
 import { splitFrontmatter } from '../../lib/docs/markdown-shape.ts'
 import { RUN_BUNDLE_DIR } from '../../lib/shared/run-bundle-paths.ts'
 
@@ -123,10 +124,20 @@ function writeNewFile(path: string, text: string): void {
     writeFileExclusive(temporary, text)
     publishFileExclusive(temporary, path)
   } catch (error) {
-    try { unlinkHostPath(temporary) } catch { /* intentional-fallback: temporary not created or link already moved */ }
+    try {
+      unlinkHostPath(temporary)
+    } catch (unlinkError: unknown) {
+      // intentional-fallback: temporary not created or link already moved
+      warnUnlessMissingFile('company-pack:cultivation temp cleanup', unlinkError)
+    }
     throw error
   }
-  try { unlinkHostPath(temporary) } catch { /* intentional-fallback: new hard link published; stale temporary is harmless */ }
+  try {
+    unlinkHostPath(temporary)
+  } catch (unlinkError: unknown) {
+    // intentional-fallback: new hard link published; stale temporary is harmless unless non-ENOENT
+    warnUnlessMissingFile('company-pack:cultivation post-publish cleanup', unlinkError)
+  }
 }
 
 function recordPath(recordsDir: string, id: string): string | null {
@@ -281,7 +292,12 @@ function updateRecordFile(recordsDir: string, id: string, updates: Readonly<Reco
     writeFileExclusive(temporary, next)
     renameHostPath(temporary, path)
   } catch (error) {
-    try { unlinkHostPath(temporary) } catch { /* intentional-fallback: not created, already renamed, or cleanup denied */ }
+    try {
+      unlinkHostPath(temporary)
+    } catch (unlinkError: unknown) {
+      // intentional-fallback: not created, already renamed, or cleanup denied
+      warnUnlessMissingFile('company-pack:cultivation update temp cleanup', unlinkError)
+    }
     throw error
   }
   return true
@@ -301,8 +317,15 @@ function restoreRecordFile(recordsDir: string, id: string, text: string): boolea
     writeFileExclusive(temporary, text)
     renameHostPath(temporary, path)
     return true
-  } catch {
-    try { unlinkHostPath(temporary) } catch { /* intentional-fallback: temporary cleanup failure */ }
+  } catch (error: unknown) {
+    // intentional-fallback: restore returns false on failure after best-effort temp cleanup
+    console.warn(`[company-pack] cultivation restoreRecordFile failed: ${errorMessage(error)}`)
+    try {
+      unlinkHostPath(temporary)
+    } catch (unlinkError: unknown) {
+      // intentional-fallback: temporary cleanup failure
+      warnUnlessMissingFile('company-pack:cultivation restore temp cleanup', unlinkError)
+    }
     return false
   }
 }
@@ -522,7 +545,12 @@ export const nodeCultivationStorage: CultivationStorage = {
       writeNewFile(join(methodDir, 'SKILL.md'), text)
       return true
     } catch (error) {
-      try { removeEmptyDir(methodDir) } catch { /* intentional-fallback: remove only empty directory created above */ }
+      try {
+        removeEmptyDir(methodDir)
+      } catch (cleanupError: unknown) {
+        // intentional-fallback: remove only empty directory created above
+        warnUnlessMissingFile('company-pack:cultivation method dir cleanup', cleanupError)
+      }
       throw error
     }
   },

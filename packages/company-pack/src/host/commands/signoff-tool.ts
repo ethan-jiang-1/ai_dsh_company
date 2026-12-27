@@ -23,6 +23,7 @@ import {
   markSignoffRequestDecided,
   type SignoffRequestEntry,
 } from '../../lib/company/collaboration-inbox.ts'
+import { errorMessage, warnUnlessAbort } from '../../lib/shared/error-message.ts'
 import { isRoleId } from '../../lib/shared/role-copy.ts'
 import { sessionHeaderCwd as readSessionHeaderCwd, type SessionHeaderCarrier } from '../../lib/shared/session-header.ts'
 import { readCollaborationInbox, readCollaborationInboxState, updateCollaborationInbox } from '../company-node/collaboration-inbox-store.ts'
@@ -107,8 +108,9 @@ async function latestUserTurnTexts(agent: unknown): Promise<readonly string[]> {
   let events: readonly unknown[]
   try {
     events = await session.readEvents()
-  } catch {
+  } catch (error: unknown) {
     // intentional-fallback: session log unavailable during test double or shutdown
+    warnUnlessAbort('company-pack:signoff-tool readEvents', error)
     return []
   }
   const texts: string[] = []
@@ -428,8 +430,9 @@ export function registerSignoffTool(ctx: Context, options: {
               dedupKey: `signoff-receipt:${matched.requestId}:${decision}`,
               ...(hub.fetchImpl === undefined ? {} : { fetchImpl: hub.fetchImpl }),
             })
-          } catch {
+          } catch (noticeError: unknown) {
             // intentional-fallback: best-effort receipt notice; local signoff record is already persisted.
+            console.warn(`[company-pack] signoff receipt notice failed: ${errorMessage(noticeError)}`)
           }
         }
       }

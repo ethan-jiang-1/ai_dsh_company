@@ -203,11 +203,12 @@ export function loadStaticAuditBaselines(filePath = DEFAULT_BASELINES_PATH): Sta
  */
 export const R4_RATCHET_CAPS = Object.freeze({
   silentCatch: 0,
-  silentCatchReturn: 49,
+  silentCatchReturn: 0,
   silentPromiseCatch: 0,
   // 2026-12-23：新代码带 intentional-fallback 的 catch 须绑定 error 并显式校验错误码谓词（如 isEnoent），防误吞 EACCES/ELOOP。
-  // 2026-12-27：退役 failOpenUndefined（全仓 52 处实测 92.3%–96.2% 假阳性；见 2026-12-27 平面 A 审计与 implemented Note）。
-  unfilteredFallbackCatch: 105,
+  // 2026-12-27：退役 failOpenUndefined（全仓 52 处实测 92.3%–96.2% 假阳性；见 2026-12-27 平面 A 审计），
+  // 并将 silentCatchReturn 与 unfilteredFallbackCatch 清零封死。
+  unfilteredFallbackCatch: 0,
 })
 
 const CLIENT_DICT_FILES = new Set([

@@ -244,4 +244,31 @@ describe('console.error 安装幂等（BUG-363）', () => {
     expect(ring.list()).toEqual([])
     off()
   })
+
+  it('onChange 抛错与 sessionStorage 非预期异常记录告警但不破坏错误环', () => {
+    const warnings: string[] = []
+    const origWarn = console.warn
+    console.warn = (...args: unknown[]) => { warnings.push(args.map(String).join(' ')) }
+    try {
+      const ring = createErrorRing(5, undefined, () => { throw new Error('persist boom') })
+      ring.push({ kind: 'error', message: 'first', at: 1 })
+      expect(ring.list()).toHaveLength(1)
+      expect(warnings.some(msg => msg.includes('error-ring persist') && msg.includes('persist boom'))).toBe(true)
+
+      warnings.length = 0
+      const { target } = fakeTarget()
+      Object.defineProperty(target, 'sessionStorage', {
+        value: {
+          getItem: () => { throw new Error('restore boom') },
+          setItem: () => { throw new Error('write boom') },
+        },
+        configurable: true,
+      })
+      const off = installErrorCapture(target, createErrorRing(5))
+      expect(warnings.some(msg => msg.includes('error-ring restore') && msg.includes('restore boom'))).toBe(true)
+      off()
+    } finally {
+      console.warn = origWarn
+    }
+  })
 })

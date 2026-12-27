@@ -260,4 +260,16 @@ describe('同步 guard 的边角分支', () => {
     const reason = fence.guard?.(execWith('read', { file_path: join(other, 'outside.md') }))
     expect(reason).toContain('outside')
   })
+
+  it('workingDirectory.get 抛错时记录告警并回退 header.cwd（不静默吞错）', () => {
+    const fence = mountFence({
+      services: {
+        workingDirectory: {
+          get: () => { throw new Error('wd service boom') },
+        },
+      },
+    })
+    expect(fence.guard?.(execWith('read', { file_path: join(ws, 'inside.md') }))).toBeUndefined()
+    expect(fence.warnings.some(message => message.includes('workingDirectory lookup failed') && message.includes('wd service boom'))).toBe(true)
+  })
 })

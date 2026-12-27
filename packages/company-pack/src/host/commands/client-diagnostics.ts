@@ -23,7 +23,7 @@ import { sanitizeHostPath } from '../../lib/shared/path-sanitize.ts'
 import { isRecord } from '../../lib/shared/guards.ts'
 import type { CompanyLeaseStatus } from '../run-bundle/lease.ts'
 import { companyWriteBlockReason, companyWriteBlockReasonEn } from '../run-bundle/write-gate.ts'
-import { errorMessage } from '../../lib/shared/error-message.ts'
+import { errorMessage, isMissingFileError } from '../../lib/shared/error-message.ts'
 
 /** 诊断日志落点（相对 DSH_HOME；宿主日志，不是公司数据）。 */
 export const CLIENT_ERRORS_REL = 'logs/company-client-errors.log'
@@ -68,8 +68,9 @@ function readCacheSummary(dshHome: string): { readonly files: number; readonly b
       bytes += statFollowingEntry(join(dir, entry.name))?.size ?? 0
     }
     return { files, bytes }
-  } catch {
+  } catch (error: unknown) {
     // intentional-fallback: 诊断自检在目录权限异常时不崩，按 0 报
+    if (!isMissingFileError(error)) console.warn(`[company-pack] diagnostics dir scan failed: ${errorMessage(error)}`)
     return { files: 0, bytes: 0 }
   }
 }
@@ -90,8 +91,11 @@ function readRecentErrorSummary(dshHome: string): { readonly count: number; read
       ? sanitizeHostPath(redact(entry.message)).slice(0, 120)
       : ''
     return { count: lines.length, latest: `[${at}] ${kind}: ${msg}` }
-  } catch {
+  } catch (error: unknown) {
     // intentional-fallback: 日志损坏时不阻断状态输出
+    if (!isMissingFileError(error) && !(error instanceof SyntaxError)) {
+      console.warn(`[company-pack] diagnostics client log read failed: ${errorMessage(error)}`)
+    }
     return { count: 0, latest: null }
   }
 }
@@ -121,8 +125,11 @@ function readHostLogSummary(
       }
     }
     return { count: lines.length, recent: parsed }
-  } catch {
+  } catch (error: unknown) {
     // intentional-fallback: 宿主日志损坏时不阻断自检输出
+    if (!isMissingFileError(error) && !(error instanceof SyntaxError)) {
+      console.warn(`[company-pack] diagnostics host log read failed: ${errorMessage(error)}`)
+    }
     return { count: 0, recent: [] }
   }
 }

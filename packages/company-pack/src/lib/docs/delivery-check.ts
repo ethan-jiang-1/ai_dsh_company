@@ -61,7 +61,8 @@ export function parseDeliveryRulesJson(rulesText: string): DeliveryRules | null 
     const parsed: unknown = JSON.parse(rulesText)
     if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return null
     return parsed
-  } catch {
+  } catch (error: unknown) {
+    if (!(error instanceof SyntaxError)) throw error
     return null
   }
 }

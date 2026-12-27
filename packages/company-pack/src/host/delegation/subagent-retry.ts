@@ -20,7 +20,7 @@ import { defineTool } from '@deepseek-ai/dsh-tools'
 import { composedPresetOf } from '../prompt/handbook.ts'
 import { injectEachAgent } from '../run-bundle/for-each-agent.ts'
 import { abortable } from '../../lib/shared/abortable.ts'
-import { errorMessage, isAbortError } from '../../lib/shared/error-message.ts'
+import { warnUnlessAbort } from '../../lib/shared/error-message.ts'
 import { SUBAGENT_RETRY, subagentRetryDecision, type SubagentRetrySurface } from '../../lib/delegation/retry-policy.ts'
 import { companyLogger, recordCompanySessionTrace } from '../logging/host-observability.ts'
 import { sanitizeHostPath } from '../../lib/shared/path-sanitize.ts'
@@ -164,7 +164,10 @@ async function resolveEffectiveStopReason(
     } finally {
       await handle?.close?.()
     }
-  } catch { /* intentional-fallback: persistence unavailable; keep reported stopReason */ }
+  } catch (error: unknown) {
+    // intentional-fallback: persistence unavailable; keep reported stopReason
+    warnUnlessAbort('company-pack:subagent_retry stopReason', error)
+  }
   return result.stopReason
 }
 
@@ -182,6 +185,9 @@ export function registerSubagentRetry(ctx: Context, options: SubagentRetryOption
   const maxAttempts = Math.min(SUBAGENT_RETRY.maxAttempts, Math.max(1, options.maxAttempts ?? SUBAGENT_RETRY.maxAttempts))
 
   const mountOnOwner = (ownerCtx: Context, subagents: SubagentsLike): void => {
+    const warnRetry = (msg: string): void => {
+      companyLogger(ownerCtx, 'subagent-retry').warn(msg)
+    }
     injectEachAgent<AgentLike>(
       ownerCtx,
       ['tools'],
@@ -342,13 +348,14 @@ export function registerSubagentRetry(ctx: Context, options: SubagentRetryOption
                     void startPromise?.then((late) => {
                       Promise.resolve(late.result).catch((lateError: unknown) => {
                         // intentional-fallback: late interrupted child result ignored
-                        if (!isAbortError(lateError)) {
-                          companyLogger(ownerCtx, 'subagent-retry').warn(`subagent_retry: late child result failed: ${errorMessage(lateError)}`)
-                        }
+                        warnUnlessAbort('company-pack:subagent_retry late result', lateError, warnRetry)
                       })
                       try {
                         subagents.interrupt?.(late.childId, { kind: 'ancestor', agent: exec.agent })
-                      } catch { /* intentional-fallback: child may already be terminal or interrupt unsupported */ }
+                      } catch (interruptError: unknown) {
+                        // intentional-fallback: child may already be terminal or interrupt unsupported
+                        warnUnlessAbort('company-pack:subagent_retry late interrupt', interruptError, warnRetry)
+                      }
                     }, () => { /* intentional-fallback: startActivation itself failed */ })
                     const diag = text('parent turn cancelled while starting child。', 'parent turn cancelled while starting child.')
                     emitRetryTrace(caller.session, {
@@ -380,7 +387,10 @@ export function registerSubagentRetry(ctx: Context, options: SubagentRetryOption
                   // 取消 parent turn：先中断 child（官方 interrupt，ancestor 授权），再返回可见 aborted。
                     try {
                       subagents.interrupt?.(activation.childId, { kind: 'ancestor', agent: exec.agent })
-                    } catch { /* intentional-fallback: child 已结束/服务未提供，仍返回 aborted */ }
+                    } catch (interruptError: unknown) {
+                      // intentional-fallback: child 已结束/服务未提供，仍返回 aborted
+                      warnUnlessAbort('company-pack:subagent_retry abort interrupt', interruptError, warnRetry)
+                    }
                     const diag = text(
                       'parent turn cancelled；child 已 interrupt，等 durable turn/end aborted(parent)。',
                       'parent turn cancelled; child interrupted, waiting for durable turn/end aborted(parent).',

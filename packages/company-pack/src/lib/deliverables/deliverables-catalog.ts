@@ -11,6 +11,7 @@ import { scanDocumentDetailed } from '../docs/markdown-shape.ts'
 import { isCalendarDate } from '../docs/prd-check.ts'
 import { yamlScalarOrProblem } from '../docs/yaml-scalar.ts'
 import { isRecord } from '../shared/guards.ts'
+import { rethrowUnlessSyntaxError } from '../shared/error-message.ts'
 import { RUN_BUNDLE_PATHS } from '../shared/run-bundle-paths.ts'
 
 export const CATALOG_ROOTS = [RUN_BUNDLE_PATHS.deliverables, RUN_BUNDLE_PATHS.archive] as const
@@ -303,7 +304,10 @@ function isSafeCatalogDir(dir: string): boolean {
  */
 export function parseCatalog(text: string): ParsedDeliverablesCatalog | null {
   let raw: unknown
-  try { raw = JSON.parse(text) } catch { return null }
+  try { raw = JSON.parse(text) } catch (error: unknown) {
+    rethrowUnlessSyntaxError(error)
+    return null
+  }
   if (!isRecord(raw)) return null
   if (raw.schema !== 1 || !Array.isArray(raw.entries)) return null
   if (raw.generatedAt !== undefined && typeof raw.generatedAt !== 'string') return null

@@ -6,6 +6,7 @@
  * 读不走命令：每次读都往会话里写 `command/run`，面板一打开就多一个命令条；读走 `workspaceFiles`。
  */
 import type { Context } from '@deepseek-ai/cordis'
+import { errorMessage } from '../../lib/shared/error-message.ts'
 import { blockedCompanyTextPair } from './blocked-text.ts'
 import { targetWorkspaceWriteBlockReason } from '../run-bundle/bundle-manifest.ts'
 import { companyWriteBlockReason, companyWriteBlockReasonEn } from '../run-bundle/write-gate.ts'
@@ -270,7 +271,12 @@ export function registerSettingsCommand(ctx: Context, options: SettingsCommandOp
           const detail = localizedErrorDetail(error, lang)
           return { kind: 'error' as const, text: text(`恢复自动失败：${detail}`, `Reset to auto failed: ${detail}`) }
         }
-        try { refresh(workspace) } catch { /* intentional-fallback: 派生刷新失败不回滚已落盘设置 */ }
+        try {
+          refresh(workspace)
+        } catch (refreshError: unknown) {
+          // intentional-fallback: 派生刷新失败不回滚已落盘设置
+          console.warn(`[company-pack] settings reset refresh failed: ${errorMessage(refreshError)}`)
+        }
         return {
           kind: 'success' as const,
           text: text('已恢复自动（三项全部不约束）；下一轮生效。', 'Reset to auto (no constraints); effective next turn.'),
@@ -314,7 +320,12 @@ export function registerSettingsCommand(ctx: Context, options: SettingsCommandOp
         const detail = localizedErrorDetail(error, lang)
         return { kind: 'error' as const, text: text(`写入 startup.json 失败：${detail}`, `Writing startup.json failed: ${detail}`) }
       }
-      try { refresh(workspace) } catch { /* intentional-fallback: 派生刷新失败不回滚已落盘设置 */ }
+      try {
+        refresh(workspace)
+      } catch (refreshError: unknown) {
+        // intentional-fallback: 派生刷新失败不回滚已落盘设置
+        console.warn(`[company-pack] settings set refresh failed: ${errorMessage(refreshError)}`)
+      }
       const writtenValue = candidate[parsed.field]
       // A3：wiki 指针写进去就查一次——失效要说出来，不能等模型去 read 一个空气目录。
       const wikiWarning = parsed.field === 'wiki' && writtenValue !== null

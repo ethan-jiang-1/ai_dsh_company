@@ -122,7 +122,10 @@ export async function workspaceFileExists(
   try {
     const listed = await remote.workspaceFiles.list(leadOf(sessionId), dir, signal)
     return listed.ok && listed.value.entries.some(entry => entry.name === name)
-  } catch {
+  } catch (error: unknown) {
+    if (!signal.aborted) {
+      console.warn(`[company] fileExists check failed: ${dir}/${name} (${error instanceof Error ? error.message : String(error)})`)
+    }
     return false
   }
 }
@@ -575,8 +578,11 @@ export function useCultivationFeedbackState(
           setState({ items: [...feedbackItems(events)], reachable: true })
         }
         if (!controller.signal.aborted && !receivedAny) setState({ items: null, reachable: false })
-      } catch {
-        if (!controller.signal.aborted && !receivedAny) setState({ items: null, reachable: false })
+      } catch (error: unknown) {
+        if (!controller.signal.aborted && !receivedAny) {
+          console.warn(`[company] cultivation event stream failed: ${error instanceof Error ? error.message : String(error)}`)
+          setState({ items: null, reachable: false })
+        }
       }
     }
     void consume()

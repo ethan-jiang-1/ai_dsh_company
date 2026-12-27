@@ -16,7 +16,7 @@ import { existsSync, statSync, watch as fsWatch } from 'node:fs'
 import { targetWorkspaceWriteBlockReason } from '../run-bundle/bundle-manifest.ts'
 import { dirname, relative, resolve, sep } from 'node:path'
 import type { StartupOptions, WikiCheck } from '../../lib/startup/startup-settings.ts'
-import { errorMessage } from '../../lib/shared/error-message.ts'
+import { errorMessage, isMissingFileError } from '../../lib/shared/error-message.ts'
 import {
   checkWikiPointer,
   enumerateStartupOptions,
@@ -62,7 +62,16 @@ const nodeWatchPort: WatchPort = {
     const watcher = fsWatch(path, { persistent: false }, (_event, filename) => { listener(filename ?? null) })
     // 目标被删/改名后 watcher 可能报错；下一次 sync 会重布，不在这里重试轰炸。
     watcher.on('error', () => {})
-    return { close: () => { try { watcher.close() } catch { /* intentional-fallback: watcher already closed */ } } }
+    return {
+      close: () => {
+        try {
+          watcher.close()
+        } catch (error: unknown) {
+          // intentional-fallback: watcher already closed
+          if (!isMissingFileError(error)) console.warn(`[company-pack] startup-watch close failed: ${errorMessage(error)}`)
+        }
+      },
+    }
   },
 }
 
@@ -72,7 +81,10 @@ function nearestExistingDir(path: string): string | null {
   for (;;) {
     try {
       if (statSync(current).isDirectory()) return current
-    } catch { /* intentional-fallback: 继续向上查找存在祖先 */ }
+    } catch (error: unknown) {
+      // intentional-fallback: walk upward to existing ancestor directory
+      if (!isMissingFileError(error)) console.warn(`[company-pack] startup-watch ancestor stat failed: ${errorMessage(error)}`)
+    }
     const parent = dirname(current)
     if (parent === current) return null
     current = parent
@@ -166,7 +178,10 @@ export class StartupOptionsWatch {
     let dir: WatchHandle | null = null
     try {
       if (statSync(target).isDirectory()) dir = this.arm(target, () => { this.schedule(workspace) })
-    } catch { /* intentional-fallback: 目标不存在则只靠父哨等它出现 */ }
+    } catch (error: unknown) {
+      // intentional-fallback: target absent; parent watcher waits for creation
+      if (!isMissingFileError(error)) console.warn(`[company-pack] startup-watch target stat failed: ${errorMessage(error)}`)
+    }
     this.armed.set(workspace, { target, parent, dir, timer: null })
   }
 

@@ -9,6 +9,7 @@ export { sleepWithSignal }
 import type { DutyConsultInput, DutyConsultReply } from './duty-shell.ts'
 import { defaultCompanyHubFetch, type CompanyHubFetch, type CompanyHubFetchInit } from './provider.ts'
 import { enqueueHubNotice, readHubNoticeOutbox, recordHubNoticeAttempt, removeHubNotice } from './hub-notice-outbox.ts'
+import { errorMessage, isAbortError } from '../../lib/shared/error-message.ts'
 import { asRecord, type UnknownRecord } from '../../lib/shared/guards.ts'
 
 export interface HubDutyWorkerOptions {
@@ -512,15 +513,17 @@ async function settleLeaseLost(client: HubDutyClient, id: string, claimToken: st
   const signal = AbortSignal.any([epochSignal, AbortSignal.timeout(10_000)])
   try {
     await client.claim(id, claimToken, signal)
-  } catch {
+  } catch (error: unknown) {
     // intentional-fallback: another worker owns it now, or the state is not claimable — do not re-run.
+    if (!isAbortError(error)) console.warn(`[company-pack] hub-duty reclaim failed: ${errorMessage(error)}`)
     return
   }
   if (signal.aborted) return
   try {
     await client.postResult(id, { ok: false, diagnostic: 'duty consult lease lost; worker aborted without re-running' }, signal)
-  } catch {
+  } catch (error: unknown) {
     // intentional-fallback: the claim was taken back by someone else; leave it to that worker.
+    if (!isAbortError(error)) console.warn(`[company-pack] hub-duty lease-loss postResult failed: ${errorMessage(error)}`)
   }
 }
 

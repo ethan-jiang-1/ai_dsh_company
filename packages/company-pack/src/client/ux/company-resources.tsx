@@ -18,7 +18,18 @@ import type { ResourceSnapshot } from '@deepseek-ai/dsh-client-resources/client'
 import type {} from '@deepseek-ai/dsh-client-ui-sidebar-right/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { ROLE_CANONICAL, ROLE_COPY, ROLE_IDS, type RoleId } from '../../lib/shared/role-copy.ts'
-import { errorMessage, isAbortError, isMissingFileError } from '../../lib/shared/error-message.ts'
+import { isAbortError, warnUnlessAbort, warnUnlessMissingFile } from '../../lib/shared/error-message.ts'
+
+function warnUnexpectedResourceError(
+  scope: string,
+  signal: AbortSignal,
+  error: unknown,
+  allowMissing = false,
+): void {
+  if (isSignalAborted(signal) || isAbortError(error)) return
+  if (allowMissing) warnUnlessMissingFile(scope, error)
+  else warnUnlessAbort(scope, error)
+}
 import { safeTypedArray } from '../../lib/shared/guards.ts'
 import { RUN_BUNDLE_DIR_RE, RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
 import { parseMotionLedger } from '../../lib/accounting/ledger.ts'
@@ -436,9 +447,7 @@ export function MotionDossierTab({
         })
         .catch((error: unknown) => {
           // intentional-fallback: manual refresh failure preserves last live dossier snapshot.
-          if (!isAbortError(error)) {
-            console.warn(`[company] motion refresh failed: ${errorMessage(error)}`)
-          }
+          warnUnlessAbort('company:motion-refresh', error)
         })
     }
   }, [address, reloadResource, baseKey])
@@ -491,9 +500,7 @@ export function MotionDossierTab({
       .catch((error: unknown) => {
         // intentional-fallback: ceo.md 缺料扫描可选，失败后记入 ref 避免重复重发。
         if (!controller.signal.aborted) {
-          if (!isAbortError(error) && !isMissingFileError(error)) {
-            console.warn(`[company] optional ceo.md read failed (${targetPath}): ${errorMessage(error)}`)
-          }
+          warnUnexpectedResourceError(`company:optional ceo.md (${targetPath})`, controller.signal, error, true)
           failedDraftPathsRef.current.add(targetPath)
         }
       })
@@ -522,9 +529,7 @@ export function MotionDossierTab({
       .catch((error: unknown) => {
         // intentional-fallback: 草稿暂不可读时标空并在阅卷区给出柔和空态提示。
         if (!controller.signal.aborted && mountedRef.current) {
-          if (!isAbortError(error) && !isMissingFileError(error)) {
-            console.warn(`[company] draft preview read failed (${targetPath}): ${errorMessage(error)}`)
-          }
+          warnUnexpectedResourceError(`company:draft preview (${targetPath})`, controller.signal, error, true)
           failedDraftPathsRef.current.add(targetPath)
           draftCacheRef.current = { ...draftCacheRef.current, [targetPath]: null }
           setDraftCache(draftCacheRef.current)
@@ -1027,9 +1032,7 @@ export function RoleProfileTab({
       })
       .catch((error: unknown) => {
         // intentional-fallback: manual refresh failure preserves last live role snapshot.
-        if (!isAbortError(error)) {
-          console.warn(`[company] role refresh failed: ${errorMessage(error)}`)
-        }
+        warnUnlessAbort('company:role-refresh', error)
       })
   }, [address, reloadResource, baseKey])
   useEffect(() => bindTabCommandsEffect(info.tab.actions, handleRefresh), [info.tab.actions, handleRefresh])
@@ -1324,17 +1327,13 @@ export function registerCompanyResources(ctx: ClientContext, deps: CompanyResour
       const catalogRead = await deps.readCatalog(parsed.sessionId, signal)
         .catch((error: unknown) => {
           // intentional-fallback: surfaced via catalogFailed warning
-          if (!isSignalAborted(signal) && !isAbortError(error)) {
-            console.warn(`[company] motion catalog read failed: ${errorMessage(error)}`)
-          }
+          warnUnexpectedResourceError('company:motion catalog', signal, error)
           return null
         })
       const ledgerRead = await deps.readLedger(parsed.sessionId, signal)
         .catch((error: unknown) => {
           // intentional-fallback: surfaced via ledgerFailed warning
-          if (!isSignalAborted(signal) && !isAbortError(error)) {
-            console.warn(`[company] motion ledger read failed: ${errorMessage(error)}`)
-          }
+          warnUnexpectedResourceError('company:motion ledger', signal, error)
           return null
         })
       if (isSignalAborted(signal)) {
@@ -1412,18 +1411,14 @@ export function registerCompanyResources(ctx: ClientContext, deps: CompanyResour
         const subDrafts = await deps.listDrafts(parsed.sessionId, `${dir}/drafts`, signal)
           .catch((error: unknown) => {
             // intentional-fallback: optional drafts subdir may not exist
-            if (!isSignalAborted(signal) && !isAbortError(error) && !isMissingFileError(error)) {
-              console.warn(`[company] motion drafts listing failed (${dir}/drafts): ${errorMessage(error)}`)
-            }
+            warnUnexpectedResourceError(`company:motion drafts (${dir}/drafts)`, signal, error, true)
             return []
           })
         if (subDrafts.length > 0 || signal.aborted) return subDrafts
         const rootFiles = await deps.listDrafts(parsed.sessionId, dir, signal)
           .catch((error: unknown) => {
             // intentional-fallback: optional motion dir may not exist
-            if (!isSignalAborted(signal) && !isAbortError(error) && !isMissingFileError(error)) {
-              console.warn(`[company] motion dir listing failed (${dir}): ${errorMessage(error)}`)
-            }
+            warnUnexpectedResourceError(`company:motion dir (${dir})`, signal, error, true)
             return []
           })
         return rootFiles.filter((entry) => {
@@ -1447,9 +1442,7 @@ export function registerCompanyResources(ctx: ClientContext, deps: CompanyResour
         : await deps.readFilePreview(parsed.sessionId, finalPath, signal)
           .catch((error: unknown) => {
             // intentional-fallback: optional preview omitted when unreadable
-            if (!isSignalAborted(signal) && !isAbortError(error) && !isMissingFileError(error)) {
-              console.warn(`[company] motion final preview read failed (${finalPath}): ${errorMessage(error)}`)
-            }
+            warnUnexpectedResourceError(`company:motion final preview (${finalPath})`, signal, error, true)
             return null
           })
       const finalFullRead = finalPath === null || deps.readFinalFull === undefined
@@ -1457,9 +1450,7 @@ export function registerCompanyResources(ctx: ClientContext, deps: CompanyResour
         : await deps.readFinalFull(parsed.sessionId, finalPath, signal)
           .catch((error: unknown) => {
             // intentional-fallback: optional full-final read for citations omitted when unreadable
-            if (!isSignalAborted(signal) && !isAbortError(error) && !isMissingFileError(error)) {
-              console.warn(`[company] motion final full read failed (${finalPath}): ${errorMessage(error)}`)
-            }
+            warnUnexpectedResourceError(`company:motion final full (${finalPath})`, signal, error, true)
             return null
           })
       const finalFull = finalFullRead?.text ?? null
@@ -1519,9 +1510,7 @@ export function registerCompanyResources(ctx: ClientContext, deps: CompanyResour
         const ledgerRead = await deps.readLedger(activeSid, signal)
           .catch((error: unknown) => {
             // intentional-fallback: surfaced via ledger.unreadable warning
-            if (!isSignalAborted(signal) && !isAbortError(error)) {
-              console.warn(`[company] role ledger read failed: ${errorMessage(error)}`)
-            }
+            warnUnexpectedResourceError('company:role ledger', signal, error)
             return null
           })
         if (!isSignalAborted(signal)) {

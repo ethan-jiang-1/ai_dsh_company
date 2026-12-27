@@ -4,6 +4,7 @@
  */
 import { ensureCompanyDir } from '../run-bundle/company-root.ts'
 import { RUN_BUNDLE_DIR } from '../../lib/shared/run-bundle-paths.ts'
+import { warnUnlessMissingFile } from '../../lib/shared/error-message.ts'
 import { closeSync, constants, lstatSync, mkdirSync, openSync, renameSync, unlinkSync, writeSync } from 'node:fs'
 import { dirname, join, relative, sep } from 'node:path'
 
@@ -89,8 +90,9 @@ export function appendRotatingLine(
     if (canRotate) {
       try {
         rename(path, `${path}.1`)
-      } catch {
+      } catch (error: unknown) {
         // intentional-fallback: 轮转失败（含并发 ENOENT）不挡本次写入；下一轮再试。
+        warnUnlessMissingFile('company-pack:log rotation', error, (msg) => { process.stderr.write(`${msg}\n`) })
       }
     }
   }

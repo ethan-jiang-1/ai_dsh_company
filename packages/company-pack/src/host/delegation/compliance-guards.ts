@@ -17,6 +17,7 @@
 import type { Context } from '@deepseek-ai/cordis'
 import { lstatEntry, readFileInsideState } from '../fs/safe-file.ts'
 import { dirname, isAbsolute, join, posix, resolve } from 'node:path'
+import { errorMessage } from '../../lib/shared/error-message.ts'
 import { scanDocumentDetailed, splitTableRow } from '../../lib/docs/markdown-shape.ts'
 import { isSupportPreset } from '../../lib/delegation/delegation-surface.ts'
 import { canonicalizeGuardToken, sanitizeHostPath } from '../../lib/shared/path-sanitize.ts'
@@ -196,7 +197,8 @@ function resolveLiveAgentCwd(agent: AgentLike | undefined, hostCtx?: Context): s
         const service = typeof get === 'function' ? get.call(targetCtx, 'workingDirectory') as WorkingDirectoryReader | undefined : undefined
         const live = service?.get?.(session)
         return typeof live === 'string' && live.trim() !== '' ? live : undefined
-      } catch {
+      } catch (error: unknown) {
+        companyLogger(targetCtx, 'compliance-guard').warn(`company-pack: compliance-guard workingDirectory lookup failed (${sanitizeHostPath(errorMessage(error))})`)
         return undefined
       }
     }
@@ -897,8 +899,9 @@ export function registerComplianceGuards(ctx: Context, options: { readonly works
         try {
           const detail = sanitizeHostPath(error instanceof Error ? error.message : String(error))
           guardLog.warn(`company-pack: compliance-guard blocked fail-closed (${detail})`)
-        } catch {
+        } catch (logError: unknown) {
           // intentional-fallback: 日志器抛错不得绕过 fail-closed 返回
+          process.stderr.write(`company-pack: compliance-guard logger failed (${errorMessage(logError)})\n`)
         }
         return 'Compliance guard encountered an internal error and blocked this tool call (fail-closed); inspect host logs and retry.'
       }

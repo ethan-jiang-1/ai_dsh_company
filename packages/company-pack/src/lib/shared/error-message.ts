@@ -21,3 +21,66 @@ export function isMissingFileError(error: unknown): boolean {
   const code: unknown = Reflect.get(error, 'code')
   return code === 'ENOENT' || code === 'ENOTDIR'
 }
+
+/** 识别浏览器存储权限/配额异常（SecurityError / QuotaExceededError；双面通用）。 */
+export function isStorageAccessError(error: unknown): boolean {
+  if (typeof error !== 'object' || error === null) return false
+  const name: unknown = Reflect.get(error, 'name')
+  return name === 'SecurityError' || name === 'QuotaExceededError'
+}
+
+function emitWarn(scope: string, error: unknown, warn?: (msg: string) => void): void {
+  const message = `[${scope}] ${errorMessage(error)}`
+  if (warn !== undefined) {
+    warn(message)
+  } else {
+    console.warn(message)
+  }
+}
+
+/** 仅在非缺失文件异常（排除 ENOENT/ENOTDIR）时记录告警。 */
+export function warnUnlessMissingFile(scope: string, error: unknown, warn?: (msg: string) => void): void {
+  if (!isMissingFileError(error)) emitWarn(scope, error, warn)
+}
+
+/** 仅在非取消异常（排除 AbortError/ABORT_ERR）时记录告警。 */
+export function warnUnlessAbort(scope: string, error: unknown, warn?: (msg: string) => void): void {
+  if (!isAbortError(error)) emitWarn(scope, error, warn)
+}
+
+/** 仅在非浏览器存储拒绝/配额满时记录告警。 */
+export function warnUnlessStorageBlocked(scope: string, error: unknown, warn?: (msg: string) => void): void {
+  if (!isStorageAccessError(error)) emitWarn(scope, error, warn)
+}
+
+/** 仅在非 SyntaxError 且非存储拒绝/配额满时记录告警。 */
+export function warnUnlessParseOrStorageError(scope: string, error: unknown, warn?: (msg: string) => void): void {
+  if (!(error instanceof SyntaxError) && !isStorageAccessError(error)) emitWarn(scope, error, warn)
+}
+
+/** 仅在非 SyntaxError 时记录告警（用于容错解析非 JSON 历史文本）。 */
+export function warnUnlessSyntaxError(scope: string, error: unknown, warn?: (msg: string) => void): void {
+  if (!(error instanceof SyntaxError)) emitWarn(scope, error, warn)
+}
+
+/** 纯解析器守卫：除 SyntaxError 外一律重新抛出，避免吞掉编程错误。 */
+export function rethrowUnlessSyntaxError(error: unknown): void {
+  if (!(error instanceof SyntaxError)) throw error
+}
+
+/** 纯解码+解析守卫：除 SyntaxError 与 URIError 外一律重新抛出。 */
+export function rethrowUnlessParseError(error: unknown): void {
+  if (!(error instanceof SyntaxError) && !(error instanceof URIError)) throw error
+}
+
+/** 仅在非 SyntaxError 且非缺失文件异常（排除 ENOENT/ENOTDIR）时记录告警。 */
+export function warnUnlessParseOrMissingFile(scope: string, error: unknown, warn?: (msg: string) => void): void {
+  if (!(error instanceof SyntaxError) && !isMissingFileError(error)) emitWarn(scope, error, warn)
+}
+
+/** 仅在非锁竞争（EEXIST）且非缺失文件异常时记录告警。 */
+export function warnUnlessLockContention(scope: string, error: unknown, warn?: (msg: string) => void): void {
+  if (isMissingFileError(error)) return
+  const code: unknown = typeof error === 'object' && error !== null ? Reflect.get(error, 'code') : undefined
+  if (code !== 'EEXIST') emitWarn(scope, error, warn)
+}

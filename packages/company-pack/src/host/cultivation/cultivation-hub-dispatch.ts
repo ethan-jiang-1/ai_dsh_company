@@ -79,7 +79,10 @@ export function syncRoleInterfaceCard(
     if (!loaded.reachable) return
     const card = deriveRoleInterfaceCardFromRecords(role, loaded.records)
     writeCompanyAtomic(root, `${RUN_BUNDLE_PATHS.kb}/${role}/interface.md`, renderRoleInterfaceCard(card))
-  } catch { /* intentional-fallback: interface card refresh must not undo an already committed method change */ }
+  } catch (error: unknown) {
+    // intentional-fallback: interface card refresh must not undo an already committed method change
+    console.warn(`[company-pack] role interface card refresh failed: ${String(error)}`)
+  }
 }
 
 /** Upgrade/migration backfill: adopted rules that predate 2B-1 get an interface.md at host boot. */

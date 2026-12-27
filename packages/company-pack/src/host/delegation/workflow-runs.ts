@@ -17,6 +17,7 @@ import { defineTool } from '@deepseek-ai/dsh-tools'
 import { injectEachAgent } from '../run-bundle/for-each-agent.ts'
 import { sanitizeToolContentFinalizer } from '../fs/tool-output-sanitizer.ts'
 import { asRecord } from '../../lib/shared/guards.ts'
+import { errorMessage } from '../../lib/shared/error-message.ts'
 
 type SessionEventLike = { type: string; data: unknown; seq?: number }
 
@@ -168,10 +169,11 @@ function hasWorkflowTool(scope: Context): boolean {
   if (tools?.get === undefined) return false
   try {
     return tools.get('workflow', scopeOf(scope)) !== undefined
-  } catch {
+  } catch (error: unknown) {
     try {
       return tools.get('workflow') !== undefined
-    } catch {
+    } catch (fallbackError: unknown) {
+      console.warn(`[company-pack] workflow tool probe failed: ${errorMessage(error)} / ${errorMessage(fallbackError)}`)
       return false
     }
   }
@@ -237,7 +239,8 @@ export function createWorkflowRunsTool(ctx: Context): unknown {
       const jobKnown = (jobId: string): boolean => {
         try {
           return jobs?.list?.(agent.session.id).some(job => typeof job === 'object' && job !== null && String(job.id) === jobId) ?? false
-        } catch {
+        } catch (error: unknown) {
+          console.warn(`[company-pack] workflow job lookup failed: ${errorMessage(error)}`)
           return false
         }
       }

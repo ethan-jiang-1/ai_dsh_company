@@ -19,6 +19,7 @@ import {
   statFollowingEntry,
 } from '../fs/safe-file.ts'
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path'
+import { warnUnlessMissingFile } from '../../lib/shared/error-message.ts'
 import { expandHomePath } from '@deepseek-ai/dsh-home-paths'
 import { RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
 import { hasSafeCompanyRoot } from '../run-bundle/paths.ts'
@@ -119,7 +120,8 @@ function listContentDirs(contentDir: string, group: string): string[] {
       .filter(entry => entry.isDirectory())
       .map(entry => entry.name)
       .sort()
-  } catch {
+  } catch (error: unknown) {
+    warnUnlessMissingFile('company-pack:startup-store option scan', error)
     return []
   }
 }
@@ -158,7 +160,10 @@ function realOrNearest(path: string): string {
   for (;;) {
     try {
       return join(realpathStrict(current), ...suffix.reverse())
-    } catch { /* intentional-fallback: 继续向上找存在的祖先 */ }
+    } catch (error: unknown) {
+      // intentional-fallback: 继续向上找存在的祖先
+      warnUnlessMissingFile('company-pack:startup-store realpath', error)
+    }
     const parent = dirname(current)
     if (parent === current) return absolute
     suffix.push(basename(current))

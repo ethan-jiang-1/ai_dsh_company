@@ -30,6 +30,7 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { basename, dirname, isAbsolute, join, parse, relative, resolve, sep } from 'node:path'
+import { errorMessage, warnUnlessMissingFile, warnUnlessSyntaxError } from '../../lib/shared/error-message.ts'
 import { RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
 import { isRelativeEscape, splitPathSegments } from '../../lib/shared/path-sanitize.ts'
 import { validateBundleManifestValue } from '../run-bundle/bundle-manifest-check.ts'
@@ -143,7 +144,11 @@ export function isInside(root: string, target: string): boolean {
  */
 function hasSymlinkBetween(root: string, target: string): boolean {
   let rootInfo
-  try { rootInfo = lstatSync(root) } catch { return false }
+  try { rootInfo = lstatSync(root) } catch (error: unknown) {
+    // intentional-fallback: unreadable or absent root falls through to caller check
+    warnUnlessMissingFile('company-pack:safe-file root lstat', error)
+    return false
+  }
   if (rootInfo.isSymbolicLink()) return true
   const fold = isCaseInsensitivePlatform()
   const normSeg = (seg: string): string => (fold ? seg.toLowerCase() : seg)
@@ -181,7 +186,10 @@ function hasSymlinkBetween(root: string, target: string): boolean {
             matchedStart = i + 1
             break
           }
-        } catch { /* intentional-fallback: continue walking prefix */ }
+        } catch (error: unknown) {
+          // intentional-fallback: continue walking prefix when intermediate alias segment is absent/unreadable
+          warnUnlessMissingFile('company-pack:safe-file prefix realpath', error)
+        }
       }
       if (matchedStart === -1) return false
       tailStart = matchedStart
@@ -277,12 +285,25 @@ function displayPath(root: string, path: string): string {
 /** 读取普通文件并保留 missing 与 unsafe（symlink/非普通文件/越界）区分（BUG-512/BUG-513）。 */
 /** Host-local (non-workspace) small text read — best effort, undefined when missing/unreadable (BUG-871 watermark). */
 export function readHostLocalText(path: string): string | undefined {
-  try { return readFileSync(path, 'utf8') } catch { return undefined }
+  try {
+    return readFileSync(path, 'utf8')
+  } catch (error: unknown) {
+    // intentional-fallback: missing host-local watermark/cache treated as absent
+    warnUnlessMissingFile('company-pack:readHostLocalText', error)
+    return undefined
+  }
 }
 
 /** Host-local (non-workspace) small text write — best effort, returns whether written (BUG-871 watermark). */
 export function writeHostLocalText(path: string, text: string): boolean {
-  try { writeFileSync(path, text); return true } catch { return false }
+  try {
+    writeFileSync(path, text)
+    return true
+  } catch (error: unknown) {
+    // intentional-fallback: best-effort host-local write reports false to caller
+    console.warn(`[company-pack] writeHostLocalText failed: ${errorMessage(error)}`)
+    return false
+  }
 }
 
 export function readFileInsideState(root: string, path: string): CompanySafeRead {
@@ -332,16 +353,32 @@ export function listPlainTextFilesInside(root: string, dir: string): readonly Pl
   const out: PlainTextFile[] = []
   const walk = (path: string): void => {
     let entries
-    try { entries = readdirSync(path, { withFileTypes: true }) } catch { return }
+    try {
+      entries = readdirSync(path, { withFileTypes: true })
+    } catch (error: unknown) {
+      // intentional-fallback: skip missing or unreadable subdir while listing plain text files
+      warnUnlessMissingFile('company-pack:listPlainTextFilesInside readdir', error)
+      return
+    }
     for (const entry of entries) {
       const child = join(path, entry.name)
       let info
-      try { info = lstatSync(child) } catch { continue }
+      try {
+        info = lstatSync(child)
+      } catch (error: unknown) {
+        warnUnlessMissingFile('company-pack:listPlainTextFilesInside lstat', error)
+        continue
+      }
       if (info.isSymbolicLink()) continue
       if (info.isDirectory()) { walk(child); continue }
       if (!info.isFile()) continue
       let text: string
-      try { text = readFileSync(child, 'utf8') } catch { continue }
+      try {
+        text = readFileSync(child, 'utf8')
+      } catch (error: unknown) {
+        warnUnlessMissingFile('company-pack:listPlainTextFilesInside read', error)
+        continue
+      }
       out.push({ path: relative(rootReal, child).split(sep).join('/'), text, mtimeMs: info.mtimeMs })
     }
   }
@@ -358,7 +395,9 @@ function isTargetWorkspaceManifestBlocked(root: string): boolean {
     const parsed: unknown = JSON.parse(readFileSync(manifestPath, 'utf8'))
     const validation = validateBundleManifestValue(parsed)
     return !validation.ok && validation.code !== 'legacy-v2'
-  } catch {
+  } catch (error: unknown) {
+    // intentional-fallback: unreadable or corrupt manifest fails closed as blocked
+    warnUnlessSyntaxError('company-pack:bundle manifest read', error)
     return true
   }
 }
@@ -384,8 +423,15 @@ export function writeTextInside(root: string, path: string, text: string): boole
     writeFileSync(tmp, text, { encoding: 'utf8', flag: 'wx' })
     renameSync(tmp, target)
     return true
-  } catch {
-    try { unlinkSync(tmp) } catch { /* intentional-fallback: temp file may not exist */ }
+  } catch (error: unknown) {
+    // intentional-fallback: atomic write failed; log non-ENOENT error and remove staging temp file
+    console.warn(`[company-pack] writeTextInside failed: ${errorMessage(error)}`)
+    try {
+      unlinkSync(tmp)
+    } catch (unlinkError: unknown) {
+      // intentional-fallback: temp file may not exist
+      warnUnlessMissingFile('company-pack:writeTextInside temp cleanup', unlinkError)
+    }
     return false
   }
 }
@@ -400,7 +446,9 @@ export function removeTextInside(root: string, path: string): boolean {
   try {
     unlinkSync(target)
     return true
-  } catch {
+  } catch (error: unknown) {
+    // intentional-fallback: remove failed; treat missing as harmless, warn otherwise
+    warnUnlessMissingFile('company-pack:removeTextInside', error)
     return false
   }
 }
@@ -447,7 +495,9 @@ export function lstatEntry(
 export function statFollowingEntry(path: string): HostEntryStat | null {
   try {
     return statSync(path)
-  } catch {
+  } catch (error: unknown) {
+    // intentional-fallback: missing path returns null; log unexpected stat errors
+    warnUnlessMissingFile('company-pack:statFollowingEntry', error)
     return null
   }
 }
@@ -466,7 +516,9 @@ export function realpathStrict(path: string): string {
 export function realpathNativeOrUndefined(path: string): string | undefined {
   try {
     return realpathSync.native(path)
-  } catch {
+  } catch (error: unknown) {
+    // intentional-fallback: missing path returns undefined; log unexpected realpath errors
+    warnUnlessMissingFile('company-pack:realpathNativeOrUndefined', error)
     return undefined
   }
 }
@@ -493,7 +545,9 @@ export function readHostTextStrict(path: string): string {
 export function readBundledFileIfRegular(path: string): string | undefined {
   try {
     return statSync(path).isFile() ? readFileSync(path, 'utf8') : undefined
-  } catch {
+  } catch (error: unknown) {
+    // intentional-fallback: missing bundled file returns undefined; log unexpected read errors
+    warnUnlessMissingFile('company-pack:readBundledFileIfRegular', error)
     return undefined
   }
 }

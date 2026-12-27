@@ -396,8 +396,11 @@ export function suggestLine(
 export function renderThrown(value: unknown, language: CultivationLanguage = 'zh'): string {
   try {
     return String(value)
-  } catch {
+  } catch (error: unknown) {
     // intentional-fallback: String(value) 抛错（Poisoned toString）时退回安全占位。
+    if (!(error instanceof TypeError)) {
+      console.warn('[company] cultivation renderThrown caught unexpected error')
+    }
     return cultivationCopyFor(language).unreadableThrown
   }
 }

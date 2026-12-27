@@ -428,4 +428,171 @@ describe('BUG-1020：startActivation 竞态 abort 补偿 interrupt', () => {
     await new Promise(resolve => setTimeout(resolve, 20))
     expect(h.interrupts.some(item => item.childId === 'late-orphan-child')).toBe(true)
   })
+
+  it('sessionPersistence.open 与 subagents.interrupt 抛非 abort 异常时记录告警并保留结果', async () => {
+    const warnings: string[] = []
+    const origWarn = console.warn
+    console.warn = (...args: unknown[]) => { warnings.push(args.map(String).join(' ')) }
+    try {
+      const host = new Context()
+      const persistenceName: string = 'sessionPersistence'
+      host.provide(persistenceName, {
+        open: async () => { throw new Error('persistence offline') },
+      })
+      const subagentsName: string = 'subagents'
+      host.provide(subagentsName, {
+        startActivation: async () => ({
+          childId: 'child-warn-1',
+          result: Promise.resolve(failure('error')),
+        }),
+        interrupt: () => { throw new Error('interrupt offline') },
+      })
+      const agentHarness = createRealAgentHarness({ preset: 'vp-eng', delegationDepth: 0 })
+      disposers.push(() => agentHarness.disposeAgent(host), () => host.fiber.dispose())
+      registerSubagentRetry(host, { surface: SUBAGENT_RETRY_SURFACE })
+      await new Promise((resolve) => { setImmediate(resolve) })
+      emitAgentCreated(host, agentHarness.agent)
+      await new Promise((resolve) => { setImmediate(resolve) })
+      const tool = agentHarness.tools.get('subagent_retry') as Harness['tool']
+      const res = await tool!.execute({ prompt: 'probe', description: 'probe', idempotent: false }, { agent: {}, signal: new AbortController().signal })
+      expect(res.stopReason).toBe('error')
+      expect(warnings.some(msg => msg.includes('subagent_retry stopReason') && msg.includes('persistence offline'))).toBe(true)
+
+      const abortHost = new Context()
+      abortHost.provide(subagentsName, {
+        startActivation: async () => ({
+          childId: 'child-abort-1',
+          result: new Promise<never>(() => {}),
+        }),
+        interrupt: () => { throw new Error('interrupt boom') },
+      })
+      const abortAgent = createRealAgentHarness({ preset: 'vp-eng', delegationDepth: 0 })
+      disposers.push(() => abortAgent.disposeAgent(abortHost), () => abortHost.fiber.dispose())
+      registerSubagentRetry(abortHost, { surface: SUBAGENT_RETRY_SURFACE })
+      await new Promise((resolve) => { setImmediate(resolve) })
+      emitAgentCreated(abortHost, abortAgent.agent)
+      await new Promise((resolve) => { setImmediate(resolve) })
+      const abortTool = abortAgent.tools.get('subagent_retry') as Harness['tool']
+      const ctrl = new AbortController()
+      const loggerWarnings: string[] = []
+      abortHost.logger.exporter({
+        levels: { default: 2 },
+        export(message) {
+          if (message.type === 'warn') loggerWarnings.push(message.args.map(String).join(' '))
+        },
+      })
+      const pending = abortTool!.execute({ prompt: 'hang', description: 'hang', idempotent: true }, { agent: {}, signal: ctrl.signal })
+      await new Promise((resolve) => { setTimeout(resolve, 10) })
+      ctrl.abort(new Error('cancel now'))
+      const abortRes = await pending
+      expect(abortRes.stopReason).toBe('aborted')
+      expect(loggerWarnings.some(msg => msg.includes('abort interrupt') && msg.includes('interrupt boom'))).toBe(true)
+
+      // Also cover CONTENT_REFUSED persistence lookup returning 'refusal' + handle.close()
+      const refusedHost = new Context()
+      let closed = false
+      refusedHost.provide(persistenceName, {
+        open: async () => ({
+          read: async () => ({
+            events: [{ type: 'turn/end', data: { reason: { kind: 'error', error: { code: 'CONTENT_REFUSED' } } } }],
+          }),
+          close: async () => { closed = true },
+        }),
+      })
+      refusedHost.provide(subagentsName, {
+        startActivation: async () => ({ childId: 'child-refused-1', result: Promise.resolve(failure('error')) }),
+      })
+      const refusedAgent = createRealAgentHarness({ preset: 'vp-eng', delegationDepth: 0 })
+      disposers.push(() => refusedAgent.disposeAgent(refusedHost), () => refusedHost.fiber.dispose())
+      registerSubagentRetry(refusedHost, { surface: SUBAGENT_RETRY_SURFACE })
+      await new Promise((resolve) => { setImmediate(resolve) })
+      emitAgentCreated(refusedHost, refusedAgent.agent)
+      await new Promise((resolve) => { setImmediate(resolve) })
+      const refusedTool = refusedAgent.tools.get('subagent_retry') as Harness['tool']
+      const refusedRes = await refusedTool!.execute({ prompt: 'refuse', description: 'refuse', idempotent: false }, { agent: {}, signal: new AbortController().signal })
+      expect(refusedRes.stopReason).toBe('refusal')
+      expect(closed).toBe(true)
+
+      // Also cover diagnostic CONTENT_REFUSED shortcut and handle.events fallback (no read fn)
+      const diagHost = new Context()
+      diagHost.provide(subagentsName, {
+        startActivation: async () => ({
+          childId: 'child-diag-1',
+          result: Promise.resolve({ output: [], stopReason: 'error', diagnostic: 'LLM CONTENT_REFUSED' }),
+        }),
+      })
+      const diagAgent = createRealAgentHarness({ preset: 'vp-eng', delegationDepth: 0 })
+      disposers.push(() => diagAgent.disposeAgent(diagHost), () => diagHost.fiber.dispose())
+      registerSubagentRetry(diagHost, { surface: SUBAGENT_RETRY_SURFACE })
+      await new Promise((resolve) => { setImmediate(resolve) })
+      emitAgentCreated(diagHost, diagAgent.agent)
+      await new Promise((resolve) => { setImmediate(resolve) })
+      const diagRes = await (diagAgent.tools.get('subagent_retry') as Harness['tool'])!.execute(
+        { prompt: 'diag', description: 'diag', idempotent: false },
+        { agent: {}, signal: new AbortController().signal },
+      )
+      expect(diagRes.stopReason).toBe('refusal')
+
+      const eventsHost = new Context()
+      eventsHost.provide(persistenceName, {
+        open: async () => ({
+          events: [
+            { type: 'turn/end', data: { reason: { kind: 'error', error: { code: 'OTHER' } } } },
+            { type: 'tool/call' },
+          ],
+        }),
+      })
+      eventsHost.provide(subagentsName, {
+        startActivation: async () => ({ childId: 'child-ev-1', result: Promise.resolve(failure('error')) }),
+      })
+      const eventsAgent = createRealAgentHarness({ preset: 'vp-eng', delegationDepth: 0 })
+      disposers.push(() => eventsAgent.disposeAgent(eventsHost), () => eventsHost.fiber.dispose())
+      registerSubagentRetry(eventsHost, { surface: SUBAGENT_RETRY_SURFACE })
+      await new Promise((resolve) => { setImmediate(resolve) })
+      emitAgentCreated(eventsHost, eventsAgent.agent)
+      await new Promise((resolve) => { setImmediate(resolve) })
+      const evRes = await (eventsAgent.tools.get('subagent_retry') as Harness['tool'])!.execute(
+        { prompt: 'ev', description: 'ev', idempotent: false },
+        { agent: {}, signal: new AbortController().signal },
+      )
+      expect(evRes.stopReason).toBe('error')
+
+      // Late startActivation reject + throwing interrupt (BUG-1020)
+      const lateWarnings: string[] = []
+      let resolveLate!: (act: { childId: string; result: Promise<FakeResult> }) => void
+      const lateStart = new Promise<{ childId: string; result: Promise<FakeResult> }>((resolve) => { resolveLate = resolve })
+      const lateHost = new Context()
+      lateHost.logger.exporter({
+        levels: { default: 2 },
+        export(message) {
+          if (message.type === 'warn') lateWarnings.push(message.args.map(String).join(' '))
+        },
+      })
+      lateHost.provide(subagentsName, {
+        startActivation: () => lateStart,
+        interrupt: () => { throw new Error('late interrupt boom') },
+      })
+      const lateAgent = createRealAgentHarness({ preset: 'vp-eng', delegationDepth: 0 })
+      disposers.push(() => lateAgent.disposeAgent(lateHost), () => lateHost.fiber.dispose())
+      registerSubagentRetry(lateHost, { surface: SUBAGENT_RETRY_SURFACE })
+      await new Promise((resolve) => { setImmediate(resolve) })
+      emitAgentCreated(lateHost, lateAgent.agent)
+      await new Promise((resolve) => { setImmediate(resolve) })
+      const lateCtrl = new AbortController()
+      const latePending = (lateAgent.tools.get('subagent_retry') as Harness['tool'])!.execute(
+        { prompt: 'late', description: 'late', idempotent: true },
+        { agent: {}, signal: lateCtrl.signal },
+      )
+      await new Promise((resolve) => { setTimeout(resolve, 10) })
+      lateCtrl.abort(new Error('cancel late'))
+      const lateRes = await latePending
+      expect(lateRes.stopReason).toBe('aborted')
+      resolveLate({ childId: 'late-err-child', result: Promise.reject(new Error('late result boom')) })
+      await new Promise((resolve) => { setTimeout(resolve, 20) })
+      expect(lateWarnings.some(msg => msg.includes('late result') && msg.includes('late result boom'))).toBe(true)
+      expect(lateWarnings.some(msg => msg.includes('late interrupt') && msg.includes('late interrupt boom'))).toBe(true)
+    } finally {
+      console.warn = origWarn
+    }
+  })
 })

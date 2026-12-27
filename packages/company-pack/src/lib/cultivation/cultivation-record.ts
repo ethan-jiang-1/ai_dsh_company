@@ -9,6 +9,7 @@
  */
 
 import { parseContextPayload, contextPayloadText, type CultivationContext } from './cultivation-context.ts'
+import { rethrowUnlessParseError, rethrowUnlessSyntaxError } from '../shared/error-message.ts'
 import { splitFrontmatter } from '../docs/markdown-shape.ts'
 import { yamlScalarOrProblem } from '../docs/yaml-scalar.ts'
 import { journalTitle } from './cultivation-inbox.ts'
@@ -143,7 +144,8 @@ function parseVerificationHistory(raw: string | undefined): readonly Cultivation
       history.push({ outcome: entry.outcome, evidence: entry.evidence, at: entry.at })
     }
     return history
-  } catch {
+  } catch (error: unknown) {
+    rethrowUnlessParseError(error)
     return null
   }
 }
@@ -425,7 +427,10 @@ export function methodSkillProblem(text: string, slug: string, expectation: stri
   if (nameLine.slice('name:'.length).trim() !== slug) return 'name-mismatch'
   const raw = descriptionLine.slice('description:'.length).trim()
   let decoded: unknown
-  try { decoded = JSON.parse(raw) } catch { return 'description-mismatch' }
+  try { decoded = JSON.parse(raw) } catch (error: unknown) {
+    rethrowUnlessSyntaxError(error)
+    return 'description-mismatch'
+  }
   return decoded === oneLine(expectation) ? null : 'description-mismatch'
 }
 

@@ -65,7 +65,8 @@ export function subagentChatChildId(address: string): SessionId | undefined {
   if (raw === '') return undefined
   try {
     return decodeURIComponent(raw) as SessionId
-  } catch {
+  } catch (error: unknown) {
+    if (!(error instanceof URIError)) throw error
     return undefined
   }
 }

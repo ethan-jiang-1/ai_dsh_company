@@ -305,8 +305,9 @@ function SignoffComposerCardBody({ matched, resolveReason, prefillAfterReject, t
       const lineText = parsed.line !== '' ? parsed.line : t('signoff.title')
       try {
         prefillAfterReject(t('signoff.rejectConditionPrefill', { line: lineText }))
-      } catch {
+      } catch (error: unknown) {
         // intentional-fallback: 审批已落盘结算，后置预填异常绝不重新解锁不可逆审批按钮。
+        console.warn(`[company] signoff post-reject prefill failed: ${String(error)}`)
       }
     }
   }

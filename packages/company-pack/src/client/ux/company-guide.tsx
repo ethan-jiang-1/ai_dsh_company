@@ -227,9 +227,11 @@ function CompanyGuideBody({
           selection: res.ok ? selectRecentDeliverablesWithMeta(res.text, 3) : { items: [], skipped: 0, badShape: false },
           truncated: false,
         })
-      } catch {
+      } catch (error: unknown) {
         // intentional-fallback: 空态终稿预览不可读时静默留空，不阻塞右栏入口。
         if (!controller.signal.aborted) {
+          const name: unknown = typeof error === 'object' && error !== null ? Reflect.get(error, 'name') : undefined
+          if (name !== 'AbortError') console.warn(`[company] guide deliverables scan failed: ${String(error)}`)
           setDeliverablesState({ sessionId, selection: { items: [], skipped: 0, badShape: false }, truncated: false })
         }
       }

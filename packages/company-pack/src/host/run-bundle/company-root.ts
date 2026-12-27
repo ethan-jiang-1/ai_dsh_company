@@ -22,7 +22,7 @@ import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { RUN_BUNDLE_DIR } from '../../lib/shared/run-bundle-paths.ts'
 import { assertCompanyWritesAllowed } from './write-gate.ts'
-import { errorMessage } from '../../lib/shared/error-message.ts'
+import { errorMessage, warnUnlessMissingFile } from '../../lib/shared/error-message.ts'
 
 /** 公司盘路径不安全（symlink/文件占目录/越界）。 */
 export class UnsafeCompanyPathError extends Error {
@@ -231,7 +231,12 @@ function writeAtomicAtRoot(
     recheckParent(root, traversedPrefixes, parentSegments, parentReal, deps.realpath ?? realpathStrict, lang)
     ;(deps.rename ?? renameHostPath)(temporary, target)
   } catch (error) {
-    try { (deps.unlink ?? unlinkHostPath)(temporary) } catch { /* intentional-fallback: cleanup before rethrow */ }
+    try {
+      (deps.unlink ?? unlinkHostPath)(temporary)
+    } catch (cleanupError: unknown) {
+      // intentional-fallback: cleanup before rethrow
+      warnUnlessMissingFile('company-pack:company-root temp cleanup', cleanupError)
+    }
     throw error
   }
 }

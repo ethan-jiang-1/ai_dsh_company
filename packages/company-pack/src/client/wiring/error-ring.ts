@@ -10,6 +10,8 @@
  *   ——agent 用 read 就能看到“用户那一页”的错误（仍不写会话事件；边界见 Note）。
  */
 
+import { warnUnlessStorageBlocked, warnUnlessSyntaxError } from '../../lib/shared/error-message.ts'
+
 /** 一条客户端错误（JSON 可序列化，长度有界）。 */
 export interface ClientErrorEntry {
   readonly kind: 'error' | 'rejection' | 'console'
@@ -53,7 +55,12 @@ export function createErrorRing(
 ): ErrorRing {
   const entries: ClientErrorEntry[] = []
   const changed = (): void => {
-    try { onChange?.(entries) } catch { /* intentional-fallback: 持久化失败不改变环 */ }
+    try {
+      onChange?.(entries)
+    } catch (error: unknown) {
+      // intentional-fallback: 持久化失败不改变环（error-ring 只包裹 console.error，console.warn 不自激）
+      console.warn(`[company] error-ring persist failed: ${String(error)}`)
+    }
   }
   return {
     push(entry) {
@@ -64,7 +71,12 @@ export function createErrorRing(
       entries.push(entry)
       while (entries.length > limit) entries.shift()
       // reporter 是旁路：它抛错不能让页面错误捕获本身炸掉。
-      try { onEntry?.(entry) } catch { /* intentional-fallback: reporter 自己的失败不改变环 */ }
+      try {
+        onEntry?.(entry)
+      } catch (error: unknown) {
+        // intentional-fallback: reporter 自己的失败不改变环（console.warn 不自激）
+        console.warn(`[company] error-ring reporter failed: ${String(error)}`)
+      }
       changed()
     },
     list: () => [...entries],
@@ -163,7 +175,12 @@ export function installErrorCapture(target: ErrorCaptureTarget, ring?: ErrorRing
   const storage = target.sessionStorage
   const persist = (entries: readonly ClientErrorEntry[]): void => {
     if (storage === undefined) return
-    try { storage.setItem(ERROR_RING_PERSIST_KEY, JSON.stringify(entries)) } catch { /* intentional-fallback: 配额/隐私模式跳过 */ }
+    try {
+      storage.setItem(ERROR_RING_PERSIST_KEY, JSON.stringify(entries))
+    } catch (error: unknown) {
+      // intentional-fallback: 配额/隐私模式跳过（避免自激）
+      warnUnlessStorageBlocked('company:error-ring persist', error)
+    }
   }
   const capture = ring ?? createErrorRing(ERROR_RING_LIMIT, onEntry, persist)
   if (storage !== undefined) {
@@ -176,7 +193,10 @@ export function installErrorCapture(target: ErrorCaptureTarget, ring?: ErrorRing
           && typeof (entry as ClientErrorEntry).kind === 'string'
           && typeof (entry as ClientErrorEntry).message === 'string'))
       }
-    } catch { /* intentional-fallback: 坏存档按空处理 */ }
+    } catch (error: unknown) {
+      // intentional-fallback: 坏存档按空处理（避免自激）
+      warnUnlessSyntaxError('company:error-ring restore', error)
+    }
   }
   const global = target as unknown as Record<string, unknown>
   const captureKey = target as object

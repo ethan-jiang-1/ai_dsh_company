@@ -31,7 +31,7 @@ import { ROLE_CANONICAL } from '../../lib/shared/role-copy.ts'
 import { RUN_BUNDLE_DIR, RUN_BUNDLE_REL } from './run-bundle.ts'
 import { isDangerousRoot } from '../workspace/dangerous-roots.ts'
 import { assertCompanyWritesAllowed } from './write-gate.ts'
-import { errorMessage } from '../../lib/shared/error-message.ts'
+import { errorMessage, warnUnlessMissingFile } from '../../lib/shared/error-message.ts'
 
 /** 六角色（researcher 没有 CHARTER）。 */
 export const COMPANY_ROLES = ['ceo', 'vp-eng', 'vp-sales', 'coo', 'cfo', 'cmo'] as const
@@ -132,7 +132,9 @@ function isRealPathInside(root: string, target: string): boolean {
   try {
     const rel = relative(realpathStrict(root), realpathStrict(target))
     return rel === '' || (!isRelativeEscape(rel) && !isAbsolute(rel))
-  } catch {
+  } catch (error: unknown) {
+    // intentional-fallback: unresolvable path fails closed outside root
+    warnUnlessMissingFile('company-pack:bootstrap realpath check', error)
     return false
   }
 }
@@ -201,7 +203,9 @@ function readProductType(path: string): string | null {
   if (lstatKind(path) !== 'file') return null
   try {
     return parseProductTypeFromText(readHostTextStrict(path))
-  } catch {
+  } catch (error: unknown) {
+    // intentional-fallback: missing or unreadable productType source treated as unset
+    warnUnlessMissingFile('company-pack:bootstrap productType read', error)
     return null
   }
 }
@@ -469,7 +473,12 @@ export function applyBootstrap(plan: BootstrapPlan): BootstrapResult {
           let sameParent = false
           try { sameParent = realpathStrict(dirname(target)) === expectedParentReal } catch { sameParent = false }
           if (sameParent) {
-            try { unlinkHostPath(temporary) } catch { /* intentional-fallback: cleanup before rethrow */ }
+            try {
+              unlinkHostPath(temporary)
+            } catch (cleanupError: unknown) {
+              // intentional-fallback: cleanup before rethrow
+              warnUnlessMissingFile('company-pack:bootstrap temp cleanup', cleanupError)
+            }
           }
           throw error
         }

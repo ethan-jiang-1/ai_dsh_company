@@ -283,6 +283,18 @@ describe('registerDelegationContracts', () => {
       emitAgentCreated(host, noToolsAgent.agent)
       await new Promise((resolve) => { setImmediate(resolve) })
       expect([...throwingAgent.sections.keys()]).toContain(DELEGATION_HEADER_SECTION)
+      const warnings: string[] = []
+      const origWarn = console.warn
+      console.warn = (...args: unknown[]) => { warnings.push(args.map(String).join(' ')) }
+      try {
+        for (const section of throwingAgent.sections.values()) {
+          if (typeof section === 'function') (section as () => string)()
+          else if (typeof (section as { text?: unknown }).text === 'function') (section as { text: () => string }).text()
+        }
+      } finally {
+        console.warn = origWarn
+      }
+      expect(warnings.some(msg => msg.includes('delegation contract tool probe failed'))).toBe(true)
       expect(supportSeatNote(undefined)).toContain('support capability seat, not a company role')
 
       // scope !== agent.ctx 时 composedPresetOf(scope) 返回 undefined 并回 fallback agent.ctx

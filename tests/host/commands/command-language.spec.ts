@@ -206,4 +206,51 @@ describe('host 命令面语言合同（BUG-338）', () => {
       await root.fiber.dispose()
     }
   })
+
+  it('活跃 fiber 上语言切换重注册抛错时记录告警而不冒泡', async () => {
+    const { registerLocalizedRegistration } = await import('../../../packages/company-pack/src/host/commands/localized-command.ts')
+    const root = new Context()
+    const language = createCompanyLanguageState('zh')
+    const warnings: string[] = []
+    const origWarn = console.warn
+    console.warn = (...args: unknown[]) => { warnings.push(args.map(String).join(' ')) }
+    let calls = 0
+    try {
+      registerLocalizedRegistration(root, () => {
+        calls += 1
+        if (calls === 2) throw new Error('reregister boom')
+        return () => {}
+      }, language)
+      expect(() => { language.set('en') }).not.toThrow()
+      expect(warnings.some(msg => msg.includes('localized re-register failed') && msg.includes('reregister boom'))).toBe(true)
+
+      // Also verify inactive-fiber branch stays quiet without warning
+      warnings.length = 0
+      const inactiveRoot = new Context()
+      let inactiveCalls = 0
+      const origEffect = inactiveRoot.effect.bind(inactiveRoot)
+      const spy = vi.spyOn(inactiveRoot, 'effect').mockImplementation(((cb: () => () => void, label?: string) => {
+        if (label === 'company-pack.localized-active-probe') return () => {}
+        return origEffect(cb, label)
+      }) as typeof inactiveRoot.effect)
+      try {
+        registerLocalizedRegistration(inactiveRoot, () => {
+          inactiveCalls += 1
+          if (inactiveCalls === 2) {
+            Object.defineProperty(inactiveRoot.fiber, 'state', { value: 3, configurable: true })
+            throw new Error('inactive boom')
+          }
+          return () => {}
+        }, language)
+        expect(() => { language.set('zh') }).not.toThrow()
+        expect(warnings).toEqual([])
+      } finally {
+        spy.mockRestore()
+        await inactiveRoot.fiber.dispose()
+      }
+    } finally {
+      console.warn = origWarn
+      await root.fiber.dispose()
+    }
+  })
 })

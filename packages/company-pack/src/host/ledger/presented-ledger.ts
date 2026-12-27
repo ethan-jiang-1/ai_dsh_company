@@ -516,7 +516,12 @@ export async function presentedFromSessions(
     } catch {
       failed += 1
     } finally {
-      try { observation?.[Symbol.dispose]?.() } catch { /* intentional-fallback: 观察租约释放失败不影响已收集结果 */ }
+      try {
+        observation?.[Symbol.dispose]?.()
+      } catch (disposeError: unknown) {
+        // intentional-fallback: 观察租约释放失败不影响已收集结果
+        console.warn(`[company-pack] presented-ledger observation dispose failed: ${String(disposeError)}`)
+      }
     }
   }
   return {

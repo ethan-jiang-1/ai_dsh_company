@@ -47,7 +47,8 @@ export function parseCompanyMotionAddress(address: string): { readonly sessionId
     const slug = normalizeSafeSegment(decodeURIComponent(rest.slice(slash + 1)))
     if (sessionId === null || slug === null) return null
     return { sessionId: sessionId as SessionId, slug }
-  } catch {
+  } catch (error: unknown) {
+    if (!(error instanceof TypeError) && !(error instanceof URIError)) throw error
     return null
   }
 }

@@ -31,7 +31,7 @@ import { fileURLToPath } from 'node:url'
 import { isRecord } from '../../lib/shared/guards.ts'
 import { RUN_BUNDLE_REL } from './run-bundle.ts'
 import { appendRotatingLine } from '../logging/rotating-log.ts'
-import { errorMessage } from '../../lib/shared/error-message.ts'
+import { errorMessage, isMissingFileError } from '../../lib/shared/error-message.ts'
 import {
   BUNDLE_MANIFEST_VERSION,
   isSafeBundleId,
@@ -350,11 +350,20 @@ export function writeBundleManifest(
         try {
           copyHostFile(plan.path, backupTmp, { noClobber: true })
           renameHostPath(backupTmp, stalePath)
-        } catch {
-          try { unlinkHostPath(backupTmp) } catch { /* intentional-fallback: cleanup temp backup */ }
+        } catch (backupError: unknown) {
+          console.warn(`[company-pack] bundle-manifest stale backup failed: ${errorMessage(backupError)}`)
+          try {
+            unlinkHostPath(backupTmp)
+          } catch (cleanupError: unknown) {
+            // intentional-fallback: cleanup temp backup
+            if (!isMissingFileError(cleanupError)) console.warn(`[company-pack] bundle-manifest backup temp cleanup failed: ${errorMessage(cleanupError)}`)
+          }
         }
       }
-    } catch { /* intentional-fallback: backup copy is best-effort; atomic write proceeds safely */ }
+    } catch (error: unknown) {
+      // intentional-fallback: backup copy is best-effort; atomic write proceeds safely
+      console.warn(`[company-pack] bundle-manifest backup skipped: ${errorMessage(error)}`)
+    }
   }
   writeCompanyAtomic(workspace, BUNDLE_MANIFEST_REL, `${JSON.stringify(plan.manifest, null, 2)}\n`)
   writeIdentityBackup(plan.backupPath, plan.manifest)

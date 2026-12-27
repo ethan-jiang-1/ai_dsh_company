@@ -97,7 +97,8 @@ function firstTextJsonRecord(content: readonly EventContentBlockLike[] | undefin
     return typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)
       ? (parsed as Record<string, unknown>)
       : null
-  } catch {
+  } catch (error: unknown) {
+    if (!(error instanceof SyntaxError)) throw error
     return null
   }
 }
@@ -193,7 +194,8 @@ export function isBackgroundWorkflowCall(data: SessionEventDataLike | null | und
       const parsed: unknown = JSON.parse(args)
       return typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)
         && (parsed as { readonly run_in_background?: unknown }).run_in_background === true
-    } catch {
+    } catch (error: unknown) {
+      if (!(error instanceof SyntaxError)) throw error
       return false
     }
   }
@@ -310,7 +312,8 @@ export function extractDelegationCallMeta(
       if (typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)) {
         argsObj = parsed
       }
-    } catch {
+    } catch (error: unknown) {
+      if (!(error instanceof SyntaxError)) throw error
       argsObj = null
     }
   } else if (typeof rawArgs === 'object' && rawArgs !== null && !Array.isArray(rawArgs)) {

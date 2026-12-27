@@ -195,7 +195,8 @@ function parseJsonBlock(body: string, notes: string, cleanQuestion?: string): Bo
   let parsed: unknown
   try {
     parsed = JSON.parse(body)
-  } catch {
+  } catch (error: unknown) {
+    if (!(error instanceof SyntaxError)) throw error
     return null
   }
   if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return null

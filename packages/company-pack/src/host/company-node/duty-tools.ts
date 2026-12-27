@@ -107,8 +107,9 @@ export function resolveDutySessionCwd(agent: unknown): string | undefined {
       : undefined
     const live = wdSvc?.get?.(session)
     if (typeof live === 'string' && live.trim() !== '') return live
-  } catch {
-    /* intentional-fallback: unavailable workingDirectory falls back to session.header.cwd */
+  } catch (error: unknown) {
+    // intentional-fallback: unavailable workingDirectory falls back to session.header.cwd
+    console.warn(`[company-pack] duty-tools workingDirectory.get failed: ${String(error)}`)
   }
   const header = session?.header
   const headerCwd: unknown = header === undefined ? undefined : Reflect.get(header, 'cwd')

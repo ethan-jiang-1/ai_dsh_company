@@ -29,6 +29,7 @@ import {
 import { delegationSeatOf } from '../delegation/seat.ts'
 import { injectEachAgent } from '../run-bundle/for-each-agent.ts'
 import { composedPresetOf } from './handbook.ts'
+import { errorMessage, warnUnlessMissingFile } from '../../lib/shared/error-message.ts'
 
 export { buildCapabilityHeader, supportSeatNote }
 
@@ -74,7 +75,8 @@ function hasTool(scope: Context, name: string, renderScope?: object, toolSet?: u
   if (tools === undefined) return false
   try {
     return tools.get(name, renderScope ?? scopeOf(scope), toolSet) !== undefined
-  } catch {
+  } catch (error: unknown) {
+    console.warn(`[company-pack] delegation contract tool probe failed (${name}): ${errorMessage(error)}`)
     return false
   }
 }
@@ -89,7 +91,8 @@ export function readDelegationSections(contentDir: string): SectionTexts | undef
   for (const channel of CHANNELS) {
     try {
       channels[channel] = readHostTextStrict(join(contentDir, 'contracts', 'delegation', FILES[channel]))
-    } catch {
+    } catch (error: unknown) {
+      warnUnlessMissingFile(`company-pack:delegation contract (${channel})`, error)
       return undefined
     }
   }

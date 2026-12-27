@@ -14,6 +14,7 @@
  */
 import { takeBounded } from '../shared/bounded.ts'
 import { isRecord } from '../shared/guards.ts'
+import { rethrowUnlessSyntaxError } from '../shared/error-message.ts'
 import { firstText } from '../shared/text.ts'
 import { dutyNeedsOwnerText } from '../company/duty-owner-answer.ts'
 import {
@@ -162,8 +163,9 @@ function presentLabel(argumentsJson: string | undefined): string | null {
         }
       }
     }
-  } catch {
+  } catch (error: unknown) {
     // intentional-fallback: 解析失败按无摘要处理；present 的参数形状不是本读模型的契约。
+    rethrowUnlessSyntaxError(error)
   }
   return null
 }
@@ -556,7 +558,8 @@ export function questionListOf(argumentsText: string | undefined): readonly stri
   if (typeof argumentsText !== 'string' || argumentsText.trim() === '') return []
   try {
     return questionsFromPayload(JSON.parse(argumentsText) as unknown)
-  } catch {
+  } catch (error: unknown) {
+    rethrowUnlessSyntaxError(error)
     return []
   }
 }

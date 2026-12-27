@@ -326,6 +326,70 @@ describe('exports 子路径软链隔离（BUG-1029）', () => {
       } finally {
         c3()
       }
+
+      // 8. unreadable old ledger.json (chmod 0o000) logs warning and skips carryover without throwing
+      if (process.getuid?.() !== 0) {
+        const { home: h4, ws: ws4, cleanup: c4 } = make()
+        const oldLedger = join(ws4, '.dsh-company/exports/ledger.json')
+        const warnings: string[] = []
+        const origWarn = console.warn
+        console.warn = (...args: unknown[]) => { warnings.push(args.map(String).join(' ')) }
+        try {
+          mkdirSync(join(ws4, '.dsh-company/exports'), { recursive: true })
+          writeFileSync(oldLedger, '{"schema":1,"ledger":{"paths":{}}}')
+          chmodSync(oldLedger, 0o000)
+          const missing = { kind: 'domain' as const, read: (): PresentedLedgerState => ({ status: 'missing', path: 'x' }) }
+          const r6 = exportGovernance({ dshHome: h4, workspace: ws4, ledger: missing })
+          expect(r6.ledger).toBe(false)
+          expect(warnings.some(msg => msg.includes('governance-export ledger carryover'))).toBe(true)
+        } finally {
+          console.warn = origWarn
+          if (existsSync(oldLedger)) chmodSync(oldLedger, 0o644)
+          c4()
+        }
+      }
+
+      // 9. swapDirWithBackup logs rollback, staging cleanup, and backup cleanup failures cleanly
+      const warnings: string[] = []
+      const origWarn = console.warn
+      console.warn = (...args: unknown[]) => { warnings.push(args.map(String).join(' ')) }
+      try {
+        let step = 0
+        expect(() => {
+          swapDirWithBackup('/s', '/t', {
+            rename: () => {
+              step += 1
+              if (step === 1) return
+              throw new Error(`rename-${String(step)}`)
+            },
+            rm: () => { throw new Error('rm-staging') },
+          })
+        }).toThrow('rename-2')
+        expect(warnings.some(msg => msg.includes('rollback failed') && msg.includes('rename-3'))).toBe(true)
+        expect(warnings.some(msg => msg.includes('staging cleanup') && msg.includes('rm-staging'))).toBe(true)
+
+        warnings.length = 0
+        swapDirWithBackup('/s', '/t', {
+          rename: () => {},
+          rm: () => { throw new Error('rm-backup') },
+        })
+        expect(warnings.some(msg => msg.includes('backup cleanup') && msg.includes('rm-backup'))).toBe(true)
+      } finally {
+        console.warn = origWarn
+      }
+
+      // 10. corrupt prior ledger.json with ok ledger triggers clean rewrite
+      const { home: h5, ws: ws5, cleanup: c5 } = make()
+      try {
+        mkdirSync(join(ws5, '.dsh-company/exports'), { recursive: true })
+        writeFileSync(join(ws5, '.dsh-company/exports/ledger.json'), '{corrupt json')
+        const ok = { kind: 'domain' as const, read: (): PresentedLedgerState => ({ status: 'ok', path: 'x', ledger: LEDGER }) }
+        const r7 = exportGovernance({ dshHome: h5, workspace: ws5, ledger: ok })
+        expect(r7.ledger).toBe(true)
+        expect(readLedgerExport(ws5)).toMatchObject({ ledger: LEDGER })
+      } finally {
+        c5()
+      }
     } finally {
       cleanup()
       rmSync(tmp, { recursive: true, force: true })

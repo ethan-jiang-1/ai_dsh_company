@@ -1774,4 +1774,54 @@ describe('Wave W2 company resource URIs & views', () => {
     expect(formatBusinessBrief({ slug: 'pricing', summary: `参考 ${url}`, finalPreview: null })).toContain(url)
   })
 
+  it('资源底层 RPC 抛非 abort 异常时记录告警并返回可读失败/降级结果', async () => {
+    const warnings: string[] = []
+    const origWarn = console.warn
+    console.warn = (...args: unknown[]) => { warnings.push(args.map(String).join(' ')) }
+    const mounted = await mountCompanyResources({
+      readCatalog: async () => ({
+        ok: true,
+        eof: true,
+        text: JSON.stringify({
+          schema: 1,
+          generatedAt: '2026-12-01T00:00:00Z',
+          entries: [{
+            slug: 'm1',
+            kickoff: '2026-12-01',
+            type: 'production',
+            result: 'completed',
+            summary: 'Done',
+            root: RUN_BUNDLE_PATHS.deliverables,
+            dir: 'm1',
+            path: `${RUN_BUNDLE_PATHS.deliverables}/m1/final.md`,
+          }],
+        }),
+      }),
+      readLedger: async () => { throw new Error('ledger rpc down') },
+      listDrafts: async () => { throw new Error('drafts rpc down') },
+      readFilePreview: async () => { throw new Error('preview rpc down') },
+      readFinalFull: async () => { throw new Error('final rpc down') },
+      currentSessionId: () => 's-1' as SessionId,
+      openFinal: vi.fn(),
+      openCultivation: vi.fn(),
+      startRoleSession: vi.fn(),
+    })
+    try {
+      const collect = async (protocol: string, addr: string) => {
+        const frames: unknown[] = []
+        for await (const f of mounted.providers.get(protocol)!.open(addr, { signal: new AbortController().signal })) frames.push(f)
+        return frames
+      }
+      await collect(COMPANY_MOTION_PROTOCOL, companyMotionAddress('s-1' as SessionId, 'm1'))
+      await collect(COMPANY_ROLE_PROTOCOL, companyRoleAddress('ceo'))
+      expect(warnings.some(msg => msg.includes('company:motion ledger') && msg.includes('ledger rpc down'))).toBe(true)
+      expect(warnings.some(msg => msg.includes('company:motion drafts') && msg.includes('drafts rpc down'))).toBe(true)
+      expect(warnings.some(msg => msg.includes('company:motion final preview') && msg.includes('preview rpc down'))).toBe(true)
+      expect(warnings.some(msg => msg.includes('company:role ledger') && msg.includes('ledger rpc down'))).toBe(true)
+    } finally {
+      console.warn = origWarn
+      await mounted.harness.dispose()
+    }
+  })
+
 })

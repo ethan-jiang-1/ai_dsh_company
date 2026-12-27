@@ -819,4 +819,27 @@ describe('readSeeds 遇合法 JSON null 不抛未捕获 TypeError（W1-S1）', (
       }
     }
   })
+
+  it('company.md 不可读（chmod 0o000）时记录告警并按未设 productType 处理', () => {
+    if (process.getuid?.() === 0) return
+    const root = mkdtempSync(join(tmpdir(), 'company-bootstrap-eacces-'))
+    const contentDir = join(root, 'content')
+    const ws = join(root, 'ws')
+    const packCompanyMd = join(contentDir, 'state/company.md')
+    const warnings: string[] = []
+    const origWarn = console.warn
+    console.warn = (...args: unknown[]) => { warnings.push(args.map(String).join(' ')) }
+    try {
+      mkdirSync(join(contentDir, 'state'), { recursive: true })
+      mkdirSync(join(ws, '.dsh-company/kb'), { recursive: true })
+      writeFileSync(packCompanyMd, '---\nproductType: business-software\n---\n', 'utf8')
+      chmodSync(packCompanyMd, 0o000)
+      expect(resolveCompanyProductType(contentDir, ws).type).toBeNull()
+      expect(warnings.some(msg => msg.includes('bootstrap productType read'))).toBe(true)
+    } finally {
+      console.warn = origWarn
+      chmodSync(packCompanyMd, 0o644)
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
 })

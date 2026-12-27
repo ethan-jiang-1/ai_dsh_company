@@ -49,8 +49,9 @@ export function createRightSidebarExpandedObservable(
     if (typeof sidebarRight.isExpanded === 'function') {
       try {
         return sidebarRight.isExpanded()
-      } catch {
+      } catch (error: unknown) {
         // intentional-fallback: 未挂载会话面时视为未展开，不阻断主对话渲染。
+        console.warn(`[company] huddle sidebarRight.isExpanded failed: ${String(error)}`)
         return false
       }
     }

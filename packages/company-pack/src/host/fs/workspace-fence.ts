@@ -21,6 +21,7 @@ import { resolveDshHome } from '@deepseek-ai/dsh-home-paths'
 import { lstatEntry, pathExists, realpathNativeOrUndefined } from './safe-file.ts'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { errorMessage, isMissingFileError } from '../../lib/shared/error-message.ts'
 import { isRecord } from '../../lib/shared/guards.ts'
 import { isSupportPreset } from '../../lib/delegation/delegation-surface.ts'
 import { isDutySessionId } from '../../lib/company/duty-session.ts'
@@ -191,7 +192,10 @@ export function registerWorkspaceFence(ctx: Context, overrides: Partial<Workspac
           realRoot = physical
         }
       }
-    } catch { /* intentional-fallback: 读不到设置 = 没有外置 wiki，按界内处理 */ }
+    } catch (error: unknown) {
+      // intentional-fallback: 读不到设置 = 没有外置 wiki，按界内处理
+      if (!isMissingFileError(error)) safeWarn(`company-pack: workspace fence wiki settings read failed (${errorMessage(error)})`)
+    }
     wikiCache.set(cwd, { stamp, root, realRoot })
     return root
   })
@@ -209,7 +213,9 @@ export function registerWorkspaceFence(ctx: Context, overrides: Partial<Workspac
         const service = ctxLookup.call(targetCtx, 'workingDirectory') as WorkingDirectorySyncLike | undefined
         const live = service?.get?.(session)
         return typeof live === 'string' && live.trim() !== '' ? live : undefined
-      } catch {
+      } catch (error: unknown) {
+        // intentional-fallback: workingDirectory service unavailable; fall back to header.cwd
+        safeWarn(`company-pack: workspace fence workingDirectory lookup failed (${errorMessage(error)})`)
         return undefined
       }
     }
@@ -219,8 +225,9 @@ export function registerWorkspaceFence(ctx: Context, overrides: Partial<Workspac
   const safeWarn = (message: string): void => {
     try {
       fenceLog.warn?.(message)
-    } catch {
+    } catch (logError: unknown) {
       // intentional-fallback: 日志器抛错不得绕过 fail-closed 返回
+      process.stderr.write(`company-pack: workspace fence logger failed (${errorMessage(logError)})\n`)
     }
   }
 

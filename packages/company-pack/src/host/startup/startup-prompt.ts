@@ -82,8 +82,9 @@ export function registerStartupSettings(
       if (options.writable !== false && hasSyncableCompanyRoot(workspace) && targetWorkspaceWriteBlockReason(workspace) === null) {
         try {
           options.watch?.sync(workspace)
-        } catch {
+        } catch (error: unknown) {
           // intentional-fallback: 派生失败不挡注入；面板会显示「还没检查」
+          console.warn(`[company-pack] startup-prompt watch sync failed: ${String(error)}`)
         }
       }
     }

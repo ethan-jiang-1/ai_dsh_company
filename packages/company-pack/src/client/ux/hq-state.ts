@@ -221,7 +221,10 @@ export function safeStorageGet(storageKey: string): string | null {
   if (typeof localStorage === 'undefined') return null
   try {
     return localStorage.getItem(storageKey)
-  } catch {
+  } catch (error: unknown) {
+    // intentional-fallback: restricted storage refuses reads; treat as absent
+    const name: unknown = typeof error === 'object' && error !== null ? Reflect.get(error, 'name') : undefined
+    if (name !== 'SecurityError') console.warn(`[company] hq storage get failed: ${String(error)}`)
     return null
   }
 }
@@ -230,8 +233,10 @@ export function safeStorageSet(storageKey: string, value: string): void {
   if (typeof localStorage === 'undefined') return
   try {
     localStorage.setItem(storageKey, value)
-  } catch {
+  } catch (error: unknown) {
     // intentional-fallback: storage quota or private mode may refuse writes.
+    const name: unknown = typeof error === 'object' && error !== null ? Reflect.get(error, 'name') : undefined
+    if (name !== 'SecurityError' && name !== 'QuotaExceededError') console.warn(`[company] hq storage set failed: ${String(error)}`)
   }
 }
 
@@ -239,8 +244,10 @@ export function safeStorageRemove(storageKey: string): void {
   if (typeof localStorage === 'undefined') return
   try {
     localStorage.removeItem(storageKey)
-  } catch {
+  } catch (error: unknown) {
     // intentional-fallback: restricted storage may refuse removals.
+    const name: unknown = typeof error === 'object' && error !== null ? Reflect.get(error, 'name') : undefined
+    if (name !== 'SecurityError') console.warn(`[company] hq storage remove failed: ${String(error)}`)
   }
 }
 
@@ -270,8 +277,10 @@ export function readKnownCultivationIds(
         if (value !== null && value !== '') ids.add(value)
       }
     }
-  } catch {
+  } catch (error: unknown) {
     // intentional-fallback: fall back to in-memory set when localStorage is unreadable.
+    const name: unknown = typeof error === 'object' && error !== null ? Reflect.get(error, 'name') : undefined
+    if (name !== 'SecurityError') console.warn(`[company] hq storage scan failed: ${String(error)}`)
   }
   return ids
 }

@@ -152,8 +152,9 @@ function errorText(error: unknown): string {
   }
   try {
     return JSON.stringify(error)
-  } catch {
-    return 'unknown error'
+  } catch (error: unknown) {
+    // intentional-fallback: non-serializable error value falls back to placeholder
+    return error instanceof Error ? error.message : 'unknown error'
   }
 }
 
@@ -1000,9 +1001,10 @@ function registerSidebarIdentity(ctx: ClientContext, identityStore: CompanyIdent
               const applied = identityStore.applyRead(result)
               if (!applied) markFailed()
             }
-          } catch {
+          } catch (error: unknown) {
             // intentional-fallback: 品牌读不到就用出厂词标；不把装饰面错误升级成页面错误。
             if (!isDisposed() && !isAborted(controller.signal)) {
+              if (!errorText(error).includes('abort')) console.warn(`[company] identity read failed: ${errorText(error)}`)
               identityStore.reset()
               markFailed()
             }
@@ -1013,9 +1015,13 @@ function registerSidebarIdentity(ctx: ClientContext, identityStore: CompanyIdent
               if (seats.ok && seats.value.eof) viewerSeatsStore.applyText(seats.value.text)
               else { viewerSeatsStore.applyText(undefined); markFailed() }
             }
-          } catch {
+          } catch (error: unknown) {
             // intentional-fallback: seat snapshot read failures leave the legacy single-host view; host routing stays fail-closed.
-            if (!isDisposed() && !isAborted(controller.signal)) { viewerSeatsStore.applyText(undefined); markFailed() }
+            if (!isDisposed() && !isAborted(controller.signal)) {
+              if (!errorText(error).includes('abort')) console.warn(`[company] viewer seats read failed: ${errorText(error)}`)
+              viewerSeatsStore.applyText(undefined)
+              markFailed()
+            }
           }
         })()
       }

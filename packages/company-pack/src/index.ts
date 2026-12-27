@@ -534,7 +534,10 @@ function ensureRunBundle(
       try {
         const stateSnapshot: { readonly status?: string } | undefined = bundleState
         appendUpgradeLog(workspace, `run bundle identity ${action}; pack ${pack.version}; previous ${stateSnapshot?.status ?? 'missing'}`)
-      } catch { /* intentional-fallback: upgrade log is best-effort and must not block boot */ }
+      } catch (logError: unknown) {
+        // intentional-fallback: upgrade log is best-effort and must not block boot
+        logHost(ctx, 'warn', `company-pack upgrade log write skipped: ${errorMessage(logError)}`)
+      }
     }
   } catch (error) {
     logHost(ctx, 'warn', `company-pack run bundle 初始化跳过（不影响运行）：${errorMessage(error)}`)

@@ -24,6 +24,7 @@ import {
   type CardState,
 } from '../../lib/presence/tool-card.ts'
 import { isRecord } from '../../lib/shared/guards.ts'
+import { warnUnlessSyntaxError } from '../../lib/shared/error-message.ts'
 import { QUIET_TEAM_TOOL_KEYS, TEAM_TOOL_KEYS } from '../contract/team-tool-keys.ts'
 import { cx } from '../contract/cx.ts'
 import s from './delegation-cards.module.css'
@@ -62,8 +63,9 @@ function parseTeamJson(raw: string): unknown {
   try {
     const parsed: unknown = JSON.parse(raw)
     return parsed
-  } catch {
+  } catch (error: unknown) {
     // intentional-fallback: non-JSON historical transcripts render verbatim.
+    warnUnlessSyntaxError('company:TeamToolCard', error)
     return undefined
   }
 }

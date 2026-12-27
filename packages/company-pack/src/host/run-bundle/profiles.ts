@@ -21,7 +21,12 @@ export function profilesWithCompanyPack(profilesDir: string, packName = 'dsh-com
       const profile = dsh !== undefined && isRecord(dsh.profile) ? dsh.profile : undefined
       const bundles = profile?.bundles
       if (Array.isArray(bundles) && bundles.includes(packName)) found.push(entry.name)
-    } catch { /* intentional-fallback: malformed sibling profile package.json is skipped during discovery */ }
+    } catch (error: unknown) {
+      // intentional-fallback: malformed sibling profile package.json is skipped during discovery
+      if (!(error instanceof SyntaxError)) {
+        console.warn(`[company-pack] profile discovery skipped unreadable manifest: ${String(error)}`)
+      }
+    }
   }
   return found.sort()
 }

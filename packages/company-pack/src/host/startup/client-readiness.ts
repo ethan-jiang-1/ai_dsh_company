@@ -11,6 +11,7 @@
  */
 import type { Context } from '@deepseek-ai/cordis'
 import type { ClientModuleRegistry, WebBootGraph } from '@deepseek-ai/dsh-client-modules'
+import { errorMessage } from '../../lib/shared/error-message.ts'
 import { companyLogger } from '../logging/host-observability.ts'
 import { currentPackMetadata } from '../run-bundle/bundle-manifest.ts'
 
@@ -81,8 +82,9 @@ export function createClientReadiness(
     if (service === undefined) return emptyReport('unavailable', packageName)
     try {
       return readClientReadiness(service.graph(), packageName)
-    } catch {
+    } catch (error: unknown) {
       // intentional-fallback: 图读取异常时报告不可用，不能反咬 host 启动
+      companyLogger(ctx, 'client-readiness').warn(`company-pack: clientModules.graph() failed: ${errorMessage(error)}`)
       return emptyReport('unavailable', packageName)
     }
   }
@@ -101,8 +103,9 @@ export function createClientReadiness(
         let report: ClientReadinessReport
         try {
           report = readClientReadiness(service.graph(), packageName)
-        } catch {
+        } catch (error: unknown) {
           // intentional-fallback: 图读取异常时不制造错误告警；/company-diagnostics 仍可现查
+          companyLogger(ctx, 'client-readiness').warn(`company-pack: client-readiness audit failed: ${errorMessage(error)}`)
           return
         }
         if (report.state === 'company-row-missing' && !graceElapsed) return

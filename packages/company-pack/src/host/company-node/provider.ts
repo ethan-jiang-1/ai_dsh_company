@@ -15,6 +15,7 @@ import {
   type SubagentRun,
   type SubagentStopReason,
 } from '@deepseek-ai/dsh-subagent'
+import { errorMessage, isAbortError } from '../../lib/shared/error-message.ts'
 import type { CollaborationHubConfig, RemoteSeatEndpoint } from '../../lib/company/collaboration-seats.ts'
 import { asRecord } from '../../lib/shared/guards.ts'
 
@@ -279,8 +280,9 @@ async function cancelHubBestEffort(
       body: JSON.stringify({ reason }),
       signal: AbortSignal.timeout(5_000),
     })
-  } catch {
+  } catch (error: unknown) {
     // intentional-fallback: best-effort cancel when caller aborted/timed out
+    if (!isAbortError(error)) console.warn(`[company-pack] company-node cancel failed: ${errorMessage(error)}`)
   }
 }
 
@@ -314,8 +316,9 @@ async function consultHub(
           threadKey: consult.threadKey,
           createdAt: new Date().toISOString(),
         })
-      } catch {
+      } catch (error: unknown) {
         // intentional-fallback: correlation tracking errors must not break an active consult
+        console.warn(`[company-pack] company-node correlation tracking failed: ${errorMessage(error)}`)
       }
     }
     while (message.state === 'pending' || message.state === 'claimed') {
@@ -417,8 +420,9 @@ async function ackHubBestEffort(
 ): Promise<void> {
   try {
     await ackHub(fetchImpl, base, token, id, AbortSignal.timeout(5_000))
-  } catch {
-    // intentional-fallback: a completed result is delivered even if its best-effort ack fails (BUG-861)
+  } catch (error: unknown) {
+    // intentional-fallback: a completed result is delivered even if its best-effort ack fails
+    if (!isAbortError(error)) console.warn(`[company-pack] company-node ack failed: ${errorMessage(error)}`)
   }
 }
 

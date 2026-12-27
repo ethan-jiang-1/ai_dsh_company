@@ -14,6 +14,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import { delegationCapabilitiesOf } from '../../lib/delegation/delegation-capabilities.ts'
 import { isSupportPreset } from '../../lib/delegation/delegation-surface.ts'
 import { isRoleId } from '../../lib/shared/role-copy.ts'
+import { errorMessage } from '../../lib/shared/error-message.ts'
 import { composedPresetOf } from '../prompt/handbook.ts'
 
 /** 共享 Team 树里的位置；undefined = 未开启 Team 或独立续跑孤儿。 */
@@ -87,8 +88,12 @@ export function teamRoleOf(agent: AgentLike): TeamRole | undefined {
     let enabled = false
     try {
       enabled = teams.isEnabled(agent) === true
-    } catch {
+    } catch (error: unknown) {
       // 独立续跑子会话无活跃 root 时 `isEnabled` 抛 UNAUTHORIZED → 视作未入队。
+      const code: unknown = typeof error === 'object' && error !== null ? Reflect.get(error, 'code') : undefined
+      if (code !== 'UNAUTHORIZED') {
+        console.warn(`[company-pack] teams.isEnabled lookup failed: ${errorMessage(error)}`)
+      }
       return undefined
     }
     if (!enabled) return undefined
@@ -98,7 +103,11 @@ export function teamRoleOf(agent: AgentLike): TeamRole | undefined {
         const root = subagents.rootOf(agent)
         if (root === undefined) return undefined
         return root === agent ? 'lead' : 'teammate'
-      } catch { /* intentional-fallback: fall through to header.parentSession */ }
+        return root === agent ? 'lead' : 'teammate'
+      } catch (error: unknown) {
+        // intentional-fallback: fall through to header.parentSession
+        console.warn(`[company-pack] subagents.rootOf lookup failed: ${errorMessage(error)}`)
+      }
     }
     return header?.parentSession === undefined ? 'lead' : 'teammate'
   }

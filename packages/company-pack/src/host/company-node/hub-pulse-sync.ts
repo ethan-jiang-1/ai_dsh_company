@@ -150,8 +150,9 @@ async function setCompanyPulseOptInUnlocked(options: {
     // local projection consistent (zero counts until the next refresh retry).
     try {
       writePulseFile(options.workspace, true, 0, [])
-    } catch {
+    } catch (writeError: unknown) {
       // intentional-fallback: the command still reports the sync warning below
+      console.warn(`[company-pack] hub-pulse fallback write failed: ${String(writeError)}`)
     }
     return { ok: true, enabled: true, syncWarning: error instanceof Error ? error.message : String(error) }
   }

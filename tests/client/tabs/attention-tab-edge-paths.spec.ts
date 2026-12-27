@@ -13,6 +13,7 @@ import { AttentionTab } from '../../../packages/company-pack/src/client/tabs/Att
 import { zh } from '../../../packages/company-pack/src/client/locales.ts'
 import { PRESENT_TOOL_NAME, STREAM_ITEM_CAP, type LivePending } from '../../../packages/company-pack/src/lib/presence/attention.ts'
 import type { TeamStreamFrame } from '../../../packages/company-pack/src/lib/presence/presence.ts'
+import * as attentionHistoryModule from '../../../packages/company-pack/src/client/contract/attention-history.ts'
 import type { SessionPageFace } from '../../../packages/company-pack/src/client/contract/attention-history.ts'
 import { asSessionId } from '../../support/dsh-contract-fixtures.ts'
 import { makeSessionPageOk, makeSessionSummary, makeSessionsHook } from '../../support/dsh-client-contract-fixtures.ts'
@@ -257,5 +258,25 @@ describe('AttentionTab 边界补测', () => {
     await act(async () => { await new Promise(resolve => setTimeout(resolve, 40)) })
 
     expect(host.textContent).toContain(zh['attention.historyFailedOne'])
+  })
+
+  it('readPendingAcrossSessions 整体抛出非 abort 异常时记录告警并落失败边界态', async () => {
+    const warnings: string[] = []
+    const origWarn = console.warn
+    console.warn = (...args: unknown[]) => { warnings.push(args.map(String).join(' ')) }
+    const spy = vi.spyOn(attentionHistoryModule, 'readPendingAcrossSessions').mockRejectedValueOnce(new Error('history crash'))
+    try {
+      const useSessions = makeSessionsHook([
+        makeSessionSummary({ id: 'session-lead', cwd: '/ws', updatedAt: 3 }),
+      ])
+      const pageHistory = vi.fn<SessionPageFace>(async () => makeSessionPageOk([]))
+      const host = await mount(createElement(AttentionTab, props({ pageHistory, useSessions })))
+      await act(async () => { await new Promise(resolve => setTimeout(resolve, 40)) })
+      expect(host.textContent).toContain(zh['attention.historyFailedOne'])
+      expect(warnings.some(msg => msg.includes('company:attention-history') && msg.includes('history crash'))).toBe(true)
+    } finally {
+      spy.mockRestore()
+      console.warn = origWarn
+    }
   })
 })

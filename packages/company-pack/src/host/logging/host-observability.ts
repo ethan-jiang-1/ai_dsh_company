@@ -283,8 +283,9 @@ export function installCompanyHostLogger(
         ring.push(entry)
         if (ring.length > ringLimit) ring.shift()
         appendRotatingLine(logPath, `${JSON.stringify(entry)}\n`, maxBytes)
-      } catch {
+      } catch (error: unknown) {
         // intentional-fallback: 格式化/落盘任意异常绝不反咬主流程
+        process.stderr.write(`company-pack: host-observability write failed (${String(error)})\n`)
       }
     },
   }
