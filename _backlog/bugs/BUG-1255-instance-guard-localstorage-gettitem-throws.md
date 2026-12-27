@@ -1,12 +1,12 @@
 ---
-status: 调查中
+status: 修复就绪
 severity: P2
 opened: 2026-12-27
 ---
 
 # BUG-1255：instance-guard 的 localStorage getItem 无 try/catch：SecurityError 会从 startInstanceGuard 抛出 → apply 失败
 
-> 严重级别：P2（健壮性/隐私模式：writeBeat 有 catch 但 check() 的读取没护）｜发现：2026-12-27｜状态：调查中
+> 严重级别：P2（健壮性/隐私模式：writeBeat 有 catch 但 check() 的读取没护）｜发现：2026-12-27｜状态：修复就绪
 >
 > 来源：[用户故事第三轮](../research/user-story-e2e-round3/README.md) · 缺陷总表 [2026-12-27-defect-tally](../research/user-story-e2e-round3/2026-12-27-defect-tally.md)
 
@@ -21,10 +21,8 @@ client wiring instance-guard（启动期）。
 ## 复现
 
 ```sh
-cd "$(git rev-parse --show-toplevel)"
-sed -n '36,60p' packages/company-pack/src/client/wiring/instance-guard.ts
-sed -n '80,92p' packages/company-pack/src/client/wiring/instance-guard.ts
-# writeBeat try/catch，check() 没有
+cd "$(git rev-parse --show-toplevel)" && npx vitest run tests/client/wiring/instance-guard.spec.ts -t "BUG-1255" --reporter=verbose
+# 修复前（红）：localStorage getter 抛 SecurityError 从 startInstanceGuard 抛出；修复后（绿）：try/catch 降级为无存储。
 ```
 
 ## 根因与证据

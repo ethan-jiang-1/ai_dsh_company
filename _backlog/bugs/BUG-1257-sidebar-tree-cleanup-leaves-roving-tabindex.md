@@ -1,12 +1,12 @@
 ---
-status: 调查中
+status: 修复就绪
 severity: P2
 opened: 2026-12-27
 ---
 
 # BUG-1257：sidebar-tree-keyboard 的 dispose 只清 data-* 标记，不还原 tabIndex 0/-1 → HMR 后树行仍可 Tab 但无处理器
 
-> 严重级别：P2（HMR / 卸载残留：卸载后行还留着 roving tabindex）｜发现：2026-12-27｜状态：调查中
+> 严重级别：P2（HMR / 卸载残留：卸载后行还留着 roving tabindex）｜发现：2026-12-27｜状态：修复就绪
 >
 > 来源：[用户故事第三轮](../research/user-story-e2e-round3/README.md) · 缺陷总表 [2026-12-27-defect-tally](../research/user-story-e2e-round3/2026-12-27-defect-tally.md)
 
@@ -21,9 +21,8 @@ client wiring sidebar-tree-keyboard 的 disposer。
 ## 复现
 
 ```sh
-cd "$(git rev-parse --show-toplevel)"
-sed -n '222,240p' packages/company-pack/src/client/wiring/sidebar-tree-keyboard.ts
-sed -n '97,110p' packages/company-pack/src/client/wiring/sidebar-tree-keyboard.ts
+cd "$(git rev-parse --show-toplevel)" && npx vitest run tests/client/wiring/sidebar-tree-keyboard.spec.ts -t "BUG-1257" --reporter=verbose
+# 修复前（红）：install→dispose 后 tabindex 仍是 roving 0/-1；修复后（绿）：还原原 tabindex 并清 data-* 残留。
 ```
 
 ## 根因与证据

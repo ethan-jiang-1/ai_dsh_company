@@ -1,12 +1,12 @@
 ---
-status: 调查中
+status: 修复就绪
 severity: P2
 opened: 2026-12-27
 ---
 
 # BUG-1253：侧栏树键盘 ←/→ 语义错：leaf 的 ← 跳到平级上一行，展开行的 → 跳到下一行而不是首个子项
 
-> 严重级别：P2（无障碍：ARIA tree 方向键约定被破坏）｜发现：2026-12-27｜状态：调查中
+> 严重级别：P2（无障碍：ARIA tree 方向键约定被破坏）｜发现：2026-12-27｜状态：修复就绪
 >
 > 来源：[用户故事第三轮](../research/user-story-e2e-round3/README.md) · 缺陷总表 [2026-12-27-defect-tally](../research/user-story-e2e-round3/2026-12-27-defect-tally.md)
 
@@ -21,9 +21,8 @@ client 侧栏会话树 keyboard 模型（sidebar-tree-keyboard.ts）。
 ## 复现
 
 ```sh
-cd "$(git rev-parse --show-toplevel)"
-npx tsx -e "import { treeKeyAction } from './packages/company-pack/src/client/wiring/sidebar-tree-keyboard.ts'; console.log(treeKeyAction([{expanded:true},{expanded:undefined},{expanded:undefined}],2,'ArrowLeft')); console.log(treeKeyAction([{expanded:true},{expanded:false}],0,'ArrowRight'))"
-# → { kind: 'focus', index: 1 } 两次（都错）
+cd "$(git rev-parse --show-toplevel)" && npx vitest run tests/client/wiring/sidebar-tree-keyboard.spec.ts -t "BUG-1253" --reporter=verbose
+# 修复前（红）：leaf ← 跳 index-1 / 展开行 → 盲跳下一行；修复后（绿）：parentIndex 结构 ← 回父、→ 首子。
 ```
 
 ## 根因与证据

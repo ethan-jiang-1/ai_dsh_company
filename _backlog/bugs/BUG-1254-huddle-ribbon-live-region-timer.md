@@ -1,12 +1,12 @@
 ---
-status: 调查中
+status: 修复就绪
 severity: P2
 opened: 2026-12-27
 ---
 
 # BUG-1254：huddle-ribbon 的 role=status/aria-live 包里含每秒重渲染的计时器 → 读屏每秒念一次
 
-> 严重级别：P2（无障碍：实时区把每秒 elapsed 变化当公告播报）｜发现：2026-12-27｜状态：调查中
+> 严重级别：P2（无障碍：实时区把每秒 elapsed 变化当公告播报）｜发现：2026-12-27｜状态：修复就绪
 >
 > 来源：[用户故事第三轮](../research/user-story-e2e-round3/README.md) · 缺陷总表 [2026-12-27-defect-tally](../research/user-story-e2e-round3/2026-12-27-defect-tally.md)
 
@@ -21,9 +21,8 @@ client input dock huddle-ribbon（a11y）。
 ## 复现
 
 ```sh
-cd "$(git rev-parse --show-toplevel)"
-sed -n '194,230p' packages/company-pack/src/client/ux/huddle-ribbon.tsx
-# aria-live 容器含 setInterval 驱动的 elapsed
+cd "$(git rev-parse --show-toplevel)" && npx vitest run tests/client/ux/huddle-ribbon.spec.ts -t "BUG-1254" --reporter=verbose
+# 修复前（红）：role=status 的 live 区包含每秒变化的 elapsed；修复后（绿）：live 区只包状态文本，elapsed 移出并 aria-hidden。
 ```
 
 ## 根因与证据

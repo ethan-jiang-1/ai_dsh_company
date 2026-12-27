@@ -1,12 +1,12 @@
 ---
-status: 调查中
+status: 修复就绪
 severity: P2
 opened: 2026-12-27
 ---
 
 # BUG-1250：coaching.sceneClipped 用了双大括号 {{limit}}：翻译后显示字面量 {6000}
 
-> 严重级别：P2（机械文案 bug：三处模板变量只剩内层被替换，留下花括号）｜发现：2026-12-27｜状态：调查中
+> 严重级别：P2（机械文案 bug：三处模板变量只剩内层被替换，留下花括号）｜发现：2026-12-27｜状态：修复就绪
 >
 > 来源：[用户故事第三轮](../research/user-story-e2e-round3/README.md) · 缺陷总表 [2026-12-27-defect-tally](../research/user-story-e2e-round3/2026-12-27-defect-tally.md)
 
@@ -21,9 +21,8 @@ client inline coaching overlay 文案（zh/en 双侧）。
 ## 复现
 
 ```sh
-cd "$(git rev-parse --show-toplevel)"
-npx tsx -e "import { defaultCompanyT } from './packages/company-pack/src/client/locales.ts'; console.log(defaultCompanyT('coaching.sceneClipped', { limit: 6000 }))"
-# 选区超过 {6000} 字，提交时会截取前 {6000} 字作为依据；…
+cd "$(git rev-parse --show-toplevel)" && npx vitest run tests/client/i18n/locales.spec.ts -t "BUG-1250" --reporter=verbose
+# 修复前（红）：coaching.sceneClipped 写 {{limit}} → 输出字面量 {6000}，双大括号守卫红；修复后（绿）：单层占位符 + 守卫。
 ```
 
 ## 根因与证据
