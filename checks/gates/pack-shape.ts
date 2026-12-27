@@ -4,6 +4,7 @@ import { createRequire } from 'node:module'
 import { dirname, join, posix } from 'node:path'
 import { expectedTag } from '../../tools/lib/core/pin.ts'
 import { errorMessage, unknownText } from '../../tools/lib/core/window-contract.ts'
+import { findDshPeerRangeProblems, type SemverLike } from '../lib/pack-peer-range.ts'
 import {
   ALLOWED_PACK_EXPERIMENTAL_SET,
   collectVendorExperimentalPackages,
@@ -16,6 +17,9 @@ import type { GateContext } from './lib/worktree-files.ts'
 // 负例留证 2026-11-28：把 package.json files 改回 `lib/types/**/*.d.ts` → `FAIL pack-files: files 仍整树收 lib/types/**`；还原 → 绿。
 // 负例留证 2026-12-11：向 packages/company-pack/package.json peerDependencies / optionalDependencies / dsh.client.inject
 //   注入未白名单实验包 `@deepseek-ai/dsh-tool-session-query` 或 `@deepseek-ai/dsh-cua` → `FAIL pack-files`；还原 → 绿。
+// 负例留证 2026-12-27（审计 #2）：engines.dsh 下界仍为 >=0.3.0-rc.2 <0.4.0 时 → `FAIL pack-engines`：
+//   `@deepseek-ai/dsh-api-remotes@^0.3.0-rc.4 的下界 0.3.0-rc.4 高于 engines.dsh 下界 0.3.0-rc.2`；抬到 rc.4 → 绿。
+//   上界仍写 <0.4.0 时 → `FAIL pack-engines`: engines 放行了 peer 不接受的 0.4.0 prerelease；写 <0.4.0-0 → 绿。
 const DTS_SPECIFIER_RE =
   /(?:from\s*|import\s*\(\s*|import\s+|declare\s+module\s*|\/\/\/\s*<reference\s+path\s*=\s*)["'](\.{0,2}(?:\/[^"']*)?)["']/g
 // 闭包用「import/from 全说明符」匹配：上面那条只捕获相对说明符（裸包名匹配成空串），而随包 d.ts 的
@@ -45,10 +49,6 @@ interface PackJsonShape {
   readonly optionalDependencies?: Record<string, unknown>
   readonly peerDependencies?: Record<string, unknown>
   readonly peerDependenciesMeta?: Record<string, { readonly optional?: unknown } | undefined>
-}
-
-interface SemverLike {
-  satisfies(version: string, range: string, options?: { includePrerelease?: boolean }): boolean
 }
 
 /** 扫描已构建 `lib/types/**\/*.d.ts` 中缺扩展名的相对导入/重导出（NodeNext 消费契约，2026-12-08）。 */
@@ -268,6 +268,9 @@ export function run({ root, ok, fail, skip }: GateContext): void {
   else if (semver === null) enginesProblems.push('semver 不可解析（vendor app-boot / vendor 根都找不到）')
   else if (!semver.satisfies(pinVersion, dshRange, { includePrerelease: true })) {
     enginesProblems.push(`engines.dsh ${JSON.stringify(dshRange)} 不覆盖当前 pin ${pinVersion}`)
+  }
+  if (typeof dshRange === 'string' && dshRange.trim() !== '' && semver !== null) {
+    enginesProblems.push(...findDshPeerRangeProblems(pack.peerDependencies, semver, dshRange))
   }
   const licenseStr = typeof pack.license === 'string' ? pack.license : ''
   if (licenseStr.trim() === '') enginesProblems.push('license 缺失')

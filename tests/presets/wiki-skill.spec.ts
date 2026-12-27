@@ -38,6 +38,12 @@ describe('consulting-the-knowledge-map skill', () => {
     }
   })
 
+  it('external wiki 写明 file-only：禁止 glob/grep，指引只说 index + 具体页', () => {
+    const text = body()
+    expect(text).toContain('External wiki — file-only')
+    expect(text).toContain('do not `glob`/`grep` it')
+  })
+
   it('六个角色 preset 都挂 _shared/wiki/skills/', () => {
     for (const preset of PRESETS) {
       const yml = readFileSync(join(repositoryRoot, 'packages/company-pack/presets', preset, 'agent.cordis.yml'), 'utf8')

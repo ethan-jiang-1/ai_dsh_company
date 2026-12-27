@@ -293,6 +293,7 @@ export function registerWorkspaceFence(ctx: Context, overrides: Partial<Workspac
         cwd,
         anchorRoot,
         denyWhenUnanchored,
+        fileOnlyRoots: wikiRoot === undefined ? [] : [wikiRoot],
         allowedRoots: duty
           ? [...packReadRoots]
           : [...packReadRoots, methodsRoot, attachmentsRoot, ...(wikiRoot === undefined ? [] : [wikiRoot])],

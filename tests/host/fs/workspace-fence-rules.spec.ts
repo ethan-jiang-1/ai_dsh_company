@@ -4,6 +4,8 @@
  * 负例留证 2026-12-01：把 `fencedPathsOf` 的 `glob`/`grep` 键删掉（只围文件工具）⇒ 本文件
  * 「glob 的 path 越界也 deny」用例外红；把 `isInside` 换成 `startsWith` 前缀比较 ⇒
  * 「兄弟目录不算界内」用例红（`/ws` 与 `/ws-other` 前缀相同）。接回即绿。
+ * 负例留证 2026-12-27：删掉 `fileOnlyRoots` 目录搜索拒绝分支，或接线不传 wikiRoot ⇒ 外置 wiki 的
+ * `glob`/`grep` 放行断言红；接回即绿。
  */
 // 负例留证 2026-12-13：把 `workspace-fence-rules.ts` 的 `MUTATING_TOOLS` 分流或 `extractApplyPatchPaths` 去掉 ⇒
 //   下方 BUG-678 读写分流与 `apply_patch` 逃逸拦截用例立即放行转红；接回即绿。BUG-678
@@ -96,6 +98,15 @@ describe('公司角色的工作区读围栏（判据）', () => {
   it('白名单根（pack content / 方法层）放行——那是角色本来就该读的盘外区', () => {
     expect(fenceVerdict({ ...base, tool: 'read', args: { file_path: join(content, 'handbook.md') } })).toEqual({ kind: 'allow' })
     expect(fenceVerdict({ ...base, allowedRoots: [content, join(root, 'methods')], tool: 'glob', args: { pattern: '*', path: join(root, 'methods') } }).kind).toBe('allow')
+  })
+
+  it('fileOnlyRoots（外置 wiki）只允许逐文件 read，拒绝 glob/grep 目录搜索', () => {
+    const wikiBase = { ...base, allowedRoots: [content, other], fileOnlyRoots: [other] } as const
+    expect(fenceVerdict({ ...wikiBase, tool: 'read', args: { file_path: join(other, 'motion-ledger.md') } })).toEqual({ kind: 'allow' })
+    expect(fenceVerdict({ ...wikiBase, tool: 'glob', args: { pattern: '**/*', path: other } }).kind).toBe('deny')
+    expect(fenceVerdict({ ...wikiBase, tool: 'grep', args: { pattern: 'motion', path: other } }).kind).toBe('deny')
+    // 仍然允许工作区自己的 glob/grep；fileOnlyRoots 不是全盘封禁。
+    expect(fenceVerdict({ ...wikiBase, tool: 'glob', args: { pattern: '**/*.md', path: ws } })).toEqual({ kind: 'allow' })
   })
 
   it('前缀相同的兄弟目录不算界内（/ws vs /ws-other）', () => {

@@ -8,7 +8,7 @@
 
 | 轴 | 本仓答案 | 读回 |
 |---|---|---|
-| 运行时 | 用户已装 DSH（npm/Desktop）；本包不捆绑运行时；`engines.dsh >=0.3.0-rc.2 <0.4.0` | `dsh --version` / `pack-engines` |
+| 运行时 | 用户已装 DSH（npm/Desktop）；本包不捆绑运行时；`engines.dsh >=0.3.0-rc.4 <0.4.0-0` | `dsh --version` / `pack-engines` |
 | profile | 自定义具名 `company`；首次 `--from-default-profile web`；用户/DSH 拥有；本包不写 profile patch | `$DSH_HOME/profiles/company/package.json` 的 `dsh.profile.bundles` |
 | patch 层 | `dsh.bundle.patch` 数组；默认值在 bundle patch；profile/home 可覆盖；`config` 整份替换 | `dsh --profile company --dump-config` |
 | app surface | Web（`dsh --profile company`）；client 面随包；Desktop 仅 Plugins 页安装、未真机验证 | 启动横幅 / `client-load-smoke` |
@@ -25,8 +25,8 @@
 - **peers 是声明语义**：profile 模板自带 `autoInstallPeers: false` + `nodeLinker: hoisted`，out-of-tree
   插件的 peers 由安装锚解析，共享 dsh 安装侧的 cordis/工具包，不产生第二份单例。
 - **兼容窗口 = `engines.dsh`**：DSH 安装/启动只读这一行（存在即忽略 peers）。窗口是“可安装”，不是
-  “已认证”；已认证 tag 台账住 repo，不随包分发。当前窗口与实测见 `package.json` 与
-  `tools/lib/core/compat-tags.json`；`pack-engines` + `pack-compat` 各查一边。
+  “已认证”；窗口必须与全部 DSH peer 的范围双向对齐，`pack-engines` 强制核对（否则安装器会放行
+  peer 合同已不满足的版本）。已认证 tag 台账住 repo，不随包分发；`pack-compat` 另查台账。
 - **browser 两包条件启用**：npm 的 `@deepseek-ai/dsh` 不含 `dsh-browser-use` 与
   `dsh-experimental-browser-use-playwright-mcp`；四角色（`ceo`/`cmo`/`vp-eng`/`vp-sales`）preset 的 browser 组可解析即开、
   `DSH_COMPANY_BROWSER=on/off` 强制；两包不进 `dependencies`，保离线零 runtime 依赖。

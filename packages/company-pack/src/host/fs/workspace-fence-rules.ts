@@ -15,6 +15,7 @@
  * `registerWorkspaceFence` 里。**读写严格分流**：
  * - **只读工具**（`read`/`read_image`/`glob`/`grep`）：允许落在 `anchor` 或盘外只读白名单根——
  *   `<pack>/content/` + `<pack>/presets/`、`<DSH_HOME>/company/methods/`、`<DSH_HOME>/attachments/`、外置 wiki；
+ *   `fileOnlyRoots`（外置 wiki）只许逐文件 read，目录级 `glob`/`grep` 拒绝；
  * - **写/变目录工具**（`write`/`edit`/`working_directory`/`apply_patch`）：**严格锁在不可变 `anchor` 内**，
  *   禁止写入任何盘外只读白名单根（尤其 `methods/` 治理写面、`content/`、`presets/` 与外置只读 wiki）。
  *
@@ -281,6 +282,8 @@ export interface FenceInput {
   readonly denyWhenUnanchored?: boolean
   /** 允许越界读取的盘外根（pack content、公司方法层）。 */
   readonly allowedRoots: readonly string[]
+  /** 只允许逐文件 read 的根（外置 wiki 等用户控制根）；glob/grep 目录搜索会枚举隐藏公司盘，拒绝。 */
+  readonly fileOnlyRoots?: readonly string[]
   /** 是否公司角色/支持 preset 会话；非公司会话一律放行（不替别的 preset 立规矩）。 */
   readonly isCompanySession: boolean
 }
@@ -457,6 +460,11 @@ export function fenceVerdict(input: FenceInput): FenceVerdict {
   const anchor = resolvePhysicalPath(rawAnchor, rawAnchor)
   const relBase = input.cwd ? resolvePhysicalPath(input.cwd, input.cwd) : anchor
   const roots = [anchor, ...input.allowedRoots.map(root => resolvePhysicalPath(root, anchor))]
+  const fileOnlyRoots = (input.fileOnlyRoots ?? []).map(root => resolvePhysicalPath(root, anchor))
+  const directorySearch = input.tool === 'glob' || input.tool === 'grep'
+  const crossesFileOnlyBoundary = (candidate: string): boolean => (
+    fileOnlyRoots.some(root => isInside(root, candidate) || isInside(candidate, root))
+  )
   // 白名单根（尤其是按工作区配置解析出来的外置 wiki）不许落在公司盘里：物理判，不信字面。
   // 坏根**丢掉**而不是 deny——否则一个投毒的 wiki 指针会让整个会话寸步难行（宁可漏放不可误杀）。
   const usableRoots = roots.filter((root, index) => index === 0 || !hasCompanySegment(root))
@@ -492,7 +500,13 @@ export function fenceVerdict(input: FenceInput): FenceVerdict {
         reason:
           `Path is outside this session's company workspace: ${path}. `
           + `Company roles work inside the workspace (${anchor}); the company files you need live under \`.dsh-company/\` there. `
-          + 'Do not search, write, or cd outside the workspace; if a fact is missing, record the gap and continue.',
+        + 'Do not search, write, or cd outside the workspace; if a fact is missing, record the gap and continue.',
+      }
+    }
+    if (directorySearch && (crossesFileOnlyBoundary(target) || crossesFileOnlyBoundary(lexicalTarget))) {
+      return {
+        kind: 'deny',
+        reason: `Directory search (${input.tool}) is disabled under an external read-only wiki root because it can enumerate hidden .dsh-company paths. Read a specific file instead.`,
       }
     }
     if (isMutatingTool) {

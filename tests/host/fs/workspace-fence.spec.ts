@@ -594,6 +594,8 @@ describe('公司盘根与权威面（694 / 689 / 695 / 696 / 697 / 698）', () =
     const fence = await mount({ deps: { wikiRootFor: () => otherCompany } })
     expect((await fence.runTool('read', { file_path: join(otherCompany, 'index.md') })).kind).toBe('allow')
     expect((await fence.runTool('read', { file_path: join(otherCompany, '.dsh-company/kb/company.md') })).kind).toBe('deny')
+    expect((await fence.runTool('glob', { pattern: '**/*', path: otherCompany })).kind).toBe('deny')
+    expect((await fence.runTool('grep', { pattern: 'secret', path: otherCompany })).kind).toBe('deny')
   })
 })
 

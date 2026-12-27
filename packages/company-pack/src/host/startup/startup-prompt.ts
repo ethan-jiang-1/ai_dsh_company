@@ -82,7 +82,7 @@ export function wikiRule(check: WikiCheck, language: CompanyLanguage = 'zh'): st
     if (check.location === 'inside') {
       return 'Read its index.md before drilling into pages, and grep when unsure. Because the directory is inside the workspace, you may add or update pages under the wiki maintenance protocol (write the page first, then update index.md and log.md); never touch the raw source layer.'
     }
-    return 'Read its index.md before drilling into pages, and grep when unsure. Because the directory is outside the workspace, it is **read-only** knowledge (readable, not writable): do not attempt writes or invent facts outside the wiki; propose page additions to the user instead of editing it yourself.'
+    return 'Read its index.md, then open the specific pages it names; do not glob/grep the external root. Because the directory is outside the workspace, it is **read-only** knowledge (readable, not writable): do not attempt writes or invent facts outside the wiki; propose page additions to the user instead of editing it yourself.'
   }
   if (!check.ok) {
     const why = check.problem === 'missing'
@@ -96,7 +96,7 @@ export function wikiRule(check: WikiCheck, language: CompanyLanguage = 'zh'): st
     return '先读它下面的 index.md 再钻页，不确定就 grep。目录在 workspace 内：可以按 wiki 的维护协议新增/修改页面'
       + '（先写页，再更新 index.md 与 log.md），不要动 raw 来源层。'
   }
-  return '先读它下面的 index.md 再钻页，不确定就 grep。目录在 workspace 外、是**只读**知识'
+  return '先读它下面的 index.md，再打开它点名的具体页面；不要对此外置目录做 glob/grep。目录在 workspace 外、是**只读**知识'
     + '（读得到、写不进）：不要尝试写入，也不要凭记忆编/wiki 之外的内容；需要补页就向用户提议，不自己改。'
 }
 

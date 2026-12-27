@@ -96,6 +96,9 @@ describe('startupSettingsText', () => {
     const outsideEn = wikiRule({ value: '/w', ok: true, problem: null, location: 'outside', checkedAt: '2026-11-28T00:00:00.000Z' }, 'en')
     assertEnglishUiClean(outsideEn, 'wikiRule en outside')
     expect(outsideEn).toContain('read-only')
+    expect(outsideEn).toContain('do not glob/grep the external root')
+    const insideEn = wikiRule({ value: '/w', ok: true, problem: null, location: 'inside', checkedAt: '2026-11-28T00:00:00.000Z' }, 'en')
+    expect(insideEn).toContain('grep when unsure')
 
     for (const problem of ['missing', 'not-directory', 'no-index'] as const) {
       const brokenEn = wikiRule({ value: '/w', ok: false, problem, location: 'outside', checkedAt: '2026-11-28T00:00:00.000Z' }, 'en')

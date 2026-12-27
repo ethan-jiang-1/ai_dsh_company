@@ -85,8 +85,8 @@ Read `index.md` first, then open only the pages it points at. When the index is 
 1. **Decompose** — split the question into sub-questions, each answerable by a page.
 2. **Expand vocabulary** — before searching, list the words an answer would contain (synonyms,
    acronyms, the original-language term); search those too.
-3. **Search, then read** — `grep` the wiki for candidate pages, then read them.
-4. **Judge relevance yourself** — grep returns lines, not relevance; read the `description`
+3. **Search, then read (inside-workspace wiki only)** — if this wiki lives inside the workspace, `grep` for candidate pages, then read them. An external wiki is file-only: read `index.md` and specific pages, never `glob`/`grep` it.
+4. **Judge relevance yourself** — search hits return lines, not relevance; read the `description`
    and the first paragraph before trusting a hit.
 5. **File good answers back** — if the answer took real synthesis, write it as a new page
    (or extend one) and link it from `index.md`. Explorations compound like sources do.

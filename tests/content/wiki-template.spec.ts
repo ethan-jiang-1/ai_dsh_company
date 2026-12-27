@@ -64,6 +64,7 @@ describe('content/wiki-template', () => {
     for (const word of ['index.md', 'log.md', 'Ingest', 'Query', 'Lint']) {
       expect(protocol, `协议缺 ${word}`).toContain(word)
     }
+    expect(protocol).toContain('An external wiki is file-only')
   })
 
   it('模板自包含：不出现仓库内绝对路径（.dsh-company 只作边界反例被提，不作链接目标）', () => {

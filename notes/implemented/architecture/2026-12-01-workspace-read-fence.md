@@ -10,6 +10,9 @@ Status: implemented
 
 > 关联：`BUG-429` · **部分被 [2026-12-05 工作区不可变锚点与逐段物理路径](./2026-12-05-workspace-anchor-and-physical-path-guards.md) 修正** · 判据 [workspace-fence-rules.ts](../../../packages/company-pack/src/host/fs/workspace-fence-rules.ts) · 同族前篇 [无 shell 产品面](../process/2026-12-01-no-shell-product-surface.md) · 前置安全读原语 [安全文件读取](../../archived/bug-fix/2026-11-13-followup-bug-sweep.md) · 上游事实 = `vendor/dsh/packages/fs/fs-sandbox/src/index.ts`（Reads pass through untouched）
 
+> 2026-12-27：外置 wiki 根降为 file-only（禁止目录搜索）；本 Note 的 wiki 读面决定部分被
+> [外置 wiki 根 file-only](./2026-12-27-wiki-root-file-only-boundary.md) 取代。
+
 > 读根白名单的 duty 例外与 path 缺省收口见 [2026-12-18 duty 边界](./2026-12-18-duty-session-boundary.md)；本 Note 的读面决定**部分被其取代**。
 
 ## 问题

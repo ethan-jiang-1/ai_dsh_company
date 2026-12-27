@@ -6,6 +6,9 @@ Status: implemented
 > Pin: tests/repo/pack/cua-default-off.spec.ts
 > Supersedes: 无
 
+> 2026-12-27：`engines.dsh` 下界已抬到 rc.4；本 Note 的“保留 rc.2 下界”决定部分被
+> [DSH 兼容窗口下界对齐](./2026-12-27-dsh-compat-floor-and-peer-parity.md) 取代。
+
 ## 问题
 
 `vendor/dsh` 从历史 `dsh-v0.3.0-rc.2` 到 `dsh-v0.3.0-rc.4` 是同一 0.3.0 系列的 102 个上游提交：Computer Use 从

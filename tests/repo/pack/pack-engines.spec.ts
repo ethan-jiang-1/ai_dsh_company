@@ -8,9 +8,15 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { expectedTag } from '../../../tools/lib/core/pin.ts'
 import { repositoryRoot as ROOT } from '../../../tools/lib/core/repository-layout.ts'
+import { findDshPeerRangeProblems } from '../../../checks/lib/pack-peer-range.ts'
 
 const requireFromVendor = createRequire(join(ROOT, 'vendor/dsh/packages/boot/app-boot/package.json'))
-const semver = requireFromVendor('semver') as { satisfies: (version: string, range: string, options?: { includePrerelease?: boolean }) => boolean }
+const semver = requireFromVendor('semver') as {
+  satisfies: (version: string, range: string, options?: { includePrerelease?: boolean }) => boolean
+  subset: (range: string, other: string, options?: { includePrerelease?: boolean }) => boolean
+  minVersion: (range: string) => { readonly version: string } | null
+  lt: (left: string, right: string) => boolean
+}
 
 describe('engines.dsh 窗口（语义）', () => {
   const pack = JSON.parse(readFileSync(join(ROOT, 'packages/company-pack/package.json'), 'utf8')) as {
@@ -20,11 +26,27 @@ describe('engines.dsh 窗口（语义）', () => {
   }
   const range = pack.engines.dsh
   it('当前 pin 在窗口内；下一 minor 与窗口下界外不在', () => {
-    expect(semver.satisfies('0.3.0-rc.2', range, { includePrerelease: true })).toBe(true)
+    expect(semver.satisfies('0.3.0-rc.2', range, { includePrerelease: true })).toBe(false)
+    expect(semver.satisfies('0.3.0-rc.3', range, { includePrerelease: true })).toBe(false)
+    expect(semver.satisfies('0.3.0-rc.4', range, { includePrerelease: true })).toBe(true)
+    expect(semver.satisfies('0.4.0-0', range, { includePrerelease: true })).toBe(false)
     expect(semver.satisfies('0.3.0', range, { includePrerelease: true })).toBe(true)
     expect(semver.satisfies('0.4.0', range, { includePrerelease: true })).toBe(false)
     expect(semver.satisfies('0.2.2-rc.5', range, { includePrerelease: true })).toBe(false)
     expect(semver.satisfies('0.2.0', range, { includePrerelease: true })).toBe(false)
+  })
+
+  it('engines.dsh 必须与全部 DSH peer 范围双向对齐（安装器只按 engines 放行）', () => {
+    expect(findDshPeerRangeProblems(pack.peerDependencies, semver, range)).toEqual([])
+    expect(findDshPeerRangeProblems(pack.peerDependencies, semver, '>=0.3.0-rc.2 <0.4.0').join('\n')).toMatch(
+      /下界 0\.3\.0-rc\.4 高于 engines\.dsh 下界 0\.3\.0-rc\.2/,
+    )
+    expect(findDshPeerRangeProblems(pack.peerDependencies, semver, '>=0.3.0-rc.4 <0.4.0').join('\n')).toMatch(
+      /窗口上界\/形状未对齐/,
+    )
+    expect(findDshPeerRangeProblems(pack.peerDependencies, semver, 'not-a-range').join('\n')).toMatch(
+      /不是合法 semver range/,
+    )
   })
 
   // 负例留证 2026-12-07：BUG-577 —— fresh-clone.yml install-channel 若残留旧 @deepseek-ai/dsh@0.2.1-rc.5 则拒装 0.12.0，红；对齐 expectedTag 后绿。
