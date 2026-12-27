@@ -60,10 +60,10 @@
 | B3 | c | 1228,1229,1231 | mine rejected 缺字段 / 高亮不进 Mine / handled 含 open → 补字段、传 highlightId、只数 processed/adopted | 3 || 33ec9ffa |
 | B3 | d | 1230 | picker 不校验 parent / 工坊 id 比错 → 只列 host 接受 + 统一会话 id | 3 || 33ec9ffa |
 | B3 | e | 1232 | 回执英文后缀 → t() 双侧 | 3 || 33ec9ffa |
-| B4 | a | 1234,1235,1236 | pending 单槽 / unreadable 误报 invalid / 不看 loaded → 队列 + 跳过 invalid + loading | 4 | — |
-| B4 | b | 1240 | auto 哨兵冲突 → 显式 clear 表达 | 4 | — |
-| B4 | c | 1239,1241 | 只订 status / composed 永久缓存 → 渲染依赖 selector + 每次 load 重读 | 4 | — |
-| B4 | d | 1237,1238 | skipped 回看无标记 / 编辑不清反馈 → 标记 + 清 error/hint | 4 | — |
+| B4 | a | 1234,1235,1236 | pending 单槽 / unreadable 误报 invalid / 不看 loaded → 队列 + 跳过 invalid + loading | 4 || 0a743349 |
+| B4 | b | 1240 | auto 哨兵冲突 → 显式 clear 表达 | 4 || 0a743349 |
+| B4 | c | 1239,1241 | 只订 status / composed 永久缓存 → 渲染依赖 selector + 每次 load 重读 | 4 || 0a743349 |
+| B4 | d | 1237,1238 | skipped 回看无标记 / 编辑不清反馈 → 标记 + 清 error/hint | 4 || 0a743349 |
 | B5 | a | 1242,1244,1245 | 抬头丢 activeDelegations / unknown→continuable / running 盖 failed → 合并维度 + 保 unknown + failed 优先 | 5 | — |
 | B5 | b | 1243,1247 | 读模型归属分裂 → events 按 sessionId + 同一 overlay 计数 | 5 | — |
 | B5 | c | 1246 | stateOf 忽略 terminal → 失败 terminal → warning/danger | 5 | — |
