@@ -153,6 +153,23 @@ describe('useCompanyData 订阅生命周期', () => {
     h.unmount()
   })
 
+  it('流抛出非 Error 字符串时同样 fail-loud 落 streamError', async () => {
+    async function* throwingStringFollow(_sessionId: SessionId, _signal: AbortSignal): AsyncGenerator<TeamStreamFrame> {
+      yield { kind: 'history', events: [memberActive('m-1', 1)] }
+      throw 'plain-stream-error'
+    }
+    const store: SessionsStoreLike = { projectionsBySession: {} }
+    const h = mountHarness({
+      sessionId: SessionId('s-str'),
+      store,
+      injected: injectedOf(throwingStringFollow as CompanyDataInjected['follow']),
+      stream: true,
+    })
+    await h.rerender({})
+    expect(h.last().streamError).toBe('plain-stream-error')
+    h.unmount()
+  })
+
   it('换 Lead 会话重订旧流（旧 signal 中止、活动重置）；卸载也中止', async () => {
     const chA = channel([{ kind: 'history', events: [memberActive('m-1', 1)] }])
     const chB = channel([{ kind: 'history', events: [messageTo('m-2', '新会话历史', 2)] }])

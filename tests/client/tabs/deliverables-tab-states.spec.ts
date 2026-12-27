@@ -871,4 +871,77 @@ describe('BUG-1199：highlightedTarget 只滚一次，无关重渲染不重滚',
       else Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
     }
   })
+
+  it('目录非空但目标未命中时跳过 scrollIntoView，并支持按 dir/path 匹配 REQ、空日期与空类型分组', async () => {
+    const original = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollIntoView')
+    const scrollSpy = vi.fn()
+    Object.defineProperty(Element.prototype, 'scrollIntoView', { value: scrollSpy, configurable: true, writable: true })
+    try {
+      const focusStore = createDeliverablesFocusStore()
+      const existing = {
+        slug: '2026-11-01-existing', kickoff: '', type: '', result: 'completed',
+        summary: 'existing entry', root: RUN_BUNDLE_PATHS.deliverables, dir: '2026-11-01-req-099',
+        path: `${RUN_BUNDLE_PATHS.deliverables}/2026-11-01-req-099/final.md`, ledgered: true, presented: null, metaProblem: null,
+      }
+      const late = {
+        slug: '2026-11-05-late', kickoff: '2026-11-05', type: 'decision', result: 'completed',
+        summary: 'late entry', root: RUN_BUNDLE_PATHS.deliverables, dir: '2026-11-05-late',
+        path: `${RUN_BUNDLE_PATHS.deliverables}/2026-11-05-late/final.md`, ledgered: true, presented: null, metaProblem: null,
+      }
+      const base = { schema: 1 as const, generatedAt: '2026-12-27T00:00:00Z', skipped: 0, entries: [existing] }
+      focusStore.publish(late.path)
+      const host = await mount(createElement(DeliverablesView, {
+        catalog: base,
+        sessionId: asSessionId('session-1'),
+        openFinal: () => {},
+        focusStore,
+        t,
+      }))
+      expect(scrollSpy).not.toHaveBeenCalled()
+      expect(host.textContent).toContain(zh['deliverables.dateMissing'])
+
+      await act(async () => {
+        mounted?.render(createElement(DeliverablesView, {
+          catalog: { ...base, entries: [existing, late] },
+          sessionId: asSessionId('session-1'),
+          openFinal: () => {},
+          focusStore,
+          t,
+        }))
+      })
+      expect(scrollSpy).toHaveBeenCalledTimes(1)
+
+      focusStore.publish('REQ-099')
+      await act(async () => {
+        mounted?.render(createElement(DeliverablesView, {
+          catalog: { ...base, entries: [existing, late] },
+          sessionId: asSessionId('session-1'),
+          openFinal: () => {},
+          focusStore,
+          t,
+        }))
+      })
+      expect(host.querySelector('[data-highlighted="true"]')?.textContent).toContain('2026-11-01-existing')
+
+      const pathOnly = {
+        slug: 'plain-slug', kickoff: '2026-11-06', type: '', result: 'completed',
+        summary: 'plain summary', root: RUN_BUNDLE_PATHS.deliverables, dir: 'plain-dir',
+        path: `${RUN_BUNDLE_PATHS.deliverables}/req-100/final.md`, ledgered: true, presented: null, metaProblem: null,
+      }
+      focusStore.publish('REQ-100')
+      await act(async () => {
+        mounted?.render(createElement(DeliverablesView, {
+          catalog: { ...base, entries: [existing, pathOnly] },
+          sessionId: asSessionId('session-1'),
+          openFinal: () => {},
+          focusStore,
+          t,
+        }))
+      })
+      expect(host.querySelector('[data-highlighted="true"]')?.textContent).toContain('plain-slug')
+    } finally {
+      if (original !== undefined) Object.defineProperty(Element.prototype, 'scrollIntoView', original)
+      else Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
+    }
+  })
 })

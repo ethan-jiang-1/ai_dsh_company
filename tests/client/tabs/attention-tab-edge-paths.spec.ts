@@ -11,11 +11,11 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AttentionTab } from '../../../packages/company-pack/src/client/tabs/AttentionTab.tsx'
 import { zh } from '../../../packages/company-pack/src/client/locales.ts'
-import type { LivePending } from '../../../packages/company-pack/src/lib/presence/attention.ts'
+import { PRESENT_TOOL_NAME, STREAM_ITEM_CAP, type LivePending } from '../../../packages/company-pack/src/lib/presence/attention.ts'
 import type { TeamStreamFrame } from '../../../packages/company-pack/src/lib/presence/presence.ts'
 import type { SessionPageFace } from '../../../packages/company-pack/src/client/contract/attention-history.ts'
 import { asSessionId } from '../../support/dsh-contract-fixtures.ts'
-import { makeSessionSummary, makeSessionsHook } from '../../support/dsh-client-contract-fixtures.ts'
+import { makeSessionPageOk, makeSessionSummary, makeSessionsHook } from '../../support/dsh-client-contract-fixtures.ts'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -160,5 +160,102 @@ describe('AttentionTab 边界补测', () => {
       await new Promise(resolve => setTimeout(resolve, 20))
     })
     expect(host.textContent).not.toContain(zh['attention.snapshotWindow'])
+  })
+
+  it('blank lead 跳过 pageHistory；可见态 visibilitychange 触发重读', async () => {
+    const blankSessions = makeSessionsHook([
+      makeSessionSummary({ id: 'session-lead', cwd: '/ws', blank: true }),
+    ])
+    const blankPage = vi.fn<SessionPageFace>(async () => makeSessionPageOk([]))
+    const blankHost = await mount(createElement(AttentionTab, props({ pageHistory: blankPage, useSessions: blankSessions })))
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 20)) })
+    expect(blankPage).not.toHaveBeenCalled()
+    expect(blankHost.textContent).toContain(zh['attention.emptyWaiting'])
+    await act(async () => { mounted?.unmount(); mounted = null })
+
+    const activeSessions = makeSessionsHook([
+      makeSessionSummary({ id: 'session-lead', cwd: '/ws', updatedAt: 10 }),
+    ])
+    const activePage = vi.fn<SessionPageFace>(async () => makeSessionPageOk([]))
+    await mount(createElement(AttentionTab, props({ pageHistory: activePage, useSessions: activeSessions })))
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 20)) })
+    const initialCalls = activePage.mock.calls.length
+    expect(initialCalls).toBeGreaterThanOrEqual(1)
+    await act(async () => {
+      document.dispatchEvent(new Event('visibilitychange'))
+      await new Promise(resolve => setTimeout(resolve, 20))
+    })
+    expect(activePage.mock.calls.length).toBeGreaterThan(initialCalls)
+  })
+
+  it('stream 条目超限与 subagentCatalog 超限时分别渲染 streamCapped 与 subagentsCapped 边界', async () => {
+    const presentEvents = Array.from({ length: STREAM_ITEM_CAP + 1 }, (_, i) => ({
+      type: 'tool/call' as const,
+      time: 1_000 + i,
+      data: { callId: `p-${String(i)}`, name: PRESENT_TOOL_NAME, arguments: JSON.stringify({ title: `doc-${String(i)}` }) },
+    }))
+    const follow = async function* (): AsyncIterable<TeamStreamFrame> {
+      yield { kind: 'history', events: presentEvents }
+    }
+    const catalog = Array.from({ length: 21 }, (_, i) => ({
+      id: asSessionId(`sub-${String(i)}`),
+      createdAt: 1_000 + i,
+      mode: 'one-shot' as const,
+      label: `W-${String(i)}`,
+    }))
+    const useSessions = makeSessionsHook([
+      makeSessionSummary({
+        id: 'session-lead',
+        cwd: '/ws',
+        updatedAt: 5,
+        projectionValues: { subagentCatalog: catalog },
+      }),
+    ])
+    const pageHistory = vi.fn<SessionPageFace>(async () => makeSessionPageOk([]))
+    const host = await mount(createElement(AttentionTab, props({ follow, pageHistory, useSessions })))
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 30)) })
+    expect(host.querySelector('[data-attention-stream-capped]')).not.toBeNull()
+    expect(host.querySelector('[data-attention-subagents-capped]')).not.toBeNull()
+  })
+
+  it('HISTORY_REFRESH_MS 周期轮询仅在可见态触发，隐藏页签零后台轮询', async () => {
+    vi.useFakeTimers()
+    const origVis = Object.getOwnPropertyDescriptor(document, 'visibilityState')
+    try {
+      const useSessions = makeSessionsHook([
+        makeSessionSummary({ id: 'session-lead', cwd: '/ws', updatedAt: 10 }),
+      ])
+      const pageHistory = vi.fn<SessionPageFace>(async () => makeSessionPageOk([]))
+      await mount(createElement(AttentionTab, props({ pageHistory, useSessions })))
+      await act(async () => { await Promise.resolve(); await Promise.resolve() })
+      const callsAfterMount = pageHistory.mock.calls.length
+      expect(callsAfterMount).toBeGreaterThanOrEqual(1)
+
+      await act(async () => { await vi.advanceTimersByTimeAsync(15_000) })
+      expect(pageHistory.mock.calls.length).toBeGreaterThan(callsAfterMount)
+
+      Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true })
+      const callsBeforeHidden = pageHistory.mock.calls.length
+      await act(async () => { await vi.advanceTimersByTimeAsync(15_000) })
+      expect(pageHistory.mock.calls.length).toBe(callsBeforeHidden)
+    } finally {
+      if (origVis !== undefined) Object.defineProperty(document, 'visibilityState', origVis)
+      else Reflect.deleteProperty(document, 'visibilityState')
+      vi.useRealTimers()
+    }
+  })
+
+  it('单个扫描目标读失败 ⇒ 单数 historyFailedOne 文案', async () => {
+    const useSessions = makeSessionsHook([
+      makeSessionSummary({ id: 'session-lead', cwd: '/ws', updatedAt: 3 }),
+    ])
+    const pageHistory = vi.fn<SessionPageFace>(async () => ({
+      ok: false as const,
+      error: { message: 'single failure' },
+    }))
+    const host = await mount(createElement(AttentionTab, props({ pageHistory, useSessions })))
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 40)) })
+
+    expect(host.textContent).toContain(zh['attention.historyFailedOne'])
   })
 })

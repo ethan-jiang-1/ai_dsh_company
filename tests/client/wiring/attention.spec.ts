@@ -9,10 +9,12 @@ import {
   attentionItemKey,
   attentionSummary,
   attentionTone,
+  buildApprovalCopy,
   hasBoundary,
   mergeAttention,
   pendingApprovals,
   pendingAsks,
+  pendingDecisionCount,
   pendingQuestions,
   questionListOf,
   streamAttention,
@@ -729,5 +731,77 @@ describe('R8-F9 BUG-1145 question content key after summary fold', () => {
       [{ kind: 'question', sessionId: 's1', what: 'Q-A?', since: 100 }],
       [{ kind: 'question', who: 's1', id: 'h', what: 'Q-B?', time: 90, jumpTo: 's1' }],
     )).toHaveLength(2)
+  })
+})
+
+describe('presentLabel 与 buildApprovalCopy 边界分支补测', () => {
+  it('present files[] 非法元素、纯斜杠路径、description 与空白 description 兜底', () => {
+    const slashOnly = streamAttention([
+      toolCallEvent(PRESENT_TOOL_NAME, JSON.stringify({ files: [null, { path: '///' }] }), 1),
+    ], 'lead-1', 'CEO')
+    expect(slashOnly[0]?.whatToken).toEqual({ kind: 'completion', label: '///' })
+
+    const withDesc = streamAttention([
+      toolCallEvent(PRESENT_TOOL_NAME, JSON.stringify({ files: [{ path: '', description: '季度简报' }] }), 2),
+    ], 'lead-1', 'CEO')
+    expect(withDesc[0]?.whatToken).toEqual({ kind: 'completion', label: '季度简报' })
+
+    const blankDesc = streamAttention([
+      toolCallEvent(PRESENT_TOOL_NAME, JSON.stringify({ files: [{ path: '', description: '   ' }] }), 3),
+    ], 'lead-1', 'CEO')
+    expect(blankDesc[0]?.whatToken).toEqual({ kind: 'completion', label: null })
+  })
+
+  it('buildApprovalCopy 覆盖字符串 displayReason、空 locale、无有效摘要与带括号详情', () => {
+    expect(buildApprovalCopy('request_signoff', '毛利红线：低于阈值（补充详情）', '   ').whatToken)
+      .toMatchObject({ kind: 'approval', toolName: 'request_signoff' })
+
+    expect(buildApprovalCopy('request_signoff', '', 'plain string reason').whatToken)
+      .toMatchObject({ kind: 'approval', reason: 'plain string reason' })
+
+    expect(buildApprovalCopy('request_signoff', '', { zh: '   ', en: 'EN only', extra: 123 }).whatToken)
+      .toMatchObject({ kind: 'approval', reason: 'EN only' })
+
+    expect(buildApprovalCopy('request_signoff', '', { zh: '   ', en: '   ' }).whatToken)
+      .toEqual({ kind: 'approval', toolName: 'request_signoff' })
+
+    expect(buildApprovalCopy('request_signoff', '只有单行无冒号', undefined).whatToken)
+      .toMatchObject({ kind: 'approval', reason: '只有单行无冒号' })
+
+    const withDetail = buildApprovalCopy('request_signoff', '毛利线：摘要（括号详情）', undefined)
+    expect(withDetail.detail).toContain('括号详情')
+
+    expect(pendingDecisionCount([
+      { kind: 'approval' },
+      { kind: 'question' },
+      { kind: 'escalation' },
+      { kind: 'completion' },
+    ])).toBe(3)
+    expect(pendingDecisionCount([])).toBe(0)
+
+    const noDesc = streamAttention([
+      toolCallEvent(PRESENT_TOOL_NAME, JSON.stringify({ files: [{ path: '' }] }), 4),
+    ], 'lead-1', 'CEO')
+    expect(noDesc[0]?.whatToken).toEqual({ kind: 'completion', label: null })
+
+    expect(approvalFromPayload({
+      id: 'a',
+      toolName: 'request_signoff',
+      reason: 'r',
+      displayReason: { zh: '折扣审批' },
+    })?.displayReason).toEqual({ zh: '折扣审批' })
+
+    expect(buildApprovalCopy('request_signoff', '：仅摘要无红线', undefined).whatToken)
+      .toMatchObject({ kind: 'approval', reason: '仅摘要无红线' })
+
+    const enFallback = buildApprovalCopy('request_signoff', '', { zh: '：   ', en: 'Margin: quote (detail body)' })
+    expect(enFallback.whatToken).toMatchObject({ kind: 'approval', reason: 'Margin: quote' })
+    expect(enFallback.detail).toContain('detail body')
+
+    const rawFallback = buildApprovalCopy('request_signoff', '：   ', { zh: '：   ' })
+    expect(rawFallback.whatToken).toMatchObject({ kind: 'approval', reason: '：' })
+
+    const markerOnly = buildApprovalCopy('request_signoff', '[detail] only', { zh: '[detail] only' })
+    expect(markerOnly.whatToken).toMatchObject({ kind: 'approval', reason: '[detail] only' })
   })
 })

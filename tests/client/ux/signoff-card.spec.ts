@@ -731,5 +731,45 @@ describe('BUG-1193：空本地化 displayReason 不遮住 en fallback', () => {
     expect(resolveSignoffReason({ displayReason: { zh: '   ', en: 'Approve discount' } }, makeT(zh))).toBe('Approve discount')
     expect(resolveSignoffReason({ displayReason: { zh: '批准折扣', en: 'Approve discount' } }, makeT(zh))).toBe('批准折扣')
     expect(resolveSignoffReason({ displayReason: { en: 'Approve discount' } }, makeT(zh))).toBe('Approve discount')
+    expect(resolveSignoffReason({ displayReason: '   ', reason: 'raw-fallback' }, makeT(zh))).toBe('raw-fallback')
+    expect(resolveSignoffReason({ displayReason: '   ' }, makeT(zh))).toBe('')
+  })
+
+  it('SignoffToolView 渲染全部高管表态 verdict tone 与自定义角色/结论回退', async () => {
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    try {
+      await act(async () => {
+        root.render(createElement(SignoffToolView, signoffToolProps({
+          phase: 'result',
+          block: settledSignoffBlock('c-stances', {
+            line: '预算双签',
+            summary: '多角色表态回归',
+            stances: [
+              { role: 'vp-eng', verdict: 'support', summary: '技术风险可控' },
+              { role: 'cfo', verdict: 'caution', summary: '关注现金流' },
+              { role: 'coo', verdict: 'neutral', summary: '保持中立' },
+              { role: 'cmo', verdict: 'oppose', summary: '不建议本季推进' },
+              { role: 'external-advisor', verdict: 'custom-verdict', summary: '待补充外部数据' },
+            ],
+          }, {
+            isError: false,
+            content: [{ type: 'text', text: JSON.stringify({ decision: 'allowed-once', note: 'ok' }) }],
+          }),
+          t: makeT(zh),
+        })))
+      })
+      const text = host.textContent ?? ''
+      expect(text).toContain(zh['boardDecision.stance.support'])
+      expect(text).toContain(zh['boardDecision.stance.caution'])
+      expect(text).toContain(zh['boardDecision.stance.neutral'])
+      expect(text).toContain(zh['boardDecision.stance.oppose'])
+      expect(text).toContain('custom-verdict')
+      expect(text).toContain('external-advisor')
+    } finally {
+      await act(async () => { root.unmount() })
+      host.remove()
+    }
   })
 })
