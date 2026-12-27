@@ -221,6 +221,59 @@ describe('CI vendor cache 卫生与双源 docs-only 契约（Issue 1）', () => 
     expect(driftText).not.toContain('--repeat "${{ inputs.repeat')
     expect(driftText).not.toContain('--baseline "${{ inputs.baseline')
   })
+
+  it('所有运行 Node/pnpm 的 CI job 在首个 corepack/setup-node/pnpm 前注入 NODE_COMPILE_CACHE（纯 shell job 除外）', () => {
+    const workflowFiles = ['ci.yml', 'fresh-clone.yml', 'drift-eval.yml', 'docker-smoke.yml', 'sim-deploy.yml']
+    const isRedirectStep = (step: WorkflowStep): boolean =>
+      typeof step.run === 'string'
+      && step.run.includes('NODE_COMPILE_CACHE=${{ runner.temp }}/node-compile-cache')
+      && step.run.includes('"$GITHUB_ENV"')
+    const isNodeStep = (step: WorkflowStep): boolean =>
+      !isRedirectStep(step)
+      && (
+        (typeof step.uses === 'string' && step.uses.startsWith('actions/setup-node@'))
+        || (typeof step.run === 'string' && /\b(?:corepack|pnpm|node)\b/.test(step.run))
+      )
+
+    const nodeJobs: string[] = []
+    for (const file of workflowFiles) {
+      const doc = loadWorkflow(file)
+      for (const [jobName, def] of Object.entries(doc.jobs ?? {})) {
+        const steps = def.steps ?? []
+        const key = `${file}:${jobName}`
+        const firstNodeIdx = steps.findIndex(isNodeStep)
+        const redirectIdx = steps.findIndex(isRedirectStep)
+
+        if (key === 'sim-deploy.yml:plan') {
+          expect(firstNodeIdx, `${key} 应保持纯 shell job（不跑 Node/pnpm）`).toBe(-1)
+          expect(redirectIdx, `${key} 纯 shell job 不应注入 NODE_COMPILE_CACHE`).toBe(-1)
+          continue
+        }
+
+        if (firstNodeIdx > -1) {
+          nodeJobs.push(key)
+          expect(redirectIdx, `${key} 必须在 GITHUB_ENV 注入 NODE_COMPILE_CACHE=\${{ runner.temp }}/node-compile-cache`).toBeGreaterThan(-1)
+          expect(redirectIdx, `${key} 必须在首个 corepack/setup-node/pnpm 步骤之前注入 NODE_COMPILE_CACHE`).toBeLessThan(firstNodeIdx)
+        }
+      }
+
+      for (const { job, step } of collectCacheSteps(doc)) {
+        const pathText = step.with?.path ?? ''
+        expect(pathText, `${file}:${job} 不得用 actions/cache 持久化 node-compile-cache`).not.toContain('node-compile-cache')
+        expect(pathText, `${file}:${job} 不得用 actions/cache 持久化 runner.temp`).not.toContain('runner.temp')
+      }
+    }
+
+    expect(nodeJobs.sort()).toEqual([
+      'ci.yml:ci-linux',
+      'docker-smoke.yml:docker-smoke',
+      'drift-eval.yml:drift-eval',
+      'fresh-clone.yml:install-channel',
+      'fresh-clone.yml:install-verify',
+      'fresh-clone.yml:setup-linux',
+      'sim-deploy.yml:sim-deploy',
+    ])
+  })
 })
 
 describe('CI judge and golden execution contracts (R8-F3)', () => {

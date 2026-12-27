@@ -36,6 +36,13 @@ process.exit(ok ? 0 : 1);
   fi
 fi
 
+# Node 编译缓存（2026-12-27）：项目级默认落仓内 gitignored `runtime/cache/node-compile-cache`
+# （守 docs/policy.md §P4 零越界写 $HOME，兼容 workspace-write 沙箱）；若 CI 或调用方已显式
+# 设定 NODE_COMPILE_CACHE（如 CI 的 runner.temp/node-compile-cache），保持原值不覆盖。
+if [ -z "${NODE_COMPILE_CACHE:-}" ] && [ -f "$_repo_root_dev/package.json" ]; then
+  export NODE_COMPILE_CACHE="$_repo_root_dev/runtime/cache/node-compile-cache"
+fi
+
 # DSH_DEV_HOME：显式覆盖 dev home（同级车道副本/隔离车道）；缺省仍钉 runtime/harness-home，
 # 不让 coding 会话继承的日用 DSH_HOME 漏进来。环境兜底统一由本文件导出 DSH_HOME。
 export DSH_HOME="${DSH_DEV_HOME:-$_repo_root_dev/runtime/harness-home}"

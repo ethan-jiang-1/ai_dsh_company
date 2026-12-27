@@ -802,6 +802,53 @@ test('tools/dev/env.sh：Node 下限 fail-fast 与 DSH_DEV_HOME 显式覆盖', (
   } finally { rmSync(root, { recursive: true, force: true }) }
 })
 
+test('tools/dev/env.sh：NODE_COMPILE_CACHE 默认落仓内 runtime/cache 且尊重调用方/CI 覆盖', () => {
+  const expectedCache = `${ROOT.replace(/\/$/, '')}/runtime/cache/node-compile-cache`
+  for (const shell of ['bash', 'zsh']) {
+    const resDefault = spawnSync(shell, ['-c', 'source tools/dev/env.sh >/dev/null 2>&1 && printf "%s" "$NODE_COMPILE_CACHE"'], {
+      cwd: ROOT,
+      env: { ...process.env, NODE_COMPILE_CACHE: '', DSH_HOME: '', DSH_DEV_HOME: '', DSH_SKIP_SANDBOX_PROBE: '1' },
+      encoding: 'utf8',
+    })
+    if (
+      shell === 'zsh'
+      && process.platform !== 'darwin'
+      && resDefault.error !== undefined
+      && 'code' in resDefault.error
+      && resDefault.error.code === 'ENOENT'
+    ) {
+      continue
+    }
+    assert.equal(resDefault.status, 0)
+    assert.equal(resDefault.stdout, expectedCache, `tools/dev/env.sh（${shell}）NODE_COMPILE_CACHE 默认值不一致`)
+
+    const override = '/tmp/ci-runner-temp/node-compile-cache'
+    const resOverride = spawnSync(shell, ['-c', 'source tools/dev/env.sh >/dev/null 2>&1 && printf "%s" "$NODE_COMPILE_CACHE"'], {
+      cwd: ROOT,
+      env: { ...process.env, NODE_COMPILE_CACHE: override, DSH_HOME: '', DSH_DEV_HOME: '', DSH_SKIP_SANDBOX_PROBE: '1' },
+      encoding: 'utf8',
+    })
+    assert.equal(resOverride.status, 0)
+    assert.equal(resOverride.stdout, override, `tools/dev/env.sh（${shell}）必须保留已有 NODE_COMPILE_CACHE`)
+  }
+
+  const fixture = mkdtempSync(join(tmpdir(), 'env-no-pkg-'))
+  try {
+    const envDir = join(fixture, 'tools/dev')
+    mkdirSync(envDir, { recursive: true })
+    cpSync(join(ROOT, 'tools/dev/env.sh'), join(envDir, 'env.sh'))
+    const resNoPkg = spawnSync('bash', ['-c', 'source tools/dev/env.sh >/dev/null 2>&1; printf "%s" "${NODE_COMPILE_CACHE:-unset}"'], {
+      cwd: fixture,
+      env: { ...process.env, NODE_COMPILE_CACHE: '', DSH_HOME: '', DSH_DEV_HOME: '', DSH_SKIP_SANDBOX_PROBE: '1' },
+      encoding: 'utf8',
+    })
+    assert.equal(resNoPkg.status, 0)
+    assert.equal(resNoPkg.stdout, 'unset')
+  } finally {
+    rmSync(fixture, { recursive: true, force: true })
+  }
+})
+
 test('handbook-budget 与 env.sh Seatbelt 失败保持 fail-closed', () => {
   const root = mkdtempSync(join(tmpdir(), 'gates-handbook-resident-'))
   try {

@@ -25,6 +25,10 @@ jobs:
           submodules: false
       - name: Init vendor/dsh submodule (shallow at pinned commit)
         run: git submodule update --init --depth 1 vendor/dsh || git submodule update --init vendor/dsh
+      # Redirect the Node compile cache (enabled by pnpm and TypeScript) off
+      # the root partition's /tmp before the first corepack/pnpm call in this lane.
+      - name: Redirect Node compile cache to runner temp
+        run: echo "NODE_COMPILE_CACHE=${{ runner.temp }}/node-compile-cache" >> "$GITHUB_ENV"
       - run: corepack enable pnpm
       - uses: actions/setup-node@v7
         with:
@@ -47,6 +51,10 @@ jobs:
           submodules: false
       - name: Init vendor/dsh submodule (shallow at pinned commit)
         run: git submodule update --init --depth 1 vendor/dsh || git submodule update --init vendor/dsh
+      # Redirect the Node compile cache (enabled by pnpm and TypeScript) off
+      # the root partition's /tmp before the first corepack/pnpm call in this lane.
+      - name: Redirect Node compile cache to runner temp
+        run: echo "NODE_COMPILE_CACHE=${{ runner.temp }}/node-compile-cache" >> "$GITHUB_ENV"
       - run: corepack enable pnpm
       - uses: actions/setup-node@v7
         with:
@@ -119,6 +127,10 @@ jobs:
         run: |
           git submodule update --init --depth 1 vendor/dsh || git submodule update --init vendor/dsh
           echo "sha=$(git rev-parse HEAD:vendor/dsh)" >> "$GITHUB_OUTPUT"
+      # Redirect the Node compile cache (enabled by pnpm and TypeScript) off
+      # the root partition's /tmp before the first corepack/pnpm call in this lane.
+      - name: Redirect Node compile cache to runner temp
+        run: echo "NODE_COMPILE_CACHE=${{ runner.temp }}/node-compile-cache" >> "$GITHUB_ENV"
       - run: corepack enable pnpm
       - uses: actions/setup-node@v7
         with:

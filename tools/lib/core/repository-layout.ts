@@ -232,8 +232,8 @@ export const RUNTIME_SLOTS = Object.freeze({
   }),
   cache: Object.freeze({
     kind: 'cache',
-    owner: 'tsconfig.test-*.json & checks/audit/coverage-ratchet.ts',
-    retention: 'regenerable build/coverage/verify cache; pruned with --include-cache',
+    owner: 'tsconfig.test-*.json & checks/audit/coverage-ratchet.ts & tools/dev/env.sh',
+    retention: 'regenerable build/coverage/node-compile cache; pruned with --include-cache',
   }),
   'web-logs': Object.freeze({
     kind: 'output',

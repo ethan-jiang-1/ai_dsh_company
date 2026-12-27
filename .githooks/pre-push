@@ -18,7 +18,11 @@ if [ -t 0 ]; then
 else
   cat > "$refs_file"          # git push 管道喂入的 ref 清单（不消费会阻塞）
 fi
-cd "$(git rev-parse --show-toplevel)" || exit 1
+repo_root="$(git rev-parse --show-toplevel)" || exit 1
+cd "$repo_root" || exit 1
+if [ -z "${NODE_COMPILE_CACHE:-}" ]; then
+  export NODE_COMPILE_CACHE="$repo_root/runtime/cache/node-compile-cache"
+fi
 node --import tsx/esm checks/run-gates.ts || { rm -f "$refs_file"; exit 1; }
 node --import tsx/esm checks/pre-push-surfaces.ts --stdin "$refs_file" --exec-plan
 status=$?

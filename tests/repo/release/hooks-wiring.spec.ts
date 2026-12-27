@@ -50,4 +50,18 @@ describe('pre-push 与 pre-commit hook 接线', () => {
     expect(text).toContain('DSH_ALLOW_VENDOR_PIN_BUMP=1')
     expect(text).toContain('--staged')
   })
+
+  it('.githooks/pre-push 具备可执行权限并在 run-gates 前按未设置默认导出 NODE_COMPILE_CACHE', () => {
+    const prePushPath = join(ROOT, '.githooks/pre-push')
+    const mode = statSync(prePushPath).mode
+    expect(mode & 0o111, '.githooks/pre-push 必须具备可执行权限').not.toBe(0)
+    const text = read('.githooks/pre-push')
+    const executed = text.split('\n').filter(line => !/^\s*#/.test(line)).join('\n')
+    const guardIdx = executed.indexOf('-z "${NODE_COMPILE_CACHE:-}"')
+    const exportIdx = executed.indexOf('export NODE_COMPILE_CACHE="$repo_root/runtime/cache/node-compile-cache"')
+    const runGatesIdx = executed.indexOf('node --import tsx/esm checks/run-gates.ts')
+    expect(guardIdx, '.githooks/pre-push 应先判断 NODE_COMPILE_CACHE 未设置').toBeGreaterThan(-1)
+    expect(exportIdx, '.githooks/pre-push 应默认导出仓内 runtime/cache/node-compile-cache').toBeGreaterThan(guardIdx)
+    expect(runGatesIdx, '.githooks/pre-push 必须在 run-gates 前设置 NODE_COMPILE_CACHE').toBeGreaterThan(exportIdx)
+  })
 })
