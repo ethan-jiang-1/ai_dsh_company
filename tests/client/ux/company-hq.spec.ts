@@ -1555,6 +1555,7 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
         '正文',
       ].join('\n'),
     }
+    const contextSourcesMock = vi.fn((_sessionId: SessionId) => emptyContextSources())
     const host = document.createElement('div')
     document.body.append(host)
     const root = createRoot(host)
@@ -1590,7 +1591,7 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
           followEvents: async function* () {},
           readLedger: vi.fn(async () => ({ ok: true as const, text: '' })),
           readCatalog: vi.fn(async () => ({ ok: true as const, text: '' })),
-          contextSources: vi.fn(emptyContextSources),
+          contextSources: contextSourcesMock,
           openContext: vi.fn(async () => ({ ok: true as const })),
           openFinal: vi.fn(),
           startupStore,
@@ -1605,6 +1606,8 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
     }
 
     await renderHq()
+    // BUG-1230：非 viewer 角色专页的背景源必须走工坊 seat 会话（与 actions/openContext 同一 caller）。
+    expect(contextSourcesMock.mock.calls.map(call => call[0])).toContain('cult-cfo-x')
     // 培养卡 S1（座位机制）：主会话 CEO + 选中 CFO = 显式表态 ⇒ 工坊以 cfo 自动起且就绪（retain stub 立即 ready），
     // 不再有只读视角；动作面（采纳 / 拒绝）直出。药丸已退场（S2 下钻专页的契约，见 S2 用例）。
     expect(host.textContent).toContain('discount-ltv-check')

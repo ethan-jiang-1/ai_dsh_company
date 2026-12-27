@@ -236,6 +236,8 @@ export function projectContextSessions(
   const scope = rows.filter((row) => {
     if (row.blank || rowCwdOf(row, byId) !== currentCwd) return false
     if (row.sessionId === currentSessionId) return true
+    // BUG-1230：host 只接受 parent === caller 的子代理背景；别把别的会话的子代理列进 picker（选了必被拒）。
+    if (row.origin === 'subagent' && row.parentId !== currentSessionId) return false
     if (archivedIds?.has(row.sessionId) === true) return false
     if (row.origin === 'subagent' && hasArchivedAncestor(row)) return false
     if (isWorkshopSessionTitle(row.title) || isWorkshopSessionTitle(row.displayTitle)) return false

@@ -132,7 +132,6 @@ export function HqCultivationWorkshop({
   const panelData = useCultivationPanelData(cultivationFiles, effectiveSessionId, { enabled: hasMainSession })
   const feedbackState = useCultivationFeedbackState(followEvents, effectiveSessionId, hasMainSession)
   const feedback = feedbackState.items
-  const scopedSources = useMemo(() => contextSources(effectiveSessionId), [contextSources, effectiveSessionId])
 
   const [localRole, setLocalRole] = useState<RoleId | null>(null)
   const [startedSession, setStartedSession] = useState<string | undefined>(undefined)
@@ -182,6 +181,10 @@ export function HqCultivationWorkshop({
     () => (seatSessionId === undefined ? undefined : cultivationActions(seatSessionId)),
     [cultivationActions, seatSessionId],
   )
+  // BUG-1230：背景源/选择器/提交必须与动作的 caller 同一会话（非 viewer 角色专页的动作走 seat 工坊会话，
+  // 不能拿 mainSessionId 的目录去列/提交——host 会按 caller 拒掉不同 parent 的子会话。
+  const contextSessionId = seatSessionId ?? effectiveSessionId
+  const scopedSources = useMemo(() => contextSources(contextSessionId), [contextSources, contextSessionId])
   const archivedSetRef = useRef(archivedSet)
   archivedSetRef.current = archivedSet
   const byIdRef = useRef(byId)
@@ -394,10 +397,10 @@ export function HqCultivationWorkshop({
               actions={actions}
               onRefresh={panelData.refresh}
               contextSources={scopedSources}
-              currentSessionId={mainSessionId}
+              currentSessionId={contextSessionId}
               teammate={false}
               composeIntentStore={composeIntentStore}
-              openContext={context => openContext(mainSessionId, context)}
+              openContext={context => openContext(contextSessionId, context)}
             />
           </>
         )}

@@ -257,3 +257,10 @@ export function signoffPreservedApprovedPair(): LocalizedPair {
     en: 'Existing allowed-once signoff record preserved.',
   }
 }
+
+export function collaborationInboxWarningPair(detail: string): LocalizedPair {
+  return {
+    zh: `（注：协作收件箱回写失败：${detail}）`,
+    en: `(note: collaboration inbox update failed: ${detail})`,
+  }
+}

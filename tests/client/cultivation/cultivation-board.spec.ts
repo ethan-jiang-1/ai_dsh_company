@@ -784,3 +784,34 @@ describe('BUG-666：收件箱覆盖各记录形态', () => {
     expect(markup).toContain('.dsh-company/cultivation/records')
   })
 })
+
+// 负例留证 2026-12-27：mine 分支 rejected 只渲染 reason，expectation/title/body 全丢，BUG-1228 用例红；补原文后绿。BUG-1228
+// 负例留证 2026-12-27：handledCount 把 open mine 当「已处理」，空态说「已处理的在下面」同屏却是「待对方处理」，BUG-1231 用例红；单列 waiting 后绿。BUG-1231
+describe('B3-c · 我提交的 / 收件箱空态的真实口径', () => {
+
+  it('BUG-1228：mine 的 rejected 记录同时展示 expectation/title/body 与 reason', () => {
+    const markup = render({
+      records: [record({
+        id: 'r-b3-rej', kind: 'suggestion', targetRole: 'cfo', proposerRole: 'ceo', status: 'rejected',
+        expectation: 'UNIQUE_EXPECTATION_MARKER', title: 'UNIQUE_TITLE_MARKER', body: 'UNIQUE_BODY_MARKER', reason: 'UNIQUE_REASON_MARKER',
+      })],
+    })
+    expect(markup).toContain('UNIQUE_EXPECTATION_MARKER')
+    expect(markup).toContain('UNIQUE_TITLE_MARKER')
+    expect(markup).toContain('UNIQUE_BODY_MARKER')
+    expect(markup).toContain('UNIQUE_REASON_MARKER')
+  })
+
+  it('BUG-1231：唯一 open mine 时不得说「已处理」；有 processed 时 waiting/handled 各自计数', () => {
+    const openMine = record({ id: 'r-b3-open', kind: 'suggestion', targetRole: 'cfo', proposerRole: 'ceo', status: 'open' })
+    const waitingOnly = render({ records: [openMine] })
+    expect(waitingOnly).toContain('没有需要你处理的记录（另有 1 条你提交的记录等待对方处理，见下方）。')
+    expect(waitingOnly).toContain('待对方处理')
+    expect(waitingOnly).not.toContain('已处理的在下面')
+
+    const processed = record({ id: 'r-b3-processed', kind: 'suggestion', targetRole: 'ceo', proposerRole: 'cfo', status: 'rejected', reason: 'r' })
+    const both = render({ records: [openMine, processed] })
+    expect(both).toContain('没有需要你处理的记录（另有 1 条等待对方处理、1 条已处理，见下方）。')
+    expect(both).not.toContain('已处理的在下面')
+  })
+})

@@ -17,6 +17,7 @@ import {
   makeCultivationActions,
   parseEnactedSlug,
   rejectLine,
+  resolveDraftProblem,
   revokeLine,
   shareLine,
   suggestLine,
@@ -356,5 +357,27 @@ describe('R8-F9 BUG-1165 six constructors share DraftResult failure semantics', 
       dutyCorrectLine('a b', 'fix'), rejectLine('a b', '理由'),
     ]
     for (const draft of drafts) expect(draft.ok).toBe(false)
+  })
+})
+
+// 负例留证 2026-12-27：16000 字 body 复用 workTooLong code → resolveDraftProblem 显示 2000 字工作事实文案，BUG-1226 用例红；独立 bodyTooLong 后绿。BUG-1226
+// 负例留证 2026-12-27：非法 contextToken 复用 bodyEmpty → 显示「正文不能为空」，BUG-1233 用例红；独立 contextTokenInvalid 后绿。BUG-1233
+describe('B3-a · 校验文案不再错用 workTooLong / bodyEmpty', () => {
+  it('BUG-1226：16001 字补充说明显示 16000 字上限文案（不是 2000 字工作事实）', () => {
+    const draft = correctLine('期望行为', 'a'.repeat(16_001), undefined, undefined, 'zh')
+    expect(draft.ok).toBe(false)
+    if (draft.ok) return
+    expect(draft.problem.code).toBe('bodyTooLong')
+    expect(resolveDraftProblem(draft.problem, 'zh')).toContain('16000')
+    expect(resolveDraftProblem(draft.problem, 'zh')).not.toContain('2000')
+  })
+
+  it('BUG-1233：非法 contextToken 显示背景引用不合法文案（不是正文为空）', () => {
+    const draft = correctLine('期望行为', '正文', 'bad token', undefined, 'zh')
+    expect(draft.ok).toBe(false)
+    if (draft.ok) return
+    expect(draft.problem.code).toBe('contextTokenInvalid')
+    expect(resolveDraftProblem(draft.problem, 'zh')).toBe(CULTIVATION_COPY.problemContextTokenInvalid)
+    expect(resolveDraftProblem(draft.problem, 'zh')).not.toContain('正文不能为空')
   })
 })

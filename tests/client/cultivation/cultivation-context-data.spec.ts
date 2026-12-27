@@ -60,8 +60,9 @@ describe('会话候选投影', () => {
   ]
 
   it('当前会话第一行；空白/跨 cwd 过滤；根按 preset、成员按 parent 的 agentTeam 标角色', () => {
-    const { items: projected } = projectContextSessions(rows, 'current')
-    expect(projected[0]?.sessionId).toBe('current')
+    // BUG-1230 后只接受当前会话的直接子代理：这里以 lead-1 为当前会话，child-cfo 才是合法候选。
+    const { items: projected } = projectContextSessions(rows, 'lead-1')
+    expect(projected[0]?.sessionId).toBe('lead-1')
     expect(projected.map(item => item.sessionId)).not.toContain('blank')
     expect(projected.map(item => item.sessionId)).not.toContain('other-cwd')
     const child = projected.find(item => item.sessionId === 'child-cfo')
@@ -397,7 +398,7 @@ describe('成员证据缺席时的降级（覆盖率补齐）', () => {
       leadMap,
       row({ sessionId: 'child-plain', displayTitle: '无标签', origin: 'subagent', parentId: 'lead-map', projectionValues: {}, updatedAt: 9 }),
       row({ sessionId: 'child-tag', displayTitle: '标签会话', origin: 'subagent', parentId: 'lead-map', projectionValues: {}, updatedAt: 8 }),
-      row({ sessionId: 'child-preset', displayTitle: '自带 preset', origin: 'subagent', parentId: 'lead-nowhere', projectionValues: { agentPreset: 'cfo' }, updatedAt: 7 }),
+      row({ sessionId: 'child-preset', displayTitle: '自带 preset', origin: 'subagent', parentId: 'lead-map', projectionValues: { agentPreset: 'cfo' }, updatedAt: 7 }),
       row({ sessionId: 'orphan-child', displayTitle: '孤儿成员', origin: 'subagent', projectionValues: { agentPreset: 'cfo' }, updatedAt: 6 }),
     ], 'lead-map').items
     const plain = items.find(item => item.sessionId === 'child-plain')
@@ -408,16 +409,12 @@ describe('成员证据缺席时的降级（覆盖率补齐）', () => {
     const tag = items.find(item => item.sessionId === 'child-tag')
     expect(tag?.role).toBe('tech-lead')
     expect(tag?.ref).toMatchObject({ parentSessionId: 'lead-map', mode: 'one-shot' })
-    // 父会话不在本批行里 ⇒ catalog/team 都读不到，回落子会话自己的 agentPreset。
+    // parent 在行内但 catalog/team 没登记它 ⇒ 仍按直接子代理受理，角色回落子会话自己的 agentPreset。
     const preset = items.find(item => item.sessionId === 'child-preset')
     expect(preset?.role).toBe('cfo')
-    expect(preset?.ref).toMatchObject({ parentSessionId: 'lead-nowhere', mode: 'unknown' })
-    // 没有 parentId 的子代理行：仍是成员，但父引用（地址）根本不存在。
-    const orphan = items.find(item => item.sessionId === 'orphan-child')
-    expect(orphan?.member).toBe(true)
-    expect(orphan?.role).toBe('cfo')
-    expect(orphan?.ref.parentSessionId).toBeUndefined()
-    expect(orphan?.ref.mode).toBeUndefined()
+    expect(preset?.ref).toMatchObject({ parentSessionId: 'lead-map', mode: 'unknown' })
+    // BUG-1230：没有 parentId 的子代理行（host 必然以 parent !== caller 拒收）不进 picker。
+    expect(items.find(item => item.sessionId === 'orphan-child')).toBeUndefined()
   })
 
   it('父会话已归档 ⇒ 子会话即使自身未归档也不进候选', () => {
@@ -550,14 +547,17 @@ describe('预览读与索引读的失败面（覆盖率补齐）', () => {
 
 // 负例留证 2026-12-21：BUG-863 —— rowCwdOf 只上溯一跳丢 depth-2 子代理；归档父会话隐藏活着的 side/fork。
 describe('BUG-863：上下文候选深度继承与 fork 独立', () => {
-  it('BUG-863：depth-2 cwd 可继承，归档父会话不隐藏 side/fork', () => {
+  it('BUG-863：归档父会话不隐藏 side/fork；picker 只收 host 会接受的直接子代理', () => {
     const rows = [
       row({ sessionId: 'current', cwd: '/company' }),
       row({ sessionId: 'root', cwd: '/company' }),
       row({ sessionId: 'mid', cwd: '', origin: 'subagent', parentId: 'root' }),
       row({ sessionId: 'leaf', cwd: '', origin: 'subagent', parentId: 'mid' }),
     ]
-    expect(projectContextSessions(rows, 'current').items.map(i => i.sessionId)).toContain('leaf')
+    // current=root：直接子 mid 仍能经 parent 继承 cwd 入候选；grandchild leaf 的 parent 不是 caller，被 host 拒 ⇒ 不列。
+    const direct = projectContextSessions(rows, 'root').items.map(i => i.sessionId)
+    expect(direct).toContain('mid')
+    expect(direct).not.toContain('leaf')
     const fork = row({ sessionId: 'fork-side', cwd: '/company', origin: 'side', parentId: 'archived-root' })
     const res = projectContextSessions(
       [row({ sessionId: 'current', cwd: '/company' }), fork],
@@ -593,5 +593,21 @@ describe('BUG-957：label 与 role 对齐 encodeContextToken 清洗与长度上�
     expect(ref?.label).toBeDefined()
     expect(Array.from(ref?.label ?? '').length).toBeLessThanOrEqual(200)
     expect(ref?.label).not.toMatch(/[\u0000-\u001f\u007f]/)
+  })
+})
+
+// 负例留证 2026-12-27：projectContextSessions 不校验 parent===current → 别的会话的子代理被列进 picker（host 必拒），BUG-1230 用例红；父过滤后绿。BUG-1230
+describe('BUG-1230：背景选择器只列 host 会接受的引用（parent === 当前会话）', () => {
+  it('BUG-1230：非当前会话 parent 的子会话不出现在 picker；当前会话的直接子代理仍在', () => {
+    const rows = [
+      row({ sessionId: 'root-a', cwd: '/ws', updatedAt: 3 }),
+      row({ sessionId: 'root-b', cwd: '/ws', updatedAt: 4 }),
+      row({ sessionId: 'child-a', cwd: '/ws', origin: 'subagent', parentId: 'root-a', updatedAt: 5 }),
+      row({ sessionId: 'child-b', cwd: '/ws', origin: 'subagent', parentId: 'root-b', updatedAt: 6 }),
+    ]
+    const ids = projectContextSessions(rows, 'root-b').items.map(item => item.sessionId)
+    expect(ids).toContain('root-a')
+    expect(ids).toContain('child-b')
+    expect(ids).not.toContain('child-a')
   })
 })

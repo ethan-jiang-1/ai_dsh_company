@@ -98,7 +98,14 @@ export function CultivationBoard(props: CultivationBoardProps) {
 
       <CultivationInbox board={board} roleLabel={roleLabel} readOnlyRole={readOnlyInspection} />
 
-      <CultivationMine inbox={inbox} roleLabel={roleLabel} capList={capList} capControl={capControl} readOnlyRole={readOnlyInspection} />
+      <CultivationMine
+        inbox={inbox}
+        roleLabel={roleLabel}
+        capList={capList}
+        capControl={capControl}
+        readOnlyRole={readOnlyInspection}
+        highlightId={board.highlightId}
+      />
 
       <CultivationAdopted key={`adopted:${props.currentSessionId ?? ''}:${viewer ?? ''}`} board={board} records={board.records} recordsProblem={props.recordsProblem ?? null} roleLabel={roleLabel} readOnlyRole={readOnlyInspection} />
 

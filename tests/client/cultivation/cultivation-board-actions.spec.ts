@@ -994,3 +994,35 @@ describe('渲染入口自检', () => {
     expect(container.textContent).toContain('fresh-A2')
   })
 })
+
+// 负例留证 2026-12-27：highlightId 只递给 Inbox；跨角色 suggestion 落在 Mine 里永远看不到「刚记下」，BUG-1229 用例红；Mine 也收 highlightId 后绿。BUG-1229
+describe('B3-c · 跨角色 suggestion 提交后的「刚记下」高亮（BUG-1229）', () => {
+  it('BUG-1229：提交给 CFO 后，Mine 里该行出现「刚记下」高亮', async () => {
+    const lines: string[] = []
+    const actions: CultivationActions = {
+      run: async (line) => {
+        lines.push(line)
+        return {
+          ok: true,
+          text: '已提交培养记录 20261227-000001-abcd（建议 → CFO · 首席财务官，待其本人在 CFO · 首席财务官 会话里处理）。培养页可查收件箱。',
+        }
+      },
+    }
+    const { container, rerender } = mount({ actions })
+    await startComposition(container)
+    await type(textareas(container)[0]!, 'Q4 预算评审没列关键假设')
+    const input = container.querySelector('input') as HTMLInputElement
+    await type(input, '结论前列关键假设')
+    await click(button(container, 'CFO')!)
+    await click(button(container, CULTIVATION_COPY.submit)!)
+    expect(lines[0]).toMatch(/^\/cultivation suggest cfo --work=/)
+
+    const rec: CultivationRecord = {
+      id: '20261227-000001-abcd', kind: 'suggestion', targetRole: 'cfo', proposerRole: 'ceo', proposerKind: 'human',
+      source: '（会话内提交）', expectation: '结论前列关键假设', title: '', body: '', status: 'open',
+    }
+    rerender({ records: [rec] })
+    expect(container.textContent).toContain('给 CFO 的建议')
+    expect(container.textContent).toContain(CULTIVATION_COPY.justSaved)
+  })
+})

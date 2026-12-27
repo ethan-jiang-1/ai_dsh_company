@@ -14,8 +14,16 @@ import { Context } from '@deepseek-ai/cordis'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { RemoteError, TestRemote } from '@deepseek-ai/dsh-client-test-runtime'
 import { CULTIVATION_CHANGED_EVENT } from '../../../packages/company-pack/src/client/contract/cultivation-actions.ts'
-import { FULL_RECORD_LIMIT, makeCultivationFiles, textOrNull, useCultivationFeedback, useCultivationFeedbackState, useCultivationPanelData,
-  useCultivationRecordSummaries, type CultivationPanelData,
+import {
+  FULL_RECORD_LIMIT,
+  makeCultivationFiles,
+  textOrNull,
+  useCultivationFeedback,
+  useCultivationFeedbackState,
+  useCultivationPanelData,
+  useCultivationRecordSummaries,
+  type CultivationFiles,
+  type CultivationPanelData,
   workspaceLabelOf,
 } from '../../../packages/company-pack/src/client/contract/cultivation-data.ts'
 
@@ -923,5 +931,46 @@ describe('useCultivationFeedback 的缺席与禁用（降级不写 null 态）',
     expect(state).toEqual({ items: null, reachable: false })
     await act(async () => { root.unmount() })
     container.remove()
+  })
+})
+
+// 负例留证 2026-12-27：journal 预览只读升序最旧 3 篇的 head，展示最新 3 条标题退成文件名，BUG-1227 用例红；取倒序最新 3 后绿。BUG-1227
+describe('B3-b · journal 预览头与展示同取最新 3 篇（BUG-1227）', () => {
+  it('BUG-1227：5 篇 journal 的最新 3 行都有真标题；未选中的旧篇不强读', async () => {
+    const names = ['2026-10-01-a.md', '2026-10-02-b.md', '2026-10-03-c.md', '2026-10-04-d.md', '2026-10-05-e.md']
+    const readHeads: string[] = []
+    const files: CultivationFiles = {
+      listJournal: async (_sessionId: string, role: string) => (role === 'ceo' ? names : []),
+      readHead: async (_role: string, path: string) => {
+        readHeads.push(path.split('/').at(-1) ?? '')
+        return `# heading of ${path.split('/').at(-1) ?? ''}`
+      },
+      readJournalMore: async () => '# wider',
+      listRecords: async () => ({ ok: true as const, names: [] }),
+      readRecordHead: async () => null,
+      readRecord: async () => ({ ok: false as const, reason: 'x' }),
+    }
+    let data: CultivationPanelData | undefined
+    function Probe(): null {
+      data = useCultivationPanelData(files, sid('session-1'))
+      return null
+    }
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    try {
+      await act(async () => { root.render(createElement(Probe)) })
+      await waitUntil(() => { expect(data?.journalRows?.find(entry => entry.role === 'ceo')?.entries).toHaveLength(3) })
+      const ceo = data?.journalRows?.find(entry => entry.role === 'ceo')
+      expect(ceo?.entries.map(entry => entry.title)).toEqual([
+        'heading of 2026-10-05-e.md',
+        'heading of 2026-10-04-d.md',
+        'heading of 2026-10-03-c.md',
+      ])
+      expect(readHeads).toEqual(['2026-10-05-e.md', '2026-10-04-d.md', '2026-10-03-c.md'])
+    } finally {
+      await act(async () => { root.unmount() })
+      container.remove()
+    }
   })
 })

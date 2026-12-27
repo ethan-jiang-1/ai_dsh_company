@@ -11,6 +11,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { parseRecord, recordText } from '../../../packages/company-pack/src/lib/cultivation/cultivation.ts'
+import { collaborationInboxWarning } from '../../../packages/company-pack/src/host/cultivation/cultivation-hub-dispatch.ts'
 import { parseFrontmatter } from '../../../tools/lib/core/repo-markdown.ts'
 
 import { cultivationRegistrations, invokeCultivation, withCultivationWorkspace } from '../../support/cultivation-harness.ts'
@@ -1215,5 +1216,17 @@ describe('R8-F8 BUG-1162 cultivation reject reason YAML roundtrip', () => {
         expect(scalars.fields.has('reason'), reason).toBe(true)
       }
     })
+  })
+})
+
+// 负例留证 2026-12-27：adopt/reject/duty-correct 的收件箱回写失败后缀硬编码英文 (note: …)，zh 回执中英混杂，BUG-1232 用例红；走 t() 双语后绿。BUG-1232
+describe('B3-e · 收件箱回写失败告警后缀走 t()（BUG-1232）', () => {
+  it('BUG-1232：zh 回执无英文后缀；en 回执同样本地化', () => {
+    const zhOut = collaborationInboxWarning((zh, _en) => zh, 'boom')
+    expect(zhOut).toBe('（注：协作收件箱回写失败：boom）')
+    expect(zhOut).not.toContain('note:')
+    expect(zhOut).not.toContain('collaboration inbox update failed')
+    const enOut = collaborationInboxWarning((_zh, en) => en, 'boom')
+    expect(enOut).toBe('(note: collaboration inbox update failed: boom)')
   })
 })

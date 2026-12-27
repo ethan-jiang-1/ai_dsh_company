@@ -86,8 +86,11 @@ export function CultivationInbox({ board, roleLabel = defaultRoleLabel, readOnly
     setReasonProblem,
     openContext,
   } = board
+  // BUG-1231：open 的「我提交的」是「待对方处理」，不是「已处理」——handled 只数 processed/adopted/rejected；
+  // 等待对方处理的 open mine 单列到 waiting，文案按真实状态出。
+  const waitingMineCount = inbox.mine.filter(record => record.status === 'open').length
   const handledCount = new Set([
-    ...inbox.mine,
+    ...inbox.mine.filter(record => record.status !== 'open'),
     ...inbox.processedForViewer,
     ...inbox.adoptedForViewer,
   ].map(item => item.id)).size
@@ -98,15 +101,24 @@ export function CultivationInbox({ board, roleLabel = defaultRoleLabel, readOnly
     : records.length === 0
       // 记录目录真的空：点名工作区（BUG-291）。
       ? CULTIVATION_COPY.inboxEmpty(workspaceLabel)
-      : handledCount === 0
-        // 工作区有记录、但全属其他角色：绝不虚报为当前角色总数或给出悬空「在下面」指引（BUG-408）。
-        ? (readOnlyRole
-          ? CULTIVATION_COPY.inboxReadOnlyNone(records.length)
-          : CULTIVATION_COPY.inboxNoPendingOtherRoles(records.length))
-        // 有本角色记录、且均已处理：只计本角色下方可见的已处理条数，不否认工作区有记录（BUG-294 / BUG-408）。
-        : (readOnlyRole
-          ? CULTIVATION_COPY.inboxReadOnlyNoPending(handledCount)
-          : CULTIVATION_COPY.inboxNoPending(handledCount))
+      : waitingMineCount > 0
+        // 有「等待对方处理」的提交：不能说都「已处理」；handled 有数则两者都报。
+        ? (handledCount > 0
+          ? (readOnlyRole
+            ? CULTIVATION_COPY.inboxReadOnlyWaitingAndHandled(waitingMineCount, handledCount)
+            : CULTIVATION_COPY.inboxNoPendingWaitingAndHandled(waitingMineCount, handledCount))
+          : (readOnlyRole
+            ? CULTIVATION_COPY.inboxReadOnlyWaiting(waitingMineCount)
+            : CULTIVATION_COPY.inboxNoPendingWaiting(waitingMineCount)))
+        : handledCount === 0
+          // 工作区有记录、但全属其他角色：绝不虚报为当前角色总数或给出悬空「在下面」指引（BUG-408）。
+          ? (readOnlyRole
+            ? CULTIVATION_COPY.inboxReadOnlyNone(records.length)
+            : CULTIVATION_COPY.inboxNoPendingOtherRoles(records.length))
+          // 有本角色记录、且均已处理：只计本角色下方可见的已处理条数，不否认工作区有记录（BUG-294 / BUG-408）。
+          : (readOnlyRole
+            ? CULTIVATION_COPY.inboxReadOnlyNoPending(handledCount)
+            : CULTIVATION_COPY.inboxNoPending(handledCount))
   return (
     <div className={cx(primitivesCss['wk-activity-block'])} aria-label={inboxHeading}>
       <strong>{inboxHeading}</strong>

@@ -58,7 +58,7 @@ function verificationTime(entry: CultivationVerification, now: number, language:
   return Number.isNaN(at) ? entry.at : cultivationTimeLabel(timeParts(at, now), language)
 }
 
-export function CultivationMine({ inbox, roleLabel = defaultRoleLabel, capList, capControl, readOnlyRole = false }: {
+export function CultivationMine({ inbox, roleLabel = defaultRoleLabel, capList, capControl, readOnlyRole = false, highlightId = null }: {
   readonly inbox: CultivationBoardState['inbox']
   readonly roleLabel?: (role: string) => string
   /** 折叠：`LIST_CAPS.mine` 声明在 hook 里，渲染面必须真的用上（BUG-306 是它没接上）。 */
@@ -66,6 +66,8 @@ export function CultivationMine({ inbox, roleLabel = defaultRoleLabel, capList, 
   /** 折叠控件：`hidden` = 实际被隐藏的条数（多列表共用一键时必须显式给，BUG-307）。 */
   readonly capControl: (key: 'mine', total: number, hidden?: number) => ReactNode
   readonly readOnlyRole?: boolean | undefined
+  /** BUG-1229：刚提交的记录（含跨角色 suggestion，落在我提交的里）也高亮「刚记下」。 */
+  readonly highlightId?: string | null | undefined
 }) {
   const lang = useCultivationLanguage()
   const CULTIVATION_COPY = cultivationCopyFor(lang)
@@ -109,10 +111,19 @@ export function CultivationMine({ inbox, roleLabel = defaultRoleLabel, capList, 
                       : <Tag tone="success" className={cx(primitivesCss['wk-tag-wrap'])}>{CULTIVATION_COPY.mineAdoptedByTarget(record.methodSlug)}</Tag>
                   )}
                   {record.status === 'rejected' && <Tag tone="warning" className={cx(primitivesCss['wk-tag-wrap'])}>{CULTIVATION_COPY.mineRejectedByTarget}</Tag>}
+                  {record.status === 'rejected' && <Tag tone="outline" className={cx(primitivesCss['wk-tag-wrap'])}>{record.expectation}</Tag>}
+                  {highlightId === record.id && <Tag tone="success" className={cx(primitivesCss['wk-tag-wrap'])}>{CULTIVATION_COPY.justSaved}</Tag>}
                 </span>
                 <span className={cx(primitivesCss['wk-row-task'], s['wk-cultivation-row-task'])}>
                   {record.status === 'rejected'
-                    ? CULTIVATION_COPY.mineReason(record.reason ?? CULTIVATION_COPY.inboxNoReason)
+                    ? (
+                      <>
+                        {/* BUG-1228：被拒的「我提交的」也要看得到原文（title/body/reason），不能只剩 reason。 */}
+                        <span>{localizeJournalTitle(record.title, CULTIVATION_COPY)}</span>
+                        {record.body !== '' && <span className={cx(primitivesCss['wk-meta'])}> · {record.body}</span>}
+                        <span className={cx(primitivesCss['wk-meta'])}> · {CULTIVATION_COPY.mineReason(record.reason ?? CULTIVATION_COPY.inboxNoReason)}</span>
+                      </>
+                    )
                     : record.body === '' && record.contexts?.[0] !== undefined ? record.contexts[0].title : localizeJournalTitle(record.title, CULTIVATION_COPY)}
                 </span>
                 {record.work !== undefined && record.work !== '' && <span className={cx(primitivesCss['wk-meta'])}>{CULTIVATION_COPY.mineWork(record.work)}</span>}
@@ -137,6 +148,8 @@ export function CultivationAdopted({ board, records, recordsProblem = null, role
   readonly recordsProblem?: CultivationReadProblem | null | undefined
   readonly roleLabel?: (role: string) => string
   readonly readOnlyRole?: boolean | undefined
+  /** BUG-1229：刚提交的记录（含跨角色 suggestion，落在我提交的里）也高亮「刚记下」。 */
+  readonly highlightId?: string | null | undefined
 }) {
   const lang = useCultivationLanguage()
   const CULTIVATION_COPY = cultivationCopyFor(lang)

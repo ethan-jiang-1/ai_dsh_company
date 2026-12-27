@@ -291,7 +291,8 @@ export function useCultivationPanelData(
         if (stale()) return
         listings[role] = names
         if (names !== null) {
-          for (const name of names.slice(0, HEAD_LIMIT)) {
+          // BUG-1227：展示取文件名倒序最新 3 篇（与 inboxRows 同源）——不可拿升序最旧 3 篇的 head。
+          for (const name of [...names].sort().reverse().slice(0, HEAD_LIMIT)) {
             const path = `${RUN_BUNDLE_PATHS.kb}/${role}/journal/${name}`
             const text = await files.readHead(sessionId, path, controller.signal)
             if (stale()) return

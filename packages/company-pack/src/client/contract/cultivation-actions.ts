@@ -43,6 +43,8 @@ export type DraftProblemCode =
   | 'workEmpty'
   | 'workTooLong'
   | 'bodyEmpty'
+  | 'bodyTooLong'
+  | 'contextTokenInvalid'
   | 'roleUnknown'
   | 'roleSelf'
   | 'reason'
@@ -61,6 +63,8 @@ const DRAFT_PROBLEM_KEYS: Readonly<Record<DraftProblemCode, keyof CultivationCop
   workEmpty: 'problemWorkEmpty',
   workTooLong: 'problemWorkTooLong',
   bodyEmpty: 'problemBodyEmpty',
+  bodyTooLong: 'problemBodyTooLong',
+  contextTokenInvalid: 'problemContextTokenInvalid',
   roleUnknown: 'problemRoleUnknown',
   roleSelf: 'problemRoleSelf',
   reason: 'problemReason',
@@ -182,8 +186,8 @@ function validateContextToken(
 ): DraftResult | null {
   if (contextToken === undefined) return null
   if (contextToken === '' || UNSAFE_COMMAND_TOKEN_RE.test(contextToken)) {
-    const msg = language === 'en' ? 'Invalid context token' : String.fromCodePoint(0x80cc, 0x666f, 0x5f15, 0x7528, 0x4ee4, 0x724c, 0x4e0d, 0x5408, 0x6cd5)
-    return { ok: false, problem: { field: 'body', message: msg, code: 'bodyEmpty' } }
+    // BUG-1233：非法背景令牌不能复用 bodyEmpty（用户会看到「正文不能为空」的错提示）。
+    return { ok: false, problem: { field: 'body', message: cultivationCopyFor(language).problemContextTokenInvalid, code: 'contextTokenInvalid' } }
   }
   return null
 }
@@ -294,10 +298,8 @@ function validateDraftInputs(
 function validateBodyLimit(body: string, language: CultivationLanguage): DraftResult | null {
   // BUG-960：与 host 16000 字 body 上限对齐，避免客户端放行后被 host 拒收。
   if (body.trim().length > BODY_MAX_CHARS) {
-    const msg = language === 'en'
-      ? `Details must not exceed ${String(BODY_MAX_CHARS)} characters.`
-      : `${String.fromCodePoint(0x8865, 0x5145, 0x8bf4, 0x660e, 0x4e0d, 0x5f97, 0x8d85, 0x8fc7)} ${String(BODY_MAX_CHARS)} ${String.fromCodePoint(0x5b57, 0x3002)}`
-    return { ok: false, problem: { field: 'body', message: msg, code: 'workTooLong' } }
+    // BUG-1226：16000 上限独立 code——复用 workTooLong 会渲染成「工作事实最多 2000 字」。
+    return { ok: false, problem: { field: 'body', message: cultivationCopyFor(language).problemBodyTooLong, code: 'bodyTooLong' } }
   }
   return null
 }

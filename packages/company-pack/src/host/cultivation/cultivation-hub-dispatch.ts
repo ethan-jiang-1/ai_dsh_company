@@ -8,6 +8,7 @@ import { encodeHubNoticePayload, upsertDutyAnsweredEntry } from '../../lib/compa
 import { isRoleId } from '../../lib/shared/role-copy.ts'
 import { RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
 import {
+  collaborationInboxWarningPair,
   dutyCorrectAmbiguousPair,
   dutyCorrectFailedPair,
   dutyCorrectHubMissingPair,
@@ -28,6 +29,12 @@ import { ROSTER, type CultivationStorage } from './cultivation-storage.ts'
 import { errorMessage } from '../../lib/shared/error-message.ts'
 
 export type CultivationDispatchText = (zh: string, en: string) => string
+
+/** BUG-1232: inbox write-failure suffix goes through the bilingual copy table (no mixed-language receipt). */
+export function collaborationInboxWarning(t: CultivationDispatchText, detail: string): string {
+  const pair = collaborationInboxWarningPair(detail)
+  return t(pair.zh, pair.en)
+}
 export type CultivationDispatchResult = { readonly kind: 'error' | 'success'; readonly text: string }
 
 export interface CultivationDispatchContext {
@@ -209,7 +216,7 @@ export async function commandDutyCorrect(
     }))
   } catch (error) {
     const detail = redactHostPaths(error instanceof Error ? error.message : String(error))
-    inboxWarning = ` (note: collaboration inbox update failed: ${detail})`
+    inboxWarning = ` ${collaborationInboxWarning(t, detail)}`
   }
   const pair = dutyCorrectSentPair(entry.dutySessionId, roleLabel(entry.fromSeat), entry.fromSeat)
   return { kind: 'success', text: `${t(pair.zh, pair.en)}${inboxWarning}` }

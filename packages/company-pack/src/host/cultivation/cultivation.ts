@@ -27,6 +27,7 @@ import { cordisGetService } from '../shared/cordis-introspect.ts'
 import { encodeYamlScalar } from '../../lib/docs/yaml-scalar.ts'
 import {
   backfillRoleInterfaceCards,
+  collaborationInboxWarning,
   commandDutyCorrect,
   emitSuggestionReceipt,
   remoteSeatGateError,
@@ -1134,7 +1135,7 @@ async function commandAdopt(command: CultivationCommandContext, tokens: readonly
   } catch (error) {
     // BUG-1019：主副作用（部署技能与更新记录）已提交，收件箱回写失败须返回可读告警而非未捕获异常。
     const detail = redactHostPaths(error instanceof Error ? error.message : String(error))
-    inboxWarning = ` (note: collaboration inbox update failed: ${detail})`
+    inboxWarning = ` ${collaborationInboxWarning(t, detail)}`
   }
   return {
     kind: 'success' as const,
@@ -1182,7 +1183,7 @@ async function commandReject(
     await emitSuggestionReceipt(hubDispatchContext(command), id, 'rejected', { reason: reasonLine })
   } catch (error) {
     const detail = redactHostPaths(error instanceof Error ? error.message : String(error))
-    inboxWarning = ` (note: collaboration inbox update failed: ${detail})`
+    inboxWarning = ` ${collaborationInboxWarning(t, detail)}`
   }
   return { kind: 'success' as const, text: `${t(`已拒绝 ${id}（理由已留档，提出者可在培养页查回执）。`, `Rejected ${id} (the reason is on file; the proposer can see the receipt in the cultivation panel).`)}${inboxWarning}` }
 
