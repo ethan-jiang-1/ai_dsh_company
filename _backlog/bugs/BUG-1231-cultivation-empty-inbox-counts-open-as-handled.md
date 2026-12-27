@@ -1,12 +1,12 @@
 ---
-status: 调查中
+status: 修复就绪
 severity: P2
 opened: 2026-12-27
 ---
 
 # BUG-1231：空收件箱把「待对方处理」的 open 建议算进「已处理」（共 N 条，已处理的在下面）
 
-> 严重级别：P2（文案误导：同一屏行写「待对方处理」，抬头写「已处理」）｜发现：2026-12-27｜状态：调查中
+> 严重级别：P2（文案误导：同一屏行写「待对方处理」，抬头写「已处理」）｜发现：2026-12-27｜状态：修复就绪
 >
 > 来源：[用户故事第三轮](../research/user-story-e2e-round3/README.md) · 缺陷总表 [2026-12-27-defect-tally](../research/user-story-e2e-round3/2026-12-27-defect-tally.md)
 
@@ -21,8 +21,8 @@ client 培养：CultivationInbox 的空态文案。
 ## 复现
 
 ```sh
-cd "$(git rev-parse --show-toplevel)" && npx vitest run --config _backlog/research/user-story-e2e-round3/probes/hunt-cultivation/vitest.config.ts _backlog/research/user-story-e2e-round3/probes/hunt-cultivation/hunt-pure.spec.ts -t "HUNT F" --reporter=verbose
-# contains handled copy? true（行同时是「待对方处理」）
+cd "$(git rev-parse --show-toplevel)" && npx vitest run tests/client/cultivation/cultivation-board.spec.ts -t "BUG-1231" --reporter=verbose
+# 修复前（红）：唯一 open mine（待对方处理）被算成「已处理」；修复后（绿）：空态单列等待对方处理，processed 计数正确。
 ```
 
 ## 根因与证据

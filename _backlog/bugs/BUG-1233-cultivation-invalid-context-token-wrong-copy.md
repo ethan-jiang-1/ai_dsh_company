@@ -1,12 +1,12 @@
 ---
-status: 调查中
+status: 修复就绪
 severity: P2
 opened: 2026-12-27
 ---
 
 # BUG-1233：非法 contextToken 复用 bodyEmpty 错误码 → 显示「正文不能为空」而非「背景引用不合法」
 
-> 严重级别：P2（同族错误码复用：非法 token 的提示说正文为空）｜发现：2026-12-27｜状态：调查中
+> 严重级别：P2（同族错误码复用：非法 token 的提示说正文为空）｜发现：2026-12-27｜状态：修复就绪
 >
 > 来源：[用户故事第三轮](../research/user-story-e2e-round3/README.md) · 缺陷总表 [2026-12-27-defect-tally](../research/user-story-e2e-round3/2026-12-27-defect-tally.md)
 
@@ -21,8 +21,8 @@ client 培养：contextToken 校验 → resolveDraftProblem 文案。
 ## 复现
 
 ```sh
-cd "$(git rev-parse --show-toplevel)"
-sed -n '179,192p' packages/company-pack/src/client/contract/cultivation-actions.ts
+cd "$(git rev-parse --show-toplevel)" && npx vitest run tests/client/cultivation/cultivation-actions.spec.ts -t "BUG-1233" --reporter=verbose
+# 修复前（红）：非法 contextToken 的 code=bodyEmpty，显示「正文不能为空」；修复后（绿）：code=contextTokenInvalid，显示背景引用不合法。
 ```
 
 ## 根因与证据

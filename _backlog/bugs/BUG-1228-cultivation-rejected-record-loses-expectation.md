@@ -1,12 +1,12 @@
 ---
-status: 调查中
+status: 修复就绪
 severity: P1
 opened: 2026-12-27
 ---
 
 # BUG-1228：「我提交的」里 rejected 记录丢 expectation（也丢 title / body）
 
-> 严重级别：P1（内容丢失：被拒的建议只剩 reason，看不到自己提了什么）｜发现：2026-12-27｜状态：调查中
+> 严重级别：P1（内容丢失：被拒的建议只剩 reason，看不到自己提了什么）｜发现：2026-12-27｜状态：修复就绪
 >
 > 来源：[用户故事第三轮](../research/user-story-e2e-round3/README.md) · 缺陷总表 [2026-12-27-defect-tally](../research/user-story-e2e-round3/2026-12-27-defect-tally.md)
 
@@ -21,8 +21,8 @@ client 培养：我提交的 / 我处理的看板 mine 分区。
 ## 复现
 
 ```sh
-cd "$(git rev-parse --show-toplevel)" && npx vitest run --config _backlog/research/user-story-e2e-round3/probes/hunt-cultivation/vitest.config.ts _backlog/research/user-story-e2e-round3/probes/hunt-cultivation/hunt-pure.spec.ts -t "HUNT C" --reporter=verbose
-# contains expectation? false / contains title? false / contains body? false
+cd "$(git rev-parse --show-toplevel)" && npx vitest run tests/client/cultivation/cultivation-board.spec.ts -t "BUG-1228" --reporter=verbose
+# 修复前（红）：mine rejected 只剩 reason，expectation/title/body 全丢；修复后（绿）：原文与理由同屏。
 ```
 
 ## 根因与证据

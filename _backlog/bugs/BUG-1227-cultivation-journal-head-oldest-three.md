@@ -1,12 +1,12 @@
 ---
-status: 调查中
+status: 修复就绪
 severity: P1
 opened: 2026-12-27
 ---
 
 # BUG-1227：培养 journal 预览只读了最旧 3 篇的 head，面板展示的最近 3 条标题全退成文件名
 
-> 严重级别：P1（用户可见事实错：最新 3 条 journal 的标题读不到）｜发现：2026-12-27｜状态：调查中
+> 严重级别：P1（用户可见事实错：最新 3 条 journal 的标题读不到）｜发现：2026-12-27｜状态：修复就绪
 >
 > 来源：[用户故事第三轮](../research/user-story-e2e-round3/README.md) · 缺陷总表 [2026-12-27-defect-tally](../research/user-story-e2e-round3/2026-12-27-defect-tally.md)
 
@@ -21,8 +21,8 @@ client 培养：`projectCultivationJournalHeads`（收件箱/journal 预览）�
 ## 复现
 
 ```sh
-cd "$(git rev-parse --show-toplevel)" && npx vitest run --config _backlog/research/user-story-e2e-round3/probes/hunt-cultivation/vitest.config.ts _backlog/research/user-story-e2e-round3/probes/hunt-cultivation/hunt-pure.spec.ts -t "HUNT B" --reporter=verbose
-# heads exist only for the oldest names; newest visible rows fall back to filename
+cd "$(git rev-parse --show-toplevel)" && npx vitest run tests/client/cultivation/cultivation-data.spec.ts -t "BUG-1227" --reporter=verbose
+# 修复前（红）：head 取升序最旧 3 篇，最新 3 条标题全退成文件名；修复后（绿）：最新 3 行都是真标题，旧篇不强读。
 ```
 
 ## 根因与证据

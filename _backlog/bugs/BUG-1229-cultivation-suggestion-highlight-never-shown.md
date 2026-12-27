@@ -1,12 +1,12 @@
 ---
-status: 调查中
+status: 修复就绪
 severity: P2
 opened: 2026-12-27
 ---
 
 # BUG-1229：跨角色 suggestion 提交成功后「刚记下」高亮永不出现（只 inbox 行渲染 highlightId）
 
-> 严重级别：P2（反馈缺失：提交后只有 toast/记录，列表不回显刚提交的那条）｜发现：2026-12-27｜状态：调查中
+> 严重级别：P2（反馈缺失：提交后只有 toast/记录，列表不回显刚提交的那条）｜发现：2026-12-27｜状态：修复就绪
 >
 > 来源：[用户故事第三轮](../research/user-story-e2e-round3/README.md) · 缺陷总表 [2026-12-27-defect-tally](../research/user-story-e2e-round3/2026-12-27-defect-tally.md)
 
@@ -21,8 +21,8 @@ client 培养：onSubmitted → highlightId → inbox/mine 列表。
 ## 复现
 
 ```sh
-cd "$(git rev-parse --show-toplevel)" && npx vitest run --config _backlog/research/user-story-e2e-round3/probes/hunt-cultivation/vitest.config.ts _backlog/research/user-story-e2e-round3/probes/hunt-cultivation/hunt-highlight.spec.ts --reporter=verbose
-# after submit text has justSaved? false
+cd "$(git rev-parse --show-toplevel)" && npx vitest run tests/client/cultivation/cultivation-board-actions.spec.ts -t "BUG-1229" --reporter=verbose
+# 修复前（红）：跨角色 suggestion 提交成功后「刚记下」永不出现（只 Inbox 渲染 highlightId）；修复后（绿）：Mine 行出现「刚记下」。
 ```
 
 ## 根因与证据

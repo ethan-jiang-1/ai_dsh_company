@@ -1,12 +1,12 @@
 ---
-status: 调查中
+status: 修复就绪
 severity: P1
 opened: 2026-12-27
 ---
 
 # BUG-1230：背景选择器列出 host 必然拒的子会话：不校验 parent===当前会话，HQ 工坊还拿错会话比对
 
-> 严重级别：P1（流程：picker 可选 → 提交必错「背景会话不是这个 parent 的子会话」）｜发现：2026-12-27｜状态：调查中
+> 严重级别：P1（流程：picker 可选 → 提交必错「背景会话不是这个 parent 的子会话」）｜发现：2026-12-27｜状态：修复就绪
 >
 > 来源：[用户故事第三轮](../research/user-story-e2e-round3/README.md) · 缺陷总表 [2026-12-27-defect-tally](../research/user-story-e2e-round3/2026-12-27-defect-tally.md)
 
@@ -21,8 +21,9 @@ client 培养背景选择器（context picker）+ HQ 工坊 contextSources。
 ## 复现
 
 ```sh
-cd "$(git rev-parse --show-toplevel)" && npx vitest run --config _backlog/research/user-story-e2e-round3/probes/hunt-cultivation/vitest.config.ts _backlog/research/user-story-e2e-round3/probes/hunt-cultivation/hunt-pure.spec.ts -t "HUNT E" --reporter=verbose
-# projectContextSessions: [ {id:rootB}, {id:childA,parent:rootA,role:cfo}, {id:rootA} ]
+cd "$(git rev-parse --show-toplevel)" && npx vitest run tests/client/cultivation/cultivation-context-data.spec.ts -t "BUG-1230" --reporter=verbose
+# 修复前（红）：非当前会话 parent 的子会话 child-a 出现在 picker；修复后（绿）：只列当前会话的直接子代理。
+# HQ 工坊同源修复（P2.1）：npx vitest run tests/client/ux/company-hq.spec.ts -t "P2.1" --reporter=verbose → contextSources 以 seat 会话 cult-cfo-x 调用。
 ```
 
 ## 根因与证据

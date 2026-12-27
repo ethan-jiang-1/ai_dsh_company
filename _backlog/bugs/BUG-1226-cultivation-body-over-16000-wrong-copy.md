@@ -1,12 +1,12 @@
 ---
-status: 调查中
+status: 修复就绪
 severity: P2
 opened: 2026-12-27
 ---
 
 # BUG-1226：培养正文超过 16000 字时显示错的校验文案（复用 workTooLong → 2000 字「工作事实」提示）
 
-> 严重级别：P2（文案错：16000 上限被说成 2000 字工作事实限制）｜发现：2026-12-27｜状态：调查中
+> 严重级别：P2（文案错：16000 上限被说成 2000 字工作事实限制）｜发现：2026-12-27｜状态：修复就绪
 >
 > 来源：[用户故事第三轮](../research/user-story-e2e-round3/README.md) · 缺陷总表 [2026-12-27-defect-tally](../research/user-story-e2e-round3/2026-12-27-defect-tally.md)
 
@@ -21,8 +21,8 @@ client 培养：DraftProblem resolve（CultivationCompose:614 渲染路径）。
 ## 复现
 
 ```sh
-cd "$(git rev-parse --show-toplevel)" && npx vitest run --config _backlog/research/user-story-e2e-round3/probes/hunt-cultivation/vitest.config.ts _backlog/research/user-story-e2e-round3/probes/hunt-cultivation/hunt-pure.spec.ts -t "HUNT A" --reporter=verbose
-# CODE=workTooLong RAW=补充说明不得超过 16000 字。 SHOWN=工作事实最多 2000 个字符，请保留最相关的一段。
+cd "$(git rev-parse --show-toplevel)" && npx vitest run tests/client/cultivation/cultivation-actions.spec.ts -t "BUG-1226" --reporter=verbose
+# 修复前（红）：16001 字 body 的 code=workTooLong，resolveDraftProblem 渲染 2000 字工作事实文案；修复后（绿）：code=bodyTooLong，显示 16000 字上限。
 ```
 
 ## 根因与证据
