@@ -9,6 +9,7 @@
  * attach to agents already present in `ctx.agents.list()` as well as future `agent/created`.
  */
 import type { Context } from '@deepseek-ai/cordis'
+import { errorMessage, isAbortError } from '../../lib/shared/error-message.ts'
 
 export interface DisposableFiber {
   dispose?: () => unknown
@@ -36,8 +37,11 @@ function disposeFiberSafely(fiber: DisposableFiber | undefined): void {
       && (typeof out === 'object' || typeof out === 'function')
       && typeof (out as { catch?: unknown }).catch === 'function'
     ) {
-      ;(out as Promise<unknown>).catch(() => {
+      ;(out as Promise<unknown>).catch((error: unknown) => {
         // intentional-fallback: async fiber teardown after scope close is best-effort
+        if (!isAbortError(error)) {
+          console.warn(`[company-pack] async agent fiber dispose failed: ${errorMessage(error)}`)
+        }
       })
     }
   } catch {

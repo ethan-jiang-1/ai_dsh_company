@@ -280,7 +280,8 @@ describe('R2 no-literal-cjk-or-punct · R3 no-type-escape · R4 hygiene', () => 
         export function f(a?: string) {
           try { if (a === undefined || a === 'ok') return 1 } catch {}
           try { return 1 } catch { /* intentional-fallback: bare */ }
-          try { return 1 } catch (err) { /* intentional-fallback: bound */ void err }
+          try { return 1 } catch (err) { /* intentional-fallback: void-only */ void err }
+          try { return 1 } catch (err) { /* intentional-fallback: bound */ if (err instanceof Error) return 0 }
           return 0
         }
       `,
@@ -290,9 +291,10 @@ describe('R2 no-literal-cjk-or-punct · R3 no-type-escape · R4 hygiene', () => 
       r4Caps: { silentCatch: 0, unfilteredFallbackCatch: 0 },
     })
     expect(r4Fail.violations.filter(v => v.rule === 'R4:hygiene-ratchet')).toHaveLength(2)
+    expect(r4Fail.metrics.unfilteredFallbackCatch).toBe(2)
     const r4Pass = runStaticAudit(ROOT, {
       programs: [r4Prog],
-      r4Caps: { silentCatch: 1, unfilteredFallbackCatch: 1 },
+      r4Caps: { silentCatch: 1, unfilteredFallbackCatch: 2 },
     })
     expect(r4Pass.violations.filter(v => v.rule === 'R4:hygiene-ratchet')).toEqual([])
 

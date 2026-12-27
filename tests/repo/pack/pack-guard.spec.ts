@@ -16,16 +16,21 @@ import { repositoryRoot as ROOT } from '../../../tools/lib/core/repository-layou
 const read = (rel: string) => readFileSync(join(ROOT, rel), 'utf8')
 
 describe('company-pack prepack 与裸 publish 守护', () => {
-  it('prepack / prepublishOnly 指向脚本，脚本检查 lib 两半 + 入口 .d.ts 并硬锁裸 npm publish', () => {
-    const pkg = JSON.parse(read('packages/company-pack/package.json')) as { scripts?: Record<string, string> }
+  it('prepack / prepublishOnly 指向脚本，脚本从 package.json#files 单源派生全部 lib 产物并硬锁裸 npm publish', () => {
+    const pkg = JSON.parse(read('packages/company-pack/package.json')) as {
+      scripts?: Record<string, string>
+      files?: readonly string[]
+    }
     expect(pkg.scripts?.prepack).toBe('node scripts/prepack-check.mjs')
     expect(pkg.scripts?.prepublishOnly).toBe('node scripts/prepack-check.mjs --publish')
+    const files = pkg.files ?? []
+    expect(files).toContain('lib/index.js')
+    expect(files).toContain('lib/client.js')
+    expect(files).toContain('lib/types/index.d.ts')
+    expect(files).toContain('lib/types/client/index.d.ts')
     const guard = read('packages/company-pack/scripts/prepack-check.mjs')
-    expect(guard).toContain("'lib/index.js'")
-    expect(guard).toContain("'lib/client.js'")
-    expect(guard).toContain("'lib/types/index.d.ts'")
-    expect(guard).toContain("'lib/types/client/index.d.ts'")
-    expect(guard).toContain("'lib/types/host/cultivation/cultivation.d.ts'")
+    expect(guard).toContain('package.json')
+    expect(guard).toContain("entry.startsWith('lib/')")
     expect(guard).toContain('DSH_SANITIZED_PUBLISH')
     expect(guard).toContain('DSH_SANITIZED_PACK')
   })

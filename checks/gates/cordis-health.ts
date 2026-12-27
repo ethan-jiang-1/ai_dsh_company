@@ -4,6 +4,8 @@
 // 负例留证 2026-12-15：在 UPSTREAM_CLIENT_SEAMS 的 conversation-shell 临时插入不存在的 token →
 //   cordis-client-seams 红并点名 token/文件；删除 → 绿；fixture 版本住 tests/checks/cordis-health.test.ts。
 // 同日补 file-anchor 精确校验与未登记 data-token/data-slot 发现；fixture 覆盖缺 token/缺文件/注入盲区。
+// 负例留证 2026-12-27（破壁 1 收口）：非对象字面量 `defineTool(makeSpec())`、`tools.register(importedTool)`
+//   与 `registerCompanySlot(slots, buildDesc(), Comp)` 均 fail-closed 报错；`src/index.ts` 纳入工具超时扫描。
 
 import { existsSync, globSync, readdirSync, readFileSync } from 'node:fs'
 import { dirname, join, relative, resolve } from 'node:path'
@@ -613,6 +615,19 @@ function resolveSlotNames(
   return undefined
 }
 
+const SLOT_WRAPPER_OWNER_FILE = 'packages/company-pack/src/client/contract/company-slot-register.ts'
+
+function resolveDescriptorObject(arg: ts.Expression | undefined): ts.ObjectLiteralExpression | undefined {
+  if (arg === undefined) return undefined
+  const unwrapped = unwrapExpr(arg)
+  if (ts.isObjectLiteralExpression(unwrapped)) return unwrapped
+  if (ts.isIdentifier(unwrapped)) {
+    const resolved = resolveLexicalConst(unwrapped, unwrapped.text)
+    if (resolved !== undefined && ts.isObjectLiteralExpression(resolved.expr)) return resolved.expr
+  }
+  return undefined
+}
+
 function checkSlotWalk(root: string, fail: (msg: string) => void): { declared: number; registrations: number } {
   const vendorRoot = existsSync(join(root, 'vendor/dsh/packages')) ? join(root, 'vendor/dsh') : join(REPO_ROOT, 'vendor/dsh')
   const vendorSources = globSync('packages/**/src/**/*.{ts,tsx}', { cwd: vendorRoot }).map(rel =>
@@ -633,35 +648,49 @@ function checkSlotWalk(root: string, fail: (msg: string) => void): { declared: n
     const text = readFileSync(file, 'utf8')
     if (!text.includes('register')) continue
     const rel = posixRel(root, file)
+    if (rel === SLOT_WRAPPER_OWNER_FILE) continue
     const sf = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, resolveScriptKind(file))
     const loopVars = collectLocalLoopArrayBindings(sf, staticBindings)
     const visit = (node: ts.Node): void => {
       if (ts.isCallExpression(node)) {
+        let isSlotRegistration = false
         let descriptorArg: ts.Expression | undefined
         if (isSlotsRegisterCall(node.expression)) {
+          isSlotRegistration = true
           descriptorArg = node.arguments[0]
         } else if (
           ts.isIdentifier(node.expression) &&
-          node.expression.text === 'registerCompanySlot'
+          (node.expression.text === 'registerCompanySlot' || node.expression.text === 'registerCompanySlotEntry')
         ) {
+          isSlotRegistration = true
           descriptorArg = node.arguments[1]
         }
-        if (descriptorArg && ts.isObjectLiteralExpression(descriptorArg)) {
-          const nameExpr = expressionPropFromObjectLiteral(descriptorArg, 'name')
-          if (nameExpr) {
-            registrationCount += 1
-            const slotNames = resolveSlotNames(nameExpr, loopVars, staticBindings)
-            const { line } = sf.getLineAndCharacterOfPosition(descriptorArg.getStart(sf))
-            if (!slotNames || slotNames.length === 0) {
-              fail(
-                `cordis-slot-walk: ${rel}:${String(line + 1)} 槽位 name '${nameExpr.getText(sf)}' 无法静态解析为字面量（禁止动态盲跳过）`,
-              )
+        if (isSlotRegistration) {
+          const { line } = sf.getLineAndCharacterOfPosition(node.getStart(sf))
+          const descriptorObj = resolveDescriptorObject(descriptorArg)
+          if (descriptorObj === undefined) {
+            const rawText = descriptorArg?.getText(sf) ?? '(missing)'
+            fail(
+              `cordis-slot-walk: ${rel}:${String(line + 1)} 槽位描述符 '${rawText}' 无法静态解析为对象字面量（禁止非字面量/工厂返回值盲跳过）`,
+            )
+          } else {
+            const nameExpr = expressionPropFromObjectLiteral(descriptorObj, 'name')
+            if (nameExpr === undefined) {
+              fail(`cordis-slot-walk: ${rel}:${String(line + 1)} 槽位描述符缺少 name 属性（禁止盲跳过）`)
             } else {
-              for (const slotName of slotNames) {
-                if (!declaredSlots.has(slotName)) {
-                  fail(
-                    `cordis-slot-walk: ${rel}:${String(line + 1)} 注册了未在 SlotMap 声明的槽位 '${slotName}'`,
-                  )
+              registrationCount += 1
+              const slotNames = resolveSlotNames(nameExpr, loopVars, staticBindings)
+              if (!slotNames || slotNames.length === 0) {
+                fail(
+                  `cordis-slot-walk: ${rel}:${String(line + 1)} 槽位 name '${nameExpr.getText(sf)}' 无法静态解析为字面量（禁止动态盲跳过）`,
+                )
+              } else {
+                for (const slotName of slotNames) {
+                  if (!declaredSlots.has(slotName)) {
+                    fail(
+                      `cordis-slot-walk: ${rel}:${String(line + 1)} 注册了未在 SlotMap 声明的槽位 '${slotName}'`,
+                    )
+                  }
                 }
               }
             }
@@ -868,10 +897,72 @@ function isToolsRegisterCall(expr: ts.LeftHandSideExpression): boolean {
   return false
 }
 
+function isDefineToolCall(expr: ts.Expression): expr is ts.CallExpression {
+  const unwrapped = unwrapExpr(expr)
+  return ts.isCallExpression(unwrapped)
+    && ts.isIdentifier(unwrapped.expression)
+    && unwrapped.expression.text === 'defineTool'
+}
+
+function functionReturnsDefineTool(fn: ts.FunctionLikeDeclaration | undefined): boolean {
+  if (fn === undefined || fn.body === undefined) return false
+  if (!ts.isBlock(fn.body)) return isDefineToolCall(fn.body)
+  const state = { foundReturn: false, allDefineTool: true }
+  const visitBody = (node: ts.Node): void => {
+    if (node !== fn.body && ts.isFunctionLike(node)) return
+    if (ts.isReturnStatement(node)) {
+      state.foundReturn = true
+      if (node.expression === undefined || !isDefineToolCall(node.expression)) state.allDefineTool = false
+    }
+    ts.forEachChild(node, visitBody)
+  }
+  visitBody(fn.body)
+  return state.foundReturn && state.allDefineTool
+}
+
+function collectLocalDefineToolFactories(sf: ts.SourceFile): Set<string> {
+  const factories = new Set<string>()
+  const visit = (node: ts.Node): void => {
+    if (ts.isFunctionDeclaration(node) && node.name !== undefined && functionReturnsDefineTool(node)) {
+      factories.add(node.name.text)
+    } else if (
+      ts.isVariableDeclaration(node)
+      && ts.isIdentifier(node.name)
+      && node.initializer !== undefined
+    ) {
+      const init = unwrapExpr(node.initializer)
+      if ((ts.isArrowFunction(init) || ts.isFunctionExpression(init)) && functionReturnsDefineTool(init)) {
+        factories.add(node.name.text)
+      }
+    }
+    ts.forEachChild(node, visit)
+  }
+  visit(sf)
+  return factories
+}
+
+function isTraceableToolRegisterArg(arg: ts.Expression, factories: ReadonlySet<string>): boolean {
+  const unwrapped = unwrapExpr(arg)
+  if (isDefineToolCall(unwrapped)) return true
+  if (ts.isIdentifier(unwrapped)) {
+    const resolved = resolveLexicalConst(unwrapped, unwrapped.text)
+    return resolved !== undefined && isDefineToolCall(resolved.expr)
+  }
+  if (ts.isCallExpression(unwrapped) && ts.isIdentifier(unwrapped.expression)) {
+    return factories.has(unwrapped.expression.text)
+  }
+  return false
+}
+
 function checkHostToolTimeouts(root: string, fail: (msg: string) => void): number {
-  const hostFiles = globSync('packages/company-pack/src/host/**/*.ts', { cwd: root })
-    .filter(rel => !rel.endsWith('.spec.ts') && !rel.endsWith('.test.ts'))
-    .sort()
+  const hostSet = new Set(
+    globSync('packages/company-pack/src/host/**/*.ts', { cwd: root })
+      .filter(rel => !rel.endsWith('.spec.ts') && !rel.endsWith('.test.ts')),
+  )
+  if (existsSync(join(root, 'packages/company-pack/src/index.ts'))) {
+    hostSet.add('packages/company-pack/src/index.ts')
+  }
+  const hostFiles = [...hostSet].sort()
 
   let checkedCount = 0
   for (const rel of hostFiles) {
@@ -880,21 +971,49 @@ function checkHostToolTimeouts(root: string, fail: (msg: string) => void): numbe
     const text = readFileSync(abs, 'utf8')
     if (!text.includes('defineTool') && !text.includes('tools.register')) continue
     const sf = ts.createSourceFile(abs, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS)
+    const localFactories = collectLocalDefineToolFactories(sf)
     const visit = (node: ts.Node): void => {
       if (ts.isCallExpression(node)) {
         const isDefineTool = ts.isIdentifier(node.expression) && node.expression.text === 'defineTool'
         const isDirectRegister = isToolsRegisterCall(node.expression)
         const arg = node.arguments[0]
-        if ((isDefineTool || isDirectRegister) && arg !== undefined) {
-          const resolvedArg = ts.isIdentifier(arg) ? resolveLexicalConst(arg, arg.text)?.expr : unwrapExpr(arg)
-          const targetObj = resolvedArg !== undefined && ts.isObjectLiteralExpression(resolvedArg) ? resolvedArg : undefined
-          if (targetObj !== undefined) {
-            checkedCount += 1
-            if (!hasValidTimeoutMs(targetObj)) {
-              const toolName = stringPropFromObjectLiteral(targetObj, 'name') ?? 'unknown'
-              const { line } = sf.getLineAndCharacterOfPosition(arg.getStart(sf))
+        const { line } = sf.getLineAndCharacterOfPosition((arg ?? node).getStart(sf))
+        if (isDefineTool) {
+          if (arg === undefined) {
+            fail(`cordis-tool-timeout: ${rel}:${String(line + 1)} defineTool() 缺少参数，无法校验 timeoutMs`)
+          } else {
+            const resolvedArg = ts.isIdentifier(arg) ? resolveLexicalConst(arg, arg.text)?.expr : unwrapExpr(arg)
+            const targetObj = resolvedArg !== undefined && ts.isObjectLiteralExpression(resolvedArg) ? resolvedArg : undefined
+            if (targetObj === undefined) {
               fail(
-                `cordis-tool-timeout: ${rel}:${String(line + 1)} 工具 '${toolName}' 缺少显式 timeoutMs（仅有人工签批 tool 例外允许无限等待）`,
+                `cordis-tool-timeout: ${rel}:${String(line + 1)} defineTool(${arg.getText(sf)}) 参数无法静态解析为对象字面量，无法校验 timeoutMs（改为内联对象字面量或同文件 const）`,
+              )
+            } else {
+              checkedCount += 1
+              if (!hasValidTimeoutMs(targetObj)) {
+                const toolName = stringPropFromObjectLiteral(targetObj, 'name') ?? 'unknown'
+                fail(
+                  `cordis-tool-timeout: ${rel}:${String(line + 1)} 工具 '${toolName}' 缺少显式 timeoutMs（仅有人工签批 tool 例外允许无限等待）`,
+                )
+              }
+            }
+          }
+        } else if (isDirectRegister) {
+          if (arg === undefined) {
+            fail(`cordis-tool-timeout: ${rel}:${String(line + 1)} tools.register() 缺少参数，无法校验 timeoutMs`)
+          } else {
+            const resolvedArg = ts.isIdentifier(arg) ? resolveLexicalConst(arg, arg.text)?.expr : unwrapExpr(arg)
+            if (resolvedArg !== undefined && ts.isObjectLiteralExpression(resolvedArg)) {
+              checkedCount += 1
+              if (!hasValidTimeoutMs(resolvedArg)) {
+                const toolName = stringPropFromObjectLiteral(resolvedArg, 'name') ?? 'unknown'
+                fail(
+                  `cordis-tool-timeout: ${rel}:${String(line + 1)} 工具 '${toolName}' 缺少显式 timeoutMs（仅有人工签批 tool 例外允许无限等待）`,
+                )
+              }
+            } else if (!isTraceableToolRegisterArg(arg, localFactories)) {
+              fail(
+                `cordis-tool-timeout: ${rel}:${String(line + 1)} tools.register(${arg.getText(sf)}) 传入不可在同文件静态追溯到 defineTool 字面量的工具定义，无法校验 timeoutMs`,
               )
             }
           }

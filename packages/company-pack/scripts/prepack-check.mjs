@@ -6,7 +6,7 @@
 // ① lib/ 是 gitignored 的构建产物；clean clone 上直接 `npm pack` 会静默跳过 files 里的入口，产出空壳；
 // ② 源目录 `npm publish` 会把 dev 元数据（scripts/devDependencies/workspace:*）直接发往 registry——
 //    正式发布必须对 `pnpm release --prepare` 清洗后的 `_dist/dsh-company-pack-<ver>.tgz` 执行。
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -20,13 +20,23 @@ if (
 }
 
 const packDir = dirname(dirname(fileURLToPath(import.meta.url)))
-const required = [
-  'lib/index.js',
-  'lib/client.js',
-  'lib/types/index.d.ts',
-  'lib/types/client/index.d.ts',
-  'lib/types/host/cultivation/cultivation.d.ts',
-]
+const manifestPath = join(packDir, 'package.json')
+if (!existsSync(manifestPath)) {
+  console.error(`pack: 缺 ${manifestPath}——无法从 package.json#files 派生必检构建产物`)
+  process.exit(1)
+}
+const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
+const files = Array.isArray(manifest.files) ? manifest.files : []
+const required = [...new Set(
+  files
+    .filter(entry => typeof entry === 'string')
+    .map(entry => entry.replace(/^\.\//, ''))
+    .filter(entry => entry.startsWith('lib/') && !/[*?]/.test(entry) && !entry.endsWith('/')),
+)]
+if (required.length === 0) {
+  console.error('pack: package.json#files 未声明任何精确 lib/ 构建产物路径（fail-closed：拒绝零检查假绿）')
+  process.exit(1)
+}
 const missing = required.filter((rel) => !existsSync(join(packDir, rel)))
 
 if (missing.length > 0) {

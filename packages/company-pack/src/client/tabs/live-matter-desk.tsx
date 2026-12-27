@@ -17,6 +17,7 @@ import { asOptional } from '../../lib/shared/guards.ts'
 import { collectPendingSources } from '../../lib/presence/pending-sources.ts'
 import type { PresenceRow } from '../../lib/presence/presence.ts'
 import { normalizeSeatRoleId } from '../../lib/presence/session-events.ts'
+import { errorMessage, isAbortError } from '../../lib/shared/error-message.ts'
 import { isRoleId, type RoleId } from '../../lib/shared/role-copy.ts'
 import { RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
 import {
@@ -561,7 +562,13 @@ export function LiveMatterDesk(props: OpsHubTabProps & { readonly t: CompanyT })
         let ceoText: string | null = null
         if (ceoDraft !== undefined && readDraftText !== undefined) {
           ceoText = await readDraftText(props.sessionId, ceoDraft.path, controller.signal)
-            .catch(() => /* intentional-fallback: optional pending-sources scan */ null)
+            .catch((error: unknown) => {
+              // intentional-fallback: optional pending-sources scan
+              if (!controller.signal.aborted && !isAbortError(error)) {
+                console.warn(`[company] pending-sources ceo.md read failed: ${errorMessage(error)}`)
+              }
+              return null
+            })
         }
         const signalAborted: { readonly aborted: boolean } = controller.signal
         if (!signalAborted.aborted) {

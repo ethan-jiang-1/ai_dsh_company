@@ -5,6 +5,7 @@
  */
 import { createUserMessage, type UserMessage } from '@deepseek-ai/dsh-llm'
 import type { SessionId } from '@deepseek-ai/dsh-session'
+import { errorMessage, isAbortError } from '../../lib/shared/error-message.ts'
 import { isRoleId } from '../../lib/shared/role-copy.ts'
 import { DutyConsultTracker, type DutyConsultEvent, type DutyConsultOutcome } from '../../lib/company/duty-consult.ts'
 import { dutyNeedsOwnerText } from '../../lib/company/duty-owner-answer.ts'
@@ -339,7 +340,12 @@ export class DutyShell {
         try {
           const reported = this.options.onOwnerAnswer?.(answer)
           if (reported !== undefined) {
-            void Promise.resolve(reported).catch(() => { /* intentional-fallback: relay errors never break the duty session */ })
+            void Promise.resolve(reported).catch((error: unknown) => {
+              // intentional-fallback: relay errors never break the duty session
+              if (!isAbortError(error)) {
+                console.warn(`[company-pack] duty owner-answer relay rejected: ${errorMessage(error)}`)
+              }
+            })
           }
         } catch {
           /* intentional-fallback: a relay failure must not break the duty session or its next owner turn */

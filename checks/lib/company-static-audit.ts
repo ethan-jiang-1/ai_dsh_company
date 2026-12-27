@@ -1086,21 +1086,64 @@ function isIdentifierReference(node: ts.Identifier): boolean {
   return ts.isShorthandPropertyAssignment(parent) || Reflect.get(parent, 'name') !== node
 }
 
-function catchBindingReferencedInBlock(decl: ts.VariableDeclaration, block: ts.Block): boolean {
+function isDiscardedBindingReference(node: ts.Identifier): boolean {
+  const parent = node.parent
+  if (ts.isVoidExpression(parent) && parent.expression === node && ts.isExpressionStatement(parent.parent)) {
+    return true
+  }
+  if (ts.isExpressionStatement(parent) && parent.expression === node) {
+    return true
+  }
+  if (
+    ts.isVariableDeclaration(parent)
+    && parent.initializer === node
+    && ts.isIdentifier(parent.name)
+    && parent.name.text.startsWith('_')
+  ) {
+    const aliasName = parent.name.text
+    let scopeBlock: ts.Node = parent.parent
+    while (!ts.isBlock(scopeBlock) && !ts.isSourceFile(scopeBlock)) {
+      scopeBlock = scopeBlock.parent
+    }
+    const state = { aliasUsed: false }
+    const scanAlias = (cur: ts.Node): void => {
+      if (state.aliasUsed) return
+      if (cur !== parent.name && ts.isIdentifier(cur) && cur.text === aliasName && isIdentifierReference(cur)) {
+        if (!isDiscardedBindingReference(cur)) state.aliasUsed = true
+        return
+      }
+      ts.forEachChild(cur, scanAlias)
+    }
+    ts.forEachChild(scopeBlock, scanAlias)
+    return !state.aliasUsed
+  }
+  return false
+}
+
+function bindingReferencedInNode(binding: ts.BindingName, rootNode: ts.Node): boolean {
   const names = new Set<string>()
-  collectBindingNames(decl.name, names)
+  collectBindingNames(binding, names)
   if (names.size === 0) return false
   let used = false
   const walk = (node: ts.Node): void => {
     if (used) return
-    if (ts.isIdentifier(node) && names.has(node.text) && isIdentifierReference(node)) {
+    if (
+      ts.isIdentifier(node)
+      && names.has(node.text)
+      && isIdentifierReference(node)
+      && !isDiscardedBindingReference(node)
+    ) {
       used = true
       return
     }
     ts.forEachChild(node, walk)
   }
-  ts.forEachChild(block, walk)
+  ts.forEachChild(rootNode, walk)
   return used
+}
+
+function catchBindingReferencedInBlock(decl: ts.VariableDeclaration, block: ts.Block): boolean {
+  return bindingReferencedInNode(decl.name, block)
 }
 
 function isSilentEmptyFallbackExpr(expr: ts.Expression): boolean {
@@ -1113,24 +1156,32 @@ function isSilentEmptyFallbackExpr(expr: ts.Expression): boolean {
     || (ts.isObjectLiteralExpression(cur) && cur.properties.length === 0)
 }
 
-function isSilentPromiseCatchCall(node: ts.Node, sf: ts.SourceFile, fullText: string): boolean {
-  if (!ts.isCallExpression(node)) return false
+type PromiseCatchOutcome = 'none' | 'silent' | 'unfiltered-fallback'
+
+function classifyPromiseCatchCall(node: ts.Node, sf: ts.SourceFile, fullText: string): PromiseCatchOutcome {
+  if (!ts.isCallExpression(node)) return 'none'
   const callee = node.expression
-  if (!ts.isPropertyAccessExpression(callee) || callee.name.text !== 'catch') return false
+  if (!ts.isPropertyAccessExpression(callee) || callee.name.text !== 'catch') return 'none'
   const handler = node.arguments[0]
-  if (handler === undefined || (!ts.isArrowFunction(handler) && !ts.isFunctionExpression(handler))) return false
+  if (handler === undefined || (!ts.isArrowFunction(handler) && !ts.isFunctionExpression(handler))) return 'none'
   const rawHandler = fullText.slice(handler.getStart(sf), handler.getEnd())
-  if (rawHandler.includes('intentional-fallback:')) return false
+  if (rawHandler.includes('intentional-fallback:')) {
+    const firstParam = handler.parameters[0]
+    if (firstParam === undefined || !bindingReferencedInNode(firstParam.name, handler.body)) {
+      return 'unfiltered-fallback'
+    }
+    return 'none'
+  }
   if (ts.isBlock(handler.body)) {
     const stmts = handler.body.statements
-    if (stmts.length === 0) return true
+    if (stmts.length === 0) return 'silent'
     const only = stmts[0]
     if (stmts.length === 1 && only !== undefined && ts.isReturnStatement(only)) {
-      return only.expression === undefined || isSilentEmptyFallbackExpr(only.expression)
+      return only.expression === undefined || isSilentEmptyFallbackExpr(only.expression) ? 'silent' : 'none'
     }
-    return false
+    return 'none'
   }
-  return isSilentEmptyFallbackExpr(handler.body)
+  return isSilentEmptyFallbackExpr(handler.body) ? 'silent' : 'none'
 }
 
 function checkTypeEscapesAndSmells(
@@ -1211,10 +1262,14 @@ function checkTypeEscapesAndSmells(
         metrics.unfilteredFallbackCatch += 1
       }
     }
-    if (isSilentPromiseCatchCall(node, sf, fullText)) {
+    const promiseCatchOutcome = classifyPromiseCatchCall(node, sf, fullText)
+    if (promiseCatchOutcome === 'silent') {
       metrics.silentPromiseCatch += 1
       const { line, col } = lineOf(sf, node)
       srcEscapeCounts.silentPromiseCatches.push({ file: relFile, line, col })
+    } else if (promiseCatchOutcome === 'unfiltered-fallback') {
+      fileUnfilteredFallbackCatch += 1
+      metrics.unfilteredFallbackCatch += 1
     }
     if (ts.isJsxAttribute(node) && ts.isIdentifier(node.name) && node.name.text === 'defaultValue') {
       metrics.jsxDefaultValue += 1

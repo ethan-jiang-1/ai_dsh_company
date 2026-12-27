@@ -5,6 +5,7 @@
  * 动议指挥带与输入框状态胶囊共享，避免页面刷新后在 `0`/「就绪」处误报。
  */
 import type { ObservableSnapshot } from '@deepseek-ai/dsh-client-store'
+import { errorMessage, isAbortError } from '../../lib/shared/error-message.ts'
 import { mergeAttention, type AttentionItem } from '../../lib/presence/attention.ts'
 import { isDutySessionId } from '../../lib/company/duty-session.ts'
 import {
@@ -475,7 +476,12 @@ export function createMergedAttentionObservable(options: MergedAttentionSourceOp
         historyReady = true
         recompute()
       })
-      .catch(() => { /* intentional-fallback: keep previous merged snapshot on transient history failure */ })
+      .catch((error: unknown) => {
+        // intentional-fallback: keep previous merged snapshot on transient history failure
+        if (!disposed && !current.signal.aborted && !isAbortError(error)) {
+          console.warn(`[company] attention history refresh failed: ${errorMessage(error)}`)
+        }
+      })
   }
 
   const syncFromSessions = (force: boolean): void => {

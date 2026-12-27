@@ -395,4 +395,74 @@ describe('checks/gates/cordis-health', () => {
       expect.stringContaining('cordis-tool-timeout: packages/company-pack/src/host 未扫描到任何工具定义'),
     ])
   })
+
+  it('破壁 1 收口：拒绝非对象字面量 defineTool / 不可追溯 tools.register / 非字面量槽位描述符，放行同文件 const 与 defineTool 工厂', () => {
+    const okRoot = createHealthyFixture()
+    writeFixtureFile(
+      okRoot,
+      'packages/company-pack/src/client/slots.tsx',
+      [
+        "declare module '@deepseek-ai/dsh-client-ui-slots' {",
+        '  interface SlotMap {',
+        "    'company.test.slot': { kind: 'single' }",
+        '  }',
+        '}',
+        "const DESC = { name: 'company.test.slot' }",
+        'registerCompanySlot(slots, DESC, () => null)',
+      ].join('\n'),
+    )
+    writeFixtureFile(
+      okRoot,
+      'packages/company-pack/src/host/sample-tool.ts',
+      [
+        'function makeTool() {',
+        "  return defineTool({ name: 'factory_tool', timeoutMs: 5000 })",
+        '}',
+        'export function register(ctx: { tools: { register: (t: unknown) => void } }) {',
+        '  ctx.tools.register(makeTool())',
+        '}',
+      ].join('\n'),
+    )
+    expect(runGate(okRoot)).toEqual([])
+
+    const badRoot = createHealthyFixture()
+    writeFixtureFile(
+      badRoot,
+      'packages/company-pack/src/client/slots.tsx',
+      [
+        "declare module '@deepseek-ai/dsh-client-ui-slots' {",
+        '  interface SlotMap {',
+        "    'company.test.slot': { kind: 'single' }",
+        '  }',
+        '}',
+        'registerCompanySlot(slots, buildDesc(), () => null)',
+        'registerCompanySlotEntry(slots, importedDesc, () => null)',
+      ].join('\n'),
+    )
+    writeFixtureFile(
+      badRoot,
+      'packages/company-pack/src/host/sample-tool.ts',
+      [
+        'export function register(ctx: { tools: { register: (t: unknown) => void } }) {',
+        '  defineTool(makeSpec())',
+        '  ctx.tools.register(importedTool)',
+        '}',
+      ].join('\n'),
+    )
+    writeFixtureFile(
+      badRoot,
+      'packages/company-pack/src/index.ts',
+      [
+        'export function apply(ctx: { tools: { register: (t: unknown) => void } }) {',
+        "  ctx.tools.register(defineTool({ name: 'index_no_timeout' }))",
+        '}',
+      ].join('\n'),
+    )
+    const failures = runGate(badRoot)
+    expect(failures.some(m => m.includes('cordis-slot-walk:') && m.includes('buildDesc()'))).toBe(true)
+    expect(failures.some(m => m.includes('cordis-slot-walk:') && m.includes('importedDesc'))).toBe(true)
+    expect(failures.some(m => m.includes('cordis-tool-timeout:') && m.includes('makeSpec()'))).toBe(true)
+    expect(failures.some(m => m.includes('cordis-tool-timeout:') && m.includes('importedTool'))).toBe(true)
+    expect(failures.some(m => m.includes('cordis-tool-timeout:') && m.includes('index_no_timeout'))).toBe(true)
+  })
 })

@@ -713,10 +713,12 @@ test('prepack-check 与 tools/dev/env.sh：发布拦截、bash/zsh 双 shell 隔
   try {
     mkdirSync(join(fixture, 'scripts'), { recursive: true })
     cpSync(join(ROOT, 'packages/company-pack/scripts/prepack-check.mjs'), script)
-    for (const rel of [
-      'lib/index.js', 'lib/client.js', 'lib/types/index.d.ts', 'lib/types/client/index.d.ts',
-      'lib/types/host/cultivation/cultivation.d.ts',
-    ]) {
+    const packPkgPath = join(ROOT, 'packages/company-pack/package.json')
+    cpSync(packPkgPath, join(fixture, 'package.json'))
+    const packPkg = JSON.parse(readFileSync(packPkgPath, 'utf8')) as { readonly files?: readonly string[] }
+    for (const entry of packPkg.files ?? []) {
+      const rel = entry.replace(/^\.\//, '')
+      if (!rel.startsWith('lib/') || /[*?]/.test(rel) || rel.endsWith('/')) continue
       mkdirSync(dirname(join(fixture, rel)), { recursive: true })
       writeFileSync(join(fixture, rel), '')
     }
@@ -1409,6 +1411,14 @@ test('S2 实验包四口守卫（preset-row-deps / pack-shape / src-layering）�
       dsh.client.inject.push('@deepseek-ai/dsh-webhook')
     })
     assertFail('pack-shape：dsh.client.inject 含未白名单实验包 → 红', run(packShape, root), 'dsh.client.inject 禁止注入未在白名单内的实验包')
+
+    mutatePack((p) => {
+      const dsh = p.dsh as { client: { inject: string[] } }
+      dsh.client.inject.push('@deepseek-ai/dsh-nonexistent-client')
+    })
+    const clientInjectFails = run(packShape, root)
+    assertFail('pack-shape：dsh.client.inject 漏 peerDependencies → 红', clientInjectFails, '未在 peerDependencies 声明')
+    assertFail('pack-shape：dsh.client.inject 不在 vendor/dsh/packages → 红', clientInjectFails, '在 vendor/dsh/packages 中不存在')
 
     mutatePack((p) => {
       const meta = p.peerDependenciesMeta as Record<string, { optional: boolean }>

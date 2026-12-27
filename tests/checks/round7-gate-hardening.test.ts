@@ -16,7 +16,7 @@
 // 负例留证 2026-12-23：BUG-1122 —— authorship/quality-loop 损坏 zstd 退出 0 且门禁 fail 后仍印 PASS。
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import ts from 'typescript'
@@ -427,5 +427,44 @@ test('BUG-1122：md-utf8 与 presets 在 fail() 后零 PASS 输出；quality-loo
       { encoding: 'utf8', env: { ...process.env, DSH_HOME: root } },
     )
     assert.equal(ac.status, 1, `expected authorship exit 1 on corrupt zstd, got ${String(ac.status)} stderr=${ac.stderr}`)
+  })
+})
+
+test('prepack-check.mjs 从 package.json#files 单源派生 lib/** 必检产物（缺新增闭包 d.ts 必红，空 files 必红）', () => {
+  withTemp((root) => {
+    const packDir = join(root, 'packages/company-pack')
+    const scriptDst = join(packDir, 'scripts/prepack-check.mjs')
+    mkdirSync(join(packDir, 'scripts'), { recursive: true })
+    writeFile(
+      root,
+      'packages/company-pack/scripts/prepack-check.mjs',
+      readFileSync(join(process.cwd(), 'packages/company-pack/scripts/prepack-check.mjs'), 'utf8'),
+    )
+    const files = [
+      'lib/index.js',
+      'lib/client.js',
+      'lib/types/index.d.ts',
+      'lib/types/client/index.d.ts',
+      'lib/types/host/company-node/provider.d.ts',
+      'lib/types/lib/company/collaboration-seats.d.ts',
+      'content/**',
+    ]
+    writeFile(root, 'packages/company-pack/package.json', JSON.stringify({ name: 'dsh-company-pack', files }))
+    for (const rel of files.filter(f => f.startsWith('lib/') && !f.includes('*'))) {
+      if (rel === 'lib/types/host/company-node/provider.d.ts') continue
+      writeFile(root, `packages/company-pack/${rel}`, 'export {}\n')
+    }
+    const missingProvider = spawnSync(process.execPath, [scriptDst], { encoding: 'utf8', env: { ...process.env, DSH_SANITIZED_PACK: '1' } })
+    assert.equal(missingProvider.status, 1)
+    assert.match(missingProvider.stderr, /provider\.d\.ts/)
+
+    writeFile(root, 'packages/company-pack/lib/types/host/company-node/provider.d.ts', 'export {}\n')
+    const okRun = spawnSync(process.execPath, [scriptDst], { encoding: 'utf8', env: { ...process.env, DSH_SANITIZED_PACK: '1' } })
+    assert.equal(okRun.status, 0, okRun.stderr)
+
+    writeFile(root, 'packages/company-pack/package.json', JSON.stringify({ name: 'dsh-company-pack', files: ['content/**'] }))
+    const emptyFiles = spawnSync(process.execPath, [scriptDst], { encoding: 'utf8', env: { ...process.env, DSH_SANITIZED_PACK: '1' } })
+    assert.equal(emptyFiles.status, 1)
+    assert.match(emptyFiles.stderr, /fail-closed/)
   })
 })

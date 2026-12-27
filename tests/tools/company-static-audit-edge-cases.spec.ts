@@ -485,3 +485,45 @@ describe('company-static-audit · 允许路径与解构读', () => {
     expect(headerViolations[0]?.message).toContain('exceed allowlist cap (0)')
   })
 })
+
+describe('company-static-audit · 破壁 2 收口（异步注释豁免与 void err 绕过）', () => {
+  it('异步 .catch 带 intentional-fallback 却无参数绑定或未有效引用 error → 计入 unfilteredFallbackCatch 阻断', () => {
+    const rel = 'packages/company-pack/src/host/r4-promise-fallback-bypass.ts'
+    const report = runVirtual(rel, `
+      export function badNoParam(p: Promise<unknown>) {
+        return p.catch(() => { /* intentional-fallback: ignore */ return null })
+      }
+      export function badVoidParam(p: Promise<unknown>) {
+        return p.catch((err: unknown) => { /* intentional-fallback: ignore */ void err; return null })
+      }
+      export function badUnusedAlias(p: Promise<unknown>) {
+        return p.catch((err: unknown) => { /* intentional-fallback: ignore */ const _ignored = err; return null })
+      }
+      export function goodFiltered(p: Promise<unknown>, isAbort: (e: unknown) => boolean, warn: (e: unknown) => void) {
+        return p.catch((error: unknown) => { /* intentional-fallback: expected abort */ if (!isAbort(error)) warn(error); return null })
+      }
+    `, { baselines: { srcUnfilteredFallbackCatch: {} }, r4Caps: { silentCatch: 0, silentPromiseCatch: 0 } })
+    expect(report.metrics.unfilteredFallbackCatch).toBe(3)
+    expect(report.violations.some(v => v.rule === 'R4:hygiene-ratchet' && v.file === rel)).toBe(true)
+  })
+
+  it('同步 catch 用 void err / 裸 err; / 未读 _alias 欺骗引用检测 → 计入 unfilteredFallbackCatch 阻断', () => {
+    const rel = 'packages/company-pack/src/host/r4-sync-void-err-bypass.ts'
+    const report = runVirtual(rel, `
+      export function badVoid() {
+        try { throw new Error('x') } catch (err) { /* intentional-fallback: ignore */ void err; return undefined }
+      }
+      export function badBareExpr() {
+        try { throw new Error('x') } catch (err) { /* intentional-fallback: ignore */ err; return undefined }
+      }
+      export function badAlias() {
+        try { throw new Error('x') } catch (err) { /* intentional-fallback: ignore */ const _x = err; return undefined }
+      }
+      export function goodCheck(isEnoent: (e: unknown) => boolean, warn: (e: unknown) => void) {
+        try { throw new Error('x') } catch (err) { /* intentional-fallback: expected enoent */ if (!isEnoent(err)) warn(err); return undefined }
+      }
+    `, { baselines: { srcUnfilteredFallbackCatch: {} }, r4Caps: { silentCatch: 0, silentPromiseCatch: 0 } })
+    expect(report.metrics.unfilteredFallbackCatch).toBe(3)
+    expect(report.violations.some(v => v.rule === 'R4:hygiene-ratchet' && v.file === rel)).toBe(true)
+  })
+})

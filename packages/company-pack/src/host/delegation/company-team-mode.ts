@@ -12,6 +12,7 @@
  */
 import type { Context } from '@deepseek-ai/cordis'
 import { z } from 'zod'
+import { errorMessage } from '../../lib/shared/error-message.ts'
 import { isRoleId } from '../../lib/shared/role-copy.ts'
 import { companyLogger } from '../logging/host-observability.ts'
 import { composedPresetOf } from '../prompt/handbook.ts'
@@ -89,6 +90,7 @@ export function registerCompanyTeamMode(ctx: Context): void {
     const teams = scope.get('agentTeams') as AgentTeamsModeService | undefined
     if (teams === undefined || typeof teams.setEnabled !== 'function') return
 
+    const log = companyLogger(ctx, 'team-mode')
     let selectionHandlePromise: Promise<TeamModeProjectionHandle | undefined> | undefined
     if (typeof scope.inject === 'function') {
       scope.inject(['sessionProjections'], (projScope) => {
@@ -97,14 +99,14 @@ export function registerCompanyTeamMode(ctx: Context): void {
         } | undefined
         if (registry === undefined) return
         selectionHandlePromise = Promise.resolve(registry.register(companyTeamModeSelectionDefinition))
-          .catch(() => {
-            /* intentional-fallback: projection unavailable falls back to teams.isEnabled */
+          .catch((error: unknown) => {
+            // intentional-fallback: projection unavailable falls back to teams.isEnabled
+            log.warn(`company-pack: team-mode projection registration failed (${errorMessage(error)})`)
             return undefined
           })
       })
     }
 
-    const log = companyLogger(ctx, 'team-mode')
     const onFn = Reflect.get(scope, 'on') as ((event: string, listener: (payload: AgentCreatedPayload) => Promise<void> | void) => unknown) | undefined
     onFn?.call(
       scope,

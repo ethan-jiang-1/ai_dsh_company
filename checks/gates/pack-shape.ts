@@ -1,7 +1,8 @@
 // 状态：常驻（门禁模块，由 run-gates.ts 装配；跑法 = pnpm verify）
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { existsSync, globSync, readdirSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
-import { dirname, join, posix } from 'node:path'
+import { dirname, join, posix, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { expectedTag } from '../../tools/lib/core/pin.ts'
 import { errorMessage, unknownText } from '../../tools/lib/core/window-contract.ts'
 import { findDshPeerRangeProblems, type SemverLike } from '../lib/pack-peer-range.ts'
@@ -20,6 +21,7 @@ import type { GateContext } from './lib/worktree-files.ts'
 // 负例留证 2026-12-27（审计 #2）：engines.dsh 下界仍为 >=0.3.0-rc.2 <0.4.0 时 → `FAIL pack-engines`：
 //   `@deepseek-ai/dsh-api-remotes@^0.3.0-rc.4 的下界 0.3.0-rc.4 高于 engines.dsh 下界 0.3.0-rc.2`；抬到 rc.4 → 绿。
 //   上界仍写 <0.4.0 时 → `FAIL pack-engines`: engines 放行了 peer 不接受的 0.4.0 prerelease；写 <0.4.0-0 → 绿。
+// 负例留证 2026-12-27（审计 #3 nit）：向 dsh.client.inject 插入不在 peerDependencies / vendor 的客户端包 → `FAIL pack-files`；还原 → 绿。
 const DTS_SPECIFIER_RE =
   /(?:from\s*|import\s*\(\s*|import\s+|declare\s+module\s*|\/\/\/\s*<reference\s+path\s*=\s*)["'](\.{0,2}(?:\/[^"']*)?)["']/g
 // 闭包用「import/from 全说明符」匹配：上面那条只捕获相对说明符（裸包名匹配成空串），而随包 d.ts 的
@@ -27,6 +29,34 @@ const DTS_SPECIFIER_RE =
 const DTS_IMPORT_SPECIFIER_RE =
   /(?:from\s*|import\s*\(\s*|import\s+|\/\/\/\s*<reference\s+path\s*=\s*)["']([^"']+)["']/g
 const HAS_EXTENSION_RE = /\.[^/.]+$/
+const PACK_REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
+
+function collectVendorPackageNames(root: string): { ok: true; packages: ReadonlySet<string> } | { ok: false; error: string } {
+  const vendorBase = existsSync(join(root, 'vendor/dsh')) ? join(root, 'vendor/dsh') : join(PACK_REPO_ROOT, 'vendor/dsh')
+  const pkgRoot = join(vendorBase, 'packages')
+  if (!existsSync(pkgRoot)) {
+    return { ok: false, error: `vendor 包目录缺失（fail-closed）：${pkgRoot}` }
+  }
+  const packages = new Set<string>()
+  const files = globSync('**/package.json', { cwd: pkgRoot })
+    .filter(rel => !rel.includes('node_modules'))
+    .sort()
+  for (const rel of files) {
+    const abs = join(pkgRoot, rel)
+    try {
+      const parsed = JSON.parse(readFileSync(abs, 'utf8')) as { readonly name?: unknown }
+      if (typeof parsed.name === 'string' && parsed.name.trim() !== '') {
+        packages.add(parsed.name.trim())
+      }
+    } catch {
+      // intentional-fallback: skip unreadable fixture package.json inside vendor subtree
+    }
+  }
+  if (packages.size === 0) {
+    return { ok: false, error: `vendor 包目录为空（零语料禁假绿）：${pkgRoot}` }
+  }
+  return { ok: true, packages }
+}
 
 interface PackJsonShape {
   readonly dsh?: {
@@ -329,6 +359,23 @@ export function run({ root, ok, fail, skip }: GateContext): void {
   if (pack.bin !== undefined) fileProblems.push('bin 字段仍在（启动入口是 dsh --profile company）')
   if (pack.dependencies !== undefined && Object.keys(pack.dependencies).length > 0) {
     fileProblems.push('dependencies 非空（运行时依赖应走 peerDependencies；browser 两包也不进 dependencies）')
+  }
+  const vendorPkgNames = collectVendorPackageNames(root)
+  const clientInjectAll = pack.dsh?.client?.inject
+  if (Array.isArray(clientInjectAll)) {
+    const peerNames = new Set(Object.keys(pack.peerDependencies ?? {}))
+    for (const item of clientInjectAll) {
+      if (typeof item !== 'string' || !item.startsWith('@deepseek-ai/')) continue
+      if (!peerNames.has(item)) {
+        fileProblems.push(`package.json dsh.client.inject 项 ${item} 未在 peerDependencies 声明（安装端或浏览器模块图会 PENDING）`)
+      }
+      if (vendorPkgNames.ok && !vendorPkgNames.packages.has(item)) {
+        fileProblems.push(`package.json dsh.client.inject 项 ${item} 在 vendor/dsh/packages 中不存在（检查拼写或上游是否退役）`)
+      }
+    }
+  }
+  if (!vendorPkgNames.ok) {
+    fileProblems.push(vendorPkgNames.error)
   }
   const expResult = collectVendorExperimentalPackages(root)
   if (!expResult.ok) {

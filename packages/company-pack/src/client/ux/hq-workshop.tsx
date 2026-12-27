@@ -12,6 +12,7 @@ import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { ISessions, SessionReference } from '@deepseek-ai/dsh-api-session-controller/client'
 import type { CultivationContext } from '../../lib/cultivation/cultivation-context.ts'
 import { roleLabel } from '../../lib/cultivation/cultivation.ts'
+import { errorMessage, isAbortError } from '../../lib/shared/error-message.ts'
 import { isRoleId, type RoleId } from '../../lib/shared/role-copy.ts'
 import type { CompanyT } from '../locales.ts'
 import { roleText } from '../roles.ts'
@@ -233,16 +234,22 @@ export function HqCultivationWorkshop({
       const workshopTitle = translate('hq.cultivationSessionTitle', { role: roleText(workshopRoleId, 'short', translate) })
       const managerRename = (sessions as { rename?: (id: SessionId, title: string) => Promise<unknown> }).rename
       if (typeof managerRename === 'function') {
-        await Promise.resolve(managerRename.call(sessions, targetId, workshopTitle)).catch(() => {
-          /* intentional-fallback: rename failure must not block workshop */
+        await Promise.resolve(managerRename.call(sessions, targetId, workshopTitle)).catch((error: unknown) => {
+          // intentional-fallback: rename failure must not block workshop
+          if (!isAbortError(error)) {
+            console.warn(`[company] workshop manager rename failed: ${errorMessage(error)}`)
+          }
         })
         return
       }
       const boundSession = readWorkshopBoundSession(ref)
       const sessionRename = boundSession?.rename
       if (typeof sessionRename === 'function') {
-        await Promise.resolve(sessionRename.call(boundSession, workshopTitle)).catch(() => {
-          /* intentional-fallback: rename failure must not block workshop */
+        await Promise.resolve(sessionRename.call(boundSession, workshopTitle)).catch((error: unknown) => {
+          // intentional-fallback: rename failure must not block workshop
+          if (!isAbortError(error)) {
+            console.warn(`[company] workshop session rename failed: ${errorMessage(error)}`)
+          }
         })
       }
     }

@@ -21,6 +21,7 @@ import {
 } from '../../lib/accounting/board-decision.ts'
 import type { COMPANY_NS, CompanyKey, CompanyT } from '../locales.ts'
 import { roleText } from '../roles.ts'
+import { errorMessage as formatErrorMessage, isAbortError } from '../../lib/shared/error-message.ts'
 import { isRecord, isUnknownArray } from '../../lib/shared/guards.ts'
 import { ROLE_MARK } from '../contract/RoleBadge.tsx'
 import { isImeComposing } from '../contract/ime.ts'
@@ -532,8 +533,11 @@ function BoardDecisionCardBody({ matched, t }: BoardDecisionComposerProps): Reac
         waitingRef.current = false
         setSubmission({ kind: 'idle', showUnansweredHint: false })
         if (matched.dismiss !== undefined) {
-          void Promise.resolve(matched.dismiss()).catch(() => {
+          void Promise.resolve(matched.dismiss()).catch((error: unknown) => {
             // intentional-fallback: rpc 回答已提交，退场失败不再反复重发。
+            if (!isAbortError(error)) {
+              console.warn(`[company] board decision dismiss failed: ${formatErrorMessage(error)}`)
+            }
           })
         }
       }

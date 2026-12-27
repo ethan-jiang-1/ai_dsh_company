@@ -119,6 +119,7 @@ function domainStore(
   dshHome: string,
   workspace: string,
   closeHandle = true,
+  onCloseError?: (error: unknown) => void,
 ): PresentedLedgerStore {
   const table = handle.table('ledgers')
   const key = ledgerKey(workspace)
@@ -146,7 +147,14 @@ function domainStore(
         }
       }
     },
-    close: () => { if (closeHandle) void handle.close().catch(() => { /* intentional-fallback: best-effort domain handle close */ }) },
+    close: () => {
+      if (closeHandle) {
+        void handle.close().catch((error: unknown) => {
+          // intentional-fallback: best-effort domain handle close
+          onCloseError?.(error)
+        })
+      }
+    },
   }
 }
 
@@ -173,7 +181,12 @@ function openPresentedDomainHandle(
         disposed = true
         const opened = handleRef
         handleRef = undefined
-        if (opened !== undefined) void opened.close().catch(() => { /* intentional-fallback: best-effort handle close on dispose */ })
+        if (opened !== undefined) {
+          void opened.close().catch((error: unknown) => {
+            // intentional-fallback: best-effort handle close on dispose
+            logDomain(ctx, `company-pack: presented domain close on dispose failed (${errorMessage(error)})`)
+          })
+        }
       })
     } catch (error: unknown) {
       logDomain(ctx, `company-pack: presented domain lifecycle hook failed (${errorMessage(error)}); falling back to host-only file`)
@@ -183,7 +196,10 @@ function openPresentedDomainHandle(
   return facility.open(presentedDomain)
     .then(async (handle) => {
       if (disposed || isCordisFiberInactive(ctx)) {
-        await handle.close().catch(() => { /* intentional-fallback: best-effort handle close after late open */ })
+        await handle.close().catch((error: unknown) => {
+          // intentional-fallback: best-effort handle close after late open
+          logDomain(ctx, `company-pack: presented domain close after late open failed (${errorMessage(error)})`)
+        })
         return undefined
       }
       handleRef = handle
@@ -237,7 +253,11 @@ export async function createPresentedLedgerStore(
   workspace: string,
 ): Promise<PresentedLedgerStore> {
   const handle = await openPresentedDomainHandle(ctx)
-  return handle === undefined ? fileStore(dshHome, workspace) : domainStore(handle, dshHome, workspace)
+  return handle === undefined
+    ? fileStore(dshHome, workspace)
+    : domainStore(handle, dshHome, workspace, true, (error) => {
+      logDomain(ctx, `company-pack: presented domain close failed (${errorMessage(error)})`)
+    })
 }
 
 const storeQueues = new WeakMap<PresentedLedgerStore, Promise<void>>()

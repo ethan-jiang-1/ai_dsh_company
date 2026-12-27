@@ -20,6 +20,7 @@ import { defineTool } from '@deepseek-ai/dsh-tools'
 import { composedPresetOf } from '../prompt/handbook.ts'
 import { injectEachAgent } from '../run-bundle/for-each-agent.ts'
 import { abortable } from '../../lib/shared/abortable.ts'
+import { errorMessage, isAbortError } from '../../lib/shared/error-message.ts'
 import { SUBAGENT_RETRY, subagentRetryDecision, type SubagentRetrySurface } from '../../lib/delegation/retry-policy.ts'
 import { companyLogger, recordCompanySessionTrace } from '../logging/host-observability.ts'
 import { sanitizeHostPath } from '../../lib/shared/path-sanitize.ts'
@@ -339,7 +340,12 @@ export function registerSubagentRetry(ctx: Context, options: SubagentRetryOption
                   if (isAbortedStart) {
                     // BUG-1020：startActivation 晚到 resolve 时补偿 interrupt 并吞掉其 result reject，避免泄漏孤儿 child。
                     void startPromise?.then((late) => {
-                      Promise.resolve(late.result).catch(() => { /* intentional-fallback: late interrupted child result ignored */ })
+                      Promise.resolve(late.result).catch((lateError: unknown) => {
+                        // intentional-fallback: late interrupted child result ignored
+                        if (!isAbortError(lateError)) {
+                          companyLogger(ownerCtx, 'subagent-retry').warn(`subagent_retry: late child result failed: ${errorMessage(lateError)}`)
+                        }
+                      })
                       try {
                         subagents.interrupt?.(late.childId, { kind: 'ancestor', agent: exec.agent })
                       } catch { /* intentional-fallback: child may already be terminal or interrupt unsupported */ }
