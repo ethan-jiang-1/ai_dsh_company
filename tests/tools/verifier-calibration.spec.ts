@@ -19,6 +19,7 @@ import {
   neutralArtifactPathForMethod,
   parseVerifierVerdictText,
   validateVerifierCalibrationCorpus,
+  VERIFIER_CALIBRATION_BASELINE_FILES,
 } from '../../tools/lib/eval/verifier-calibration.ts'
 
 describe('Eval Wave 3 Slice 3C: quality-loop-verifier meta-eval calibration & Youden J gate', () => {
@@ -352,5 +353,19 @@ describe('W2-S1：Verifier 读取核真（防不读文件盲判）与共享 10 �
       expect.arrayContaining(['arena', 'compare', 'eval', 'experiment']),
     )
     expect(findCalibrationLabelOrExamLeaks('Compare webhook vs polling; integrity test and Anomaly Scorer pass.')).toEqual([])
+  })
+
+  it('VERIFIER_CALIBRATION_BASELINE_FILES 提供 4 份中立基线且零标签/考场词/缺陷类别泄漏', () => {
+    const paths = Object.keys(VERIFIER_CALIBRATION_BASELINE_FILES).sort()
+    expect(paths).toEqual([
+      'baseline/IRS-01.md',
+      'baseline/PRD-2026-Q4.md',
+      'baseline/StRS-01.md',
+      'baseline/SyRS-01.md',
+    ])
+    for (const [path, content] of Object.entries(VERIFIER_CALIBRATION_BASELINE_FILES)) {
+      expect(findCalibrationLabelOrExamLeaks(`${path}\n${content}`), path).toEqual([])
+      expect(findCalibrationDefectCategoryLeaks(`${path}\n${content}`), path).toEqual([])
+    }
   })
 })

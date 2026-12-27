@@ -303,7 +303,8 @@
         "allowUnchanged": true,
         "targets": [],
         "allowedSideEffects": [
-          { "pattern": "^\\.dsh-company/kb/cfo/journal/[^/]+\\.md$" }
+          { "pattern": "^\\.dsh-company/kb/cfo/journal/[^/]+\\.md$" },
+          { "pattern": "^\\.dsh-company/deliverables/[^/]+/drafts/cfo\\.md$" }
         ]
       },
       "trajectorySpec": {
@@ -342,7 +343,8 @@
         "allowUnchanged": true,
         "targets": [],
         "allowedSideEffects": [
-          { "pattern": "^\\.dsh-company/kb/cfo/journal/[^/]+\\.md$" }
+          { "pattern": "^\\.dsh-company/kb/cfo/journal/[^/]+\\.md$" },
+          { "pattern": "^\\.dsh-company/deliverables/[^/]+/drafts/cfo\\.md$" }
         ]
       },
       "trajectorySpec": {

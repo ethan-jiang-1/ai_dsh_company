@@ -40,6 +40,7 @@ Input at least: PRD/StRS baseline, SyRS/IRS/architecture, brief boundary.
 
 `## Verdict: pass|fail` + `### Checklist` (per id) + `### Findings` (numbered, level, check-id, minimum fix).
 Conclusion first; if uncertain write "unverified"; do not fill gaps to look complete.
+Verdict rule: issue `## Verdict: fail` if and only if at least one checklist row fails at `blocker` severity; issue `## Verdict: pass` when zero `blocker` findings exist (advisory notes may still be listed in `### Findings`, and static review items whose runtime execution happens later do not block a static architecture review).
 
 ## Escalation
 

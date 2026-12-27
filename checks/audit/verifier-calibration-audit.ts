@@ -29,6 +29,7 @@ import {
   neutralArtifactPathForMethod,
   parseVerifierVerdictText,
   validateVerifierCalibrationCorpus,
+  VERIFIER_CALIBRATION_BASELINE_FILES,
   type VerifierCalibrationComparison,
   type VerifierPromptOrder,
   type VerifierReadEvidenceAction,
@@ -215,7 +216,7 @@ if (liveMode) {
   const model = readArg('--model') ?? 'deepseek-chat'
   const orderSwap = args.includes('--order-swap')
   const maxFlipRate = Number(readArg('--max-flip-rate') ?? 0)
-  const wallSec = Number(readArg('--wall') ?? 240)
+  const wallSec = Number(readArg('--wall') ?? (orderSwap ? 720 : 360))
   const concurrency = Math.max(1, Math.min(6, Number(readArg('--concurrency') ?? 3)))
   const limit = Number(readArg('--limit') ?? corpus.items.length)
   const targetItems = corpus.items.slice(0, limit)
@@ -270,7 +271,13 @@ if (liveMode) {
       artifactPath,
       order,
     })
-    const surfaceLeaks = [...findCalibrationLabelOrExamLeaks(`${artifactPath}\n${prompt}\n${item.content}`), ...findCalibrationDefectCategoryLeaks(`${artifactPath}\n${prompt}`)]
+    const baselineText = Object.entries(VERIFIER_CALIBRATION_BASELINE_FILES)
+      .map(([path, content]) => `${path}\n${content}`)
+      .join('\n')
+    const surfaceLeaks = [
+      ...findCalibrationLabelOrExamLeaks(`${artifactPath}\n${prompt}\n${item.content}\n${baselineText}`),
+      ...findCalibrationDefectCategoryLeaks(`${artifactPath}\n${prompt}\n${baselineText}`),
+    ]
     if (surfaceLeaks.length > 0) {
       throw new Error(`Blind calibration guard tripped on ${item.id}: leaked ${surfaceLeaks.join(', ')}`)
     }
@@ -282,9 +289,9 @@ if (liveMode) {
       trialIndex: order === 'baseline-first' ? 0 : 1,
       provider,
       model,
-      wallMs: Math.min(remaining, 90_000),
+      wallMs: Math.min(remaining, 120_000),
       sourceDshHome,
-      seedFiles: { [artifactPath]: item.content },
+      seedFiles: { ...VERIFIER_CALIBRATION_BASELINE_FILES, [artifactPath]: item.content },
       installVerifierMethods: true,
     })) as IsolatedPresetSessionResult
 

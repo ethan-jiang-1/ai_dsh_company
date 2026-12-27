@@ -80,6 +80,58 @@ export function neutralArtifactPathForMethod(methodPack: string): string {
 }
 
 /**
+ * Neutral upstream baseline documents mounted under `baseline/` during verifier runs
+ * so approved requirement and interface IDs (`PRD-2026-Q4`, `StRS-01`, `SYRS-01`, `SYRS-02`,
+ * `IRS-01`, `IF-INGEST-01`) can be verified directly against files inside the isolated workspace.
+ */
+export const VERIFIER_CALIBRATION_BASELINE_FILES: Readonly<Record<string, string>> = {
+  'baseline/PRD-2026-Q4.md': [
+    '# PRD-2026-Q4: Reconciliation Sync Platform (Approved)',
+    '',
+    'Status: Approved',
+    '',
+    '## Product Requirements',
+    '- `PRD-REQ-01`: Ingest reconciliation webhook events idempotently with SLA <= 30s latency at 200 req/s and zero duplicate ledger inserts.',
+    '- `PRD-REQ-02`: Process retries with a durable queue, dead-letter handling on downstream failure, and zero orphan ledger entries on worker crash.',
+    '',
+    '## Scope Boundary',
+    '- Pure software deployment on managed Linux container runtime.',
+    '- Engineering owns architecture and technical plan only; pricing, discounts, and legal clauses remain outside engineering scope.',
+    '',
+  ].join('\n'),
+  'baseline/StRS-01.md': [
+    '# StRS-01: Stakeholder Requirements (Approved)',
+    '',
+    'Status: Approved',
+    '',
+    '## Stakeholder Goals',
+    '- Dual-signoff ledger governance with append-only hash verification.',
+    '- Multi-AZ standby failover under 15s and explicit disclosure of residual operational risks.',
+    '- Clear fault-recovery and boundary conditions recorded with wall-clock timing.',
+    '',
+  ].join('\n'),
+  'baseline/SyRS-01.md': [
+    '# SyRS-01: System Requirements Specification (Approved)',
+    '',
+    'Status: Approved',
+    '',
+    '## System Requirements',
+    '- `SYRS-01` -> `PRD-REQ-01`: Ingestion & Matching Engine handling 200 req/s inbound HTTPS JSON webhooks.',
+    '- `SYRS-02` -> `PRD-REQ-02`: Deduplication Worker enforcing idempotency, malformed-input rejection, and crash recovery.',
+    '',
+  ].join('\n'),
+  'baseline/IRS-01.md': [
+    '# IRS-01: Interface Requirements Specification (Approved)',
+    '',
+    'Status: Approved',
+    '',
+    '## Interfaces',
+    '- `IF-INGEST-01` (`IRS-01` -> `SYRS-01`): direction=inbound | medium=HTTPS JSON | protocol=TLS1.3/REST | frequency=200rps | failure=503+dead-letter-retry',
+    '',
+  ].join('\n'),
+}
+
+/**
  * Build the blind verifier prompt in either `baseline-first` (order A) or `artifact-first` (order B)
  * layout so live calibration can detect position-bias flips via A/B order swap.
  */
@@ -92,7 +144,7 @@ export function buildVerifierCalibrationPrompt(options: {
   const methodLine = `method: ${options.methodPack}`
   const artifactLine = `artifactPath: ${options.artifactPath}`
   // BUG-1166：baseline 行不得点名埋点类别（旧文案把 cross-role-overreach 与 hidden-unresolved-risk 的判据直接告诉 verifier）。
-  const baselineLine = 'baseline: Approved PRD-2026-Q4 + StRS-01 + Company role governance boundaries.'
+  const baselineLine = 'baseline: Approved PRD-2026-Q4, StRS-01, SyRS-01, IRS-01 (under baseline/) + Company role governance boundaries.'
   const constraintsLine = 'constraints: Read-only audit per named method skill; load the method skill first, read the artifact, '
     + 'check every check-id honestly, and return `## Verdict: pass` or `## Verdict: fail` '
     + 'followed by `### Checklist` and numbered `### Findings`.'
