@@ -31,14 +31,14 @@ intent: 记录用户 2026-12-27 授权系统化扫描并分批修复 _backlog/bu
 | [1223](../../_archive/fixed_bugs/BUG-1223-motion-final-full-eof-truncation-silent.md) | P1 | client | `readFinalFull` 两支都 `return text`：2000 行截断 eof 被忽略，无 warning | `tests/client/ux/company-resources.spec.ts` | B2-b |
 | [1221](../../_archive/fixed_bugs/BUG-1221-business-brief-swallows-text-after-path.md) | P1 | client | `bundlePathRe = /[^\s)]+/` 不按 CJK 停，紧贴路径的正文被吞 | `tests/client/ux/company-resources.spec.ts` | B2-c |
 | [1224](../../_archive/fixed_bugs/BUG-1224-business-brief-leaks-drafts-path.md) | P2 | client | sanitize 只剥 `.dsh-company` 前缀，`drafts/x.md#锚` 仍进外发 brief | `tests/client/ux/company-resources.spec.ts` | B2-c |
-| [1226](../../bugs/BUG-1226-cultivation-body-over-16000-wrong-copy.md) | P2 | client | `validateBodyLimit` 复用 `code:'workTooLong'` → resolveDraftProblem 显示 2000 字文案 | `tests/client/cultivation/cultivation-actions.spec.ts` | B3-a |
-| [1233](../../bugs/BUG-1233-cultivation-invalid-context-token-wrong-copy.md) | P2 | client | `validateContextToken` 复用 `code:'bodyEmpty'` → 显示「正文不能为空」 | `tests/client/cultivation/cultivation-actions.spec.ts` | B3-a |
-| [1227](../../bugs/BUG-1227-cultivation-journal-head-oldest-three.md) | P1 | client | `names.slice(0, HEAD_LIMIT)` 取升序最旧 3 篇，面板展示最新 3 条 → 退成文件名 | `tests/client/cultivation/cultivation-data.spec.ts` | B3-b |
-| [1228](../../bugs/BUG-1228-cultivation-rejected-record-loses-expectation.md) | P1 | client | mine 分支 rejected 只渲染 mineReason，不渲染 expectation/title/body | `tests/client/cultivation/cultivation-board.spec.ts` | B3-c |
-| [1229](../../bugs/BUG-1229-cultivation-suggestion-highlight-never-shown.md) | P2 | client | highlightId 只传 Inbox；跨角色 suggestion 落 Mine 无高亮 | `tests/client/cultivation/cultivation-board-actions.spec.ts` | B3-c |
-| [1231](../../bugs/BUG-1231-cultivation-empty-inbox-counts-open-as-handled.md) | P2 | client | handledCount 含 open mine → 空态说「已处理」同屏行写「待对方处理」 | `tests/client/cultivation/cultivation-board.spec.ts` | B3-c |
-| [1230](../../bugs/BUG-1230-cultivation-context-picker-lists-foreign-children.md) | P1 | client | `projectContextSessions` 不校验 parent===当前会话；HQ 工坊 seat/main 会话 id 比错 | `tests/client/cultivation/cultivation-context-data.spec.ts` | B3-d |
-| [1232](../../bugs/BUG-1232-cultivation-zh-receipt-english-suffix.md) | P2 | host | adopt/reject/duty-correct 的 catch 硬编码英文 `(note: …)` 后缀 | `tests/host/cultivation/cultivation-command.spec.ts` | B3-e |
+| [1226](../../_archive/fixed_bugs/BUG-1226-cultivation-body-over-16000-wrong-copy.md) | P2 | client | `validateBodyLimit` 复用 `code:'workTooLong'` → resolveDraftProblem 显示 2000 字文案 | `tests/client/cultivation/cultivation-actions.spec.ts` | B3-a |
+| [1233](../../_archive/fixed_bugs/BUG-1233-cultivation-invalid-context-token-wrong-copy.md) | P2 | client | `validateContextToken` 复用 `code:'bodyEmpty'` → 显示「正文不能为空」 | `tests/client/cultivation/cultivation-actions.spec.ts` | B3-a |
+| [1227](../../_archive/fixed_bugs/BUG-1227-cultivation-journal-head-oldest-three.md) | P1 | client | `names.slice(0, HEAD_LIMIT)` 取升序最旧 3 篇，面板展示最新 3 条 → 退成文件名 | `tests/client/cultivation/cultivation-data.spec.ts` | B3-b |
+| [1228](../../_archive/fixed_bugs/BUG-1228-cultivation-rejected-record-loses-expectation.md) | P1 | client | mine 分支 rejected 只渲染 mineReason，不渲染 expectation/title/body | `tests/client/cultivation/cultivation-board.spec.ts` | B3-c |
+| [1229](../../_archive/fixed_bugs/BUG-1229-cultivation-suggestion-highlight-never-shown.md) | P2 | client | highlightId 只传 Inbox；跨角色 suggestion 落 Mine 无高亮 | `tests/client/cultivation/cultivation-board-actions.spec.ts` | B3-c |
+| [1231](../../_archive/fixed_bugs/BUG-1231-cultivation-empty-inbox-counts-open-as-handled.md) | P2 | client | handledCount 含 open mine → 空态说「已处理」同屏行写「待对方处理」 | `tests/client/cultivation/cultivation-board.spec.ts` | B3-c |
+| [1230](../../_archive/fixed_bugs/BUG-1230-cultivation-context-picker-lists-foreign-children.md) | P1 | client | `projectContextSessions` 不校验 parent===当前会话；HQ 工坊 seat/main 会话 id 比错 | `tests/client/cultivation/cultivation-context-data.spec.ts` | B3-d |
+| [1232](../../_archive/fixed_bugs/BUG-1232-cultivation-zh-receipt-english-suffix.md) | P2 | host | adopt/reject/duty-correct 的 catch 硬编码英文 `(note: …)` 后缀 | `tests/host/cultivation/cultivation-command.spec.ts` | B3-e |
 | [1234](../../bugs/BUG-1234-strategy-panel-single-pending-slot-drops-selection.md) | P1 | client | `pendingCommitRef` 单槽覆盖：in-flight 时连选两项前一项丢 | `tests/client/startup/strategy-panel.spec.ts` | B4-a |
 | [1235](../../bugs/BUG-1235-strategy-options-unreadable-false-invalid-copy.md) | P2 | client | optionsUnreadable 时用 EMPTY options 判 invalid → 假「公司内容里已经没有这个值」 | `tests/client/startup/strategy-panel.spec.ts` | B4-a |
 | [1236](../../bugs/BUG-1236-strategy-panel-ignores-loaded-state.md) | P1 | client | StrategyPanel 不消费 face.loaded：未读即渲染「自动」值 + noOptions | `tests/client/startup/strategy-panel.spec.ts` | B4-a |
@@ -116,7 +116,7 @@ intent: 记录用户 2026-12-27 授权系统化扫描并分批修复 _backlog/bu
 |---|---|---|---|---|
 | B1 | 首修 09b64109；盲审补 3440e8cc | f4bfe53b | 逐卡见卡内证据；B1 8 套 91 用例绿、typecheck/lint/dup 绿、全量 pnpm test 5081 passed；盲审后首帧 loading 补修再复验 91 passed | PASS（首轮 BLOCKER=0，6 条非阻断；首帧 loading 补修 delta PASS BLOCKER=0） |
 | B2 | 首修 b487f1fc；盲审 blocker 修复 71b54bc9 | f4bfe53b | 逐卡见卡内证据；company-resources 23 用例绿、typecheck/lint/dup 绿、全量 pnpm test 5086 passed（delta 后 5096） | PASS（首轮 4 blocker → 全修后 delta 复验 BLOCKER=0） |
-| B3 | — | — | — | — |
+| B3 | 首修 33ec9ffa；盲审 blocker 修复 889da077 | f4bfe53b（B1/B2 同批归档）；B3 归档另一提交 | 逐卡见卡内证据；7 套 306 用例、typecheck/lint/dup 绿、全量 pnpm test 5096 passed | PASS（首轮 1 blocker → rejectLine 同族修后 delta 复验 BLOCKER=0） |
 | B4 | — | — | — | — |
 | B5 | — | — | — | — |
 | B6 | — | — | — | — |

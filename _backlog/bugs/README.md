@@ -10,14 +10,6 @@
 
 | 缺陷卡 | 严重级 | 状态 | 一句话 |
 |---|---|---|---|
-| [BUG-1226](BUG-1226-cultivation-body-over-16000-wrong-copy.md) | P2 | 调查中 | 培养正文超过 16000 字时显示错的校验文案（复用 workTooLong → 2000 字「工作事实」提示） |
-| [BUG-1227](BUG-1227-cultivation-journal-head-oldest-three.md) | P1 | 调查中 | 培养 journal 预览只读了最旧 3 篇的 head，面板展示的最近 3 条标题全退成文件名 |
-| [BUG-1228](BUG-1228-cultivation-rejected-record-loses-expectation.md) | P1 | 调查中 | 「我提交的」里 rejected 记录丢 expectation（也丢 title / body） |
-| [BUG-1229](BUG-1229-cultivation-suggestion-highlight-never-shown.md) | P2 | 调查中 | 跨角色 suggestion 提交成功后「刚记下」高亮永不出现（只 inbox 行渲染 highlightId） |
-| [BUG-1230](BUG-1230-cultivation-context-picker-lists-foreign-children.md) | P1 | 调查中 | 背景选择器列出 host 必然拒的子会话：不校验 parent===当前会话，HQ 工坊还拿错会话比对 |
-| [BUG-1231](BUG-1231-cultivation-empty-inbox-counts-open-as-handled.md) | P2 | 调查中 | 空收件箱把「待对方处理」的 open 建议算进「已处理」（共 N 条，已处理的在下面） |
-| [BUG-1232](BUG-1232-cultivation-zh-receipt-english-suffix.md) | P2 | 调查中 | 中文培养回执夹英文后缀：`(note: collaboration inbox update failed: …)` 未走 t() |
-| [BUG-1233](BUG-1233-cultivation-invalid-context-token-wrong-copy.md) | P2 | 调查中 | 非法 contextToken 复用 bodyEmpty 错误码 → 显示「正文不能为空」而非「背景引用不合法」 |
 | [BUG-1234](BUG-1234-strategy-panel-single-pending-slot-drops-selection.md) | P1 | 调查中 | StrategyPanel 的 pending 队列只有一个槽：一次保存未完成时连选两项，前一项被静默覆盖丢掉 |
 | [BUG-1235](BUG-1235-strategy-options-unreadable-false-invalid-copy.md) | P2 | 调查中 | startup-options 读不到时把已存的 productType/deliveryMode 误报为「公司内容里已经没有这个值」 |
 | [BUG-1236](BUG-1236-strategy-panel-ignores-loaded-state.md) | P1 | 调查中 | StrategyPanel 不看 face.loaded：首读前就渲染「自动」和「公司内容里还没有可选项」等假值 |
@@ -71,11 +63,11 @@
 | B2 | a | 1219,1225 | date-pending 排首；旧全员写法不匹配 → 占位排末 + 全员类归一（历史五人仍五人） | 2 || b487f1fc / 71b54bc9 |
 | B2 | b | 1220,1222,1223 | preview 只读 / eof 被忽略 / 全角停表缺 → finalFull + warning + 补全角 | 2 || b487f1fc |
 | B2 | c | 1221,1224 | brief 路径吞 CJK / 漏 drafts 锚 → 路径字符集止 CJK + 清 drafts/锚 | 2 || 71b54bc9 |
-| B3 | a | 1226,1233 | 错误码复用 → 独立 code + 双语 | 3 | — |
-| B3 | b | 1227 | head 取最旧 3、展示最新 3 → 最新 HEAD_LIMIT 同源 | 3 | — |
-| B3 | c | 1228,1229,1231 | mine rejected 缺字段 / 高亮不进 Mine / handled 含 open → 补字段、传 highlightId、只数 processed/adopted | 3 | — |
-| B3 | d | 1230 | picker 不校验 parent / 工坊 id 比错 → 只列 host 接受 + 统一会话 id | 3 | — |
-| B3 | e | 1232 | 回执英文后缀 → t() 双侧 | 3 | — |
+| B3 | a | 1226,1233 | 错误码复用 → 独立 code + 双语 | 3 || 33ec9ffa / 889da077 |
+| B3 | b | 1227 | head 取最旧 3、展示最新 3 → 最新 HEAD_LIMIT 同源 | 3 || 33ec9ffa |
+| B3 | c | 1228,1229,1231 | mine rejected 缺字段 / 高亮不进 Mine / handled 含 open → 补字段、传 highlightId、只数 processed/adopted | 3 || 33ec9ffa |
+| B3 | d | 1230 | picker 不校验 parent / 工坊 id 比错 → 只列 host 接受 + 统一会话 id | 3 || 33ec9ffa |
+| B3 | e | 1232 | 回执英文后缀 → t() 双侧 | 3 || 33ec9ffa |
 | B4 | a | 1234,1235,1236 | pending 单槽 / unreadable 误报 invalid / 不看 loaded → 队列 + 跳过 invalid + loading | 4 | — |
 | B4 | b | 1240 | auto 哨兵冲突 → 显式 clear 表达 | 4 | — |
 | B4 | c | 1239,1241 | 只订 status / composed 永久缓存 → 渲染依赖 selector + 每次 load 重读 | 4 | — |

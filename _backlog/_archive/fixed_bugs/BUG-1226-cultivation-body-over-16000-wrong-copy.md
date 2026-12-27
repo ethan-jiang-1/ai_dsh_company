@@ -1,14 +1,16 @@
 ---
-status: 修复就绪
+status: 已修
 severity: P2
 opened: 2026-12-27
 ---
 
 # BUG-1226：培养正文超过 16000 字时显示错的校验文案（复用 workTooLong → 2000 字「工作事实」提示）
 
-> 严重级别：P2（文案错：16000 上限被说成 2000 字工作事实限制）｜发现：2026-12-27｜状态：修复就绪
+> 严重级别：P2（文案错：16000 上限被说成 2000 字工作事实限制）｜发现：2026-12-27｜状态：已修（889da077）｜授权：用户 2026-12-27（系统化扫描并分批修复 _backlog/bugs 46 张）｜审查：agent（独立盲审 33ec9ffa → 889da077 复验）— PASS（BLOCKER=0；首轮 1 blocker 全修后 delta 复验通过）
 >
-> 来源：[用户故事第三轮](../research/user-story-e2e-round3/README.md) · 缺陷总表 [2026-12-27-defect-tally](../research/user-story-e2e-round3/2026-12-27-defect-tally.md)
+> 来源：[用户故事第三轮](../../research/user-story-e2e-round3/README.md) · 缺陷总表 [2026-12-27-defect-tally](../../research/user-story-e2e-round3/2026-12-27-defect-tally.md)
+>
+> **留痕**：commit 889da0779c3dc42a82a4f73aa2ad5b125a352f9c
 
 ## 症状
 
@@ -45,3 +47,10 @@ client 纯函数。载体：`tests/client/contract/cultivation-actions*.spec.ts`
 ## 已修判定
 
 16001 字 → 显示「补充说明不得超过 16000 字」；非法 contextToken 显示其真实文案。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/client/contract/cultivation-actions.ts`、`packages/company-pack/src/client/contract/cultivation-copy.ts`、`tests/client/cultivation/cultivation-actions.spec.ts`
+- 红：修复前（未改产品代码、只加入带 BUG-1226 的回归测试）运行 `npx vitest run tests/client/cultivation/cultivation-actions.spec.ts -t "BUG-1226"` 实测 1 failed | 1 passed | 27 skipped (29)（16000 字文案曾错用 workTooLong；盲审补同族 rejectLine 非法 id 仍挂 reason code）；同一条命令修复后绿。
+- 绿：运行 `npx vitest run tests/client/cultivation/cultivation-actions.spec.ts -t "BUG-1226"` 实测 2 passed | 27 skipped (29)；同批 7 套 306 用例、typecheck/lint/dup 绿、全量 pnpm test 5096 passed。
+- 提交：commit 889da0779c3dc42a82a4f73aa2ad5b125a352f9c

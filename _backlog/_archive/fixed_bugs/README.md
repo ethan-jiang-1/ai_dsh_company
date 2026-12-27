@@ -1,11 +1,19 @@
 # fixed_bugs/ · 已修复缺陷卡（L0 热池）
 
-从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 156 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN+`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
+从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 164 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN+`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
 
 ## L0 热池清单（按编号倒序）
 
 | BUG | 状态 | opened | 标题 |
 |---|---|---|---|
+| [BUG-1233](BUG-1233-cultivation-invalid-context-token-wrong-copy.md) | 已修 | 2026-12-27 | BUG-1233：非法 contextToken 复用 bodyEmpty 错误码 → 显示「正文不能为空」而非「背景引用不合法」 |
+| [BUG-1232](BUG-1232-cultivation-zh-receipt-english-suffix.md) | 已修 | 2026-12-27 | BUG-1232：中文培养回执夹英文后缀：`(note: collaboration inbox update failed: …)` 未走 t() |
+| [BUG-1231](BUG-1231-cultivation-empty-inbox-counts-open-as-handled.md) | 已修 | 2026-12-27 | BUG-1231：空收件箱把「待对方处理」的 open 建议算进「已处理」（共 N 条，已处理的在下面） |
+| [BUG-1230](BUG-1230-cultivation-context-picker-lists-foreign-children.md) | 已修 | 2026-12-27 | BUG-1230：背景选择器列出 host 必然拒的子会话：不校验 parent===当前会话，HQ 工坊还拿错会话比对 |
+| [BUG-1229](BUG-1229-cultivation-suggestion-highlight-never-shown.md) | 已修 | 2026-12-27 | BUG-1229：跨角色 suggestion 提交成功后「刚记下」高亮永不出现（只 inbox 行渲染 highlightId） |
+| [BUG-1228](BUG-1228-cultivation-rejected-record-loses-expectation.md) | 已修 | 2026-12-27 | BUG-1228：「我提交的」里 rejected 记录丢 expectation（也丢 title / body） |
+| [BUG-1227](BUG-1227-cultivation-journal-head-oldest-three.md) | 已修 | 2026-12-27 | BUG-1227：培养 journal 预览只读了最旧 3 篇的 head，面板展示的最近 3 条标题全退成文件名 |
+| [BUG-1226](BUG-1226-cultivation-body-over-16000-wrong-copy.md) | 已修 | 2026-12-27 | BUG-1226：培养正文超过 16000 字时显示错的校验文案（复用 workTooLong → 2000 字「工作事实」提示） |
 | [BUG-1256](BUG-1256-attention-count-includes-completions.md) | 已修 | 2026-12-27 | BUG-1256：「待你拍板」计数把 completion 通知也算进去：1 条完成通知 → 显示「1 项待你拍板」 |
 | [BUG-1251](BUG-1251-guide-pending-cta-lands-on-wrong-subview.md) | 已修 | 2026-12-27 | BUG-1251：今日案头「立即处理」只 openTab(company-ops) 不选 attention 子视图 → 落在别的子视图上 |
 | [BUG-1249](BUG-1249-subagent-history-targets-unbounded.md) | 已修 | 2026-12-27 | BUG-1249：subagentHistoryTargets 只限深度不限总量：无 cap/capped 计数，可拉起 N 次 pageHistory |

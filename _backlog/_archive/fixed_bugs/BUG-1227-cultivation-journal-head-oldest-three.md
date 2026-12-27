@@ -1,14 +1,16 @@
 ---
-status: 修复就绪
+status: 已修
 severity: P1
 opened: 2026-12-27
 ---
 
 # BUG-1227：培养 journal 预览只读了最旧 3 篇的 head，面板展示的最近 3 条标题全退成文件名
 
-> 严重级别：P1（用户可见事实错：最新 3 条 journal 的标题读不到）｜发现：2026-12-27｜状态：修复就绪
+> 严重级别：P1（用户可见事实错：最新 3 条 journal 的标题读不到）｜发现：2026-12-27｜状态：已修（33ec9ffa）｜授权：用户 2026-12-27（系统化扫描并分批修复 _backlog/bugs 46 张）｜审查：agent（独立盲审 33ec9ffa → 889da077 复验）— PASS（BLOCKER=0；首轮 1 blocker 全修后 delta 复验通过）
 >
-> 来源：[用户故事第三轮](../research/user-story-e2e-round3/README.md) · 缺陷总表 [2026-12-27-defect-tally](../research/user-story-e2e-round3/2026-12-27-defect-tally.md)
+> 来源：[用户故事第三轮](../../research/user-story-e2e-round3/README.md) · 缺陷总表 [2026-12-27-defect-tally](../../research/user-story-e2e-round3/2026-12-27-defect-tally.md)
+>
+> **留痕**：commit 33ec9ffa9d31ccc83b8b29eea015f04cc0e23fad
 
 ## 症状
 
@@ -46,3 +48,10 @@ client 纯函数。载体：`tests/client/contract/cultivation-data*.spec.ts`。
 ## 已修判定
 
 5 篇 journal 的最近 3 行都显示真标题；未选中的旧篇仍不强读。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/client/contract/cultivation-data.ts`、`tests/client/cultivation/cultivation-data.spec.ts`
+- 红：修复前（未改产品代码、只加入带 BUG-1227 的回归测试）运行 `npx vitest run tests/client/cultivation/cultivation-data.spec.ts -t "BUG-1227"` 实测 1 failed | 31 skipped (32)（head 取升序最旧 3 篇，最新 3 条标题退成文件名）；同一条命令修复后绿。
+- 绿：运行 `npx vitest run tests/client/cultivation/cultivation-data.spec.ts -t "BUG-1227"` 实测 1 passed | 31 skipped (32)；同批 7 套 306 用例、typecheck/lint/dup 绿、全量 pnpm test 5096 passed。
+- 提交：commit 33ec9ffa9d31ccc83b8b29eea015f04cc0e23fad

@@ -32,14 +32,14 @@ intent: 一页看全本轮抓到的缺陷与聚类，逐条可点回卡；只报
 
 ### cultivation 培养（BUG-1226..1233）
 
-| [BUG-1226](../../bugs/BUG-1226-cultivation-body-over-16000-wrong-copy.md) | P2 | 培养正文超过 16000 字时显示错的校验文案（复用 workTooLong → 2000 字「工作事实」提示） |
-| [BUG-1227](../../bugs/BUG-1227-cultivation-journal-head-oldest-three.md) | P1 | 培养 journal 预览只读了最旧 3 篇的 head，面板展示的最近 3 条标题全退成文件名 |
-| [BUG-1228](../../bugs/BUG-1228-cultivation-rejected-record-loses-expectation.md) | P1 | 「我提交的」里 rejected 记录丢 expectation（也丢 title / body） |
-| [BUG-1229](../../bugs/BUG-1229-cultivation-suggestion-highlight-never-shown.md) | P2 | 跨角色 suggestion 提交成功后「刚记下」高亮永不出现（只 inbox 行渲染 highlightId） |
-| [BUG-1230](../../bugs/BUG-1230-cultivation-context-picker-lists-foreign-children.md) | P1 | 背景选择器列出 host 必然拒的子会话：不校验 parent===当前会话，HQ 工坊还拿错会话比对 |
-| [BUG-1231](../../bugs/BUG-1231-cultivation-empty-inbox-counts-open-as-handled.md) | P2 | 空收件箱把「待对方处理」的 open 建议算进「已处理」（共 N 条，已处理的在下面） |
-| [BUG-1232](../../bugs/BUG-1232-cultivation-zh-receipt-english-suffix.md) | P2 | 中文培养回执夹英文后缀：`(note: collaboration inbox update failed: …)` 未走 t() |
-| [BUG-1233](../../bugs/BUG-1233-cultivation-invalid-context-token-wrong-copy.md) | P2 | 非法 contextToken 复用 bodyEmpty 错误码 → 显示「正文不能为空」而非「背景引用不合法」 |
+| [BUG-1226](../../_archive/fixed_bugs/BUG-1226-cultivation-body-over-16000-wrong-copy.md) | P2 | 培养正文超过 16000 字时显示错的校验文案（复用 workTooLong → 2000 字「工作事实」提示） |
+| [BUG-1227](../../_archive/fixed_bugs/BUG-1227-cultivation-journal-head-oldest-three.md) | P1 | 培养 journal 预览只读了最旧 3 篇的 head，面板展示的最近 3 条标题全退成文件名 |
+| [BUG-1228](../../_archive/fixed_bugs/BUG-1228-cultivation-rejected-record-loses-expectation.md) | P1 | 「我提交的」里 rejected 记录丢 expectation（也丢 title / body） |
+| [BUG-1229](../../_archive/fixed_bugs/BUG-1229-cultivation-suggestion-highlight-never-shown.md) | P2 | 跨角色 suggestion 提交成功后「刚记下」高亮永不出现（只 inbox 行渲染 highlightId） |
+| [BUG-1230](../../_archive/fixed_bugs/BUG-1230-cultivation-context-picker-lists-foreign-children.md) | P1 | 背景选择器列出 host 必然拒的子会话：不校验 parent===当前会话，HQ 工坊还拿错会话比对 |
+| [BUG-1231](../../_archive/fixed_bugs/BUG-1231-cultivation-empty-inbox-counts-open-as-handled.md) | P2 | 空收件箱把「待对方处理」的 open 建议算进「已处理」（共 N 条，已处理的在下面） |
+| [BUG-1232](../../_archive/fixed_bugs/BUG-1232-cultivation-zh-receipt-english-suffix.md) | P2 | 中文培养回执夹英文后缀：`(note: collaboration inbox update failed: …)` 未走 t() |
+| [BUG-1233](../../_archive/fixed_bugs/BUG-1233-cultivation-invalid-context-token-wrong-copy.md) | P2 | 非法 contextToken 复用 bodyEmpty 错误码 → 显示「正文不能为空」而非「背景引用不合法」 |
 
 ### startup / preset（BUG-1234..1241）
 

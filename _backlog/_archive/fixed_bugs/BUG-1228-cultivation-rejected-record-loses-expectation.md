@@ -1,14 +1,16 @@
 ---
-status: 修复就绪
+status: 已修
 severity: P1
 opened: 2026-12-27
 ---
 
 # BUG-1228：「我提交的」里 rejected 记录丢 expectation（也丢 title / body）
 
-> 严重级别：P1（内容丢失：被拒的建议只剩 reason，看不到自己提了什么）｜发现：2026-12-27｜状态：修复就绪
+> 严重级别：P1（内容丢失：被拒的建议只剩 reason，看不到自己提了什么）｜发现：2026-12-27｜状态：已修（33ec9ffa）｜授权：用户 2026-12-27（系统化扫描并分批修复 _backlog/bugs 46 张）｜审查：agent（独立盲审 33ec9ffa → 889da077 复验）— PASS（BLOCKER=0；首轮 1 blocker 全修后 delta 复验通过）
 >
-> 来源：[用户故事第三轮](../research/user-story-e2e-round3/README.md) · 缺陷总表 [2026-12-27-defect-tally](../research/user-story-e2e-round3/2026-12-27-defect-tally.md)
+> 来源：[用户故事第三轮](../../research/user-story-e2e-round3/README.md) · 缺陷总表 [2026-12-27-defect-tally](../../research/user-story-e2e-round3/2026-12-27-defect-tally.md)
+>
+> **留痕**：commit 33ec9ffa9d31ccc83b8b29eea015f04cc0e23fad
 
 ## 症状
 
@@ -44,3 +46,10 @@ mine 分支与 processed 一样展示 expectation（及 title/body 摘要）；�
 ## 已修判定
 
 rejected 行必含 expectation；pending/adopted 行不回归。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/client/cultivation/CultivationBoardSections.tsx`、`tests/client/cultivation/cultivation-board.spec.ts`
+- 红：修复前（未改产品代码、只加入带 BUG-1228 的回归测试）运行 `npx vitest run tests/client/cultivation/cultivation-board.spec.ts -t "BUG-1228"` 实测 1 failed | 52 skipped (53)（mine rejected 只剩 reason，expectation/title/body 全丢）；同一条命令修复后绿。
+- 绿：运行 `npx vitest run tests/client/cultivation/cultivation-board.spec.ts -t "BUG-1228"` 实测 1 passed | 52 skipped (53)；同批 7 套 306 用例、typecheck/lint/dup 绿、全量 pnpm test 5096 passed。
+- 提交：commit 33ec9ffa9d31ccc83b8b29eea015f04cc0e23fad
