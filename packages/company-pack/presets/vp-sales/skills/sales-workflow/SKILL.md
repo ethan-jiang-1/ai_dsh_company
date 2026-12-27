@@ -16,7 +16,7 @@ The end-to-end rhythm for any market judgment / customer analysis / pricing task
    not applicable → fail-closed and report the gap; discount / gross-margin lines are in `policy-lines.md`.
 4. **Draft**: one-page `<company-content>/templates/decision-memo.md`, saved to `.dsh-company/deliverables/<slug>/drafts/vp-sales.md`; conclusion first; when "no one will buy" holds,
    exercise veto in the conclusion.
-5. **Receipt**: report status and revisions to the task board; append minutes to `.dsh-company/kb/vp-sales/journal/` — **no journal entry = task not done**; do not claim completion (hard gate; two observed misses during execution, tightened 2026-09-25). When reviewing someone else's draft,
+5. **Receipt**: report status and revisions to the task board; append minutes to `.dsh-company/kb/vp-sales/journal/` — **no journal entry = task not done**; do not claim completion (hard gate). When reviewing someone else's draft,
    **questions stop at labeling nature** (source, nature, executability); do not ask them to change numbers; if they change the judgment criteria per my feedback,
    the corresponding retention is withdrawn for that round.
 

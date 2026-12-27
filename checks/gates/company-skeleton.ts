@@ -1,14 +1,14 @@
 // 状态：常驻（门禁模块，由 run-gates.ts 装配；跑法 = pnpm verify）
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import type { GateContext } from './lib/worktree-files.ts'
 
 // ── 2c-ter. 插件内容随包分发（company-skeleton，2026-11-01 v3 重写）──────────────
 // 为什么：0.5.0 把手册/模板当“骨架”复制进 workspace，导致插件内容跑到 公司状态。v3 起：
 // 只读内容住 pack `content/`；workspace 只有 `.dsh-company/` 状态/产物；没有 launcher/bin。
-// 本门禁钉：① files 带 content/**；② 该带的内容件在场；③ 不把 workspace/** 或 bin 打进包；
-// ④ dev workspace 若在场，不得再有根 AGENTS.md/templates（旧形状残留要清理）；
-// ⑤ 仓根不得存在 `.dsh-company`——已初始化公司盘会成为 dev:team/嵌套盘的祖先并劫持锚点（BUG-757）。
+// 本门禁钉：① 该带的 content/** 内容件在场；② dev workspace 若在场，不得再有根 AGENTS.md/templates（旧形状残留要清理）；
+// ③ 仓根不得存在 `.dsh-company`——已初始化公司盘会成为 dev:team/嵌套盘的祖先并劫持锚点（BUG-757）。
+// 注：package.json 的 files/bin 断言唯一归属 checks/gates/pack-shape.ts（此处不再重复）。
 // 负例留证 2026-12-18：盲审发现 host-composition 测试空 DSH_COMPANY_HOME 回退 cwd 重生根盘 →
 // 加上本拒绝分支后 `pnpm verify` 红；修测试 cwd 隔离并移走根盘后绿。
 export function run({ root, ok, fail }: GateContext): void {
@@ -28,16 +28,7 @@ export function run({ root, ok, fail }: GateContext): void {
     ...ROLES.map(role => `${CONTENT}/charters/${role}.md`),
     ...['company.md', 'org.md', 'owners.md', 'motion-ledger.md'].map(file => `${CONTENT}/state/${file}`),
   ]
-  const pkg = JSON.parse(readFileSync(join(root, PACK, 'package.json'), 'utf8')) as {
-    files?: unknown
-    bin?: unknown
-  }
-  const files = Array.isArray(pkg.files) ? pkg.files.filter((item): item is string => typeof item === 'string') : []
   const problems: string[] = []
-  if (!files.includes('content/**')) problems.push('package.json 的 files 缺 content/**——第三方装了插件却没有手册/模板/默认章程')
-  if (files.includes('workspace/**')) problems.push('files 仍带 workspace/**——只读内容已迁到 content/')
-  if (files.some(file => file.startsWith('bin/'))) problems.push('files 仍带 bin/**——产品包不得有启动器')
-  if (pkg.bin !== undefined) problems.push('package.json 仍有 bin 字段——启动入口是 dsh --profile company')
   for (const rel of required) {
     if (!existsSync(join(root, rel))) problems.push(`${rel} 缺失（插件只读内容不完整）`)
   }

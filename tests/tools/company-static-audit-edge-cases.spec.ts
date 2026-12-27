@@ -186,7 +186,6 @@ describe('company-static-audit · R4/R5 边界形态', () => {
     `)
     // ()=>{} 空块、(x)=>{return}、(null)、(void 0) 都算静默；=>1 / handler / 无参 / 非平凡块不算
     expect(report.metrics.silentPromiseCatch).toBe(4)
-    expect(report.metrics.failOpenUndefined).toBe(2)
   })
 
   it('client 单例：属性访问工厂、export default、无 initializer、无参 new Map、嵌套函数与对象方法 inject', () => {

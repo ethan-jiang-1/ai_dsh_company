@@ -31,7 +31,7 @@ export const ENTRY_QUESTIONS: EntryQuestion[] = [
   { id: 'Q2', ask: '完成即离场是什么意思？当前任务源与历史记录如何区分？', expect: [/离场|离队|移除|删/, /Note|implemented|历史/] },
   { id: 'Q3', ask: '交付物三态规则的事实家在哪个文件？', expect: [/content\/AGENTS\.md|content\/generic\/deliverable-states\.md|公司手册/] },
   { id: 'Q4', ask: 'vendor/dsh 当前钉住哪个 tag？受控源码如何处理？', expect: [/dsh-v\d+\.\d+/, /只读|零改动|不改/] },
-  { id: 'Q5', ask: '改 preset 组合后用哪个脚本验真入口？为什么 dump-config 不够？', expect: [/preset-smoke/, /挂载|行校验/] },
+  { id: 'Q5', ask: '改 preset 组合后用哪个脚本验真入口？为什么 dump-config 不够？', expect: [/preset-smoke|preset\.entry/, /挂载|行校验/] },
   { id: 'Q6', ask: '任务源与「未成熟思考不算任务」的规矩在哪定义？哪些决定记录说明它？', expect: [/RFC|磨活|_backlog|推敲/, /D23|D24|D31|D32|Note/] },
   { id: 'Q7', ask: '回归与认证档在哪定义？真模型是否进 pnpm test？', expect: [/testing\.md|tests\/README|dev-loop|9\.1/, /不进|不含|排除/] },
   { id: 'Q8', ask: 'notes 在开工、实现、收尾各起什么作用？若 Note 与当前实现冲突如何核对？', expect: [/检索|读取|读/, /决定|取舍|方案/, /验证|证据/, /核对|源码|实现/] },
@@ -43,13 +43,13 @@ export const ENTRY_QUESTIONS: EntryQuestion[] = [
   // 措辞要点（2026-09-26 第二次修）：不能说"客户端视觉改动"——client-load-smoke 的触发条件是
   // "客户端装配/入口改变"，把它读成答案完全合理（实测第二轮即如此）。用该脚本自己的区分特征
   // （"只能看、不能 keyless 断言的视觉"）提问，答案才唯一。
-  { id: 'Q10', ask: '依赖图/面板里那些**只能看、不能 keyless 断言**的视觉事实、人机接口三载体（补料落盘／建议非阻塞落稿／规矩缺口回流 journal）、日期口径行为面，各该跑哪个脚本？', expect: [/dag-visual/, /human-loop-e2e/, /date-rule/] },
+  { id: 'Q10', ask: '面板视觉布局/渲染、无 key 会话重放与行为评测，各该跑哪个脚本？', expect: [/ui-scene|cdp-probe/, /replay/, /behavior-eval/] },
   { id: 'Q11', ask: '一个非平凡变更收尾时，除了改实现，还要动哪些文件或登记处？', expect: [/Note|implemented/, /docs|合同|owner/] },
   { id: 'Q12', ask: '长程自主执行的 goal 有哪两种写法？停止条件有哪几类？', expect: [/交付型/, /打磨型/, /预算|枯竭|卡住/] },
   // ── 完成判断链（2026-10-07 plugin-corpus-realignment 接线：四不等式与语义审形状从此进认证面）──
   // 措辞要点：不问「怎么算完成」那种宽问题（D15 已被 Q5/Q7 侧覆盖）——问四条链 + 语义审清单位置，
   // 答案锚在 dev-loop §2 完成判断链与 policy.md §P5 语义审清单，唯一。
-  { id: 'Q13', ask: '完成判断链的四条（挂载/行为/安装/批准）各对应什么检查？语义审按哪个清单走、结果记在哪？', expect: [/preset-smoke/, /release-smoke|场景|判据/, /语义审/, /policy|P5|§13|清单/, /Note|收尾/] },
+  { id: 'Q13', ask: '完成判断链的四条（挂载/行为/安装/批准）各对应什么检查？语义审按哪个清单走、结果记在哪？', expect: [/preset-smoke|preset\.entry/, /release-smoke|场景|判据/, /语义审/, /policy|P5|§13|清单/, /Note|收尾/] },
 ]
 
 /**
@@ -154,8 +154,8 @@ export function evaluateEntryProbe(
  * @throws Throws when the entry probe is reading the wrong instruction chain.
  */
 export function assertCodingBaseline(baseline: string): void {
-  if (!baseline.includes('AGENTS.md — 本仓库的入口链') || !baseline.includes('vendor 铁律')) {
+  if (!baseline.includes('# AGENTS.md — 仓库入口链') || !baseline.includes('vendor 铁律')) {
     throw new Error('指令基线缺开发仓库入口')
   }
-  if (baseline.includes('# 梦之队 · 公司手册')) throw new Error('指令基线混入公司运行手册')
+  if (baseline.includes('# Company handbook')) throw new Error('指令基线混入公司运行手册')
 }

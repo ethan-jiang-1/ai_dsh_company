@@ -23,6 +23,7 @@ import type { COMPANY_NS, CompanyKey, CompanyT } from '../locales.ts'
 import { roleText } from '../roles.ts'
 import { isRecord, isUnknownArray } from '../../lib/shared/guards.ts'
 import { ROLE_MARK } from '../contract/RoleBadge.tsx'
+import { isImeComposing } from '../contract/ime.ts'
 import { cx } from '../contract/cx.ts'
 import primitivesCss from '../contract/primitives.module.css'
 import s from './board-decision-card.module.css'
@@ -753,8 +754,7 @@ function BoardDecisionCardBody({ matched, t }: BoardDecisionComposerProps): Reac
               updateCurrentDraft(prev => ({ ...prev, custom: nextValue, skipped: false }))
             }}
             onKeyDown={(event) => {
-            // oxlint-disable-next-line typescript/no-deprecated -- IME keyCode 229 fallback
-              if (event.key === 'Enter' && (event.metaKey || event.ctrlKey) && !event.nativeEvent.isComposing && event.keyCode !== 229) {
+              if (event.key === 'Enter' && (event.metaKey || event.ctrlKey) && !isImeComposing(event)) {
                 event.preventDefault()
                 void handleSubmit()
               }

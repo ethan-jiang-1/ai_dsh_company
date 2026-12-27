@@ -21,6 +21,7 @@ import {
 } from '../contract/startup-types.ts'
 import type { StartupFace, StartupStore } from '../contract/startup-store.ts'
 import { cx } from '../contract/cx.ts'
+import { isImeComposing } from '../contract/ime.ts'
 import s from './StrategyPanel.module.css'
 import { errorMessage } from '../../lib/shared/error-message.ts'
 
@@ -152,8 +153,7 @@ function StrategyRow({ row, t, onPick, onWiki, busy, wikiCheck, checkCurrent, te
                   onWiki(next === '' ? null : next)
                 }}
                 onKeyDown={(event) => {
-                  // oxlint-disable-next-line typescript/no-deprecated -- IME keyCode 229 fallback for engines without isComposing.
-                  if (event.key === 'Enter' && !event.nativeEvent.isComposing && event.keyCode !== 229) {
+                  if (event.key === 'Enter' && !isImeComposing(event)) {
                     event.currentTarget.blur()
                     return
                   }

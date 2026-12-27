@@ -36,7 +36,7 @@ pnpm verify && pnpm test && pnpm typecheck
 
 > **dev 公司盘的 git 作用域**：`company-workspace/` 嵌在本仓 git root 下时，vendor 回合文件卡会把父仓库的并发改动算进本回合；`bundle:init` 幂等建 `company-workspace/.git` 并在盘内忽略 `.dsh-company/`，使回合只由 recorder 的逐写捕获供给（工具 = `tools/dev/workspace-git-root.ts --check`，判据 = BUG-574 卡内的 `## 已修判定`）。
 >
-> **前置边界**：仅跑 `pnpm verify`（跳过全量构建）时需先执行 `pnpm -C vendor/dsh install --frozen-lockfile --ignore-scripts`（门禁经 vendor 锚解析 `js-yaml`/`mdast`）；CI 全量认证平台 = macOS-only。
+> **前置边界**：仅跑 `pnpm verify`（跳过全量构建）时需先执行 `pnpm -C vendor/dsh install --frozen-lockfile --ignore-scripts`（门禁经 vendor 锚解析 `js-yaml`/`mdast`）；GitHub CI 跑 Linux `ubuntu-latest`（`fresh-clone.yml`），本地开发在 macOS 验证。
 
 启动隔离观察窗并做最小真挂载验收：
 
@@ -113,7 +113,7 @@ tsx tools/dev/setup.ts --step pack           # company-pack tsc -b + tsdown + cl
 - **一次性 profile 退出**：headless 用途优先用 shipped `headless`；自定义 profile 在 profile patch 把
   `hmr` row 设为 `disabled: true`（见 [run-ops.md §2](./run-ops.md#2-调试阶梯组合层--会话层不跳层)）。
 - **品牌（皮肤入口）**：`DSH_CLIENT_TITLE` 是构建期环境变量，同时决定**浏览器标签页标题**
-  （`apps/web/vite.config.ts`）与**应用内主标题**（`ui-layout/src/client/AppFrame.tsx:192`）——
+  （`apps/web/vite.config.ts`）与**应用内主标题**（`ui-layout/src/client/AppFrame.tsx:282`）——
   `tools/dev/setup.ts` 的 `vendor-runtime` 与 `web` 两步均注入该变量。侧栏品牌名走插槽
   `sidebar.brand.name`，由 pack 自己的 client 面接管。
 - **上线前必跑 preset 冒烟**（两道防线）：

@@ -859,7 +859,7 @@ test('handbook-budget 与 env.sh Seatbelt 失败保持 fail-closed', () => {
     const wfPath = join(root, 'packages/company-pack/content/contracts/workflow.md')
     const origWf = readFileSync(wfPath, 'utf8')
     writeFileSync(wfPath, `${origWf}\n${'x'.repeat(3000)}\n`)
-    assertFail('handbook-budget：角色合成总常驻超 23296B → 红', run(handbookBudget, root), 'vp-eng')
+    assertFail('handbook-budget：角色合成总常驻超 22528B → 红', run(handbookBudget, root), 'vp-eng')
     rmSync(wfPath, { force: true })
     assertFail('handbook-budget：host 常驻合同缺失 → 红', run(handbookBudget, root), 'host 常驻合同文件缺失')
     writeFileSync(wfPath, origWf)

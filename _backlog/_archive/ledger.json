@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-23T23:07:32.474Z",
-  "watermark": {"maxPrunedBugId":1072,"maxPrunedIssueDate":"2026-11-29"},
+  "updatedAt": "2026-12-27T09:54:10.430Z",
+  "watermark": {"maxPrunedBugId":1197,"maxPrunedIssueDate":"2026-11-30"},
   "epochs": [
     {
       "id": "epoch-001",
@@ -73,6 +73,18 @@
       "nonFixedBugIds": [940],
       "postRatchetBugIntervals": [[865,874],[876,939],[941,1072]],
       "settledIssues": ["2026-11-29-eval-wave1-diet-and-minefield-oracle","2026-11-29-eval-wave2-dsh-sdk-eval-harness","2026-11-29-eval-wave3-behavioral-corpus-and-verifier-calibration"],
+      "research": []
+    },
+    {
+      "id": "epoch-007",
+      "gcAt": "2026-12-27T09:54:10.430Z",
+      "parentSha": "21a79521bffd8bb52235954d6894a6bd0a298fbf",
+      "prunedCount": 133,
+      "prunedBytes": 540546,
+      "bugIntervals": [[1073,1197]],
+      "nonFixedBugIds": [],
+      "postRatchetBugIntervals": [[1073,1197]],
+      "settledIssues": ["2026-11-29-eval-wave4-tool-diet-rule-metabolism-and-escape-ledger","2026-11-29-test-assets-wave1-probe-diet-and-speedup","2026-11-29-test-assets-wave2-client-slot-runtime","2026-11-29-test-assets-wave3-host-testkit-and-lanes","2026-11-29-test-assets-wave4-dsh-replay-snapshot","2026-11-30-backlog-note-handoff-boundary","2026-11-30-dsh-five-step-ladder-gap-closure","2026-11-30-notes-corpus-disposition"],
       "research": []
     }
   ]

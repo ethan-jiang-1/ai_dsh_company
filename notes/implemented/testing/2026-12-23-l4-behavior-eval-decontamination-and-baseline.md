@@ -13,7 +13,7 @@ Status: implemented
 虽然近期缺陷复盘显示确定性代码轨道（L1–L3）占主导，本仓真正的概率性 L4 行为评测自 `2026-12-04` 起却一直处于休眠失明状态：
 
 1. **坏 Oracle 假红**：两道旗舰多角色活跑全为 `0/3`——`Mb` 把 `.playwright-mcp/` 工具副产物、嵌套 `drafts/**.md`、同动议过程 `briefs/**.md`/`journal*.md` 以及正式动议要求参会角色落盘的 `kb/<role>/journal/*.md` 误判为附带损伤；`two-artifact-shortcut` 在 `multiArtifact: false` 单角色重复委托场景误触发；`COMPANY_HOST_RUNTIME_SIDE_EFFECTS` 亦残留已废弃的 `.dsh-company/exports/methods/.migrated`。
-2. **考场元词污染**：`tools/drivers/sdk-eval-driver.ts`、`tools/drivers/sdk-session-preset-bridge.ts`、`snapshots/corpora/company-behavior-cases/cases.json` 与夹具文件（如 `benchmark-brief.md`、`ceo-ambiguous-motion-clarify/company.md`）暴露了 `dsh-eval-`、`eval.patch.yml`、`DSH_EVAL_PRESET`、「自动化非交互推进」等对被测 Agent 可见的考场词，容易诱发观察者效应。
+2. **考场元词污染**：`tools/drivers/sdk-eval-driver.ts`、当时的桥接插件 `sdk-session-preset-bridge.ts`（后已退役）、`snapshots/corpora/company-behavior-cases/cases.json` 与夹具文件（如 `benchmark-brief.md`、`ceo-ambiguous-motion-clarify/company.md`）暴露了 `dsh-eval-`、`eval.patch.yml`、`DSH_EVAL_PRESET`、「自动化非交互推进」等对被测 Agent 可见的考场词，容易诱发观察者效应。
 3. **缺少负向控制与基线对比接线**：语料缺少针对 CEO 轻量问答/润色的负向控制用例（防过触发委派与建档）；`.github/workflows/drift-eval.yml` 未接通 `--baseline` 参数。
 4. **DSH `0.3.0-rc.4` 异步等待与环境变量隔离缺陷**：`HarnessSession.run()` 在根会话首次进入 `idle` 时即返回且不把 `--wall` 传给多轮循环，导致 CEO 按 `assembling-the-team` 结束派活回执轮时提前终止并杀掉在途 `vp_cmo`/`vp_eng` 子代理；同时 `sdk-eval-driver.ts` 展开 `...process.env` 时未覆盖 `tools/dev/env.sh` 导出的 `DSH_COMPANY_HOME` 与 `DSH_HOME`，让 `workspace-resolution.ts`（`source=env` 优先于 `cwd`）把隔离试验盘劫持到开发者的 `company-workspace/`。
 

@@ -200,6 +200,28 @@ describe('CuratedPresetSeatController 错误/拒绝边界', () => {
     select.mockResolvedValueOnce({ ok: false, error: { message: 'sync refused' } })
     expect(await controller.syncBlankSession('s-blank', 'cfo')).toBe('sync refused')
   })
+
+  it('readComposed 失败时回调 onComposedError 并仍返回 undefined 不阻断 roster 展示', async () => {
+    const boom = new Error('composed rpc down')
+    const onComposedError = vi.fn<(error: unknown, sessionId: string) => void>()
+    const session: CuratedPresetSessionLike = { id: 's-no-preset', blank: false }
+    const controller = new CuratedPresetSeatController(
+      {
+        list: async () => ({ ok: true, value: { presets: ROWS } }),
+        select: async (_sid, id) => ({ ok: true, value: id }),
+        composed: async () => { throw boom },
+      },
+      CONFIG,
+      () => session,
+      { id: undefined },
+      onComposedError,
+    )
+    await controller.load()
+    expect(onComposedError).toHaveBeenCalledTimes(1)
+    expect(onComposedError).toHaveBeenCalledWith(boom, 's-no-preset')
+    expect(controller.store.getSnapshot().current).toBe('')
+    expect(controller.store.getSnapshot().options.length).toBeGreaterThan(0)
+  })
 })
 
 describe('CuratedPresetSettingsController 错误与并发边界', () => {

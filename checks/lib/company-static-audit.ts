@@ -14,10 +14,11 @@
  * - R3 (`no-type-escape`, `src-type-escape-ratchet`, `test-type-escape-ratchet`, blocking): AST check
  *   banning `undefined/null as never` and enforcing non-increasing per-file ratchets (`static-audit-baselines.json`,
  *   new files = 0) on `src/` `as unknown as` / `Record<string, unknown>` and `tests/` `as never` / `as unknown as`.
- * - R4 (`hygiene-ratchet`, `silent-promise-catch`, blocking ratchet on full scan): Counts sync silent
- *   `try/catch` and Promise `.catch(() => {})` / `.catch(() => null|undefined|false|void 0)` without
- *   `intentional-fallback:`, JSX `defaultValue=`, and `x === undefined || ...` fail-open guards;
- *   enforces non-increasing caps (`R4_RATCHET_CAPS`, both `silentCatch` and `silentPromiseCatch` = 0).
+ * - R4 (`hygiene-ratchet`, `silent-promise-catch`, `no-runtime-bug-id-string`, `no-meaningless-comment`):
+ *   Counts sync silent `try/catch` and Promise `.catch(() => {})` / `.catch(() => null|undefined|false|void 0)`
+ *   without `intentional-fallback:`, and JSX `defaultValue=`; enforces non-increasing caps (`R4_RATCHET_CAPS`,
+ *   both `silentCatch` and `silentPromiseCatch` = 0); bans internal `BUG-NNN` ids in runtime strings and
+ *   meaningless comments (empty block comments, commented dead code, inline TODOs, round logs, bare `BUG-NNN`).
  * - R5 (`dual-owner-agent-inject`, `scoped-inject-escape`, `no-client-module-singleton`,
  *   `no-slot-inject-static-t`, `host-direct-fs`, `frozen-header-read`, `no-fake-cordis-ctx`,
  *   `no-raw-credentials-parse`, blocking):
@@ -51,7 +52,6 @@ export interface StaticAuditBaselines {
   srcRecordUnknown?: Record<string, number>
   srcSilentCatchReturn?: Record<string, number>
   srcUnfilteredFallbackCatch?: Record<string, number>
-  srcFailOpenUndefined?: Record<string, number>
   testAsNever?: Record<string, number>
   testAsUnknownAs?: Record<string, number>
   hostDirectFsAllowlist?: string[]
@@ -74,7 +74,6 @@ export interface StaticAuditMetrics {
   silentPromiseCatch: number
   unfilteredFallbackCatch: number
   jsxDefaultValue: number
-  failOpenUndefined: number
   testAsNever: number
   testAsUnknownAs: number
 }
@@ -87,7 +86,6 @@ export interface StaticAuditOptions {
     readonly silentCatchReturn?: number
     readonly silentPromiseCatch?: number
     readonly unfilteredFallbackCatch?: number
-    readonly failOpenUndefined?: number
   }
   baselines?: StaticAuditBaselines
   scanTests?: boolean
@@ -115,11 +113,12 @@ export interface StaticAuditBaselineSurplusEntry {
     | 'srcRecordUnknown'
     | 'srcSilentCatchReturn'
     | 'srcUnfilteredFallbackCatch'
-    | 'srcFailOpenUndefined'
     | 'testAsNever'
     | 'testAsUnknownAs'
     | 'hostDirectFsAllowlist'
     | 'hostRawFsMutatorAllowlist'
+    | 'libCjkRatchet'
+    | 'hostCjkRatchet'
   readonly file: string
   readonly baseline: number
   readonly actual: number
@@ -164,7 +163,6 @@ interface SrcEscapeCounts {
   recordUnknown: Map<string, number>
   silentCatchReturn: Map<string, number>
   unfilteredFallbackCatch: Map<string, number>
-  failOpenUndefined: Map<string, number>
   silentPromiseCatches: Array<{ file: string; line: number; col: number }>
 }
 
@@ -205,11 +203,11 @@ export function loadStaticAuditBaselines(filePath = DEFAULT_BASELINES_PATH): Sta
  */
 export const R4_RATCHET_CAPS = Object.freeze({
   silentCatch: 0,
-  silentCatchReturn: 51,
+  silentCatchReturn: 49,
   silentPromiseCatch: 0,
   // 2026-12-23：新代码带 intentional-fallback 的 catch 须绑定 error 并显式校验错误码谓词（如 isEnoent），防误吞 EACCES/ELOOP。
+  // 2026-12-27：退役 failOpenUndefined（全仓 52 处实测 92.3%–96.2% 假阳性；见 2026-12-27 平面 A 审计与 implemented Note）。
   unfilteredFallbackCatch: 105,
-  failOpenUndefined: 52,
 })
 
 const CLIENT_DICT_FILES = new Set([
@@ -222,10 +220,10 @@ const CLIENT_DICT_FILES = new Set([
 export const LIB_CJK_RATCHET = new Map<string, number>([
   ['packages/company-pack/src/lib/accounting/budget.ts', 4],
   ['packages/company-pack/src/lib/accounting/ledger.ts', 11],
-  ['packages/company-pack/src/lib/accounting/signoff.ts', 7],
+  ['packages/company-pack/src/lib/accounting/signoff.ts', 4],
   ['packages/company-pack/src/lib/cultivation/cultivation-context.ts', 62],
   ['packages/company-pack/src/lib/cultivation/cultivation-inbox.ts', 1],
-  ['packages/company-pack/src/lib/cultivation/cultivation-record.ts', 6],
+  ['packages/company-pack/src/lib/cultivation/cultivation-record.ts', 5],
   // 10（2026-11-24）：BUG-371 统一形状判据的中文错误句。
   ['packages/company-pack/src/lib/deliverables/deliverables-catalog.ts', 10],
   ['packages/company-pack/src/lib/docs/prd-check.ts', 120],
@@ -234,10 +232,10 @@ export const LIB_CJK_RATCHET = new Map<string, number>([
   // 50（2026-12-04）：BUG-491 `layers` 标量语法/空值校验与 BUG-504/505（zh+en 成对）。
   // 54（2026-12-22）：BUG-939 AC 编号小节一致性 / BUG-942 头锚（zh+en 成对）。
   ['packages/company-pack/src/lib/docs/requirements-check.ts', 54],
-  ['packages/company-pack/src/lib/presence/board.ts', 11],
-  ['packages/company-pack/src/lib/presence/doors.ts', 1],
+  ['packages/company-pack/src/lib/presence/board.ts', 10],
   ['packages/company-pack/src/lib/presence/presence-status.ts', 6],
   ['packages/company-pack/src/lib/presence/presence.ts', 30],
+  ['packages/company-pack/src/lib/prompt/host-prompt-text.ts', 23],
   ['packages/company-pack/src/lib/shared/role-copy.ts', 18],
   ['packages/company-pack/src/lib/startup/startup-command-copy.ts', 5],
 ])
@@ -311,7 +309,7 @@ const BOUNDARY_SPECS: BoundarySpec[] = [
  * 先按文件棘轮上线（新文件 = 0），确认真实面零误报后再逐文件收紧/阻断。
  */
 export const HOST_CJK_RATCHET = new Map<string, number>([
-  ['packages/company-pack/src/index.ts', 88], // host 入口（盲审 finding 7：此前完全跳过扫描；88 = 模板片段计数）
+  ['packages/company-pack/src/index.ts', 76], // host 入口（盲审 finding 7：此前完全跳过扫描；76 = 模板片段计数）
   ['packages/company-pack/src/host/commands/blocked-text.ts', 5],
   // 31（2026-11-28）：dim10 新增 `/company-diagnostics [status]` 双语运行态自检摘要（zh+en 成对）。
   // 40（2026-12-16）：新增 Web client 模块图健康行（四态 + 缺失 inject 包点名，zh+en 成对）。
@@ -327,16 +325,16 @@ export const HOST_CJK_RATCHET = new Map<string, number>([
   // 45（2026-12-14）：BUG-714 把 present 闸门 deny 回执全部成对化（zh+en，含最终 validation-failed 的标题/细则/页脚），并按盘根+slug 去重/空 drafts 校验新增成对句。
   // 47（2026-12-22）：BUG-930 deliveryMode 坏标量成对报错（zh+en）。
   ['packages/company-pack/src/host/commands/prd-gate.ts', 47],
-  // 15（2026-12-14）：BUG-715 verdict 工具回执随公司语言（此前 language 是死参数、全英文）。
-  ['packages/company-pack/src/host/commands/verdict-hash-tool.ts', 15],
+  // 14（2026-12-27）：收紧盈余（原 15，BUG-715 verdict 工具回执随公司语言）。
+  ['packages/company-pack/src/host/commands/verdict-hash-tool.ts', 14],
   // 53（2026-12-04）：BUG-512 unsafe 路径/层报错提示成对化（zh+en）。
   // 59（2026-12-22）：BUG-930 deliveryMode/productType 坏标量成对报错（zh+en）。
   ['packages/company-pack/src/host/commands/req-command.ts', 59],
   // 33（2026-12-04）：BUG-513 startup.json symlink/非普通文件拒信报错（zh+en）。
   ['packages/company-pack/src/host/commands/settings-command.ts', 33],
   ['packages/company-pack/src/host/commands/signoff-tool.ts', 3],
-  ['packages/company-pack/src/host/cultivation/cultivation-context-read.ts', 21],
-  ['packages/company-pack/src/host/cultivation/cultivation-storage.ts', 13],
+  ['packages/company-pack/src/host/cultivation/cultivation-context-read.ts', 20],
+  ['packages/company-pack/src/host/cultivation/cultivation-storage.ts', 8],
   // 214（2026-11-24）：BUG-351 采纳前自检新增一条成对错误句（zh+en）。
   // 218（2026-12-09）：BUG-647 写入失败 errno 归一 + BUG-648 撤回失败原因归一，各补一条成对提示（zh+en）。
   // 222（2026-12-22）：BUG-935 corrupt verificationHistory 成对报错（zh+en）。
@@ -345,7 +343,7 @@ export const HOST_CJK_RATCHET = new Map<string, number>([
   ['packages/company-pack/src/host/fs/write-failure.ts', 4],
   // 2026-12-19：Part 2（2B-1..2B-4）多节点人侧命令成对回执统一集中（zh+en，en 零中文单测强守）。
   ['packages/company-pack/src/host/company-node/collaboration-copy.ts', 60],
-  ['packages/company-pack/src/host/cultivation/revoke-journal.ts', 10],
+  ['packages/company-pack/src/host/cultivation/revoke-journal.ts', 9],
   ['packages/company-pack/src/host/delegation/subagent-retry.ts', 11],
   // 6（2026-12-04）：BUG-512/513 `readFileInsideState` unsafe/unreadable 诊断（zh+en 成对）。
   ['packages/company-pack/src/host/fs/safe-file.ts', 6],
@@ -354,21 +352,20 @@ export const HOST_CJK_RATCHET = new Map<string, number>([
   ['packages/company-pack/src/host/ledger/catalog.ts', 28],
   // 7（2026-11-24）：BUG-377 missing 账本沿用快照的告警句。
   ['packages/company-pack/src/host/ledger/governance-export.ts', 7],
-  ['packages/company-pack/src/host/ledger/presented-domain.ts', 22],
-  // 31（2026-11-24）：BUG-357 复审 dirSlugs 校验句 + BUG-383 dirVeto 注释/校验句。
-  ['packages/company-pack/src/host/ledger/presented-ledger.ts', 31],
+  ['packages/company-pack/src/host/ledger/presented-domain.ts', 18],
+  // 22（2026-12-27）：收紧盈余（原 31，BUG-357 复审 dirSlugs 校验句 + BUG-383 dirVeto 注释/校验句）。
+  ['packages/company-pack/src/host/ledger/presented-ledger.ts', 22],
   ['packages/company-pack/src/host/prompt/contracts.ts', 1],
   ['packages/company-pack/src/host/prompt/delegation-contracts.ts', 1],
   ['packages/company-pack/src/host/prompt/handbook.ts', 7],
-  ['packages/company-pack/src/host/prompt/language-policy.ts', 6],
   ['packages/company-pack/src/host/run-bundle/bootstrap.ts', 62],
   ['packages/company-pack/src/host/run-bundle/bundle-manifest.ts', 24],
-  ['packages/company-pack/src/host/run-bundle/company-root.ts', 43],
+  ['packages/company-pack/src/host/run-bundle/company-root.ts', 42],
   ['packages/company-pack/src/host/run-bundle/config.ts', 4],
   ['packages/company-pack/src/host/run-bundle/lease.ts', 12],
   ['packages/company-pack/src/host/run-bundle/runtime-guard.ts', 36],
   ['packages/company-pack/src/host/run-bundle/write-gate.ts', 1],
-  ['packages/company-pack/src/host/startup/startup-prompt.ts', 20],
+  ['packages/company-pack/src/host/startup/startup-prompt.ts', 2],
   ['packages/company-pack/src/host/startup/startup-watch.ts', 4],
   ['packages/company-pack/src/host/workspace/workspace-resolution.ts', 2],
 ])
@@ -1148,7 +1145,6 @@ function checkTypeEscapesAndSmells(
   let fileRecordUnknown = 0
   let fileSilentCatchReturn = 0
   let fileUnfilteredFallbackCatch = 0
-  let fileFailOpenUndefined = 0
 
   function visit(node: ts.Node): void {
     // R3: `as never`, `as (never)`, `as never & T`, `<never>x`, `as unknown as`, `<T><unknown>x`,
@@ -1223,18 +1219,6 @@ function checkTypeEscapesAndSmells(
     if (ts.isJsxAttribute(node) && ts.isIdentifier(node.name) && node.name.text === 'defaultValue') {
       metrics.jsxDefaultValue += 1
     }
-    if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.BarBarToken) {
-      const left = node.left
-      if (
-        ts.isBinaryExpression(left)
-        && left.operatorToken.kind === ts.SyntaxKind.EqualsEqualsEqualsToken
-        && ((ts.isIdentifier(left.right) && left.right.text === 'undefined')
-          || (ts.isIdentifier(left.left) && left.left.text === 'undefined'))
-      ) {
-        fileFailOpenUndefined += 1
-        metrics.failOpenUndefined += 1
-      }
-    }
 
     ts.forEachChild(node, visit)
   }
@@ -1243,7 +1227,138 @@ function checkTypeEscapesAndSmells(
   if (fileRecordUnknown > 0) srcEscapeCounts.recordUnknown.set(relFile, fileRecordUnknown)
   if (fileSilentCatchReturn > 0) srcEscapeCounts.silentCatchReturn.set(relFile, fileSilentCatchReturn)
   if (fileUnfilteredFallbackCatch > 0) srcEscapeCounts.unfilteredFallbackCatch.set(relFile, fileUnfilteredFallbackCatch)
-  if (fileFailOpenUndefined > 0) srcEscapeCounts.failOpenUndefined.set(relFile, fileFailOpenUndefined)
+}
+
+const RUNTIME_BUG_ID_RE = /\bBUG-\d+\b/
+const BUG_ID_STRIP_RE = /\bBUG-\d+(?:\/\d+)*\b/g
+const COMMENT_PUNCT_STRIP_RE = /[\s:：()（）[\],，、;；.+—–-]+/g
+const COMMENTED_DEAD_CODE_RE = new RegExp([
+  '^//\\s*import\\s+[\\w*{]',
+  '^//\\s*export\\s+(?:default\\s+|const\\s+|let\\s+|function\\s+|class\\s+|type\\s+|interface\\s+)',
+  '^//\\s*(?:const|let|var)\\s+[A-Za-z_$][\\w$]*\\s*(?::[^=]+)?=\\s*[^=]',
+  '^//\\s*return\\s+[\\w\'"`{\\[(].*;\\s*$',
+  '^//\\s*if\\s*\\([^)]+\\)\\s*\\{\\s*$',
+].join('|'))
+const UNTRACKED_TODO_COMMENT_RE = /^(?:TODO|FIXME|XXX|HACK)(?:\s|[:：(（]|$)/
+const ROUND_CHANGELOG_COMMENT_RE = /^(?:Round[- ]?\d+|第[一二三四五六七八九十\d]+轮)(?:\s|[:：—–-]|$)/i
+
+function collectCommentRanges(sf: ts.SourceFile, fullText: string): ts.CommentRange[] {
+  const byPos = new Map<number, ts.CommentRange>()
+  const record = (ranges: readonly ts.CommentRange[] | undefined): void => {
+    if (ranges === undefined) return
+    for (const r of ranges) byPos.set(r.pos, r)
+  }
+  const visit = (node: ts.Node): void => {
+    record(ts.getLeadingCommentRanges(fullText, node.getFullStart()))
+    record(ts.getTrailingCommentRanges(fullText, node.getEnd()))
+    for (const child of node.getChildren(sf)) visit(child)
+  }
+  visit(sf)
+  return [...byPos.values()].sort((a, b) => a.pos - b.pos)
+}
+
+function checkCommentAndStringHygiene(
+  sf: ts.SourceFile,
+  relFile: string,
+  violations: StaticAuditViolation[],
+): void {
+  const fullText = sf.getFullText()
+
+  const visitStrings = (node: ts.Node): void => {
+    if (
+      ts.isStringLiteral(node)
+      || ts.isNoSubstitutionTemplateLiteral(node)
+      || ts.isTemplateHead(node)
+      || ts.isTemplateMiddle(node)
+      || ts.isTemplateTail(node)
+    ) {
+      if (
+        !ts.isImportDeclaration(node.parent)
+        && !ts.isExportDeclaration(node.parent)
+        && RUNTIME_BUG_ID_RE.test(node.text)
+      ) {
+        const { line, col } = lineOf(sf, node)
+        violations.push({
+          rule: 'R4:no-runtime-bug-id-string',
+          file: relFile,
+          line,
+          col,
+          message: 'Forbidden internal BUG-NNN id in src/ runtime string literal — '
+            + 'keep BUG-NNN in invariant comments only, never leak internal ticket numbers into user/agent-visible strings or labels',
+        })
+      }
+    }
+    ts.forEachChild(node, visitStrings)
+  }
+  ts.forEachChild(sf, visitStrings)
+
+  // Walk AST comment ranges (not standalone ts.createScanner, which desyncs after the first `${...}` template literal).
+  for (const range of collectCommentRanges(sf, fullText)) {
+    const isSingle = range.kind === ts.SyntaxKind.SingleLineCommentTrivia
+    const raw = fullText.slice(range.pos, range.end)
+    const pos = sf.getLineAndCharacterOfPosition(range.pos)
+    const line = pos.line + 1
+    const col = pos.character + 1
+    const bodyLines = (isSingle
+      ? [raw.replace(/^\/\/\s?/, '')]
+      : raw.replace(/^\/\*+/, '').replace(/\*+\/$/, '').split('\n').map(l => l.replace(/^\s*\*\s?/, ''))
+    ).map(l => l.trim())
+    const firstNonEmpty = bodyLines.find(l => l.length > 0)
+    if (firstNonEmpty === undefined) {
+      if (!isSingle) {
+        violations.push({
+          rule: 'R4:no-meaningless-comment',
+          file: relFile,
+          line,
+          col,
+          message: 'Empty block comment in src/ — remove empty `/* */` / `/** */` comments',
+        })
+      }
+      continue
+    }
+    if (isSingle && COMMENTED_DEAD_CODE_RE.test(raw)) {
+      violations.push({
+        rule: 'R4:no-meaningless-comment',
+        file: relFile,
+        line,
+        col,
+        message: 'Commented-out dead code in src/ — delete dead code; git preserves history',
+      })
+    }
+    if (bodyLines.some(l => UNTRACKED_TODO_COMMENT_RE.test(l))) {
+      violations.push({
+        rule: 'R4:no-meaningless-comment',
+        file: relFile,
+        line,
+        col,
+        message: 'Untracked TODO/FIXME/XXX/HACK comment in src/ — track work in `_backlog/` instead of inline TODOs',
+      })
+    }
+    if (ROUND_CHANGELOG_COMMENT_RE.test(firstNonEmpty)) {
+      violations.push({
+        rule: 'R4:no-meaningless-comment',
+        file: relFile,
+        line,
+        col,
+        message: 'Review-round changelog comment in src/ — state the present-tense invariant/why instead of round history',
+      })
+    }
+    if (RUNTIME_BUG_ID_RE.test(raw)) {
+      const cleaned = bodyLines.join(' ')
+        .replace(BUG_ID_STRIP_RE, '')
+        .replace(COMMENT_PUNCT_STRIP_RE, '')
+        .trim()
+      if (cleaned.length < 4) {
+        violations.push({
+          rule: 'R4:no-meaningless-comment',
+          file: relFile,
+          line,
+          col,
+          message: 'Bare BUG-NNN talisman comment in src/ — state the invariant, boundary, or upstream quirk alongside BUG-NNN',
+        })
+      }
+    }
+  }
 }
 
 const AGENT_INJECT_OWNER = 'packages/company-pack/src/host/run-bundle/for-each-agent.ts'
@@ -2095,7 +2210,7 @@ function tightenNumericBaselineMap(
 
 const GOVERNED_RATCHET_MAP_KEYS = [
   'srcAsUnknownAs', 'srcRecordUnknown', 'testAsNever', 'testAsUnknownAs',
-  'srcSilentCatchReturn', 'srcUnfilteredFallbackCatch', 'srcFailOpenUndefined',
+  'srcSilentCatchReturn', 'srcUnfilteredFallbackCatch',
 ] as const
 
 function pruneStaticAuditBaselinesFile(
@@ -2119,9 +2234,6 @@ function pruneStaticAuditBaselinesFile(
   }
   if (raw.srcUnfilteredFallbackCatch !== undefined) {
     updated.srcUnfilteredFallbackCatch = tightenNumericBaselineMap(raw.srcUnfilteredFallbackCatch, srcEscapeCounts.unfilteredFallbackCatch)
-  }
-  if (raw.srcFailOpenUndefined !== undefined) {
-    updated.srcFailOpenUndefined = tightenNumericBaselineMap(raw.srcFailOpenUndefined, srcEscapeCounts.failOpenUndefined)
   }
   if (testEscapeCounts !== undefined) {
     if (raw.testAsNever !== undefined) {
@@ -2206,7 +2318,6 @@ export function runStaticAudit(root: string, options: StaticAuditOptions = {}): 
     silentPromiseCatch: 0,
     unfilteredFallbackCatch: 0,
     jsxDefaultValue: 0,
-    failOpenUndefined: 0,
     testAsNever: 0,
     testAsUnknownAs: 0,
   }
@@ -2215,7 +2326,6 @@ export function runStaticAudit(root: string, options: StaticAuditOptions = {}): 
     recordUnknown: new Map(),
     silentCatchReturn: new Map(),
     unfilteredFallbackCatch: new Map(),
-    failOpenUndefined: new Map(),
     silentPromiseCatches: [],
   }
 
@@ -2256,6 +2366,7 @@ export function runStaticAudit(root: string, options: StaticAuditOptions = {}): 
       if (isSrc) {
         checkCjkInFile(sf, relFile, violations, libCounts)
         checkTypeEscapesAndSmells(sf, relFile, violations, metrics, srcEscapeCounts)
+        checkCommentAndStringHygiene(sf, relFile, violations)
       }
       checkCordisLifecycleRules(sf, relFile, violations, seamState)
     }
@@ -2320,12 +2431,6 @@ export function runStaticAudit(root: string, options: StaticAuditOptions = {}): 
         actual: srcEscapeCounts.unfilteredFallbackCatch,
         label: 'unfilteredFallbackCatch',
         hint: 'bind the caught error AND inspect it inside catch (e.g. isEnoent(error)) rather than unused/missing binding',
-      },
-      {
-        map: baselines.srcFailOpenUndefined,
-        actual: srcEscapeCounts.failOpenUndefined,
-        label: 'failOpenUndefined',
-        hint: 'avoid fail-open `x === undefined || ...`; narrow explicitly before permitting access',
       },
     ]
     for (const spec of perFileR4Specs) {
@@ -2417,13 +2522,13 @@ export function runStaticAudit(root: string, options: StaticAuditOptions = {}): 
     ? scanTestsTypeEscapes(root, baselines, violations, metrics, options.testFiles)
     : undefined
 
+  const fullRepoMode = options.programs === undefined && options.tsconfigs === undefined
   const baselineSurplus: StaticAuditBaselineSurplusEntry[] = []
   if (baselines !== undefined) {
     collectMapSurplus('srcAsUnknownAs', baselines.srcAsUnknownAs, srcEscapeCounts.asUnknownAs, baselineSurplus)
     collectMapSurplus('srcRecordUnknown', baselines.srcRecordUnknown, srcEscapeCounts.recordUnknown, baselineSurplus)
     collectMapSurplus('srcSilentCatchReturn', baselines.srcSilentCatchReturn, srcEscapeCounts.silentCatchReturn, baselineSurplus)
     collectMapSurplus('srcUnfilteredFallbackCatch', baselines.srcUnfilteredFallbackCatch, srcEscapeCounts.unfilteredFallbackCatch, baselineSurplus)
-    collectMapSurplus('srcFailOpenUndefined', baselines.srcFailOpenUndefined, srcEscapeCounts.failOpenUndefined, baselineSurplus)
     if (testEscapeCounts !== undefined) {
       collectMapSurplus('testAsNever', baselines.testAsNever, testEscapeCounts.asNever, baselineSurplus)
       collectMapSurplus('testAsUnknownAs', baselines.testAsUnknownAs, testEscapeCounts.asUnknownAs, baselineSurplus)
@@ -2440,8 +2545,22 @@ export function runStaticAudit(root: string, options: StaticAuditOptions = {}): 
         }
       }
     }
-    baselineSurplus.sort((a, b) => a.metric.localeCompare(b.metric) || a.file.localeCompare(b.file))
   }
+  if (fullRepoMode) {
+    for (const [file, cap] of LIB_CJK_RATCHET.entries()) {
+      const actual = libCounts.get(file) ?? 0
+      if (actual < cap) {
+        baselineSurplus.push({ metric: 'libCjkRatchet', file, baseline: cap, actual })
+      }
+    }
+    for (const [file, cap] of HOST_CJK_RATCHET.entries()) {
+      const actual = libCounts.get(file) ?? 0
+      if (actual < cap) {
+        baselineSurplus.push({ metric: 'hostCjkRatchet', file, baseline: cap, actual })
+      }
+    }
+  }
+  baselineSurplus.sort((a, b) => a.metric.localeCompare(b.metric) || a.file.localeCompare(b.file))
 
   const hasRatchetOverflow = violations.some(
     v => v.rule === 'R3:src-type-escape-ratchet'
@@ -2454,12 +2573,15 @@ export function runStaticAudit(root: string, options: StaticAuditOptions = {}): 
   }
   if (options.failOnBaselineSurplus === true) {
     for (const entry of baselineSurplus) {
+      const hint = entry.metric === 'libCjkRatchet' || entry.metric === 'hostCjkRatchet'
+        ? `tighten ${entry.metric === 'libCjkRatchet' ? 'LIB_CJK_RATCHET' : 'HOST_CJK_RATCHET'} in checks/lib/company-static-audit.ts`
+        : 'run --prune-baselines to tighten'
       violations.push({
         rule: 'R3:static-audit-baseline-surplus',
         file: entry.file,
         line: 1,
         col: 1,
-        message: `Ratchet baseline surplus for ${entry.metric}: cap=${String(entry.baseline)}, actual=${String(entry.actual)} (run --prune-baselines to tighten)`,
+        message: `Ratchet baseline surplus for ${entry.metric}: cap=${String(entry.baseline)}, actual=${String(entry.actual)} (${hint})`,
       })
     }
   }
@@ -2503,18 +2625,8 @@ export function runStaticAudit(root: string, options: StaticAuditOptions = {}): 
         message: `unfilteredFallbackCatch count ${String(metrics.unfilteredFallbackCatch)} exceeds ratchet cap ${String(r4Caps.unfilteredFallbackCatch)} — bind the caught error and guard with an explicit code predicate (e.g. isEnoent) instead of bare catch { /* intentional-fallback: ... */ } (AST checks bound parameter)`,
       })
     }
-    if (r4Caps.failOpenUndefined !== undefined && metrics.failOpenUndefined > r4Caps.failOpenUndefined) {
-      violations.push({
-        rule: 'R4:hygiene-ratchet',
-        file: 'packages/company-pack/src',
-        line: 1,
-        col: 1,
-        message: `failOpenUndefined count ${String(metrics.failOpenUndefined)} exceeds ratchet cap ${String(r4Caps.failOpenUndefined)} — avoid fail-open \`x === undefined || ...\``,
-      })
-    }
   }
 
-  const fullRepoMode = options.programs === undefined && options.tsconfigs === undefined
   if (options.checkUnknownCasts ?? fullRepoMode) {
     checkUnknownCastRatchet(root, violations, {
       baselinePath: options.unknownCastsBaselinePath ?? UNKNOWN_CASTS_BASELINE_REL,
@@ -2547,7 +2659,7 @@ export function runStaticAudit(root: string, options: StaticAuditOptions = {}): 
 export function formatStaticAuditReport(report: StaticAuditReport): string {
   const lines = [
     `company-static-audit: scanned=${report.scannedFiles} violations=${report.violations.length}`,
-    `  metrics(baseline): asNever=${report.metrics.asNever} asUnknownAs=${report.metrics.asUnknownAs} recordUnknown=${report.metrics.recordUnknown} jsonParseAs=${report.metrics.jsonParseAs} silentCatch=${report.metrics.silentCatch} silentPromiseCatch=${report.metrics.silentPromiseCatch} unfilteredFallbackCatch=${report.metrics.unfilteredFallbackCatch} jsxDefaultValue=${report.metrics.jsxDefaultValue} failOpenUndefined=${report.metrics.failOpenUndefined} testAsNever=${report.metrics.testAsNever} testAsUnknownAs=${report.metrics.testAsUnknownAs}`,
+    `  metrics(baseline): asNever=${report.metrics.asNever} asUnknownAs=${report.metrics.asUnknownAs} recordUnknown=${report.metrics.recordUnknown} jsonParseAs=${report.metrics.jsonParseAs} silentCatch=${report.metrics.silentCatch} silentCatchReturn=${report.metrics.silentCatchReturn} silentPromiseCatch=${report.metrics.silentPromiseCatch} unfilteredFallbackCatch=${report.metrics.unfilteredFallbackCatch} jsxDefaultValue=${report.metrics.jsxDefaultValue} testAsNever=${report.metrics.testAsNever} testAsUnknownAs=${report.metrics.testAsUnknownAs}`,
   ]
   if (report.baselineSurplus.length > 0) {
     lines.push(`  baselineSurplus: ${String(report.baselineSurplus.length)} (run --prune-baselines to tighten)`)

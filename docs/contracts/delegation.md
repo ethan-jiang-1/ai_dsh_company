@@ -1,4 +1,4 @@
-# delegation · 汇报线合同（0.2.2：统一具名委派 + 共享任务板）
+# delegation · 汇报线合同（统一具名委派 + 共享任务板）
 
 > **读法**：改 CEO 派活或排查委派行为时读；路线 = 统一通道 → 命名/唤醒纪律 → 能力边界。
 > 机制依据 = [architecture](../../notes/implemented/architecture/2026-11-10-architecture-rationale.md) · [roles-isolation](../../notes/implemented/architecture/2026-11-10-roles-isolation-rationale.md) · [delegation-model](../../notes/implemented/architecture/2026-11-09-presets-delegation-model.md) ·
@@ -10,7 +10,7 @@
 
 ## 0. 一句话
 
-DSH `0.2.2` 下 Agent Teams 与标准具名 `subagent` 运行时合流，CEO 与 5 个职能 VP 走**单一统一脊柱**：
+Agent Teams 与标准具名 `subagent` 运行时合流，CEO 与 5 个职能 VP 走**单一统一脊柱**：
 
 - **拉人统一走命名委托工具**：`vp_eng`/`vp_sales`/`vp_cmo`/`coo`/`cfo`（加调研手 `subagent_research`）；挂载真实职能 preset、skills 与工具面并继承根共享任务板（`team_task_*`）。
 - **协作走原生控制面**：`send_message`/`list_agents`/`wait_agent`（CEO 另开 `interrupt_agent`，5 VP `interrupt: false`）。单稿直调单 VP；多职能或 ≥2 产物先建任务板 DAG（`team_task_create` + `set_dependencies`）。
@@ -42,7 +42,7 @@ DSH `0.2.2` 下 Agent Teams 与标准具名 `subagent` 运行时合流，CEO 与
 
 ## 2. 精准 Team 模式与三层隔离（D2-Host）
 
-DSH `0.2.2` 中 `agent-team` 保持 `defaultEnabled: false`，避免污染 `standard` 与独立 support 会话：
+`agent-team` 保持 `defaultEnabled: false`，避免污染 `standard` 与独立 support 会话：
 
 1. **6 高管根会话精准开启**：Host `registerCompanyTeamMode`（`company-team-mode.ts`）在 `agent/created`（`source === 'startup'`、非 `subagent` 根会话、`isRoleId(preset)` 且尚未有显式 `team/mode` 记录）调用 `ctx.agentTeams.setEnabled(agent, true, signal)`；子代理树经 `ctx.subagents.rootOf(agent)` 自动继承共享任务板。
 2. **support 全局层硬隔离**：因 `tool-agent-team` 挂全局层且按 `rootOf(agent)` 放行，CEO 派出的 `worker-researcher` / `quality-loop-*` / `worker` 由 `tool-diet.ts`（`ctx.tools.restrict({ deny: ['team_task_*'] })`）在工具表层硬隐藏，并由 `team-seat-guard.ts`（`tools.guard`）与动态 `company:delegation-seat` 纠正段纵深兜底。

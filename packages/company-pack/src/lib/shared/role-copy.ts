@@ -5,6 +5,9 @@
  * 表达层按语言取 label/full/short/delegation；混排统一用 ` · ` 分隔，视觉一致。
  * 数据/日志/API/preset id 继续用 canonical，不随表达层变。
  */
+/** Company working language; only two content/policy surfaces. */
+export type CompanyLanguage = 'zh' | 'en'
+
 export type RoleId = 'ceo' | 'vp-eng' | 'vp-sales' | 'coo' | 'cfo' | 'cmo'
 
 export const ROLE_IDS = ['ceo', 'vp-eng', 'vp-sales', 'coo', 'cfo', 'cmo'] as const
@@ -82,11 +85,11 @@ export function isRoleId(value: string): value is RoleId {
  * @param language - 表达语言。
  * @returns 该语言的 RoleCopy，或 undefined。
  */
-export function roleCopyOf(role: string, language: 'zh' | 'en'): RoleCopy | undefined {
+export function roleCopyOf(role: string, language: CompanyLanguage): RoleCopy | undefined {
   return isRoleId(role) ? ROLE_COPY[role][language] : undefined
 }
 
 /** 角色可见名（host 回执/客户端同源）；未知角色原样。 */
-export function roleLabelFor(role: string, language: 'zh' | 'en'): string {
+export function roleLabelFor(role: string, language: CompanyLanguage): string {
   return roleCopyOf(role, language)?.label ?? role
 }

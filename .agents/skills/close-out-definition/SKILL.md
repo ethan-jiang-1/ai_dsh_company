@@ -30,7 +30,7 @@ description: Use when finishing any non-trivial change before reporting it done,
 
 ## 完成判据
 
-- [ ] **绝对铁律：`vendor/dsh/` 零字节改动**（[policy §P0](../../../docs/policy.md#p0-绝对铁律严禁改动-vendordsh)：仅人类显性指令经 `sync-dsh.ts` 同步；`vendor-pin`/`vendor-clean`/`vendor-charter` 绿）。
+- [ ] 遵守 [policy §P0](../../../docs/policy.md#p0-绝对铁律严禁改动-vendordsh)（`vendor/dsh/` 零字节改动，`vendor-pin`/`vendor-clean`/`vendor-charter` 绿）。
 - [ ] 对照授权原文实质完成；结案 issue/bug 与失活 research 已同变更归档。
 - [ ] 分级语义审通过（需盲审项已由独立只读子代理盲审至 `BLOCKER=0` 且过反口号审计），四链证据均点名实跑检查。
 - [ ] `pnpm notes:audit --strict` 零硬项；`set -o pipefail` 跑通全套受影响门禁/测试并已发完整六行回执。

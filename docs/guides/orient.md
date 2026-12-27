@@ -12,7 +12,7 @@
 
 ## 二问：怎么跑起来？
 
-白话三步：进开发环境（`source tools/dev/env.sh`）→ 起公司（`pnpm company …`）→ 浏览器开门（token URL 在启动横幅里读）。**headless 只证明 CLI 能跑，不是公司运行。**
+白话三步：进开发环境（`source tools/dev/env.sh`）→ 起观察窗（`pnpm window --detach`）→ 浏览器打开 `READY` URL（复制地址栏）。**headless 只证明 CLI 能跑，不是公司运行。**
 
 → 唯一步步骤：[演示 runbook](./demo-scenes.md#前置本机)
 

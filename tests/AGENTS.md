@@ -2,7 +2,7 @@
 
 > 你为什么看到本文件：正在写 `tests/`。先看 [README](./README.md)「改动面 → 最窄检查」与完整完成定义 [test-asset-definition](../.agents/skills/test-asset-definition/SKILL.md)。
 
-## 三问
+## 四问
 
 1. 这条 spec 钉的是行为，还是事实/不变量？
 2. 失败是 typed 还是静默？外部字节变了吗？

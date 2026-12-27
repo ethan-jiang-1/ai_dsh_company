@@ -60,8 +60,7 @@ pnpm release --check --allow-pre-publish-index
 
 ## 5 卡点
 
-- 构建慢/缺原生：按 [bootstrap](./bootstrap.md) 的单步排障；Linux 全量构建仍有已知缺口
-  （[release.md](../contracts/release.md) 的 fresh-clone CI 口径）。
+- 构建慢/缺原生：按 [bootstrap](./bootstrap.md) 的单步排障；Linux CI 全量构建与口径见 [release.md](../contracts/release.md)。
 - 浏览器缺失：`pnpm dlx playwright install chromium`；`pnpm run setup` 不下载浏览器。
 - 发布红：先看 `_dist/release-manifest.json` 的 `gitSha` 与
   [release-runbook](./release-runbook.md) §3，别先删 staged。

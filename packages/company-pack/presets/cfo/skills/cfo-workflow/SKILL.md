@@ -14,7 +14,7 @@ The end-to-end rhythm for any pricing / budget / finance-compliance task:
 4. **Compliance**: when accounting / data / AI output is involved, load finance-compliance — SoD and the audit trail are hard gates.
 5. **Draft**: one-page `<company-content>/templates/decision-memo.md`, saved to `.dsh-company/deliverables/<slug>/drafts/cfo.md`; conclusion first; state the sign-off opinion explicitly
    (sign / do not sign / sign with conditions).
-6. **Receipt**: report status and revisions to the task board; append minutes to `.dsh-company/kb/cfo/journal/` — **no journal entry = task not done**; do not claim completion (hard gate; two observed misses during execution, tightened 2026-09-25).
+6. **Receipt**: report status and revisions to the task board; append minutes to `.dsh-company/kb/cfo/journal/` — **no journal entry = task not done**; do not claim completion (hard gate).
 
 > **Delivery-mode dispatch**: first read the motion's `meta.md` product type (fallback to `company.md`) and delivery mode (default `productized`);
 > `project-economics` applies only to delivery mode = `project-services`; `managed-service` uses managed-service-economics;

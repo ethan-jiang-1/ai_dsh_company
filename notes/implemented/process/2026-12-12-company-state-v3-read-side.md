@@ -8,14 +8,14 @@ Status: implemented
 
 ## 问题
 
-v3 把公司状态从 `company-workspace/kb` 迁到 `<workspace>/.dsh-company/kb`，但两个读侧扫描器没迁：`ledger-participation` 读 `company-workspace/kb/motion-ledger.md`（不存在）→ 走正式 SKIP，本机台账从未被审；`markdown-links` 扫 `company-workspace/AGENTS.md` / `kb` / `templates`（都不存在）→ 扫描面里没有真实的 `.dsh-company/kb` 文档。两个门禁都绿。
+v3 把公司状态从旧 `kb` 布局迁到 `<workspace>/.dsh-company/kb`，但两个读侧扫描器没迁：`ledger-participation` 读旧的 `motion-ledger.md` 路径（不存在）→ 走正式 SKIP，本机台账从未被审；`markdown-links` 扫旧的 `AGENTS.md` / `kb` / `templates` 路径（都不存在）→ 扫描面里没有真实的 `.dsh-company/kb` 文档。两个门禁都绿。
 
 ## 决定
 
 1. 路径唯一源 = `RUN_BUNDLE_PATHS`（`packages/company-pack/src/lib/shared/run-bundle-paths.ts`）：`ledger` / `kb` / `readme`，不再在门禁里手写 `.dsh-company` 段。
 2. `ledger-participation` 读 `company-workspace` + `RUN_BUNDLE_PATHS.ledger`；台账缺席仍走正式 SKIP（fresh clone/CI 没有 dev 台账），本机有台账时真审。
 3. `markdown-links` 扫 `.dsh-company/README.md` + `.dsh-company/kb/**`（沿用 `journal` / `deliverables` 排除），删掉旧 `company-workspace/templates` / `kb` 路径；仓库源文档断链 FAIL，公司盘断链 WARN（本地证据面，不阻塞提交；无 warn 通道时 fail-closed）。
-4. 同族清理：entry-probe Q3 与 deliverables-audit 的合同家改 `packages/company-pack/content/AGENTS.md` + `content/generic/deliverable-states.md`；旧 `company-workspace/AGENTS.md` 从 probe 允许面移除，不再假通过。
+4. 同族清理：entry-probe Q3 与 deliverables-audit 的合同家改 `packages/company-pack/content/AGENTS.md` + `content/generic/deliverable-states.md`；旧根目录手册路径从 probe 允许面移除，不再假通过。
 4. 回归测试：`tests/checks/ledger-participation.test.ts`（合法/非规范/缺席/旧路径坏数据四例）与 `tests/checks/md-links-v3.test.ts`（v3 断链红、旧路径不扫）；`tests/repo/docs/foundation-links.spec.ts` 的 fixture 同步到 v3。
 
 ## 备选方案

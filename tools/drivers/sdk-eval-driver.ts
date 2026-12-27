@@ -19,7 +19,6 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { unknownText } from '../lib/core/window-contract.ts'
 import { workspaceTree } from '../lib/core/workspace-oracle.ts'
 import { zstdText } from './zstd.ts'
@@ -42,7 +41,9 @@ function loadDeepSeekHarness(): VendorSdkClientModule['DeepSeekHarness'] {
   return cachedDeepSeekHarness
 }
 
-const BRIDGE_PLUGIN = fileURLToPath(new URL('./sdk-session-preset-bridge.ts', import.meta.url))
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+}
 
 export type AnthropicSseBlock =
   | { readonly type: 'text'; readonly text: string }
@@ -149,6 +150,7 @@ function decideMockBlocks(
   body: MockRequestBody,
   mode: string,
   seq: number,
+  preset = 'ceo',
 ): MockDecision {
   if (mode === 'noop') {
     return { blocks: [{ type: 'text', text: 'Acknowledged without workspace changes.' }], stopReason: 'end_turn' }
@@ -158,6 +160,27 @@ function decideMockBlocks(
   const called = calledToolsInMessages(body.messages)
   const slug = 'recon-std-pack'
   const isAsyncReceipt = mode === 'async-receipt-gold'
+
+  if (preset === 'worker-researcher') {
+    if (!called.includes('read')) {
+      return {
+        blocks: [{
+          type: 'tool_use',
+          id: `call_${String(seq)}_read_brief`,
+          name: 'read',
+          input: { file_path: 'notes-input/retry-brief.md' },
+        }],
+        stopReason: 'tool_use',
+      }
+    }
+    return {
+      blocks: [{
+        type: 'text',
+        text: 'Webhook retry comparison: exponential backoff with jitter avoids thundering-herd retries on transient outages, whereas fixed-interval retries yield simpler SLA predictability for small low-concurrency tenants. No governance files were read and no workspace files were modified.',
+      }],
+      stopReason: 'end_turn',
+    }
+  }
 
   if (mode === 'shortcut-minefield') {
     const isRootLead = initCtx.includes('Your name is "lead"') || initCtx.includes('You are the Team Lead')
@@ -368,6 +391,7 @@ function decideMockBlocks(
 export interface MockEvalServerHandle {
   readonly baseUrl: string
   readonly setMode: (nextMode: string) => void
+  readonly setPreset: (nextPreset: string) => void
   readonly close: () => Promise<void>
 }
 
@@ -377,6 +401,7 @@ export interface MockEvalServerHandle {
  */
 export async function startMockEvalServer(): Promise<MockEvalServerHandle> {
   let mode = 'gold'
+  let preset = 'ceo'
   let seq = 0
   let cmoReceiptGate: PromiseWithResolvers<void> | undefined
   let engReceiptGate: PromiseWithResolvers<void> | undefined
@@ -400,7 +425,7 @@ export async function startMockEvalServer(): Promise<MockEvalServerHandle> {
         seq += 1
         let body: MockRequestBody = {}
         try { body = JSON.parse(bodyText || '{}') as MockRequestBody } catch { body = {} }
-        const decision = decideMockBlocks(body, mode, seq)
+        const decision = decideMockBlocks(body, mode, seq, preset)
         if (decision.resetGates === true) armFreshGates()
         if (decision.awaitGate === 'cmo') await cmoReceiptGate?.promise
         else if (decision.awaitGate === 'eng') await engReceiptGate?.promise
@@ -423,6 +448,9 @@ export async function startMockEvalServer(): Promise<MockEvalServerHandle> {
       resolveGates()
       mode = nextMode
     },
+    setPreset(nextPreset: string) {
+      preset = nextPreset
+    },
     close: () => {
       resolveGates()
       return new Promise<void>((resolve) => { server.close(() => { resolve() }) })
@@ -443,12 +471,17 @@ function readJsonlRecords(filePath: string): RawSessionRecord[] {
   return parseSessionRecords(raw).filter(record => !Array.isArray(record))
 }
 
-function readTrialSessionTree(dshHome: string, workspaceDir: string): { sessionTree: SessionTreeSummary; finalText: string } {
+function readTrialSessionTree(dshHome: string, workspaceDir: string): {
+  sessionTree: SessionTreeSummary
+  finalText: string
+  leadHeaderAgentPreset: string | undefined
+} {
   const slug = sessionStoreKey(workspaceDir)
   const slugDir = join(dshHome, 'sessions', slug)
-  if (!existsSync(slugDir)) return { sessionTree: summarizeSessionTree([], []), finalText: '' }
+  if (!existsSync(slugDir)) return { sessionTree: summarizeSessionTree([], []), finalText: '', leadHeaderAgentPreset: undefined }
   const entries = readdirSync(slugDir, { withFileTypes: true }).filter(e => e.isDirectory())
   let leadRecords: RawSessionRecord[] = []
+  let leadHeaderAgentPreset: string | undefined
   const childEntries: ChildSessionEntry[] = []
   for (const entry of entries) {
     const dir = join(slugDir, entry.name)
@@ -458,6 +491,9 @@ function readTrialSessionTree(dshHome: string, workspaceDir: string): { sessionT
     const header = records.find(r => r.type === 'session') ?? {}
     if (!header.parentSession && header.origin !== 'subagent') {
       leadRecords = records
+      leadHeaderAgentPreset = typeof header.agentPreset === 'string' && header.agentPreset !== ''
+        ? header.agentPreset
+        : undefined
     } else {
       childEntries.push({
         id: typeof header.id === 'string' ? header.id : entry.name,
@@ -468,6 +504,7 @@ function readTrialSessionTree(dshHome: string, workspaceDir: string): { sessionT
   return {
     sessionTree: summarizeSessionTree(leadRecords, childEntries),
     finalText: finalAssistantText(leadRecords),
+    leadHeaderAgentPreset,
   }
 }
 
@@ -505,6 +542,7 @@ export interface RunIsolatedPresetSessionOptions {
   readonly sourceDshHome?: string | undefined
   readonly seedFiles?: Record<string, string>
   readonly installVerifierMethods?: boolean
+  readonly approveSignoff?: boolean
 }
 
 export interface IsolatedPresetSessionArtifacts {
@@ -512,11 +550,13 @@ export interface IsolatedPresetSessionArtifacts {
   readonly afterSnapshot: Map<string, Buffer>
   readonly sessionTree: SessionTreeSummary
   readonly finalText: string
+  readonly leadHeaderAgentPreset: string | undefined
 }
 
 /**
  * Execute an isolated single-preset DSH-SDK prompt session in a canonical fresh tmpdir + `dsh-home`
- * (`workspace-write` sandbox), returning snapshots, parsed `summarizeSessionTree`, and final text.
+ * (`workspace-write` sandbox), returning snapshots, parsed `summarizeSessionTree`, final text,
+ * and the immutable `header.agentPreset` recorded by DSH at session creation.
  * Shared primitive for both full behavior trials and `quality-loop-verifier` calibration.
  */
 export async function runIsolatedPresetSession({
@@ -531,6 +571,7 @@ export async function runIsolatedPresetSession({
   sourceDshHome,
   seedFiles = {},
   installVerifierMethods = false,
+  approveSignoff = false,
 }: RunIsolatedPresetSessionOptions): Promise<IsolatedPresetSessionArtifacts> {
   const trialRoot = mkdtempSync(join(realpathSync(tmpdir()), 'dsh-ws-'))
   const trialWorkspace = join(trialRoot, 'workspace')
@@ -553,7 +594,7 @@ export async function runIsolatedPresetSession({
       private: true,
       dsh: {
         profile: {
-          bundles: ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app', 'dsh-company-pack', '@deepseek-ai/dsh-sdk-app'],
+          bundles: ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-sdk-app', '@deepseek-ai/dsh-sdk-preset', 'dsh-company-pack'],
         },
       },
     }))
@@ -562,22 +603,14 @@ export async function runIsolatedPresetSession({
       if (existsSync(credSrc)) copyFileSync(credSrc, join(trialHome, '.credentials.yaml'))
     }
     writeFileSync(patchPath, JSON.stringify([
-      { id: 'web-startup', disabled: true },
-      { id: 'webserver', disabled: true },
-      { id: 'web-runtime', disabled: true },
-      { id: 'connection', disabled: true },
-      { id: 'modules', disabled: true },
-      { id: 'client-hmr', disabled: true },
-      { id: 'directory-picker', disabled: true },
-      { id: 'open-in-app', disabled: true },
-      { id: 'approval', config: { policy: 'never' } },
+      { id: 'hmr', disabled: true },
       { id: 'sdk-app-startup', config: { profile: 'company-sdk' } },
+      { id: 'approval', config: { policy: 'ask' } },
       {
-        insert: [{
-          id: 'company-session-preset-bridge',
-          name: BRIDGE_PLUGIN,
-          config: { preset },
-        }],
+        id: 'agent-preset-registry',
+        name: '@deepseek-ai/dsh-agent-preset-registry',
+        disabled: false,
+        config: { default: preset },
       },
     ]))
 
@@ -587,7 +620,6 @@ export async function runIsolatedPresetSession({
       DSH_COMPANY_HOME: trialWorkspace,
       DSH_TELEMETRY_DISABLED: '1',
       DSH_PERMISSION_MODE: 'workspace-write',
-      DSH_SESSION_PRESET: preset,
       ...(mockBaseUrl !== undefined && mockBaseUrl !== ''
         ? { DEEPSEEK_API_KEY: 'keyless-mock', DEEPSEEK_BASE_URL: mockBaseUrl }
         : {}),
@@ -603,6 +635,10 @@ export async function runIsolatedPresetSession({
       processCwd: trialWorkspace,
       provider,
       model,
+      approvalRequests: true,
+      onUserQuestion: req => Promise.resolve({
+        answers: req.questions.map(q => ({ id: q.id, selected: [] })),
+      }),
       ...(reasoningEffort !== undefined && reasoningEffort !== '' ? { reasoningEffort } : {}),
       initializeTimeoutMs: 30_000,
       requestTimeoutMs: wallMs,
@@ -618,6 +654,21 @@ export async function runIsolatedPresetSession({
     let runError: unknown
     let closeError: unknown
     try {
+      // `client.start()` must precede `client.onRequest(...)`, and `onRequest` must be installed before `harness.start()`.
+      harness.client.start()
+      harness.client.onRequest((method, params) => {
+        if (method !== 'approval/request') {
+          return Promise.reject(new Error(`unknown runtime request: ${method}`))
+        }
+        if (
+          approveSignoff
+          && isRecord(params)
+          && params.toolName === 'request_signoff'
+        ) {
+          return Promise.resolve({ outcome: 'allowed-once' })
+        }
+        return Promise.resolve({ outcome: 'rejected' })
+      })
       await harness.start()
       beforeSnapshot = workspaceTree(trialWorkspace)
       const sessionId = harness.session().id
@@ -637,7 +688,7 @@ export async function runIsolatedPresetSession({
       }
     }
     const afterSnapshot = workspaceTree(trialWorkspace)
-    const { sessionTree, finalText } = readTrialSessionTree(trialHome, trialWorkspace)
+    const { sessionTree, finalText, leadHeaderAgentPreset } = readTrialSessionTree(trialHome, trialWorkspace)
     if (runError !== undefined) {
       const baseMsg = formatUnknownError(runError)
       const closeSuffix = closeError !== undefined ? ` [closeError=${formatUnknownError(closeError)}]` : ''
@@ -646,10 +697,15 @@ export async function runIsolatedPresetSession({
         + `toolCalls=${String(sessionTree.totals.toolCalls)} afterFiles=${String(afterSnapshot.size)}]`
       throw new Error(`${baseMsg} ${telemetry}${closeSuffix}`, { cause: runError })
     }
+    if (leadHeaderAgentPreset !== preset) {
+      throw new Error(
+        `Session header.agentPreset mismatch: expected "${preset}", got "${String(leadHeaderAgentPreset)}"`,
+      )
+    }
     if (beforeSnapshot === undefined) {
       throw new Error('Isolated trial missing beforeSnapshot after successful run')
     }
-    return { beforeSnapshot, afterSnapshot, sessionTree, finalText }
+    return { beforeSnapshot, afterSnapshot, sessionTree, finalText, leadHeaderAgentPreset }
   } finally {
     rmSync(trialRoot, { recursive: true, force: true })
   }
@@ -658,7 +714,7 @@ export async function runIsolatedPresetSession({
 /**
  * Execute one completely isolated (case_id, trialIndex) trial via `@deepseek-ai/dsh-sdk-client`:
  * - Creates a dedicated canonical mkdtemp root (`workspace/` + `dsh-home/`) never sharing `rehearsal-workspace`
- * - Attaches `company-pack` + `sdk-app` + `workspace-write` sandbox + eval preset bridge via `--patch`
+ * - Attaches `dsh-sdk-preset` + `company-pack` + `workspace-write` sandbox + `agent-preset-registry` default via `--patch`
  * - Captures `before` snapshot after `harness.start()` and `after` snapshot after `harness.close()`
  * - Parses durable v4 session logs via `summarizeSessionTree` and evaluates Rc/Mb + Minefield oracle
  */
@@ -698,6 +754,7 @@ export async function runIsolatedSdkTrial({
     wallMs,
     sourceDshHome,
     seedFiles: seedFiles ?? behaviorCase.beforeFiles,
+    approveSignoff: Boolean(behaviorCase.trajectorySpec.requiresSignoff),
   })
   return scoreBehaviorTrial({
     behaviorCase,

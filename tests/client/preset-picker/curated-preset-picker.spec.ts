@@ -545,6 +545,41 @@ describe('curated preset picker — DSH SlotTestRuntime priority -1 shadowing, z
     await curatedHandle.dispose()
     await harness.dispose()
   })
+
+  it('forwards options.onComposedError when remote.agentPresets.composed throws', async () => {
+    const boom = new Error('composed failed in mount')
+    const seen: Array<{ error: unknown; sessionId: string }> = []
+    const harness = await createCompanySlotRuntime('zh')
+    harness.remote.provideNamespaces({
+      agentPresets: {
+        list: async () => ({ ok: true as const, value: { presets: ALL_15_PRESETS } }),
+        select: async (_sid: string, id: string) => ({ ok: true as const, value: id }),
+        composed: async () => { throw boom },
+      },
+    })
+    await harness.runtime.declare({
+      'conversation.hero.agentPreset': { kind: 'single', scope: 'session-maybe' },
+      'conversation.session.header.actions': { kind: 'list', scope: 'session' },
+      'settings.section': { kind: 'list', scope: 'root' },
+    })
+    const curatedHandle = await harness.mountPlugin({
+      inject: ['slots', 'sessions', 'remote', 'remote.agentPresets'],
+      apply(ctx) {
+        registerCuratedPresetPicker(ctx, COMPANY_PRESET_PICKER_CONFIG, {
+          onComposedError: (error, sessionId) => { seen.push({ error, sessionId }) },
+        })
+      },
+    })
+    const errSid = SessionId('s-composed-err')
+    await harness.sessions.add({ id: errSid, summary: { blank: false } })
+    const errRef = harness.sessions.retain(errSid, { source: 'mainView' })
+    harness.runtime.renderSlot('conversation.hero.agentPreset', {}, { session: errRef })
+    await vi.waitFor(() => {
+      expect(seen).toEqual([{ error: boom, sessionId: 's-composed-err' }])
+    })
+    await curatedHandle.dispose()
+    await harness.dispose()
+  })
 })
 
 // 负例留证 2026-12-27：非 blank 但 agentPresetSelectable 的会话 select 先 stage 再被 !blank 分支清掉（无 RPC、current 却改了），

@@ -16,6 +16,7 @@ import {
 } from '../contract/cultivation-actions.ts'
 import { BODY_PREVIEW_LINES, type CultivationBoardState } from './use-cultivation-board.tsx'
 import { cx } from '../contract/cx.ts'
+import { isImeComposing } from '../contract/ime.ts'
 import { localizeJournalTitle } from '../contract/cultivation-copy.ts'
 import primitivesCss from '../contract/primitives.module.css'
 import s from './cultivation.module.css'
@@ -306,8 +307,7 @@ export function CultivationInbox({ board, roleLabel = defaultRoleLabel, readOnly
                                 return
                               }
                               if (event.key === 'Enter') {
-                                // oxlint-disable-next-line typescript/no-deprecated -- IME keyCode 229 fallback
-                                if (event.nativeEvent.isComposing || event.keyCode === 229) return
+                                if (isImeComposing(event)) return
                                 event.preventDefault()
                                 void confirmReject(record.id)
                               }

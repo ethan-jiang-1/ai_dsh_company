@@ -21,14 +21,14 @@ Status: implemented
 在 100% keyless 且不新增门禁与探针的前提下，补齐右头验收的五项确定性机制：
 
 1. **假证纠偏与 Verifier 盲读核真**：在 `tests/failure-classes.md` 明确标注旧 `J=1.0` 为盲化前作废记录；在 `tools/lib/eval/verifier-calibration.ts` 抽出纯函数 `auditVerifierReadEvidence(timeline, { artifactPath, methodPack })`，要求 `ok !== false` 的目标 `file-read` 与方法包双通道读取（`skill-invoke` 或 `file-read <pack>/SKILL.md`，自动剥离 `@version`），接入 `verifier-calibration-audit.ts --live`（缺证 fail-closed 折算 `unverified` 并阻断）与 `--self-test`。
-2. **统一 10 考场禁词上下文表与桥接中性化**：在 `tools/lib/eval/behavior-eval-corpus.ts` 收口 10 类考场上下文模式（含中英 `arena`/`experiment`/`compare`），由 `verifier-calibration.ts` 复用并守住业务词零误杀；将受测驱动桥接文件重命名为 `tools/drivers/sdk-session-preset-bridge.ts`。
+2. **统一 10 考场禁词上下文表与桥接中性化**：在 `tools/lib/eval/behavior-eval-corpus.ts` 收口 10 类考场上下文模式（含中英 `arena`/`experiment`/`compare`），由 `verifier-calibration.ts` 复用并守住业务词零误杀；将当时的受测驱动桥接文件重命名为 `sdk-session-preset-bridge.ts`（后由 `@deepseek-ai/dsh-sdk-preset` + `agent-preset-registry` 取代）。
 3. **饱和态 Wilson 兜底、ITT/PP 双切片与分级门控**：在 `tools/lib/eval/behavior-eval.ts` 为 `SuiteTrialsSummary` 增加 `saturated`、`wilsonPooledSigma` 与 `byTier`（`regression`/`capability`），`evaluateNoiseFloor` 在 `noiseSigma === 0` 时退回 `fallbackSigma`；在 `tools/lib/eval/behavior-eval-cases.ts` 新增 `makeErroredTrialVerdict`（保持 `outcome: 0` 与 `trialError`）、`explain` 归因块（含 `itt` 与 `pp` 双切片）及 `evaluateBehaviorGate`（Regression 与 core-redline 硬拦，Capability 默认仅报数除非显式传 `--strict-capability` 或 `--mock`）；同步为 `scale-budget.spec.ts` 与 `ask-latency-probe.ts` 补 `spread`/归因输出。
 4. **双编辑去 Mock 与行为断言升格**：为 `duty-host.ts` 增可选 `deps?: Partial<DutyHostDeps>`、为 `lease.ts` 导出可注入 `readProcStartToken`，清空两份 spec 的全部 `vi.mock` 使全仓仅剩 `docs/testing.md` 两处白名单；将 `client-face.spec.ts` 与 `client-css.spec.ts` 改为真实 Cordis 插件注册与集合等价断言。
 5. **统一 POSIX 进程组安全回收与薄 Feature Map**：拆出纯逻辑 `tools/lib/core/process-group.ts`（`detachedSpawnOptions`/`signalProcessGroup`/`terminateProcessGroup`，含 `pid <= 0` 保护、`SIGTERM → graceMs → SIGKILL`、`EPERM` 退回 `child.kill`、`ESRCH` 幂等）与薄驱动 `tools/drivers/process-group.ts`，统一替换 5 处真入口车道与 `cdp-driver.ts`（含启动失败 `try/catch` 回收），并在 `docs/guides/cdp-probe.md` 原地补薄版功能面速查表。
 
 ## 技术落点
 
-- 盲读与禁词：`tools/lib/eval/verifier-calibration.ts`、`tools/lib/eval/behavior-eval-corpus.ts`、`checks/audit/verifier-calibration-audit.ts`、`tools/drivers/sdk-session-preset-bridge.ts`、`tests/failure-classes.md`。
+- 盲读与禁词：`tools/lib/eval/verifier-calibration.ts`、`tools/lib/eval/behavior-eval-corpus.ts`、`checks/audit/verifier-calibration-audit.ts`、`tools/drivers/sdk-eval-driver.ts`、`tests/failure-classes.md`。
 - 饱和态与解释块：`tools/lib/eval/behavior-eval.ts`、`tools/lib/eval/behavior-eval-cases.ts`、`checks/lanes/behavior-eval.entry.ts`、`tests/repo/budget/scale-budget.spec.ts`、`probes/analyze/ask-latency-probe.ts`。
 - 双编辑清理：`packages/company-pack/src/host/company-node/duty-host.ts`、`packages/company-pack/src/host/run-bundle/lease.ts`、`tests/host/company-node/duty-host.spec.ts`、`tests/host/run-bundle/lease-proc.spec.ts`、`tests/client/wiring/client-face.spec.ts`、`tests/client/ui/client-css.spec.ts`。
 - 进程组回收与速查：`tools/lib/core/process-group.ts`、`tools/drivers/process-group.ts`、`checks/lanes/{client-load.entry,preset.entry,replay.e2e}.ts`、`checks/lanes/lib/lane-harness.ts`、`tools/drivers/cdp-driver.ts`、`docs/guides/cdp-probe.md`。

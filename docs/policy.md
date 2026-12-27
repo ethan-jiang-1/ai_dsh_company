@@ -116,4 +116,6 @@ blocker 未清零禁归档。**运行态模拟盲验（P-E-V）**：重型模拟
 | 重型模拟走 P-E-V 盲验 | `policy.md` §P5 | `tools/sim/pev-audit.ts` 查转录/清单；无口头拦闸 | 2027-06-30 · maintainer |
 | 自动化启动前写明墙钟/轮次/输出量三上限 | `policy.md` §P3 | 无全局机械强制器；靠脚本/任务前置声明与复审抽查 | 2027-06-30 · maintainer |
 
-[决定 Note](../notes/implemented/process/2026-12-25-gate-verdict-and-exemption-governance.md) · [维护杠杆与去官僚 Note](../notes/implemented/process/2026-12-26-maintenance-levers-and-skill-anti-bureaucracy.md)。
+[决定 Note](../notes/implemented/process/2026-12-25-gate-verdict-and-exemption-governance.md) · [维护杠杆与去官僚 Note](../notes/implemented/process/2026-12-26-maintenance-levers-and-skill-anti-bureaucracy.md) ·
+[三面治理与单源尺子 Note](../notes/implemented/process/2026-12-27-three-plane-rulers-single-source-and-hygiene.md) ·
+[拒机械剥号/影子预算/盲禁 void/辩论充证明 Note](../notes/rejected/process/2026-12-27-mechanical-comment-stripping-shadow-budgets-and-debate-proof.md)。

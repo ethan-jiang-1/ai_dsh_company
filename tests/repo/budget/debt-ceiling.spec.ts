@@ -30,14 +30,15 @@ import { INLINE_EXEMPTION_REGISTRY, inlineExemptionValues } from '../../../tools
 // ── 钉住的天花板（只降不升；改动必须写日期 + 理由）──────────────────────────────
 // 2026-12-26 W1-S1/S3/S4 收紧：srcAsUnknownAs 44->24、srcRecordUnknown 53->51（并纳管索引签名绕过）、
 // testAsUnknownAs 155->154、unknownCast 204->183、jsonParseAs 清零并硬阻断。
+// 2026-12-27 S3 收紧盈余与退役误报：退役 srcFailOpenUndefined（92.3%–96.2% FP）；
+// srcAsUnknownAs 24->23、srcRecordUnknown 51->48、srcSilentCatchReturn 51->49、testAsNever 400->382、unknownCast 183->182。
 /** 计数型 metric：file → count，聚合量上限。 */
 const STATIC_AUDIT_CEILINGS = {
-  srcAsUnknownAs: 24,
-  srcRecordUnknown: 51,
-  srcSilentCatchReturn: 51,
+  srcAsUnknownAs: 23,
+  srcRecordUnknown: 48,
+  srcSilentCatchReturn: 49,
   srcUnfilteredFallbackCatch: 105,
-  srcFailOpenUndefined: 52,
-  testAsNever: 400,
+  testAsNever: 382,
   testAsUnknownAs: 154,
   frozenHeaderReadAllowlist: 0,
   clientRawSlotRegisterAllowlist: 0,
@@ -48,7 +49,7 @@ const STATIC_AUDIT_LIST_CEILINGS = {
   hostDirectFsAllowlist: 3,
   hostRawFsMutatorAllowlist: 11,
 } as const
-const UNKNOWN_CAST_CEILING = 183
+const UNKNOWN_CAST_CEILING = 182
 const COVERAGE_EXEMPTION_CEILING = 4
 /** 覆盖率地板总和的下限（2026-12-09 实测）：单个文件地板被下调会让总和下降 → 红；
  *  删除/合并源文件带来的合法下降 = 一次性改这里并写理由。 */
@@ -59,7 +60,8 @@ const COVERAGE_FLOOR_MINIMUMS = {
 const EXPECTED_SKIPS_CEILING = 3
 const JS_MJS_PERMANENT_CEILING = 5
 const SUPPRESSION_CEILINGS = {
-  'oxlint-disable-next-line': 8,
+  // 2026-12-27 S3：统一 6 处 IME keyCode 229 到 src/client/contract/ime.ts，oxlint-disable-next-line 8->2。
+  'oxlint-disable-next-line': 2,
   'eslint-disable-next-line': 4,
   '@ts-expect-error': 7,
   '@ts-ignore': 0,
@@ -81,7 +83,7 @@ const EXPECTED_INLINE_CEILINGS: Readonly<Record<string, number>> = {
   archiveReadmeExempt: 3,
   flakeAllowedSkipFiles: 1,
   retiredPathAutoAllow: 7,
-  testsLiteralsAllow: 4,
+  testsLiteralsAllow: 3,
   toolTimeoutExemptFiles: 1,
   trackedPortabilityAllowPrefixes: 3,
 }
@@ -365,7 +367,7 @@ describe('债务天花板（只降不升）', () => {
         .toEqual([...values].sort())
       total += block.entries.length
     }
-    expect(total, 'inline 豁免总数只能下降；新增必须显式改 registry ceiling 并审查').toBeLessThanOrEqual(19)
+    expect(total, 'inline 豁免总数只能下降；新增必须显式改 registry ceiling 并审查').toBeLessThanOrEqual(18)
   })
 
   it('lint 规则集指纹与 override 规则数（改规则必须显式更新指纹）', () => {

@@ -136,6 +136,7 @@ export class CuratedPresetSeatController {
     private readonly config: CuratedPresetPickerConfig,
     private readonly currentSession: () => CuratedPresetSessionLike | undefined,
     private readonly staged: CuratedPresetStage = { id: undefined },
+    private readonly onComposedError?: (error: unknown, sessionId: string) => void,
   ) {}
 
   private set(patch: Partial<CuratedPresetSeatState>): void {
@@ -153,8 +154,8 @@ export class CuratedPresetSeatController {
       const composed = await this.remote.composed(sessionId)
       return composed.ok && composed.value !== null ? composed.value : undefined
     } catch (error) {
-      // intentional-fallback: 读 composition 失败不阻断 roster 展示（下一次刷新再试）。
-      void error
+      // intentional-fallback: 读 composition 失败不阻断 roster 展示（下一次刷新再试）；经可选回调向调用方报告。
+      this.onComposedError?.(error, sessionId)
       return undefined
     }
   }

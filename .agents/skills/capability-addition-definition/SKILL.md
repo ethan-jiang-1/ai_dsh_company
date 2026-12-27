@@ -39,11 +39,11 @@ description: "Use when adding or changing company content — a role, capability
 **SA/SQA（2026-11-06 → 2026-11-09）**：结构对、层错。E/V 分家 = 流程（不变）；V 模型、`TC-###` 编号、五学科
 = 方法（换公司/产品类型就变）。当时四样全塞进 persona 与 skill（最高成本层），于是换一家公司要改包——退役重做。
 正确归位 = 极短的 preset 能力档（人）+ 共享流程 skill（流程）+ `<DSH_HOME>/company/methods/<role>/<slug>/SKILL.md`
-（方法）+ 公司政策层（政策）。这次按同一结构重做的卡 = `_backlog/issues/2026-11-10-producer-verifier-quality-loop.md`。
+（方法）+ 公司政策层（政策）。这次按同一结构重做的卡见 `_backlog/_archive/settled_issues/`（`producer-verifier-quality-loop`）。
 
 ## 完成判据
 
-- [ ] **绝对铁律：`vendor/dsh/` 零字节改动**（[policy §P0](../../../docs/policy.md#p0-绝对铁律严禁改动-vendordsh)：任何能力新增/搬动不得触碰 `vendor/dsh/`，仅人类显性指令可经 `sync-dsh.ts` 与上游同步）。
+- [ ] 遵守 [policy §P0](../../../docs/policy.md#p0-绝对铁律严禁改动-vendordsh)。
 - [ ] 四槽点名了，且写得出「这段内容跟谁一起变」。
 - [ ] 卡的 `## 抽象度` 四问逐条有答案（不是一句「通用」）。
 - [ ] 两测**真在草案上跑过**：删过什么、垮没垮，说得出。

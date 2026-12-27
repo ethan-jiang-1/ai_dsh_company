@@ -16,6 +16,7 @@ import type {} from '@deepseek-ai/dsh-client-ui-layout/client'
 import { isRoleId, ROLE_IDS, type RoleId } from '../../lib/shared/role-copy.ts'
 import { resolveSessionDisplayRole, type DelegationSessionStoreLike } from '../../lib/delegation/delegation-tree.ts'
 import { resolveRootSessionId } from '../contract/workspace-text.ts'
+import { isImeComposing } from '../contract/ime.ts'
 import { WORK_TEXT_LIMIT } from '../../lib/cultivation/cultivation.ts'
 import {
   correctLine,
@@ -430,8 +431,7 @@ function InlineCoachingOverlayBody({
                 if (errorText !== null) setErrorText(null)
               }}
               onKeyDown={(event) => {
-                // oxlint-disable-next-line typescript/no-deprecated -- IME keyCode 229 fallback
-                if (event.key === 'Enter' && !event.nativeEvent.isComposing && event.keyCode !== 229 && expectation.trim() !== '') {
+                if (event.key === 'Enter' && !isImeComposing(event) && expectation.trim() !== '') {
                   event.preventDefault()
                   void handleSubmit()
                 }

@@ -15,6 +15,7 @@
 | `content/` | 只读出厂手册、模板、默认章程与状态默认值（由 `manifest.json` 登记） | 零仓库路径、零部署历史 |
 
 - **严禁反向导入**：`client ↛ host`、`lib ↛ {host, client}`，客户域依赖图（`src-layering`）、NodeNext 类型导出（`pack-shape`）、type-aware `oxlint`；`as unknown`/默认导出/导出 JSDoc 由 `company-static-audit` 的 R3/R6 棘轮守（新代码 0，旧基线只降不升；计数唯一家 = `checks/lib/static-audit-baselines.json` 与 `checks/lib/no-unknown-casts-baseline.json`）；**`vendor/dsh/` 绝对零字节只读**（[policy §P0](../../docs/policy.md#p0-绝对铁律严禁改动-vendordsh)）；本文件不进 `files`。
+- **注释与串红线**（`company-static-audit` R4）：注释写 why/不变量/边界（留 `BUG-NNN` 锚点须写清不变量）；禁死代码注释、裸 `// BUG-NNN`、`TODO`/`FIXME` 与轮次流水；运行时串禁含 `BUG-NNN`。
 
 ## 2. Client UI 与内容硬红线
 

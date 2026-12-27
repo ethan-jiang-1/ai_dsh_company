@@ -634,7 +634,7 @@ export function checkRequirements(snapshot: MotionSnapshot, options: CheckOption
     }
     const scan = scanDocumentDetailed(doc.text)
     if (scan.unclosedCommentLine !== undefined) {
-      errors.push(text(`${doc.rel}：第 ${scan.unclosedCommentLine} 行的 HTML 注释未闭合——后文会被当成注释内容（先补 -->；BUG-169）`, `${doc.rel}: the HTML comment on line ${String(scan.unclosedCommentLine)} is unclosed — later text is treated as comment content (add --> first; BUG-169)`))
+      errors.push(text(`${doc.rel}：第 ${scan.unclosedCommentLine} 行的 HTML 注释未闭合——后文会被当成注释内容（先补 -->）`, `${doc.rel}: the HTML comment on line ${String(scan.unclosedCommentLine)} is unclosed — later text is treated as comment content (add --> first)`))
       presentLayers.add(layer)
       continue
     }

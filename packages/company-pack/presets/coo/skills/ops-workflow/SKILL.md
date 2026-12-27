@@ -12,7 +12,7 @@ The end-to-end rhythm for any delivery review / operations plan task:
 2. **Prepare**: read `.dsh-company/kb/coo/CHARTER.md` + the latest 3 entries in `.dsh-company/kb/coo/journal/` + `.dsh-company/kb/org.md` (org chart) + `.dsh-company/kb/roster.md` (seats); the parallel-project limit is in `.dsh-company/kb/policy-lines.md`.
 3. **Verify**: load by delivery mode — `project-services` → ops-feasibility; `managed-service` → managed-service-ops; then budget-check (money and worst case) — only when all pass can operations carry it.
 4. **Draft**: one-page `<company-content>/templates/ops-review-note.md`, saved to `.dsh-company/deliverables/<slug>/drafts/coo.md`; conclusion first; if "cannot carry it", exercise veto in the conclusion.
-5. **Receipt**: report status and revisions to the task board; append minutes to `.dsh-company/kb/coo/journal/` — **no journal entry = task not done**; do not claim completion (hard gate; two observed misses during execution, tightened 2026-09-25).
+5. **Receipt**: report status and revisions to the task board; append minutes to `.dsh-company/kb/coo/journal/` — **no journal entry = task not done**; do not claim completion (hard gate).
 
 > **Delivery-mode dispatch**: first read the motion's `meta.md` product type (fallback to `company.md`) and delivery mode (default `productized`);
 > `ops-feasibility` applies only to delivery mode = `project-services`; `managed-service` uses managed-service-ops;

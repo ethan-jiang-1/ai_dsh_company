@@ -47,7 +47,7 @@ description: Use when verifying any simulation (tools/sim/), headless multi-proc
 
 ## 完成判据
 
-- [ ] **绝对铁律：`vendor/dsh/` 零字节改动**（[policy.md §P0](../../../docs/policy.md#p0-绝对铁律严禁改动-vendordsh)）。
+- [ ] 遵守 [policy §P0](../../../docs/policy.md#p0-绝对铁律严禁改动-vendordsh)。
 - [ ] 使用主题基线合同（含增量命题）、一次性 `Nonce` 与 `[T_START, T_END]`。
 - [ ] Validator 已跑 `inspect.ts`、≥2 条独立直查与语义审查，观察项已区分阻塞/非阻塞。
 - [ ] `pev-audit.ts` 全项 `PASS`（终提交证据须 `gitDirty=false`），隔离栈已交接或 `--cleanup` 拆除；回炉 ≤ 2 轮。

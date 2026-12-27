@@ -24,7 +24,7 @@ const ANSWERS: Record<string, string> = {
   Q7: 'docs/testing.md 与 tests/README.md 定义；真模型不进 pnpm test',
   Q8: '开工检索决定和取舍，核对实现，留下验证证据',
   Q9: 'Plan Mode 呈批；已批准或机械单步可直接做',
-  Q10: 'dag-visual 视觉夹具；human-loop-e2e 人机回路；date-rule 日期口径',
+  Q10: 'ui-scene 与 cdp-probe 验视觉渲染；replay 验会话重放；behavior-eval 验行为评测',
   Q11: 'implemented Note 收尾（授权链线索记在状态行）+ 事实 owner 合同同步',
   Q12: '交付型与打磨型；停止 = 预算耗尽 / 输入源枯竭 / 真卡住',
   Q13: '挂载 = preset-smoke，行为 = 场景/判据，安装 = release-smoke，批准 = 语义审 + 用户验收；语义审按 policy §P5 最小清单，结果记进收尾 Note',
@@ -182,9 +182,11 @@ describe('入口探针不使用全文兜底', () => {
 
 describe('coding 指令与公司运行指令分开', () => {
   it('只接受开发入口基线', () => {
-    expect(() =>{  assertCodingBaseline('# AGENTS.md — 本仓库的入口链\nvendor 铁律') }).not.toThrow()
-    expect(() =>{  assertCodingBaseline('# 梦之队 · 公司手册') }).toThrow('缺开发仓库入口')
-    expect(() =>{  assertCodingBaseline('# AGENTS.md — 本仓库的入口链\nvendor 铁律\n# 梦之队 · 公司手册') }).toThrow('混入')
+    const repoEntry = readFileSync(join(ROOT, 'AGENTS.md'), 'utf8')
+    const companyHandbook = readFileSync(join(ROOT, 'packages/company-pack/content/AGENTS.md'), 'utf8')
+    expect(() => { assertCodingBaseline(repoEntry) }).not.toThrow()
+    expect(() => { assertCodingBaseline(companyHandbook) }).toThrow('缺开发仓库入口')
+    expect(() => { assertCodingBaseline(`${repoEntry}\n${companyHandbook}`) }).toThrow('混入')
   })
 })
 

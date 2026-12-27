@@ -107,7 +107,7 @@ cwd 会自动迁移。
 1. **experimental 行重校**：本 pack 直插的 experimental 行逐字段对照 vendor 同 tag 的官方 optional
    bundle patch；差异须是有意识偏离并写明理由。
 2. **货架过账**：对照外部研究树当轮 `_digested/plugin-inventory`；新增/退役能力按判收四档记入收割台账 Note。
-3. **合成回放与窗口同步**：vendor 换 tag 后先跑 `replay-smoke` 再谈语义结论；跨 minor 升 pin（如升 `0.2.2`）时须同步更新 `packages/company-pack/package.json`、`README.shipped.md`、`README.md` 与 `install-manual.ts` 的 `engines.dsh` 上界（`pack-engines` 强制覆盖当前 pin）。
+3. **合成回放与窗口同步**：vendor 换 tag 后先跑 `replay-smoke` 再谈语义结论；跨 minor 升 pin（如升 `0.2.2`）时须同步更新 `packages/company-pack/package.json`、`README.shipped.md`、`README.md` 与 `tools/lib/release/install-manual.ts` 的 `engines.dsh` 上界（`pack-engines` 强制覆盖当前 pin）。
 4. **规则代谢 `Stress-test & Strip`（policy §P2）**：新文本拐杖写清依据与退役条件；换 pin 或换模型时先跑 `behavior-eval` 与 `replay` 压测——能代码化者下沉 `tools.guard()`，失效拐杖直接删除；安全/合规底线禁自动剪枝，不建双文件编译链。
 
 程序：普通模式先验旧簿记与旧 pin `verify` → fetch/证据 SHA → 候选 checkout/install/vendor `install --frozen-lockfile`+`build`/`test`/built `release-smoke` → 写簿记 → 最终 `verify`。
@@ -122,8 +122,7 @@ cwd 会自动迁移。
 - 发布前必跑：`pnpm verify` + `pnpm test`（迭代环）+ `pnpm release --check`（dist 与源码指纹；
   **`verify` 绿 ≠ 可发布**）+ `release-smoke`（认证档）+ `channel-matrix-smoke --channel all`
   （真实 npm 通道）；preset/内容改动另跑 `preset-smoke`。
-- `release --check` 的 READY 是**点态**：只对 `--stamp` 钉住的 commit 成立；之后再有提交，`gitSha` 落后、
-  `--check` 变红是设计。把 READY 行（带 commit SHA）贴进当版 Note；没有输出的“已发布/READY”不算证据。
+- `release --check` 的 READY 为**点态**：只对 `--stamp` commit 成立，后续提交会使其变红。READY 行与 commit SHA 记在发布 manifest/回执（Note 只留指针）。
 - **READY ≠ 索引可托管**：根 `market-index.json` 是发布前预览；`market-index.staged.json` 在场时
   默认 `release --check` 直接拒绝 READY。发布前要拿 READY，必须显式
   `--allow-pre-publish-index` 确认“不会托管”；发布后 `npm publish`、删 staged，再跑

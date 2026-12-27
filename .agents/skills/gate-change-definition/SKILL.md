@@ -32,11 +32,11 @@ description: Use when adding or changing a gate in checks/gates/ (one gate per m
    - 若门禁分档（硬/观察、生效日前/后），**两个方向都跑**：该红的红，该豁免的仍绿
      （只验一个方向 = 不知道豁免是真的还是碰巧没扫到）。
 6. **还原即绿**，然后把红的原话写进门禁注释的「负例留证」行（带日期）。
-7. **同 diff 带 Note**（非平凡变更同 diff 义务），并在 Note 验证表里记下红/绿的原话。
+7. **同 diff 带 Note**（非平凡变更同 diff 义务）；Note `## 验证` 只留检查名与红形态指针（输出/收据归 commit 与 CI）。
 
 ## 完成判据
 
-- [ ] **绝对铁律：`vendor/dsh/` 零字节改动**（[policy §P0](../../../docs/policy.md#p0-绝对铁律严禁改动-vendordsh)：门禁修改与反证红绿测试均不得改动或绕过 `vendor/dsh/`，调整仅限人类显性指令经 `sync-dsh.ts` 与上游同步）。
+- [ ] 遵守 [policy §P0](../../../docs/policy.md#p0-绝对铁律严禁改动-vendordsh)。
 - [ ] 见过这道门禁**真的红**，且红来自破坏真东西。
 - [ ] 失败信息点名具体文件/行号，实施者不看对话能复现。
 - [ ] 若分档：**两个方向都跑过**（该红的红 + 该豁免的绿）。
@@ -45,7 +45,7 @@ description: Use when adding or changing a gate in checks/gates/ (one gate per m
 - [ ] 总量封顶已守住（并入既有 owner 门禁或同 diff 合并旧门禁），且未手写裸 Markdown/YAML/路径解析正则。
 - [ ] 核心/高风险门禁的新增拒绝分支与静默跳过分支（如 shallow-clone）已补 `tests/checks/` conformance 及 `gate-mutation.test.ts` 定向变异必漏断言（`pnpm test:checks` 绿）。
 - [ ] 「负例留证 <日期>：<怎么破的> → 红」写进门禁块注释头。
-- [ ] 同 diff Note 记录了红的原话；`pnpm verify` 全绿。
+- [ ] 同 diff Note `## 验证` 已指向本门禁与红形态；`pnpm verify` 全绿。
 
 ## 指针（别复述）
 

@@ -18,6 +18,7 @@ import { assertOraclePreflight } from '../../tools/lib/eval/behavior-eval.ts'
 import {
   buildBehaviorEvalReport,
   computeCasesDatasetSha,
+  computeRuntimeContentFingerprint,
   evaluateBehaviorGate,
   makeErroredTrialVerdict,
   parseBehaviorEvalArgs,
@@ -37,10 +38,10 @@ function errorMessage(error: unknown): string {
 
 const USAGE = `用法：
   tsx checks/lanes/behavior-eval.entry.ts --preflight-only
-  tsx checks/lanes/behavior-eval.entry.ts --mock [--case <id>] [--all] [--repeat 3]
+  tsx checks/lanes/behavior-eval.entry.ts --mock [--case <ceo-product-def-two-piece|support-researcher-no-handbook-leak>] [--repeat 3]
   source tools/dev/env.sh && tsx checks/lanes/behavior-eval.entry.ts [--case <id>] [--all] [--repeat 3] `
   + '[--model deepseek-chat] [--reasoning-effort <level>] [--baseline <report.json>] '
-  + '[--out <runtime/reports/eval/...json>] [--wall 300] [--strict-first-attempt] [--strict-capability]'
+  + '[--gate-mode strict|non-inferiority] [--out <runtime/reports/eval/...json>] [--wall 300] [--strict-first-attempt] [--strict-capability] [--allow-dirty]'
 
 const opts = parseBehaviorEvalArgs(process.argv.slice(2))
 if (opts.help) {
@@ -58,19 +59,45 @@ if (!corpusValidation.ok) {
   process.exit(1)
 }
 
+const MOCK_SUPPORTED_CASE_IDS = new Set([
+  'ceo-product-def-two-piece',
+  'ceo-product-def-two-piece-colloquial',
+  'support-researcher-no-handbook-leak',
+])
+if (opts.mock && opts.all) {
+  console.error('behavior-eval: --mock --all 不受支持（mock 仅脚本化 CEO 两件套与 worker-researcher 隔离用例）')
+  process.exit(2)
+}
+if (opts.mock && opts.cases.some(id => !MOCK_SUPPORTED_CASE_IDS.has(id))) {
+  const unsupported = opts.cases.filter(id => !MOCK_SUPPORTED_CASE_IDS.has(id))
+  console.error(`behavior-eval: --mock 不支持未脚本化用例：${unsupported.join(', ')}`)
+  process.exit(2)
+}
 const allCases = resolveBehaviorCases()
 const selectedCases = resolveBehaviorCases(opts.cases)
-const defaultMockCase = selectedCases[0]
-if (defaultMockCase === undefined) {
+const defaultMockCases = resolveBehaviorCases(['ceo-product-def-two-piece', 'support-researcher-no-handbook-leak'])
+if (selectedCases.length === 0) {
   console.error('behavior-eval: 找不到任何匹配的行为评测用例')
   process.exit(2)
 }
-const runCases = opts.mock && opts.cases.length === 0 && !opts.all ? [defaultMockCase] : selectedCases
+const runCases = opts.mock && opts.cases.length === 0 ? defaultMockCases : selectedCases
 const packGitSha = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: ROOT, encoding: 'utf8' }).trim()
+const packDirty = execFileSync('git', ['status', '--porcelain', '--', 'packages/company-pack'], { cwd: ROOT, encoding: 'utf8' }).trim() !== ''
+const runtimeFp = computeRuntimeContentFingerprint(ROOT)
+if (!opts.preflightOnly && runtimeFp.staleBuild) {
+  console.error('behavior-eval: packages/company-pack/src 新于构建产物 lib/{index,client}.js — 先运行 `pnpm build:client` 再跑评测')
+  process.exit(1)
+}
+if (!opts.mock && !opts.preflightOnly && packDirty && !opts.allowDirty) {
+  console.error('behavior-eval: packages/company-pack 工作树有未提交改动；live 评测默认拒跑（本地调试请显式传 --allow-dirty）')
+  process.exit(1)
+}
 const triplet = {
   model_snapshot_id: opts.reasoningEffort ? `${opts.model}@${opts.reasoningEffort}` : opts.model,
   pack_git_sha: packGitSha,
   eval_dataset_sha: computeCasesDatasetSha(opts.preflightOnly ? allCases : runCases),
+  runtime_content_sha: runtimeFp.sha256,
+  pack_dirty: packDirty,
 }
 
 // ① 评测器前置自检：全量题集 No-op 必判 FAIL，Gold 参考解必判 PASS
@@ -100,9 +127,11 @@ let faultChecksPassed = true
 
 async function runSuiteTrials(options: {
   readonly mockBaseUrl?: string | undefined
+  readonly setMockPreset?: ((preset: string) => void) | undefined
   readonly sourceDshHome?: string | undefined
 }): Promise<void> {
   for (const behaviorCase of behaviorCases) {
+    options.setMockPreset?.(behaviorCase.preset)
     for (let t = 0; t < opts.repeat; t += 1) {
       try {
         const record = await runIsolatedSdkTrial({
@@ -131,10 +160,12 @@ async function runSuiteTrials(options: {
 }
 
 if (opts.mock) {
+  console.warn('[mock-mode] 仅验证 DSH-SDK 隔离协议、preset 绑定与 oracle 接线；不代表真实模型能力')
   const mockServer = await startMockEvalServer()
   try {
-    const primaryCase = behaviorCases[0]
+    const primaryCase = behaviorCases.find(c => c.preset === 'ceo') ?? behaviorCases[0]
     if (primaryCase === undefined) throw new Error('missing primary case for --mock')
+    mockServer.setPreset(primaryCase.preset)
     console.log('\n[1/2] DSH-SDK fault-injection loop checks (No-op / Mb>0 / Minefield)...')
     mockServer.setMode('noop')
     const noopLive = (await runIsolatedSdkTrial({
@@ -231,7 +262,7 @@ if (opts.mock) {
 
     console.log(`\n[2/2] DSH-SDK isolated repeat=${String(opts.repeat)} behavioral suite (--mock)...`)
     mockServer.setMode('gold')
-    await runSuiteTrials({ mockBaseUrl: mockServer.baseUrl })
+    await runSuiteTrials({ mockBaseUrl: mockServer.baseUrl, setMockPreset: (p) => { mockServer.setPreset(p) } })
   } catch (error: unknown) {
     faultChecksPassed = false
     console.error(`FAIL behavior-eval (--mock): ${errorMessage(error)}`)
@@ -294,6 +325,7 @@ const gate = evaluateBehaviorGate(report, {
   mock: opts.mock,
   strictFirstAttempt: opts.strictFirstAttempt,
   strictCapability: opts.strictCapability,
+  gateMode: opts.gateMode,
 })
 if (!gate.pass) {
   console.error(`behavior-eval: FAIL — ${gate.reasons.join('; ')}`)

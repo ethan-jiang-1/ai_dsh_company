@@ -46,8 +46,7 @@
 
 | 旋钮 | 默认 | 在哪调 | 对本项目的意义 |
 |---|---|---|---|
-| team `maxMembers` | 8 | host 行 config（startup fail-loud） | 当前团队规模下 8 够用；扩编制再调 |
-| team `maxTasks` / `maxMessageBytes` | 256 / 64KiB | 同上 | 消息超 64KiB 会拒，长稿走文件 + 消息给路径 |
+| team `maxTasks` | 256 | host 行 config（`maxMembers`/`maxMessageBytes` 已移除） | 防单团队任务失控；长稿走文件 + 路径 |
 | subagent `maxDepth` | **1** | `tool-subagent` 行（CEO 委托行 = 1；职能行 = 2；vp-eng = 3） | 默认仅一层（root→child），调大前评估失控半径 |
 | `maxTokens` | adapter/route 默认 | 会话 `agentOptions` / 委托行 | 防单角色长篇失控（全员同模型，[presets](../contracts/presets.md)） |
 | compaction 阈值 | preset 行配置 | 各角色 preset 的 compaction 行 | VP 长会话靠压缩保上下文，按角色差异化 |

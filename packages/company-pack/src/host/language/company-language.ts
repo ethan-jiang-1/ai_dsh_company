@@ -10,10 +10,10 @@
  * （与 DSH 的 fallback 一致）。这样 headless、测试、慢启动都稳定，不会因为读不到就报错。
  */
 import type { Context } from '@deepseek-ai/cordis'
+import type { CompanyLanguage } from '../../lib/shared/role-copy.ts'
 import { cordisInjectFn } from '../shared/cordis-introspect.ts'
 
-/** 公司工作语言；只有两种内容/策略面。 */
-export type CompanyLanguage = 'zh' | 'en'
+export type { CompanyLanguage }
 
 /** Host settings 的最小结构面（避免为了读一个字段引整个 settings 包）。 */
 export interface SettingsLike {

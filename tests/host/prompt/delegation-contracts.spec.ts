@@ -289,9 +289,14 @@ describe('registerDelegationContracts', () => {
       const hostFallback = new Context()
       const agentCtx = new Context()
       const sections: string[] = []
+      const textFns: Array<() => string> = []
       agentCtx.provide('systemPrompt', {
         getSectionOrder: () => 2800,
-        section: (s: { name: string }) => { sections.push(s.name); return () => {} },
+        section: (s: { name: string; text: () => string }) => {
+          sections.push(s.name)
+          textFns.push(s.text)
+          return () => {}
+        },
       } as never)
       agentCtx.provide('tools', undefined)
       agentCtx.provide('agentPresets', { composedPreset: (target: unknown) => target === agentCtx ? 'vp-eng' : undefined } as never)
@@ -300,6 +305,7 @@ describe('registerDelegationContracts', () => {
       emitAgentCreated(hostFallback, { ctx: agentCtx })
       await new Promise((resolve) => { setImmediate(resolve) })
       expect(sections).toContain(DELEGATION_HEADER_SECTION)
+      for (const fn of textFns) fn()
     } finally { rmSync(dir, { recursive: true, force: true }) }
   })
 

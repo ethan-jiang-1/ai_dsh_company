@@ -31,8 +31,7 @@
 
 ## 四、跨环境规则（不假定大家环境一致）
 
-**支持与 CI 认证矩阵 = macOS（唯一认证平台）；路径/POSIX 卫生由 `tracked-portability` 门禁守住；Windows 原生不支持，用 WSL2。**
-CI 在 Linux 证 install/`bundle:init`/`verify` 与回归；macOS 在本地开发机验证。
+**支持与 CI 认证矩阵：GitHub CI 跑 Linux `ubuntu-latest`（5 条 workflow）；本地开发机验证 macOS；路径/POSIX 卫生由 `tracked-portability` 门禁守住；Windows 原生不支持，用 WSL2。**
 
 1. **行尾**：文本一律 LF（`.gitattributes` 的 `* text=auto eol=lf`）；禁止提交 CRLF；二进制按后缀标记。
 2. **路径**：活动 tracked 文件不写绝对 home 路径（macOS 的 Users 段、Linux 的 home 段、Windows 盘符）；

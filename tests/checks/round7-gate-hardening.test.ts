@@ -289,7 +289,7 @@ test('BUG-1117：company-static-audit 拦截 ({}) promise catch、带参 Map 单
     const report = runStaticAudit(root, {
       programs: [prog],
       baselines: { hostDirectFsAllowlist: [], clientTopLevelCollectionAllowlist: {} },
-      r4Caps: { silentCatch: 0, silentCatchReturn: 0, silentPromiseCatch: 0, failOpenUndefined: 0 },
+      r4Caps: { silentCatch: 0, silentCatchReturn: 0, silentPromiseCatch: 0 },
     })
     const rules = report.violations.map(v => `${v.rule}:${v.file}`).join('\n')
     assert.ok(report.metrics.silentPromiseCatch >= 1, `expected silentPromiseCatch >= 1, got ${String(report.metrics.silentPromiseCatch)}`)

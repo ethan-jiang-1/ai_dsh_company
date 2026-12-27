@@ -70,4 +70,4 @@ READY 是点态（只对 `--stamp` 的 commit 成立，之后提交再红是设�
 
 ## 6. 不在这条命令里
 
-npm publish 与 market index 已立 [handoff](./publish-handoff.md)；本命令仍不 publish。预构建离线包、Windows、真容器未到触发条件。
+publish 与市场索引见 [handoff](./publish-handoff.md)；本命令不 publish。未覆盖离线包与 Windows（Linux 见 `verify-docker`）。

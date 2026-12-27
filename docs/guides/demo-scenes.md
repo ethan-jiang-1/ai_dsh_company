@@ -19,10 +19,6 @@
 取舍与时间账（为什么是一条命令）= [2026-11-30 Note](../../notes/implemented/process/2026-11-30-window-one-command-start.md) · [独立常驻 Note](../../notes/implemented/process/2026-12-06-window-detach-daemon.md) ·
 [0.3.0 来源准入交付 Note](../../notes/implemented/process/2026-12-15-window-handoff-source-gate.md) · [启动口令首个可注入面 Note](../../notes/implemented/bug-fix/2026-12-19-startup-trigger-earliest-injectable.md)。
 
-**手排序列**：
-
-1. `source tools/dev/env.sh`（双 home；**新 shell 必须**）。**自证落对了 home（10 秒）**：
-
 **快序列（交付提速）**：`pnpm window` 已合并 boot + roster + cdp-probe；慢点通常是冷构建或横幅等待。遗留 writer = 预检 `$DSH_HOME/company-pack.lock`（见 [run-ops](./run-ops.md)）。
 **提速不换路径**：交付启动走默认同形安装（`pack` + `plugin add file:`，模拟用户安装），
 `--link` 只作改 presets 的调试通道；home 用 `tools/dev/env.sh` 的隔离 dev home；源/vendor pin/lockfile 未变时
@@ -193,7 +189,7 @@ COO 承接能力内；毛利不得低于 CFO 底线。
 ```
 
 ⚠ **"根会话 vs 被委派成员"是这一步的分水岭**：被委派的成员发审批**必被自动拒**
-（`child-agent.ts:254` 硬编码 `never`），所以手册那条"成员触线一律升级 CEO"对它们成立；
+（`child-agent.ts:249` 硬编码 `never`），所以手册那条"成员触线一律升级 CEO"对它们成立；
 而**每扇门都是根会话**（它自己就是那个角色的 owner）⇒ **该由它自己发起**，卡才会落到它门上。
 （实测：`budget-signoff-probe.mjs` 历史正例与 `tests/host/index/signoff-tool.spec.ts`——CFO 根会话确实会发 `request_signoff`。）
 

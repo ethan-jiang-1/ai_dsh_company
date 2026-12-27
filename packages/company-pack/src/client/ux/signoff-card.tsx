@@ -21,6 +21,7 @@ import type { COMPANY_NS, CompanyKey, CompanyT } from '../locales.ts'
 import { roleText } from '../roles.ts'
 import { ROLE_MARK } from '../contract/RoleBadge.tsx'
 import { cx } from '../contract/cx.ts'
+import { isImeComposing } from '../contract/ime.ts'
 import s from './signoff-card.module.css'
 import uxSharedCss from './ux-shared.module.css'
 
@@ -325,8 +326,7 @@ function SignoffComposerCardBody({ matched, resolveReason, prefillAfterReject, t
     if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return
     event.preventDefault()
     event.stopPropagation()
-    // oxlint-disable-next-line typescript/no-deprecated -- IME 229 covers engines without isComposing.
-    const isIme = event.nativeEvent.isComposing || event.keyCode === 229
+    const isIme = isImeComposing(event)
     if (event.repeat || composingRef.current || compositionEndedRef.current || isIme) return
     void submitDecision(event.key === 'Enter' ? 'allowed-once' : 'rejected')
   }

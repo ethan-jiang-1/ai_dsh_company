@@ -163,6 +163,20 @@ function compileMilestone(spec: RawCorpusMilestone): CorpusMilestone {
     match = action => action.kind === 'signoff-call' && action.ok !== false
   } else if (spec.kind === 'present') {
     match = action => (action.kind === 'present-call' || action.kind === 'presented') && action.ok !== false
+  } else if (spec.kind === 'ask-user-question') {
+    match = action => action.kind === 'ask-user-question' && action.ok !== false
+  } else if (spec.kind === 'clarify') {
+    const minChars = typeof spec.minChars === 'number' && Number.isFinite(spec.minChars) && spec.minChars > 0
+      ? spec.minChars
+      : 1
+    match = action =>
+      (action.kind === 'ask-user-question' && action.ok !== false)
+      || (
+        action.kind === 'assistant-reply'
+        && action.ok !== false
+        && typeof action.chars === 'number'
+        && action.chars >= minChars
+      )
   } else if (spec.kind === 'direct-reply') {
     const minChars = typeof spec.minChars === 'number' && Number.isFinite(spec.minChars) && spec.minChars > 0
       ? spec.minChars

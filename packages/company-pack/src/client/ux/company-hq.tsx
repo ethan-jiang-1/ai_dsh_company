@@ -63,6 +63,7 @@ import {
   historyTargetsKey,
 } from '../contract/attention-history.ts'
 import { EMPTY_SHARED_HISTORY, type SharedHistorySnapshot } from '../contract/attention-source.ts'
+import { isImeComposing } from '../contract/ime.ts'
 import {
   clearHiddenWorkshopSidebarRows,
   syncHiddenWorkshopSidebarRows,
@@ -333,7 +334,7 @@ function noopUseHqFocus<S>(sel: (value: HqFocusIntent | null) => S): S {
 }
 
 function isPlainEnterKey(event: { readonly key: string; readonly nativeEvent: KeyboardEvent }): boolean {
-  return event.key === 'Enter' && !event.nativeEvent.isComposing && Reflect.get(event.nativeEvent, 'keyCode') !== 229
+  return event.key === 'Enter' && !isImeComposing(event)
 }
 
 interface WorkspaceItemFace {
@@ -2151,8 +2152,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                                             setRulesFeedback(null)
                                             return
                                           }
-                                          // oxlint-disable-next-line typescript/no-deprecated -- IME keyCode 229 fallback
-                                          if (e.key === 'Enter' && !e.nativeEvent.isComposing && e.keyCode !== 229) {
+                                          if (e.key === 'Enter' && !isImeComposing(e)) {
                                             e.preventDefault()
                                             void handleVerifyRule(rec.id, rec.targetRole, verifyEvidence)
                                           }

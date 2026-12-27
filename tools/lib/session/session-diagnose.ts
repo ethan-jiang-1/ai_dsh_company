@@ -760,6 +760,12 @@ export function summarizeSessionEvents(
           count: questions.length,
           first: redactTokenUrls(asRec(questions[0])?.question).slice(0, 300),
         })
+        recordAction({
+          kind: 'ask-user-question',
+          count: questions.length,
+          callId,
+          ok: true,
+        }, eventTime, record, { trackCall: true })
       }
       if (FILE_WRITE_TOOLS.has(name)) {
         const targetPath = normPath(parsedArgs?.path ?? parsedArgs?.file_path ?? parsedArgs?.filePath)

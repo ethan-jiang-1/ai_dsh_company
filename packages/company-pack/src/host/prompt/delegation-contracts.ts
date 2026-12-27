@@ -20,17 +20,25 @@ import { scopeOf } from '@deepseek-ai/dsh-scope'
 import { isRoleId } from '../../lib/shared/role-copy.ts'
 import { isSupportPreset } from '../../lib/delegation/delegation-surface.ts'
 import { delegationCapabilitiesOf } from '../../lib/delegation/delegation-capabilities.ts'
+import {
+  buildCapabilityHeader,
+  DELEGATION_PROMPT_CHANNELS,
+  supportSeatNote,
+  type DelegationPromptChannel,
+} from '../../lib/prompt/host-prompt-text.ts'
 import { delegationSeatOf } from '../delegation/seat.ts'
 import { injectEachAgent } from '../run-bundle/for-each-agent.ts'
 import { composedPresetOf } from './handbook.ts'
+
+export { buildCapabilityHeader, supportSeatNote }
 
 export const DELEGATION_HEADER_SECTION = 'company:delegation-capabilities'
 /** support 座位在 Team 树下的纠正段：vendor team:policy 不授予本座位任务板权限（BUG-076 / D2-Host）。 */
 export const DELEGATION_SEAT_SECTION = 'company:delegation-seat'
 export const DELEGATION_SECTION_PREFIX = 'company:delegation-'
 
-const CHANNELS = ['spawn', 'fork', 'workflow', 'team', 'retry'] as const
-type Channel = (typeof CHANNELS)[number]
+const CHANNELS = DELEGATION_PROMPT_CHANNELS
+type Channel = DelegationPromptChannel
 
 const FILES: Readonly<Record<Channel, string>> = {
   spawn: 'spawn.md',
@@ -38,14 +46,6 @@ const FILES: Readonly<Record<Channel, string>> = {
   workflow: 'workflow.md',
   team: 'team.md',
   retry: 'retry.md',
-}
-
-const LABELS: Readonly<Record<Channel, string>> = {
-  spawn: 'spawn',
-  fork: 'fork',
-  workflow: 'workflow',
-  team: 'team collaboration',
-  retry: 'retry',
 }
 
 interface ToolsLike {
@@ -77,36 +77,6 @@ function hasTool(scope: Context, name: string, renderScope?: object, toolSet?: u
   } catch {
     return false
   }
-}
-
-/**
- * support 座位在 Team 树内的模型可见纠正：vendor 的 `team:policy` 不授予本座位任务板权限。
- * @param preset - 当前 support preset（只用于点名）。
- * @returns 一段纠正文本。
- */
-export function supportSeatNote(preset: string | undefined): string {
-  const named = preset === undefined ? '' : ` (preset "${preset}")`
-  return 'Company delegation · seat note\n\n'
-    + `This session is a support capability seat${named}, not a company role. `
-    + 'The Agent Teams policy text installed by the runtime does not grant this seat shared task-board authority. '
-    + 'team_task_create, team_task_list, team_task_get, and team_task_update are not available here: calls are refused. '
-    + 'Do the work in this session or return the result; do not retry.'
-}
-
-/**
- * 生成 capability header；没有可用通道返回 undefined（不注入空 header）。
- * @param available - 本 Agent 实际可用的通道。
- * @returns 模型可见的一行能力头。
- */
-export function buildCapabilityHeader(available: Readonly<Record<Channel, boolean>>): string | undefined {
-  const names = CHANNELS.filter(channel => available[channel]).map(channel => LABELS[channel])
-  if (names.length === 0) return undefined
-  return 'Company delegation · this session\n\n'
-    + `Available channels: ${names.join(', ')}.\n`
-    + 'Channels not listed are not available to this seat: do not call them, and do not ask downstream to try. '
-    + 'A tool can still appear in your tool list when it is installed for the session but not enabled for your seat; calling it is refused. '
-    + 'Dispatched children report back by completion notice: do not poll with bash/sleep, and do not use wait_agent expecting task-board changes to wake it. End the turn and let the notice start a new turn. '
-    + 'The policy section for each available channel follows.'
 }
 
 /**

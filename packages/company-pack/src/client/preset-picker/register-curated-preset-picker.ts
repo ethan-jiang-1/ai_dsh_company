@@ -143,6 +143,7 @@ export function createPresetDisplayResolver(
 export function registerCuratedPresetPicker(
   ctx: ClientContext,
   config: CuratedPresetPickerConfig = COMPANY_PRESET_PICKER_CONFIG,
+  options?: { readonly onComposedError?: (error: unknown, sessionId: string) => void },
 ): void {
   ctx.inject(['slots', 'sessions', 'remote', 'remote.agentPresets'], (scoped) => {
     const t = scoped.locale.bind(COMPANY_NS) as CompanyT
@@ -185,6 +186,7 @@ export function registerCuratedPresetPicker(
       config,
       () => undefined,
       staged,
+      options?.onComposedError,
     )
 
     const seatFor = (binding: SessionBinding): CuratedPresetSeatController => {
@@ -198,6 +200,7 @@ export function registerCuratedPresetPicker(
           return isMainBlankSession(scoped, binding.sessionId)
         },
         staged,
+        options?.onComposedError,
       )
       seats.set(binding, seat)
       activeSeats.add(seat)

@@ -529,8 +529,8 @@ export function parsePrdDocument(
   if (scan.unclosedCommentLine !== undefined) {
     return {
       errors: [tr(
-        `PRD：HTML 注释未闭合（第 ${scan.unclosedCommentLine} 行起）——后文会被当成注释内容；补上 \`-->\` 后重跑 /prd check（BUG-169）`,
-        `PRD: unclosed HTML comment starting on line ${String(scan.unclosedCommentLine)} — later text is treated as comment content; add \`-->\` and re-run /prd check (BUG-169)`,
+        `PRD：HTML 注释未闭合（第 ${scan.unclosedCommentLine} 行起）——后文会被当成注释内容；补上 \`-->\` 后重跑 /prd check`,
+        `PRD: unclosed HTML comment starting on line ${String(scan.unclosedCommentLine)} — later text is treated as comment content; add \`-->\` and re-run /prd check`,
       )],
     }
   }

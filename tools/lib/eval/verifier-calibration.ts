@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { repositoryRoot as ROOT } from '../core/repository-layout.ts'
 import { unknownText } from '../core/window-contract.ts'
 import { findExamWordLeaks } from './behavior-eval-corpus.ts'
+import { wilsonInterval } from './behavior-eval.ts'
 import { findUnsanitizedLeaks } from './feedback-trace.ts'
 
 /** Repository-relative path to the synthetic quality-loop-verifier gold calibration corpus. */
@@ -619,10 +620,12 @@ export function evaluateVerifierCalibration(
   const leniencyBias = predictedPassRate - actualPassRate
   const tprCi95 = agrestiCoullInterval(tp, badTotal)
   const tnrCi95 = agrestiCoullInterval(tn, goodTotal)
-  const jSe = Math.sqrt((tpr * (1 - tpr)) / badTotal + (tnr * (1 - tnr)) / goodTotal)
+  // Newcombe (1998) Method 10 hybrid Wilson score CI for Youden J = TPR + TNR - 1 (non-degenerate at boundaries).
+  const tprW = wilsonInterval(tp, badTotal, Z_95)
+  const tnrW = wilsonInterval(tn, goodTotal, Z_95)
   const youdenJCi95 = {
-    lower: Math.max(-1, youdenJ - Z_95 * jSe),
-    upper: Math.min(1, youdenJ + Z_95 * jSe),
+    lower: Math.max(-1, youdenJ - Math.hypot(tpr - tprW.lower, tnr - tnrW.lower)),
+    upper: Math.min(1, youdenJ + Math.hypot(tprW.upper - tpr, tnrW.upper - tnr)),
   }
 
   const reasons: string[] = []

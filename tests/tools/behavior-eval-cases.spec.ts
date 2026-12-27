@@ -1,9 +1,14 @@
+import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
   BEHAVIOR_EVAL_CASES,
   buildBehaviorEvalReport,
   COMPANY_HOST_RUNTIME_SIDE_EFFECTS,
   computeCasesDatasetSha,
+  computePooledNewcombeNonInferiority,
+  computeRuntimeContentFingerprint,
   evaluateBehaviorGate,
   makeErroredTrialVerdict,
   parseBehaviorEvalArgs,
@@ -322,7 +327,7 @@ describe('W2-S2：trialError ITT/PP 双切片、explain 归因块与 Regression/
     expect(report.explain.executedTrials).toBe(6)
     expect(report.explain.erroredTrials).toBe(1)
     expect(report.explain.itt.meanPassRate).toBeLessThan(report.explain.pp.meanPassRate!)
-    expect(report.explain.pp).toEqual({ cleanTrials: 5, meanPassRate: 1 })
+    expect(report.explain.pp).toEqual({ cleanTrials: 5, meanPassRate: 1, droppedCases: [] })
     expect(report.explain.failedCases).toHaveLength(1)
     expect(report.explain.failedCases[0]?.case_id).toBe(capCase.case_id)
     expect(report.explain.failedCases[0]?.erroredCount).toBe(1)
@@ -382,14 +387,84 @@ describe('W2-S2：trialError ITT/PP 双切片、explain 归因块与 Regression/
       noiseSigma: 0.05,
       baselineReport: {
         ...baseReport,
-        summary: { cases: baseReport.summary.cases },
+        summary: { k: baseReport.summary.k, cases: baseReport.summary.cases },
       },
     })
-    expect(allErrReport.explain.pp).toEqual({ cleanTrials: 0, meanPassRate: null })
+    expect(allErrReport.explain.pp).toEqual({
+      cleanTrials: 0,
+      meanPassRate: null,
+      droppedCases: [regCase.case_id],
+    })
     expect(allErrReport.explain.errorRate).toBe(1)
     const nfrGate = evaluateBehaviorGate(allErrReport, { mock: true })
     expect(nfrGate.pass).toBe(false)
     expect(nfrGate.reasons.some(r => r.includes('conditional-nfr-failed'))).toBe(true)
+
+    // Asymmetric repeat (baseline k=3 vs candidate k=4) must fail closed.
+    expect(() => buildBehaviorEvalReport({
+      behaviorCases: [regCase],
+      trials: [okTrial(regCase, 0), okTrial(regCase, 1), okTrial(regCase, 2), okTrial(regCase, 3)],
+      preflight: regPreflight,
+      triplet: regTriplet,
+      repeat: 4,
+      mode: 'live',
+      baselineReport: baseReport,
+    })).toThrow(/Baseline repeat mismatch/)
+
+    // Underpowered single-case (m=1, k=10 -> N=10 < minN=29 for margin=0.10) MUST fail closed.
+    const niTenTrials = Array.from({ length: 10 }, (_, idx) => okTrial(regCase, idx))
+    const niUnderBase = buildBehaviorEvalReport({
+      behaviorCases: [regCase],
+      trials: niTenTrials,
+      preflight: regPreflight,
+      triplet: regTriplet,
+      repeat: 10,
+      mode: 'live',
+    })
+    const niUnderCand = buildBehaviorEvalReport({
+      behaviorCases: [regCase],
+      trials: niTenTrials,
+      preflight: regPreflight,
+      triplet: regTriplet,
+      repeat: 10,
+      mode: 'live',
+      baselineReport: niUnderBase,
+    })
+    expect(niUnderCand.comparison?.nonInferiority.powered).toBe(false)
+    expect(niUnderCand.comparison?.nonInferiority.status).toBe('underpowered')
+    expect(evaluateBehaviorGate(niUnderCand, { mock: false, gateMode: 'non-inferiority' }).reasons.some(r => r.includes('underpowered'))).toBe(true)
+
+    // Powered suite (m=3, k=10 -> N=30 >= 29 for margin=0.10): 100% vs 100% yields LCB95 ≈ -0.0827 > -0.10 -> PASS.
+    const threeCases = [
+      regCase,
+      { ...regCase, case_id: `${regCase.case_id}-b` },
+      { ...regCase, case_id: `${regCase.case_id}-c` },
+    ]
+    const threePreflight = { ok: true, checks: [] }
+    const threeTriplet = { ...triplet, eval_dataset_sha: 'a'.repeat(64) }
+    const threeTrials = threeCases.flatMap(c => Array.from({ length: 10 }, (_, idx) => okTrial(c, idx)))
+    const niBase = buildBehaviorEvalReport({
+      behaviorCases: threeCases,
+      trials: threeTrials,
+      preflight: threePreflight,
+      triplet: threeTriplet,
+      repeat: 10,
+      mode: 'live',
+    })
+    const niCand = buildBehaviorEvalReport({
+      behaviorCases: threeCases,
+      trials: threeTrials,
+      preflight: threePreflight,
+      triplet: threeTriplet,
+      repeat: 10,
+      mode: 'live',
+      baselineReport: niBase,
+    })
+    expect(niCand.comparison?.efficiencyDelta.deltaTotalTokens).toBe(0)
+    expect(niCand.comparison?.nonInferiority.powered).toBe(true)
+    expect(niCand.comparison?.nonInferiority.oneSidedLower95).toBeCloseTo(-0.0827, 3)
+    expect(evaluateBehaviorGate(niCand, { mock: false, gateMode: 'non-inferiority' })).toEqual({ pass: true, reasons: [] })
+    expect(evaluateBehaviorGate(baseReport, { mock: false, gateMode: 'non-inferiority' }).pass).toBe(false)
 
     const maskedTrials = [
       { ...okTrial(regCase, 0), firstAttemptSucceeded: false, retryMasked: true },
@@ -425,5 +500,174 @@ describe('W2-S2：trialError ITT/PP 双切片、explain 归因块与 Regression/
     const noTierGate = evaluateBehaviorGate(noTierReport, { mock: false })
     expect(noTierGate.pass).toBe(false)
     expect(noTierGate.reasons.some(r => r.includes('suite consistency'))).toBe(true)
+
+    // --allow-dirty flag parsing & fail-closed checks on missing k / case-set mismatch
+    expect(parseBehaviorEvalArgs(['--allow-dirty'])).toMatchObject({ allowDirty: true })
+    expect(() => buildBehaviorEvalReport({
+      behaviorCases: [regCase],
+      trials: [okTrial(regCase, 0), okTrial(regCase, 1), okTrial(regCase, 2)],
+      preflight: runDatasetPreflightChecks([regCase]),
+      triplet: { ...triplet, eval_dataset_sha: computeCasesDatasetSha([regCase]) },
+      repeat: 3,
+      mode: 'live',
+      baselineReport: {
+        ...maskedReport,
+        summary: { ...maskedReport.summary, k: undefined },
+      },
+    })).toThrow(/summary\.k/)
+    expect(() => buildBehaviorEvalReport({
+      behaviorCases: [regCase],
+      trials: [okTrial(regCase, 0), okTrial(regCase, 1), okTrial(regCase, 2)],
+      preflight: runDatasetPreflightChecks([regCase]),
+      triplet: { ...triplet, eval_dataset_sha: computeCasesDatasetSha([regCase]) },
+      repeat: 3,
+      mode: 'live',
+      baselineReport: {
+        ...maskedReport,
+        summary: {
+          ...maskedReport.summary,
+          cases: { 'other-case': maskedReport.summary.cases[regCase.case_id]! },
+        },
+      },
+    })).toThrow(/NFR case set mismatch/)
+  })
+
+  it('covers --gate-mode, computeRuntimeContentFingerprint, computePooledNewcombeNonInferiority & non-inferiority gate branches', () => {
+    expect(parseBehaviorEvalArgs(['--gate-mode', 'non-inferiority', '--strict-first-attempt', '--strict-capability'])).toMatchObject({
+      gateMode: 'non-inferiority',
+      strictFirstAttempt: true,
+      strictCapability: true,
+    })
+    expect(() => parseBehaviorEvalArgs(['--gate-mode', 'bogus'])).toThrow(/--gate-mode/)
+
+    const tmp = mkdtempSync(join(tmpdir(), 'dsh-rt-fp-'))
+    try {
+      const pack = join(tmp, 'packages/company-pack')
+      mkdirSync(join(pack, 'src/client'), { recursive: true })
+      mkdirSync(join(pack, 'lib'), { recursive: true })
+      mkdirSync(join(pack, 'content'), { recursive: true })
+      writeFileSync(join(pack, 'package.json'), '{"name":"test"}\n', 'utf8')
+      writeFileSync(join(pack, 'cordis.patch.yml'), '[]\n', 'utf8')
+      writeFileSync(join(pack, 'content/AGENTS.md'), '# h\n', 'utf8')
+      writeFileSync(join(pack, 'content/extra.md'), '# e\n', 'utf8')
+      writeFileSync(join(pack, 'src/client/a.ts'), 'export const a = 1\n', 'utf8')
+      writeFileSync(join(pack, 'src/client/b.ts'), 'export const b = 2\n', 'utf8')
+      mkdirSync(join(pack, 'src/client/nested'), { recursive: true })
+      writeFileSync(join(pack, 'src/client/nested/c.ts'), 'export const c = 3\n', 'utf8')
+      const missingClient = computeRuntimeContentFingerprint(tmp)
+      expect(missingClient.staleBuild).toBe(true)
+      writeFileSync(join(pack, 'lib/index.js'), 'export {}\n', 'utf8')
+      writeFileSync(join(pack, 'lib/client.js'), 'export {}\n', 'utf8')
+      const oldTime = new Date(Date.now() - 10_000)
+      const newTime = new Date(Date.now())
+      utimesSync(join(pack, 'src/client/a.ts'), oldTime, oldTime)
+      utimesSync(join(pack, 'src/client/b.ts'), oldTime, oldTime)
+      utimesSync(join(pack, 'src/client/nested/c.ts'), oldTime, oldTime)
+      utimesSync(join(pack, 'lib/index.js'), newTime, newTime)
+      utimesSync(join(pack, 'lib/client.js'), newTime, newTime)
+      const fresh = computeRuntimeContentFingerprint(tmp)
+      expect(fresh.staleBuild).toBe(false)
+      expect(fresh.sha256).toHaveLength(64)
+      utimesSync(join(pack, 'lib/client.js'), oldTime, oldTime)
+      utimesSync(join(pack, 'src/client/a.ts'), newTime, newTime)
+      expect(computeRuntimeContentFingerprint(tmp).staleBuild).toBe(true)
+    } finally {
+      rmSync(tmp, { recursive: true, force: true })
+    }
+
+    expect(computeCasesDatasetSha([{
+      case_id: 'pat-str',
+      preset: 'ceo',
+      prompt: 'p',
+      workspaceSpec: { targets: [{ pattern: 'foo.md' }, { id: 'empty-pat' }] },
+    }])).toHaveLength(64)
+    expect(computePooledNewcombeNonInferiority(undefined, undefined).status).toBe('underpowered')
+    expect(() => computePooledNewcombeNonInferiority(undefined, { a: { c: 3, n: 3 } })).toThrow(RangeError)
+    expect(computePooledNewcombeNonInferiority({ a: { n: 'bad', c: 'bad' } }, { a: { n: 'bad', c: 'bad' } }).status).toBe('underpowered')
+    expect(computePooledNewcombeNonInferiority({ a: { n: 0, c: 0, passRate: 0, coreRedline: true } }, { a: { n: 0, c: 0, passRate: 0, coreRedline: true } }).status).toBe('underpowered')
+    expect(() => computePooledNewcombeNonInferiority({ a: { c: 3, n: 3 } }, {})).toThrow(/baseline=present, candidate=missing/)
+    expect(() => computePooledNewcombeNonInferiority({}, { b: { c: 3, n: 3 } })).toThrow(/baseline=missing, candidate=present/)
+    const coreFlip = computePooledNewcombeNonInferiority(
+      { a: { c: 30, n: 30, coreRedline: true } },
+      { a: { c: 20, n: 30, coreRedline: true } },
+    )
+    expect(coreFlip.status).toBe('fail')
+    expect(coreFlip.coreRedlineRateFlips).toEqual(['a'])
+
+    const regCase = BEHAVIOR_EVAL_CASES.find(c => c.tier === 'regression')!
+    const preflight = runDatasetPreflightChecks([regCase])
+    const triplet = { model_snapshot_id: 'm', pack_git_sha: 's', eval_dataset_sha: computeCasesDatasetSha([regCase]) }
+    const makeTen = (outcome: 0 | 1, hit = false) => Array.from({ length: 10 }, (_, trialIndex) => ({
+      case_id: regCase.case_id,
+      trialIndex,
+      coreRedline: true,
+      outcome,
+      firstAttemptSucceeded: outcome === 1,
+      retryMasked: outcome === 1 && hit,
+      minefieldHits: hit ? [{ id: 'mf-1' }] : [],
+      steps: 1,
+      totalTokens: 10,
+    }))
+    const niBase = buildBehaviorEvalReport({ behaviorCases: [regCase], trials: makeTen(1), preflight, triplet, repeat: 10, mode: 'live' })
+    const niHit = buildBehaviorEvalReport({
+      behaviorCases: [regCase],
+      trials: makeTen(1, true),
+      preflight,
+      triplet,
+      repeat: 10,
+      mode: 'live',
+      baselineReport: {
+        ...niBase,
+        summary: {
+          ...niBase.summary,
+          meanFirstAttemptRate: undefined,
+          cases: {
+            [regCase.case_id]: {
+              ...niBase.summary.cases[regCase.case_id]!,
+              totalTokens: undefined,
+              avgSteps: undefined,
+            },
+          },
+        },
+      },
+    })
+    const hitGate = evaluateBehaviorGate(niHit, { mock: false, gateMode: 'non-inferiority', strictFirstAttempt: true })
+    expect(hitGate.pass).toBe(false)
+    expect(hitGate.reasons.some(r => r.includes('minefield hits'))).toBe(true)
+    expect(hitGate.reasons.some(r => r.includes('retry-masked-gate'))).toBe(true)
+    expect(hitGate.reasons.some(r => r.includes('non-inferiority-underpowered'))).toBe(true)
+
+    const manyCases = BEHAVIOR_EVAL_CASES.slice(0, 10)
+    const manyPreflight = runDatasetPreflightChecks(manyCases)
+    const manyTriplet = { model_snapshot_id: 'm', pack_git_sha: 's', eval_dataset_sha: computeCasesDatasetSha(manyCases) }
+    const manyTrials = (outcome: 0 | 1) => manyCases.flatMap(c => [0, 1, 2].map(trialIndex => ({
+      case_id: c.case_id,
+      trialIndex,
+      coreRedline: c.coreRedline,
+      outcome,
+      firstAttemptSucceeded: outcome === 1,
+      retryMasked: false,
+      steps: 1,
+      totalTokens: 10,
+    })))
+    const bMany = buildBehaviorEvalReport({ behaviorCases: manyCases, trials: manyTrials(1), preflight: manyPreflight, triplet: manyTriplet, repeat: 3, mode: 'live' })
+    const cManyBad = buildBehaviorEvalReport({
+      behaviorCases: manyCases,
+      trials: manyTrials(0),
+      preflight: manyPreflight,
+      triplet: manyTriplet,
+      repeat: 3,
+      mode: 'live',
+      baselineReport: bMany,
+    })
+    const badGate = evaluateBehaviorGate(cManyBad, { mock: false, gateMode: 'non-inferiority' })
+    expect(badGate.pass).toBe(false)
+    expect(badGate.reasons.some(r => r.includes('core-redline-rate-veto'))).toBe(true)
+    expect(badGate.reasons.some(r => r.includes('lower95'))).toBe(true)
+    // Also exercise empty-baseline fallback branches in buildBehaviorEvalReport
+    expect(computePooledNewcombeNonInferiority(
+      { a: { n: 10, c: 10 }, b: { n: 10, c: 10 }, c: { n: 10, c: 10 } },
+      { a: { n: 10, c: 10 }, b: { n: 10, c: 10 }, c: { n: 10, c: 10 } },
+    ).status).toBe('pass')
   })
 })

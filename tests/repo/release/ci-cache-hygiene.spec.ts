@@ -182,7 +182,7 @@ describe('CI vendor cache 卫生与双源 docs-only 契约（Issue 1）', () => 
         }
       }
     }
-    expect(checkedCount).toBe(26)
+    expect(checkedCount).toBe(30)
   })
 
   it('ci.yml 使用 CI_DOCS_ONLY_PATTERNS 且 Fast docs-only lane 跑 budget 门禁', () => {
@@ -268,6 +268,7 @@ describe('CI vendor cache 卫生与双源 docs-only 契约（Issue 1）', () => 
       'ci.yml:ci-linux',
       'docker-smoke.yml:docker-smoke',
       'drift-eval.yml:drift-eval',
+      'drift-eval.yml:verifier-calibration',
       'fresh-clone.yml:install-channel',
       'fresh-clone.yml:install-verify',
       'fresh-clone.yml:setup-linux',

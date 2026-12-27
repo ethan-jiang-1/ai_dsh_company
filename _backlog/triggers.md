@@ -12,7 +12,7 @@
 
 | 对象 | 裁决 | 触发条件（单次观察及其位置） | Owner |
 |---|---|---|---|
-| snapshots 证据副本体积（`convergence-*/` 的 journal 留底，每 slug 收敛各拷一份） | 维持现行政策（不预外置）；外置冷存的家 = snapshots/README 冷存政策 | 下一次 `pnpm verify` 的 snapshots 体积门禁（≤64M）红 | 当轮收敛执行者（维护者） |
-| wiki 页数 >100–200（`company-workspace` 的 wiki 目录页数统计） | 升级为 L1 FTS 索引（`/wiki search`） | 当轮观察者（维护者） |
+| snapshots 证据副本体积（`convergence-*/` 的 journal 留底，每 slug 收敛各拷一份） | 维持现行政策（不预外置）；外置冷存的家 = snapshots/README 冷存政策 | 下一次 `pnpm verify` 的 snapshots 体积门禁（≤2M 总量 / 1M 收敛）红 | 当轮收敛执行者（维护者） |
+| wiki 页数 >100–200（`company-workspace` 的 wiki 目录页数统计） | 升级为 L1 FTS 索引（`/wiki search`） | `company-workspace` wiki 目录页数统计超过 100–200 页 | 当轮观察者（维护者） |
 | Windows CI/实机 runner 可用 | 把 `..\` / UNC / 大小写路径从字符串单测升到真 runner（BUG-180 的 P1 观察） | 首次 Windows runner 可用（一次 CI 配置或一次审计） | 维护者 |
 | S4-cloud 远端真机部署与上线认证（[2026-12-21-s4-cloud-remote-deployment-certification.md](_archive/suspended_issues/2026-12-21-s4-cloud-remote-deployment-certification.md)，2026-12-26 已挂起于 `suspended_issues/`） | 明确暂不做本地 Caddy 自签 TLS / 局域网 Tailscale 过渡暴露壳，本地维持 S4-local 7 容器；上线前不执行、不宣称 S4-cloud 通过；真正准备上线时由用户明确决定迁回 `issues/` 重启，并补齐真 HTTPS 反代流量与 `device-hub` spike 及 4 项硬认证 | 任一次上线准备、部署/运维会话或审计中出现「云主机 / 域名+TLS / 私网边界 / 生产凭据 / 异地验收窗口」5 项输入就绪且用户指示重启上线的观察 | 维护者 |

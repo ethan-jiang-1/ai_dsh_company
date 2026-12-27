@@ -85,6 +85,6 @@ manifest 的 `engines.dsh`）。
 
 ## 7 回执
 
-发布完成后把以下事实写进当轮发布 Note（`notes/implemented/<date>-release-<version>.md`）
-与 `_dist/release-manifest.json`：版本、tgz sha256、manifest gitSha、npm 版本页、index URL、
-一次干净 profile 的安装验证结果。归档卡只读，不再当收件箱。
+发布完成后把版本、tgz sha256、manifest gitSha、npm 版本页、index URL 与干净 profile 安装验证结果记入
+`_dist/release-manifest.json`（及发布回执），在当轮发布 Note（`notes/implemented/<class>/<date>-release-<version>.md`）
+仅留指针。归档卡只读，不再当收件箱。

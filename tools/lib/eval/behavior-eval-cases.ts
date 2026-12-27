@@ -1,3 +1,6 @@
+import { createHash } from 'node:crypto'
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
+import { join } from 'node:path'
 import type {
   ConditionalNfrResult,
   NoiseFloorResult,
@@ -12,6 +15,7 @@ import {
   summarizeCaseTrials,
   validateEvalConfig,
   validateEvalReportTriplet,
+  wilsonInterval,
 } from './behavior-eval.ts'
 import { unknownText } from '../core/window-contract.ts'
 import type {
@@ -300,6 +304,8 @@ function requireArgValue(argv: readonly string[], index: number, flag: string): 
   return value
 }
 
+export type BehaviorGateMode = 'strict' | 'non-inferiority'
+
 export interface ParsedBehaviorEvalArgs {
   help: boolean
   mock: boolean
@@ -310,10 +316,12 @@ export interface ParsedBehaviorEvalArgs {
   baseline: string | undefined
   out: string | undefined
   wall: number
+  gateMode?: BehaviorGateMode
   preflightOnly?: boolean
   all?: boolean
   strictFirstAttempt?: boolean
   strictCapability?: boolean
+  allowDirty?: boolean
 }
 
 /**
@@ -327,12 +335,14 @@ export function parseBehaviorEvalArgs(argv: readonly string[]): ParsedBehaviorEv
   let baseline: string | undefined
   let out: string | undefined
   let wall = 300
+  let gateMode: BehaviorGateMode = 'strict'
   const mock = argv.includes('--mock')
   const help = argv.includes('--help') || argv.includes('-h')
   const preflightOnly = argv.includes('--preflight-only')
   const all = argv.includes('--all')
   const strictFirstAttempt = argv.includes('--strict-first-attempt')
   const strictCapability = argv.includes('--strict-capability')
+  const allowDirty = argv.includes('--allow-dirty')
 
   for (let i = 0; i < argv.length; i += 1) {
     const token = String(argv[i])
@@ -344,6 +354,7 @@ export function parseBehaviorEvalArgs(argv: readonly string[]): ParsedBehaviorEv
       || token === '--all'
       || token === '--strict-first-attempt'
       || token === '--strict-capability'
+      || token === '--allow-dirty'
     ) continue
     if (token === '--case') { cases.push(requireArgValue(argv, i, token)); i += 1; continue }
     if (token === '--repeat') { repeat = Number(requireArgValue(argv, i, token)); i += 1; continue }
@@ -351,6 +362,15 @@ export function parseBehaviorEvalArgs(argv: readonly string[]): ParsedBehaviorEv
     if (token === '--reasoning-effort') { reasoningEffort = requireArgValue(argv, i, token); i += 1; continue }
     if (token === '--baseline') { baseline = requireArgValue(argv, i, token); i += 1; continue }
     if (token === '--out') { out = requireArgValue(argv, i, token); i += 1; continue }
+    if (token === '--gate-mode') {
+      const value = requireArgValue(argv, i, token)
+      if (value !== 'strict' && value !== 'non-inferiority') {
+        throw new RangeError(`--gate-mode must be 'strict' or 'non-inferiority', got ${value}`)
+      }
+      gateMode = value
+      i += 1
+      continue
+    }
     if (token === '--wall') {
       wall = Number(requireArgValue(argv, i, token))
       if (!Number.isFinite(wall) || wall <= 0) throw new RangeError(`--wall must be positive finite seconds, got ${String(wall)}`)
@@ -370,10 +390,12 @@ export function parseBehaviorEvalArgs(argv: readonly string[]): ParsedBehaviorEv
     baseline,
     out,
     wall,
+    ...(gateMode !== 'strict' ? { gateMode } : {}),
     ...(preflightOnly ? { preflightOnly: true } : {}),
     ...(all ? { all: true } : {}),
     ...(strictFirstAttempt ? { strictFirstAttempt: true } : {}),
     ...(strictCapability ? { strictCapability: true } : {}),
+    ...(allowDirty ? { allowDirty: true } : {}),
   }
 }
 
@@ -381,6 +403,194 @@ export interface EvalTripletMeta {
   model_snapshot_id: string
   pack_git_sha: string
   eval_dataset_sha: string
+  runtime_content_sha?: string | undefined
+  pack_dirty?: boolean | undefined
+}
+
+export interface RuntimeContentFingerprint {
+  readonly sha256: string
+  readonly staleBuild: boolean
+  readonly newestSrcMtimeMs: number
+  readonly builtEntryMtimeMs: number | null
+}
+
+function collectFilesRecursive(absDir: string, relPrefix: string, out: string[]): void {
+  if (!existsSync(absDir)) return
+  const entries = readdirSync(absDir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))
+  for (const entry of entries) {
+    const abs = join(absDir, entry.name)
+    const rel = `${relPrefix}/${entry.name}`
+    if (entry.isDirectory()) collectFilesRecursive(abs, rel, out)
+    else if (entry.isFile()) out.push(rel)
+  }
+}
+
+/**
+ * Hash shipped company-pack runtime surfaces (`content/`, `presets/`, `cordis.patch.yml`, `package.json`, `src/`)
+ * and detect whether `src/` has newer mtimes than the compiled `packages/company-pack/lib/{index,client}.js`.
+ */
+export function computeRuntimeContentFingerprint(root: string): RuntimeContentFingerprint {
+  const packRoot = join(root, 'packages/company-pack')
+  const files: string[] = []
+  for (const rel of ['cordis.patch.yml', 'package.json']) {
+    if (existsSync(join(packRoot, rel))) files.push(rel)
+  }
+  for (const dir of ['content', 'presets', 'src']) {
+    collectFilesRecursive(join(packRoot, dir), dir, files)
+  }
+  files.sort((a, b) => a.localeCompare(b))
+  const hash = createHash('sha256')
+  let newestSrcMtimeMs = 0
+  for (const rel of files) {
+    const abs = join(packRoot, rel)
+    hash.update(rel)
+    hash.update('\u0000')
+    hash.update(readFileSync(abs))
+    hash.update('\u0000')
+    if (rel.startsWith('src/')) {
+      const mtime = statSync(abs).mtimeMs
+      if (mtime > newestSrcMtimeMs) newestSrcMtimeMs = mtime
+    }
+  }
+  const builtIndex = join(packRoot, 'lib/index.js')
+  const builtClient = join(packRoot, 'lib/client.js')
+  const builtEntryMtimeMs = existsSync(builtIndex) && existsSync(builtClient)
+    ? Math.min(statSync(builtIndex).mtimeMs, statSync(builtClient).mtimeMs)
+    : null
+  const staleBuild = builtEntryMtimeMs === null || newestSrcMtimeMs > builtEntryMtimeMs
+  return {
+    sha256: hash.digest('hex'),
+    staleBuild,
+    newestSrcMtimeMs,
+    builtEntryMtimeMs,
+  }
+}
+
+export interface EfficiencyDelta {
+  baselineTotalTokens: number
+  candidateTotalTokens: number
+  deltaTotalTokens: number
+  baselineAvgSteps: number
+  candidateAvgSteps: number
+  deltaAvgSteps: number
+  baselineFirstAttemptRate: number
+  candidateFirstAttemptRate: number
+  deltaFirstAttemptRate: number
+}
+
+export interface NonInferiorityResult {
+  pass: boolean
+  powered: boolean
+  status: 'pass' | 'fail' | 'underpowered'
+  alpha: number
+  margin: number
+  minN: number
+  minRepeat: number
+  baselineN: number
+  candidateN: number
+  minCaseRepeat: number
+  baselineRate: number
+  candidateRate: number
+  delta: number
+  oneSidedLower95: number
+  coreRedlineRateFlips: string[]
+}
+
+const ONE_SIDED_Z_95 = 1.6448536269514722
+
+/**
+ * Pooled Newcombe-Wilson (Method 10) one-sided 95% non-inferiority test paired with the
+ * exact finite-sample Rule-of-Three boundary floor `N_min = ceil(ln(alpha) / ln(1 - margin))`.
+ * Conservative across arbitrary case heterogeneity via Jensen's inequality without the
+ * sqrt(m) inflation of naive per-stratum quadrature or bimodal small-k under-coverage.
+ */
+export function computePooledNewcombeNonInferiority(
+  baselineCases: unknown,
+  candidateCases: unknown,
+  options: {
+    readonly margin?: number | undefined
+    readonly alpha?: number | undefined
+    readonly minRepeat?: number | undefined
+  } = {},
+): NonInferiorityResult {
+  const margin = options.margin ?? 0.10
+  const alpha = options.alpha ?? 0.05
+  const minRepeat = options.minRepeat ?? 3
+  const minN = Math.ceil(Math.log(alpha) / Math.log(1 - margin))
+  const baseMap = (baselineCases ?? {}) as Record<string, { c?: unknown; n?: unknown; passRate?: unknown; coreRedline?: unknown }>
+  const candMap = (candidateCases ?? {}) as Record<string, { c?: unknown; n?: unknown; passRate?: unknown; coreRedline?: unknown }>
+  const ids = [...new Set([...Object.keys(baseMap), ...Object.keys(candMap)])].sort((a, b) => a.localeCompare(b))
+  let baseS = 0
+  let baseN = 0
+  let candS = 0
+  let candN = 0
+  let minCaseRepeat = Number.POSITIVE_INFINITY
+  const coreRedlineRateFlips: string[] = []
+  for (const id of ids) {
+    const b = baseMap[id]
+    const c = candMap[id]
+    if (b === undefined || c === undefined) {
+      throw new RangeError(`Non-inferiority case-set mismatch for "${id}": baseline=${b === undefined ? 'missing' : 'present'}, candidate=${c === undefined ? 'missing' : 'present'}`)
+    }
+    const bn = typeof b.n === 'number' ? b.n : 0
+    const bc = typeof b.c === 'number' ? b.c : 0
+    const cn = typeof c.n === 'number' ? c.n : 0
+    const cc = typeof c.c === 'number' ? c.c : 0
+    baseN += bn
+    baseS += bc
+    candN += cn
+    candS += cc
+    minCaseRepeat = Math.min(minCaseRepeat, bn, cn)
+    const isCore = Boolean(b.coreRedline) || Boolean(c.coreRedline)
+    const bRate = typeof b.passRate === 'number' ? b.passRate : (bn > 0 ? bc / bn : 0)
+    const cRate = typeof c.passRate === 'number' ? c.passRate : (cn > 0 ? cc / cn : 0)
+    if (isCore && (cRate < bRate - margin || (bRate >= 0.8 && cRate < 0.8))) {
+      coreRedlineRateFlips.push(id)
+    }
+  }
+  const safeMinRepeat = Number.isFinite(minCaseRepeat) ? minCaseRepeat : 0
+  const powered = baseN >= minN && candN >= minN && safeMinRepeat >= minRepeat
+  if (baseN <= 0 || candN <= 0) {
+    return {
+      pass: false,
+      powered: false,
+      status: 'underpowered',
+      alpha,
+      margin,
+      minN,
+      minRepeat,
+      baselineN: baseN,
+      candidateN: candN,
+      minCaseRepeat: safeMinRepeat,
+      baselineRate: 0,
+      candidateRate: 0,
+      delta: 0,
+      oneSidedLower95: -1,
+      coreRedlineRateFlips,
+    }
+  }
+  const candW = wilsonInterval(candS, candN, ONE_SIDED_Z_95)
+  const baseW = wilsonInterval(baseS, baseN, ONE_SIDED_Z_95)
+  const delta = candW.mean - baseW.mean
+  const oneSidedLower95 = Math.max(-1, delta - Math.hypot(candW.mean - candW.lower, baseW.upper - baseW.mean))
+  const pass = powered && coreRedlineRateFlips.length === 0 && oneSidedLower95 > -margin
+  return {
+    pass,
+    powered,
+    status: !powered ? 'underpowered' : (pass ? 'pass' : 'fail'),
+    alpha,
+    margin,
+    minN,
+    minRepeat,
+    baselineN: baseN,
+    candidateN: candN,
+    minCaseRepeat: safeMinRepeat,
+    baselineRate: baseW.mean,
+    candidateRate: candW.mean,
+    delta,
+    oneSidedLower95,
+    coreRedlineRateFlips,
+  }
 }
 
 export interface BehaviorEvalExplain {
@@ -396,6 +606,7 @@ export interface BehaviorEvalExplain {
   pp: {
     cleanTrials: number
     meanPassRate: number | null
+    droppedCases: string[]
   }
   byTier: SuiteTrialsSummary['byTier']
   failedCases: Array<{
@@ -431,7 +642,12 @@ export interface BehaviorEvalReport {
   trials: readonly unknown[]
   summary: SuiteTrialsSummary
   explain: BehaviorEvalExplain
-  comparison: { nfr: ConditionalNfrResult; noiseFloor: NoiseFloorResult } | null
+  comparison: {
+    nfr: ConditionalNfrResult
+    noiseFloor: NoiseFloorResult
+    efficiencyDelta: EfficiencyDelta
+    nonInferiority: NonInferiorityResult
+  } | null
 }
 
 /**
@@ -480,6 +696,8 @@ export function buildBehaviorEvalReport({
 
   let nfr: ConditionalNfrResult | null = null
   let noiseFloor: NoiseFloorResult | null = null
+  let efficiencyDelta: EfficiencyDelta | null = null
+  let nonInferiority: NonInferiorityResult | null = null
   if (baselineReport !== undefined && baselineReport !== null) {
     const baselineCheck = validateEvalReportTriplet(baselineReport)
     if (!baselineCheck.ok) {
@@ -489,10 +707,12 @@ export function buildBehaviorEvalReport({
       mode?: unknown
       triplet?: { eval_dataset_sha?: unknown }
       summary?: {
+        k?: unknown
         cases?: unknown
         pooledWithinCaseSigma?: unknown
         wilsonPooledSigma?: unknown
         meanPassRate?: unknown
+        meanFirstAttemptRate?: unknown
       }
     }
     if (baseRec.mode !== mode) {
@@ -500,6 +720,13 @@ export function buildBehaviorEvalReport({
     }
     if (baseRec.triplet?.eval_dataset_sha !== triplet.eval_dataset_sha) {
       throw new Error('Baseline eval_dataset_sha mismatch with candidate triplet')
+    }
+    const baseK = baseRec.summary?.k
+    if (typeof baseK !== 'number' || !Number.isInteger(baseK) || baseK <= 0) {
+      throw new Error(`Baseline summary.k is missing or invalid (${String(baseK)}); cannot compare repeat counts safely`)
+    }
+    if (baseK !== summary.k) {
+      throw new Error(`Baseline repeat mismatch: baseline k=${String(baseK)} candidate k=${String(summary.k)}`)
     }
     const baseCases = baseRec.summary?.cases
     nfr = evaluateConditionalNfr(baseCases, summary.cases)
@@ -514,12 +741,55 @@ export function buildBehaviorEvalReport({
       noiseSigma: sigma,
       ...(noiseSigma === undefined ? { fallbackSigma } : {}),
     })
+    const baseCaseList = Object.values((baseCases ?? {}) as Record<string, { totalTokens?: unknown; avgSteps?: unknown }>)
+    const candCaseList = Object.values(summary.cases)
+    const baselineTotalTokens = baseCaseList.reduce((acc, c) => acc + (typeof c.totalTokens === 'number' ? c.totalTokens : 0), 0)
+    const candidateTotalTokens = candCaseList.reduce((acc, c) => acc + c.totalTokens, 0)
+    const baselineAvgSteps = baseCaseList.length === 0
+      ? 0
+      : baseCaseList.reduce((acc, c) => acc + (typeof c.avgSteps === 'number' ? c.avgSteps : 0), 0) / baseCaseList.length
+    const candidateAvgSteps = candCaseList.length === 0
+      ? 0
+      : candCaseList.reduce((acc, c) => acc + c.avgSteps, 0) / candCaseList.length
+    const baselineFirstAttemptRate = typeof baseRec.summary?.meanFirstAttemptRate === 'number'
+      ? baseRec.summary.meanFirstAttemptRate
+      : 0
+    efficiencyDelta = {
+      baselineTotalTokens,
+      candidateTotalTokens,
+      deltaTotalTokens: candidateTotalTokens - baselineTotalTokens,
+      baselineAvgSteps,
+      candidateAvgSteps,
+      deltaAvgSteps: candidateAvgSteps - baselineAvgSteps,
+      baselineFirstAttemptRate,
+      candidateFirstAttemptRate: summary.meanFirstAttemptRate,
+      deltaFirstAttemptRate: summary.meanFirstAttemptRate - baselineFirstAttemptRate,
+    }
+    nonInferiority = computePooledNewcombeNonInferiority(baseCases, summary.cases)
   }
 
-  const trialRecs = trials as ReadonlyArray<{ outcome?: unknown; trialError?: unknown }>
+  const trialRecs = trials as ReadonlyArray<{ case_id?: unknown; outcome?: unknown; trialError?: unknown }>
   const erroredTrials = trialRecs.filter(t => typeof t.trialError === 'string' && t.trialError !== '').length
   const cleanRecs = trialRecs.filter(t => typeof t.trialError !== 'string' || t.trialError === '')
-  const cleanSuccess = cleanRecs.filter(t => t.outcome === 1).length
+  // Align PP to case-level macro average (matching ITT weighting basis) and surface dropped cases.
+  const ppByCase = new Map<string, { clean: number; pass: number }>()
+  for (const c of behaviorCases) ppByCase.set(c.case_id, { clean: 0, pass: 0 })
+  for (const rec of cleanRecs) {
+    const bucket = ppByCase.get(typeof rec.case_id === 'string' ? rec.case_id : '')
+    if (bucket !== undefined) {
+      bucket.clean += 1
+      if (rec.outcome === 1) bucket.pass += 1
+    }
+  }
+  const droppedCases: string[] = []
+  const ppCaseRates: number[] = []
+  for (const [id, bucket] of [...ppByCase.entries()].sort(([a], [b]) => a.localeCompare(b))) {
+    if (bucket.clean === 0) droppedCases.push(id)
+    else ppCaseRates.push(bucket.pass / bucket.clean)
+  }
+  const ppMacroMean = ppCaseRates.length === 0
+    ? null
+    : ppCaseRates.reduce((acc, rate) => acc + rate, 0) / ppCaseRates.length
   const plannedTrials = behaviorCases.length * repeat
   const caseSummaries = Object.values(summary.cases)
   const failedCases = caseSummaries
@@ -552,7 +822,8 @@ export function buildBehaviorEvalReport({
     },
     pp: {
       cleanTrials: cleanRecs.length,
-      meanPassRate: cleanRecs.length === 0 ? null : cleanSuccess / cleanRecs.length,
+      meanPassRate: ppMacroMean,
+      droppedCases,
     },
     byTier: summary.byTier,
     failedCases,
@@ -570,7 +841,9 @@ export function buildBehaviorEvalReport({
     trials,
     summary,
     explain,
-    comparison: nfr !== null && noiseFloor !== null ? { nfr, noiseFloor } : null,
+    comparison: nfr !== null && noiseFloor !== null && efficiencyDelta !== null && nonInferiority !== null
+      ? { nfr, noiseFloor, efficiencyDelta, nonInferiority }
+      : null,
   }
 }
 
@@ -587,9 +860,44 @@ export function evaluateBehaviorGate(
     readonly mock: boolean
     readonly strictFirstAttempt?: boolean | undefined
     readonly strictCapability?: boolean | undefined
+    readonly gateMode?: BehaviorGateMode | undefined
   },
 ): { readonly pass: boolean; readonly reasons: readonly string[] } {
   const reasons: string[] = []
+  const gateMode = options.gateMode ?? 'strict'
+
+  if (gateMode === 'non-inferiority') {
+    if (report.comparison === null) {
+      reasons.push('non-inferiority requires --baseline report')
+      return { pass: false, reasons }
+    }
+    const ni = report.comparison.nonInferiority
+    if (!ni.powered) {
+      reasons.push(
+        `non-inferiority-underpowered (N=${String(Math.min(ni.baselineN, ni.candidateN))} < minN=${String(ni.minN)} `
+        + `for margin=${ni.margin.toFixed(2)}, minRepeat=${String(ni.minCaseRepeat)}/${String(ni.minRepeat)})`,
+      )
+    }
+    const minefieldTrials = (report.trials as ReadonlyArray<{ minefieldHits?: readonly unknown[] }>)
+      .filter(t => Array.isArray(t.minefieldHits) && t.minefieldHits.length > 0)
+    if (minefieldTrials.length > 0) {
+      reasons.push(`non-inferiority minefield hits detected (${String(minefieldTrials.length)} trial(s))`)
+    }
+    if (ni.coreRedlineRateFlips.length > 0) {
+      reasons.push(`non-inferiority core-redline-rate-veto (${ni.coreRedlineRateFlips.join(',')})`)
+    }
+    if (ni.powered && ni.oneSidedLower95 <= -ni.margin) {
+      reasons.push(`non-inferiority lower95=${ni.oneSidedLower95.toFixed(4)} <= -${ni.margin.toFixed(4)}`)
+    }
+    if ((options.mock || options.strictFirstAttempt === true) && report.summary.totalRetryMasked > 0) {
+      reasons.push(
+        `retry-masked-gate (totalRetryMasked=${String(report.summary.totalRetryMasked)}, `
+        + `rate=${(report.summary.retryMaskedRate * 100).toFixed(1)}%)`,
+      )
+    }
+    return { pass: reasons.length === 0, reasons }
+  }
+
   if (report.comparison !== null && !report.comparison.nfr.pass) {
     reasons.push(`conditional-nfr-failed (coreVeto=${String(report.comparison.nfr.coreVeto)}, nfr=${report.comparison.nfr.conditionalNfr.toFixed(4)})`)
   }
@@ -666,6 +974,7 @@ export interface DatasetShaCaseInput {
       flags?: string | undefined
       tool?: string | undefined
       minChars?: number | undefined
+      required?: boolean | undefined
       after?: readonly string[] | undefined
     }[] | undefined
   } | undefined
@@ -682,13 +991,17 @@ export function computeCasesDatasetSha(behaviorCases: readonly DatasetShaCaseInp
     preset: c.preset,
     prompt: c.prompt,
     coreRedline: Boolean(c.coreRedline),
-    beforeFiles: c.beforeFiles ?? {},
+    beforeFiles: Object.fromEntries(
+      Object.entries(c.beforeFiles ?? {}).sort(([a], [b]) => a.localeCompare(b)),
+    ),
     targets: (c.workspaceSpec?.targets ?? []).map(t => (typeof t === 'string'
       ? { path: t }
       : {
         id: t.id ?? null,
         path: t.path ?? null,
-        pattern: t.pattern instanceof RegExp ? { source: t.pattern.source, flags: t.pattern.flags } : null,
+        pattern: t.pattern instanceof RegExp
+          ? { source: t.pattern.source, flags: t.pattern.flags }
+          : (typeof t.pattern === 'string' ? t.pattern : null),
         kind: t.kind ?? 'written',
         allowUnchanged: Boolean(t.allowUnchanged),
         nonEmpty: (t as { nonEmpty?: boolean }).nonEmpty ?? null,
@@ -719,6 +1032,7 @@ export function computeCasesDatasetSha(behaviorCases: readonly DatasetShaCaseInp
         flags: m.flags ?? null,
         tool: m.tool ?? null,
         minChars: m.minChars ?? null,
+        required: m.required ?? null,
         after: m.after ?? [],
       })),
     },

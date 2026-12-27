@@ -22,15 +22,15 @@ const args = process.argv.slice(2)
 if (args.includes('--help') || args.includes('-h')) {
   console.log([
     '用法：',
-    '  tsx checks/audit/escape-rate-audit.ts [--window-days 30] [--max-circuit-breakers <N>（默认 219，只降不升）] [--json]',
+    '  tsx checks/audit/escape-rate-audit.ts [--window-days 30] [--max-circuit-breakers <N>（默认 216，只降不升）] [--json]',
     '  tsx checks/audit/escape-rate-audit.ts --self-test [--json]',
   ].join('\n'))
   process.exit(0)
 }
 
 let windowDays = 30
-// BUG-1176（2026-12-24）：默认熔断阈值取 30d 未截断实测基线；2026-12-27 审计 #13 收紧到 219（只降不升棘轮）。
-const DEFAULT_MAX_CIRCUIT_BREAKERS = 219
+// BUG-1176（2026-12-24）：默认熔断阈值取 30d 未截断实测基线；2026-12-27 S3 backlog:gc 后实测收紧到 216（只降不升棘轮）。
+const DEFAULT_MAX_CIRCUIT_BREAKERS = 216
 let maxCircuitBreakers: number = DEFAULT_MAX_CIRCUIT_BREAKERS
 let jsonFlag = false
 let selfTest = false

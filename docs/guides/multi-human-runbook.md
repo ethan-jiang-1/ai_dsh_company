@@ -17,7 +17,7 @@ CI=true pnpm company --no-open   # 端口是环境状态；见下方"端口不�
    **必须先点对话框里的 `Edit path`** 才会出现路径输入框 → 粘贴 `company-workspace` 的**绝对路径**
    → 回车 → `Open`。**这一步最容易漏**（对话框默认是目录浏览器，不点 `Edit path` 看不到粘贴框；
    2026-09-23 实测用户与代理都卡过）。平台 UI 是 vendor 只读、改不了 ⇒ 写进本 runbook 代偿；
-   完整版另见 [demo.md](../contracts/demo.md) §前置。
+   完整版另见 [demo-scenes.md](./demo-scenes.md#前置本机)。
 2. **每人钉住自己角色的根会话**（**根会话** = 自己在侧栏新建的那个；高管子会话可在
    右栏「作战室（本案现场）」的高管席位列表里点开，或按标题搜索——但成员会话拉不到人，见 §0）。
    人甲 → CEO 会话；人乙 → CFO 会话；人丙 → COO/VP 会话。
@@ -85,7 +85,7 @@ CEO 门、人应答 → final + present）。证据快照已随真实部署证�
      `dsh-atomic-write`（维护者/脚本侧）；**无版本期望的写仍是无条件原子覆盖**。
     - **分野（2026-10-05 T3/T4 实测，原 `cross-process-fs-probe.mjs` 已退役，现由 `checks/lanes/company-root-process.e2e.ts` 守卫）**：覆盖写
       （replaceIfVersion）跨进程竞态窗 20/20 命中；**创建（createIfAbsent）= hard-link no-replace
-      原子发布、20/20 一胜一拒**（fsio.ts:584 硬链接不可替换发布，内核级原子）⇒ **`claim=acknowledged`的
+      原子发布、20/20 一胜一拒**（`safe-file.ts` `publishFileExclusive` 硬链接不可替换发布，内核级原子）⇒ **`claim=acknowledged`的
       机器可查抢注跨进程闭合**——竞态窗只在覆盖写路径（由先读再写 + 单写进程约定覆盖）。
    ⇒ 产物分工（一角色一稿 / `final.md` 归 CEO / journal 归本人）**缩小了冲突面，但没有消除跨人并发**。
    交接靠"我写完了"的消息 + 文件本身；**"文件已存在"只表示有可读材料，不表示收到、认领、授权或完成**

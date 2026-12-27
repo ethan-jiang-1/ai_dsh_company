@@ -110,7 +110,7 @@ interface StoredSlotEntry {
     readonly id?: string
     readonly priority?: number
   }
-  readonly inject?: (() => Record<string, unknown>) | undefined
+  readonly inject?: ((...args: readonly unknown[]) => Record<string, unknown>) | undefined
   readonly locale?: string | undefined
 }
 
@@ -458,15 +458,17 @@ describe('company client runtime surface, HMR unload/reload, and scoped dependen
       bind: () => (key: string) => key,
       setLocale: () => {},
     }
+    const fakeBinding = { sessionId: 's1', ctx: root }
     const fakeSessions = {
       list: {
-        getSnapshot: () => ({ byId: { s1: { id: 's1', retainedBy: { mainView: 1 } } } }),
+        getSnapshot: () => ({ byId: { s1: { id: 's1', blank: false, retainedBy: { mainView: 1 } } } }),
         subscribe: (fn: () => void) => {
           listSubscribers.add(fn)
           return () => { listSubscribers.delete(fn) }
         },
       },
-      binding: () => undefined,
+      binding: (id?: string) => (id === 's1' ? fakeBinding : undefined),
+      retainInfo: () => ({ getSnapshot: () => ({ retainedBy: { mainView: 1 } }) }),
     }
     const fakeRemote = {
       session: { page: vi.fn() },
@@ -475,6 +477,7 @@ describe('company client runtime surface, HMR unload/reload, and scoped dependen
       agentPresets: {
         list: vi.fn().mockResolvedValue({ ok: true, value: { presets: [] } }),
         select: vi.fn().mockResolvedValue({ ok: true, value: 'ceo' }),
+        composed: vi.fn().mockRejectedValue(new Error('composed boom')),
       },
       settings: {
         update: vi.fn().mockResolvedValue({ ok: true, value: {} }),
@@ -565,6 +568,14 @@ describe('company client runtime surface, HMR unload/reload, and scoped dependen
     } finally {
       vi.useRealTimers()
     }
+
+    // 0b) Trigger client/index.ts onComposedError across ring-present, errorReporter-fallback, and console.warn-fallback
+    const heroInjected = realSlots.entries('conversation.hero.agentPreset')[0]?.inject?.('s1') as { load?: () => Promise<void> } | undefined
+    await heroInjected?.load?.()
+    const savedRing: unknown = Reflect.get(window, '__DSH_COMPANY_ERRORS__')
+    Reflect.deleteProperty(window, '__DSH_COMPANY_ERRORS__')
+    await heroInjected?.load?.()
+    Reflect.set(window, '__DSH_COMPANY_ERRORS__', savedRing)
 
     // 1) Dispose sidebarRight ONLY while companyClient stays active: scoped effects MUST clean up!
     await srFiber1.dispose()

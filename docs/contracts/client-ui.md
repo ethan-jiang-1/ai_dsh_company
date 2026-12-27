@@ -16,7 +16,7 @@
 
 ## 2. 4 幕原生扩展面
 
-- **0s · Hero/净化/选角**：`brand.*` 接管 3 槽（禁 `ui-brand-official`），`hero.options` 留白；`cordis.patch.yml` 关 23 项工程面；`surface-purification.ts` 遮 2 入口；`preset-picker/` 独占选角。
+- **0s · Hero/净化/选角**：`brand.*` 接管 3 槽（禁 `ui-brand-official`），`hero.options` 留白；`cordis.patch.yml` 关 30 项工程面；`surface-purification.ts` 遮 2 入口；`preset-picker/` 独占选角。
 - **10s · 主对话流**：`company-user-text` 染 `@role`/`REQ-###`；委派/团队卡收 1 行胶囊；`huddle-ribbon` 互斥 32px 丝带；`board-decision-card`（`-1`）与 `signoff-card`（`0`）可折叠；`turn-tail` 含交付收单行。
 - **30s · 右栏与左栏**：`live-matter-desk` 单纵轴「本案现场」+ `ArchiveHubTab`；`company-guide`「今日案头」；`company-resources` 阅卷溯源/修订；`RoleBadge` 静默常态。
 - **60s · 总部 HQ 与立规矩**：`company-hq.tsx` 挂 `sidebar.panellist` + `main` 四空间；「高管班子」页 = 卡墙（每卡「培养」+ 待批数）↔
@@ -26,7 +26,7 @@
 
 ## 3. 安全红线、平台红区外挂登记与设计语言守卫
 
-- **禁碰独占面**：禁注 `uiConversation.groups('chat')`、`conversation.approval.detail`、`sidebar.toggle.badge` 或无守卫 `.md` `documentPreviews`。
+- **禁碰独占面**：禁注 `uiConversation.groups('chat')`、`conversation.approval.detail`、`sidebar.toggle.badge` 或无守卫 `.md` preview。
 - **现存红区外挂与退役条件**：
   - `contract/workshop-sessions.ts`（动态 `<style>` + storage 藏工坊行）：退役 = 上游支持隐藏嵌会。
   - `ui/Brand.tsx` + `ui/global.css`（`:has() + span` 藏标语）：退役 = 上游供 `hero.brand.subtitle` 槽。
@@ -41,4 +41,4 @@
 - **读写**：读盘走 `remote.workspaceFiles`（守 `eof`/`skipped`/`headerOk`/`badRows`），写走 `remote.commands.execute`。
 - **投影**：Host 只读 `companySessionPulse` / `agentTeam` / `subagentCatalog` v3 / `byId.agentPreset` / `visibilityState`；跨会话待办见 [cross-session-approvals](../../notes/implemented/feature/2026-11-21-cross-session-pending-approvals.md)。
 - **双语**：`zh`/`en` 对称住 `locales.ts`，角色走 `roles.ts`（[i18n](../../notes/implemented/feature/2026-11-12-bilingual-company.md) · [pilot](../../notes/implemented/feature/2026-11-12-i18n-expression-role-pilot.md)）。
-- **错误与几何**：异常进 `__DSH_COMPANY_ERRORS__` 默认落 `logs/company-client-errors.log`（[Note](../../notes/implemented/feature/2026-12-15-production-diagnostics-default-on.md)）；对比度由 `cdp-probe` 守。
+- **错误与几何**：异常进 `__DSH_COMPANY_ERRORS__` 落 `$DSH_HOME/logs/company-client-errors.log`（[Note](../../notes/implemented/feature/2026-12-15-production-diagnostics-default-on.md)）；对比度由 `cdp-probe` 守。

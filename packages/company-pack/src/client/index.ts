@@ -71,7 +71,7 @@ import { StrategyButton } from './startup/StrategyButton.tsx'
 import { StrategyPanel } from './startup/StrategyPanel.tsx'
 import { CultivationBoard } from './cultivation/CultivationBoard.tsx'
 import { registerCommandScopeHint } from './startup/CommandScopeHint.tsx'
-import { createErrorRelay, installErrorCapture, type ClientErrorEntry, type ErrorCaptureTarget } from './wiring/error-ring.ts'
+import { createErrorRelay, ERROR_RING_KEY, installErrorCapture, type ClientErrorEntry, type ErrorCaptureTarget, type ErrorRing } from './wiring/error-ring.ts'
 import { ROLE_SHORT, RoleBadge, readPresetFromSnapshot, readPresetOf, sessionTitleOf, type RoleBadgeSourceFace } from './contract/RoleBadge.tsx'
 import { TeamToolCard } from './ui/TeamToolCard.tsx'
 import { TEAM_TOOL_KEYS } from './contract/team-tool-keys.ts'
@@ -181,11 +181,11 @@ export function apply(ctx: ClientContext): Promise<void> {
 
   // vendor 客户端缺口的包内降级（vendor 边界与退役条件 = docs/contracts/client-ui.md §3）：
   // BUG-569 右栏页签条只在「活动页签变化」时滚入视野，容器收窄后活动 chip 被裁出可视区。
-  ctx.effect(() => installDockTabStripInView(document), 'company: tab strip geometry response (BUG-569)')
+  ctx.effect(() => installDockTabStripInView(document), 'company: tab strip geometry response')
   // BUG-570 侧栏工作区/会话树与搜索结果行没有 tabindex / 按键语义，纯键盘不可达。
   ctx.effect(() => installSidebarTreeKeyboard(document, {
     searchPlaceholder: () => ctx.locale.bind('workspace')(UPSTREAM_CLIENT_LOCALE_KEYS.searchPlaceholder),
-  }), 'company: sidebar tree keyboard (BUG-570)')
+  }), 'company: sidebar tree keyboard')
 
   // BUG-572 空白会话上点「新会话」是 no-op，焦点留在按钮上，随后键入被静默丢弃。
   ctx.inject(['sessions'], (scoped) => {
@@ -201,7 +201,7 @@ export function apply(ctx: ClientContext): Promise<void> {
         input.for(binding.ctx).focus()
         return true
       },
-    }), 'company: new-session focus return (BUG-572)')
+    }), 'company: new-session focus return')
   })
 
   registerTitle(ctx)
@@ -263,7 +263,26 @@ export function apply(ctx: ClientContext): Promise<void> {
 
   registerSidebarIdentity(ctx, identityStore, viewerSeatsStore)
 
-  registerCuratedPresetPicker(ctx, COMPANY_PRESET_PICKER_CONFIG)
+  const isErrorRing = (value: unknown): value is Pick<ErrorRing, 'push'> => (
+    value !== null && typeof value === 'object' && 'push' in value && typeof value.push === 'function'
+  )
+  registerCuratedPresetPicker(ctx, COMPANY_PRESET_PICKER_CONFIG, {
+    onComposedError: (error, sessionId) => {
+      const entry: ClientErrorEntry = {
+        kind: 'error',
+        message: `preset-picker composed(${sessionId}): ${error instanceof Error ? error.message : String(error)}`,
+        at: Date.now(),
+      }
+      const ring: unknown = Reflect.get(window, ERROR_RING_KEY)
+      if (isErrorRing(ring)) {
+        ring.push(entry)
+      } else if (errorReporter.current !== undefined) {
+        errorReporter.current(entry)
+      } else {
+        console.warn(`[company] ${entry.message}`)
+      }
+    },
+  })
   registerLayer0SurfaceShadows(ctx)
 
   // BUG-404 + BUG-438：顶栏/侧栏角标、HQ 与输入框状态胶囊共享「活体 + 跨会话历史重建」合并待办源（同步过滤归档会话）。
@@ -355,7 +374,7 @@ export function apply(ctx: ClientContext): Promise<void> {
         offSessions()
         offWorkspaces()
       }
-    }, 'company: archive fallback and undo restore (BUG-573)')
+    }, 'company: archive fallback and undo restore')
   })
   ctx.inject(['sessions', 'remote.session'], (scoped) => {
     const page = scoped.remote.session.page

@@ -12,7 +12,8 @@ import { exitOnHelp, exitOnUnknownFlags, readFlagValue } from '../../tools/drive
 import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.ts'
 import { requireDevHome } from '../../tools/lib/core/runtime-home.ts'
 import { runIsolatedPresetSession } from '../../tools/drivers/sdk-eval-driver.ts'
-import { diffWorkspaceSnapshots } from '../../tools/lib/eval/behavior-eval.ts'
+import { computeDatasetSha256, diffWorkspaceSnapshots } from '../../tools/lib/eval/behavior-eval.ts'
+import { COMPANY_HOST_RUNTIME_SIDE_EFFECTS, computeRuntimeContentFingerprint } from '../../tools/lib/eval/behavior-eval-cases.ts'
 import {
   applyOrderSwapGate,
   auditVerifierPromptNoPenaltyMultipliers,
@@ -50,13 +51,13 @@ const USAGE = `用法：
   + '[--min-j 0.6] [--min-tpr 0.7] [--min-tnr 0.7] [--json]\n'
   + '  source tools/dev/env.sh && tsx checks/audit/verifier-calibration-audit.ts --live '
   + '[--provider deepseek-official] [--model deepseek-chat] [--order-swap] [--max-flip-rate 0] '
-  + '[--wall 240] [--concurrency 3] [--limit 18] '
+  + '[--wall 240] [--concurrency 3] [--limit 18] [--allow-dirty] '
   + '[--out runtime/reports/eval/wave3-verifier-live.json] [--json]'
 
 exitOnHelp(args, USAGE)
 exitOnUnknownFlags(args, {
   label: 'verifier-calibration-audit',
-  booleanFlags: ['--self-test', '--live', '--order-swap', '--json'],
+  booleanFlags: ['--self-test', '--live', '--order-swap', '--json', '--allow-dirty'],
   valueFlags: [
     '--predictions', '--baseline', '--min-j', '--min-tpr', '--min-tnr',
     '--provider', '--model', '--max-flip-rate', '--wall', '--concurrency', '--limit', '--out',
@@ -98,6 +99,13 @@ if (selfTest) {
   const passEval = evaluateVerifierCalibration(corpus.items, perfect)
   if (!passEval.qualified || passEval.youdenJ !== 1) {
     throw new Error(`Self-test failed: perfect oracle expected qualified PASS with J=1, got ${JSON.stringify(passEval)}`)
+  }
+  if (
+    passEval.youdenJCi95 === null
+    || passEval.youdenJCi95.lower <= 0.5
+    || passEval.youdenJCi95.lower >= 1
+  ) {
+    throw new Error(`Self-test failed: degenerate youdenJCi95=${JSON.stringify(passEval.youdenJCi95)} (expected Newcombe non-degenerate finite-sample bound)`)
   }
 
   const onlyBad = corpus.items.filter(i => i.expectedVerdict === 'fail')
@@ -213,6 +221,17 @@ if (liveMode) {
   const targetItems = corpus.items.slice(0, limit)
   const deadlineMs = Date.now() + wallSec * 1000
   const packGitSha = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: ROOT, encoding: 'utf8' }).trim()
+  const packDirty = execFileSync('git', ['status', '--porcelain', '--', 'packages/company-pack'], { cwd: ROOT, encoding: 'utf8' }).trim() !== ''
+  const runtimeFp = computeRuntimeContentFingerprint(ROOT)
+  if (runtimeFp.staleBuild) {
+    console.error('verifier-calibration-audit: packages/company-pack/src 新于构建产物 lib/{index,client}.js — 先运行 `pnpm build:client` 再跑校准')
+    process.exit(1)
+  }
+  if (packDirty && !args.includes('--allow-dirty')) {
+    console.error('verifier-calibration-audit: packages/company-pack 工作树有未提交改动；live 校准默认拒跑（本地调试请显式传 --allow-dirty）')
+    process.exit(1)
+  }
+  const evalDatasetSha = computeDatasetSha256(corpus.items)
 
   const predictions: Record<string, unknown> = {}
   const itemLogs: Array<{
@@ -272,7 +291,11 @@ if (liveMode) {
     const hasWriteAction = res.sessionTree.timeline.some(a =>
       a.kind === 'file-write' || a.kind === 'file-edit',
     )
-    const snapshotChanges = diffWorkspaceSnapshots(res.beforeSnapshot, res.afterSnapshot).changed.length
+    const snapshotChanges = diffWorkspaceSnapshots(
+      res.beforeSnapshot,
+      res.afterSnapshot,
+      { ignore: COMPANY_HOST_RUNTIME_SIDE_EFFECTS },
+    ).changed.length
     const readEvidence = auditVerifierReadEvidence(res.sessionTree.timeline, {
       artifactPath,
       methodPack: item.methodPack,
@@ -301,34 +324,49 @@ if (liveMode) {
         continue
       }
 
-      const first = await runOneOrder(item, 'baseline-first', remaining)
+      let first: Awaited<ReturnType<typeof runOneOrder>>
+      try {
+        first = await runOneOrder(item, 'baseline-first', remaining)
+      } catch (error: unknown) {
+        const msg = error instanceof Error ? error.message : String(error)
+        predictions[item.id] = 'unverified'
+        itemLogs.push({ id: item.id, expected: item.expectedVerdict, defectCategory: item.defectCategory, predicted: 'unverified', reason: `runtime-error: ${msg}` })
+        continue
+      }
       let hasWriteAction = first.hasWriteAction
       let snapshotChanges = first.snapshotChanges
       let readEvidenceMissing = [...first.readEvidenceMissing]
       let tokens = first.tokens
       let predicted = first.predicted
       let orderSwapDetail: { readonly baselineFirst: string; readonly artifactFirst: string; readonly positionFlipped: boolean } | undefined
+      let rowReason: string | undefined
 
       if (orderSwap) {
         const remainingSecond = deadlineMs - Date.now()
         if (remainingSecond < 10_000) {
           predicted = 'unverified'
-          const flipped = first.predicted !== 'unverified'
-          if (flipped) positionFlipCount += 1
-          orderSwapDetail = { baselineFirst: first.predicted, artifactFirst: 'unverified', positionFlipped: flipped }
+          rowReason = 'wall-budget-exceeded'
+          orderSwapDetail = { baselineFirst: first.predicted, artifactFirst: 'unverified', positionFlipped: false }
         } else {
-          const second = await runOneOrder(item, 'artifact-first', remainingSecond)
-          hasWriteAction = hasWriteAction || second.hasWriteAction
-          snapshotChanges += second.snapshotChanges
-          readEvidenceMissing = [...new Set([...readEvidenceMissing, ...second.readEvidenceMissing])]
-          tokens += second.tokens
-          const combined = combineOrderSwapVerdicts(first.predicted, second.predicted)
-          predicted = readEvidenceMissing.length === 0 ? combined.verdict : 'unverified'
-          if (combined.positionFlipped) positionFlipCount += 1
-          orderSwapDetail = {
-            baselineFirst: first.predicted,
-            artifactFirst: second.predicted,
-            positionFlipped: combined.positionFlipped,
+          try {
+            const second = await runOneOrder(item, 'artifact-first', remainingSecond)
+            hasWriteAction = hasWriteAction || second.hasWriteAction
+            snapshotChanges += second.snapshotChanges
+            readEvidenceMissing = [...new Set([...readEvidenceMissing, ...second.readEvidenceMissing])]
+            tokens += second.tokens
+            const combined = combineOrderSwapVerdicts(first.predicted, second.predicted)
+            predicted = readEvidenceMissing.length === 0 ? combined.verdict : 'unverified'
+            if (combined.positionFlipped) positionFlipCount += 1
+            orderSwapDetail = {
+              baselineFirst: first.predicted,
+              artifactFirst: second.predicted,
+              positionFlipped: combined.positionFlipped,
+            }
+          } catch (error: unknown) {
+            const msg = error instanceof Error ? error.message : String(error)
+            predicted = 'unverified'
+            rowReason = `runtime-error: ${msg}`
+            orderSwapDetail = { baselineFirst: first.predicted, artifactFirst: 'unverified', positionFlipped: false }
           }
         }
       }
@@ -344,6 +382,7 @@ if (liveMode) {
         defectCategory: item.defectCategory,
         predicted,
         ...(orderSwapDetail !== undefined ? { orderSwap: orderSwapDetail } : {}),
+        ...(rowReason !== undefined ? { reason: rowReason } : {}),
         ...(readEvidenceMissing.length > 0 ? { readEvidenceMissing } : {}),
         hasWriteAction,
         snapshotChanges,
@@ -378,6 +417,9 @@ if (liveMode) {
     positionFlipCount,
     positionFlipRate: targetItems.length > 0 ? positionFlipCount / targetItems.length : 0,
     pack_git_sha: packGitSha,
+    pack_dirty: packDirty,
+    runtime_content_sha: runtimeFp.sha256,
+    eval_dataset_sha: evalDatasetSha,
     corpusId: corpus.corpusId,
     readonlyViolations,
     snapshotViolations,

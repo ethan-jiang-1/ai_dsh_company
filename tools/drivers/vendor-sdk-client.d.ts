@@ -1,6 +1,16 @@
 // Structural ambient types for runtime built artifacts inside `vendor/dsh/*/lib/index.js`
 // (loaded dynamically via createRequire so scripts typecheck cleanly without editing read-only `vendor/dsh/`).
 
+export interface VendorUserQuestionRequest {
+  readonly requestId: string
+  readonly sessionId: string
+  readonly questions: readonly { readonly id: string }[]
+}
+
+export type VendorUserQuestionResult =
+  | { readonly answers: { readonly id: string; readonly selected: string[]; readonly custom?: string }[] }
+  | { readonly cancelled: true }
+
 export interface VendorDeepSeekHarnessOptions {
   readonly dshBin?: string
   readonly profile?: string
@@ -11,12 +21,19 @@ export interface VendorDeepSeekHarnessOptions {
   readonly provider?: string
   readonly model?: string
   readonly reasoningEffort?: string
+  readonly approvalRequests?: boolean
+  readonly onUserQuestion?: (
+    request: VendorUserQuestionRequest,
+    context: { readonly signal: AbortSignal },
+  ) => Promise<VendorUserQuestionResult>
   readonly initializeTimeoutMs?: number
   readonly requestTimeoutMs?: number
   readonly env?: NodeJS.ProcessEnv
 }
 
 export interface VendorHarnessClientInstance {
+  start(): void
+  onRequest(handler: (method: string, params: unknown) => Promise<unknown>): void
   prompt(sessionId: string, contentBlocks: readonly { readonly type: 'text'; readonly text: string }[]): Promise<string>
   request(method: string, params?: object, timeoutMs?: number): Promise<unknown>
 }

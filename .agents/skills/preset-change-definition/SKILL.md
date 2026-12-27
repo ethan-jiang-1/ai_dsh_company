@@ -17,6 +17,7 @@ description: Use when changing persona or skill copy under packages/company-pack
 
 ## 判据
 
-- **绝对铁律：`vendor/dsh/` 零字节改动**（[policy §P0](../../../docs/policy.md#p0-绝对铁律严禁改动-vendordsh)：严禁改动上游 preset/插件源码，仅人类显性指令可经 `sync-dsh.ts` 与上游同步）。
+- 遵守 [policy §P0](../../../docs/policy.md#p0-绝对铁律严禁改动-vendordsh)。
+- **删减运行态提示词先证有效**：不得凭直觉或同模型辩论共识删减/合并运行态重复提示词，须先过轨 3a 定向非劣效消融（`behavior-eval --gate-mode non-inferiority`，0 雷区命中且首试率/token 不退化）= [三面治理 Note](../../../notes/implemented/process/2026-12-27-three-plane-rulers-single-source-and-hygiene.md) · [拒辩论充证明 Note](../../../notes/rejected/process/2026-12-27-mechanical-comment-stripping-shadow-budgets-and-debate-proof.md)。
 - 挂载成功 ≠ 行为对 ≠ 已获批——四不等式各需独立观察，前一条绿不豁免后一条 = [dev-loop §2](../../../docs/guides/dev-loop.md#2-执行链从授权到有证据交接)。
 - 只报告实跑过的命令；证据纪律（假绿黑名单 / prove-it-red）唯一家 = [docs/testing.md §3](../../../docs/testing.md#3-证据纪律dsh-教义的本仓投影)。

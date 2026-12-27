@@ -270,8 +270,8 @@ describe('R2 no-literal-cjk-or-punct · R3 no-type-escape · R4 hygiene', () => 
     expect(report.metrics.silentCatch).toBe(1)
     expect(report.metrics.unfilteredFallbackCatch).toBe(1)
     expect(report.metrics.jsxDefaultValue).toBe(1)
-    expect(report.metrics.failOpenUndefined).toBe(1)
     expect(formatStaticAuditReport(report)).toContain('FAIL [R3:no-type-escape]')
+    expect(formatStaticAuditReport(report)).toContain('silentCatchReturn=')
     expect(formatStaticAuditReport(report)).toContain('unfilteredFallbackCatch=1')
 
     const abs = resolve(ROOT, 'packages/company-pack/src/client/bad-r4-ratchet.ts')
@@ -287,12 +287,12 @@ describe('R2 no-literal-cjk-or-punct · R3 no-type-escape · R4 hygiene', () => 
     })
     const r4Fail = runStaticAudit(ROOT, {
       programs: [r4Prog],
-      r4Caps: { silentCatch: 0, failOpenUndefined: 0, unfilteredFallbackCatch: 0 },
+      r4Caps: { silentCatch: 0, unfilteredFallbackCatch: 0 },
     })
-    expect(r4Fail.violations.filter(v => v.rule === 'R4:hygiene-ratchet')).toHaveLength(3)
+    expect(r4Fail.violations.filter(v => v.rule === 'R4:hygiene-ratchet')).toHaveLength(2)
     const r4Pass = runStaticAudit(ROOT, {
       programs: [r4Prog],
-      r4Caps: { silentCatch: 1, failOpenUndefined: 1, unfilteredFallbackCatch: 1 },
+      r4Caps: { silentCatch: 1, unfilteredFallbackCatch: 1 },
     })
     expect(r4Pass.violations.filter(v => v.rule === 'R4:hygiene-ratchet')).toEqual([])
 
@@ -586,7 +586,7 @@ describe('BUG-340 · 六条绕过缝隙的负控', () => {
           await p.catch(() => { return void 0 })
         }
       `,
-      { r4Caps: { silentCatch: 0, silentPromiseCatch: 0, failOpenUndefined: 0 } },
+      { r4Caps: { silentCatch: 0, silentPromiseCatch: 0 } },
     )
     expect(badPromiseCatch.metrics.silentPromiseCatch).toBe(5)
     expect(badPromiseCatch.violations.map(v => v.rule)).toContain('R4:silent-promise-catch')
@@ -600,7 +600,7 @@ describe('BUG-340 · 六条绕过缝隙的负控', () => {
           await p.catch((err) => { log(err) })
         }
       `,
-      { r4Caps: { silentCatch: 0, silentPromiseCatch: 0, failOpenUndefined: 0 } },
+      { r4Caps: { silentCatch: 0, silentPromiseCatch: 0 } },
     )
     expect(goodPromiseCatch.metrics.silentPromiseCatch).toBe(0)
     expect(goodPromiseCatch.violations).toEqual([])
@@ -1846,7 +1846,6 @@ describe('2026-12-24：R4 静默吞错破壁收口、逐文件棘轮、尖括号
           srcAsUnknownAs: {},
           srcSilentCatchReturn: {},
           srcUnfilteredFallbackCatch: {},
-          srcFailOpenUndefined: {},
         },
         r4Caps: { silentCatch: 0, silentCatchReturn: 0, unfilteredFallbackCatch: 0 },
       },
@@ -1869,7 +1868,6 @@ describe('2026-12-24：R4 静默吞错破壁收口、逐文件棘轮、尖括号
       writeFileSync(baselinesFile, JSON.stringify({
         srcSilentCatchReturn: { [rel]: 2 },
         srcUnfilteredFallbackCatch: { [rel]: 1 },
-        srcFailOpenUndefined: { [rel]: 1 },
       }, null, 2), 'utf8')
       const cleanReport = runStaticAudit(tmpDir, {
         programs: [createVirtualProgram({ [resolve(tmpDir, rel)]: 'export const ok = 1\n' })],
@@ -1881,7 +1879,6 @@ describe('2026-12-24：R4 静默吞错破壁收口、逐文件棘轮、尖括号
       const after = JSON.parse(readFileSync(baselinesFile, 'utf8')) as Record<string, Record<string, number>>
       expect(after.srcSilentCatchReturn).toEqual({})
       expect(after.srcUnfilteredFallbackCatch).toEqual({})
-      expect(after.srcFailOpenUndefined).toEqual({})
 
       // Also verify pruneAllowlists drops stale allowlistMeta alongside unused allowlist entries.
       const allowlistFile = join(tmpDir, 'baselines-allowlist.json')
@@ -2011,20 +2008,21 @@ describe('BUG-1175 unknown-cast baseline exemption metadata governance', () => {
 
 type RatchetMetaMap = Record<string, Record<string, { reason: string; approver: string; expiresAt: string }>>
 
-describe('F3 blind-review blocker: 7 numeric ratchet maps exemption governance', () => {
-  // 负例留证 2026-12-25：7 张棘轮图文件条目无 reason/approver/expiresAt 或过期 → F3-B1 修复前无 R5:ratchet-metadata 违规，修复后必报。
-  it('F3-B1：7 张棘轮图每个文件条目都有未过期 ratchetExemptionMeta，缺/过期/多键均报红', () => {
+describe('F3 blind-review blocker: 6 numeric ratchet maps exemption governance', () => {
+  // 负例留证 2026-12-25：棘轮图文件条目无 reason/approver/expiresAt 或过期 → F3-B1 修复前无 R5:ratchet-metadata 违规，修复后必报。
+  // 2026-12-27：failOpenUndefined 已退役（92.3%–96.2% FP），改为 6 张棘轮图。
+  it('F3-B1：6 张棘轮图每个文件条目都有未过期 ratchetExemptionMeta，缺/过期/多键均报红', () => {
     const basePath = join(ROOT, 'checks/lib/static-audit-baselines.json')
     const raw = JSON.parse(readFileSync(basePath, 'utf8')) as Record<string, unknown> & {
       ratchetExemptionMeta?: RatchetMetaMap
     }
-    const sevenKeys = [
+    const sixKeys = [
       'srcAsUnknownAs', 'srcRecordUnknown', 'testAsNever', 'testAsUnknownAs',
-      'srcSilentCatchReturn', 'srcUnfilteredFallbackCatch', 'srcFailOpenUndefined',
+      'srcSilentCatchReturn', 'srcUnfilteredFallbackCatch',
     ]
     const realMeta = raw.ratchetExemptionMeta ?? {}
     let totalRatchetFiles = 0
-    for (const k of sevenKeys) {
+    for (const k of sixKeys) {
       const map = (raw[k] ?? {}) as Record<string, unknown>
       const keys = Object.keys(map)
       totalRatchetFiles += keys.length
@@ -2089,5 +2087,104 @@ describe('W1-S3：索引签名绕过纳入 srcRecordUnknown 且裸 JSON.parse as
     `)
     expect(goodJsonParse.violations.filter(v => v.rule === 'R3:no-json-parse-as')).toEqual([])
     expect(goodJsonParse.metrics.jsonParseAs).toBe(0)
+  })
+
+  it('CJK 盈余检测仅在 fullRepoMode 下触发，合成 program 单测不误报 libCjkRatchet/hostCjkRatchet', () => {
+    const report = runStaticAudit(ROOT, {
+      programs: [createVirtualProgram({
+        [resolve(ROOT, 'packages/company-pack/src/lib/demo.ts')]: 'export const ok = 1\n',
+      })],
+      failOnBaselineSurplus: true,
+      scanTests: false,
+    })
+    expect(report.baselineSurplus.filter(s => s.metric === 'libCjkRatchet' || s.metric === 'hostCjkRatchet')).toEqual([])
+    expect(report.violations.filter(v => v.rule === 'R3:static-audit-baseline-surplus')).toEqual([])
+
+    const tmpRoot = mkdtempSync(join(tmpdir(), 'dsh-cjk-surplus-'))
+    try {
+      const pkgDir = join(tmpRoot, 'packages/company-pack')
+      const srcDir = join(pkgDir, 'src/lib')
+      mkdirSync(srcDir, { recursive: true })
+      writeFileSync(join(srcDir, 'placeholder.ts'), 'export const ok = 1\n', 'utf8')
+      const minTsConfig = JSON.stringify({
+        compilerOptions: { target: 'ES2022', module: 'ESNext', noEmit: true, strict: true },
+        include: ['src/**/*.ts'],
+      })
+      writeFileSync(join(pkgDir, 'tsconfig.client.json'), minTsConfig, 'utf8')
+      writeFileSync(join(pkgDir, 'tsconfig.host.json'), minTsConfig, 'utf8')
+      const fullReport = runStaticAudit(tmpRoot, {
+        failOnBaselineSurplus: true,
+        scanTests: false,
+        checkUnknownCasts: false,
+        checkRawCredentialsParse: false,
+        checkPluginEntryExports: false,
+        checkExportJsdoc: false,
+      })
+      expect(fullReport.baselineSurplus.some(s => s.metric === 'libCjkRatchet')).toBe(true)
+      expect(fullReport.baselineSurplus.some(s => s.metric === 'hostCjkRatchet')).toBe(true)
+      expect(fullReport.violations.some(v => v.message.includes('tighten LIB_CJK_RATCHET'))).toBe(true)
+      expect(fullReport.violations.some(v => v.message.includes('tighten HOST_CJK_RATCHET'))).toBe(true)
+    } finally {
+      rmSync(tmpRoot, { recursive: true, force: true })
+    }
+  })
+})
+
+describe('R4:no-runtime-bug-id-string & R4:no-meaningless-comment', () => {
+  it('拦截 src/ 运行时字符串里的 BUG-NNN（普通串与模板头/中/尾）', () => {
+    const bad = runVirtual('packages/company-pack/src/host/bug-str-bad.ts', `
+      export function render(x: string, y: string): string[] {
+        return [
+          'bad (BUG-802)',
+          \`err BUG-169\`,
+          \`head BUG-168 \${x} mid (BUG-169) \${y} tail BUG-170\`,
+        ]
+      }
+    `)
+    const hits = bad.violations.filter(v => v.rule === 'R4:no-runtime-bug-id-string')
+    expect(hits).toHaveLength(5)
+    expect(hits.every(v => v.file === 'packages/company-pack/src/host/bug-str-bad.ts')).toBe(true)
+  })
+
+  it('拦截空块注释、死代码注释、未跟踪 TODO/FIXME、轮次流水与裸 BUG-NNN 护身符（含模板字面量之后）', () => {
+    const bad = runVirtual('packages/company-pack/src/host/comment-bad.ts', [
+      '/*   */',
+      '/** */',
+      '// const oldVal = 1',
+      "// import { x } from './y'",
+      '// return false;',
+      '// TODO: later',
+      '/* FIXME: hack */',
+      '// Round-3: cleanup',
+      '/*',
+      ' * 第4轮：修改',
+      ' */',
+      'export const tpl = (v: string): string => `prefix ${v} suffix`',
+      '// BUG-999',
+      '// fix BUG-999',
+      'export const val = 1',
+    ].join('\n'))
+    const hits = bad.violations.filter(v => v.rule === 'R4:no-meaningless-comment')
+    expect(hits.filter(v => v.message.includes('Empty block comment'))).toHaveLength(2)
+    expect(hits.filter(v => v.message.includes('Commented-out dead code'))).toHaveLength(3)
+    expect(hits.filter(v => v.message.includes('Untracked TODO/FIXME'))).toHaveLength(2)
+    expect(hits.filter(v => v.message.includes('Review-round changelog'))).toHaveLength(2)
+    expect(hits.filter(v => v.message.includes('Bare BUG-NNN'))).toHaveLength(2)
+    expect(hits).toHaveLength(11)
+  })
+
+  it('放行带不变量说明的 BUG-NNN、段落空 // 行、散文内代码例、含 // 的字符串与模块说明符', () => {
+    const good = runVirtual('packages/company-pack/src/host/comment-good.ts', [
+      "import { readFileSync } from 'node:fs'",
+      "export { readFileSync } from 'node:fs'",
+      '// BUG-802: reject deliverable file used as directory prefix',
+      '//',
+      '// e.g. `const x = 1` in caller',
+      "export const s1 = '// TODO: not a comment'",
+      "export const s2 = '// const x = 1'",
+      'export const ok = Boolean(readFileSync)',
+    ].join('\n'))
+    expect(good.violations.filter(v => v.rule === 'R4:no-runtime-bug-id-string')).toEqual([])
+    expect(good.violations.filter(v => v.rule === 'R4:no-meaningless-comment')).toEqual([])
   })
 })

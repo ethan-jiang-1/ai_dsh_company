@@ -399,10 +399,10 @@ export function hostOwnedWorkspaceWrite(anchorRoot: string, target: string): str
     }
     const squat = isDeliverableFileSquat(parts)
     if (squat.finalAsDir) {
-      return `"${normalized}" attempts to use deliverable file "final.md" as a directory (BUG-802).`
+      return `"${normalized}" attempts to use deliverable file "final.md" as a directory.`
     }
     if (squat.draftAsDir) {
-      return `"${normalized}" attempts to use draft file "drafts/${parts[2] ?? ''}" as a directory (BUG-802).`
+      return `"${normalized}" attempts to use draft file "drafts/${parts[2] ?? ''}" as a directory.`
     }
   }
   return undefined

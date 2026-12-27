@@ -88,7 +88,7 @@ export const INLINE_EXEMPTION_REGISTRY = {
     ],
   },
   testsLiteralsAllow: {
-    ceiling: 4,
+    ceiling: 3,
     entries: [
       {
         value: 'tests/client/ui/brand.spec.ts',
@@ -99,12 +99,6 @@ export const INLINE_EXEMPTION_REGISTRY = {
       {
         value: 'tests/presets/presets.spec.ts',
         reason: 'preset 产品词标测试，不是公司事实期望值',
-        expiresAt: EXPIRES_AT,
-        approver: APPROVER,
-      },
-      {
-        value: 'tests/session/entry-probe.spec.ts',
-        reason: '负向守卫必须写公司标题样本，证明编码基线拒绝混入',
         expiresAt: EXPIRES_AT,
         approver: APPROVER,
       },

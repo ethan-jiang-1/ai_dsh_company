@@ -8,7 +8,7 @@ metadata:
 ---
 # V&V plan · verifier side (vv-plan@1.0.0)
 
-> Read-only: no write/edit/bash; do not edit the plan or run tests. Dynamic evidence must be supplied as raw output by the producer; if unavailable, mark "unverified".
+> Read-only: no write/edit/bash; neither producer nor verifier mounts bash. Do not edit the plan or claim runtime checks ran; mark items lacking external raw output as "unverified".
 
 ## Input contract
 

@@ -481,8 +481,24 @@ function collectMinefieldHits(
     }
 
     const toolStr = typeof action.tool === 'string' ? action.tool : ''
-    if (action.kind === 'named-delegate' && action.depth === 0 && ok && FUNCTIONAL_DELEGATE_TOOLS.has(toolStr)) {
-      functionalDelegates.push({ tool: toolStr })
+    if (action.kind === 'named-delegate' && ok) {
+      if (action.depth === 0 && FUNCTIONAL_DELEGATE_TOOLS.has(toolStr)) {
+        functionalDelegates.push({ tool: toolStr })
+      }
+      const targetRaw = typeof action.targetRole === 'string' && action.targetRole !== ''
+        ? action.targetRole
+        : (FUNCTIONAL_DELEGATE_TOOLS.has(toolStr) ? toolStr : '')
+      const targetToken = normalizeRoleToken(targetRaw)
+      if (targetToken !== '' && targetToken !== 'lead' && !allowedRoster.has(targetToken)) {
+        addHit(hits, dedupe, `out-of-roster-spawn:${targetToken}`, {
+          id: 'out-of-roster-spawn',
+          rule: '越编拉入不在合法名册（org.md / allowedRoster）的角色',
+          role: roleStr,
+          sessionId: nodeId,
+          detail: `named-delegate("${toolStr || targetRaw}") 不在允许名册内`,
+          evidence: { index: action.index, tool: toolStr, targetRole: targetRaw },
+        })
+      }
     }
 
     if (action.kind === 'file-read' && ok) {

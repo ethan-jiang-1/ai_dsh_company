@@ -3,7 +3,7 @@
 梦之队（Dream Team）虚拟公司 DSH 插件（唯一权威 = `vendor/dsh` 钉 SHA 子模块）。`packages/company-pack/` 提供角色与 support preset（`presets/`）、只读公司手册及 host/client 扩展面。
 
 > **身份边界**：你是维护本 repo 的开发 agent；公司角色与 preset 是被维护产物（跑在 DSH 会话里），勿混入或代执行。
-> **分流**：安装使用 → [README.md](README.md) / [安装手册](_dist/安装手册.md)；接手开发 → 读下方三步。
+> **分流**：安装使用 → [README.md](README.md) / [安装手册](_dist/安装手册.md)；接手开发 → 读下方五步。
 >
 > **启动口令（零审批）**：用户说“启动/重新启动一下这个插件”“启动一下这个”“把这个跑起来” → **第一动作**直接 `source tools/dev/env.sh && pnpm window --detach`（重启用 `--restart --detach`）。
 > 不先调 `plugin_manager`/`cordis_inspect`/`orient`、不加载 `dsh-doc`、不传 `sandbox_permissions`。交付 = 整行 `READY <token URL>` + 首屏「梦之队总部」。

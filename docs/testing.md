@@ -1,6 +1,6 @@
 # 测试宪法：什么算证据
 
-> 性质：合同层——测试政策**唯一家**。管**政策与证明边界**；行级映射 = [tests/README](../tests/README.md)，脚本索引 = [checks/README](../checks/README.md)，快照 = [snapshots/README](../snapshots/README.md)，思想源自 DSH `docs/testing.md`（[external](./reference/external.md)）。
+> 性质：顶层政策——测试政策**唯一家**。管**政策与证明边界**；行级映射 = [tests/README](../tests/README.md)，脚本索引 = [checks/README](../checks/README.md)，快照 = [snapshots/README](../snapshots/README.md)，思想源自 DSH `docs/testing.md`（[external](./reference/external.md)）。
 
 ## 1. 分层与证明边界（每层只证明自己能观察的性质）
 

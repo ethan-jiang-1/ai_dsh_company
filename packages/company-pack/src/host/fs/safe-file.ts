@@ -515,6 +515,12 @@ export function readBoundedRegularFileNoFollow(path: string, maxBytes: number): 
   }
 }
 
+/**
+ * Secondary cleanup failures (throwing `onCleanupError` callback or non-writable `cleanupError`
+ * slot) must never mask the primary write/rename error thrown to the caller.
+ */
+function ignoreCleanupSecondaryError(_error: unknown): void {}
+
 /** Write a file atomically via a sibling `wx` temp file and `rename`. */
 export function writeHostAtomic(
   path: string,
@@ -547,8 +553,7 @@ export function writeHostAtomic(
         try {
           options?.onCleanupError?.(unlinkError, temporary)
         } catch (callbackError) {
-          // intentional-fallback: cleanup callback failure must never mask the primary write/rename error
-          void callbackError
+          ignoreCleanupSecondaryError(callbackError)
         }
         if (error instanceof Error && Object.isExtensible(error)) {
           try {
@@ -558,8 +563,7 @@ export function writeHostAtomic(
               Object.assign(error, { cleanupError: unlinkError })
             }
           } catch (assignError) {
-            // intentional-fallback: non-writable own or inherited cleanupError property must never mask the primary error
-            void assignError
+            ignoreCleanupSecondaryError(assignError)
           }
         }
       }

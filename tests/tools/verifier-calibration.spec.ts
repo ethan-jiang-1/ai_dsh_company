@@ -88,6 +88,10 @@ describe('Eval Wave 3 Slice 3C: quality-loop-verifier meta-eval calibration & Yo
     expect(passResult.tnr).toBe(1)
     expect(passResult.youdenJ).toBe(1)
     expect(passResult.leniencyBias).toBe(0)
+    // Newcombe Method 10 hybrid Wilson CI at 9/9 & 9/9 is non-degenerate (~0.5769, 1.0], NOT Wald [1, 1].
+    expect(passResult.youdenJCi95).not.toBeNull()
+    expect(passResult.youdenJCi95!.lower).toBeCloseTo(0.5769, 3)
+    expect(passResult.youdenJCi95!.upper).toBe(1)
 
     // 2) Zero negative samples -> fail-closed without division by zero
     const onlyBad = corpus.items.filter(i => i.expectedVerdict === 'fail')

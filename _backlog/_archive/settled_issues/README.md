@@ -1,18 +1,19 @@
 # settled_issues/ · 已有结论的问题（L0 热池）
 
-从 [`../../issues/`](../../issues/README.md) 迁入；结论与下游去向写在卡片顶部的 `> **结论/去向**` 块。本页独占本目录 L0 活卡索引（共 68 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- <stem>`。归档总枢见 [`../README.md`](../README.md)。
+从 [`../../issues/`](../../issues/README.md) 迁入；结论与下游去向写在卡片顶部的 `> **结论/去向**` 块。本页独占本目录 L0 活卡索引（共 61 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- <stem>`。归档总枢见 [`../README.md`](../README.md)。
 
 ## L0 热池清单（按日期倒序）
 
 | 日期 | 结论卡 | 状态 | 标题 |
 |---|---|---|---|
+| 2026-12-27 | [2026-12-27-three-plane-prose-and-agent-control-hygiene](2026-12-27-three-plane-prose-and-agent-control-hygiene.md) | 已结 | 推敲：三面散文卫生、坏尺子修复与“先证有效再动手”治理落地 |
 | 2026-12-27 | [2026-12-27-delete-legacy-five-tabs](2026-12-27-delete-legacy-five-tabs.md) | 已结 | 推敲：删除两页签汇流后遗留的五只旧页签（C2） |
 | 2026-12-26 | [2026-12-26-pstack05-w4-maintenance-levers-and-skill-debloating](2026-12-26-pstack05-w4-maintenance-levers-and-skill-debloating.md) | 已结 | 推敲：维护面确定性脚本杠杆与开发 Skill 去官僚瘦身（P2 · `build-the-lever` / Skill 压薄 / 子代理 Kickoff 与自治前置） |
 | 2026-12-26 | [2026-12-26-pstack05-w3-agent-content-hash-guards-and-skill-diet](2026-12-26-pstack05-w3-agent-content-hash-guards-and-skill-diet.md) | 已结 | 推敲：智能体三工件内容哈希绑定、零误杀守卫下沉与定向 Skill 瘦身（P1 · 防呈交/双签/裁决后篡改 / 错误码 / 减中间 How） |
 | 2026-12-26 | [2026-12-26-pstack05-w2-right-end-eval-integrity-and-double-edit](2026-12-26-pstack05-w2-right-end-eval-integrity-and-double-edit.md) | 已结 | 推敲：右头 Eval 假证与漏洞修补、数字纪律与双编辑清理（P0/P1 · 假证纠正 / Verifier 盲读 / 饱和态与 ITT / 禁词 / Mock 与 PID 清理） |
 | 2026-12-26 | [2026-12-26-pstack05-w1-left-end-schema-and-write-safety](2026-12-26-pstack05-w1-left-end-schema-and-write-safety.md) | 已结 | 推敲：传统软件左头止血与权威 Schema 单源收口（P0 · 边界穿透 / 写入竞态 / 审计补洞 / 构造式建模） |
 | 2026-12-26 | [2026-12-26-multi-role-docker-usability-and-packaging](2026-12-26-multi-role-docker-usability-and-packaging.md) | 已结 | 推敲：多角色 Docker 本地运行体验、入口与交付形态收口 |
-| 2026-12-25 | [2026-12-25-user-story-e2e-exploration](2026-12-25-user-story-e2e-exploration.md) | 已结 | 推敲：用户故事驱动的轻量端到端探索（Story Charter 输入 + 最低层下沉 + 故事可发现率回顾） |
+| 2026-12-25 | [2026-12-25-user-story-e2e-exploration](2026-12-25-user-story-e2e-exploration.md) | 已结 | 推敲：用户故事驱动的轻量端到端探索——Story Charter 输入 + 最低层下沉 + no_claim |
 | 2026-12-24 | [2026-12-24-flake-observability-wait-and-ci-cost-governance](2026-12-24-flake-observability-wait-and-ci-cost-governance.md) | 已结 | 落地：Flake 可观测性、等待面收敛与 CI 成本治理 |
 | 2026-12-23 | [2026-12-23-risk-l4-behavior-eval-decontamination-and-baseline](2026-12-23-risk-l4-behavior-eval-decontamination-and-baseline.md) | 已结 | 推敲：L4 行为评测去考场词净化与活基线恢复（P2 · 轻量修债，拒绝过度建平台） |
 | 2026-12-23 | [2026-12-23-risk-l1-structural-subtraction-and-legacy-deletion](2026-12-23-risk-l1-structural-subtraction-and-legacy-deletion.md) | 已结 | 推敲：L1 结构减熵与旧双轨清零（P1 · 统一解析器 / 烧空白名单 / 删死兼容 / 拆深 Top 2 热区） |
@@ -66,15 +67,7 @@
 | 2026-11-30 | [2026-11-30-notes-steady-state](2026-11-30-notes-steady-state.md) | 已结 | notes 体检后的三个口径裁决——三边切片、锚点 slug、`## 验证` 的身份 |
 | 2026-11-30 | [2026-11-30-notes-owner-anchored-edges](2026-11-30-notes-owner-anchored-edges.md) | 已结 | notes 三边机制：Owns / Pin / Supersedes + 派生视图 |
 | 2026-11-30 | [2026-11-30-notes-dsh-agent-note-alignment](2026-11-30-notes-dsh-agent-note-alignment.md) | 已结 | notes/ 全量对齐 vendor/dsh Agent Note 制度（双轴路径 + 统一格式 + 归档封存 + 删除判据） |
-| 2026-11-30 | [2026-11-30-notes-corpus-disposition](2026-11-30-notes-corpus-disposition.md) | 已结 | notes 存量四分处置：159 篇 implemented 的删 / 合并 / 归档 / 留 + 锚点回填 |
-| 2026-11-30 | [2026-11-30-dsh-five-step-ladder-gap-closure](2026-11-30-dsh-five-step-ladder-gap-closure.md) | 已结 | 推敲：DSH 插件五台阶 gap 收口 — 真 Loader boot / Config 两脸 / HMR 两半 / coverage 进 CI / 回放 workspace 未变化 |
-| 2026-11-30 | [2026-11-30-backlog-note-handoff-boundary](2026-11-30-backlog-note-handoff-boundary.md) | 已结 | issue/bug → Note 的转化边界：把「什么进 Note」固化成流程 |
-| 2026-11-29 | [2026-11-29-test-assets-wave4-dsh-replay-snapshot](2026-11-29-test-assets-wave4-dsh-replay-snapshot.md) | 已结 | 推敲：测试资产整备 Wave 4 — 基于 DSH `session-snapshot` / `llm-replay` 彻底关闭失败类 #5（模型可见文本） |
-| 2026-11-29 | [2026-11-29-test-assets-wave3-host-testkit-and-lanes](2026-11-29-test-assets-wave3-host-testkit-and-lanes.md) | 已结 | 推敲：测试资产整备 Wave 3 — Host 接入 DSH 原生 Testkit 与重车道瘦身合并 |
-| 2026-11-29 | [2026-11-29-test-assets-wave2-client-slot-runtime](2026-11-29-test-assets-wave2-client-slot-runtime.md) | 已结 | 推敲：测试资产整备 Wave 2 — `tests/client/` 全面迁移 `SlotTestRuntime`、清零类名断言与补齐 HMR 守卫 |
-| 2026-11-29 | [2026-11-29-test-assets-wave1-probe-diet-and-speedup](2026-11-29-test-assets-wave1-probe-diet-and-speedup.md) | 已结 | 推敲：测试资产整备 Wave 1 — 僵尸探针瘦身、`pnpm test` 提速与车道活 Bug 修复 |
-| 2026-11-29 | [2026-11-29-eval-wave4-tool-diet-rule-metabolism-and-escape-ledger](2026-11-29-eval-wave4-tool-diet-rule-metabolism-and-escape-ledger.md) | 已结 | 推敲：Agent 评估与演化 Eval Wave 4 — 50+ 工具面保依赖瘦身、规则代谢与逃逸率闭环 |
 
 ## L1 冷账摘要
 
-- 已剪枝 150 张 settled issue（watermark maxDate = 2026-11-29）；通过 [../ledger.json](../ledger.json) + `pnpm backlog:history -- <stem>` 还原 L2 原文。
+- 已剪枝 158 张 settled issue（watermark maxDate = 2026-11-30）；通过 [../ledger.json](../ledger.json) + `pnpm backlog:history -- <stem>` 还原 L2 原文。
