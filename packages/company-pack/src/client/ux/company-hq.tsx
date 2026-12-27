@@ -527,7 +527,8 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
   }, [byId, byIdValues, expandedArchivedSet, knownCultivationIds, primaryCwd, projectionsBySession])
   const [historyState, setHistoryState] = useState<PendingAcrossSessions>(EMPTY_HISTORY_STATE)
   // BUG-1212：HQ 自己的 historyState 扫描在途要进边界——未读到不得说「没有」。
-  const [historyLoading, setHistoryLoading] = useState(false)
+  // BUG-1212 盲审补：首帧（effect 跑之前）也要算「在途」——pageHistory 存在即有扫描；别再闪一帧 pendingEmpty。
+  const [historyLoading, setHistoryLoading] = useState(pageHistory !== undefined)
   const primaryId = primarySession?.id
   const subscribeSharedHistory = useCallback(
     (listener: () => void) => (sharedHistory === undefined ? () => {} : sharedHistory.subscribe(listener)),
@@ -1016,7 +1017,8 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
       window: historyState.window,
       subagentsCapped: historyScan.subagentsCapped,
     }
-  const effectiveHistoryLoading = !useSharedHistory && historyLoading
+  const effectiveHistoryLoading = !useSharedHistory && historyScan.targets.length > 0 && pageHistory !== undefined
+    && (historyLoading || (historyState.scanned === 0 && historyState.failed === 0 && historyState.items.length === 0))
   const historyWorkspaceUnknown = !useSharedHistory && historyScan.workspaceUnknown
 
   const pendingItems = useMemo(

@@ -6,6 +6,7 @@
 /** Round 3 · B1-a/c HQ 回归：在途 loading 边界、self 席位拒绝、catalog-only 过滤、interface 截断边界。 */
 import { act, createElement, type ComponentProps, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { zh, type CompanyKey, type CompanyT } from '../../../packages/company-pack/src/client/locales.ts'
@@ -125,12 +126,17 @@ describe('B1-a · HQ 历史扫描在途 loading 边界（BUG-1212）', () => {
       if (request.maxMessages === 1) return makeSessionPageOk([makeSessionHistoryRecord({ type: 'turn/start', seq: 1, time: 1, data: {} })])
       return await pending
     })
-    const { host, root } = await mount(createElement(CompanyHqPage, baseProps(makeT(zh), {
+    const pageProps = baseProps(makeT(zh), {
       useHqSection: <S,>(sel: (v: HqSection) => S) => sel(hqStore.store.getSnapshot()),
       useSessions: <S,>(sel: (v: { byId: typeof byId; projectionsBySession: Record<string, never> }) => S) =>
         sel({ byId, projectionsBySession: {} }),
       pageHistory,
-    })))
+    })
+    // 盲审补：无 effect 的首帧（SSR）也不许闪 pendingEmpty。
+    const firstPaint = renderToStaticMarkup(createElement(CompanyHqPage, pageProps))
+    expect(firstPaint).not.toContain(zh['hq.pendingEmpty'])
+    expect(firstPaint).toContain(zh['attention.historyScanning'])
+    const { host, root } = await mount(createElement(CompanyHqPage, pageProps))
     try {
       expect(pageHistory).toHaveBeenCalled()
       expect(host.textContent).not.toContain(zh['hq.pendingEmpty'])
