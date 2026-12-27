@@ -12,23 +12,23 @@ intent: 一页看全本轮抓到的缺陷与聚类，逐条可点回卡；只报
 
 ### attention / HQ 边界（BUG-1212..1218）
 
-| [BUG-1212](../../bugs/BUG-1212-hq-history-scan-inflight-false-all-clear.md) | P1 | HQ 要务历史扫描在途时仍渲染「当前没有需要你拍板的事项」绝对空态（无 loading 边界） |
-| [BUG-1213](../../bugs/BUG-1213-shared-history-ready-before-first-scan.md) | P1 | 共享 attention 历史源在首次扫描落地前就 `ready:true` → HQ 立刻当它已覆盖（空共享历史） |
-| [BUG-1214](../../bugs/BUG-1214-multinode-self-actions-fallback-primary.md) | P1 | multi-node 无 self 席位会话时 self 动作静默回落到 primaryId（同 BUG-1194 族） |
-| [BUG-1215](../../bugs/BUG-1215-hq-session-list-includes-catalog-only-subagent.md) | P2 | HQ 会话清单只按 origin 过滤 → 只在 subagentCatalog 里的子代理能进正式事项 / 当 primary |
-| [BUG-1216](../../bugs/BUG-1216-present-completion-label-never-resolves.md) | P2 | present 完成通知的 label 永远解析不到（还按旧参数形状读 title/slug/path） |
-| [BUG-1217](../../bugs/BUG-1217-stream-attention-per-kind-cap-no-boundary.md) | P1 | streamAttention 每类只留 5 条：第 6 条被截掉却没有任何 capped / 边界（同 BUG-320 的静默消失） |
-| [BUG-1218](../../bugs/BUG-1218-interface-card-truncation-silent.md) | P1 | interface.md 读至 120 行上限（eof=false）被当「没有名片」静默丢卡，无截断边界 |
+| [BUG-1212](../../_archive/fixed_bugs/BUG-1212-hq-history-scan-inflight-false-all-clear.md) | P1 | HQ 要务历史扫描在途时仍渲染「当前没有需要你拍板的事项」绝对空态（无 loading 边界） |
+| [BUG-1213](../../_archive/fixed_bugs/BUG-1213-shared-history-ready-before-first-scan.md) | P1 | 共享 attention 历史源在首次扫描落地前就 `ready:true` → HQ 立刻当它已覆盖（空共享历史） |
+| [BUG-1214](../../_archive/fixed_bugs/BUG-1214-multinode-self-actions-fallback-primary.md) | P1 | multi-node 无 self 席位会话时 self 动作静默回落到 primaryId（同 BUG-1194 族） |
+| [BUG-1215](../../_archive/fixed_bugs/BUG-1215-hq-session-list-includes-catalog-only-subagent.md) | P2 | HQ 会话清单只按 origin 过滤 → 只在 subagentCatalog 里的子代理能进正式事项 / 当 primary |
+| [BUG-1216](../../_archive/fixed_bugs/BUG-1216-present-completion-label-never-resolves.md) | P2 | present 完成通知的 label 永远解析不到（还按旧参数形状读 title/slug/path） |
+| [BUG-1217](../../_archive/fixed_bugs/BUG-1217-stream-attention-per-kind-cap-no-boundary.md) | P1 | streamAttention 每类只留 5 条：第 6 条被截掉却没有任何 capped / 边界（同 BUG-320 的静默消失） |
+| [BUG-1218](../../_archive/fixed_bugs/BUG-1218-interface-card-truncation-silent.md) | P1 | interface.md 读至 120 行上限（eof=false）被当「没有名片」静默丢卡，无截断边界 |
 
 ### resources 卷宗（BUG-1219..1225）
 
-| [BUG-1219](../../bugs/BUG-1219-role-recent-motions-date-pending-first.md) | P1 | 角色档案「近期参与动议」把 date-pending 排到最前，挤掉真正最新的动议 |
-| [BUG-1220](../../bugs/BUG-1220-recovery-card-uses-truncated-preview.md) | P1 | 缺料恢复卡仍只读 240 行 finalPreview：BUG-1204 的 finalFull 没接到 pendingSources |
-| [BUG-1221](../../bugs/BUG-1221-business-brief-swallows-text-after-path.md) | P1 | formatBusinessBrief 把紧贴 .dsh-company 路径后的中文正文整段吞掉 |
-| [BUG-1222](../../bugs/BUG-1222-citation-section-stops-at-fullwidth-punctuation.md) | P2 | extractDraftCitations 的 section 不认全角「！」「？」，把后文吞成 section |
-| [BUG-1223](../../bugs/BUG-1223-motion-final-full-eof-truncation-silent.md) | P1 | readFinalFull 显式忽略 eof：final 超过 2000 行时引用/待补仍静默截断 |
-| [BUG-1224](../../bugs/BUG-1224-business-brief-leaks-drafts-path.md) | P2 | 一键外发业务摘要仍泄漏内部 drafts 路径 / 锚点（sanitize 只剥 .dsh-company 前缀） |
-| [BUG-1225](../../bugs/BUG-1225-historical-all-hands-forms-no-match.md) | P2 | BUG-1206 修后只认精确「全员五人 / 全员六人」：其它历史写法不再匹配任何角色 |
+| [BUG-1219](../../_archive/fixed_bugs/BUG-1219-role-recent-motions-date-pending-first.md) | P1 | 角色档案「近期参与动议」把 date-pending 排到最前，挤掉真正最新的动议 |
+| [BUG-1220](../../_archive/fixed_bugs/BUG-1220-recovery-card-uses-truncated-preview.md) | P1 | 缺料恢复卡仍只读 240 行 finalPreview：BUG-1204 的 finalFull 没接到 pendingSources |
+| [BUG-1221](../../_archive/fixed_bugs/BUG-1221-business-brief-swallows-text-after-path.md) | P1 | formatBusinessBrief 把紧贴 .dsh-company 路径后的中文正文整段吞掉 |
+| [BUG-1222](../../_archive/fixed_bugs/BUG-1222-citation-section-stops-at-fullwidth-punctuation.md) | P2 | extractDraftCitations 的 section 不认全角「！」「？」，把后文吞成 section |
+| [BUG-1223](../../_archive/fixed_bugs/BUG-1223-motion-final-full-eof-truncation-silent.md) | P1 | readFinalFull 显式忽略 eof：final 超过 2000 行时引用/待补仍静默截断 |
+| [BUG-1224](../../_archive/fixed_bugs/BUG-1224-business-brief-leaks-drafts-path.md) | P2 | 一键外发业务摘要仍泄漏内部 drafts 路径 / 锚点（sanitize 只剥 .dsh-company 前缀） |
+| [BUG-1225](../../_archive/fixed_bugs/BUG-1225-historical-all-hands-forms-no-match.md) | P2 | BUG-1206 修后只认精确「全员五人 / 全员六人」：其它历史写法不再匹配任何角色 |
 
 ### cultivation 培养（BUG-1226..1233）
 
@@ -61,17 +61,17 @@ intent: 一页看全本轮抓到的缺陷与聚类，逐条可点回卡；只报
 | [BUG-1246](../../bugs/BUG-1246-delegation-flow-terminal-failure-shows-idle.md) | P2 | DelegationFlowPanel 的 stateOf 忽略 terminal 失败：failed/interrupted 节点给 idle 状态点 |
 | [BUG-1247](../../bugs/BUG-1247-tasks-action-count-ignores-stream-overlay.md) | P2 | TasksAction 头的「任务板 (N)」只读 agentTeam 投影，不含 follow 流 overlay → 与看板数不一致 |
 | [BUG-1248](../../bugs/BUG-1248-recent-drafts-cap-eight-silent.md) | P2 | listRecentMotionDrafts 截在 8 条却打印「8 份草稿」：无 capped、最老动议的过程稿先被丢 |
-| [BUG-1249](../../bugs/BUG-1249-subagent-history-targets-unbounded.md) | P2 | subagentHistoryTargets 只限深度不限总量：无 cap/capped 计数，可拉起 N 次 pageHistory |
+| [BUG-1249](../../_archive/fixed_bugs/BUG-1249-subagent-history-targets-unbounded.md) | P2 | subagentHistoryTargets 只限深度不限总量：无 cap/capped 计数，可拉起 N 次 pageHistory |
 
 ### chrome / i18n / a11y（BUG-1250..1257）
 
 | [BUG-1250](../../bugs/BUG-1250-coaching-scene-clipped-double-brace.md) | P2 | coaching.sceneClipped 用了双大括号 {{limit}}：翻译后显示字面量 {6000} |
-| [BUG-1251](../../bugs/BUG-1251-guide-pending-cta-lands-on-wrong-subview.md) | P1 | 今日案头「立即处理」只 openTab(company-ops) 不选 attention 子视图 → 落在别的子视图上 |
+| [BUG-1251](../../_archive/fixed_bugs/BUG-1251-guide-pending-cta-lands-on-wrong-subview.md) | P1 | 今日案头「立即处理」只 openTab(company-ops) 不选 attention 子视图 → 落在别的子视图上 |
 | [BUG-1252](../../bugs/BUG-1252-subagent-chat-title-root-overridden.md) | P1 | subagent-chat-title 把所有 subagentchat 页签（含根会话）都改名：根会话显示「成员对话」 |
 | [BUG-1253](../../bugs/BUG-1253-sidebar-tree-keyboard-arrow-semantics.md) | P2 | 侧栏树键盘 ←/→ 语义错：leaf 的 ← 跳到平级上一行，展开行的 → 跳到下一行而不是首个子项 |
 | [BUG-1254](../../bugs/BUG-1254-huddle-ribbon-live-region-timer.md) | P2 | huddle-ribbon 的 role=status/aria-live 包里含每秒重渲染的计时器 → 读屏每秒念一次 |
 | [BUG-1255](../../bugs/BUG-1255-instance-guard-localstorage-gettitem-throws.md) | P2 | instance-guard 的 localStorage getItem 无 try/catch：SecurityError 会从 startInstanceGuard 抛出 → apply 失败 |
-| [BUG-1256](../../bugs/BUG-1256-attention-count-includes-completions.md) | P1 | 「待你拍板」计数把 completion 通知也算进去：1 条完成通知 → 显示「1 项待你拍板」 |
+| [BUG-1256](../../_archive/fixed_bugs/BUG-1256-attention-count-includes-completions.md) | P1 | 「待你拍板」计数把 completion 通知也算进去：1 条完成通知 → 显示「1 项待你拍板」 |
 | [BUG-1257](../../bugs/BUG-1257-sidebar-tree-cleanup-leaves-roving-tabindex.md) | P2 | sidebar-tree-keyboard 的 dispose 只清 data-* 标记，不还原 tabIndex 0/-1 → HMR 后树行仍可 Tab 但无处理器 |
 
 > P1 的判据口径沿用第二轮：用户可见结论错 / 局部漏检 / 假绿 / 截断静默 / 流程堵死；P2 = 文案·排序·a11y·健壮性等次一级。

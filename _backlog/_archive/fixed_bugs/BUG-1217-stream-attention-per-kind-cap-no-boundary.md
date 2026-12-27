@@ -1,14 +1,16 @@
 ---
-status: 修复就绪
+status: 已修
 severity: P1
 opened: 2026-12-27
 ---
 
 # BUG-1217：streamAttention 每类只留 5 条：第 6 条被截掉却没有任何 capped / 边界（同 BUG-320 的静默消失）
 
-> 严重级别：P1（边界静默：第 6 条 escalation 直接消失，无计数无提示）｜发现：2026-12-27｜状态：修复就绪
+> 严重级别：P1（边界静默：第 6 条 escalation 直接消失，无计数无提示）｜发现：2026-12-27｜状态：已修（09b64109）｜授权：用户 2026-12-27（系统化扫描并分批修复 _backlog/bugs 46 张）｜审查：agent（独立盲审 09b64109 / delta 3440e8cc）— PASS（BLOCKER=0；首轮 6 条非阻断、首帧 loading 已补修并复验）
 >
-> 来源：[用户故事第三轮](../research/user-story-e2e-round3/README.md) · 缺陷总表 [2026-12-27-defect-tally](../research/user-story-e2e-round3/2026-12-27-defect-tally.md)
+> 来源：[用户故事第三轮](../../research/user-story-e2e-round3/README.md) · 缺陷总表 [2026-12-27-defect-tally](../../research/user-story-e2e-round3/2026-12-27-defect-tally.md)
+>
+> **留痕**：commit 09b641099b1d4da050e4a6012151a3931b89d95b
 
 ## 症状
 
@@ -45,3 +47,10 @@ lib 纯函数 + AttentionTab boundary 渲染。载体：`tests/lib/presence/atte
 ## 已修判定
 
 6 条 escalation → 5 条 + capped=1，边界文案出现；hq 也不得再当「只有 5 条」。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/lib/presence/attention.ts`、`packages/company-pack/src/client/tabs/AttentionTab.tsx`、`packages/company-pack/src/client/locales.ts`、`tests/client/wiring/attention-stream-cap-round3.spec.ts`、`tests/client/tabs/attention-tab.spec.ts`
+- 红：修复前（未改产品代码、只加入带 BUG-1217 的回归测试）运行 `npx vitest run tests/client/tabs/attention-tab.spec.ts -t "BUG-1217"` 实测 2 failed | 41 skipped (43)（每类 cap 后无 capped 边界文案）；同一条命令修复后绿。
+- 绿：运行 `npx vitest run tests/client/tabs/attention-tab.spec.ts -t "BUG-1217"` 实测 2 passed | 41 skipped (43)；同批受影响 spec 与 typecheck/lint/dup 绿，`pnpm test` 全量 5096 passed。
+- 提交：commit 09b641099b1d4da050e4a6012151a3931b89d95b

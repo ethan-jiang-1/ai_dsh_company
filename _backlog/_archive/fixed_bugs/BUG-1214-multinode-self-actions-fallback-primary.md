@@ -1,14 +1,16 @@
 ---
-status: 修复就绪
+status: 已修
 severity: P1
 opened: 2026-12-27
 ---
 
 # BUG-1214：multi-node 无 self 席位会话时 self 动作静默回落到 primaryId（同 BUG-1194 族）
 
-> 严重级别：P1（席位归属错：self=cfo 的动作发到 ceo 的 primary 会话）｜发现：2026-12-27｜状态：修复就绪
+> 严重级别：P1（席位归属错：self=cfo 的动作发到 ceo 的 primary 会话）｜发现：2026-12-27｜状态：已修（09b64109）｜授权：用户 2026-12-27（系统化扫描并分批修复 _backlog/bugs 46 张）｜审查：agent（独立盲审 09b64109 / delta 3440e8cc）— PASS（BLOCKER=0；首轮 6 条非阻断、首帧 loading 已补修并复验）
 >
-> 来源：[用户故事第三轮](../research/user-story-e2e-round3/README.md) · 缺陷总表 [2026-12-27-defect-tally](../research/user-story-e2e-round3/2026-12-27-defect-tally.md)
+> 来源：[用户故事第三轮](../../research/user-story-e2e-round3/README.md) · 缺陷总表 [2026-12-27-defect-tally](../../research/user-story-e2e-round3/2026-12-27-defect-tally.md)
+>
+> **留痕**：commit 09b641099b1d4da050e4a6012151a3931b89d95b
 
 ## 症状
 
@@ -46,3 +48,10 @@ multi-node 缺 self 会话时与 adopt/reject 同口径：不 invoke，toast 说
 ## 已修判定
 
 render 后点 pulse toggle：cultivationActions 调用次数 0 且出现拒绝提示；无 self 会话时任何 self 动作都不打 primary 会话。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/client/ux/company-hq.tsx`、`tests/client/ux/company-hq-round3.spec.tsx`
+- 红：修复前（未改产品代码、只加入带 BUG-1214 的回归测试）运行 `npx vitest run tests/client/ux/company-hq-round3.spec.tsx -t "BUG-1214"` 实测 1 failed | 3 skipped (4)（self 会话缺席仍把 pulse 打到 primary）；同一条命令修复后绿。
+- 绿：运行 `npx vitest run tests/client/ux/company-hq-round3.spec.tsx -t "BUG-1214"` 实测 1 passed | 3 skipped (4)；同批受影响 spec 与 typecheck/lint/dup 绿，`pnpm test` 全量 5096 passed。
+- 提交：commit 09b641099b1d4da050e4a6012151a3931b89d95b

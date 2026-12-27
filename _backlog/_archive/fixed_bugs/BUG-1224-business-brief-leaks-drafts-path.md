@@ -1,14 +1,16 @@
 ---
-status: 修复就绪
+status: 已修
 severity: P2
 opened: 2026-12-27
 ---
 
 # BUG-1224：一键外发业务摘要仍泄漏内部 drafts 路径 / 锚点（sanitize 只剥 .dsh-company 前缀）
 
-> 严重级别：P2（内部路径泄漏：`drafts/cfo.md#毛利底线` 原样进可外发文本）｜发现：2026-12-27｜状态：修复就绪
+> 严重级别：P2（内部路径泄漏：`drafts/cfo.md#毛利底线` 原样进可外发文本）｜发现：2026-12-27｜状态：已修（71b54bc9）｜授权：用户 2026-12-27（系统化扫描并分批修复 _backlog/bugs 46 张）｜审查：agent（独立盲审 b487f1fc → 71b54bc9 复验）— PASS（BLOCKER=0；首轮 4 blocker 全修后 delta 复验通过）
 >
-> 来源：[用户故事第三轮](../research/user-story-e2e-round3/README.md) · 缺陷总表 [2026-12-27-defect-tally](../research/user-story-e2e-round3/2026-12-27-defect-tally.md)
+> 来源：[用户故事第三轮](../../research/user-story-e2e-round3/README.md) · 缺陷总表 [2026-12-27-defect-tally](../../research/user-story-e2e-round3/2026-12-27-defect-tally.md)
+>
+> **留痕**：commit 71b54bc905da6ab98d936a7066a9398a28af7366
 
 ## 症状
 
@@ -45,3 +47,10 @@ client 纯函数。载体：`tests/client/ux/company-resources.spec.ts`。
 ## 已修判定
 
 示例 brief 不再含 `drafts/`、`.md#` 等内部引用。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/client/ux/company-resources.tsx`、`tests/client/ux/company-resources.spec.ts`
+- 红：修复前（未改产品代码、只加入带 BUG-1224 的回归测试）运行 `npx vitest run tests/client/ux/company-resources.spec.ts -t "BUG-1224"` 实测 1 failed | 22 skipped (23)（drafts 相对引用与 .md# 锚原样泄漏）；同一条命令修复后绿。
+- 绿：运行 `npx vitest run tests/client/ux/company-resources.spec.ts -t "BUG-1224"` 实测 1 passed | 22 skipped (23)；同批受影响 spec 与 typecheck/lint/dup 绿，`pnpm test` 全量 5096 passed。
+- 提交：commit 71b54bc905da6ab98d936a7066a9398a28af7366

@@ -14,23 +14,23 @@ intent: 记录用户 2026-12-27 授权系统化扫描并分批修复 _backlog/bu
 
 | 卡 | 级 | 面 | 机制假设 | 红循环载体 | 组 |
 |---|---|---|---|---|---|
-| [1212](../../bugs/BUG-1212-hq-history-scan-inflight-false-all-clear.md) | P1 | client | `historyState` 初值 EMPTY、扫描 effect 不置 loading，在途走 `hq.pendingEmpty` + 精确 0 角标 | `tests/client/ux/company-hq.spec.ts` | B1-a |
-| [1213](../../bugs/BUG-1213-shared-history-ready-before-first-scan.md) | P1 | client | 共享 attention 源 `ready = pageHistory !== undefined`（首轮未落地即 ready）→ HQ 跳过自己的扫描用空 boundary 下结论 | `tests/client/wiring/attention-source.spec.ts` + company-hq.spec | B1-a |
-| [1218](../../bugs/BUG-1218-interface-card-truncation-silent.md) | P1 | client | interface 读 120 行 eof=false 被 `res.ok && res.eof ? parse : null` 当无卡，无截断边界 | `tests/client/ux/company-hq.spec.ts` | B1-a |
-| [1216](../../bugs/BUG-1216-present-completion-label-never-resolves.md) | P2 | lib | `presentLabel` 读顶层 title/slug/path，vendor 真实形状是 `files[].path` | `tests/client/wiring/attention.spec.ts` | B1-b |
-| [1217](../../bugs/BUG-1217-stream-attention-per-kind-cap-no-boundary.md) | P1 | lib/client | `streamAttention` 每类 `slice(-5)` 无 capped 字段/边界 | `tests/client/wiring/attention.spec.ts` + attention-tab.spec | B1-b |
-| [1249](../../bugs/BUG-1249-subagent-history-targets-unbounded.md) | P2 | client | `subagentHistoryTargets` 只限深度不限总量，无总 cap/capped | `tests/client/contract/attention-history.spec.ts` | B1-b |
-| [1214](../../bugs/BUG-1214-multinode-self-actions-fallback-primary.md) | P1 | client | multi-node `selfSessionId ?? primaryId` 回落；self 缺席仍打 primary | `tests/client/ux/company-hq.spec.ts` | B1-c |
-| [1215](../../bugs/BUG-1215-hq-session-list-includes-catalog-only-subagent.md) | P2 | client | `sessionSummaryList` 只筛 `origin==='subagent'`，没用 `isSubagentEntry` | `tests/client/ux/company-hq.spec.ts` | B1-c |
-| [1251](../../bugs/BUG-1251-guide-pending-cta-lands-on-wrong-subview.md) | P1 | client | guide CTA 只 `openEntry` → 不 `select('ops','attention')`；默认 subview 是 presence | `tests/client/ux/company-guide.spec.ts` | B1-d |
-| [1256](../../bugs/BUG-1256-attention-count-includes-completions.md) | P1 | client | 待拍板计数 = 全部 attention items（含 completion），文案却说待拍板 | `tests/client/ux/company-guide.spec.ts` + session-chrome.spec | B1-d |
-| [1219](../../bugs/BUG-1219-role-recent-motions-date-pending-first.md) | P1 | client | recentMotions 直接 `date.localeCompare` 降序，`date-pending` 排最前挤掉新动议 | `tests/client/ux/company-resources.spec.ts` | B2-a |
-| [1225](../../bugs/BUG-1225-historical-all-hands-forms-no-match.md) | P2 | client | 参与判定只认精确「全员五人/六人」，旧写法（全员+交叉核对 等）谁都不匹配 | `tests/client/ux/company-resources.spec.ts` | B2-a |
-| [1220](../../bugs/BUG-1220-recovery-card-uses-truncated-preview.md) | P1 | client | pendingSources 仍只读 `finalPreview`（240 行），BUG-1204 的 finalFull 没接线 | `tests/client/ux/company-resources.spec.ts` | B2-b |
-| [1222](../../bugs/BUG-1222-citation-section-stops-at-fullwidth-punctuation.md) | P2 | client | `CJK_STOP_CHARS` 缺全角「！」「？」，section 吞后文 | `tests/client/ux/company-resources.spec.ts` | B2-b |
-| [1223](../../bugs/BUG-1223-motion-final-full-eof-truncation-silent.md) | P1 | client | `readFinalFull` 两支都 `return text`：2000 行截断 eof 被忽略，无 warning | `tests/client/ux/company-resources.spec.ts` | B2-b |
-| [1221](../../bugs/BUG-1221-business-brief-swallows-text-after-path.md) | P1 | client | `bundlePathRe = /[^\s)]+/` 不按 CJK 停，紧贴路径的正文被吞 | `tests/client/ux/company-resources.spec.ts` | B2-c |
-| [1224](../../bugs/BUG-1224-business-brief-leaks-drafts-path.md) | P2 | client | sanitize 只剥 `.dsh-company` 前缀，`drafts/x.md#锚` 仍进外发 brief | `tests/client/ux/company-resources.spec.ts` | B2-c |
+| [1212](../../_archive/fixed_bugs/BUG-1212-hq-history-scan-inflight-false-all-clear.md) | P1 | client | `historyState` 初值 EMPTY、扫描 effect 不置 loading，在途走 `hq.pendingEmpty` + 精确 0 角标 | `tests/client/ux/company-hq.spec.ts` | B1-a |
+| [1213](../../_archive/fixed_bugs/BUG-1213-shared-history-ready-before-first-scan.md) | P1 | client | 共享 attention 源 `ready = pageHistory !== undefined`（首轮未落地即 ready）→ HQ 跳过自己的扫描用空 boundary 下结论 | `tests/client/wiring/attention-source.spec.ts` + company-hq.spec | B1-a |
+| [1218](../../_archive/fixed_bugs/BUG-1218-interface-card-truncation-silent.md) | P1 | client | interface 读 120 行 eof=false 被 `res.ok && res.eof ? parse : null` 当无卡，无截断边界 | `tests/client/ux/company-hq.spec.ts` | B1-a |
+| [1216](../../_archive/fixed_bugs/BUG-1216-present-completion-label-never-resolves.md) | P2 | lib | `presentLabel` 读顶层 title/slug/path，vendor 真实形状是 `files[].path` | `tests/client/wiring/attention.spec.ts` | B1-b |
+| [1217](../../_archive/fixed_bugs/BUG-1217-stream-attention-per-kind-cap-no-boundary.md) | P1 | lib/client | `streamAttention` 每类 `slice(-5)` 无 capped 字段/边界 | `tests/client/wiring/attention.spec.ts` + attention-tab.spec | B1-b |
+| [1249](../../_archive/fixed_bugs/BUG-1249-subagent-history-targets-unbounded.md) | P2 | client | `subagentHistoryTargets` 只限深度不限总量，无总 cap/capped | `tests/client/contract/attention-history.spec.ts` | B1-b |
+| [1214](../../_archive/fixed_bugs/BUG-1214-multinode-self-actions-fallback-primary.md) | P1 | client | multi-node `selfSessionId ?? primaryId` 回落；self 缺席仍打 primary | `tests/client/ux/company-hq.spec.ts` | B1-c |
+| [1215](../../_archive/fixed_bugs/BUG-1215-hq-session-list-includes-catalog-only-subagent.md) | P2 | client | `sessionSummaryList` 只筛 `origin==='subagent'`，没用 `isSubagentEntry` | `tests/client/ux/company-hq.spec.ts` | B1-c |
+| [1251](../../_archive/fixed_bugs/BUG-1251-guide-pending-cta-lands-on-wrong-subview.md) | P1 | client | guide CTA 只 `openEntry` → 不 `select('ops','attention')`；默认 subview 是 presence | `tests/client/ux/company-guide.spec.ts` | B1-d |
+| [1256](../../_archive/fixed_bugs/BUG-1256-attention-count-includes-completions.md) | P1 | client | 待拍板计数 = 全部 attention items（含 completion），文案却说待拍板 | `tests/client/ux/company-guide.spec.ts` + session-chrome.spec | B1-d |
+| [1219](../../_archive/fixed_bugs/BUG-1219-role-recent-motions-date-pending-first.md) | P1 | client | recentMotions 直接 `date.localeCompare` 降序，`date-pending` 排最前挤掉新动议 | `tests/client/ux/company-resources.spec.ts` | B2-a |
+| [1225](../../_archive/fixed_bugs/BUG-1225-historical-all-hands-forms-no-match.md) | P2 | client | 参与判定只认精确「全员五人/六人」，旧写法（全员+交叉核对 等）谁都不匹配 | `tests/client/ux/company-resources.spec.ts` | B2-a |
+| [1220](../../_archive/fixed_bugs/BUG-1220-recovery-card-uses-truncated-preview.md) | P1 | client | pendingSources 仍只读 `finalPreview`（240 行），BUG-1204 的 finalFull 没接线 | `tests/client/ux/company-resources.spec.ts` | B2-b |
+| [1222](../../_archive/fixed_bugs/BUG-1222-citation-section-stops-at-fullwidth-punctuation.md) | P2 | client | `CJK_STOP_CHARS` 缺全角「！」「？」，section 吞后文 | `tests/client/ux/company-resources.spec.ts` | B2-b |
+| [1223](../../_archive/fixed_bugs/BUG-1223-motion-final-full-eof-truncation-silent.md) | P1 | client | `readFinalFull` 两支都 `return text`：2000 行截断 eof 被忽略，无 warning | `tests/client/ux/company-resources.spec.ts` | B2-b |
+| [1221](../../_archive/fixed_bugs/BUG-1221-business-brief-swallows-text-after-path.md) | P1 | client | `bundlePathRe = /[^\s)]+/` 不按 CJK 停，紧贴路径的正文被吞 | `tests/client/ux/company-resources.spec.ts` | B2-c |
+| [1224](../../_archive/fixed_bugs/BUG-1224-business-brief-leaks-drafts-path.md) | P2 | client | sanitize 只剥 `.dsh-company` 前缀，`drafts/x.md#锚` 仍进外发 brief | `tests/client/ux/company-resources.spec.ts` | B2-c |
 | [1226](../../bugs/BUG-1226-cultivation-body-over-16000-wrong-copy.md) | P2 | client | `validateBodyLimit` 复用 `code:'workTooLong'` → resolveDraftProblem 显示 2000 字文案 | `tests/client/cultivation/cultivation-actions.spec.ts` | B3-a |
 | [1233](../../bugs/BUG-1233-cultivation-invalid-context-token-wrong-copy.md) | P2 | client | `validateContextToken` 复用 `code:'bodyEmpty'` → 显示「正文不能为空」 | `tests/client/cultivation/cultivation-actions.spec.ts` | B3-a |
 | [1227](../../bugs/BUG-1227-cultivation-journal-head-oldest-three.md) | P1 | client | `names.slice(0, HEAD_LIMIT)` 取升序最旧 3 篇，面板展示最新 3 条 → 退成文件名 | `tests/client/cultivation/cultivation-data.spec.ts` | B3-b |
