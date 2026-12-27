@@ -6,7 +6,7 @@
 
 | BUG | 状态 | opened | 标题 |
 |---|---|---|---|
-| [BUG-1241](BUG-1241-composed-preset-fallback-cached-forever.md) | 已修 | 2026-12-27 | BUG-1241：agentPresets.composed fallback 首次成功后永久缓存：之后 composition 变了也不重读 |
+| [BUG-1241](BUG-1241-composed-preset-fallback-cached-forever.md) | 已结 | 2026-12-27 | BUG-1241（非缺陷/撤回：原诊断被证伪；保留防御性护栏） |
 | [BUG-1240](BUG-1240-strategy-wiki-dir-named-auto-unsavable.md) | 已修 | 2026-12-27 | BUG-1240：wiki 目录名字面量叫 “auto” 永远存不进去（host 把 auto 解析成 null） |
 | [BUG-1239](BUG-1239-preset-header-label-stale-on-roster-refresh.md) | 已修 | 2026-12-27 | BUG-1239：CuratedPresetHeaderLabel 只订阅 snapshot.status：roster 刷新后 name/description 不更新 |
 | [BUG-1238](BUG-1238-board-stale-submission-feedback-after-edit.md) | 已修 | 2026-12-27 | BUG-1238：BoardDecisionCard 提交失败/未答完的提示不会随编辑清除（vendor updateDraft 会清 error） |

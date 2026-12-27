@@ -10,6 +10,14 @@ opened: 2026-12-27
 >
 > 来源：[用户故事第三轮](../research/user-story-e2e-round3/README.md) · 缺陷总表 [2026-12-27-defect-tally](../research/user-story-e2e-round3/2026-12-27-defect-tally.md)
 
+> **复核结论（2026-12-27）**：**非缺陷 / 撤回**——`TasksAction` 自 W1 IA cleanup 后没有生产注册，原症状没有用户可达路径。
+
+## 复核（2026-12-27，非缺陷 / 撤回）
+
+- `grep -rn "TasksAction" packages/company-pack/src/client` → 只有 `TasksPanel.tsx` 的 type/function 定义；无任何生产 import 或注册处。
+- `git show 9992eabf -- packages/company-pack/src/client/index.ts` → 删除了 `import { TasksAction } from './tabs/TasksPanel.tsx'` 与 `... }, TasksAction))` 的 header slot 注册（W1 IA cleanup）。`tests/client/tabs/company-panels.spec.ts` 只单独渲染组件。
+- 因此「client 会话头 TasksAction 计数」当前不存在；看板 / DAG 走 `useCompanyData` 的 `teamWithEventTasks`（已含 overlay）。让它可见需要新增注册（新功能），不在本卡范围。按 [bug-fix §0](../../methods/bug-fix.md) 与 [2026-11-22 撤回先例](../../../notes/implemented/process/2026-11-22-retracted-bugs-in-fixed-bugs.md) 改 `已结`（非缺陷）。
+
 ## 症状
 
 `TasksAction` 的 live 计数只读 `teamViewFromSessions(state, lead)`（agentTeam 投影），不看 follow 流 `teamWithEventTasks` overlay；live desk 的 board/DAG 用 overlay。team_task_update 后投影快照滞后（BUG-103 的著名场景）时角标数 ≠ 看板数。
