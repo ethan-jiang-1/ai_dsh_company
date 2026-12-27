@@ -146,6 +146,28 @@
 | [BUG-1074](BUG-1074-yaml-scalar-unescape-corrupts-unicode-hex-nul.md) | 已修 | 2026-12-23 | BUG-1074：yaml-scalar.ts unescapeQuotedScalar 静默将 \uXXXX / \xXX / \0 剥除反斜杠且 problem 为 null |
 | [BUG-1073](BUG-1073-markdown-shape-core-frontmatter-accepts-arbitrary-prose.md) | 已修 | 2026-12-23 | BUG-1073：markdown-shape-core.ts frontmatterEndOffset 放宽后将 --- 之间任意多段散文判为 frontmatter |
 
+## 修复交接（第九轮，2026-12-27 用户授权全修）
+
+> 授权：用户 2026-12-27 明确要求系统化扫描并「一批一批来修」→ 覆盖 28 张（全部触 company-pack 公开行为 = 材料性；授权已覆盖）。计划全文 = [round2 修复计划](../../research/user-story-e2e-round2/2026-12-27-round2-fix-plan.md)；每批按「红→翻修复就绪→修→修复提交→独立盲审→归档」闭环。
+
+| 批 | 卡 | 共同根因（证据） | 修法 | 序 | 证据 |
+|---|---|---|---|---|---|
+| B1-a | 1184,1186,1187 | AttentionTab 扫描目标 / 在途态 / 窗口文案同一覆盖判据缺项 | scanTargets 补当前 lead；loading 边界；拆「消息窗截断」与「事件窗」文案 | 1 | commit 5ae9de73 |
+| B1-b | 1196,1197 | 共享 attention 源 cwd 只看 byId；HQ 把 `ok:false` 压成 0 | `computeMerged` cwd 沿 catalog 父链；HQ 带 workspaceUnknown 边界 | 1 | commit 5ae9de73 |
+| B2-a | 1193,1203 | signoff reason 解析的空串 / 空 line 边界判据 | 空串不进候选；`sepIndex===0` 剥前导分隔符 | 2 | commit ab74f2f8 |
+| B2-b | 1200 | attention approval 行绕过 signoff 解析，raw reason 优先 displayReason | signoff approval 走 displayReason + parseSignoffReason | 2 | commit ab74f2f8 |
+| B2-c | 1201,1202 | BoardDecisionCard 与 vendor ask_user_question 契约分裂 | recommended 三件套；skip 态 + 提交判据 | 2 | commit ab74f2f8 |
+| B3-a | 1189,1198,1194 | scope 切换不清旧 state / self 席位动作默认 primary | 切 scope 先清三 state + filter；self 席位动作统一 `selfSessionId` | 3 | commit 8a4e7ea1 |
+| B3-b | 1190,1195 | 读截断 / parse 失败的边界事实没进 UI 判据 | charter eof 截断提示；inbox parse 失败设 inboxProblem 且不渲染空桶 | 3 | commit 8a4e7ea1 |
+| B3-c | 1191 | bucket1 fromSeat 没走 roleText | `isRoleId ? roleText : raw` | 3 | commit 8a4e7ea1 |
+| B3-d | 1185 | terminal→seat 状态映射缺白名单 | 只有明确成功终态才 done；unavailable → unknown | 3 | commit 8a4e7ea1 |
+| B4-a | 1208,1210,1209 | preset picker store 的 selectable / composed / 空 roster 分支缺失 | selectable 走 select RPC；composed fallback；unavailable 文案 | 4 | commit 689ce295 |
+| B4-b | 1192,1211 | StrategyPanel autosave busy 状态机（blur 抢点击 / ABA） | blur autosave 不禁同级；save 用 generation token | 4 | commit 689ce295 |
+| B5-a | 1188,1205 | deliverables meta/ledger 判据（slug 归一、列表式 meta） | 基名匹配；list-form 解析 + 空串兜底修正（双实现同步） | 5 | commit 9c3118a0 |
+| B5-b | 1199 | deliverables focus 状态未消费 + 依赖 identity 抖动 | 一次性消费 / 去重；滚动只一次 | 5 | commit 9c3118a0 |
+| B5-c | 1204 | citations 只抽 240 行 preview | 从 full final 抽 citations；preview 仍截断 | 5 | commit 9c3118a0 |
+| B5-d | 1206,1207 | 角色档案参与匹配过宽 + 文件序当时间序 | `全员五人` 不匹配现六人；按 date 降序取 8 | 5 | commit 9c3118a0 |
+
 ## L1 冷账摘要
 
 - 已剪枝 1032 张（区间：BUG-001..BUG-211、BUG-213..BUG-716、BUG-755..BUG-874、BUG-876..BUG-1072）；通过 [../ledger.json](../ledger.json) + `pnpm backlog:history -- BUG-NNN+` 按需还原 L2 原文。

@@ -57,7 +57,7 @@
 | [BUG-1256](BUG-1256-attention-count-includes-completions.md) | P1 | 调查中 | 「待你拍板」计数把 completion 通知也算进去：1 条完成通知 → 显示「1 项待你拍板」 |
 | [BUG-1257](BUG-1257-sidebar-tree-cleanup-leaves-roving-tabindex.md) | P2 | 调查中 | sidebar-tree-keyboard 的 dispose 只清 data-* 标记，不还原 tabIndex 0/-1 → HMR 后树行仍可 Tab 但无处理器 |
 
-> 第十轮（2026-12-27，用户故事第三轮端到端探索；研究题名页 [user-story-e2e-round3](../research/user-story-e2e-round3/README.md)）：本轮入账 46 张 **BUG-1212..1257（21 P1 + 25 P2）**——**只报不修**，修复待用户授权。缺陷总表 = [2026-12-27-defect-tally](../research/user-story-e2e-round3/2026-12-27-defect-tally.md)。
+> 第十轮（2026-12-27，用户故事第三轮端到端探索；研究题名页 [user-story-e2e-round3](../research/user-story-e2e-round3/README.md)）：本轮入账 46 张 **BUG-1212..1257（21 P1 + 25 P2）**。用户同日授权系统化扫描并分批修复 → [6 批修复计划](../research/user-story-e2e-round3/2026-12-27-round3-fix-plan.md) 与下方「修复交接（第十轮）」。缺陷总表 = [2026-12-27-defect-tally](../research/user-story-e2e-round3/2026-12-27-defect-tally.md)。
 >
 > 第九轮（2026-12-27，用户故事第二轮端到端探索；研究题名页 [user-story-e2e-round2](../research/user-story-e2e-round2/README.md)）：本轮已入账 28 张（22 P1 + 6 P2）；用户同日授权系统化扫描并分批修复 → [5 批修复计划](../research/user-story-e2e-round2/2026-12-27-round2-fix-plan.md) 与下方「修复交接」。B1–B5 全部 28 张已修归档（2026-12-27）。
 >
@@ -75,24 +75,34 @@
 |---|---|---|---|---|---|
 | A | BUG-… | … | … | 1 | commit … |
 
-## 修复交接（第九轮，2026-12-27 用户授权全修）
+## 修复交接（第十轮，2026-12-27 用户授权全修）
 
-> 授权：用户 2026-12-27 明确要求系统化扫描并「一批一批来修」→ 覆盖 28 张（全部触 company-pack 公开行为 = 材料性；授权已覆盖）。计划全文 = [round2 修复计划](../research/user-story-e2e-round2/2026-12-27-round2-fix-plan.md)；每批按「红→翻修复就绪→修→修复提交→独立盲审→归档」闭环。
+> 授权：用户 2026-12-27「一批一批来修」→ 覆盖 46 张（全部触 company-pack 公开行为 = 材料性；授权已覆盖）。计划全文 = [round3 修复计划](../research/user-story-e2e-round3/2026-12-27-round3-fix-plan.md)；每批「红→翻修复就绪→修→修复提交→独立盲审→归档」。
 
-| 批 | 卡 | 共同根因（证据） | 修法 | 序 | 证据 |
+| 批 | 组 | 卡 | 共同根因 → 修法 | 序 | 证据 |
 |---|---|---|---|---|---|
-| B1-a | 1184,1186,1187 | AttentionTab 扫描目标 / 在途态 / 窗口文案同一覆盖判据缺项 | scanTargets 补当前 lead；loading 边界；拆「消息窗截断」与「事件窗」文案 | 1 | commit 5ae9de73 |
-| B1-b | 1196,1197 | 共享 attention 源 cwd 只看 byId；HQ 把 `ok:false` 压成 0 | `computeMerged` cwd 沿 catalog 父链；HQ 带 workspaceUnknown 边界 | 1 | commit 5ae9de73 |
-| B2-a | 1193,1203 | signoff reason 解析的空串 / 空 line 边界判据 | 空串不进候选；`sepIndex===0` 剥前导分隔符 | 2 | commit ab74f2f8 |
-| B2-b | 1200 | attention approval 行绕过 signoff 解析，raw reason 优先 displayReason | signoff approval 走 displayReason + parseSignoffReason | 2 | commit ab74f2f8 |
-| B2-c | 1201,1202 | BoardDecisionCard 与 vendor ask_user_question 契约分裂 | recommended 三件套；skip 态 + 提交判据 | 2 | commit ab74f2f8 |
-| B3-a | 1189,1198,1194 | scope 切换不清旧 state / self 席位动作默认 primary | 切 scope 先清三 state + filter；self 席位动作统一 `selfSessionId` | 3 | commit 8a4e7ea1 |
-| B3-b | 1190,1195 | 读截断 / parse 失败的边界事实没进 UI 判据 | charter eof 截断提示；inbox parse 失败设 inboxProblem 且不渲染空桶 | 3 | commit 8a4e7ea1 |
-| B3-c | 1191 | bucket1 fromSeat 没走 roleText | `isRoleId ? roleText : raw` | 3 | commit 8a4e7ea1 |
-| B3-d | 1185 | terminal→seat 状态映射缺白名单 | 只有明确成功终态才 done；unavailable → unknown | 3 | commit 8a4e7ea1 |
-| B4-a | 1208,1210,1209 | preset picker store 的 selectable / composed / 空 roster 分支缺失 | selectable 走 select RPC；composed fallback；unavailable 文案 | 4 | commit 689ce295 |
-| B4-b | 1192,1211 | StrategyPanel autosave busy 状态机（blur 抢点击 / ABA） | blur autosave 不禁同级；save 用 generation token | 4 | commit 689ce295 |
-| B5-a | 1188,1205 | deliverables meta/ledger 判据（slug 归一、列表式 meta） | 基名匹配；list-form 解析 + 空串兜底修正（双实现同步） | 5 | commit 9c3118a0 |
-| B5-b | 1199 | deliverables focus 状态未消费 + 依赖 identity 抖动 | 一次性消费 / 去重；滚动只一次 | 5 | commit 9c3118a0 |
-| B5-c | 1204 | citations 只抽 240 行 preview | 从 full final 抽 citations；preview 仍截断 | 5 | commit 9c3118a0 |
-| B5-d | 1206,1207 | 角色档案参与匹配过宽 + 文件序当时间序 | `全员五人` 不匹配现六人；按 date 降序取 8 | 5 | commit 9c3118a0 |
+| B1 | a | 1212,1213,1218 | HQ 扫描在途/共享 ready 早于首轮/interface eof=false → loading + settled-ready + 截断边界 | 1 | — |
+| B1 | b | 1216,1217,1249 | stream attention 形状/每类 cap/历史目标无界 → files[].path + capped + 总 cap | 1 | — |
+| B1 | c | 1214,1215 | self 缺席回落 primary；清单不认 catalog-only → 拒绝不回落 + isSubagentEntry | 1 | — |
+| B1 | d | 1251,1256 | CTA 未选 attention 子视图；计数含 completion → select ops/attention + 只数待拍板 kind | 1 | — |
+| B2 | a | 1219,1225 | date-pending 排首；旧全员写法不匹配 → 占位排末 + 全员类归一（历史五人仍五人） | 2 | — |
+| B2 | b | 1220,1222,1223 | preview 只读 / eof 被忽略 / 全角停表缺 → finalFull + warning + 补全角 | 2 | — |
+| B2 | c | 1221,1224 | brief 路径吞 CJK / 漏 drafts 锚 → 路径字符集止 CJK + 清 drafts/锚 | 2 | — |
+| B3 | a | 1226,1233 | 错误码复用 → 独立 code + 双语 | 3 | — |
+| B3 | b | 1227 | head 取最旧 3、展示最新 3 → 最新 HEAD_LIMIT 同源 | 3 | — |
+| B3 | c | 1228,1229,1231 | mine rejected 缺字段 / 高亮不进 Mine / handled 含 open → 补字段、传 highlightId、只数 processed/adopted | 3 | — |
+| B3 | d | 1230 | picker 不校验 parent / 工坊 id 比错 → 只列 host 接受 + 统一会话 id | 3 | — |
+| B3 | e | 1232 | 回执英文后缀 → t() 双侧 | 3 | — |
+| B4 | a | 1234,1235,1236 | pending 单槽 / unreadable 误报 invalid / 不看 loaded → 队列 + 跳过 invalid + loading | 4 | — |
+| B4 | b | 1240 | auto 哨兵冲突 → 显式 clear 表达 | 4 | — |
+| B4 | c | 1239,1241 | 只订 status / composed 永久缓存 → 渲染依赖 selector + 每次 load 重读 | 4 | — |
+| B4 | d | 1237,1238 | skipped 回看无标记 / 编辑不清反馈 → 标记 + 清 error/hint | 4 | — |
+| B5 | a | 1242,1244,1245 | 抬头丢 activeDelegations / unknown→continuable / running 盖 failed → 合并维度 + 保 unknown + failed 优先 | 5 | — |
+| B5 | b | 1243,1247 | 读模型归属分裂 → events 按 sessionId + 同一 overlay 计数 | 5 | — |
+| B5 | c | 1246 | stateOf 忽略 terminal → 失败 terminal → warning/danger | 5 | — |
+| B5 | d | 1248 | drafts 截 8 无 capped → 显示「还有 N 份」 | 5 | — |
+| B6 | a | 1250 | {{limit}} → {limit} + 守卫识别 | 6 | — |
+| B6 | b | 1252 | root chat 被覆盖 / 不读 displayTitle → 不覆盖 + 回退 | 6 | — |
+| B6 | c | 1253,1257 | 左右键语义错 / dispose 不还原 tabIndex → 按树找父与首子 + 还原 | 6 | — |
+| B6 | d | 1254 | live region 含 elapsed → elapsed aria-hidden | 6 | — |
+| B6 | e | 1255 | storage 读取无 try → 同 writeBeat 降级 | 6 | — |

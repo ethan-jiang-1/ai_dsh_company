@@ -18,6 +18,7 @@ opened: 2026-12-27
 | [2026-12-27-exploration-log.md](2026-12-27-exploration-log.md) | 基线（verify/test/ui-scene/窗口）、实跑命令、探针、证伪与观察留痕 | 2026-12-27 |
 | [2026-12-27-defect-tally.md](2026-12-27-defect-tally.md) | 46 张缺陷总表（21 P1 + 25 P2）与 8 个源簇 | 2026-12-27 |
 | [2026-12-27-e2e-tooling-investment.md](2026-12-27-e2e-tooling-investment.md) | E2E 能力复核、仍缺的薄缝与「不再买框架」的裁决 | 2026-12-27 |
+| [2026-12-27-round3-fix-plan.md](2026-12-27-round3-fix-plan.md) | 用户 2026-12-27 授权分批修复后的 46 卡盘点、6 批根因聚类、红→绿→独立盲审→归档闭环判据、预算与执行台账 | 2026-12-27 |
 
 ## 范围与排除项
 
