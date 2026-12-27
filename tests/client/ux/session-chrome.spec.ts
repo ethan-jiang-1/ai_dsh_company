@@ -458,3 +458,38 @@ describe('BUG-863：悬浮角标不串计 fork', () => {
     host.remove()
   })
 })
+
+// 负例留证 2026-12-27：SessionRowPulseHover 待拍板计数含 completion → CEO 普通会话 hover card 亮着，BUG-1256 用例红；过滤后绿。BUG-1256
+it('BUG-1256：1 条 completion 不计入待拍板且不让 CEO 普通会话 hover card 出现；1 条 question 才显示', async () => {
+  const useSessions = (sel: (state: unknown) => unknown) => sel({
+    projectionsBySession: { 's-company': { values: { agentPreset: 'ceo' } } },
+  })
+  const host = document.createElement('div')
+  document.body.append(host)
+  const root = createRoot(host)
+  try {
+    await act(async () => {
+      root.render(createElement(SessionRowPulseHover, {
+        sessionId: 's-company' as SessionId,
+        useSessions,
+        useAttentionItems: (sel: (items: readonly { jumpTo?: string; kind: string }[]) => unknown) =>
+          sel([{ jumpTo: 's-company', kind: 'completion' }]),
+        t: makeT(zh),
+      } as ComponentProps<typeof SessionRowPulseHover>))
+    })
+    expect(host.querySelector('[data-company-session-pulse]')).toBeNull()
+    await act(async () => {
+      root.render(createElement(SessionRowPulseHover, {
+        sessionId: 's-company' as SessionId,
+        useSessions,
+        useAttentionItems: (sel: (items: readonly { jumpTo?: string; kind: string }[]) => unknown) =>
+          sel([{ jumpTo: 's-company', kind: 'question' }]),
+        t: makeT(zh),
+      } as ComponentProps<typeof SessionRowPulseHover>))
+    })
+    expect(host.querySelector('[data-company-session-pulse]')).not.toBeNull()
+  } finally {
+    act(() => { root.unmount() })
+    host.remove()
+  }
+})

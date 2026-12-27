@@ -10,7 +10,7 @@ import { isDutySessionId } from '../../lib/company/duty-session.ts'
 import {
   historyCandidates,
   readPendingAcrossSessions,
-  subagentHistoryTargets,
+  subagentHistoryTargetsBounded,
   type CandidateSession,
   type HistoryTarget,
   type SessionPageFace,
@@ -71,6 +71,8 @@ export interface MergedAttentionBoundary {
   readonly asksCapped: number
   readonly failed: number
   readonly window: 'none' | 'some'
+  /** BUG-1249：子代理历史目标被总上限截掉的个数。 */
+  readonly subagentsCapped?: number
 }
 
 export interface SharedHistorySnapshot {
@@ -89,6 +91,7 @@ export const EMPTY_SHARED_HISTORY: SharedHistorySnapshot = {
     asksCapped: 0,
     failed: 0,
     window: 'none',
+    subagentsCapped: 0,
   },
   ready: false,
 }
@@ -177,21 +180,23 @@ function scanPlanFromSnapshot(
   readonly baseCwd: string | undefined
   readonly candidatesCapped: number
   readonly candidatesTotal: number
+  readonly subagentsCapped: number
 } {
   const excludedIds = collectExcludedSessionIds(snapshot, archivedIds)
   const excludedSig = [...excludedIds].sort().join(',')
   const baseId = pickBaseSessionId(snapshot.byId, excludedIds, snapshot.projectionsBySession)
-  if (baseId === undefined) return { ids: [], targets: [], key: `#excl:${excludedSig}`, excludedSig, baseCwd: undefined, candidatesCapped: 0, candidatesTotal: 0 }
+  if (baseId === undefined) return { ids: [], targets: [], key: `#excl:${excludedSig}`, excludedSig, baseCwd: undefined, candidatesCapped: 0, candidatesTotal: 0, subagentsCapped: 0 }
   const candidates = historyCandidates(snapshot.byId as Readonly<Record<string, CandidateSession>>, baseId, cap, excludedIds)
   const baseIds = snapshot.byId[baseId]?.blank === true ? [] : [baseId]
   const ids = !candidates.ok ? baseIds : [...new Set([...baseIds, ...candidates.ids])]
-  const subTargets = subagentHistoryTargets(
+  const subTargets = subagentHistoryTargetsBounded(
     snapshot.byId,
     snapshot.projectionsBySession,
     ids,
     excludedIds,
+    cap,
   )
-  const targets: HistoryTarget[] = [...ids, ...subTargets]
+  const targets: HistoryTarget[] = [...ids, ...subTargets.targets]
   // BUG-938：base 会话的 cwd 也是过滤输入（cwd 未知时放行全部 live attention）——必须进失效键，
   // 否则 cwd 从 undefined 变已知时候选集不变 → key 相同 → 早退 → 跨工作区项继续留在角标。
   const rawBaseCwd = sessionCwdOf(snapshot.byId, baseId)
@@ -206,7 +211,16 @@ function scanPlanFromSnapshot(
     .sort()
     .join('\n')}\n#excl:${excludedSig}\n#cwd:${JSON.stringify(baseCwd)}`
   if (!candidates.ok) {
-    return { ids, targets, key, excludedSig, baseCwd: rawBaseCwd, candidatesCapped: 0, candidatesTotal: 0 }
+    return {
+      ids,
+      targets,
+      key,
+      excludedSig,
+      baseCwd: rawBaseCwd,
+      candidatesCapped: 0,
+      candidatesTotal: 0,
+      subagentsCapped: subTargets.capped,
+    }
   }
   return {
     ids,
@@ -216,6 +230,7 @@ function scanPlanFromSnapshot(
     baseCwd: rawBaseCwd,
     candidatesCapped: candidates.capped,
     candidatesTotal: candidates.total,
+    subagentsCapped: subTargets.capped,
   }
 }
 
@@ -345,6 +360,7 @@ export function createMergedAttentionObservable(options: MergedAttentionSourceOp
     asksCapped: 0,
     failed: 0,
     window: 'none',
+    subagentsCapped: 0,
   }
   const readArchivedSet = (): ReadonlySet<string> => {
     const raw = workspacesList?.getSnapshot().archivedSessionIds
@@ -389,26 +405,31 @@ export function createMergedAttentionObservable(options: MergedAttentionSourceOp
     cwd: lastBaseCwd,
     items: historical,
     boundary: boundaryState,
-    ready: pageHistory !== undefined,
+    ready: false,
   }
   let lastEmittedHistoryCwd: string | undefined = lastBaseCwd
   let lastEmittedHistorical = historical
   let lastEmittedBoundary = boundaryState
+  let lastEmittedHistoryReady = false
+  // 「ready = 该 cwd 首轮扫描已落地」（BUG-1213）：pageHistory 存在 ≠ 已扫完；未落地前 HQ 不得把空 boundary 当覆盖。
+  let historyReady = false
 
   const syncHistorySnapshot = (): void => {
     if (
       lastEmittedHistoryCwd === lastBaseCwd
       && lastEmittedHistorical === historical
       && lastEmittedBoundary === boundaryState
+      && lastEmittedHistoryReady === historyReady
     ) return
     lastEmittedHistoryCwd = lastBaseCwd
     lastEmittedHistorical = historical
     lastEmittedBoundary = boundaryState
+    lastEmittedHistoryReady = historyReady
     historySnapshot = {
       cwd: lastBaseCwd,
       items: historical,
       boundary: boundaryState,
-      ready: pageHistory !== undefined,
+      ready: historyReady,
     }
     for (const listener of Array.from(historyListeners)) listener()
   }
@@ -423,13 +444,17 @@ export function createMergedAttentionObservable(options: MergedAttentionSourceOp
     readonly targets: readonly HistoryTarget[]
     readonly candidatesCapped: number
     readonly candidatesTotal: number
+    readonly subagentsCapped: number
   }): void => {
     controller?.abort()
     controller = null
-    const { targets, candidatesCapped, candidatesTotal } = plan
+    const { targets, candidatesCapped, candidatesTotal, subagentsCapped } = plan
     if (disposed || pageHistory === undefined || targets.length === 0) {
-      boundaryState = { candidatesCapped, candidatesTotal, asksCapped: 0, failed: 0, window: 'none' }
+      boundaryState = { candidatesCapped, candidatesTotal, asksCapped: 0, failed: 0, window: 'none', subagentsCapped }
       historical = []
+      // 没有目标 = 这一 cwd 的覆盖范围已确定（真的没有可扫）；没有 pageHistory = 永远不覆盖，ready 保持 false。
+      if (pageHistory !== undefined && targets.length === 0) historyReady = true
+      else if (pageHistory === undefined) historyReady = false
       recompute()
       return
     }
@@ -445,7 +470,9 @@ export function createMergedAttentionObservable(options: MergedAttentionSourceOp
           asksCapped: rebuilt.asksCapped,
           failed: rebuilt.failed,
           window: rebuilt.window,
+          subagentsCapped,
         }
+        historyReady = true
         recompute()
       })
       .catch(() => { /* intentional-fallback: keep previous merged snapshot on transient history failure */ })
@@ -473,7 +500,8 @@ export function createMergedAttentionObservable(options: MergedAttentionSourceOp
     // BUG-1046：切工作区时先清空旧盘历史并经 recompute 原子发布新 cwd + 空历史，防瞬时串盘与旧盘条目滞留。
     if (baseCwdChanged) {
       historical = []
-      boundaryState = { candidatesCapped: 0, candidatesTotal: 0, asksCapped: 0, failed: 0, window: 'none' }
+      boundaryState = { candidatesCapped: 0, candidatesTotal: 0, asksCapped: 0, failed: 0, window: 'none', subagentsCapped: 0 }
+      historyReady = false
       recompute()
     }
     runScan(plan)

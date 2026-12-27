@@ -401,17 +401,31 @@ export interface SubagentHistoryTarget {
 
 const MAX_SUBAGENT_DEPTH = 6
 
-/** 从同工作区公司父会话及其子代理后代的 `subagentCatalog` 与 `byId` 经有界防环 BFS 构造 `{ kind: 'subagent' }` 扫描目标（BUG-450/473/624）。 */
-export function subagentHistoryTargets(
+export interface SubagentHistoryTargetsResult {
+  readonly targets: readonly SubagentHistoryTarget[]
+  readonly total: number
+  readonly capped: number
+}
+
+type SubagentProjectionMap = Readonly<Record<string, { readonly values?: Readonly<Record<string, unknown>> } | undefined>>
+
+/**
+ * 从同工作区公司父会话及其子代理后代的 `subagentCatalog` 与 `byId` 经有界防环 BFS 构造 `{ kind: 'subagent' }` 扫描目标
+ * （BUG-450/473/624），并按总上限截断、回传 `total`/`capped`（BUG-1249：没有总量上限时大 catalog 树可拉起 N 次 page）。
+ */
+export function subagentHistoryTargetsBounded(
   byId: Readonly<Record<string, CandidateSession | undefined>>,
-  projectionsBySession: Readonly<Record<string, { readonly values?: Readonly<Record<string, unknown>> } | undefined>> | undefined,
+  projectionsBySession: SubagentProjectionMap | undefined,
   parentIds: readonly string[],
   excludeIds?: ReadonlySet<string>,
-): readonly SubagentHistoryTarget[] {
+  cap: number = Number.POSITIVE_INFINITY,
+): SubagentHistoryTargetsResult {
+  const limit = Number.isFinite(cap) ? Math.max(0, Math.floor(cap)) : Number.POSITIVE_INFINITY
   const out: SubagentHistoryTarget[] = []
   const seen = new Set<string>()
   const visitedParents = new Set<string>()
   const queue: { readonly id: string; readonly depth: number }[] = []
+  let total = 0
 
   for (const parentId of parentIds) {
     if (excludeIds?.has(parentId) || visitedParents.has(parentId)) continue
@@ -427,7 +441,8 @@ export function subagentHistoryTargets(
     const parentId = current.id
     const enqueueChild = (target: SubagentHistoryTarget): void => {
       seen.add(target.id)
-      out.push(target)
+      total += 1
+      if (out.length < limit) out.push(target)
       if (!visitedParents.has(target.id)) {
         visitedParents.add(target.id)
         queue.push({ id: target.id, depth: current.depth + 1 })
@@ -474,13 +489,23 @@ export function subagentHistoryTargets(
       })
     }
   }
-  return out
+  return { targets: out, total, capped: total - out.length }
+}
+
+/** 无总上限的历史兼容入口（既有调用/单测）；新调用方请用 {@link subagentHistoryTargetsBounded} 拿边界。 */
+export function subagentHistoryTargets(
+  byId: Readonly<Record<string, CandidateSession | undefined>>,
+  projectionsBySession: SubagentProjectionMap | undefined,
+  parentIds: readonly string[],
+  excludeIds?: ReadonlySet<string>,
+): readonly SubagentHistoryTarget[] {
+  return subagentHistoryTargetsBounded(byId, projectionsBySession, parentIds, excludeIds).targets
 }
 
 /** 收集 `subagentCatalog` 中声明的 childId → 可读 label，供待办面板展示无 `byId` 行的子会话名称。 */
 export function subagentCatalogLabels(
   byId: Readonly<Record<string, CandidateSession | undefined>>,
-  projectionsBySession?: Readonly<Record<string, { readonly values?: Readonly<Record<string, unknown>> } | undefined>>,
+  projectionsBySession?: SubagentProjectionMap,
 ): ReadonlyMap<string, string> {
   const labels = new Map<string, string>()
   const inspectCatalog = (catalogRaw: unknown): void => {
@@ -522,7 +547,7 @@ function catalogModeOf(catalogRaw: unknown, childId: string): 'continuable' | 'o
 export function resolveAttentionOpenTarget(
   item: Pick<AttentionItem, 'jumpTo' | 'targetSession'>,
   byId: Readonly<Record<string, CandidateSession | undefined>>,
-  projectionsBySession?: Readonly<Record<string, { readonly values?: Readonly<Record<string, unknown>> } | undefined>>,
+  projectionsBySession?: SubagentProjectionMap,
   fallbackSessionId?: string,
 ): AttentionOpenTarget {
   if (item.targetSession !== undefined) {

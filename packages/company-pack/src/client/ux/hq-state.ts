@@ -9,7 +9,7 @@ import { isDutySessionId } from '../../lib/company/duty-session.ts'
 import type { CompanyCharterInfo, PolicyLineSummary } from '../../lib/company/charter-docs.ts'
 import type { RoleId } from '../../lib/shared/role-copy.ts'
 import type { CompanyKey } from '../locales.ts'
-import { isNonCompanyPreset, type ProjectionBag } from '../contract/workspace-text.ts'
+import { isNonCompanyPreset, isSubagentEntry, type ProjectionBag } from '../contract/workspace-text.ts'
 import { isWorkshopSessionTitle } from '../contract/workshop-sessions.ts'
 
 /** Charter & policy-line loading state keyed by `<primaryId>::<primaryCwd>`. */
@@ -279,6 +279,8 @@ export function readKnownCultivationIds(
 export interface HqSessionSummaryRow {
   readonly id: SessionId
   readonly origin?: string
+  readonly parentId?: string
+  readonly parentSessionId?: string
   readonly blank?: boolean
   readonly running?: boolean
   readonly updatedAt?: number
@@ -300,7 +302,9 @@ export function sessionSummaryList(
 ): HqSessionSummaryRow[] {
   return Object.values(state.byId)
     .filter((entry): entry is HqSessionSummaryRow => {
-      if (!entry || entry.origin === 'subagent' || archivedIds.has(String(entry.id))) return false
+      if (!entry || archivedIds.has(String(entry.id))) return false
+      // BUG-1215：subagent 判据用全仓同一 isSubagentEntry（含 subagentCatalog 宣告的 catalog-only 子代理）。
+      if (isSubagentEntry(String(entry.id), entry, state.byId, state.projectionsBySession)) return false
       if (isDutySessionId(String(entry.id))) return false
       const preset = state.projectionsBySession?.[entry.id]?.values.agentPreset ?? entry.projectionValues?.agentPreset
       return !isNonCompanyPreset(preset)

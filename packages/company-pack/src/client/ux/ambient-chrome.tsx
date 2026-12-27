@@ -13,7 +13,7 @@ import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type {} from '@deepseek-ai/dsh-api-session-controller/client'
 import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type {} from '@deepseek-ai/dsh-client-ui-sidebar/client'
-import type { AttentionItem } from '../../lib/presence/attention.ts'
+import { pendingDecisionCount, type AttentionItem } from '../../lib/presence/attention.ts'
 import { ROLE_COPY, type RoleId } from '../../lib/shared/role-copy.ts'
 import {
   deriveCompanySessionStage,
@@ -55,7 +55,7 @@ export function HeaderAttentionUtility({ sessionId, useSessions, useAttentionIte
   const useSessionState: HeroUseSessions = typeof useSessions === 'function' ? useSessions : (emptySessionsHook as unknown as HeroUseSessions)
   const presetRaw = useSessionState(s => readAmbientPreset(s, sessionId))
   const roleId = readCompanyRole(presetRaw)
-  const pendingCount = useAttentionItems((items: readonly Pick<AttentionItem, 'kind'>[]) => items.length)
+  const pendingCount = useAttentionItems(pendingDecisionCount)
   if (embedded || roleId === null || pendingCount <= 0) return null
   return (
     <span className={cx(uxSharedCss['wk-ux-header-badge'])} data-company-header-attention="">
@@ -80,7 +80,7 @@ export type SidebarFooterCompanyActionProps =
  * 历史兼容导出（W1 已停止在 `sidebar.footer.action` 注册，仅保留供既有单测/类型引用；0 态返回 null）。
  */
 export function SidebarFooterCompanyAction({ wide, useAttentionItems, openTab, t }: SidebarFooterCompanyActionProps): ReactNode {
-  const pendingCount = useAttentionItems((items: readonly Pick<AttentionItem, 'kind'>[]) => items.length)
+  const pendingCount = useAttentionItems(pendingDecisionCount)
   if (pendingCount <= 0) return null
   return (
     <span className={cx(uxSharedCss['wk-ux-footer-action'])} data-company-footer-action="">
@@ -150,7 +150,7 @@ export function MotionCommandDock({
     (s.byId as Record<string, { readonly blank?: boolean } | undefined> | undefined)?.[sessionId]?.blank === true)
   const roleId = readCompanyRole(presetRaw)
   const stage = deriveCompanySessionStage(values)
-  const pendingCount = useAttentionItems((items: readonly Pick<AttentionItem, 'kind'>[]) => items.length)
+  const pendingCount = useAttentionItems(pendingDecisionCount)
   if (embedded || roleId === null || isBlank || stage === 'normal') return null
 
   const items: readonly MenuEntry[] = [
@@ -222,7 +222,7 @@ export function ComposerStatusPill({
   const embedded = useIsEmbeddedWorkshop(sessionId)
   const presetRaw = useSessions(s => readAmbientPreset(s, sessionId))
   const roleId = readCompanyRole(presetRaw)
-  const pendingCount = useAttentionItems((items: readonly Pick<AttentionItem, 'kind'>[]) => items.length)
+  const pendingCount = useAttentionItems(pendingDecisionCount)
   if (embedded || roleId === null) return null
 
   const roleLabel = roleText(roleId, 'short', t)

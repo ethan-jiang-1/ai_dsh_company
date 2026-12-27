@@ -44,7 +44,7 @@ function opsProps(rt: ReturnType<typeof baseRuntime>, over: Record<string, unkno
     leadOf: (id: string) => id,
     follow: async function* () {},
     ...over,
-  } as unknown as ComponentProps<typeof OpsHubTab>
+  } as ComponentProps<typeof OpsHubTab>
 }
 
 describe('probe A: status headline ignores activeDelegations when any seat exists', () => {

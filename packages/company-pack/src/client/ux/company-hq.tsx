@@ -55,7 +55,7 @@ import {
   historyCandidates,
   readPendingAcrossSessions,
   resolveAttentionOpenTarget,
-  subagentHistoryTargets,
+  subagentHistoryTargetsBounded,
   type AttentionOpenTarget,
   type HistoryTarget,
   type PendingAcrossSessions,
@@ -242,6 +242,8 @@ const EMPTY_HISTORY_STATE: PendingAcrossSessions = {
   failed: 0,
   window: 'none',
 }
+/** HQ 跨会话扫描每类目标（根会话候选 / 子代理）的上限：同一数字用于分派与边界文案。 */
+const HQ_HISTORY_SCAN_CAP = 20
 
 export interface CompanyHqInjected {
   readonly hooks: {
@@ -524,6 +526,8 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
     return status
   }, [byId, byIdValues, expandedArchivedSet, knownCultivationIds, primaryCwd, projectionsBySession])
   const [historyState, setHistoryState] = useState<PendingAcrossSessions>(EMPTY_HISTORY_STATE)
+  // BUG-1212：HQ 自己的 historyState 扫描在途要进边界——未读到不得说「没有」。
+  const [historyLoading, setHistoryLoading] = useState(false)
   const primaryId = primarySession?.id
   const subscribeSharedHistory = useCallback(
     (listener: () => void) => (sharedHistory === undefined ? () => {} : sharedHistory.subscribe(listener)),
@@ -574,6 +578,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
 
   const charterScopeKey = `${String(primaryId ?? '')}::${primaryCwd ?? ''}`
   const [interfaceCards, setInterfaceCards] = useState<Readonly<Partial<Record<RoleId, RoleInterfaceCard>>>>({})
+  const [truncatedInterfaces, setTruncatedInterfaces] = useState<readonly RoleId[]>([])
   const [collaborationInbox, setCollaborationInbox] = useState<CollaborationInboxSnapshot>(EMPTY_COLLABORATION_INBOX)
   const [collaborationPulse, setCollaborationPulse] = useState<CollaborationPulseSnapshot>(EMPTY_COLLABORATION_PULSE)
   const [bucketAction, setBucketAction] = useState<CollaborationBucketActionState>({ kind: 'idle' })
@@ -610,6 +615,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
     if (viewerSeats.mode !== 'multi-node' || primaryId === undefined || readWorkspaceFile === undefined) {
       inboxScopeRef.current = charterScopeKey
       setInterfaceCards({})
+      setTruncatedInterfaces([])
       setCollaborationInbox(EMPTY_COLLABORATION_INBOX)
       setCollaborationPulse(EMPTY_COLLABORATION_PULSE)
       setInboxProblem(null)
@@ -619,6 +625,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
     if (inboxScopeRef.current !== charterScopeKey) {
       inboxScopeRef.current = charterScopeKey
       setInterfaceCards({})
+      setTruncatedInterfaces([])
       setCollaborationInbox(EMPTY_COLLABORATION_INBOX)
       setCollaborationPulse(EMPTY_COLLABORATION_PULSE)
       setInboxProblem(null)
@@ -629,7 +636,9 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
         ROLE_IDS.map(async (roleId) => {
           const res = await readWorkspaceFile(primaryId, `${RUN_BUNDLE_PATHS.kb}/${roleId}/interface.md`, INTERFACE_CARD_READ_LIMIT, controller.signal)
             .catch(() => ({ ok: false as const, reason: 'read-failed' }))
-          return [roleId, res.ok && res.eof ? parseRoleInterfaceCard(res.text) : null] as const
+          // BUG-1218：读至 120 行上限（eof=false）时仍用已读前缀出名片，并记截断边界；丢卡 = 把截断说成没有。
+          const card = res.ok ? parseRoleInterfaceCard(res.text) : null
+          return [roleId, card, res.ok && !res.eof] as const
         }),
       ),
       readWorkspaceFile(primaryId, RUN_BUNDLE_PATHS.collaborationInbox, COLLABORATION_INBOX_READ_LIMIT, controller.signal)
@@ -639,10 +648,13 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
     ]).then(async ([entries, inboxRes, pulseRes]) => {
       if (controller.signal.aborted) return
       const next: Partial<Record<RoleId, RoleInterfaceCard>> = {}
-      for (const [roleId, card] of entries) {
+      const nextTruncated: RoleId[] = []
+      for (const [roleId, card, truncated] of entries) {
         if (card !== null) next[roleId] = card
+        if (card !== null && truncated) nextTruncated.push(roleId)
       }
       setInterfaceCards(next)
+      setTruncatedInterfaces(nextTruncated)
       if (inboxRes.ok && inboxRes.eof) {
         // BUG-1195：坏 JSON / 坏形状 / 不支持的版本不得静默折成空收件箱——用严格结果判别并显式报警。
         const parsedInbox = parseCollaborationInboxResult(inboxRes.text)
@@ -798,8 +810,12 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
   }, [hqRulesData.records])
   const triggerInlineEnact = useCallback((defaultRole?: RoleId) => {
     // BUG-1194：多节点的「我（self）」席位动作必须以 self 席位会话为 target（不是主视图会话）。
-    const targetSessionId = viewerSeats.mode === 'multi-node' ? (selfSessionId ?? primaryId) : primaryId
-    if (targetSessionId === undefined) return
+    // BUG-1214：self 席位会话缺席时不能回落 primary（那是别人的席位）；与 adopt/reject 同口径拒绝。
+    const targetSessionId = viewerSeats.mode === 'multi-node' ? selfSessionId : primaryId
+    if (targetSessionId === undefined) {
+      if (viewerSeats.mode === 'multi-node') setBucketFeedback(t('toast.cultivationNeedSession'))
+      return
+    }
     const targetRole = defaultRole ?? viewerSeats.primarySeat
     if (openInlineCoaching !== undefined) {
       openInlineCoaching({ sessionId: targetSessionId, defaultRole: targetRole })
@@ -807,7 +823,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
     }
     selectCultivationRole?.(targetRole)
     selectSection('cultivation')
-  }, [openInlineCoaching, primaryId, selectCultivationRole, selectSection, selfSessionId, viewerSeats.mode, viewerSeats.primarySeat])
+  }, [openInlineCoaching, primaryId, selectCultivationRole, selectSection, selfSessionId, t, viewerSeats.mode, viewerSeats.primarySeat])
 
   const handleRevokeRule = useCallback(async (roleId: string, slug: string): Promise<void> => {
     if (primaryId == null || rulesBusyRef.current || rulesBusy) return
@@ -899,22 +915,26 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
     return ids
   }, [byId, projectionsBySession, expandedArchivedSet, knownCultivationIds])
   const historyScan = useMemo(() => {
-    if (primaryId === undefined) return { targets: [] as readonly HistoryTarget[], idsKey: '', pulseKey: '', total: 0, capped: 0, workspaceUnknown: false }
+    if (primaryId === undefined) {
+      return { targets: [] as readonly HistoryTarget[], idsKey: '', pulseKey: '', total: 0, capped: 0, subagentsCapped: 0, workspaceUnknown: false }
+    }
     const candidates = historyCandidates(
       byId,
       primaryId,
-      20,
+      HQ_HISTORY_SCAN_CAP,
       excludedSessionIds,
     )
     const ids = [...new Set(candidates.ok ? [primaryId, ...candidates.ids] : [primaryId])]
       .filter(id => !excludedSessionIds.has(id))
-    const subTargets = subagentHistoryTargets(
+    // BUG-1249：子代理扫描目标也有总上限，截掉的个数进边界（与 AttentionTab / 共享源同一判据）。
+    const subTargets = subagentHistoryTargetsBounded(
       byId,
       projectionsBySession,
       ids,
       excludedSessionIds,
+      HQ_HISTORY_SCAN_CAP,
     )
-    const targets: HistoryTarget[] = [...ids, ...subTargets]
+    const targets: HistoryTarget[] = [...ids, ...subTargets.targets]
     const targetIds = targets.map(target => (typeof target === 'string' ? target : target.id))
     const liveProjections = projectionsBySession as
       | Readonly<Record<string, { readonly values?: ProjectionBag } | undefined>>
@@ -934,6 +954,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
       pulseKey: pulseSig,
       total: candidates.ok ? candidates.total : 0,
       capped: candidates.ok ? candidates.capped : 0,
+      subagentsCapped: subTargets.capped,
       workspaceUnknown: !candidates.ok,
     }
   }, [byId, primaryId, projectionsBySession, excludedSessionIds])
@@ -942,6 +963,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
   useEffect(() => {
     if (useSharedHistory || isSharedHistoryCovering(sharedHistory?.getSnapshot())) {
       lastIdsKeyRef.current = ''
+      setHistoryLoading(false)
       setHistoryState(prev => (
         prev.items.length === 0
         && prev.asksCapped === 0
@@ -957,19 +979,25 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
     const idsChanged = lastIdsKeyRef.current !== historyScan.idsKey
     lastIdsKeyRef.current = historyScan.idsKey
     if (targets.length === 0 || pageHistory === undefined) {
+      setHistoryLoading(false)
       setHistoryState(EMPTY_HISTORY_STATE)
       return
     }
     if (idsChanged) {
       setHistoryState(EMPTY_HISTORY_STATE)
     }
+    setHistoryLoading(true)
     const controller = new AbortController()
     void readPendingAcrossSessions(pageHistory, targets, controller.signal)
       .then((rebuilt) => {
-        if (!isSignalAborted(controller.signal)) setHistoryState(rebuilt)
+        if (!isSignalAborted(controller.signal)) {
+          setHistoryLoading(false)
+          setHistoryState(rebuilt)
+        }
       })
       .catch(() => {
         if (!isSignalAborted(controller.signal)) {
+          setHistoryLoading(false)
           setHistoryState({ items: [], asksCapped: 0, scanned: 0, failed: targets.length, window: 'none' })
         }
       })
@@ -986,7 +1014,9 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
       asksCapped: historyState.asksCapped,
       failed: historyState.failed,
       window: historyState.window,
+      subagentsCapped: historyScan.subagentsCapped,
     }
+  const effectiveHistoryLoading = !useSharedHistory && historyLoading
   const historyWorkspaceUnknown = !useSharedHistory && historyScan.workspaceUnknown
 
   const pendingItems = useMemo(
@@ -1017,9 +1047,16 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
     command: string,
     // BUG-1194：multi-node 下缺省 target 必须是 self 席位会话（不是主视图 primary）—— adopt/reject 早已显式传，
     // 其余同族 self 动作（duty-correct / request-signoff / pulse toggle）走这个缺省。
-    targetSessionId: SessionId | undefined = viewerSeats.mode === 'multi-node' ? (selfSessionId ?? primaryId) : primaryId,
+    explicitTargetSessionId?: SessionId,
   ): Promise<Awaited<ReturnType<ReturnType<typeof cultivationActions>['run']>> | undefined> => {
-    if (!targetSessionId || bucketBusyRef.current || bucketBusyKey !== null) return undefined
+    // BUG-1214：多节点 self 席位会话缺席时拒绝并提示，绝不回落 primaryId（同 adopt/reject 的拒绝对话）。
+    const targetSessionId = explicitTargetSessionId
+      ?? (viewerSeats.mode === 'multi-node' ? selfSessionId : primaryId)
+    if (targetSessionId === undefined) {
+      if (viewerSeats.mode === 'multi-node') setBucketFeedback(t('toast.cultivationNeedSession'))
+      return undefined
+    }
+    if (bucketBusyRef.current || bucketBusyKey !== null) return undefined
     const capturedScope = charterScopeKey
     bucketBusyRef.current = true
     setBucketAction(cur => setBucketActionBusy(cur, key, true))
@@ -1041,7 +1078,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
     }
     if (!mountedRef.current || activeScopeRef.current !== capturedScope) return undefined
     return outcome
-  }, [bucketBusyKey, charterScopeKey, cultivationActions, primaryId, selfSessionId, viewerSeats.mode])
+  }, [bucketBusyKey, charterScopeKey, cultivationActions, primaryId, selfSessionId, t, viewerSeats.mode])
   const handleDutyCorrect = useCallback(async (consultId: string): Promise<void> => {
     if (!primaryId || bucketBusyRef.current || bucketBusyKey !== null) return
     const text = correctionDraft.trim()
@@ -1139,6 +1176,8 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
     || effectiveHistoryBoundary.asksCapped > 0
     || effectiveHistoryBoundary.failed > 0
     || effectiveHistoryBoundary.window === 'some'
+    || (effectiveHistoryBoundary.subagentsCapped ?? 0) > 0
+    || effectiveHistoryLoading
     || historyWorkspaceUnknown
   const triggerCeoStarter = useCallback((prompt: string): void => {
     const scopeOpts = primaryWorkspaceId === undefined ? undefined : { workspaceId: primaryWorkspaceId }
@@ -1317,6 +1356,14 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                       {effectiveHistoryBoundary.asksCapped > 0 && (
                         <div className={cx(primitivesCss['wk-meta'])}>
                           {t('attention.asksCapped', { count: effectiveHistoryBoundary.asksCapped, limit: ASKS_CAP })}
+                        </div>
+                      )}
+                      {(effectiveHistoryBoundary.subagentsCapped ?? 0) > 0 && (
+                        <div className={cx(primitivesCss['wk-meta'])} data-hq-subagents-capped="">
+                          {t('attention.subagentsCapped', {
+                            count: effectiveHistoryBoundary.subagentsCapped ?? 0,
+                            limit: HQ_HISTORY_SCAN_CAP,
+                          })}
                         </div>
                       )}
                       {effectiveHistoryBoundary.failed > 0 && (
@@ -1700,8 +1747,10 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                             <div className={cx(s['wk-hq-card-title'])}>{t('hq.pendingHeading')}</div>
                             {historyNotices}
                             {pendingItems.length === 0 ? (
-                              <div className={cx(s['wk-hq-empty'])}>
-                                {hqPendingBounded ? t('attention.emptyWaitingBounded') : t('hq.pendingEmpty')}
+                              <div className={cx(s['wk-hq-empty'])} data-hq-pending-empty="">
+                                {effectiveHistoryLoading
+                                  ? t('attention.historyScanning')
+                                  : hqPendingBounded ? t('attention.emptyWaitingBounded') : t('hq.pendingEmpty')}
                               </div>
                             ) : (
                               <div className={cx(s['wk-hq-list'])}>
@@ -2229,6 +2278,11 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                                     <div className={cx(primitivesCss['wk-meta'], uxSharedCss['wk-tabular'])} data-hq-interface-count={roleId}>
                                       {t('hq.interface.count', { count: interfaceCards[roleId].adoptedRules })}
                                     </div>
+                                    {truncatedInterfaces.includes(roleId) ? (
+                                      <div className={cx(primitivesCss['wk-meta'])} data-hq-interface-truncated={roleId}>
+                                        {t('hq.interface.truncated', { limit: INTERFACE_CARD_READ_LIMIT })}
+                                      </div>
+                                    ) : null}
                                     {interfaceCards[roleId].publicTitles.length > 0 ? (
                                       <ul className={cx(s['wk-hq-policy-list'])} data-hq-interface-titles={roleId} aria-label={t('hq.interface.titlesHeading')}>
                                         {interfaceCards[roleId].publicTitles.map((title, idx) => (

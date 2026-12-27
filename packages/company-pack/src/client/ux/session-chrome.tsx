@@ -14,6 +14,7 @@ import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type {} from '@deepseek-ai/dsh-api-session-controller/client'
 import type {} from '@deepseek-ai/dsh-client-ui-workspace/client'
 import type { AttentionBadgeItem } from '../contract/attention-source.ts'
+import { pendingDecisionCount } from '../../lib/presence/attention.ts'
 import { ROLE_COPY, type RoleId } from '../../lib/shared/role-copy.ts'
 import {
   countLiveTeamTasks,
@@ -102,7 +103,7 @@ export function SessionRowPulseHover({
   const familyIds = collectSessionSubtree(sessionId, byId, archivedSet)
   const pendingForSession = useAttentionItems(
     (items: readonly AttentionBadgeItem[]) =>
-      items.filter(item => familyIds.has(String(item.jumpTo))).length,
+      pendingDecisionCount(items.filter(item => familyIds.has(String(item.jumpTo)))),
   )
   const roleId = asRoleId(presetRaw)
   if (isArchived || roleId === null) return null

@@ -24,7 +24,7 @@
     "packages/company-pack/src/client/contract/cultivation-context-data.ts": 2,
     "packages/company-pack/src/client/contract/workspace-text.ts": 7,
     "packages/company-pack/src/client/index.ts": 2,
-    "packages/company-pack/src/client/contract/attention-history.ts": 4,
+    "packages/company-pack/src/client/contract/attention-history.ts": 2,
     "packages/company-pack/src/client/tabs/AttentionTab.tsx": 2,
     "packages/company-pack/src/client/contract/float-geometry.ts": 1,
     "packages/company-pack/src/client/ux/ambient-chrome.tsx": 1,
@@ -41,7 +41,6 @@
     "packages/company-pack/src/lib/cultivation/cultivation-feedback.ts": 1,
     "packages/company-pack/src/lib/cultivation/cultivation-record.ts": 1,
     "packages/company-pack/src/lib/docs/prd-check.ts": 1,
-    "packages/company-pack/src/lib/presence/attention.ts": 1,
     "packages/company-pack/src/lib/presence/session-events.ts": 2,
     "packages/company-pack/src/lib/presence/tool-card.ts": 3,
     "packages/company-pack/src/lib/shared/guards.ts": 1,
@@ -958,11 +957,6 @@
         "expiresAt": "2027-06-30"
       },
       "packages/company-pack/src/lib/docs/prd-check.ts": {
-        "reason": "src Record<string, unknown> 弱类型 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
-        "approver": "maintainer",
-        "expiresAt": "2027-06-30"
-      },
-      "packages/company-pack/src/lib/presence/attention.ts": {
         "reason": "src Record<string, unknown> 弱类型 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
         "approver": "maintainer",
         "expiresAt": "2027-06-30"

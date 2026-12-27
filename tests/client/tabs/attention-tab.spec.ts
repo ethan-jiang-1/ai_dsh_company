@@ -1052,3 +1052,57 @@ describe('AttentionTab · 覆盖范围与边界三件（BUG-1184 / BUG-1186 / BU
     expect(calledIds).not.toContain('session-other-ws')
   })
 })
+
+// B1-b 回归组：streamAttention 每类上限边界 + 子代理历史目标总上限边界。
+// 负例留证 2026-12-27：streamAttention 静默 slice(-5)，第 6 条 escalation 被截却无边界文案，BUG-1217 用例红；带 capped 后绿。BUG-1217
+// 负例留证 2026-12-27：subagentHistoryTargets 无总 cap → 25 个子代理各拉一次 page，BUG-1249 用例红；cap=20 且边界可见后绿。BUG-1249
+describe('B1-b · 流式与子代理扫描上限边界（BUG-1217 / BUG-1249）', () => {
+  it('BUG-1217：6 条 escalation 只显示 5 条，同时出现「另有 1 条」边界文案', async () => {
+    const events = Array.from({ length: 6 }, (_, i) => ({
+      type: 'team/message/queued',
+      time: 1_000 + i,
+      seq: 10 + i,
+      data: {
+        message: {
+          senderName: 'vp-eng',
+          content: [{ type: 'text', text: `[NEEDS-CLARIFICATION] question ${i}` }],
+        },
+      },
+    }))
+    const follow = async function* (): AsyncIterable<TeamStreamFrame> {
+      yield { kind: 'history', events, hasMore: false }
+    }
+    const host = await mount(createElement(AttentionTab, props({ follow, useSessions: resolvedSessions() })))
+    await waitUntil(() => {
+      expect(host.querySelector('[data-attention-stream-capped]')).not.toBeNull()
+    })
+    const expected = zh['attention.streamCapped'].replace('{limit}', '5').replace('{count}', '1')
+    expect(host.querySelector('[data-attention-stream-capped]')?.textContent).toBe(expected)
+    expect(host.querySelectorAll('li')).toHaveLength(5)
+  })
+
+  it('BUG-1249：25 个 catalog 子代理的 page 调用有上界，且边界文案可见', async () => {
+    const catalog = Array.from({ length: 25 }, (_, i) => ({
+      id: asSessionId(`child-${String(i)}`),
+      createdAt: 1,
+      mode: 'continuable' as const,
+      label: `子代理 ${String(i)}`,
+    }))
+    const useSessions = makeSessionsHook([
+      makeSessionSummary({
+        id: 'session-lead',
+        cwd: '/ws',
+        updatedAt: 9,
+        projectionValues: { agentPreset: 'ceo', subagentCatalog: catalog },
+      }),
+    ])
+    const pageHistory = vi.fn<SessionPageFace>(async () => makeSessionPageOk([]))
+    const host = await mount(createElement(AttentionTab, props({ pageHistory, useSessions })))
+    await waitUntil(() => {
+      expect(host.querySelector('[data-attention-subagents-capped]')).not.toBeNull()
+    })
+    const expected = zh['attention.subagentsCapped'].replace('{limit}', '20').replace('{count}', '5')
+    expect(host.querySelector('[data-attention-subagents-capped]')?.textContent).toBe(expected)
+    expect(pageHistory.mock.calls.length).toBeLessThanOrEqual(21)
+  })
+})

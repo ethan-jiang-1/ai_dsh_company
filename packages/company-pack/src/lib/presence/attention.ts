@@ -137,15 +137,29 @@ const isToolCall = (event: AttentionEventLike):
 const isMessage = (event: AttentionEventLike):
   event is Extract<AttentionEventLike, { type: 'team/message/queued' }> => event.type === 'team/message/queued'
 
-/** present 调用参数里取可读摘要（title / slug / path 字段；取不到返回 null 交 UI 本地化）。 */
+/** present 调用参数里取可读摘要（旧形状 title/slug/path；vendor 真实形状 files[].path → 基名或 description）。 */
 function presentLabel(argumentsJson: string | undefined): string | null {
   if (argumentsJson === undefined) return null
   try {
     const parsed: unknown = JSON.parse(argumentsJson)
-    if (parsed !== null && typeof parsed === 'object') {
+    if (isRecord(parsed)) {
       for (const key of ['title', 'slug', 'path']) {
-        const value = (parsed as Record<string, unknown>)[key]
+        const value = parsed[key]
         if (typeof value === 'string' && value.trim() !== '') return value.trim()
+      }
+      // vendor tool-present 的参数只有 files[]：{ path, description? }（tool-present/src/index.ts）。
+      const files = parsed.files
+      if (Array.isArray(files)) {
+        for (const rawFile of files) {
+          if (!isRecord(rawFile)) continue
+          const filePath = typeof rawFile.path === 'string' ? rawFile.path.trim() : ''
+          if (filePath !== '') {
+            const base = filePath.split(/[\\/]/).filter(segment => segment !== '').pop()
+            return base !== undefined && base !== '' ? base : filePath
+          }
+          const description = typeof rawFile.description === 'string' ? rawFile.description.trim() : ''
+          if (description !== '') return description
+        }
       }
     }
   } catch {
@@ -238,18 +252,12 @@ export function buildApprovalCopy(
   }
 }
 
-/**
- * lead 会话事件流 → 升级 + 完成 条目。
- * @param events - follow 流累计的事件（快照 + 实时追加）。
- * @param leadSessionId - 事件流所属的 lead 会话（跳转目标）。
- * @param leadName - lead 显示名（完成通知的 who）。
- * @returns 升级与完成条目（各类截最近 {@link STREAM_ITEM_CAP} 条）。
- */
-export function streamAttention(
+/** 把 lead 事件流折成两类未截断条目（纯收集；每类上限与边界由调用方算）。 */
+function collectStreamAttention(
   events: readonly AttentionEventLike[],
   leadSessionId: string,
   leadName: string,
-): readonly AttentionItem[] {
+): { readonly escalations: readonly AttentionItem[]; readonly completions: readonly AttentionItem[] } {
   const escalations: AttentionItem[] = []
   const completions: AttentionItem[] = []
   for (const event of events) {
@@ -280,6 +288,46 @@ export function streamAttention(
       })
     }
   }
+  return { escalations, completions }
+}
+
+export interface StreamAttentionResult {
+  readonly items: readonly AttentionItem[]
+  /** 两类各自按 {@link STREAM_ITEM_CAP} 截掉后合计的条数（0 = 没截）。 */
+  readonly capped: number
+}
+
+/**
+ * lead 会话事件流 → 升级 + 完成 条目，并带回被每类上限截掉的条数（BUG-1217）。
+ * @param events - follow 流累计的事件（快照 + 实时追加）。
+ * @param leadSessionId - 事件流所属的 lead 会话（跳转目标）。
+ * @param leadName - lead 显示名（完成通知的 who）。
+ */
+export function streamAttentionBounded(
+  events: readonly AttentionEventLike[],
+  leadSessionId: string,
+  leadName: string,
+): StreamAttentionResult {
+  const { escalations, completions } = collectStreamAttention(events, leadSessionId, leadName)
+  return {
+    items: [...escalations.slice(-STREAM_ITEM_CAP), ...completions.slice(-STREAM_ITEM_CAP)],
+    capped: Math.max(0, escalations.length - STREAM_ITEM_CAP) + Math.max(0, completions.length - STREAM_ITEM_CAP),
+  }
+}
+
+/**
+ * lead 会话事件流 → 升级 + 完成 条目。
+ * @param events - follow 流累计的事件（快照 + 实时追加）。
+ * @param leadSessionId - 事件流所属的 lead 会话（跳转目标）。
+ * @param leadName - lead 显示名（完成通知的 who）。
+ * @returns 升级与完成条目（各类截最近 {@link STREAM_ITEM_CAP} 条）；要边界请用 {@link streamAttentionBounded}。
+ */
+export function streamAttention(
+  events: readonly AttentionEventLike[],
+  leadSessionId: string,
+  leadName: string,
+): readonly AttentionItem[] {
+  const { escalations, completions } = collectStreamAttention(events, leadSessionId, leadName)
   return [...escalations.slice(-STREAM_ITEM_CAP), ...completions.slice(-STREAM_ITEM_CAP)]
 }
 
@@ -680,6 +728,10 @@ export interface AttentionBoundaries {
   readonly failed: number
   /** BUG-946：本会话 follow 流失败（streamError）——空态不得说「没有」。 */
   readonly streamError?: boolean
+  /** BUG-1217：本会话升级/完成通知被每类上限截掉的条数（0 或缺省 = 没截）。 */
+  readonly streamCapped?: number
+  /** BUG-1249：子代理历史扫描目标被总上限截掉的个数（0 或缺省 = 没截）。 */
+  readonly subagentsCapped?: number
 }
 
 /**
@@ -699,7 +751,22 @@ export function hasBoundary(boundaries: AttentionBoundaries): boolean {
     || boundaries.window === 'some'
     || boundaries.failed > 0
     || boundaries.streamError === true
+    || (boundaries.streamCapped ?? 0) > 0
+    || (boundaries.subagentsCapped ?? 0) > 0
 }
 
 /** 单会话上限文案里的数字（与 `STREAM_ITEM_CAP` 同源，不在面板里写死）。 */
 export const ASKS_CAP = STREAM_ITEM_CAP
+
+/**
+ * 「待你拍板」只算 approval/question/escalation——completion 是完成通知，不是决策（BUG-1256）。
+ * @param items - 注意力条目（可只带 kind）。
+ * @returns 待拍板条数。
+ */
+export function pendingDecisionCount(items: readonly Pick<AttentionItem, 'kind'>[]): number {
+  let count = 0
+  for (const item of items) {
+    if (item.kind !== 'completion') count += 1
+  }
+  return count
+}

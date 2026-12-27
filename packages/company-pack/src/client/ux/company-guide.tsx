@@ -10,7 +10,7 @@ import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { Button, Tag } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { SidebarRightGuideBox } from '@deepseek-ai/dsh-client-ui-sidebar-right/client'
-import type { AttentionItem } from '../../lib/presence/attention.ts'
+import { pendingDecisionCount, type AttentionItem } from '../../lib/presence/attention.ts'
 import { asOptional } from '../../lib/shared/guards.ts'
 import { sessionFileAddress } from '../../lib/deliverables/deliverables-address.ts'
 import type { WorkspaceTextRead } from '../contract/cultivation-data.ts'
@@ -90,6 +90,8 @@ export interface CompanyGuideHubInjected {
   readonly readCatalog?: ((sessionId: SessionId, signal: AbortSignal) => Promise<WorkspaceTextRead>) | undefined
   readonly openFinal?: ((sessionId: SessionId, path: string) => void) | undefined
   readonly openHq?: ((section?: HqSection) => void) | undefined
+  /** BUG-1251：待办 CTA 必须先把作战室切到 attention 子视图（默认停在 presence，会落到别的子面板）。 */
+  readonly selectAttention?: (() => void) | undefined
 }
 
 export type CompanyGuideHubProps =
@@ -175,6 +177,7 @@ function CompanyGuideBody({
   readCatalog,
   openFinal,
   openHq,
+  selectAttention,
   t,
 }: CompanyGuideHubProps & { readonly sessionValues: GuideSessionValues | undefined }): ReactNode {
   const sessionId = asOptional(rawSessionId)
@@ -273,7 +276,8 @@ function CompanyGuideBody({
     )
   }
 
-  const pendingCount = pendingItems.length
+  // BUG-1256：completion 是完成通知，不是「待你拍板」；与 HQ/角标同一 kind 过滤。
+  const pendingCount = pendingDecisionCount(pendingItems)
   const identityOpt = asOptional(identity)
   const isSampleCompany = identityOpt?.sample === true
 
@@ -289,7 +293,14 @@ function CompanyGuideBody({
           <Tag tone="warning">
             {pendingCount === 1 ? t('guide.pendingTitleOne') : t('guide.pendingTitle', { count: pendingCount })}
           </Tag>
-          <Button size="sm" variant="outline" onClick={() => { openEntry('company-ops') }}>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => {
+              selectAttention?.()
+              openEntry('company-ops')
+            }}
+          >
             {t('guide.pendingAction')}
           </Button>
         </div>

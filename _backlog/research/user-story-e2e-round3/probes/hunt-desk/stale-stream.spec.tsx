@@ -38,7 +38,7 @@ function followA(): AsyncIterable<TeamStreamFrame> {
         { type: 'team/task', time: 1, seq: 1, data: { task: { id: 'OLD-TASK', revision: 1, subject: 'OLD SESSION TASK', status: 'pending' } } },
       ],
       hasMore: false,
-    } as unknown as TeamStreamFrame
+    } as TeamStreamFrame
   })()
 }
 

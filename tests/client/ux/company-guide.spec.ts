@@ -459,3 +459,75 @@ describe('BUG-666：指南分区与最近成品的分支', () => {
     }
   })
 })
+
+// B1-d 回归组：待办 CTA 子视图 + 待拍板计数口径。
+// 负例留证 2026-12-27：guide pending CTA 只 openEntry('company-ops') 不先 selectAttention → 停在 presence 子视图，BUG-1251 用例红；先 select 后绿。BUG-1251
+// 负例留证 2026-12-27：待拍板计数用 pendingItems.length 把 completion 也算进去，BUG-1256 用例红；pendingDecisionCount 过滤后绿。BUG-1256
+describe('B1-d · guide pending CTA 与待拍板计数（BUG-1251 / BUG-1256）', () => {
+  const guideProps = (
+    items: readonly { readonly kind: 'approval' | 'question' | 'escalation' | 'completion' }[],
+    extra: Record<string, unknown> = {},
+  ): ComponentProps<typeof CompanyGuideHub> => ({
+    sessionId: 's-ceo-1',
+    useSessions: (sel: (s: { readonly projectionsBySession: Record<string, { readonly values: Record<string, unknown> }> }) => unknown) =>
+      sel({ projectionsBySession: { 's-ceo-1': { values: { agentPreset: 'ceo' } } } }),
+    useTabInfo: () => ({ tab: { id: 'guide-tab', contentId: 'guide', actions: { openTab: vi.fn() } } }),
+    useGuideEntries: (sel: (it: readonly SidebarRightGuideBox[]) => unknown) => sel([]),
+    useAttentionItems: (sel: (it: typeof items) => unknown) => sel(items),
+    useIdentity: (sel: (id: {
+      readonly company: string
+      readonly productName: string
+      readonly productType: string
+      readonly timeZone: string
+    }) => unknown) =>
+      sel({ company: 'Dream Team', productName: '', productType: '', timeZone: 'Asia/Shanghai' }),
+    openSplit: vi.fn(),
+    t,
+    ...extra,
+  } as ComponentProps<typeof CompanyGuideHub>)
+
+  it('BUG-1251：点待办 CTA 时先 select attention 子视图，再 openTab(company-ops)', async () => {
+    const calls: string[] = []
+    const selectAttention = vi.fn(() => { calls.push('selectAttention') })
+    const openTab = vi.fn(() => { calls.push('openTab') })
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    try {
+      await act(async () => {
+        root.render(createElement(CompanyGuideHub, guideProps([{ kind: 'approval' }], {
+          selectAttention,
+          useTabInfo: () => ({ tab: { id: 'guide-tab', contentId: 'guide', actions: { openTab } } }),
+        })))
+      })
+      const cta = host.querySelector('[data-guide-pending] button') as HTMLButtonElement | null
+      expect(cta).not.toBeNull()
+      await act(async () => { cta!.click() })
+      expect(selectAttention).toHaveBeenCalledTimes(1)
+      expect(openTab).toHaveBeenCalledWith('company-ops', { replaceTab: true })
+      expect(calls).toEqual(['selectAttention', 'openTab'])
+    } finally {
+      act(() => { root.unmount() })
+      host.remove()
+    }
+  })
+
+  it('BUG-1256：只有 1 条 completion 时不显示「1 项待你拍板」；1 条 question 才显示', async () => {
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    try {
+      await act(async () => {
+        root.render(createElement(CompanyGuideHub, guideProps([{ kind: 'completion' }])))
+      })
+      expect(host.querySelector('[data-guide-pending]')).toBeNull()
+      await act(async () => {
+        root.render(createElement(CompanyGuideHub, guideProps([{ kind: 'question' }])))
+      })
+      expect(host.querySelector('[data-guide-pending]')).not.toBeNull()
+    } finally {
+      act(() => { root.unmount() })
+      host.remove()
+    }
+  })
+})

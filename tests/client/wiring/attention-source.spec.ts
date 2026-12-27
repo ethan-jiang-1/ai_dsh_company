@@ -818,7 +818,7 @@ describe('shared historyObservable 与扫描键归一化（seeded-rpc-budget）'
           { event: { seq: 1, type: 'approval/asked', time: 1, data: { id: 'apr-hist', toolName: 'bash', reason: 'shared' } } },
         ])
       }
-      return await new Promise(() => {})
+      return okPage([])
     })
     const handle = createMergedAttentionObservable({
       attention,
@@ -864,7 +864,11 @@ describe('shared historyObservable 与扫描键归一化（seeded-rpc-budget）'
       const switchedSnap = handle.historyObservable.getSnapshot()
       expect(switchedSnap.cwd).toBe('/ws/b')
       expect(switchedSnap.items).toEqual([])
-      expect(switchedSnap.ready).toBe(true)
+      // BUG-1213：新 cwd 的首轮扫描还没落地时 ready 必须为 false（旧语义「有 pageHistory 即 ready」会假称已覆盖）。
+      expect(switchedSnap.ready).toBe(false)
+      await vi.waitFor(() => {
+        expect(handle.historyObservable.getSnapshot().ready).toBe(true)
+      }, { timeout: 5000 })
 
       // 退订最后一个观察者后停止监听 sessionsList，再触发变更不再发起 RPC。
       const callsBeforeUnsub = pageHistory.mock.calls.length

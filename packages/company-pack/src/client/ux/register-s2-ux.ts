@@ -153,6 +153,8 @@ export function registerWaveS2Ux(ctx: ClientContext, deps: WaveS2Deps): void {
             })
           },
           ...(deps.openHq === undefined ? {} : { openHq: deps.openHq }),
+          // BUG-1251：与其它 attention 入口同判据——先选作战室 attention 子视图再开 tab。
+          selectAttention: () => { deps.hubStore.select('ops', 'attention') },
         }),
       },
       CompanyGuideHub,

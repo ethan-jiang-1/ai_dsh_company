@@ -17,13 +17,14 @@ import { isDutySessionId } from '../../lib/company/duty-session.ts'
 import { Button, Tag } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import {
   ASKS_CAP,
+  STREAM_ITEM_CAP,
   attentionItemKey,
   attentionSummary,
   attentionTone,
   hasBoundary,
   mergeAttention,
   pendingAsks,
-  streamAttention,
+  streamAttentionBounded,
   type AttentionBoundaries,
   type AttentionEventLike,
   type AttentionItem,
@@ -41,7 +42,7 @@ import {
   readPendingAcrossSessions,
   resolveAttentionOpenTarget,
   subagentCatalogLabels,
-  subagentHistoryTargets,
+  subagentHistoryTargetsBounded,
   type AttentionOpenTarget,
   type HistoryTarget,
   type PendingAcrossSessions,
@@ -205,7 +206,7 @@ export function AttentionTab(props: AttentionTabProps) {
     () => historyCandidates(byId, leadId, HISTORY_SCAN_CAP, excludedSet),
     [byId, leadId, excludedSet],
   )
-  const scanTargets = useMemo<readonly HistoryTarget[]>(() => {
+  const scanPlan = useMemo<{ readonly targets: readonly HistoryTarget[]; readonly subagentsCapped: number }>(() => {
     // BUG-1184：当前 lead 自己的 page 也是扫描目标——follow 打开快照只有最近 50 条消息，
     // 窗口外的旧 pending 只能靠 session/page 历史读回来（共享 attention 源早已如此）。
     // 工作区未就绪（candidates.ok=false）时只扫 lead 自己与它的子代理（fail-closed：不扫兄弟会话）；
@@ -213,9 +214,11 @@ export function AttentionTab(props: AttentionTabProps) {
     const baseIds = byId[leadId]?.blank === true ? [] : [String(leadId)]
     const roots = [...new Set([...baseIds, ...(candidates.ok ? candidates.ids : [])])]
       .filter(id => !excludedSet.has(id))
-    const subTargets = subagentHistoryTargets(byId, projectionsBySession, roots, excludedSet)
-    return [...roots, ...subTargets]
+    // BUG-1249：子代理目标同样要有总上限，截掉的个数进边界；否则超大 catalog 树可拉起无界的 page 调用。
+    const subTargets = subagentHistoryTargetsBounded(byId, projectionsBySession, roots, excludedSet, HISTORY_SCAN_CAP)
+    return { targets: [...roots, ...subTargets.targets], subagentsCapped: subTargets.capped }
   }, [candidates, byId, projectionsBySession, leadId, excludedSet])
+  const scanTargets = scanPlan.targets
   const hist = history ?? EMPTY_PENDING_HISTORY
   const historyLoading = history === null && scanTargets.length > 0 && pageHistory !== undefined
   const subagentLabels = useMemo(
@@ -288,6 +291,8 @@ export function AttentionTab(props: AttentionTabProps) {
   // BUG-931（复核 BUG-922 的修法）：生产 follow(sessionId) 经 leadOf 归并到 lead，收到的是 lead 的事件流——
   // ownAsks 的 jumpTo 必须用 leadId（与 :277 的 streamAttention 同归属）；用 sessionId 会把 lead 的挂起审批错标成子代理。
   const ownAsks = useMemo(() => pendingAsks(events, leadId), [events, leadId])
+  // BUG-1217：stream 条目的每类上限要带 capped 值进边界，不能静默 slice。
+  const stream = useMemo(() => streamAttentionBounded(events, leadId, 'CEO'), [events, leadId])
   // **单一**边界对象（BUG-327/328/330）：一处算、一处渲染、一处决定空态。
   const boundaries: AttentionBoundaries = useMemo(() => ({
     eventsTruncated,
@@ -300,16 +305,18 @@ export function AttentionTab(props: AttentionTabProps) {
     window: hist.window,
     failed: hist.failed,
     streamError: streamError !== null,
-  }), [eventsTruncated, snapshotTruncated, historyLoading, candidates, ownAsks, hist, streamError])
+    streamCapped: stream.capped,
+    subagentsCapped: scanPlan.subagentsCapped,
+  }), [eventsTruncated, snapshotTruncated, historyLoading, candidates, ownAsks, hist, streamError, stream.capped, scanPlan.subagentsCapped])
   const items = useMemo(
-    () => mergeAttention(scopedLive, [...ownAsks.items, ...hist.items, ...streamAttention(events, leadId, 'CEO')])
+    () => mergeAttention(scopedLive, [...ownAsks.items, ...hist.items, ...stream.items])
       .filter(item => !excludedSet.has(item.jumpTo))
       .filter((item) => {
         if (item.kind === 'completion' || isDutySessionId(item.jumpTo) || typeof hostCwd !== 'string') return true
         const itemCwd = sessionCwdOf(byId, item.jumpTo)
         return typeof itemCwd !== 'string' || itemCwd === hostCwd
       }),
-    [scopedLive, ownAsks, events, leadId, hist, excludedSet, hostCwd, byId],
+    [scopedLive, ownAsks, stream.items, hist, excludedSet, hostCwd, byId],
   )
   const waiting = items.filter(item => item.kind !== 'completion')
   const completions = items.filter(item => item.kind === 'completion')
@@ -339,6 +346,16 @@ export function AttentionTab(props: AttentionTabProps) {
       {/* 边界只从**一个**对象渲染（BUG-327/328/330）：每一维都在，组合起来就不会漏。 */}
       {boundaries.candidates === null && <div className={cx(primitivesCss['wk-meta'])}>{t('attention.historyWorkspaceUnknown')}</div>}
       {boundaries.eventsTruncated && <div className={cx(primitivesCss['wk-meta'])}>{t('attention.eventsWindow', { count: MAX_EVENTS })}</div>}
+      {(boundaries.streamCapped ?? 0) > 0 && (
+        <div className={cx(primitivesCss['wk-meta'])} data-attention-stream-capped="">
+          {t('attention.streamCapped', { count: boundaries.streamCapped ?? 0, limit: STREAM_ITEM_CAP })}
+        </div>
+      )}
+      {(boundaries.subagentsCapped ?? 0) > 0 && (
+        <div className={cx(primitivesCss['wk-meta'])} data-attention-subagents-capped="">
+          {t('attention.subagentsCapped', { count: boundaries.subagentsCapped ?? 0, limit: HISTORY_SCAN_CAP })}
+        </div>
+      )}
       {boundaries.snapshotTruncated === true && <div className={cx(primitivesCss['wk-meta'])}>{t('attention.snapshotWindow')}</div>}
       {boundaries.candidates !== null && boundaries.candidates.capped > 0 && (
         <div className={cx(primitivesCss['wk-meta'])}>{t('attention.candidatesCapped', { count: boundaries.candidates.capped })}</div>

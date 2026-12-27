@@ -10,7 +10,7 @@ const makeT = (dict: Record<CompanyKey, string>): CompanyT =>
   ((key: CompanyKey, params?: Record<string, string | number>) => {
     const raw = dict[key]
     return params === undefined ? raw : raw.replace(/\{(\w+)\}/g, (_m, k: string) => String(params[k] ?? ''))
-  }) as unknown as CompanyT
+  }) as CompanyT
 
 describe('hunt: pending-sources extraction still uses 240-line preview', () => {
   it('finalFull has a pending-sources ASSIGN past line 240 but recovery card is absent', () => {
