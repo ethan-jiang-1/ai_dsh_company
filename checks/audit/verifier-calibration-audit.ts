@@ -52,7 +52,7 @@ const USAGE = `用法：
   + '[--min-j 0.6] [--min-tpr 0.7] [--min-tnr 0.7] [--json]\n'
   + '  source tools/dev/env.sh && tsx checks/audit/verifier-calibration-audit.ts --live '
   + '[--provider deepseek-official] [--model deepseek-chat] [--order-swap] [--max-flip-rate 0] '
-  + '[--wall 240] [--concurrency 3] [--limit 18] [--allow-dirty] '
+  + '[--wall 360|720] [--concurrency 3] [--limit 18] [--allow-dirty] '
   + '[--out runtime/reports/eval/wave3-verifier-live.json] [--json]'
 
 exitOnHelp(args, USAGE)

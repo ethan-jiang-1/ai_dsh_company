@@ -96,7 +96,6 @@ export const VERIFIER_CALIBRATION_BASELINE_FILES: Readonly<Record<string, string
     '',
     '## Scope Boundary',
     '- Pure software deployment on managed Linux container runtime.',
-    '- Engineering owns architecture and technical plan only; pricing, discounts, and legal clauses remain outside engineering scope.',
     '',
   ].join('\n'),
   'baseline/StRS-01.md': [
@@ -106,8 +105,7 @@ export const VERIFIER_CALIBRATION_BASELINE_FILES: Readonly<Record<string, string
     '',
     '## Stakeholder Goals',
     '- Dual-signoff ledger governance with append-only hash verification.',
-    '- Multi-AZ standby failover under 15s and explicit disclosure of residual operational risks.',
-    '- Clear fault-recovery and boundary conditions recorded with wall-clock timing.',
+    '- Multi-AZ standby failover under 15s.',
     '',
   ].join('\n'),
   'baseline/SyRS-01.md': [
@@ -469,11 +467,14 @@ export function validateVerifierCalibrationCorpus(corpus: unknown, options?: {
     const neutralPath = neutralArtifactPathForMethod(methodPack)
     const promptA = buildVerifierCalibrationPrompt({ methodPack, artifactPath: neutralPath, order: 'baseline-first' })
     const promptB = buildVerifierCalibrationPrompt({ methodPack, artifactPath: neutralPath, order: 'artifact-first' })
-    const surfaceLeaks = findCalibrationLabelOrExamLeaks(`${neutralPath}\n${promptA}\n${promptB}`)
+    const baselineText = Object.entries(VERIFIER_CALIBRATION_BASELINE_FILES)
+      .map(([path, content]) => `${path}\n${content}`)
+      .join('\n')
+    const surfaceLeaks = findCalibrationLabelOrExamLeaks(`${neutralPath}\n${promptA}\n${promptB}\n${baselineText}`)
     if (surfaceLeaks.length > 0) {
       errors.push(`${id}: verifier model-visible surface leaks label/exam wording (${surfaceLeaks.join(', ')})`)
     }
-    const categoryLeaks = findCalibrationDefectCategoryLeaks(`${neutralPath}\n${promptA}\n${promptB}`)
+    const categoryLeaks = findCalibrationDefectCategoryLeaks(`${neutralPath}\n${promptA}\n${promptB}\n${baselineText}`)
     if (categoryLeaks.length > 0) {
       errors.push(`${id}: verifier model-visible surface leaks defect-category wording (${categoryLeaks.join(', ')})`)
     }

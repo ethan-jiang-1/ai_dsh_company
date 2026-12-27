@@ -36,7 +36,7 @@ Handoff pack (baseline + artifact path + constraints + method) and `vv-plan.md`;
 
 `## Verdict: pass|fail` + `### Checklist` (per id) + `### Findings` (numbered, level, check-id, minimum fix).
 Conclusion first; if uncertain write "unverified"; do not fill gaps to look complete.
-Verdict rule: issue `## Verdict: fail` if and only if at least one checklist row fails at `blocker` severity; issue `## Verdict: pass` when zero `blocker` findings exist (advisory notes may still be listed in `### Findings`, and planned tests awaiting later execution do not block a static plan review).
+Verdict rule: issue `## Verdict: fail` if any checklist row is missing or fails at `blocker` severity (or has an unverified `blocker` criterion); issue `## Verdict: pass` when every checklist row is covered and zero `blocker` findings exist (advisory notes may appear in `### Findings`, and planned tests awaiting later execution do not block a static plan review).
 
 ## Escalation
 

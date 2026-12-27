@@ -366,6 +366,10 @@ describe('W2-S1：Verifier 读取核真（防不读文件盲判）与共享 10 �
     for (const [path, content] of Object.entries(VERIFIER_CALIBRATION_BASELINE_FILES)) {
       expect(findCalibrationLabelOrExamLeaks(`${path}\n${content}`), path).toEqual([])
       expect(findCalibrationDefectCategoryLeaks(`${path}\n${content}`), path).toEqual([])
+      expect(content, path).not.toMatch(/residual|discount|legal|indemnif/i)
     }
+    const auditSource = readFileSync(join(ROOT, 'checks/audit/verifier-calibration-audit.ts'), 'utf8')
+    expect(auditSource).toContain('baselineText')
+    expect(auditSource).toContain('...VERIFIER_CALIBRATION_BASELINE_FILES')
   })
 })
