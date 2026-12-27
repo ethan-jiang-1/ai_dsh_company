@@ -1421,7 +1421,7 @@ describe('Wave W2 company resource URIs & views', () => {
     }, id => id)
     const sig = new AbortController().signal
     expect(await readers.readFilePreview('s-1' as SessionId, 'final.md', sig)).toBe('# Full\n引用')
-    expect(await readers.readFinalFull!('s-1' as SessionId, 'final.md', sig)).toBe('# Full\n引用')
+    expect(await readers.readFinalFull!('s-1' as SessionId, 'final.md', sig)).toEqual({ text: '# Full\n引用', eof: true })
     expect(limits[1]).toBeGreaterThan(240)
 
     const slug = '2026-12-27-daughter'
@@ -1545,6 +1545,175 @@ describe('Wave W2 company resource URIs & views', () => {
     } finally {
       await mounted.harness.dispose()
     }
+  })
+
+  // B2 回归组：卷宗读全文/抽取边界、角色参与史排序与旧写法、业务摘要路径边界。
+  // 负例留证 2026-12-27：recentMotions 直接 date.localeCompare，date-pending 排首挤掉最新真日期，BUG-1219 用例红；占位日期排最后后绿。BUG-1219
+  // 负例留证 2026-12-27：只认精确 全员五人/六人，全员+交叉核对 / CEO+全职能 谁都不匹配，BUG-1225 用例红；全员类/全职能归一后绿。BUG-1225
+  // 负例留证 2026-12-27：pendingSources 只读 finalPreview（240 行）→ 第 300 行的缺料 ASSIGN 看不到，BUG-1220 用例红；改 finalFull 后绿。BUG-1220
+  // 负例留证 2026-12-27：citation section 只停「。」不认全角「！」「？」，吞后文，BUG-1222 用例红；补全角停表后绿。BUG-1222
+  // 负例留证 2026-12-27：readFinalFull 两支都 return text、eof 被丢 → 2000 行截断静默，BUG-1223 用例红；带 eof 告警后绿。BUG-1223
+  // 负例留证 2026-12-27：brief 路径匹配把紧贴路径的 CJK 正文整段吞掉，BUG-1221 用例红；ASCII 路径字符集后绿。BUG-1221
+  // 负例留证 2026-12-27：brief sanitize 只剥 .dsh-company 前缀 → drafts/cfo.md#… 原样外发，BUG-1224 用例红；清相对引用后绿。BUG-1224
+  it('BUG-1219 / BUG-1225：recentMotions 把 date-pending 排最后；历史全员写法归一（全职能=五人，全员+…=六人）', async () => {
+    const ledgerMd = [
+      '| slug | 日期 | 类型 | 参与 | 墙钟 | 成品 | 一句话结论 |',
+      '|---|---|---|---|---|---|---|',
+      ...Array.from({ length: 9 }, (_, i) => `| d-${String(i + 1).padStart(2, '0')} | 2026-10-${String(i + 1).padStart(2, '0')} | decision | CFO | 1m | ✅ | cfo 日程${String(i + 1)} |`),
+      '| d-pending | date-pending | decision | CFO | 1m | ✅ | 待补给日期 |',
+      '| h-allplus | 2026-11-01 | decision | 全员+交叉核对 | 1m | ✅ | 全员合写 |',
+      '| h-func | 2026-11-02 | decision | CEO+全职能 | 1m | ✅ | 全职能旧写法 |',
+      '| h-five | 2026-11-03 | decision | 全员五人 | 1m | ✅ | 历史五人 |',
+    ].join('\n')
+    const mounted = await mountCompanyResources({
+      readCatalog: async () => ({ ok: true, eof: true, text: JSON.stringify({ schema: 1, entries: [] }) }),
+      readLedger: async () => ({ ok: true, eof: true, text: ledgerMd }),
+      readFilePreview: async () => null,
+      listDrafts: async () => [],
+      currentSessionId: () => 's-1' as SessionId,
+      openFinal: vi.fn(),
+      openCultivation: vi.fn(),
+      startRoleSession: vi.fn(),
+    })
+    try {
+      const collectMotionsByRole = async (role: 'cfo' | 'cmo') => {
+        const frames: unknown[] = []
+        const roleAddress = companyRoleAddress(role)
+        for await (const frame of mounted.providers.get(COMPANY_ROLE_PROTOCOL)!.open(
+          roleAddress, { signal: new AbortController().signal },
+        )) frames.push(frame)
+        const first = frames[0] as { value: { recentMotions: Array<{ slug: string; date: string }> } }
+        return first.value.recentMotions
+      }
+      const cfo = await collectMotionsByRole('cfo')
+      expect(cfo.map(r => r.slug)).toEqual(['h-five', 'h-func', 'h-allplus', 'd-09', 'd-08', 'd-07', 'd-06', 'd-05'])
+      expect(cfo.some(r => r.slug === 'd-pending')).toBe(false)
+      const cmo = await collectMotionsByRole('cmo')
+      // 「全员+…」= 六人 → CMO 参与；「全员五人」「全职能」是扩编前五人 → CMO 不参与。
+      expect(cmo.map(r => r.slug)).toEqual(['h-allplus'])
+    } finally {
+      await mounted.harness.dispose()
+    }
+  })
+
+  it('BUG-1220：缺料 ASSIGN 只在 finalFull（第 300 行）也渲染恢复卡', async () => {
+    const slug = '2026-12-27-b2-pending'
+    const prefix = Array.from({ length: 300 }, (_, i) => `line ${i}`).join('\n')
+    const assign = 'ASSIGN｜T1｜cfo｜外部数据｜deps: none｜status: pending-sources｜assumption: 暂按公开口径'
+    const address = companyMotionAddress('s-1' as SessionId, slug)
+    const snapshot = {
+      status: 'live' as const,
+      value: {
+        sessionId: 's-1' as SessionId,
+        slug,
+        kickoff: '2026-12-27',
+        type: 'decision',
+        result: 'completed',
+        summary: '结论',
+        finalPath: `${RUN_BUNDLE_PATHS.deliverables}/${slug}/final.md`,
+        finalPreview: `${prefix}\n\n…`,
+        finalFull: `${prefix}\n${assign}`,
+        drafts: [],
+        presented: true,
+        ledgered: true,
+        participants: 'CEO',
+        wallClock: '1m',
+      },
+      failure: undefined,
+    }
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    try {
+      await act(async () => {
+        root.render(createElement(MotionDossierTab, {
+          sessionId: 's-1' as SessionId,
+          useTabInfo: () => ({ tab: { id: 'tab-b2-pending', contentId: address } }),
+          useResource: () => snapshot,
+          openFinal: vi.fn(),
+          openCultivation: vi.fn(),
+          t: makeT(zh),
+        } as ComponentProps<typeof MotionDossierTab>))
+      })
+      expect(host.querySelector('[data-pending-sources-recovery]')).not.toBeNull()
+    } finally {
+      act(() => { root.unmount() })
+      host.remove()
+    }
+  })
+
+  it('BUG-1222：citation section 在全角「！」「？」处停止，不吞后文', () => {
+    const drafts = [{ name: 'cfo.md', path: 'drafts/cfo.md' }]
+    for (const stop of ['！', '？']) {
+      const citations = extractDraftCitations(`见 drafts/cfo.md#毛利底线${stop}后文`, drafts)
+      expect(citations[0]?.section).toBe('毛利底线')
+    }
+  })
+
+  it('BUG-1223：readFinalFull 带 eof；eof=false 时 motion 帧出现 finalTruncated 告警', async () => {
+    const slug = '2026-12-27-b2-final'
+    const catalogJson = JSON.stringify({
+      schema: 1,
+      generatedAt: '2026-12-27T00:00:00Z',
+      entries: [{
+        slug,
+        kickoff: '2026-12-27',
+        type: 'decision',
+        result: 'completed',
+        summary: '终稿',
+        root: RUN_BUNDLE_PATHS.deliverables,
+        dir: slug,
+        path: `${RUN_BUNDLE_PATHS.deliverables}/${slug}/final.md`,
+        ledgered: true,
+        presented: true,
+      }],
+    })
+    const mounted = await mountCompanyResources({
+      readCatalog: async () => ({ ok: true, eof: true, text: catalogJson }),
+      readLedger: async () => ({ ok: true, eof: true, text: '| slug | 日期 | 类型 | 参与 | 墙钟 | 成品 | 一句话结论 |\n|---|---|---|---|---|---|---|\n' }),
+      readFilePreview: async () => 'preview',
+      readFinalFull: async () => ({ text: 'full', eof: false }),
+      listDrafts: async () => [],
+      currentSessionId: () => 's-1' as SessionId,
+      openFinal: vi.fn(),
+      openCultivation: vi.fn(),
+      startRoleSession: vi.fn(),
+    })
+    try {
+      const frames: unknown[] = []
+      for await (const frame of mounted.providers.get(COMPANY_MOTION_PROTOCOL)!.open(
+        companyMotionAddress('s-1' as SessionId, slug), { signal: new AbortController().signal },
+      )) frames.push(frame)
+      const value = (frames[0] as { value: { partialWarnings?: Array<{ key: string }>; partialWarning?: string } }).value
+      expect(value.partialWarnings?.some(w => w.key === 'motion.finalTruncated')).toBe(true)
+      expect(value.partialWarning).toContain('2000')
+    } finally {
+      await mounted.harness.dispose()
+    }
+  })
+
+  it('BUG-1221 / BUG-1224：brief 路径后紧贴 CJK 不吞正文；drafts 相对引用与锚点被清理', () => {
+    const swallow = formatBusinessBrief({
+      slug: 'pricing',
+      summary: '见 .dsh-company/deliverables/x/final.md后按此执行',
+      finalPreview: null,
+    })
+    expect(swallow).toContain('后按此执行')
+    expect(swallow).not.toContain('.dsh-company/')
+    const punctuation = formatBusinessBrief({
+      slug: 'pricing',
+      summary: '见 .dsh-company/deliverables/x/final.md，后按此执行',
+      finalPreview: null,
+    })
+    expect(punctuation).toContain('后按此执行')
+
+    const leak = formatBusinessBrief({
+      slug: '2026-12-06-pricing',
+      summary: '定价：详见 drafts/cfo.md#毛利底线 的测算。',
+      finalPreview: '另见 `drafts/vp-sales.md` 与 cfo.md#毛利底线，以及 .dsh-company/deliverables/x/drafts/ceo.md。',
+    })
+    expect(leak).not.toContain('drafts/')
+    expect(leak).not.toContain('.md#')
   })
 
 })

@@ -126,6 +126,12 @@ export interface CompanyMotionResourceData {
   readonly partialWarnings?: readonly ResourceWarningToken[] | undefined
 }
 
+/** BUG-1223：final 全文读的结果态——text 与 eof 一起回来（eof=false 必须变成可见告警）。 */
+export interface MotionFinalFullRead {
+  readonly text: string
+  readonly eof: boolean
+}
+
 export interface CompanyRoleRecentMotion {
   readonly slug: string
   readonly date: string
@@ -165,6 +171,10 @@ const HISTORICAL_FIVE_ROLE_IDS: ReadonlySet<RoleId> = new Set(ROLE_IDS.slice(0, 
 /** 台账参与列的两种集合写法（R2 禁 client 字面 CJK，故用码点）。 */
 const ALL_SIX_ROLES_LABEL = String.fromCharCode(0x5168, 0x5458, 0x516d, 0x4eba)
 const ALL_FIVE_ROLES_LABEL = String.fromCharCode(0x5168, 0x5458, 0x4e94, 0x4eba)
+/** 「全员」类历史写法（如 全员+交叉核对）与「全职能」旧标签（五角色时代）。 */
+const ALL_HANDS_PREFIX = String.fromCharCode(0x5168, 0x5458)
+const ALL_FUNCTIONS_LABEL = String.fromCharCode(0x5168, 0x804c, 0x80fd)
+const LEDGER_DATE_RE = /^\d{4}-\d{2}-\d{2}$/
 
 /** 动议 slug 的日期前缀（`2026-11-05-foo` → `2026-11-05`）；无前缀 = null。 */
 export function motionSlugDate(slug: string): string | null {
@@ -197,7 +207,8 @@ export function extractDraftCitations(
   if (typeof markdown !== 'string' || markdown.trim() === '' || drafts.length === 0) return []
   const found: MotionDraftCitation[] = []
   const seen = new Set<string>()
-  const CJK_STOP_CHARS = new Set([0x3001, 0x3002, 0x300b, 0x300d, 0xff09, 0xff0c, 0xff1a, 0xff1b])
+  // BUG-1222：全角「！」「？」也是 section 的终止符；缺了会把后文一并吞成 section。
+  const CJK_STOP_CHARS = new Set([0x3001, 0x3002, 0x300b, 0x300d, 0xff01, 0xff09, 0xff0c, 0xff1a, 0xff1b, 0xff1f])
   const clipAtCjkStop = (raw: string): string => {
     let end = 0
     while (end < raw.length && !CJK_STOP_CHARS.has(raw.charCodeAt(end))) {
@@ -261,19 +272,24 @@ export function formatBusinessBrief(
   const cleanTitle = motionSlugBase(data.slug).replace(/[-_]+/g, ' ').trim() || data.slug
   const ZH_OPEN_PAREN = String.fromCharCode(0xff08)
   const ZH_CLOSE_PAREN = String.fromCharCode(0xff09)
-  const PATH_STOP_CHARS = new Set([0x3002, 0xff0c, 0xff1b, 0xff1a, 0xff09, 0x3001])
   const FULLWIDTH_PIPE = String.fromCharCode(0xff5c)
   const assignLineRe = new RegExp(`^(?:[-*]\\s+)?ASSIGN\\s*[${FULLWIDTH_PIPE}|]`, 'i')
   const emptyZhParensRe = new RegExp(`${ZH_OPEN_PAREN}\\s*${ZH_CLOSE_PAREN}`, 'g')
   const stripFences = (raw: string): string => raw.replace(/```[\s\S]*?```/g, '')
-  const bundlePathRe = new RegExp(`${RUN_BUNDLE_DIR_RE}/[^\\s)]+`, 'g')
+  // BUG-1221：路径 token 只认 ASCII 路径字符——遇到 CJK 即停；否则紧贴路径的正文会被整段吞掉。
+  const pathStop = '\\s`\'"()\\[\\]\\uFF08\\uFF09\\u300C\\u300D\\u3010\\u3011\\u3001\\u3002\\uFF0C\\uFF1B\\uFF1A\\uFF01\\uFF1F'
+  const pathTail = `(?:#[^${pathStop}]+)?`
+  const bundlePathRe = new RegExp(`${RUN_BUNDLE_DIR_RE}/[A-Za-z0-9._~/%+@-]+${pathTail}`, 'g')
+  // BUG-1224：相对 drafts / deliverables 引用与 .md#锚 都不是外发内容（但不误伤 http(s) URL）。
+  const relativeRefRe = new RegExp(
+    `(^|[${pathStop}])(?:(?:\\.\\/)?(?:drafts|deliverables(?:-archive)?)/[A-Za-z0-9._/-]+\\.md${pathTail}|[A-Za-z0-9._-]+\\.md${pathTail})`,
+    'g',
+  )
   const sanitize = (raw: string): string => stripFences(raw)
-    .replace(bundlePathRe, (token) => {
-      let idx = 0
-      while (idx < token.length && !PATH_STOP_CHARS.has(token.charCodeAt(idx))) idx += 1
-      return idx < token.length ? token.slice(idx) : ''
-    })
+    .replace(bundlePathRe, '')
+    .replace(relativeRefRe, '$1')
     .replace(/\b(?:REQ|MR|PR|SR|DR|TC)-\d+\b/g, '')
+    .replace(/`\s*`/g, '')
     .replace(/\(\s*\)/g, '')
     .replace(emptyZhParensRe, '')
     .replace(/\s{2,}/g, ' ')
@@ -442,7 +458,8 @@ export function MotionDossierTab({
     () => (data === undefined ? [] : collectPendingSources({
       result: data.result,
       summary: data.summary,
-      markdown: [data.finalPreview, ceoDraftCachedText].filter((v): v is string => typeof v === 'string' && v.trim() !== '').join('\n\n') || undefined,
+      // BUG-1220：与 citations 同源——final 全文里（240 行之后）的 pending-sources 也必须被读到。
+      markdown: [data.finalFull ?? data.finalPreview, ceoDraftCachedText].filter((v): v is string => typeof v === 'string' && v.trim() !== '').join('\n\n') || undefined,
     })),
     [data, ceoDraftCachedText],
   )
@@ -1140,7 +1157,7 @@ export interface CompanyResourcesDeps {
   readonly readLedger: (sessionId: SessionId, signal: AbortSignal) => Promise<WorkspaceTextRead>
   readonly readFilePreview: (sessionId: SessionId, path: string, signal: AbortSignal) => Promise<string | null>
   /** BUG-1204：完整 final 读面（可选；缺席时引用退回 preview，旧调用方兼容）。 */
-  readonly readFinalFull?: ((sessionId: SessionId, path: string, signal: AbortSignal) => Promise<string | null>) | undefined
+  readonly readFinalFull?: ((sessionId: SessionId, path: string, signal: AbortSignal) => Promise<MotionFinalFullRead | null>) | undefined
   readonly listDrafts: (sessionId: SessionId, dirPath: string, signal: AbortSignal) => Promise<readonly CompanyMotionDraftEntry[]>
   readonly currentSessionId: () => SessionId | undefined
   readonly openFinal: (sessionId: SessionId, path: string) => void
@@ -1189,9 +1206,8 @@ export function makeMotionResourceReaders(
       if (!res.ok) return null
       const text: string | undefined = res.value.text
       if (typeof text !== 'string') return null
-      // 显式消费 eof（边界纪律）：截断时仍以已读前缀抽引用，不回到 240 行预览。
-      if (res.value.eof === false) return text
-      return text
+      // 显式消费 eof（边界纪律）：截断时仍以已读前缀抽引用，同时把 eof 带回给 loadMotionFrame 告警。
+      return { text, eof: res.value.eof !== false }
     },
     listDrafts: async (sessionId, dirPath, signal) => {
       const res = await workspaceFiles.list(leadOf(sessionId), dirPath, signal)
@@ -1388,10 +1404,14 @@ export function registerCompanyResources(ctx: ClientContext, deps: CompanyResour
         ? null
         : await deps.readFilePreview(parsed.sessionId, finalPath, signal)
           .catch(() => /* intentional-fallback: optional preview omitted when unreadable */ null)
-      const finalFull = finalPath === null || deps.readFinalFull === undefined
+      const finalFullRead = finalPath === null || deps.readFinalFull === undefined
         ? null
         : await deps.readFinalFull(parsed.sessionId, finalPath, signal)
           .catch(() => /* intentional-fallback: optional full-final read for citations omitted when unreadable */ null)
+      const finalFull = finalFullRead?.text ?? null
+      if (finalFullRead !== null && !finalFullRead.eof) {
+        warningTokens.push({ key: 'motion.finalTruncated', params: { limit: MOTION_FINAL_CITATIONS_READ_LIMIT } })
+      }
       if (isSignalAborted(signal)) {
         return { ok: false, error: makeResourceFailure(t('resource.motion.notFound'), 'resource.motion.notFound') }
       }
@@ -1473,6 +1493,9 @@ export function registerCompanyResources(ctx: ClientContext, deps: CompanyResour
                   // 只有全员六人才对当前六角色全匹配。不再用宽松的 /全员/ 把历史五人算成 CMO 参与。
                   if (row.roles.includes(ALL_SIX_ROLES_LABEL)) return true
                   if (row.roles.includes(ALL_FIVE_ROLES_LABEL)) return HISTORICAL_FIVE_ROLE_IDS.has(roleId)
+                  // BUG-1225：历史合写归一——「全员+…」= 当下六人；「全职能」是扩编前的五人全称。
+                  if (row.roles.includes(ALL_HANDS_PREFIX)) return true
+                  if (row.roles.includes(ALL_FUNCTIONS_LABEL)) return HISTORICAL_FIVE_ROLE_IDS.has(roleId)
                   if (/\ball\b/i.test(row.roles)) return true
                   for (const token of aliases) {
                     if (compact.includes(token)) return true
@@ -1480,7 +1503,14 @@ export function registerCompanyResources(ctx: ClientContext, deps: CompanyResour
                   return false
                 })
                 // BUG-1207：ledger 文件序不是日期序——按 date 降序取最近 8 条（同日期稳定保留文件序）。
-                .sort((left, right) => right.date.localeCompare(left.date))
+                // BUG-1219：date-pending 占位符比 '2026-…' 大，会排到第一挤掉真日期——无日期一律排最后。
+                .sort((left, right) => {
+                  const leftDated = LEDGER_DATE_RE.test(left.date)
+                  const rightDated = LEDGER_DATE_RE.test(right.date)
+                  if (leftDated !== rightDated) return leftDated ? -1 : 1
+                  if (!leftDated) return 0
+                  return right.date.localeCompare(left.date)
+                })
                 .slice(0, 8)
                 .map(row => ({ slug: row.slug, date: row.date, summary: row.summary }))
               : []
