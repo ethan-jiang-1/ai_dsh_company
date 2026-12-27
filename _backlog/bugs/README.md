@@ -64,13 +64,13 @@
 
 | 批 | 组 | 卡 | 共同根因 → 修法 | 序 | 证据 |
 |---|---|---|---|---|---|
-| B1 | a | 1212,1213,1218 | HQ 扫描在途/共享 ready 早于首轮/interface eof=false → loading + settled-ready + 截断边界 | 1 | — |
-| B1 | b | 1216,1217,1249 | stream attention 形状/每类 cap/历史目标无界 → files[].path + capped + 总 cap | 1 | — |
-| B1 | c | 1214,1215 | self 缺席回落 primary；清单不认 catalog-only → 拒绝不回落 + isSubagentEntry | 1 | — |
-| B1 | d | 1251,1256 | CTA 未选 attention 子视图；计数含 completion → select ops/attention + 只数待拍板 kind | 1 | — |
-| B2 | a | 1219,1225 | date-pending 排首；旧全员写法不匹配 → 占位排末 + 全员类归一（历史五人仍五人） | 2 | — |
-| B2 | b | 1220,1222,1223 | preview 只读 / eof 被忽略 / 全角停表缺 → finalFull + warning + 补全角 | 2 | — |
-| B2 | c | 1221,1224 | brief 路径吞 CJK / 漏 drafts 锚 → 路径字符集止 CJK + 清 drafts/锚 | 2 | — |
+| B1 | a | 1212,1213,1218 | HQ 扫描在途/共享 ready 早于首轮/interface eof=false → loading + settled-ready + 截断边界 | 1 || 09b64109 / 3440e8cc |
+| B1 | b | 1216,1217,1249 | stream attention 形状/每类 cap/历史目标无界 → files[].path + capped + 总 cap | 1 || 09b64109 |
+| B1 | c | 1214,1215 | self 缺席回落 primary；清单不认 catalog-only → 拒绝不回落 + isSubagentEntry | 1 || 09b64109 |
+| B1 | d | 1251,1256 | CTA 未选 attention 子视图；计数含 completion → select ops/attention + 只数待拍板 kind | 1 || 09b64109 |
+| B2 | a | 1219,1225 | date-pending 排首；旧全员写法不匹配 → 占位排末 + 全员类归一（历史五人仍五人） | 2 || b487f1fc / 71b54bc9 |
+| B2 | b | 1220,1222,1223 | preview 只读 / eof 被忽略 / 全角停表缺 → finalFull + warning + 补全角 | 2 || b487f1fc |
+| B2 | c | 1221,1224 | brief 路径吞 CJK / 漏 drafts 锚 → 路径字符集止 CJK + 清 drafts/锚 | 2 || 71b54bc9 |
 | B3 | a | 1226,1233 | 错误码复用 → 独立 code + 双语 | 3 | — |
 | B3 | b | 1227 | head 取最旧 3、展示最新 3 → 最新 HEAD_LIMIT 同源 | 3 | — |
 | B3 | c | 1228,1229,1231 | mine rejected 缺字段 / 高亮不进 Mine / handled 含 open → 补字段、传 highlightId、只数 processed/adopted | 3 | — |
