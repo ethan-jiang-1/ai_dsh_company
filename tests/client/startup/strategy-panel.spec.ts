@@ -48,8 +48,9 @@ function render(
   dict: Record<CompanyKey, string> = zh,
   optionsProblem: 'unreadable' | null = null,
   settingsProblem: 'corrupt' | 'unsupported' | 'unreadable' | null = null,
+  loaded = true,
 ): string {
-  const store = createStartupStore({ loaded: true, settings, options, optionsProblem, settingsProblem })
+  const store = createStartupStore({ loaded, settings, options, optionsProblem, settingsProblem })
   return renderToStaticMarkup(createElement(StrategyPanel, {
     sessionId: 'session-1',
     store,
@@ -1069,4 +1070,70 @@ describe('B4 · StrategyPanel 交互状态机（BUG-1192 / BUG-1211）', () => {
     expect(save).toHaveBeenCalledTimes(1)
     expect(host.textContent).toContain('disk busy')
   })
+  // 负例留证 2026-12-27：in-flight 时 pendingCommitRef 单槽覆盖 → 连选 productType/deliveryMode 前一项丢失，BUG-1234 用例红；队列逐条 drain 后绿。BUG-1234
+  // 负例留证 2026-12-27：optionsUnreadable 时用 EMPTY options 判 invalid → 已存值误报「公司内容里已经没有这个值」，BUG-1235 用例红；跳过 invalid 后绿。BUG-1235
+  // 负例留证 2026-12-27：StrategyPanel 不看 face.loaded → 首读前渲染「自动」假值与 noOptions，BUG-1236 用例红；loaded=false 只出加载中文案后绿。BUG-1236
+  it('BUG-1234：在途保存时连选 productType 与 deliveryMode，两项按序都发出（单槽不覆盖）', async () => {
+    const store = createStartupStore({
+      loaded: true,
+      settings: { ...EMPTY_STARTUP_SETTINGS, wiki: 'old/wiki' },
+      options: { ...EMPTY_STARTUP_OPTIONS, productTypes: ['alpha'], deliveryModes: ['gamma'] },
+    })
+    const resolvers: Array<(v: { ok: boolean }) => void> = []
+    const save = vi.fn((_sid: string, _field: string, _value: string | null) =>
+      new Promise<{ ok: boolean }>((resolve) => { resolvers.push(resolve) }))
+    const host = await mountPanel(store, save)
+    const input = host.querySelector('[data-field="wiki"] input') as HTMLInputElement
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, '/new/wiki')
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    await act(async () => { input.dispatchEvent(new FocusEvent('focusout', { bubbles: true })) })
+    expect(save).toHaveBeenCalledTimes(1)
+
+    await act(async () => { (host.querySelector('[data-strategy-select="productType"]') as HTMLButtonElement).click() })
+    const alpha = [...document.body.querySelectorAll('[role="menuitem"]')]
+      .find(el => el.textContent?.trim() === 'alpha') as HTMLElement | undefined
+    expect(alpha).toBeDefined()
+    await act(async () => { alpha?.click() })
+    await act(async () => { (host.querySelector('[data-strategy-select="deliveryMode"]') as HTMLButtonElement).click() })
+    const gamma = [...document.body.querySelectorAll('[role="menuitem"]')]
+      .find(el => el.textContent?.trim() === 'gamma') as HTMLElement | undefined
+    expect(gamma).toBeDefined()
+    await act(async () => { gamma?.click() })
+    expect(save).toHaveBeenCalledTimes(1)
+
+    await act(async () => {
+      resolvers[0]?.({ ok: true })
+      await Promise.resolve(); await Promise.resolve(); await Promise.resolve()
+    })
+    expect(save).toHaveBeenCalledTimes(2)
+    expect(save).toHaveBeenNthCalledWith(2, 'session-1', 'productType', 'alpha')
+    await act(async () => {
+      resolvers[1]?.({ ok: true })
+      await Promise.resolve(); await Promise.resolve(); await Promise.resolve()
+    })
+    expect(save).toHaveBeenCalledTimes(3)
+    expect(save).toHaveBeenNthCalledWith(3, 'session-1', 'deliveryMode', 'gamma')
+    await act(async () => { resolvers[2]?.({ ok: true }); await Promise.resolve() })
+  })
+
+  it('BUG-1235：options unreadable 时已存值不再误报 invalid，只出 unreadable 横幅', () => {
+    const html = render(
+      { ...EMPTY_STARTUP_SETTINGS, productType: 'business-software', deliveryMode: 'standard' },
+      EMPTY_STARTUP_OPTIONS,
+      zh,
+      'unreadable',
+    )
+    expect(html).toContain(zh['strategy.optionsUnreadable'])
+    expect(html).not.toContain(zh['strategy.invalid'])
+  })
+
+  it('BUG-1236：loaded=false 只显示加载中，不显示「自动」值行 / noOptions', () => {
+    const html = render(EMPTY_STARTUP_SETTINGS, EMPTY_STARTUP_OPTIONS, zh, null, null, false)
+    expect(html).toContain(zh['strategy.loading'])
+    expect(html).not.toContain(zh['strategy.noOptions'])
+    expect(html).not.toContain('data-field="wiki"')
+  })
+
 })

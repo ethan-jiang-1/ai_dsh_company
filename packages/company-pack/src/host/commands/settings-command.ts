@@ -77,7 +77,9 @@ export function parseSettingsCommand(rawInput: string): ParsedSettingsCommand {
   const raw = matched.slice(2, 3).join('').trim()
   // BUG-1051：宿主侧同样拒绝 \r/\n/\0 控制字符穿透 startup.json。
   if (/[\r\n\u0000]/.test(raw)) return { kind: 'error', code: 'usage' }
-  const value = raw === 'auto' ? null : raw
+  // BUG-1240：双引号包住的 auto 是字面目录名（不是清空哨兵）——client 对字面 auto 会发 \"auto\"。
+  const quoted = raw.length >= 2 && raw.startsWith('"') && raw.endsWith('"') ? raw.slice(1, -1) : null
+  const value = quoted !== null ? quoted : raw === 'auto' ? null : raw
   return { kind: 'set', field, value }
 }
 

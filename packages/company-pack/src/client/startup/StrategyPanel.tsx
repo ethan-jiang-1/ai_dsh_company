@@ -289,17 +289,18 @@ export function StrategyPanel(props: StrategyPanelProps): ReactNode {
       setBusy(false)
       // BUG-1211：切走/重载即作废旧 epoch 的 finally 与排队动作（A→B→A 的旧 save 不得解新 save 的 busy）。
       commitEpochRef.current += 1
-      pendingCommitRef.current = null
+      pendingCommitRef.current = []
     }
   }, [reload])
 
   const commitEpochRef = useRef(0)
-  const pendingCommitRef = useRef<{ readonly sessionId: SessionId; readonly action: () => Promise<SaveResult> } | null>(null)
+  // BUG-1234：在途保存的待办是队列（单槽会让连选两项时前一项被后一项静默覆盖）。
+  const pendingCommitRef = useRef<Array<{ readonly sessionId: SessionId; readonly action: () => Promise<SaveResult> }>>([])
 
   const commit = useCallback(async (action: () => Promise<SaveResult>): Promise<void> => {
     if (inFlightRef.current) {
       // BUG-1192：wiki blur 自动保存期间同级 select 不再 disabled；选中后的改动排队，等当前保存结束再跑。
-      pendingCommitRef.current = { sessionId, action }
+      pendingCommitRef.current.push({ sessionId, action })
       return
     }
     const targetSession = sessionId
@@ -313,7 +314,7 @@ export function StrategyPanel(props: StrategyPanelProps): ReactNode {
       if (!mountedRef.current || commitEpochRef.current !== epoch) return
       if (!result.ok) {
         // 盲审 blocker：保存失败时丢弃排队动作（不能让它自动执行并清掉失败提示）。
-        pendingCommitRef.current = null
+        pendingCommitRef.current = []
         setErrorState({ sessionId: targetSession, message: result.message })
         return
       }
@@ -323,23 +324,26 @@ export function StrategyPanel(props: StrategyPanelProps): ReactNode {
       await load(targetSession, controller.signal)
     } catch (cause) {
       if (!mountedRef.current || commitEpochRef.current !== epoch) return
-      pendingCommitRef.current = null
+      pendingCommitRef.current = []
       setErrorState({ sessionId: targetSession, message: errorMessage(cause) })
     } finally {
       if (mountedRef.current && commitEpochRef.current === epoch) {
         inFlightRef.current = false
         setBusy(false)
-        const pending = pendingCommitRef.current
-        pendingCommitRef.current = null
-        if (pending !== null && pending.sessionId === activeSessionRef.current) {
+        const pending = pendingCommitRef.current.shift()
+        if (pending !== undefined && pending.sessionId === activeSessionRef.current) {
           void commit(pending.action)
         }
       }
     }
   }, [load, sessionId])
 
-  const rows = startupRows(face.settings, face.options)
   const optionsUnreadable = face.optionsProblem === 'unreadable'
+  // BUG-1235：options 读坏（EMPTY）不是「内容里没有这个值」——此时不判 invalid，只出 unreadable 横幅。
+  const rawRows = startupRows(face.settings, face.options)
+  const rows = optionsUnreadable
+    ? rawRows.map(row => (row.field === 'wiki' ? row : { ...row, invalid: false }))
+    : rawRows
   // 设置文件坏了/读不到必须说（BUG-297）：此前静默折成 auto，看起来像「你从来没设过」。
   const settingsProblem = face.settingsProblem ?? null
   const nothingToPick = !optionsUnreadable && face.options.productTypes.length === 0 && face.options.deliveryModes.length === 0
@@ -347,6 +351,19 @@ export function StrategyPanel(props: StrategyPanelProps): ReactNode {
   const checkCurrent = face.settings.wiki !== null
     && face.options.wikiCheck.value === face.settings.wiki
     && face.options.wikiCheck.checkedAt !== null
+
+  if (!face.loaded) {
+    // BUG-1236：首读前 store 的 EMPTY 不是「全自动 / 没有可选项」——只渲染阅读中，不冒充实值。
+    return (
+      <PanelFrame title={t('tabs.strategy.label')} tone="structure" tabProps={props} refreshLabel={t('strategy.refresh')} compact={props.compact === true}>
+        <div className={cx(s['wk-strategy-panel'])}>
+          <h2 className={cx(s['wk-strategy-heading'])}>{t('strategy.title')}</h2>
+          <p className={cx(s['wk-strategy-sub'])}>{t('strategy.subtitle')}</p>
+          <p className={cx(s['wk-strategy-empty'])} data-strategy-loading="">{t('strategy.loading')}</p>
+        </div>
+      </PanelFrame>
+    )
+  }
 
   return (
     <PanelFrame title={t('tabs.strategy.label')} tone="structure" tabProps={props} refreshLabel={t('strategy.refresh')} compact={props.compact === true}>

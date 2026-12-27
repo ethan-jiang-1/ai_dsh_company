@@ -13,7 +13,8 @@
  * - 真 `dsh-web-app` + `@deepseek-ai/dsh-client-ui-agent-preset` 全包组合由 `tests/client/company-client-lifecycle-and-surface.spec.ts` 证明；
  * - 真 Chromium 几何/对比度与点击实况由 `probes/browser-visual/cdp-probe.ts` 与 `ui-scene.entry.ts` 证明。
  */
-import { act, createElement, type ComponentProps } from 'react'
+import { act, createElement, useSyncExternalStore, type ComponentProps } from 'react'
+import { createRoot } from 'react-dom/client'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 import { SessionId } from '@deepseek-ai/dsh-session'
@@ -28,9 +29,11 @@ import {
   registerCuratedPresetPicker,
 } from '../../../packages/company-pack/src/client/preset-picker/register-curated-preset-picker.ts'
 import { CuratedPresetSettingsSection } from '../../../packages/company-pack/src/client/preset-picker/CuratedPresetSettingsSection.tsx'
+import { CuratedPresetHeaderLabel } from '../../../packages/company-pack/src/client/preset-picker/CuratedPresetHeaderLabel.tsx'
 import { zh } from '../../../packages/company-pack/src/client/locales.ts'
 import { translateWithLocaleRuntime as translator } from '../../support/company-slot-runtime.ts'
 import type {
+  CuratedPresetSettingsState,
   AgentPresetRowLike,
   CuratedPresetSessionLike,
   PresetRosterRemoteLike,
@@ -658,5 +661,74 @@ describe('B4 · preset picker selectable / composed / 空 roster（BUG-1208 / BU
     resolveComposed({ ok: true, value: 'ceo' })
     await loading
     expect(c.store.getSnapshot().error).toEqual(expect.objectContaining({ reason: 'This session has already started' }))
+  })
+})
+
+// 负例留证 2026-12-27：header label 只订阅 snapshot.status → 同 status 的 roster 元数据刷新不重渲染（name/description 留旧值），BUG-1239 用例红；订阅整个快照后绿。BUG-1239
+// 负例留证 2026-12-27：composed fallback 首次成功后永久缓存 → composition 变了再 load 也不重读，BUG-1241 用例红；每次 load 重读 composed 后绿。BUG-1241
+describe('B4 · preset picker 元数据刷新与 composed 重读', () => {
+  it('BUG-1239：roster 元数据刷新（status 仍 ready）时 header label 的 name/description 跟着变', async () => {
+    let presets: AgentPresetRowLike[] = [
+      { id: 'ceo', isDefault: true, name: 'CEO Old', description: 'Old desc' },
+    ]
+    const ctrl = new CuratedPresetSettingsController(
+      { list: async () => ({ ok: true as const, value: { presets } }), select: async () => ({ ok: true as const, value: 'ceo' }) },
+      COMPANY_PRESET_PICKER_CONFIG,
+      () => undefined,
+      () => 'unavailable',
+    )
+    await ctrl.load()
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    const useCuratedPresetSettings = <S>(selector: (s: CuratedPresetSettingsState) => S): S =>
+      useSyncExternalStore(listener => ctrl.store.subscribe(listener), () => selector(ctrl.store.getSnapshot()))
+    try {
+      await act(async () => {
+        root.render(createElement(CuratedPresetHeaderLabel, {
+          sessionId: SessionId('s-header-1239'),
+          useSessions: (sel: (state: unknown) => unknown) => sel({
+            byId: {},
+            projectionsBySession: { 's-header-1239': { values: { agentPreset: 'ceo' } } },
+          }),
+          useCuratedPresetSettings,
+          allById: () => ctrl.allById,
+          load: async () => {},
+          resolveDisplay: (id: string, row?: AgentPresetRowLike) => ({
+            name: row?.name ?? id,
+            ...(row?.description === undefined ? {} : { description: row.description }),
+          }),
+          t: translator(zh),
+        } as ComponentProps<typeof CuratedPresetHeaderLabel>))
+      })
+      expect(host.textContent).toContain('CEO Old')
+      presets = [{ id: 'ceo', isDefault: true, name: 'CEO New', description: 'New desc' }]
+      await act(async () => { await ctrl.load() })
+      expect(host.textContent).toContain('CEO New')
+    } finally {
+      await act(async () => { root.unmount() })
+      host.remove()
+    }
+  })
+
+  it('BUG-1241：remote.composed 变化后再次 load，current 跟到新 preset；null 时清空不冒充旧值', async () => {
+    let composedValue: string | null = 'ceo'
+    const composed = vi.fn(async () => ({ ok: true as const, value: composedValue }))
+    const remote: PresetRosterRemoteLike = {
+      list: async () => ({ ok: true as const, value: { presets: ALL_15_PRESETS } }),
+      select: vi.fn(async (_sid: string, id: string) => ({ ok: true as const, value: id })),
+      composed,
+    }
+    const session: CuratedPresetSessionLike = { id: 's-imp-1241', blank: true, projectionValues: {} }
+    const c = new CuratedPresetSeatController(remote, COMPANY_PRESET_PICKER_CONFIG, () => session)
+    await c.load()
+    expect(c.store.getSnapshot().current).toBe('ceo')
+    composedValue = 'cfo'
+    await c.load()
+    expect(composed).toHaveBeenCalledTimes(2)
+    expect(c.store.getSnapshot().current).toBe('cfo')
+    composedValue = null
+    await c.load()
+    expect(c.store.getSnapshot().current).toBe('')
   })
 })

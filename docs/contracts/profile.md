@@ -49,7 +49,7 @@
 ## 项目启动策略（workspace 级）
 
 - **读写与作用域**：`.dsh-company/startup.json`（人改：`productType` / `deliveryMode` / `wiki`，`null` = 自动）+ 派生的 `startup-options.json`（host 枚举可用产品类型/交付模式与 `wikiCheck`）。workspace 锚定会话所在项目（Lead cwd / 子会话继承 parent cwd / 无 cwd 时回退 boot workspace）。
-- **控制与注入通道**：UI 经 `workspaceFiles` 读、经 `/company-settings set|reset|show` 写；`company:startup-settings`（order 501）活读注入、全自动为空串、support preset 跳过。
+- **控制与注入通道**：UI 经 `workspaceFiles` 读、经 `/company-settings set|reset|show` 写（`set <field> auto` 清空；字面值 `auto` 用双引号，如 `set wiki "auto"`）；`company:startup-settings`（order 501）活读注入、全自动为空串、support preset 跳过。
 - **`wiki` 指针校验**：本地目录指针（可绝对路径或在 workspace 外，不收 URL），host 核验三项——目录存在、是目录、存在普通文件 `index.md`（symlink 判真实目标）。结果落 `startup-options.json` 的 `wikiCheck`（带 `checkedAt`，盘上变更时重派生）；面板与 `/company-settings show` 点名失效原因，且仅当检查匹配当前值并带 `checkedAt` 时给出结论。
 - **`wiki` 注入档位与资产**：workspace 内 = 可写并附 ingest 回写纪律；workspace 外 = 只读且禁试写；失效 = 警示并要求先修。模板住 `content/wiki-template/`（拷贝即用，不进 manifest）；使用协议住 `presets/_shared/wiki/skills/consulting-the-knowledge-map/`（六角色共享，按需加载）。
 

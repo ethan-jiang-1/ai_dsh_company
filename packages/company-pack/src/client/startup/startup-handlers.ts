@@ -69,7 +69,9 @@ export function createStartupHandlers(deps: {
     if (value !== null && /[\r\n\u0000]/.test(value)) {
       return Promise.resolve({ ok: false, message: 'invalid control character in value' })
     }
-    return runSettingsCommand(sessionId, `/company-settings set ${field} ${value ?? 'auto'}`)
+    // BUG-1240：字面值 "auto" 用双引号与清空哨兵区分（host 解析后保留成真的目录名）。
+    const encoded = value === null ? 'auto' : value === 'auto' ? '"auto"' : value
+    return runSettingsCommand(sessionId, `/company-settings set ${field} ${encoded}`)
   }
 
   const resetStartup = (sessionId: SessionId): Promise<SaveResult> =>

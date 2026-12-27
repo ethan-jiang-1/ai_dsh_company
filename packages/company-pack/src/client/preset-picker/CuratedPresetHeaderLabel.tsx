@@ -33,8 +33,8 @@ export function CuratedPresetHeaderLabel({
     const row: DelegationSessionStoreLike = state
     return resolveSessionDisplayRole(String(sessionId), row)
   })
-  // Subscribe to settings store so roster metadata refresh updates non-allowlist fallback names.
-  useCuratedPresetSettings(snapshot => snapshot.status)
+  // BUG-1239：不能只订阅 status——同 status 的 roster 元数据刷新（allById 里 name/description）也要重渲染。
+  useCuratedPresetSettings(snapshot => snapshot)
 
   useEffect(() => {
     if (preset !== undefined) {

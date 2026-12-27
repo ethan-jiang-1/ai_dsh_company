@@ -1,3 +1,4 @@
+// 负例留证 2026-12-27：wiki 字面 auto 与清空哨兵共用 auto → 目录 auto 存不进去，BUG-1240 用例红；引号字面量协议后绿。BUG-1240
 // 负例留证 2026-11-27：去掉 loadStartup 的 signal.aborted 守卫 ⇒ 会话切换取消读取时直接覆写 startupStore 为 optionsProblem: unreadable（BUG-394）；还原后绿。BUG-394
 /** 启动策略 client 读写动作闭包包 (`createStartupHandlers`) 单测。 */
 import { describe, expect, it, vi } from 'vitest'
@@ -14,7 +15,7 @@ import {
 } from '../../../packages/company-pack/src/lib/startup/startup-settings.ts'
 
 describe('createStartupHandlers', () => {
-  it('loads startup settings & options into store and saves/resets via commands.execute', async () => {
+  it('BUG-1240：loads startup settings & options into store and saves/resets via commands.execute（wiki 字面 auto 加引号）', async () => {
     const store = createStartupStore()
     const execute = vi.fn(async (_sid: SessionId, line: string) => (
       line.includes('reset')
@@ -40,6 +41,9 @@ describe('createStartupHandlers', () => {
 
     await expect(handlers.saveStartup('s-1' as SessionId, 'productType', null)).resolves.toEqual({ ok: true })
     expect(execute).toHaveBeenCalledWith('s-1', '/company-settings set productType auto', [])
+    // BUG-1240：字面值 auto 要引号化，不能与清空哨兵混。
+    await expect(handlers.saveStartup('s-1' as SessionId, 'wiki', 'auto')).resolves.toEqual({ ok: true })
+    expect(execute).toHaveBeenCalledWith('s-1', '/company-settings set wiki "auto"', [])
 
     await expect(handlers.resetStartup('s-1' as SessionId)).resolves.toEqual({ ok: false, message: 'forbidden' })
   })

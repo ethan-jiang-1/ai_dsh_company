@@ -803,3 +803,82 @@ describe('BUG-1201 / BUG-1202：推荐选项契约与跳过路径', () => {
     }
   })
 })
+
+// B4 回归组：只读回看 skipped 标记 + 提交反馈随编辑清除。
+// 负例留证 2026-12-27：review 展开态对被跳过的题无「已跳过本题」标记，BUG-1237 用例红；补 review.skipped 文案后绿。BUG-1237
+// 负例留证 2026-12-27：updateCurrentDraft 不清 submission → 编辑后「请先答完」/失败提示仍挂着，BUG-1238 用例红；编辑清后绿。BUG-1238
+describe('B4 · BoardDecisionCard 回看与反馈状态', () => {
+  async function mountCard(pending: BoardDecisionPendingInteraction): Promise<{
+    host: HTMLDivElement
+    root: ReturnType<typeof createRoot>
+  }> {
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    await act(async () => {
+      root.render(createElement(BoardDecisionCard, {
+        sessionId: 's-1' as SessionId,
+        pendingInteraction: pending,
+        matched: pending,
+        t: makeT(zh),
+      } as ComponentProps<typeof BoardDecisionCard>))
+      await Promise.resolve()
+    })
+    return { host, root }
+  }
+
+  it('BUG-1237：只读回看里被跳过的题带「已跳过本题」标记', async () => {
+    const reviewPending = makeBoardPending({
+      key: 'question:s-1:review-skip-b4',
+      review: [{ id: 'decision-1', selected: [], custom: '' }],
+    })
+    const { host, root } = await mountCard(reviewPending)
+    try {
+      const mark = host.querySelector('[data-board-decision-skipped]')
+      expect(mark?.textContent).toContain(zh['boardDecision.skipped'])
+    } finally {
+      await act(async () => { root.unmount() })
+      host.remove()
+    }
+  })
+
+  it('BUG-1238：未答完提示随答题清除；提交失败后编辑答案清掉 error', async () => {
+    const answer = vi.fn().mockRejectedValueOnce(new Error('temporary disconnect'))
+    const base = makeBoardPending({ key: 'question:s-1:live-b4', answer })
+    const pending = makeBoardPending({
+      key: 'question:s-1:live-b4',
+      answer,
+      questions: [
+        base.questions[0]!,
+        { id: 'decision-2', question: 'Confirm launch date?', options: [{ label: 'Next Monday' }, { label: 'Next Friday' }] },
+      ],
+    })
+    const { host, root } = await mountCard(pending)
+    try {
+      const custom = host.querySelector('[data-board-decision-custom]') as HTMLTextAreaElement
+      await act(async () => {
+        custom.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true }))
+        await Promise.resolve()
+      })
+      expect(host.querySelector('[data-board-decision-unanswered-hint]')).not.toBeNull()
+
+      const optionBtns = [...host.querySelectorAll(`.${boardDecisionCss['wk-decision-option-btn']}`)] as HTMLButtonElement[]
+      await act(async () => { optionBtns[0]?.click() })
+      const next = [...host.querySelectorAll('button')].find(b => b.textContent?.trim() === zh['boardDecision.nextQuestion'])
+      expect(next).toBeDefined()
+      await act(async () => { next?.click() })
+      const secondOptions = [...host.querySelectorAll(`.${boardDecisionCss['wk-decision-option-btn']}`)] as HTMLButtonElement[]
+      await act(async () => { secondOptions[0]?.click() })
+      expect(host.querySelector('[data-board-decision-unanswered-hint]')).toBeNull()
+
+      const submit = host.querySelector('[data-board-decision-submit]') as HTMLButtonElement
+      await act(async () => { submit.click(); await Promise.resolve(); await Promise.resolve() })
+      expect(host.querySelector('[role="alert"]')?.textContent).toContain('temporary disconnect')
+      await act(async () => { secondOptions[1]?.click() })
+      expect(host.querySelector('[role="alert"]')).toBeNull()
+    } finally {
+      await act(async () => { root.unmount() })
+      host.remove()
+    }
+  })
+})

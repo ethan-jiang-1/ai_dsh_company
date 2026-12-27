@@ -1,4 +1,5 @@
 // 负例留证 2026-11-13：去掉 dataBlocked 写前判断 ⇒「set 被拒」用例 success（BUG-121）；还原即绿。
+// 负例留证 2026-12-27：双引号字面 "auto" 与清空哨兵 auto 未区分 → 目录 auto 存不进去，BUG-1240 用例红；quoted literal 协议后绿。BUG-1240
 // 负例留证 2026-11-13：writeStartupSettings 直接 writeFileSync ⇒「startup.json 是目录」用例抛 EISDIR（BUG-133）；改 safe 写即绿。
 /**
  * `/company-settings` 命令（2026-11-12）：读写项目启动策略。
@@ -80,6 +81,11 @@ describe('parseSettingsCommand', () => {
       .toEqual({ kind: 'set', field: 'productType', value: 'business-software' })
     expect(parseSettingsCommand('set deliveryMode auto'))
       .toEqual({ kind: 'set', field: 'deliveryMode', value: null })
+  })
+
+  it('BUG-1240：双引号包住的 "auto" 是字面值；裸 auto 仍是清空哨兵', () => {
+    expect(parseSettingsCommand('set wiki "auto"')).toEqual({ kind: 'set', field: 'wiki', value: 'auto' })
+    expect(parseSettingsCommand('set wiki auto')).toEqual({ kind: 'set', field: 'wiki', value: null })
   })
 
   it('wiki 允许空格路径，且连续空格不被折叠（值取原始剩余串）', () => {

@@ -183,9 +183,14 @@ export class CuratedPresetSeatController {
     if (session !== undefined && presetOfSession(session) === undefined) {
       // BUG-1210：无记录 preset 的会话（importer / SDK-created）要用 composed 解析当前 composition，
       // 否则 current='' → 角色 chip 根本不渲染。
+      // BUG-1241：每次 load 都重读 composed（不能命中上次缓存就跳过——composition 可能已经变了）；
+      // 读不到时清掉旧缓存，不冒充旧值。
       const composedPreset = await this.readComposed(session.id)
       if (generation !== this.loadGeneration) return
       this.composed = composedPreset === undefined ? undefined : { sessionId: session.id, preset: composedPreset }
+    } else {
+      // 会话有了记录 preset / 没有当前会话：旧 composed 缓存不能继续挂在 presetOfSession 上。
+      this.composed = undefined
     }
     // 盲审 blocker：await composed 之后重读 error 快照——等待期间发生的 selection refusal 不能被旧快照抹掉。
     const currentError = this.store.getSnapshot().error

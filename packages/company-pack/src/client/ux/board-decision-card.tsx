@@ -438,6 +438,8 @@ function BoardDecisionCardBody({ matched, t }: BoardDecisionComposerProps): Reac
     if (isReadOnly || submitting || !canSubmit) return
     matched.engage?.()
     setDrafts(prev => prev.map((item, idx) => (idx === safeIndex ? updater(item) : item)))
+    // BUG-1238：任何答案编辑都清掉过时的提交失败文案与「请先答完」提示（vendor updateDraft 同款）。
+    setSubmission(prev => (prev.kind === 'idle' && !prev.showUnansweredHint ? prev : { kind: 'idle', showUnansweredHint: false }))
   }
 
   const toggleOption = (label: string): void => {
@@ -728,6 +730,10 @@ function BoardDecisionCardBody({ matched, t }: BoardDecisionComposerProps): Reac
               )
             })}
           </div>
+        ) : null}
+
+        {isReadOnly && currentDraft.skipped ? (
+          <p className={cx(s['wk-decision-hint'])} data-board-decision-skipped="">{t('boardDecision.skipped')}</p>
         ) : null}
 
         <div className={cx(s['wk-decision-custom-wrap'])}>
