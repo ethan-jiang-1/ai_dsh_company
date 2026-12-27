@@ -736,7 +736,7 @@ describe('BUG-1028：applyBootstrap 写闸前不得创建工作区目录', () =>
     }
   })
 
-  it('applyBootstrap replace 失败且父目录复检抛异常时走 warnUnlessMissingFile 且不误删 tmp', () => {
+  it('applyBootstrap replace 失败且父目录复检抛 ENOENT 保持静默、抛非 ENOENT 时记录告警且不误删 tmp', () => {
     const root = mkdtempSync(join(tmpdir(), 'bootstrap-recheck-'))
     const ws = join(root, 'ws')
     const subDir = join(ws, '.dsh-company/kb')
@@ -747,7 +747,7 @@ describe('BUG-1028：applyBootstrap 写闸前不得创建工作区目录', () =>
     })
     try {
       mkdirSync(subDir, { recursive: true })
-      const res = applyBootstrap({
+      const enoentRes = applyBootstrap({
         workspace: ws,
         contentDir: root,
         creates: 1,
@@ -755,9 +755,43 @@ describe('BUG-1028：applyBootstrap 写闸前不得创建工作区目录', () =>
         warnings: [],
         entries: [{ rel: '.dsh-company/kb/a.md', kind: 'file', action: 'create', mode: 'replace', payload: { kind: 'content', text: 'NEW' } }],
       })
-      expect(res.created).toEqual([])
-      expect(res.warnings.some(w => w.includes('simulated rename failure'))).toBe(true)
+      expect(enoentRes.created).toEqual([])
+      expect(enoentRes.warnings.some(w => w.includes('simulated rename failure'))).toBe(true)
       expect(renameSpy).toHaveBeenCalledTimes(1)
+      expect(warnSpy).not.toHaveBeenCalled()
+
+      mkdirSync(subDir, { recursive: true })
+      const origRealpath = safeFile.realpathStrict
+      let throwNextRealpath = false
+      const realpathSpy = vi.spyOn(safeFile, 'realpathStrict').mockImplementation((p: string) => {
+        if (throwNextRealpath) {
+          throwNextRealpath = false
+          throw Object.assign(new Error('permission denied'), { code: 'EACCES' })
+        }
+        return origRealpath(p)
+      })
+      const renameSpy2 = vi.spyOn(safeFile, 'renameHostPath').mockImplementationOnce(() => {
+        throwNextRealpath = true
+        throw new Error('simulated rename failure 2')
+      })
+      try {
+        const eaccesRes = applyBootstrap({
+          workspace: ws,
+          contentDir: root,
+          creates: 1,
+          skips: 0,
+          warnings: [],
+          entries: [{ rel: '.dsh-company/kb/b.md', kind: 'file', action: 'create', mode: 'replace', payload: { kind: 'content', text: 'NEW2' } }],
+        })
+        expect(eaccesRes.created).toEqual([])
+        expect(eaccesRes.warnings.some(w => w.includes('simulated rename failure 2'))).toBe(true)
+        expect(warnSpy.mock.calls.some(call =>
+          String(call[0]).includes('company-pack:bootstrap recheck parent'),
+        )).toBe(true)
+      } finally {
+        renameSpy2.mockRestore()
+        realpathSpy.mockRestore()
+      }
     } finally {
       renameSpy.mockRestore()
       warnSpy.mockRestore()

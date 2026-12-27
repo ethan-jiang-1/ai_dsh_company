@@ -1087,20 +1087,46 @@ function isIdentifierReference(node: ts.Identifier): boolean {
   return ts.isShorthandPropertyAssignment(parent) || Reflect.get(parent, 'name') !== node
 }
 
+function hasIntentionalFallbackComment(sf: ts.SourceFile, fullText: string, node: ts.Node): boolean {
+  const start = node.getStart(sf)
+  const end = node.getEnd()
+  return collectCommentRanges(sf, fullText).some(
+    range => range.pos >= start && range.end <= end
+      && fullText.slice(range.pos, range.end).includes('intentional-fallback:'),
+  )
+}
+
+function bindingDeclaresName(binding: ts.BindingName, name: string): boolean {
+  const names = new Set<string>()
+  collectBindingNames(binding, names)
+  return names.has(name)
+}
+
+function blockDirectlyDeclaresName(block: ts.Block, name: string): boolean {
+  for (const stmt of block.statements) {
+    if (ts.isVariableStatement(stmt)) {
+      for (const decl of stmt.declarationList.declarations) {
+        if (bindingDeclaresName(decl.name, name)) return true
+      }
+    } else if (ts.isFunctionDeclaration(stmt) && stmt.name?.text === name) {
+      return true
+    }
+  }
+  return false
+}
+
 function isDiscardedBindingReference(node: ts.Identifier): boolean {
   let expr: ts.Node = node
-  while (ts.isParenthesizedExpression(expr.parent)) {
+  while (
+    ts.isParenthesizedExpression(expr.parent)
+    || ts.isAsExpression(expr.parent)
+    || ts.isNonNullExpression(expr.parent)
+    || ts.isSatisfiesExpression(expr.parent)
+  ) {
     expr = expr.parent
   }
   const parent = expr.parent
-  if (
-    ts.isVoidExpression(parent)
-    && parent.expression === expr
-    && (
-      ts.isExpressionStatement(parent.parent)
-      || (ts.isArrowFunction(parent.parent) && parent.parent.body === parent)
-    )
-  ) {
+  if (ts.isVoidExpression(parent) && parent.expression === expr) {
     return true
   }
   if (ts.isExpressionStatement(parent) && parent.expression === expr) {
@@ -1119,6 +1145,16 @@ function isDiscardedBindingReference(node: ts.Identifier): boolean {
     const state = { aliasUsed: false }
     const scanAlias = (cur: ts.Node): void => {
       if (state.aliasUsed) return
+      if (ts.isFunctionLike(cur) && cur.parameters.some(p => bindingDeclaresName(p.name, aliasName))) {
+        return
+      }
+      if (ts.isCatchClause(cur) && cur.variableDeclaration !== undefined
+        && bindingDeclaresName(cur.variableDeclaration.name, aliasName)) {
+        return
+      }
+      if (ts.isBlock(cur) && cur !== scopeBlock && blockDirectlyDeclaresName(cur, aliasName)) {
+        return
+      }
       if (cur !== parent.name && ts.isIdentifier(cur) && cur.text === aliasName && isIdentifierReference(cur)) {
         if (!isDiscardedBindingReference(cur)) state.aliasUsed = true
         return
@@ -1175,12 +1211,7 @@ function classifyPromiseCatchCall(node: ts.Node, sf: ts.SourceFile, fullText: st
   if (!ts.isPropertyAccessExpression(callee) || callee.name.text !== 'catch') return 'none'
   const handler = node.arguments[0]
   if (handler === undefined || (!ts.isArrowFunction(handler) && !ts.isFunctionExpression(handler))) return 'none'
-  const handlerStart = handler.getStart(sf)
-  const handlerEnd = handler.getEnd()
-  const hasIntentionalComment = collectCommentRanges(sf, fullText).some(
-    range => range.pos >= handlerStart && range.end <= handlerEnd
-      && fullText.slice(range.pos, range.end).includes('intentional-fallback:'),
-  )
+  const hasIntentionalComment = hasIntentionalFallbackComment(sf, fullText, handler)
   const firstParam = handler.parameters[0]
   const isSilentBody = (): boolean => {
     if (ts.isBlock(handler.body)) {
@@ -1254,30 +1285,38 @@ function checkTypeEscapesAndSmells(
     // R4 hygiene smells (sync catch + Promise .catch silent swallows)
     if (ts.isCatchClause(node)) {
       const stmts = node.block.statements
-      const rawBlock = fullText.slice(node.block.getStart(sf), node.block.getEnd())
-      const hasFallbackTag = rawBlock.includes('intentional-fallback:')
+      const hasFallbackTag = hasIntentionalFallbackComment(sf, fullText, node.block)
       // BUG-1117 & 2026-12-24 破壁收口：空 catch、单条无副作用表达式（void 0 等）计 silentCatch；
       // 单条早返字面量（undefined/null/false/''/0/[]/{}）计 silentCatchReturn；
-      // 带 intentional-fallback 但未绑定 error 或绑定变量从未在块内引用（catch (_e)）计 unfilteredFallbackCatch。
+      // 带 intentional-fallback 但未绑定 error 或绑定变量从未在块内引用（catch (_e)）计 unfilteredFallbackCatch；
+      // 多语句纯弃置（仅 void / 弃置别名 / 尾随空返回）且未有效引用 error 同样计 unfilteredFallbackCatch。
       const onlyStmt = stmts[0]
       const isNoopCatch = stmts.length === 0 || (stmts.length === 1 && isTrivialNoopCatchStmt(onlyStmt))
-      const isTrivialReturn = stmts.length === 1
-        && onlyStmt !== undefined
-        && ts.isReturnStatement(onlyStmt)
-        && (onlyStmt.expression === undefined
-          || isTrivialFallbackReturnExpr(onlyStmt.expression)
-          || (ts.isArrayLiteralExpression(onlyStmt.expression) && onlyStmt.expression.elements.length === 0)
-          || (ts.isObjectLiteralExpression(onlyStmt.expression) && onlyStmt.expression.properties.length === 0))
+      const isTrivialReturnStmt = (stmt: ts.Statement): boolean => (
+        ts.isReturnStatement(stmt)
+        && (stmt.expression === undefined
+          || isSilentEmptyFallbackExpr(stmt.expression))
+      )
+      const isTrivialReturn = stmts.length === 1 && onlyStmt !== undefined && isTrivialReturnStmt(onlyStmt)
+      const isMultiStmtDiscardOnly = stmts.length >= 2 && stmts.every((stmt, idx) => {
+        if (idx === stmts.length - 1 && isTrivialReturnStmt(stmt)) return true
+        if (isTrivialNoopCatchStmt(stmt)) return true
+        if (ts.isVariableStatement(stmt)) {
+          return stmt.declarationList.declarations.every(
+            decl => decl.initializer !== undefined && ts.isIdentifier(decl.name),
+          )
+        }
+        return false
+      })
+      const unreferencedBinding = node.variableDeclaration === undefined
+        || !catchBindingReferencedInBlock(node.variableDeclaration, node.block)
       if (isNoopCatch && !hasFallbackTag) {
         metrics.silentCatch += 1
       } else if (isTrivialReturn && !hasFallbackTag) {
         fileSilentCatchReturn += 1
         metrics.silentCatchReturn += 1
       }
-      if (
-        hasFallbackTag
-        && (node.variableDeclaration === undefined || !catchBindingReferencedInBlock(node.variableDeclaration, node.block))
-      ) {
+      if ((hasFallbackTag && unreferencedBinding) || (!hasFallbackTag && isMultiStmtDiscardOnly && unreferencedBinding)) {
         fileUnfilteredFallbackCatch += 1
         metrics.unfilteredFallbackCatch += 1
       }

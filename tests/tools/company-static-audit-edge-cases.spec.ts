@@ -563,4 +563,44 @@ describe('company-static-audit · 破壁 2 收口（异步注释豁免与 void e
     expect(report.violations.some(v => v.rule === 'R4:hygiene-ratchet' && v.file === rel)).toBe(true)
     expect(report.violations.some(v => v.rule === 'R4:silent-promise-catch' && v.file === rel)).toBe(true)
   })
+
+  it('闭合二次盲审残留：外包括号 (void err)、断言/非空 void、if 分支 void、遮蔽别名、同步字符串伪造标记与多语句纯弃置 catch', () => {
+    const rel = 'packages/company-pack/src/host/r4-second-review-bypasses.ts'
+    const report = runVirtual(rel, `
+      export function badWrappedVoid(p: Promise<unknown>) {
+        return p.catch((err: unknown) => { (void err); return { ok: false as const, reason: 'read-failed' } })
+      }
+      export function badWrappedArrowVoid(p: Promise<unknown>) {
+        return p.catch((err: unknown) => /* intentional-fallback: x */ (void err))
+      }
+      export function badAsVoid(p: Promise<unknown>) {
+        return p.catch((err: unknown) => { void (err as unknown); return { ok: false as const, reason: 'read-failed' } })
+      }
+      export function badNonNullVoid(p: Promise<unknown>) {
+        return p.catch((err: unknown) => { void err!; return { ok: false as const, reason: 'read-failed' } })
+      }
+      export function badConditionalVoid(p: Promise<unknown>) {
+        return p.catch((err: unknown) => { if (false) void err; return { ok: false as const, reason: 'read-failed' } })
+      }
+      export function badShadowedAlias(p: Promise<unknown>) {
+        return p.catch((err: unknown) => {
+          const alias = err
+          const fn = (alias: number) => alias + 1
+          void fn
+          return { ok: false as const, reason: 'read-failed' }
+        })
+      }
+      export function badSyncWrappedVoid() {
+        try { throw new Error('x') } catch (err) { /* intentional-fallback: x */ (void err); return undefined }
+      }
+      export function badSyncStringMarker() {
+        try { throw new Error('x') } catch (err) { const tag = 'intentional-fallback: fake'; void tag; void err; return undefined }
+      }
+      export function badSyncMultiStmtDiscard() {
+        try { throw new Error('x') } catch (err) { void err; return undefined }
+      }
+    `, { baselines: { srcUnfilteredFallbackCatch: {}, srcSilentCatchReturn: {} }, r4Caps: { silentCatch: 0, silentPromiseCatch: 0 } })
+    expect(report.metrics.unfilteredFallbackCatch).toBe(9)
+    expect(report.violations.some(v => v.rule === 'R4:hygiene-ratchet' && v.file === rel)).toBe(true)
+  })
 })

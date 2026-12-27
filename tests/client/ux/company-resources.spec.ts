@@ -1160,9 +1160,9 @@ describe('Wave W2 company resource URIs & views', () => {
     document.body.append(host)
     const root = createRoot(host)
     await act(async () => {
-      root.render(createElement(MotionDossierTab, {
-        sessionId: 's-1' as SessionId,
-        useTabInfo: () => ({ tab: { id: 'tab-m3', contentId: address } }),
+      root.render(motionEl({
+        sessionId: asSessionId('s-1'),
+        useTabInfo: () => makeSidebarTabInfo(address, { tabId: 'tab-m3' }),
         useResource: () => snapshot,
         openFinal: vi.fn(),
         openCultivation: vi.fn(),
@@ -1171,7 +1171,7 @@ describe('Wave W2 company resource URIs & views', () => {
         requestRevision: (sid: SessionId, prompt: string) => { revisionPrompts.push({ sid, prompt }) },
         onCopyBrief: (text: string) => { copiedTexts.push(text) },
         t: makeT(zh),
-      } as ComponentProps<typeof MotionDossierTab>))
+      }))
     })
 
     // 1) Executive summary promoted at top & technical meta collapsed by default
@@ -1196,9 +1196,9 @@ describe('Wave W2 company resource URIs & views', () => {
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
     try {
       await act(async () => {
-        root.render(createElement(MotionDossierTab, {
-          sessionId: 's-1' as SessionId,
-          useTabInfo: () => ({ tab: { id: 'tab-m3', contentId: address } }),
+        root.render(motionEl({
+          sessionId: asSessionId('s-1'),
+          useTabInfo: () => makeSidebarTabInfo(address, { tabId: 'tab-m3' }),
           useResource: () => snapshot,
           openFinal: vi.fn(),
           openCultivation: vi.fn(),
@@ -1207,7 +1207,7 @@ describe('Wave W2 company resource URIs & views', () => {
           requestRevision: (sid: SessionId, prompt: string) => { revisionPrompts.push({ sid, prompt }) },
           onCopyBrief: () => Promise.reject(new Error('clipboard blocked')),
           t: makeT(zh),
-        } as ComponentProps<typeof MotionDossierTab>))
+        }))
       })
       const failCopyBtn = host.querySelector('[data-motion-copy-brief]') as HTMLButtonElement
       await act(async () => {
@@ -1216,6 +1216,7 @@ describe('Wave W2 company resource URIs & views', () => {
         await Promise.resolve()
       })
       expect(warnSpy.mock.calls.some(call => String(call[0]).includes('company:motion-copy'))).toBe(true)
+      expect(host.querySelector('[data-motion-copy-brief]')?.textContent).toBe(zh['resource.motion.briefCopyFailed'])
     } finally {
       warnSpy.mockRestore()
     }
@@ -1343,13 +1344,17 @@ describe('Wave W2 company resource URIs & views', () => {
     const root = createRoot(host)
     try {
       await act(async () => {
-        root.render(createElement(MotionDossierTab, {
-          sessionId: 's-1' as SessionId,
+        const tabInfo = makeSidebarTabInfo(address, { tabId: 'tab-wip' })
+        root.render(motionEl({
+          sessionId: asSessionId('s-1'),
           useTabInfo: () => ({
+            ...tabInfo,
             tab: {
-              id: 'tab-wip',
-              contentId: address,
-              actions: { bindCommands: (cmds: { refresh?: () => void }) => { boundMotionCommands = cmds; return () => {} } },
+              ...tabInfo.tab,
+              actions: {
+                ...tabInfo.tab.actions,
+                bindCommands: (cmds: { refresh?: () => void }) => { boundMotionCommands = cmds; return () => {} },
+              },
             },
           }),
           useResource: () => initialSnap,
@@ -1358,7 +1363,7 @@ describe('Wave W2 company resource URIs & views', () => {
           readDraftPreview,
           reloadResource,
           t: makeT(zh),
-        } as ComponentProps<typeof MotionDossierTab>))
+        }))
         await Promise.resolve()
       })
       // 1) Even while ceo.md read is still pending -> MUST default to first draft ('ceo.md') AND NOT stay on 'final'
@@ -1402,9 +1407,9 @@ describe('Wave W2 company resource URIs & views', () => {
 
       // 3) Empty final + empty drafts renders explicit empty state rather than null
       await act(async () => {
-        root.render(createElement(MotionDossierTab, {
-          sessionId: 's-1' as SessionId,
-          useTabInfo: () => ({ tab: { id: 'tab-empty', contentId: companyMotionAddress('s-1' as SessionId, 'empty-demo') } }),
+        root.render(motionEl({
+          sessionId: asSessionId('s-1'),
+          useTabInfo: () => makeSidebarTabInfo(companyMotionAddress(asSessionId('s-1'), 'empty-demo'), { tabId: 'tab-empty' }),
           useResource: () => ({
             status: 'live' as const,
             value: { ...initialSnap.value, slug: 'empty-demo', drafts: [], finalPath: null, finalPreview: null },
@@ -1414,7 +1419,7 @@ describe('Wave W2 company resource URIs & views', () => {
           openCultivation: vi.fn(),
           readDraftPreview,
           t: makeT(zh),
-        } as ComponentProps<typeof MotionDossierTab>))
+        }))
         await Promise.resolve()
       })
       expect(host.querySelector('[data-motion-preview-empty]')).not.toBeNull()
@@ -1423,13 +1428,17 @@ describe('Wave W2 company resource URIs & views', () => {
       let boundRoleCommands: { refresh?: () => void } | undefined
       const reloadRoleResource = vi.fn(async () => ({ status: 'live' as const, value: { roleId: 'vp-eng' as const, recentMotions: [{ slug: 'm-refreshed', date: '2026-12-07', summary: '新近动议' }] }, failure: undefined }))
       await act(async () => {
-        root.render(createElement(RoleProfileTab, {
-          sessionId: 's-1' as SessionId,
+        const roleTabInfo = makeSidebarTabInfo(companyRoleAddress('vp-eng'), { tabId: 'tab-role-r' })
+        root.render(roleEl({
+          sessionId: asSessionId('s-1'),
           useTabInfo: () => ({
+            ...roleTabInfo,
             tab: {
-              id: 'tab-role-r',
-              contentId: companyRoleAddress('vp-eng'),
-              actions: { bindCommands: (cmds: { refresh?: () => void }) => { boundRoleCommands = cmds; return () => {} } },
+              ...roleTabInfo.tab,
+              actions: {
+                ...roleTabInfo.tab.actions,
+                bindCommands: (cmds: { refresh?: () => void }) => { boundRoleCommands = cmds; return () => {} },
+              },
             },
           }),
           useResource: () => ({ status: 'live' as const, value: { roleId: 'vp-eng' as const, recentMotions: [] }, failure: undefined }),
@@ -1438,7 +1447,7 @@ describe('Wave W2 company resource URIs & views', () => {
           openMotion: vi.fn(),
           reloadResource: reloadRoleResource,
           t: makeT(zh),
-        } as ComponentProps<typeof RoleProfileTab>))
+        }))
       })
       expect(typeof boundRoleCommands?.refresh).toBe('function')
       await act(async () => { boundRoleCommands?.refresh?.(); await Promise.resolve(); await Promise.resolve() })
@@ -1511,14 +1520,14 @@ describe('Wave W2 company resource URIs & views', () => {
     const root = createRoot(host)
     try {
       await act(async () => {
-        root.render(createElement(MotionDossierTab, {
-          sessionId: 's-1' as SessionId,
-          useTabInfo: () => ({ tab: { id: 'tab-m', contentId: address } }),
+        root.render(motionEl({
+          sessionId: asSessionId('s-1'),
+          useTabInfo: () => makeSidebarTabInfo(address, { tabId: 'tab-m' }),
           useResource: () => snapshot,
           openFinal: vi.fn(),
           openCultivation: vi.fn(),
           t: makeT(zh),
-        } as ComponentProps<typeof MotionDossierTab>))
+        }))
       })
       expect(host.querySelector('[data-motion-citation="coo.md"]')).not.toBeNull()
     } finally {
@@ -1712,14 +1721,14 @@ describe('Wave W2 company resource URIs & views', () => {
     const root = createRoot(host)
     try {
       await act(async () => {
-        root.render(createElement(MotionDossierTab, {
-          sessionId: 's-1' as SessionId,
-          useTabInfo: () => ({ tab: { id: 'tab-b2-pending', contentId: address } }),
+        root.render(motionEl({
+          sessionId: asSessionId('s-1'),
+          useTabInfo: () => makeSidebarTabInfo(address, { tabId: 'tab-b2-pending' }),
           useResource: () => snapshot,
           openFinal: vi.fn(),
           openCultivation: vi.fn(),
           t: makeT(zh),
-        } as ComponentProps<typeof MotionDossierTab>))
+        }))
       })
       expect(host.querySelector('[data-pending-sources-recovery]')).not.toBeNull()
     } finally {
