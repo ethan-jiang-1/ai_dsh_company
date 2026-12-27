@@ -1549,21 +1549,30 @@ describe('Wave W2 company resource URIs & views', () => {
 
   // B2 回归组：卷宗读全文/抽取边界、角色参与史排序与旧写法、业务摘要路径边界。
   // 负例留证 2026-12-27：recentMotions 直接 date.localeCompare，date-pending 排首挤掉最新真日期，BUG-1219 用例红；占位日期排最后后绿。BUG-1219
-  // 负例留证 2026-12-27：只认精确 全员五人/六人，全员+交叉核对 / CEO+全职能 谁都不匹配，BUG-1225 用例红；全员类/全职能归一后绿。BUG-1225
+  // 负例留证 2026-12-27：只认精确 全员五人/六人，全员+交叉核对 不管日期全算六人；BUG-1225 用例红；按 2026-11-05 扩编日 curation 后绿。BUG-1225
   // 负例留证 2026-12-27：pendingSources 只读 finalPreview（240 行）→ 第 300 行的缺料 ASSIGN 看不到，BUG-1220 用例红；改 finalFull 后绿。BUG-1220
   // 负例留证 2026-12-27：citation section 只停「。」不认全角「！」「？」，吞后文，BUG-1222 用例红；补全角停表后绿。BUG-1222
   // 负例留证 2026-12-27：readFinalFull 两支都 return text、eof 被丢 → 2000 行截断静默，BUG-1223 用例红；带 eof 告警后绿。BUG-1223
-  // 负例留证 2026-12-27：brief 路径匹配把紧贴路径的 CJK 正文整段吞掉，BUG-1221 用例红；ASCII 路径字符集后绿。BUG-1221
+  // 负例留证 2026-12-27：brief 路径匹配把紧贴路径的 CJK 正文整段吞掉（含 #锚），BUG-1221 用例红；边界截断后绿。BUG-1221
   // 负例留证 2026-12-27：brief sanitize 只剥 .dsh-company 前缀 → drafts/cfo.md#… 原样外发，BUG-1224 用例红；清相对引用后绿。BUG-1224
-  it('BUG-1219 / BUG-1225：recentMotions 把 date-pending 排最后；历史全员写法归一（全职能=五人，全员+…=六人）', async () => {
+  const collectRoleMotions = async (
+    mounted: Awaited<ReturnType<typeof mountCompanyResources>>,
+    role: 'cfo' | 'cmo',
+  ): Promise<Array<{ slug: string; date: string }>> => {
+    const frames: unknown[] = []
+    for await (const frame of mounted.providers.get(COMPANY_ROLE_PROTOCOL)!.open(
+      companyRoleAddress(role), { signal: new AbortController().signal },
+    )) frames.push(frame)
+    const first = frames[0] as { value: { recentMotions: Array<{ slug: string; date: string }> } }
+    return first.value.recentMotions
+  }
+
+  it('BUG-1219：date-pending 排最后：前 8 条全是真实日期的最新 8 条', async () => {
     const ledgerMd = [
       '| slug | 日期 | 类型 | 参与 | 墙钟 | 成品 | 一句话结论 |',
       '|---|---|---|---|---|---|---|',
       ...Array.from({ length: 9 }, (_, i) => `| d-${String(i + 1).padStart(2, '0')} | 2026-10-${String(i + 1).padStart(2, '0')} | decision | CFO | 1m | ✅ | cfo 日程${String(i + 1)} |`),
       '| d-pending | date-pending | decision | CFO | 1m | ✅ | 待补给日期 |',
-      '| h-allplus | 2026-11-01 | decision | 全员+交叉核对 | 1m | ✅ | 全员合写 |',
-      '| h-func | 2026-11-02 | decision | CEO+全职能 | 1m | ✅ | 全职能旧写法 |',
-      '| h-five | 2026-11-03 | decision | 全员五人 | 1m | ✅ | 历史五人 |',
     ].join('\n')
     const mounted = await mountCompanyResources({
       readCatalog: async () => ({ ok: true, eof: true, text: JSON.stringify({ schema: 1, entries: [] }) }),
@@ -1576,21 +1585,39 @@ describe('Wave W2 company resource URIs & views', () => {
       startRoleSession: vi.fn(),
     })
     try {
-      const collectMotionsByRole = async (role: 'cfo' | 'cmo') => {
-        const frames: unknown[] = []
-        const roleAddress = companyRoleAddress(role)
-        for await (const frame of mounted.providers.get(COMPANY_ROLE_PROTOCOL)!.open(
-          roleAddress, { signal: new AbortController().signal },
-        )) frames.push(frame)
-        const first = frames[0] as { value: { recentMotions: Array<{ slug: string; date: string }> } }
-        return first.value.recentMotions
-      }
-      const cfo = await collectMotionsByRole('cfo')
-      expect(cfo.map(r => r.slug)).toEqual(['h-five', 'h-func', 'h-allplus', 'd-09', 'd-08', 'd-07', 'd-06', 'd-05'])
+      const cfo = await collectRoleMotions(mounted, 'cfo')
+      expect(cfo.map(r => r.slug)).toEqual(['d-09', 'd-08', 'd-07', 'd-06', 'd-05', 'd-04', 'd-03', 'd-02'])
       expect(cfo.some(r => r.slug === 'd-pending')).toBe(false)
-      const cmo = await collectMotionsByRole('cmo')
-      // 「全员+…」= 六人 → CMO 参与；「全员五人」「全职能」是扩编前五人 → CMO 不参与。
-      expect(cmo.map(r => r.slug)).toEqual(['h-allplus'])
+    } finally {
+      await mounted.harness.dispose()
+    }
+  })
+
+  it('BUG-1225：全员+… 随日期 curation（扩编前=五人、之后=六人）；全职能=五人', async () => {
+    const ledgerMd = [
+      '| slug | 日期 | 类型 | 参与 | 墙钟 | 成品 | 一句话结论 |',
+      '|---|---|---|---|---|---|---|',
+      '| pre-allplus | 2026-09-24 | decision | 全员+交叉核对 | 1m | ✅ | 旧五人全员 |',
+      '| pre-func | 2026-09-25 | decision | CEO+全职能 | 1m | ✅ | 全职能旧写法 |',
+      '| post-allplus | 2026-11-06 | decision | 全员+交叉核对 | 1m | ✅ | 新六人全员 |',
+      '| post-six | 2026-11-07 | decision | 全员六人 | 1m | ✅ | 显式六人 |',
+      '| post-five | 2026-11-08 | decision | 全员五人 | 1m | ✅ | 显式五人 |',
+    ].join('\n')
+    const mounted = await mountCompanyResources({
+      readCatalog: async () => ({ ok: true, eof: true, text: JSON.stringify({ schema: 1, entries: [] }) }),
+      readLedger: async () => ({ ok: true, eof: true, text: ledgerMd }),
+      readFilePreview: async () => null,
+      listDrafts: async () => [],
+      currentSessionId: () => 's-1' as SessionId,
+      openFinal: vi.fn(),
+      openCultivation: vi.fn(),
+      startRoleSession: vi.fn(),
+    })
+    try {
+      const cmo = await collectRoleMotions(mounted, 'cmo')
+      expect(cmo.map(r => r.slug)).toEqual(['post-six', 'post-allplus'])
+      const cfo = await collectRoleMotions(mounted, 'cfo')
+      expect(cfo.map(r => r.slug)).toEqual(['post-five', 'post-six', 'post-allplus', 'pre-func', 'pre-allplus'])
     } finally {
       await mounted.harness.dispose()
     }
@@ -1692,21 +1719,37 @@ describe('Wave W2 company resource URIs & views', () => {
     }
   })
 
-  it('BUG-1221 / BUG-1224：brief 路径后紧贴 CJK 不吞正文；drafts 相对引用与锚点被清理', () => {
-    const swallow = formatBusinessBrief({
+  it('BUG-1221：brief 路径后紧贴 CJK 不吞正文（含带 # 锚点时也一样）', () => {
+    const plain = formatBusinessBrief({
       slug: 'pricing',
       summary: '见 .dsh-company/deliverables/x/final.md后按此执行',
       finalPreview: null,
     })
-    expect(swallow).toContain('后按此执行')
-    expect(swallow).not.toContain('.dsh-company/')
+    expect(plain).toContain('后按此执行')
+    expect(plain).not.toContain('.dsh-company/')
     const punctuation = formatBusinessBrief({
       slug: 'pricing',
       summary: '见 .dsh-company/deliverables/x/final.md，后按此执行',
       finalPreview: null,
     })
     expect(punctuation).toContain('后按此执行')
+    const anchored = formatBusinessBrief({
+      slug: 'pricing',
+      summary: '见 .dsh-company/deliverables/x/final.md#毛利底线后按此执行',
+      finalPreview: null,
+    })
+    expect(anchored).toContain('后按此执行')
+    expect(anchored).not.toContain('.dsh-company/')
+    const relativeAnchored = formatBusinessBrief({
+      slug: 'pricing',
+      summary: '见 drafts/cfo.md#毛利底线后按此执行',
+      finalPreview: null,
+    })
+    expect(relativeAnchored).toContain('后按此执行')
+    expect(relativeAnchored).not.toContain('drafts/')
+  })
 
+  it('BUG-1224：brief 清 drafts / deliverables 相对引用与 .md#锚（紧贴中文、粗体、CJK 文件名），不伤 URL', () => {
     const leak = formatBusinessBrief({
       slug: '2026-12-06-pricing',
       summary: '定价：详见 drafts/cfo.md#毛利底线 的测算。',
@@ -1714,6 +1757,21 @@ describe('Wave W2 company resource URIs & views', () => {
     })
     expect(leak).not.toContain('drafts/')
     expect(leak).not.toContain('.md#')
+
+    const cjkAdjacent = formatBusinessBrief({ slug: 'pricing', summary: '详见drafts/cfo.md#毛利底线，后文', finalPreview: null })
+    expect(cjkAdjacent).not.toContain('drafts/')
+    expect(cjkAdjacent).toContain('后文')
+
+    const bold = formatBusinessBrief({ slug: 'pricing', summary: '详见 **drafts/cfo.md#毛利底线** 的测算。', finalPreview: null })
+    expect(bold).not.toContain('drafts/')
+    expect(bold).toContain('测算')
+
+    const cjkName = formatBusinessBrief({ slug: 'pricing', summary: '见 drafts/财务.md#毛利底线，后文', finalPreview: null })
+    expect(cjkName).not.toContain('drafts/')
+    expect(cjkName).toContain('后文')
+
+    const url = 'https://example.com/docs/a.md#section'
+    expect(formatBusinessBrief({ slug: 'pricing', summary: `参考 ${url}`, finalPreview: null })).toContain(url)
   })
 
 })

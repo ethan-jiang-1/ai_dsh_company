@@ -276,18 +276,21 @@ export function formatBusinessBrief(
   const assignLineRe = new RegExp(`^(?:[-*]\\s+)?ASSIGN\\s*[${FULLWIDTH_PIPE}|]`, 'i')
   const emptyZhParensRe = new RegExp(`${ZH_OPEN_PAREN}\\s*${ZH_CLOSE_PAREN}`, 'g')
   const stripFences = (raw: string): string => raw.replace(/```[\s\S]*?```/g, '')
-  // BUG-1221：路径 token 只认 ASCII 路径字符——遇到 CJK 即停；否则紧贴路径的正文会被整段吞掉。
-  const pathStop = '\\s`\'"()\\[\\]\\uFF08\\uFF09\\u300C\\u300D\\u3010\\u3011\\u3001\\u3002\\uFF0C\\uFF1B\\uFF1A\\uFF01\\uFF1F'
-  const pathTail = `(?:#[^${pathStop}]+)?`
-  const bundlePathRe = new RegExp(`${RUN_BUNDLE_DIR_RE}/[A-Za-z0-9._~/%+@-]+${pathTail}`, 'g')
-  // BUG-1224：相对 drafts / deliverables 引用与 .md#锚 都不是外发内容（但不误伤 http(s) URL）。
+  // BUG-1221：路径 token 在 .md 或明确边界处就停，不吞紧随其后的 CJK 正文（带 #锚 也一样）。
+  // BUG-1224：drafts / deliverables 相对引用（含 CJK 文件名、**粗体**包围、无空格紧贴中文）与 .md#锚 也要清。
+  const pathStop = '\\s`\'"()\\[\\]{}*<>|\\uFF08\\uFF09\\u300C\\u300D\\u3010\\u3011\\u3001\\u3002\\uFF0C\\uFF1B\\uFF1A\\uFF01\\uFF1F,;:!?'
+  // 锚点的文字部分不吞（'#毛利底线后按此执行' 无法在词内判边界）；只连 '#' 一起剥掉路径，后文原样留下。
+  const anchorTail = '#?'
+  const bundlePathRe = new RegExp(`${RUN_BUNDLE_DIR_RE}/[^${pathStop}]+?\\.md${anchorTail}`, 'g')
   const relativeRefRe = new RegExp(
-    `(^|[${pathStop}])(?:(?:\\.\\/)?(?:drafts|deliverables(?:-archive)?)/[A-Za-z0-9._/-]+\\.md${pathTail}|[A-Za-z0-9._-]+\\.md${pathTail})`,
+    `(?<![A-Za-z0-9_./-])(?:\\.\\/)?(?:drafts|deliverables(?:-archive)?)/[^${pathStop}]+?\\.md${anchorTail}`,
     'g',
   )
+  const bareRefRe = new RegExp(`(?<![A-Za-z0-9_./-])[A-Za-z0-9_.-]+\\.md${anchorTail}`, 'g')
   const sanitize = (raw: string): string => stripFences(raw)
     .replace(bundlePathRe, '')
-    .replace(relativeRefRe, '$1')
+    .replace(relativeRefRe, '')
+    .replace(bareRefRe, '')
     .replace(/\b(?:REQ|MR|PR|SR|DR|TC)-\d+\b/g, '')
     .replace(/`\s*`/g, '')
     .replace(/\(\s*\)/g, '')
@@ -1493,8 +1496,12 @@ export function registerCompanyResources(ctx: ClientContext, deps: CompanyResour
                   // 只有全员六人才对当前六角色全匹配。不再用宽松的 /全员/ 把历史五人算成 CMO 参与。
                   if (row.roles.includes(ALL_SIX_ROLES_LABEL)) return true
                   if (row.roles.includes(ALL_FIVE_ROLES_LABEL)) return HISTORICAL_FIVE_ROLE_IDS.has(roleId)
-                  // BUG-1225：历史合写归一——「全员+…」= 当下六人；「全职能」是扩编前的五人全称。
-                  if (row.roles.includes(ALL_HANDS_PREFIX)) return true
+                  // BUG-1225：历史合写归一——「全员+…」随日期 curation：2026-11-05 扩编前只算历史五人，之后才是六人；
+                  // 「全职能」是扩编前的五人全称（老盘 2026-09-24 的「全员+交叉核对」也按五人算）。
+                  if (row.roles.includes(ALL_HANDS_PREFIX)) {
+                    const sixRoleEra = LEDGER_DATE_RE.test(row.date) && row.date >= '2026-11-05'
+                    return sixRoleEra || HISTORICAL_FIVE_ROLE_IDS.has(roleId)
+                  }
                   if (row.roles.includes(ALL_FUNCTIONS_LABEL)) return HISTORICAL_FIVE_ROLE_IDS.has(roleId)
                   if (/\ball\b/i.test(row.roles)) return true
                   for (const token of aliases) {
