@@ -13,7 +13,7 @@ import { writeFileSync } from 'node:fs'
 import { describe, expect, it, vi } from 'vitest'
 import { dagDependencyChain, DagPanel, fitScale, wrapTitle } from '../../../packages/company-pack/src/client/tabs/company-panels.tsx'
 import { PanelFrame } from '../../../packages/company-pack/src/client/tabs/company-tabs.tsx'
-import { DelegationFlowPanel, delegationFlowStateOf, inspectDelegationFlowNode } from '../../../packages/company-pack/src/client/tabs/DelegationFlowPanel.tsx'
+import { DelegationFlowPanel, inspectDelegationFlowNode } from '../../../packages/company-pack/src/client/tabs/DelegationFlowPanel.tsx'
 import { en } from '../../../packages/company-pack/src/client/locales.ts'
 import { buildDelegationTree, type DelegationNode } from '../../../packages/company-pack/src/lib/delegation/delegation-tree.ts'
 import { layoutDag } from '../../../packages/company-pack/src/lib/presence/dag.ts'
@@ -463,7 +463,9 @@ describe('B5 · DelegationFlowPanel terminal failure 状态点（BUG-1246）', (
         'child-run': { parentId: 'root', origin: 'subagent', running: true, projectionValues: {} },
       },
     }, 'root')
-    expect(delegationFlowStateOf(tree.nodes.find(node => node.id === 'child-fail')!)).toBe('warning')
-    expect(delegationFlowStateOf(tree.nodes.find(node => node.id === 'child-run')!)).toBe('ongoing')
+    const html = renderToStaticMarkup(createElement(DelegationFlowPanel, { tree }))
+    expect(html).toContain('worker-fail')
+    expect(html.match(/data-state="warning"/g)?.length).toBe(1)
+    expect(html).toContain('data-state="ongoing"')
   })
 })

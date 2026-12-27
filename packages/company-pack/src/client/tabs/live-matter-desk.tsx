@@ -529,8 +529,13 @@ export function LiveMatterDesk(props: OpsHubTabProps & { readonly t: CompanyT })
   const failedCount = seats.filter(seat => seat.status === 'failed').length
   const unknownCount = seats.filter(seat => seat.status === 'unknown').length
   // BUG-1242：seats 非空也不是唯一事实——activeDelegations 可能包含 wf:* / 尚无 seat 的在跑工作流。
-  // BUG-583 护栏：权威树已判 failed 的 seat 不算在途（1 个 failed 抵消 1 个过期的 activeDelegations）。
-  const pulseActive = Math.max(0, (pulse?.activeDelegations ?? 0) - failedCount)
+  // BUG-583 护栏：只扣「pulse 还报 running、权威树已判 failed」的 stale 部分；真 failed seat 不抵消仍在跑的 wf。
+  const treeById = new Map(tree.nodes.map(node => [node.id, node]))
+  const stalePulseSeats = (pulse?.seats ?? []).filter(seat =>
+    seat.status === 'running'
+    && authoritativeTreeSeatStatus(treeById.get(seat.childSessionId ?? seat.id)) === 'failed',
+  ).length
+  const pulseActive = Math.max(0, (pulse?.activeDelegations ?? 0) - stalePulseSeats)
   const activeCount = Math.max(seats.length > 0 ? runningSeatCount : reconciled.activeCount, pulseActive)
   const activeSince = activeCount > 0 ? pulse?.activeSince : undefined
 
@@ -614,7 +619,9 @@ export function LiveMatterDesk(props: OpsHubTabProps & { readonly t: CompanyT })
   const [redrawKey, setRedrawKey] = useState(0)
 
   const statusHeadline = activeCount > 0
-    ? t('ops.statusActive', { active: activeCount, done: doneCount })
+    ? (failedCount > 0 || unknownCount > 0
+      ? t('ops.statusActiveIssues', { active: activeCount, done: doneCount, failed: failedCount, unknown: unknownCount })
+      : t('ops.statusActive', { active: activeCount, done: doneCount }))
     : failedCount > 0
       ? t('ops.statusFailed', { failed: failedCount, done: doneCount })
       : unknownCount > 0

@@ -353,3 +353,36 @@ describe('B5 · useCompanyData 流窗口会话归属（BUG-1243）', () => {
     }
   })
 })
+
+// 负例留证 2026-12-27：streamError 是裸 state → 切会话首帧仍带上一会话的 boom-A，BUG-1243 盲审用例红；带 sessionId 归属后绿。BUG-1243
+describe('B5 · useCompanyData streamError 会话归属（BUG-1243 盲审）', () => {
+  it('BUG-1243 盲审：切会话首帧不带上一会话的 streamError', async () => {
+    const chB = channel([])
+    const follow = async function* (sid: SessionId, signal: AbortSignal): AsyncIterable<TeamStreamFrame> {
+      if (sid === 's-err-a') {
+        yield { kind: 'history', events: [] }
+        throw new Error('boom-A')
+      }
+      yield* chB.follow(sid, signal)
+    }
+    const store: SessionsStoreLike = {
+      projectionsBySession: {
+        's-err-a': { values: { agentTeam: { members: [], tasks: [] } } },
+        's-err-b': { values: { agentTeam: { members: [], tasks: [] } } },
+      },
+    }
+    const h = mountHarness({ sessionId: SessionId('s-err-a'), store, injected: injectedOf(follow), stream: true })
+    try {
+      await h.rerender({})
+      await h.rerender({})
+      expect(h.last().streamError).toContain('boom-A')
+      const before = h.snapshots.length
+      await h.rerender({ sessionId: SessionId('s-err-b') })
+      const after = h.snapshots.slice(before)
+      expect(after.length).toBeGreaterThan(0)
+      expect(after.every(snap => snap.streamError === null)).toBe(true)
+    } finally {
+      h.unmount()
+    }
+  })
+})

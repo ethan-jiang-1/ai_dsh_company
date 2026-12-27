@@ -126,7 +126,8 @@ export function useCompanyData(
   )
   const streamWindow = streamState.sessionId === sessionId ? streamState.window : EMPTY_STREAM_WINDOW
   const events = streamWindow.items
-  const [streamError, setStreamError] = useState<string | null>(null)
+  const [streamErrorState, setStreamErrorState] = useState<{ readonly sessionId: SessionId; readonly message: string } | null>(null)
+  const streamError = streamErrorState !== null && streamErrorState.sessionId === sessionId ? streamErrorState.message : null
 
   // team 态：Lead 会话的 Host 投影（0.2.2 任务板来自 agentTeam，名册来自 subagentCatalog v3 + byId）。
   const lead = leadOf(sessionId)
@@ -154,7 +155,7 @@ export function useCompanyData(
     if (!stream) return
     const controller = new AbortController()
     setStreamState({ sessionId, window: EMPTY_STREAM_WINDOW })
-    setStreamError(null)
+    setStreamErrorState(null)
     void (async () => {
       try {
         for await (const frame of follow(sessionId, controller.signal)) {
@@ -166,7 +167,7 @@ export function useCompanyData(
         }
       } catch (cause) {
         if (!controller.signal.aborted) {
-          setStreamError(cause instanceof Error ? cause.message : String(cause))
+          setStreamErrorState({ sessionId, message: cause instanceof Error ? cause.message : String(cause) })
         }
       }
     })()

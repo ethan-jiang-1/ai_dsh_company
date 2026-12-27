@@ -84,7 +84,7 @@ describe('Wave W1 cohesive 2-hub tabs & tab menu actions', () => {
     const listDrafts = vi.fn(async () => ({
       items: [{ path: '.dsh-company/deliverables/m-1/drafts/mrd.md', slug: 'm-1', fileName: 'mrd.md' }],
       total: 1,
-      capped: 0,
+      remaining: 0,
     }))
     const useSessions = (sel: (s: unknown) => unknown) => sel({
       byId: {
@@ -529,7 +529,7 @@ describe('Wave W1 cohesive 2-hub tabs & tab menu actions', () => {
         listDrafts: vi.fn(async () => ({
           items: [{ path: `${RUN_BUNDLE_PATHS.deliverables}/2026-12-06-x/drafts/ceo.md`, slug: '2026-12-06-x', fileName: 'ceo.md' }],
           total: 1,
-          capped: 0,
+          remaining: 0,
         })),
         readDraftText: vi.fn(async () => 'ASSIGN｜T1｜vp-sales｜竞品报价单｜deps: none｜status: pending-sources｜assumption: 暂按目录价'),
       })))
@@ -1168,6 +1168,41 @@ describe('B5 · 本案现场状态汇总与草稿边界', () => {
     expect(host2.textContent).toContain(zh['ops.statusFailed'].replace('{failed}', '1').replace('{done}', '0'))
     expect(host2.textContent).not.toContain(zh['ops.statusIdle'])
     act(() => { root2.unmount() }); host2.remove()
+  })
+
+  it('BUG-1242 盲审：failed seat + activeDelegations=1（wf 还在跑）仍显示在途，并同时报遇阻', async () => {
+    const rt = baseRuntime()
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    const useSessionsWf = (sel: (s: unknown) => unknown) => sel({
+      byId: {
+        'lead-1242w': {
+          id: 'lead-1242w', running: true,
+          projectionValues: {
+            agentPreset: 'ceo',
+            subagentCatalog: [{ id: 'c-1242-wf', name: 'vp-eng', mode: 'continuable', label: 'VP-Eng' }],
+            companySessionPulse: {
+              revision: 2, activeDelegations: 1, activeSince: Date.now() - 5_000,
+              seats: [{ id: 'c-1242-wf', childSessionId: 'c-1242-wf', roleId: 'vp-eng', label: '技术', status: 'failed', mode: 'continuable' }],
+            },
+          },
+        },
+        'c-1242-wf': {
+          id: 'c-1242-wf', parentId: 'lead-1242w', origin: 'subagent', running: false,
+          projectionValues: { agentPreset: 'vp-eng', companyDelegationTerminal: { lastTurnEnd: 'error' } },
+        },
+      },
+      projectionsBySession: {},
+    })
+    try {
+      await act(async () => { root.render(createElement(OpsHubTab, opsProps(rt, { sessionId: 'lead-1242w', useSessions: useSessionsWf }))) })
+      expect(host.querySelector('[data-ops-elapsed]')).not.toBeNull()
+      expect(host.textContent).toContain('1 位推进中')
+      expect(host.textContent).toContain('1 位遇阻')
+    } finally {
+      act(() => { root.unmount() }); host.remove()
+    }
   })
 
   it('BUG-1244：row + tree node mode unknown 保持 unknown，不造 continuable', () => {
