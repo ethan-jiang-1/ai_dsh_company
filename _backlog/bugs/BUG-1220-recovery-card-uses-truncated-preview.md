@@ -1,12 +1,12 @@
 ---
-status: 调查中
+status: 修复就绪
 severity: P1
 opened: 2026-12-27
 ---
 
 # BUG-1220：缺料恢复卡仍只读 240 行 finalPreview：BUG-1204 的 finalFull 没接到 pendingSources
 
-> 严重级别：P1（同族漏接线：finalFull 第 240 行之后的 pending-sources 行读不到，恢复卡不出现）｜发现：2026-12-27｜状态：调查中
+> 严重级别：P1（同族漏接线：finalFull 第 240 行之后的 pending-sources 行读不到，恢复卡不出现）｜发现：2026-12-27｜状态：修复就绪
 >
 > 来源：[用户故事第三轮](../research/user-story-e2e-round3/README.md) · 缺陷总表 [2026-12-27-defect-tally](../research/user-story-e2e-round3/2026-12-27-defect-tally.md)
 
@@ -21,8 +21,8 @@ client 卷宗：`company-resources.tsx` MotionDossierTab 的 pendingSources 抽�
 ## 复现
 
 ```sh
-cd "$(git rev-parse --show-toplevel)" && npx vitest run --config _backlog/research/user-story-e2e-round3/probes/hunt-resources/vitest.config.ts _backlog/research/user-story-e2e-round3/probes/hunt-resources/pending-sources-truncation.spec.tsx --reporter=verbose
-# has recovery card: false（finalFull 第 300 行有 pending-sources）
+cd "$(git rev-parse --show-toplevel)" && npx vitest run tests/client/ux/company-resources.spec.ts -t "BUG-1220" --reporter=verbose
+# 修复前（红）：pending-sources ASSIGN 只在 finalFull 第 300 行 → 恢复卡不出现；修复后（绿）：pendingSources 走 finalFull 后恢复卡出现。
 ```
 
 ## 根因与证据

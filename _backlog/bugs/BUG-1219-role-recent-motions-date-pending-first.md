@@ -1,12 +1,12 @@
 ---
-status: 调查中
+status: 修复就绪
 severity: P1
 opened: 2026-12-27
 ---
 
 # BUG-1219：角色档案「近期参与动议」把 date-pending 排到最前，挤掉真正最新的动议
 
-> 严重级别：P1（用户可见事实错：近期列表第一条是 pending 占位、真正最近的被 slice 掉）｜发现：2026-12-27｜状态：调查中
+> 严重级别：P1（用户可见事实错：近期列表第一条是 pending 占位、真正最近的被 slice 掉）｜发现：2026-12-27｜状态：修复就绪
 >
 > 来源：[用户故事第三轮](../research/user-story-e2e-round3/README.md) · 缺陷总表 [2026-12-27-defect-tally](../research/user-story-e2e-round3/2026-12-27-defect-tally.md)
 
@@ -21,8 +21,8 @@ client 资源面板：`company-resources.tsx` 角色档案 recentMotions 排序�
 ## 复现
 
 ```sh
-cd "$(git rev-parse --show-toplevel)" && npx vitest run --config _backlog/research/user-story-e2e-round3/probes/hunt-resources/vitest.config.ts _backlog/research/user-story-e2e-round3/probes/hunt-resources/role-date-pending.spec.ts --reporter=verbose
-# recent = a-pending@date-pending, a-09…a-03；a-02 被丢
+cd "$(git rev-parse --show-toplevel)" && npx vitest run tests/client/ux/company-resources.spec.ts -t "BUG-1219" --reporter=verbose
+# 修复前（红）：recentMotions 把 date-pending 排最前挤掉最新真日期；修复后（绿）：前 8 条全为真实日期的最新 8 条。
 ```
 
 ## 根因与证据

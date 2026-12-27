@@ -1,12 +1,12 @@
 ---
-status: 调查中
+status: 修复就绪
 severity: P1
 opened: 2026-12-27
 ---
 
 # BUG-1221：formatBusinessBrief 把紧贴 .dsh-company 路径后的中文正文整段吞掉
 
-> 严重级别：P1（用户内容丢失：复制的一键业务摘要正文被抹掉）｜发现：2026-12-27｜状态：调查中
+> 严重级别：P1（用户内容丢失：复制的一键业务摘要正文被抹掉）｜发现：2026-12-27｜状态：修复就绪
 >
 > 来源：[用户故事第三轮](../research/user-story-e2e-round3/README.md) · 缺陷总表 [2026-12-27-defect-tally](../research/user-story-e2e-round3/2026-12-27-defect-tally.md)
 
@@ -21,8 +21,8 @@ client 资源面板：`formatBusinessBrief`（一键复制业务摘要）。
 ## 复现
 
 ```sh
-cd "$(git rev-parse --show-toplevel)" && npx vitest run --config _backlog/research/user-story-e2e-round3/probes/hunt-resources/vitest.config.ts _backlog/research/user-story-e2e-round3/probes/hunt-resources/brief-swallow.spec.ts --reporter=verbose
-# summary=... final.md后按此执行 → brief 丢失「后按此执行」
+cd "$(git rev-parse --show-toplevel)" && npx vitest run tests/client/ux/company-resources.spec.ts -t "BUG-1221" --reporter=verbose
+# 修复前（红）：final.md后按此执行 → 整段正文被吞；修复后（绿）：保留「后按此执行」。
 ```
 
 ## 根因与证据

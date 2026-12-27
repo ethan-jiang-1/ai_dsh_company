@@ -1,12 +1,12 @@
 ---
-status: 调查中
+status: 修复就绪
 severity: P1
 opened: 2026-12-27
 ---
 
 # BUG-1223：readFinalFull 显式忽略 eof：final 超过 2000 行时引用/待补仍静默截断
 
-> 严重级别：P1（静默截断：2000 行上限后无任何告警；同一表达式两分支都 return text）｜发现：2026-12-27｜状态：调查中
+> 严重级别：P1（静默截断：2000 行上限后无任何告警；同一表达式两分支都 return text）｜发现：2026-12-27｜状态：修复就绪
 >
 > 来源：[用户故事第三轮](../research/user-story-e2e-round3/README.md) · 缺陷总表 [2026-12-27-defect-tally](../research/user-story-e2e-round3/2026-12-27-defect-tally.md)
 
@@ -21,10 +21,8 @@ client 卷宗 reader（readFinalFull）→ citations / pendingSources。
 ## 复现
 
 ```sh
-cd "$(git rev-parse --show-toplevel)"
-nl -ba packages/company-pack/src/client/ux/company-resources.tsx | sed -n '1185,1196p'
-# 1193 if (res.value.eof === false) return text
-# 1194 return text      ← 两支都 return text，eof 被丢；warningTokens 无 finalFull 项
+cd "$(git rev-parse --show-toplevel)" && npx vitest run tests/client/ux/company-resources.spec.ts -t "BUG-1223" --reporter=verbose
+# 修复前（红）：readFinalFull 丢 eof → 2000 行截断静默；修复后（绿）：eof=false 进 motion 帧 finalTruncated 告警。
 ```
 
 ## 根因与证据

@@ -1,12 +1,12 @@
 ---
-status: 调查中
+status: 修复就绪
 severity: P2
 opened: 2026-12-27
 ---
 
 # BUG-1222：extractDraftCitations 的 section 不认全角「！」「？」，把后文吞成 section
 
-> 严重级别：P2（边界文案：section 包含后文，随后摘录匹配错）｜发现：2026-12-27｜状态：调查中
+> 严重级别：P2（边界文案：section 包含后文，随后摘录匹配错）｜发现：2026-12-27｜状态：修复就绪
 >
 > 来源：[用户故事第三轮](../research/user-story-e2e-round3/README.md) · 缺陷总表 [2026-12-27-defect-tally](../research/user-story-e2e-round3/2026-12-27-defect-tally.md)
 
@@ -21,8 +21,8 @@ client 资源面板：extractDraftCitations（附卷引用解析）。
 ## 复现
 
 ```sh
-cd "$(git rev-parse --show-toplevel)" && npx vitest run --config _backlog/research/user-story-e2e-round3/probes/hunt-resources/vitest.config.ts _backlog/research/user-story-e2e-round3/probes/hunt-resources/citation-fullwidth-stop.spec.ts --reporter=verbose
-# received section '毛利底线！后文' expected '毛利底线'
+cd "$(git rev-parse --show-toplevel)" && npx vitest run tests/client/ux/company-resources.spec.ts -t "BUG-1222" --reporter=verbose
+# 修复前（红）：section 吞进 ！/？ 后文；修复后（绿）：section 恰为「毛利底线」。
 ```
 
 ## 根因与证据

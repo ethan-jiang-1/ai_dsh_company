@@ -1,12 +1,12 @@
 ---
-status: 调查中
+status: 修复就绪
 severity: P2
 opened: 2026-12-27
 ---
 
 # BUG-1225：BUG-1206 修后只认精确「全员五人 / 全员六人」：其它历史写法不再匹配任何角色
 
-> 严重级别：P2（旧盘兼容：`全员+交叉核对`、`CEO+全职能` 等历史写法除 CEO alias 外无人匹配）｜发现：2026-12-27｜状态：调查中
+> 严重级别：P2（旧盘兼容：`全员+交叉核对`、`CEO+全职能` 等历史写法除 CEO alias 外无人匹配）｜发现：2026-12-27｜状态：修复就绪
 >
 > 来源：[用户故事第三轮](../research/user-story-e2e-round3/README.md) · 缺陷总表 [2026-12-27-defect-tally](../research/user-story-e2e-round3/2026-12-27-defect-tally.md)
 
@@ -21,9 +21,8 @@ client 资源面板：角色档案走 `row.roles` 的参与判定。
 ## 复现
 
 ```sh
-cd "$(git rev-parse --show-toplevel)"
-grep -nE "全员|全职能" tests/**/converge-rules.spec.ts 2>/dev/null | head
-sed -n '1471,1478p' packages/company-pack/src/client/ux/company-resources.tsx
+cd "$(git rev-parse --show-toplevel)" && npx vitest run tests/client/ux/company-resources.spec.ts -t "BUG-1225" --reporter=verbose
+# 修复前（红）：全员+交叉核对 / CEO+全职能 除 CEO 外无人匹配；修复后（绿）：全员+…=六人，全职能=五人，全员五人仍只五人。
 ```
 
 ## 根因与证据
