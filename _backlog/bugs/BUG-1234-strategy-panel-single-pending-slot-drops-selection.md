@@ -1,12 +1,12 @@
 ---
-status: 调查中
+status: 修复就绪
 severity: P1
 opened: 2026-12-27
 ---
 
 # BUG-1234：StrategyPanel 的 pending 队列只有一个槽：一次保存未完成时连选两项，前一项被静默覆盖丢掉
 
-> 严重级别：P1（用户选择静默丢失：改完 wiki 后连点 productType / deliveryMode，只保存后者）｜发现：2026-12-27｜状态：调查中
+> 严重级别：P1（用户选择静默丢失：改完 wiki 后连点 productType / deliveryMode，只保存后者）｜发现：2026-12-27｜状态：修复就绪
 >
 > 来源：[用户故事第三轮](../research/user-story-e2e-round3/README.md) · 缺陷总表 [2026-12-27-defect-tally](../research/user-story-e2e-round3/2026-12-27-defect-tally.md)
 
@@ -21,9 +21,8 @@ client StrategyPanel：blur autosave + 排队动作（commit / pendingCommitRef�
 ## 复现
 
 ```sh
-cd "$(git rev-parse --show-toplevel)" && npx vitest run --config _backlog/research/user-story-e2e-round3/probes/hunt-decision/vitest.config.ts _backlog/research/user-story-e2e-round3/probes/hunt-decision/queue-drop.spec.tsx --reporter=verbose
-# calls after first save resolves: ["session-1:wiki:/new/wiki","session-1:deliveryMode:gamma"]
-# 断言 productType=alpha 的那条 failed
+cd "$(git rev-parse --show-toplevel)" && npx vitest run tests/client/startup/strategy-panel.spec.ts -t "BUG-1234" --reporter=verbose
+# 修复前（红）：in-flight 保存时连选 productType/deliveryMode，前一项被单槽覆盖丢失；修复后（绿）：队列按序都发出。
 ```
 
 ## 根因与证据

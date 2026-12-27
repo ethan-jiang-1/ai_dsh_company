@@ -1,12 +1,12 @@
 ---
-status: 调查中
+status: 修复就绪
 severity: P1
 opened: 2026-12-27
 ---
 
 # BUG-1236：StrategyPanel 不看 face.loaded：首读前就渲染「自动」和「公司内容里还没有可选项」等假值
 
-> 严重级别：P1（初值冒充已读：loaded=false 的面板显示全自动 + 无选项）｜发现：2026-12-27｜状态：调查中
+> 严重级别：P1（初值冒充已读：loaded=false 的面板显示全自动 + 无选项）｜发现：2026-12-27｜状态：修复就绪
 >
 > 来源：[用户故事第三轮](../research/user-story-e2e-round3/README.md) · 缺陷总表 [2026-12-27-defect-tally](../research/user-story-e2e-round3/2026-12-27-defect-tally.md)
 
@@ -21,8 +21,8 @@ client StrategyPanel / startup face（loaded 语义）。
 ## 复现
 
 ```sh
-cd "$(git rev-parse --show-toplevel)" && npx vitest run --config _backlog/research/user-story-e2e-round3/probes/hunt-decision/vitest.config.ts _backlog/research/user-story-e2e-round3/probes/hunt-decision/loaded-and-review.spec.tsx -t "loaded" --reporter=verbose
-# unloaded store html contains strategy.noOptions 与「自动」假值
+cd "$(git rev-parse --show-toplevel)" && npx vitest run tests/client/startup/strategy-panel.spec.ts -t "BUG-1236" --reporter=verbose
+# 修复前（红）：loaded=false 渲染「自动」值行与 noOptions；修复后（绿）：只显示「正在读取启动策略…」。
 ```
 
 ## 根因与证据

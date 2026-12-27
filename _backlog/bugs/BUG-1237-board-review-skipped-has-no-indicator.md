@@ -1,12 +1,12 @@
 ---
-status: 调查中
+status: 修复就绪
 severity: P2
 opened: 2026-12-27
 ---
 
 # BUG-1237：BoardDecisionCard 只读回看看不到「已跳过本题」——skipped 虽算了却只在最小化摘要用
 
-> 严重级别：P2（回看缺标记：review 中跳过与空白看不出区别）｜发现：2026-12-27｜状态：调查中
+> 严重级别：P2（回看缺标记：review 中跳过与空白看不出区别）｜发现：2026-12-27｜状态：修复就绪
 >
 > 来源：[用户故事第三轮](../research/user-story-e2e-round3/README.md) · 缺陷总表 [2026-12-27-defect-tally](../research/user-story-e2e-round3/2026-12-27-defect-tally.md)
 
@@ -21,8 +21,8 @@ client BoardDecisionCard 只读回看（review）。
 ## 复现
 
 ```sh
-cd "$(git rev-parse --show-toplevel)" && npx vitest run --config _backlog/research/user-story-e2e-round3/probes/hunt-decision/vitest.config.ts _backlog/research/user-story-e2e-round3/probes/hunt-decision/loaded-and-review.spec.tsx -t "skipped" --reporter=verbose
-# review [{id:'q1',selected:[]}] → 无「已跳过本题」
+cd "$(git rev-parse --show-toplevel)" && npx vitest run tests/client/ux/board-decision-card.spec.ts -t "BUG-1237" --reporter=verbose
+# 修复前（红）：只读回看里被跳过的题没有「已跳过本题」标记；修复后（绿）：review skipped 有显式标记。
 ```
 
 ## 根因与证据

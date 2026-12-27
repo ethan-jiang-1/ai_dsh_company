@@ -1,12 +1,12 @@
 ---
-status: 调查中
+status: 修复就绪
 severity: P2
 opened: 2026-12-27
 ---
 
 # BUG-1235：startup-options 读不到时把已存的 productType/deliveryMode 误报为「公司内容里已经没有这个值」
 
-> 严重级别：P2（双错误提示：读坏被说成内容缺失）｜发现：2026-12-27｜状态：调查中
+> 严重级别：P2（双错误提示：读坏被说成内容缺失）｜发现：2026-12-27｜状态：修复就绪
 >
 > 来源：[用户故事第三轮](../research/user-story-e2e-round3/README.md) · 缺陷总表 [2026-12-27-defect-tally](../research/user-story-e2e-round3/2026-12-27-defect-tally.md)
 
@@ -21,8 +21,8 @@ client StrategyPanel：startupRows 的 invalid 判定。
 ## 复现
 
 ```sh
-cd "$(git rev-parse --show-toplevel)" && npx vitest run --config _backlog/research/user-story-e2e-round3/probes/hunt-decision/vitest.config.ts _backlog/research/user-story-e2e-round3/probes/hunt-decision/options-unreadable-invalid.spec.tsx --reporter=verbose
-# has unreadable banner: true / has false invalid copy: true
+cd "$(git rev-parse --show-toplevel)" && npx vitest run tests/client/startup/strategy-panel.spec.ts -t "BUG-1235" --reporter=verbose
+# 修复前（红）：options 不可读时把已存 productType/deliveryMode 误报成「公司内容里已经没有这个值」；修复后（绿）：只出 unreadable 横幅。
 ```
 
 ## 根因与证据

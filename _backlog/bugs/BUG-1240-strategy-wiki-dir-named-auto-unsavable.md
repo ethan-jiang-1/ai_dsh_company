@@ -1,12 +1,12 @@
 ---
-status: 调查中
+status: 修复就绪
 severity: P2
 opened: 2026-12-27
 ---
 
 # BUG-1240：wiki 目录名字面量叫 “auto” 永远存不进去（host 把 auto 解析成 null）
 
-> 严重级别：P2（边界值冲突：同名字面路径与「自动」哨兵共用一个词）｜发现：2026-12-27｜状态：调查中
+> 严重级别：P2（边界值冲突：同名字面路径与「自动」哨兵共用一个词）｜发现：2026-12-27｜状态：修复就绪
 >
 > 来源：[用户故事第三轮](../research/user-story-e2e-round3/README.md) · 缺陷总表 [2026-12-27-defect-tally](../research/user-story-e2e-round3/2026-12-27-defect-tally.md)
 
@@ -21,9 +21,8 @@ client startup handlers → host settings command（wiki 字段）。
 ## 复现
 
 ```sh
-cd "$(git rev-parse --show-toplevel)"
-sed -n '68,76p' packages/company-pack/src/client/startup/startup-handlers.ts
-grep -n "raw === 'auto'" packages/company-pack/src/host/commands/settings-command.ts
+cd "$(git rev-parse --show-toplevel)" && npx vitest run tests/client/startup/startup-handlers.spec.ts tests/host/commands/settings-command.spec.ts -t "BUG-1240" --reporter=verbose
+# 修复前（红）：wiki 字面目录名 auto 被清空哨兵吞掉；修复后（绿）：client 引号化 "auto"，host 解析成字面值，裸 auto 仍是清空。
 ```
 
 ## 根因与证据

@@ -1,12 +1,12 @@
 ---
-status: 调查中
+status: 修复就绪
 severity: P1
 opened: 2026-12-27
 ---
 
 # BUG-1241：agentPresets.composed fallback 首次成功后永久缓存：之后 composition 变了也不重读
 
-> 严重级别：P1（显示错角色：composed 缓存不再刷新，chip 仍显示旧 preset）｜发现：2026-12-27｜状态：调查中
+> 严重级别：P1（显示错角色：composed 缓存不再刷新，chip 仍显示旧 preset）｜发现：2026-12-27｜状态：修复就绪
 >
 > 来源：[用户故事第三轮](../research/user-story-e2e-round3/README.md) · 缺陷总表 [2026-12-27-defect-tally](../research/user-story-e2e-round3/2026-12-27-defect-tally.md)
 
@@ -21,11 +21,16 @@ client preset-picker：CuratedPresetSeatController.load / readComposed。
 ## 复现
 
 ```sh
-cd "$(git rev-parse --show-toplevel)"
-sed -n '158,190p' packages/company-pack/src/client/preset-picker/picker-store.ts
-# if (session !== undefined && presetOfSession(session) === undefined) { readComposed... }
-# 一旦 this.composed 写入，此后 presetOfSession 非 undefined → 不再重读
+cd "$(git rev-parse --show-toplevel)" && npx vitest run tests/client/preset-picker/curated-preset-picker.spec.ts -t "BUG-1241" --reporter=verbose
+# 复核（2026-12-27）：pre-B4 源码控制实跑 1 passed——load() 的 presetOfSession(...) 是模块级纯函数（不是 this.presetOfSession 缓存方法），
+# composed 每次 load 都会重读（current ceo→cfo→''）。原诊断前提被证伪；保留回归测试 + 清除 stale composed 的防御性小改。
 ```
+
+## 复核（2026-12-27，原诊断被证伪）
+
+- `load()` 条件里的 `presetOfSession(session)` 是模块级纯函数（只读 `session.projectionValues.agentPreset`），不是上面的私有缓存方法 `this.presetOfSession`。
+- pre-B4 控制实跑 `npx vitest run tests/client/preset-picker/curated-preset-picker.spec.ts -t "BUG-1241"` → 1 passed：composed 被调用 2 次，current 从 ceo → cfo → ''（不存在永久缓存）。
+- 仍保留两行防御性清理（会话有记录 preset / 无会话时清 `this.composed`）与回归测试当护栏；本卡按「证伪 + 护栏」收口。
 
 ## 根因与证据
 

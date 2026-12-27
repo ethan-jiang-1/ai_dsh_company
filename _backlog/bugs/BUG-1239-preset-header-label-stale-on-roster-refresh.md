@@ -1,12 +1,12 @@
 ---
-status: 调查中
+status: 修复就绪
 severity: P2
 opened: 2026-12-27
 ---
 
 # BUG-1239：CuratedPresetHeaderLabel 只订阅 snapshot.status：roster 刷新后 name/description 不更新
 
-> 严重级别：P2（stale label：同 status ready→ready 不再渲染）｜发现：2026-12-27｜状态：调查中
+> 严重级别：P2（stale label：同 status ready→ready 不再渲染）｜发现：2026-12-27｜状态：修复就绪
 >
 > 来源：[用户故事第三轮](../research/user-story-e2e-round3/README.md) · 缺陷总表 [2026-12-27-defect-tally](../research/user-story-e2e-round3/2026-12-27-defect-tally.md)
 
@@ -21,9 +21,8 @@ client preset-picker：header label 订阅。
 ## 复现
 
 ```sh
-cd "$(git rev-parse --show-toplevel)"
-sed -n '30,55p' packages/company-pack/src/client/preset-picker/CuratedPresetHeaderLabel.tsx
-# 选择器只返回 snapshot.status
+cd "$(git rev-parse --show-toplevel)" && npx vitest run tests/client/preset-picker/curated-preset-picker.spec.ts -t "BUG-1239" --reporter=verbose
+# 修复前（红）：roster 元数据刷新（status 仍 ready）时 header label 仍显示旧 name/description；修复后（绿）：订阅整个快照后跟着变。
 ```
 
 ## 根因与证据

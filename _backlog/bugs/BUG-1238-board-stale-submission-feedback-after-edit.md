@@ -1,12 +1,12 @@
 ---
-status: 调查中
+status: 修复就绪
 severity: P2
 opened: 2026-12-27
 ---
 
 # BUG-1238：BoardDecisionCard 提交失败/未答完的提示不会随编辑清除（vendor updateDraft 会清 error）
 
-> 严重级别：P2（状态残留：改了答案仍挂着「请先完成所有题目」/「提交失败」）｜发现：2026-12-27｜状态：调查中
+> 严重级别：P2（状态残留：改了答案仍挂着「请先完成所有题目」/「提交失败」）｜发现：2026-12-27｜状态：修复就绪
 >
 > 来源：[用户故事第三轮](../research/user-story-e2e-round3/README.md) · 缺陷总表 [2026-12-27-defect-tally](../research/user-story-e2e-round3/2026-12-27-defect-tally.md)
 
@@ -21,10 +21,8 @@ client BoardDecisionCard：submission / showUnansweredHint 状态机。
 ## 复现
 
 ```sh
-cd "$(git rev-parse --show-toplevel)"
-sed -n '437,445p' packages/company-pack/src/client/ux/board-decision-card.tsx
-sed -n '492,505p' packages/company-pack/src/client/ux/board-decision-card.tsx
-# updateCurrentDraft 不碰 submission；showUnansweredHint 渲染 ... || showUnansweredHint
+cd "$(git rev-parse --show-toplevel)" && npx vitest run tests/client/ux/board-decision-card.spec.ts -t "BUG-1238" --reporter=verbose
+# 修复前（红）：答完最后一题 / 编辑答案后过时提示不清；修复后（绿）：编辑清 error 与 unansweredHint。
 ```
 
 ## 根因与证据
