@@ -1,6 +1,6 @@
 # research/ · 归档研究题（L0 热池）
 
-从活跃区迁入的题目录：slug 与题名页原样保留；触发条件与模型见[活跃页](../../research/README.md)。本页独占本目录 L0 题名索引（共 50 题）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- <slug>`。归档总枢见 [`../README.md`](../README.md)。
+从活跃区迁入的题目录：slug 与题名页原样保留；触发条件与模型见[活跃页](../../research/README.md)。本页独占本目录 L0 题名索引（共 52 题）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- <slug>`。归档总枢见 [`../README.md`](../README.md)。
 
 归档是冻结证据，**不是实施授权**；引用归档材料不使研究「复活」。跨卡、长期仍需使用的现行参考不住这里——登记在 [`docs/README.md`](../../../docs/README.md) 与其实际 owner。
 
@@ -14,6 +14,8 @@
 
 | 名头 | 材料 | 历史消费者 | 产出的卡 | 归档 |
 |---|---|---|---|---|
+| [user-story-e2e-round3/](user-story-e2e-round3/README.md) · 用户故事第三轮端到端探索（28 张修复后的回归敲打：46 张缺陷卡 `BUG-1212..1257`，44 已修 + 2 已结非缺陷） | 5 份（含 probes/） | 用户 2026-12-27 委托 | [BUG-1212..1257（44 已修 + 2 已结非缺陷）](../fixed_bugs/README.md) | 2026-12-27 |
+| [user-story-e2e-round2/](user-story-e2e-round2/README.md) · 界面调整后的多样端到端探索（用户故事第二轮：28 条 Story Charter → 28 张缺陷卡 `BUG-1184..1211` 全部已修归档） | 5 份 | 用户 2026-12-27 委托 | [BUG-1184..1211（28 张，已修）](../fixed_bugs/README.md) | 2026-12-27 |
 | [deep-modules-and-layout-harvest/](deep-modules-and-layout-harvest/README.md) · 02-deep-modules-and-layout 消化：深模块透镜可借，目录入口门禁不照搬 | 4 份 | 用户 2026-12-26 委托；[2026-12-27 删除五只旧页签 issue](../settled_issues/2026-12-27-delete-legacy-five-tabs.md) 消费 | [2026-12-27 删除五只旧页签（C2）](../settled_issues/2026-12-27-delete-legacy-five-tabs.md)（仅 C2；其余候选留研究） | 2026-12-27 |
 | [shape-data-and-evals-pstack-05/](shape-data-and-evals-pstack-05/README.md) · 围绕两头 Schema 与验收塑形：全仓实证 × pstack 05 深度消化与验证计划 | 3 份 | 用户 2026-12-26 委托，并由以下 4 张问题卡消费（4 已结 / 0 活跃）：[W1 左头止血（P0·已结）](../settled_issues/2026-12-26-pstack05-w1-left-end-schema-and-write-safety.md) · [W2 右头 Eval 与双编辑（P0/P1·已结）](../settled_issues/2026-12-26-pstack05-w2-right-end-eval-integrity-and-double-edit.md) · [W3 智能体内容哈希与守卫下沉（P1·已结）](../settled_issues/2026-12-26-pstack05-w3-agent-content-hash-guards-and-skill-diet.md) · [W4 维护脚本与 Skill 瘦身（P2·已结）](../settled_issues/2026-12-26-pstack05-w4-maintenance-levers-and-skill-debloating.md) | [W1 左头止血（P0·已结）](../settled_issues/2026-12-26-pstack05-w1-left-end-schema-and-write-safety.md) · [W2 右头 Eval 与双编辑（P0/P1·已结）](../settled_issues/2026-12-26-pstack05-w2-right-end-eval-integrity-and-double-edit.md) · [W3 智能体内容哈希与守卫下沉（P1·已结）](../settled_issues/2026-12-26-pstack05-w3-agent-content-hash-guards-and-skill-diet.md) · [W4 维护脚本与 Skill 瘦身（P2·已结）](../settled_issues/2026-12-26-pstack05-w4-maintenance-levers-and-skill-debloating.md) | 2026-12-26 |
 | [sim-matrix-and-github-resources/](sim-matrix-and-github-resources/README.md) · `tools/sim/` 两轴占位矩阵与 GitHub Public 仓库云端资源利用调研（选定 P1 双面互锁占位 + 独立 L2 `sim-deploy.yml` + GHCR 滚动缓存 + 周频原生 ARM64） | 2 份 | 用户 2026-12-26 探索与 Owner 授权（[sim 注册表与 L2 工作流 Note](../../../notes/implemented/architecture/2026-12-26-sim-registry-and-cloud-l2-workflow.md)） | —（按授权直接落地阶段 1） | 2026-12-26 |

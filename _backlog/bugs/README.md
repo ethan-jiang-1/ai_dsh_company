@@ -11,9 +11,9 @@
 | 缺陷卡 | 严重级 | 状态 | 一句话 |
 |---|---|---|---|
 
-> 第十轮（2026-12-27，用户故事第三轮端到端探索；研究题名页 [user-story-e2e-round3](../research/user-story-e2e-round3/README.md)）：本轮入账 46 张 **BUG-1212..1257（21 P1 + 25 P2）**。用户同日授权系统化扫描并分批修复 → [6 批修复计划](../research/user-story-e2e-round3/2026-12-27-round3-fix-plan.md) 与下方「修复交接（第十轮）」。缺陷总表 = [2026-12-27-defect-tally](../research/user-story-e2e-round3/2026-12-27-defect-tally.md)。
+> 第十轮（2026-12-27，用户故事第三轮端到端探索；研究题名页 [user-story-e2e-round3](../_archive/research/user-story-e2e-round3/README.md)）：本轮入账 46 张 **BUG-1212..1257（21 P1 + 25 P2）**，46/46 已归档（44 已修 + 2 已结非缺陷）。用户同日授权系统化扫描并分批修复 → [6 批修复计划](../_archive/research/user-story-e2e-round3/2026-12-27-round3-fix-plan.md) 与下方「修复交接（第十轮）」。缺陷总表 = [2026-12-27-defect-tally](../_archive/research/user-story-e2e-round3/2026-12-27-defect-tally.md)。
 >
-> 第九轮（2026-12-27，用户故事第二轮端到端探索；研究题名页 [user-story-e2e-round2](../research/user-story-e2e-round2/README.md)）：本轮已入账 28 张（22 P1 + 6 P2）；用户同日授权系统化扫描并分批修复 → [5 批修复计划](../research/user-story-e2e-round2/2026-12-27-round2-fix-plan.md) 与下方「修复交接」。B1–B5 全部 28 张已修归档（2026-12-27）。
+> 第九轮（2026-12-27，用户故事第二轮端到端探索；研究题名页 [user-story-e2e-round2](../_archive/research/user-story-e2e-round2/README.md)）：本轮已入账 28 张（22 P1 + 6 P2）；用户同日授权系统化扫描并分批修复 → [5 批修复计划](../_archive/research/user-story-e2e-round2/2026-12-27-round2-fix-plan.md) 与下方「修复交接」。B1–B5 全部 28 张已修归档（2026-12-27）。
 >
 > 第八轮（2026-12-24，48 张 `BUG-1133..1180`：6 P0 + 42 P1，48/48 已全部修复并归档至 [fixed_bugs](../_archive/fixed_bugs/README.md)）：修复计划与记录见 [归档研究题名页](../_archive/research/bug-hunt-round8/README.md)。
 > 第七轮（2026-12-23，70 张 `BUG-1063..1132`：12 P0 + 58 P1，已修归档）：见 [bug-hunt-round7](../_archive/research/bug-hunt-round7/README.md) 与 [计划与聚类](../_archive/research/bug-hunt-round7/2026-12-23-round7-bug-hunt-plan.md)。
@@ -31,7 +31,7 @@
 
 ## 修复交接（第十轮，2026-12-27 用户授权全修）
 
-> 授权：用户 2026-12-27「一批一批来修」→ 覆盖 46 张（全部触 company-pack 公开行为 = 材料性；授权已覆盖）。计划全文 = [round3 修复计划](../research/user-story-e2e-round3/2026-12-27-round3-fix-plan.md)；每批「红→翻修复就绪→修→修复提交→独立盲审→归档」。
+> 授权：用户 2026-12-27「一批一批来修」→ 覆盖 46 张（全部触 company-pack 公开行为 = 材料性；授权已覆盖）。计划全文 = [round3 修复计划](../_archive/research/user-story-e2e-round3/2026-12-27-round3-fix-plan.md)；每批「红→翻修复就绪→修→修复提交→独立盲审→归档」。
 
 | 批 | 组 | 卡 | 共同根因 → 修法 | 序 | 证据 |
 |---|---|---|---|---|---|
