@@ -10,14 +10,6 @@
 
 | 缺陷卡 | 严重级 | 状态 | 一句话 |
 |---|---|---|---|
-| [BUG-1234](BUG-1234-strategy-panel-single-pending-slot-drops-selection.md) | P1 | 调查中 | StrategyPanel 的 pending 队列只有一个槽：一次保存未完成时连选两项，前一项被静默覆盖丢掉 |
-| [BUG-1235](BUG-1235-strategy-options-unreadable-false-invalid-copy.md) | P2 | 调查中 | startup-options 读不到时把已存的 productType/deliveryMode 误报为「公司内容里已经没有这个值」 |
-| [BUG-1236](BUG-1236-strategy-panel-ignores-loaded-state.md) | P1 | 调查中 | StrategyPanel 不看 face.loaded：首读前就渲染「自动」和「公司内容里还没有可选项」等假值 |
-| [BUG-1237](BUG-1237-board-review-skipped-has-no-indicator.md) | P2 | 调查中 | BoardDecisionCard 只读回看看不到「已跳过本题」——skipped 虽算了却只在最小化摘要用 |
-| [BUG-1238](BUG-1238-board-stale-submission-feedback-after-edit.md) | P2 | 调查中 | BoardDecisionCard 提交失败/未答完的提示不会随编辑清除（vendor updateDraft 会清 error） |
-| [BUG-1239](BUG-1239-preset-header-label-stale-on-roster-refresh.md) | P2 | 调查中 | CuratedPresetHeaderLabel 只订阅 snapshot.status：roster 刷新后 name/description 不更新 |
-| [BUG-1240](BUG-1240-strategy-wiki-dir-named-auto-unsavable.md) | P2 | 调查中 | wiki 目录名字面量叫 “auto” 永远存不进去（host 把 auto 解析成 null） |
-| [BUG-1241](BUG-1241-composed-preset-fallback-cached-forever.md) | P1 | 调查中 | agentPresets.composed fallback 首次成功后永久缓存：之后 composition 变了也不重读 |
 | [BUG-1242](BUG-1242-ops-headline-ignores-active-delegations.md) | P1 | 调查中 | 本案现场顶部在有 seat 时无视 activeDelegations：在跑的工作流被说成「已交稿 / 暂无在途协同」 |
 | [BUG-1243](BUG-1243-company-data-stream-window-not-session-scoped.md) | P1 | 调查中 | useCompanyData 的 streamWindow 未按会话归属：切换会话首帧把旧会话任务/活动并进新会话 |
 | [BUG-1244](BUG-1244-seat-unknown-mode-coerced-to-continuable.md) | P2 | 调查中 | mergeExecutiveSeats 把 presence 行的 unknown mode 强制成 continuable → 错显示「推门直聊」/错 mode |

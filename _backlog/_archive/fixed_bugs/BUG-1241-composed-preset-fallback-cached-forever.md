@@ -1,14 +1,16 @@
 ---
-status: 修复就绪
+status: 已修
 severity: P1
 opened: 2026-12-27
 ---
 
 # BUG-1241：agentPresets.composed fallback 首次成功后永久缓存：之后 composition 变了也不重读
 
-> 严重级别：P1（显示错角色：composed 缓存不再刷新，chip 仍显示旧 preset）｜发现：2026-12-27｜状态：修复就绪
+> 严重级别：P1（显示错角色：composed 缓存不再刷新，chip 仍显示旧 preset）｜发现：2026-12-27｜状态：已修（0a743349）｜授权：用户 2026-12-27（系统化扫描并分批修复 _backlog/bugs 46 张）｜审查：agent（独立盲审 0a743349）— PASS（BLOCKER=0；1241 按证伪+护栏收口，独立复验确认原诊断前提不成立）
 >
-> 来源：[用户故事第三轮](../research/user-story-e2e-round3/README.md) · 缺陷总表 [2026-12-27-defect-tally](../research/user-story-e2e-round3/2026-12-27-defect-tally.md)
+> 来源：[用户故事第三轮](../../research/user-story-e2e-round3/README.md) · 缺陷总表 [2026-12-27-defect-tally](../../research/user-story-e2e-round3/2026-12-27-defect-tally.md)
+>
+> **留痕**：commit 0a7433497eecbd0ce82915e99fb54d037ee023d7
 
 ## 症状
 
@@ -52,3 +54,10 @@ client store 单元。载体：`tests/client/preset-picker/*.spec.ts`。
 ## 已修判定
 
 remote.composed 变化后再次 load，current/chip 跟到新 preset；不出现旧缓存。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/client/preset-picker/picker-store.ts`、`tests/client/preset-picker/curated-preset-picker.spec.ts`
+- 红：控制实跑（pre-B4 源码未改、该回归测试已加）运行 `npx vitest run tests/client/preset-picker/curated-preset-picker.spec.ts -t "BUG-1241"` 实测 1 passed | 13 skipped (14)——原诊断被证伪（load() 的条件是模块级纯 presetOfSession，不是 this.presetOfSession 缓存；composed 每次 load 重读、current ceo→cfo→''）；本条按「证伪 + 防御性护栏」收口，无真实红。
+- 绿：运行 `npx vitest run tests/client/preset-picker/curated-preset-picker.spec.ts -t "BUG-1241"` 实测 1 passed | 13 skipped (14)；同批受影响 spec 与 typecheck/lint/dup 绿、全量 pnpm test 之后跑。
+- 提交：commit 0a7433497eecbd0ce82915e99fb54d037ee023d7

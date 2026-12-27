@@ -1,11 +1,19 @@
 # fixed_bugs/ · 已修复缺陷卡（L0 热池）
 
-从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 164 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN+`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
+从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 172 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN+`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
 
 ## L0 热池清单（按编号倒序）
 
 | BUG | 状态 | opened | 标题 |
 |---|---|---|---|
+| [BUG-1241](BUG-1241-composed-preset-fallback-cached-forever.md) | 已修 | 2026-12-27 | BUG-1241：agentPresets.composed fallback 首次成功后永久缓存：之后 composition 变了也不重读 |
+| [BUG-1240](BUG-1240-strategy-wiki-dir-named-auto-unsavable.md) | 已修 | 2026-12-27 | BUG-1240：wiki 目录名字面量叫 “auto” 永远存不进去（host 把 auto 解析成 null） |
+| [BUG-1239](BUG-1239-preset-header-label-stale-on-roster-refresh.md) | 已修 | 2026-12-27 | BUG-1239：CuratedPresetHeaderLabel 只订阅 snapshot.status：roster 刷新后 name/description 不更新 |
+| [BUG-1238](BUG-1238-board-stale-submission-feedback-after-edit.md) | 已修 | 2026-12-27 | BUG-1238：BoardDecisionCard 提交失败/未答完的提示不会随编辑清除（vendor updateDraft 会清 error） |
+| [BUG-1237](BUG-1237-board-review-skipped-has-no-indicator.md) | 已修 | 2026-12-27 | BUG-1237：BoardDecisionCard 只读回看看不到「已跳过本题」——skipped 虽算了却只在最小化摘要用 |
+| [BUG-1236](BUG-1236-strategy-panel-ignores-loaded-state.md) | 已修 | 2026-12-27 | BUG-1236：StrategyPanel 不看 face.loaded：首读前就渲染「自动」和「公司内容里还没有可选项」等假值 |
+| [BUG-1235](BUG-1235-strategy-options-unreadable-false-invalid-copy.md) | 已修 | 2026-12-27 | BUG-1235：startup-options 读不到时把已存的 productType/deliveryMode 误报为「公司内容里已经没有这个值」 |
+| [BUG-1234](BUG-1234-strategy-panel-single-pending-slot-drops-selection.md) | 已修 | 2026-12-27 | BUG-1234：StrategyPanel 的 pending 队列只有一个槽：一次保存未完成时连选两项，前一项被静默覆盖丢掉 |
 | [BUG-1233](BUG-1233-cultivation-invalid-context-token-wrong-copy.md) | 已修 | 2026-12-27 | BUG-1233：非法 contextToken 复用 bodyEmpty 错误码 → 显示「正文不能为空」而非「背景引用不合法」 |
 | [BUG-1232](BUG-1232-cultivation-zh-receipt-english-suffix.md) | 已修 | 2026-12-27 | BUG-1232：中文培养回执夹英文后缀：`(note: collaboration inbox update failed: …)` 未走 t() |
 | [BUG-1231](BUG-1231-cultivation-empty-inbox-counts-open-as-handled.md) | 已修 | 2026-12-27 | BUG-1231：空收件箱把「待对方处理」的 open 建议算进「已处理」（共 N 条，已处理的在下面） |

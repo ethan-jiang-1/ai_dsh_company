@@ -1,14 +1,16 @@
 ---
-status: 修复就绪
+status: 已修
 severity: P1
 opened: 2026-12-27
 ---
 
 # BUG-1234：StrategyPanel 的 pending 队列只有一个槽：一次保存未完成时连选两项，前一项被静默覆盖丢掉
 
-> 严重级别：P1（用户选择静默丢失：改完 wiki 后连点 productType / deliveryMode，只保存后者）｜发现：2026-12-27｜状态：修复就绪
+> 严重级别：P1（用户选择静默丢失：改完 wiki 后连点 productType / deliveryMode，只保存后者）｜发现：2026-12-27｜状态：已修（0a743349）｜授权：用户 2026-12-27（系统化扫描并分批修复 _backlog/bugs 46 张）｜审查：agent（独立盲审 0a743349）— PASS（BLOCKER=0；1241 按证伪+护栏收口，独立复验确认原诊断前提不成立）
 >
-> 来源：[用户故事第三轮](../research/user-story-e2e-round3/README.md) · 缺陷总表 [2026-12-27-defect-tally](../research/user-story-e2e-round3/2026-12-27-defect-tally.md)
+> 来源：[用户故事第三轮](../../research/user-story-e2e-round3/README.md) · 缺陷总表 [2026-12-27-defect-tally](../../research/user-story-e2e-round3/2026-12-27-defect-tally.md)
+>
+> **留痕**：commit 0a7433497eecbd0ce82915e99fb54d037ee023d7
 
 ## 症状
 
@@ -45,3 +47,10 @@ pending 改队列（逐条按序 drain，或在一次 reload 后合并最新值�
 ## 已修判定
 
 in-flight 中连选两个字段：两个 save 都发（或最终值正确落盘），reload 后都生效。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/client/startup/StrategyPanel.tsx`、`tests/client/startup/strategy-panel.spec.ts`
+- 红：修复前（未改产品代码、只加入带 BUG-1234 的回归测试）运行 `npx vitest run tests/client/startup/strategy-panel.spec.ts -t "BUG-1234"` 实测 1 failed | 35 skipped (36)（in-flight 保存时单槽覆盖，连选两项前一项丢失）；同一条命令修复后绿。
+- 绿：运行 `npx vitest run tests/client/startup/strategy-panel.spec.ts -t "BUG-1234"` 实测 1 passed | 35 skipped (36)；同批受影响 spec 与 typecheck/lint/dup 绿、全量 pnpm test 之后跑。
+- 提交：commit 0a7433497eecbd0ce82915e99fb54d037ee023d7
