@@ -209,8 +209,8 @@ export function rejectLine(id: string, reason: string, language: CultivationLang
   const copy = cultivationCopyFor(language)
   const trimmedId = id.trim()
   if (!isSafeCommandToken(trimmedId)) {
-    const msg = language === 'en' ? 'Invalid record id' : copy.problemReason
-    return { ok: false, problem: { field: 'reason', message: msg, code: 'reason' } }
+    // BUG-1226 同族：脏 id 不能再挂 reason code——resolveDraftProblem 会把真正原因盖成「要留一句理由」。
+    return { ok: false, problem: { field: 'reason', message: copy.problemUnsafeIdentifier, code: 'unsafeIdentifier' } }
   }
   const one = flattenReason(reason)
   if (one === '') return { ok: false, problem: { field: 'reason', message: copy.problemReason, code: 'reason' } }

@@ -148,8 +148,6 @@ export function CultivationAdopted({ board, records, recordsProblem = null, role
   readonly recordsProblem?: CultivationReadProblem | null | undefined
   readonly roleLabel?: (role: string) => string
   readonly readOnlyRole?: boolean | undefined
-  /** BUG-1229：刚提交的记录（含跨角色 suggestion，落在我提交的里）也高亮「刚记下」。 */
-  readonly highlightId?: string | null | undefined
 }) {
   const lang = useCultivationLanguage()
   const CULTIVATION_COPY = cultivationCopyFor(lang)

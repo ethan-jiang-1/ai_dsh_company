@@ -372,6 +372,18 @@ describe('B3-a · 校验文案不再错用 workTooLong / bodyEmpty', () => {
     expect(resolveDraftProblem(draft.problem, 'zh')).not.toContain('2000')
   })
 
+  it('BUG-1226：同族 rejectLine 非法 id 也返回专属文案（不是「拒绝要留一句理由」）', () => {
+    for (const lang of ['zh', 'en'] as const) {
+      const draft = rejectLine('bad id', 'why', lang)
+      expect(draft.ok).toBe(false)
+      if (draft.ok) return
+      expect(draft.problem.code).toBe('unsafeIdentifier')
+      const shown = resolveDraftProblem(draft.problem, lang)
+      expect(shown).toBe(cultivationCopyFor(lang).problemUnsafeIdentifier)
+      expect(shown).not.toBe(cultivationCopyFor(lang).problemReason)
+    }
+  })
+
   it('BUG-1233：非法 contextToken 显示背景引用不合法文案（不是正文为空）', () => {
     const draft = correctLine('期望行为', '正文', 'bad token', undefined, 'zh')
     expect(draft.ok).toBe(false)
