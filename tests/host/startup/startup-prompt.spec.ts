@@ -138,9 +138,9 @@ function mount(bootWorkspace: string, cwd: string | undefined, preset?: string) 
       },
     },
   }
-  registerStartupSettings(ctx as never, bootWorkspace, {
+  Reflect.apply(registerStartupSettings, undefined, [ctx, bootWorkspace, {
     watch: { sync: (workspace: string) => { synced.push(workspace) } },
-  })
+  }])
   const fire = (): void => {
     for (const listener of listeners.get('agent/created') ?? []) listener({ agent })
   }
@@ -244,7 +244,7 @@ describe('registerStartupSettings', () => {
           },
         },
       }
-      registerStartupSettings(ctx as never, '', { writable: false, watch: { sync: (workspace: string) => { synced.push(workspace) } } })
+      Reflect.apply(registerStartupSettings, undefined, [ctx, '', { writable: false, watch: { sync: (workspace: string) => { synced.push(workspace) } } }])
       for (const listener of listeners.get('agent/created') ?? []) listener({ agent })
       expect(synced).toEqual([])
       expect(sections).toHaveLength(1)
@@ -278,9 +278,9 @@ describe('registerStartupSettings', () => {
           },
         },
       }
-      registerStartupSettings(ctx as never, '', {
+      Reflect.apply(registerStartupSettings, undefined, [ctx, '', {
         watch: { sync: () => { throw new Error('sync failed') } },
-      })
+      }])
       for (const listener of listeners.get('agent/created') ?? []) listener({ agent })
       expect(sections).toHaveLength(1)
       expect(sections[0]?.text()).toContain('项目启动策略文件不可用')
@@ -311,7 +311,7 @@ describe('registerStartupSettings', () => {
           },
         },
       }
-      registerStartupSettings(ctx as never, '', { language })
+      Reflect.apply(registerStartupSettings, undefined, [ctx, '', { language }])
       for (const listener of listeners.get('agent/created') ?? []) listener({ agent })
       const enText = sections[0]?.text() ?? ''
       assertEnglishUiClean(enText, 'registerStartupSettings live en')
@@ -354,11 +354,11 @@ describe('registerStartupSettings', () => {
             },
           },
         }
-        registerStartupSettings(ctx as never, '', {
+        Reflect.apply(registerStartupSettings, undefined, [ctx, '', {
           watch: {
             sync: (cwd: string) => { syncCalls.push(cwd); return null },
           },
-        })
+        }])
         for (const listener of listeners.get('agent/created') ?? []) listener({ agent })
         listeners.clear()
       }
@@ -394,7 +394,7 @@ describe('registerStartupSettings', () => {
             },
           },
         }
-        registerStartupSettings(ctx as never, boot, { watch, writable: true })
+        Reflect.apply(registerStartupSettings, undefined, [ctx, boot, { watch, writable: true }])
         for (const listener of listeners.get('agent/created') ?? []) listener({ agent })
         expect(existsSync(join(cwd, '.dsh-company'))).toBe(false)
       }
@@ -435,10 +435,10 @@ describe('registerStartupSettings', () => {
             },
           },
         }
-        registerStartupSettings(ctx as never, boot, {
+        Reflect.apply(registerStartupSettings, undefined, [ctx, boot, {
           writable: true,
           watch: { sync: (ws: string) => { syncCalls.push(ws); return null } },
-        })
+        }])
         for (const listener of listeners.get('agent/created') ?? []) listener({ agent })
       }
       expect(syncCalls).toEqual([])

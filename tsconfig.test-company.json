@@ -53,7 +53,8 @@
     "tests/support/temp-env.ts",
     "tests/support/cultivation-harness.ts",
     "tests/support/cordis-agent-harness.ts",
-    "tests/support/dsh-contract-fixtures.ts"
+    "tests/support/dsh-contract-fixtures.ts",
+    "tests/support/typed-host-fixtures.ts"
   ],
   "exclude": [
     "tests/host/commands/prd-gate.spec.ts",

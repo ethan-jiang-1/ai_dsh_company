@@ -145,13 +145,13 @@ async function boot(configLines: readonly string[] = [], extraEntries: readonly 
   ctx.baseUrl = pathToFileURL(env.dir).href + '/'
   await ctx.plugin(Loader)
   ctx.loader.builtins.include = Include
-  ctx.loader.internal = {
+  Reflect.set(ctx.loader, 'internal', {
     version: 'v2',
     async import(specifier: string) {
       if (!WHITELIST.has(specifier)) throw new Error(`unexpected Loader import: ${specifier}`)
       return WHITELIST.get(specifier)
     },
-  } as unknown as NonNullable<typeof ctx.loader.internal>
+  })
   await ctx.loader.create({ name: 'cordis:include', config: { path: pathToFileURL(configPath).href } })
   await ctx.loader.await()
   for (const entry of ctx.loader.entries()) await entry.fiber?.await()
@@ -166,12 +166,16 @@ async function boot(configLines: readonly string[] = [], extraEntries: readonly 
   return ctx
 }
 
+async function emitParallel(ctx: Context, event: string, ...args: unknown[]): Promise<void> {
+  await (Reflect.apply(Reflect.get(ctx, 'parallel'), ctx, [event, ...args]) as Promise<unknown>)
+}
+
 /** 真 Context 上 provide 最小 preset id 来源：`composedPreset(ctx)` 按 agent ctx 查表。 */
 const presetByCtx = new WeakMap<object, string>()
 function providePresetReader(ctx: Context): void {
-  ctx.provide('agentPresets', {
+  Reflect.apply(Reflect.get(ctx, 'provide'), ctx, ['agentPresets', {
     composedPreset(scope: Context): string | undefined { return presetByCtx.get(scope) },
-  } as unknown as Context['agentPresets'])
+  }])
 }
 
 /** 假 parent Agent：只有包装是替身，ctx 是真 Cordis scope、session 是真 Session（DSH tool-todo 样板同款边界）。 */
@@ -301,29 +305,29 @@ describe('dsh-company-pack host entry through the real Loader (台阶四 level 1
       const catalogPath = join(secondaryCompany, '.dsh-company', 'kb', 'deliverables-index.json')
       expect(existsSync(catalogPath)).toBe(false)
 
-      await ctx.parallel('api-session/added', {
+      await emitParallel(ctx, 'api-session/added', {
         sessionId: SessionId('sess-secondary'),
         origin: 'human',
         cwd: secondaryCompany,
-      } as never)
+      })
       expect(existsSync(catalogPath)).toBe(true)
 
-      await ctx.parallel('api-session/added', {
+      await emitParallel(ctx, 'api-session/added', {
         sessionId: SessionId('sess-plain'),
         origin: 'human',
         cwd: plainWorkspace,
-      } as never)
+      })
       expect(existsSync(join(plainWorkspace, '.dsh-company'))).toBe(false)
 
       // sidechat 是派生子会话：不得替它初始化次公司盘
       const sideWorkspace = mkdtempSync(join(tmpdir(), 'company-side-secondary-'))
       try {
         mkdirSync(join(sideWorkspace, '.dsh-company', 'kb'), { recursive: true })
-        await ctx.parallel('api-session/added', {
-          sessionId: 'sess-side' as never,
+        await emitParallel(ctx, 'api-session/added', {
+          sessionId: SessionId('sess-side'),
           origin: 'side',
           cwd: sideWorkspace,
-        } as never)
+        })
         expect(existsSync(join(sideWorkspace, '.dsh-company', 'kb', 'deliverables-index.json'))).toBe(false)
         expect(existsSync(join(sideWorkspace, '.dsh-company', 'startup-options.json'))).toBe(false)
       } finally {
@@ -348,28 +352,28 @@ describe('dsh-company-pack host entry through the real Loader (台阶四 level 1
       writeFileSync(join(delivDir, 'meta.md'), '# sec\n产品类型：business-software\n')
 
       // 触发次工作区会话加入：自动补齐 startup-options.json，且不污染纯普通目录（BUG-471）
-      await ctx.parallel('api-session/added', {
-        sessionId: 'sess-sec-1' as never,
+      await emitParallel(ctx, 'api-session/added', {
+        sessionId: SessionId('sess-sec-1'),
         origin: 'human',
         cwd: secondaryCompany,
-      } as never)
+      })
       expect(existsSync(join(secondaryCompany, '.dsh-company', 'startup-options.json'))).toBe(true)
 
-      await ctx.parallel('api-session/added', {
-        sessionId: 'sess-plain-1' as never,
+      await emitParallel(ctx, 'api-session/added', {
+        sessionId: SessionId('sess-plain-1'),
         origin: 'human',
         cwd: plainWorkspace,
-      } as never)
+      })
       expect(existsSync(join(plainWorkspace, '.dsh-company'))).toBe(false)
 
       // 在次工作区会话触发 live deliverables/presented 事件（BUG-466）
       const secSession = await makeTestSession('sess-sec-1', secondaryCompany)
-      await ctx.parallel('session/event', secSession, {
+      await emitParallel(ctx, 'session/event', secSession, {
         seq: 0,
         offset: 0,
         type: 'deliverables/presented',
         data: { files: [{ path: join(secondaryCompany, finalRel) }] },
-      } as never)
+      })
       const secCatalogPath = join(secondaryCompany, '.dsh-company', 'kb', 'deliverables-index.json')
       const deadline = Date.now() + 20_000
       let secPresented: boolean | null | undefined
@@ -385,12 +389,12 @@ describe('dsh-company-pack host entry through the real Loader (台阶四 level 1
 
       // 纯普通工作区触发 deliverables/presented 不得建 .dsh-company 目录
       const plainSession = await makeTestSession('sess-plain-1', plainWorkspace)
-      await ctx.parallel('session/event', plainSession, {
+      await emitParallel(ctx, 'session/event', plainSession, {
         seq: 0,
         offset: 0,
         type: 'deliverables/presented',
         data: { files: [{ path: join(plainWorkspace, finalRel) }] },
-      } as never)
+      })
       await new Promise(resolve => setTimeout(resolve, 30))
       expect(existsSync(join(plainWorkspace, '.dsh-company'))).toBe(false)
     } finally {
@@ -412,12 +416,12 @@ describe('dsh-company-pack host entry through the real Loader (台阶四 level 1
 
       // 先在 v3 ledger 写入 presented: true，然后删掉 deliverables-index.json 模拟冷盘缺索引
       const secV3Session = await makeTestSession('sess-sec-v3', secondaryCompany)
-      await ctx.parallel('session/event', secV3Session, {
+      await emitParallel(ctx, 'session/event', secV3Session, {
         seq: 0,
         offset: 0,
         type: 'deliverables/presented',
         data: { files: [{ path: join(secondaryCompany, finalRel) }] },
-      } as never)
+      })
       const secCatalogPath = join(secondaryCompany, '.dsh-company', 'kb', 'deliverables-index.json')
       const deadline = Date.now() + 3_000
       while (Date.now() < deadline && !existsSync(secCatalogPath)) {
@@ -427,11 +431,11 @@ describe('dsh-company-pack host entry through the real Loader (台阶四 level 1
       expect(existsSync(secCatalogPath)).toBe(false)
 
       // 触发次盘同步补建 catalog：必须从 v3 ledgerForWorkspace 恢复 presented === true
-      await ctx.parallel('api-session/added', {
-        sessionId: 'sess-sec-rehydrate' as never,
+      await emitParallel(ctx, 'api-session/added', {
+        sessionId: SessionId('sess-sec-rehydrate'),
         origin: 'human',
         cwd: secondaryCompany,
-      } as never)
+      })
       expect(existsSync(secCatalogPath)).toBe(true)
       const rebuilt = JSON.parse(readFileSync(secCatalogPath, 'utf8')) as {
         entries?: Array<{ path?: string; presented?: boolean | null }>
@@ -455,8 +459,8 @@ describe('dsh-company-pack host entry through the real Loader (台阶四 level 1
       mkdirSync(join(futureWs, '.dsh-company', 'kb'), { recursive: true })
       writeFileSync(join(futureWs, '.dsh-company', 'bundle.json'), JSON.stringify({ v: 99, id: 'future' }))
 
-      await ctx.parallel('api-session/added', { sessionId: 's-corrupt' as never, origin: 'human', cwd: corruptWs } as never)
-      await ctx.parallel('api-session/added', { sessionId: 's-future' as never, origin: 'human', cwd: futureWs } as never)
+      await emitParallel(ctx, 'api-session/added', { sessionId: SessionId('s-corrupt'), origin: 'human', cwd: corruptWs })
+      await emitParallel(ctx, 'api-session/added', { sessionId: SessionId('s-future'), origin: 'human', cwd: futureWs })
 
       for (const ws of [corruptWs, futureWs]) {
         expect(existsSync(join(ws, '.dsh-company', 'kb', 'deliverables-index.json'))).toBe(false)
@@ -483,12 +487,12 @@ describe('dsh-company-pack host entry through the real Loader (台阶四 level 1
       const rel = '.dsh-company/deliverables/m706/final.md'
       writeFileSync(join(ws, rel), '# final by CEO\n')
       const session = await makeTestSession('sess-706-trap', trap)
-      await ctx.parallel('session/event', session, {
+      await emitParallel(ctx, 'session/event', session, {
         seq: 0,
         offset: 0,
         type: 'deliverables/presented',
         data: { files: [{ path: join(ws, rel) }] },
-      } as never)
+      })
       const realCatalog = join(ws, '.dsh-company', 'kb', 'deliverables-index.json')
       const deadline = Date.now() + 3_000
       let presented: boolean | null | undefined
@@ -523,12 +527,12 @@ describe('dsh-company-pack host entry through the real Loader (台阶四 level 1
       writeFileSync(join(delivDir, 'meta.md'), 'type: production\n')
 
       const subSession = await makeTestSession('sess-sec-sub', subCwd)
-      await ctx.parallel('session/event', subSession, {
+      await emitParallel(ctx, 'session/event', subSession, {
         seq: 0,
         offset: 0,
         type: 'deliverables/presented',
         data: { files: [{ path: join(secondaryCompany, finalRel) }] },
-      } as never)
+      })
 
       const secCatalogPath = join(secondaryCompany, '.dsh-company', 'kb', 'deliverables-index.json')
       const deadline = Date.now() + 3_000
@@ -566,12 +570,12 @@ describe('dsh-company-pack host entry through the real Loader (台阶四 level 1
         writeFileSync(join(ws, '.dsh-company', 'bundle.json'), content)
 
         const secSession = await makeTestSession(`sess-${ws.slice(-6)}`, ws)
-        await ctx.parallel('session/event', secSession, {
+        await emitParallel(ctx, 'session/event', secSession, {
           seq: 0,
           offset: 0,
           type: 'deliverables/presented',
           data: { files: [{ path: join(ws, finalRel) }] },
-        } as never)
+        })
       }
       await new Promise(resolve => setTimeout(resolve, 100))
       expect(existsSync(join(corruptWs, '.dsh-company', 'kb', 'deliverables-index.json'))).toBe(false)

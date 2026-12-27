@@ -17,20 +17,25 @@ import { registerWaveS1Ux, S1_CLIENT_SURFACE_IDS, S1_TOOL_KEYS } from '../../../
 import { createComposeIntentStore } from '../../../packages/company-pack/src/client/contract/compose-intent-store.ts'
 import { createAttentionRegistry } from '../../../packages/company-pack/src/client/contract/attention-registry.ts'
 import { createHubSubViewStore } from '../../../packages/company-pack/src/client/contract/hub-subview-store.ts'
-import { createCompanySlotRuntime } from '../../support/company-slot-runtime.ts'
+import { createCompanySlotRuntime, declareTestSlots } from '../../support/company-slot-runtime.ts'
+import { asMessageId, asSessionId, makeCompanyT } from '../../support/typed-client-fixtures.ts'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
-const makeT = (dict: Record<string, string>) =>
-  ((key: CompanyKey) => dict[key] ?? key) as unknown as ComponentProps<typeof DeliverableFinalDocActions>['t']
-
-/** 带参数插值的 t（真实 LocaleRuntime 行为；本文件其余 makeT 不插值）。 */
 type CompanyTranslator = ComponentProps<typeof DeliverableFinalDocActions>['t']
-const makeTWithParams = (dict: Record<string, string>): CompanyTranslator =>
-  ((key: CompanyKey, params?: Record<string, string | number>) => {
-    const template = dict[key] ?? key
-    return params === undefined ? template : template.replace(/\{(\w+)\}/g, (_m, n: string) => String(params[n]))
-  }) as CompanyTranslator
+const makeT = (dict: Record<string, string>): CompanyTranslator =>
+  makeCompanyT(dict as Record<CompanyKey, string>)
+
+const makeTWithParams = makeT
+
+type DocActionsProps = ComponentProps<typeof DeliverableFinalDocActions>
+const docActionsProps = (p: Pick<DocActionsProps, 'absolutePath' | 't' | 'openDeliverables' | 'openCultivation'>): DocActionsProps =>
+  p as DocActionsProps
+type AssistantProps = ComponentProps<typeof AssistantCultivateAction>
+const renderAssistant = (props: Omit<Partial<AssistantProps>, 'sessionId' | 'useSessions'> & {
+  readonly sessionId: string
+  readonly useSessions?: unknown
+}) => createElement(AssistantCultivateAction, props as AssistantProps)
 
 const mounted: Array<{ root: Root; container: HTMLDivElement }> = []
 
@@ -71,20 +76,20 @@ describe('DeliverableFinalDocActions & AssistantCultivateAction', () => {
   it('普通 README.md 返回 null，final.md 渲染对比与培养按钮并正常回调', () => {
     const openDeliverables = vi.fn()
     const openCultivation = vi.fn()
-    const { container, rerender } = mountDom(createElement(DeliverableFinalDocActions, {
+    const { container, rerender } = mountDom(createElement(DeliverableFinalDocActions, docActionsProps({
       absolutePath: '/ws/README.md',
       t: makeT(zh),
       openDeliverables,
       openCultivation,
-    } as unknown as ComponentProps<typeof DeliverableFinalDocActions>))
+    })))
     expect(container.firstChild).toBeNull()
 
-    rerender(createElement(DeliverableFinalDocActions, {
+    rerender(createElement(DeliverableFinalDocActions, docActionsProps({
       absolutePath: '/ws/.dsh-company/deliverables/demo/final.md',
       t: makeT(en),
       openDeliverables,
       openCultivation,
-    } as unknown as ComponentProps<typeof DeliverableFinalDocActions>))
+    })))
     const buttons = [...container.querySelectorAll('button')]
     act(() => { buttons.find(b => b.textContent === en['docAction.compareDrafts'])!.click() })
     expect(openDeliverables).toHaveBeenCalledOnce()
@@ -101,12 +106,10 @@ describe('DeliverableFinalDocActions & AssistantCultivateAction', () => {
       sel({ projectionsBySession: { s1: { values: { agentPreset: 'ceo', companySessionPulse: { delegationCount: 1 } } } } })
     const useSessionsPlain = <S>(sel: (v: { projectionsBySession: Record<string, undefined> }) => S) =>
       sel({ projectionsBySession: {} })
-    const renderAssistant = (props: Record<string, unknown>) =>
-      createElement(AssistantCultivateAction, props as unknown as ComponentProps<typeof AssistantCultivateAction>)
     const { container, rerender } = mountDom(renderAssistant({
       sessionId: 's1',
       useSessions: useSessionsPlain,
-      messageId: 'msg-42',
+      messageId: asMessageId('msg-42'),
       t: makeT(zh),
       openCultivation,
     }))
@@ -116,7 +119,7 @@ describe('DeliverableFinalDocActions & AssistantCultivateAction', () => {
     rerender(renderAssistant({
       sessionId: 's1',
       useSessions: useSessionsCasualCeo,
-      messageId: 'msg-42',
+      messageId: asMessageId('msg-42'),
       t: makeT(zh),
       openCultivation,
     }))
@@ -126,7 +129,7 @@ describe('DeliverableFinalDocActions & AssistantCultivateAction', () => {
     rerender(renderAssistant({
       sessionId: 's1',
       useSessions: useSessionsCompany,
-      messageId: 'msg-42',
+      messageId: asMessageId('msg-42'),
       t: makeT(zh),
       openCultivation,
     }))
@@ -134,17 +137,17 @@ describe('DeliverableFinalDocActions & AssistantCultivateAction', () => {
     expect(openCultivation).toHaveBeenCalledWith({ sessionId: 's1', roleId: 'ceo', messageId: 'msg-42' })
 
     let release!: () => void
-    act(() => { release = registerEmbeddedWorkshopSession('s1' as never) })
+    act(() => { release = registerEmbeddedWorkshopSession(asSessionId('s1')) })
     expect(container.querySelector('button')).toBeNull()
     act(() => { release() })
     expect(container.querySelector('button')).not.toBeNull()
 
-    rerender(createElement(AssistantCultivateAction, {
+    rerender(renderAssistant({
       sessionId: 's1',
-      messageId: 'msg-42',
+      messageId: asMessageId('msg-42'),
       t: makeT(zh),
       openCultivation,
-    } as unknown as ComponentProps<typeof AssistantCultivateAction>))
+    }))
     expect(container.querySelector('button')).toBeNull()
 
     // DSH 0.2.2: subagent without agentTeam.members resolves role via subagentCatalog v3 name (and ignores auto agent-1 when preset
@@ -169,7 +172,7 @@ describe('DeliverableFinalDocActions & AssistantCultivateAction', () => {
     rerender(renderAssistant({
       sessionId: 'child-coo',
       useSessions: useSessionsSubagent022,
-      messageId: 'msg-sub-1',
+      messageId: asMessageId('msg-sub-1'),
       t: makeTWithParams(zh),
       openCultivation: openCultivationSub,
     }))
@@ -210,7 +213,7 @@ describe('DeliverableFinalDocActions & AssistantCultivateAction', () => {
     rerender(renderAssistant({
       sessionId: 'child-cmo-inherited',
       useSessions: useSessionsInheritedCeo,
-      messageId: 'msg-cmo-1',
+      messageId: asMessageId('msg-cmo-1'),
       t: makeT(zh),
       openCultivation: openCultivationInherited,
     }))
@@ -230,10 +233,10 @@ describe('DeliverableFinalDocActions & AssistantCultivateAction', () => {
       const openTab = vi.fn()
       const openHq = vi.fn()
       const hubStore = createHubSubViewStore()
-      await harness.runtime.declare({
+      await declareTestSlots(harness.runtime, {
         'shell.overlay': { kind: 'list', scope: 'root' },
         'tool.call.toolview': { kind: 'keyed', scope: 'session' },
-        'conversation.composer': { kind: 'first-match', scope: 'session' },
+        'conversation.composer': { kind: 'chain', scope: 'session' },
         'conversation.session.header.utilities': { kind: 'list', scope: 'session' },
         'conversation.hero.options': { kind: 'list', scope: 'session' },
         'conversation.input.left': { kind: 'list', scope: 'session' },
@@ -241,8 +244,8 @@ describe('DeliverableFinalDocActions & AssistantCultivateAction', () => {
         'conversation.chat.commandview': { kind: 'keyed', scope: 'session' },
         'conversation.chat.assistant-actions': { kind: 'list', scope: 'session' },
         'sidebar.right.tab.document.actions': { kind: 'list', scope: 'root' },
-      } as never)
-      harness.provideSidebarRight({ initialMounted: 's1' as never, onOpenTab: openTab })
+      })
+      harness.provideSidebarRight({ initialMounted: asSessionId('s1'), onOpenTab: openTab })
       const sid = await harness.sessions.add({ id: 's1' })
       const ref = harness.sessions.retain(sid, { source: 'testView' })
 
@@ -296,22 +299,22 @@ describe('DeliverableFinalDocActions & AssistantCultivateAction', () => {
   it('registerWaveS1Ux safely handles missing openHq/hubStore and string openTab error via toast notification', async () => {
     const harness = await createCompanySlotRuntime('zh')
     try {
-      await harness.runtime.declare({
+      await declareTestSlots(harness.runtime, {
         'conversation.session.header.utilities': { kind: 'list', scope: 'session' },
         'conversation.chat.assistant-actions': { kind: 'list', scope: 'session' },
-      } as never)
+      })
       harness.provideSidebarRight({
-        initialMounted: 's1' as never,
+        initialMounted: asSessionId('s1'),
         onOpenTab: () => { throw 'tab open failed' },
       })
       const handle = await harness.mountPlugin((ctx) => {
         registerWaveS1Ux(ctx, { attention: createAttentionRegistry() })
       })
-      const headerEntry = harness.slots.entries('conversation.session.header.utilities')[0]
-      const openHeaderTab = (headerEntry?.inject?.('s1' as never) as { openTab?: (id: 'company-attention') => void } | undefined)?.openTab
+      const headerEntry = harness.slotEntries('conversation.session.header.utilities')[0]
+      const openHeaderTab = (headerEntry?.inject?.(asSessionId('s1')) as { openTab?: (id: 'company-attention') => void } | undefined)?.openTab
       expect(() => openHeaderTab?.('company-attention')).not.toThrow()
-      const assistEntry = harness.slots.entries('conversation.chat.assistant-actions')[0]
-      const openCultivation = (assistEntry?.inject?.('s1' as never) as { openCultivation?: () => void } | undefined)?.openCultivation
+      const assistEntry = harness.slotEntries('conversation.chat.assistant-actions')[0]
+      const openCultivation = (assistEntry?.inject?.(asSessionId('s1')) as { openCultivation?: () => void } | undefined)?.openCultivation
       expect(() => openCultivation?.()).not.toThrow()
       await handle.dispose()
     } finally {
@@ -323,9 +326,9 @@ describe('DeliverableFinalDocActions & AssistantCultivateAction', () => {
     const harness = await createCompanySlotRuntime('zh')
     try {
       const hubStore = createHubSubViewStore()
-      await harness.runtime.declare({
+      await declareTestSlots(harness.runtime, {
         'conversation.session.header.utilities': { kind: 'list', scope: 'session' },
-      } as never)
+      })
       const openTab = vi.fn((id: string) => {
         if (sidebar.mounted.getSnapshot() === undefined) {
           throw new Error(`sidebarRight: no session surface is mounted (${id})`)
@@ -341,13 +344,13 @@ describe('DeliverableFinalDocActions & AssistantCultivateAction', () => {
         registerWaveS1Ux(ctx, { attention: createAttentionRegistry(), hubStore })
       })
 
-      const headerEntry = harness.slots.entries('conversation.session.header.utilities')[0]
-      const clickHeaderAttention = (headerEntry?.inject?.('s1' as never) as { openTab?: (tab: 'company-attention' | 'company-board') => void } | undefined)?.openTab
+      const headerEntry = harness.slotEntries('conversation.session.header.utilities')[0]
+      const clickHeaderAttention = (headerEntry?.inject?.(asSessionId('s1')) as { openTab?: (tab: 'company-attention' | 'company-board') => void } | undefined)?.openTab
       clickHeaderAttention?.('company-attention')
       expect(selectPanel).toHaveBeenCalledWith(null)
       expect(openTab).not.toHaveBeenCalled()
 
-      sidebar.setMounted('s1' as never)
+      sidebar.setMounted(asSessionId('s1'))
       expect(openTab).toHaveBeenCalledWith('company-ops')
       expect(hubStore.store.getSnapshot().ops).toBe('attention')
 
@@ -364,10 +367,10 @@ describe('DeliverableFinalDocActions & AssistantCultivateAction', () => {
     try {
       const composeIntentStore = createComposeIntentStore()
       const openHq = vi.fn()
-      await harness.runtime.declare({
+      await declareTestSlots(harness.runtime, {
         'shell.overlay': { kind: 'list', scope: 'root' },
         'sidebar.right.tab.document.actions': { kind: 'list', scope: 'root' },
-      } as never)
+      })
       harness.provideSidebarRight({ initialMounted: undefined, onOpenTab: vi.fn() })
       // 无活跃公司会话（仅空列表）
       const handle = await harness.mountPlugin((ctx) => {
@@ -417,13 +420,13 @@ describe('DeliverableFinalDocActions & AssistantCultivateAction', () => {
       },
       projectionsBySession: {},
     })
-    const { container } = mountDom(createElement(AssistantCultivateAction, {
+    const { container } = mountDom(renderAssistant({
       sessionId: 'sub-vp',
       useSessions: useSubSessions,
-      messageId: 'msg-vp-1',
+      messageId: asMessageId('msg-vp-1'),
       t: makeT(zh),
       openCultivation,
-    } as unknown as ComponentProps<typeof AssistantCultivateAction>))
+    }))
     act(() => { container.querySelector('button')!.click() })
     expect(openCultivation).toHaveBeenCalledWith({
       sessionId: 'sub-vp',
@@ -436,19 +439,19 @@ describe('DeliverableFinalDocActions & AssistantCultivateAction', () => {
     const harness = await createCompanySlotRuntime('zh')
     try {
       const composeIntentStore = createComposeIntentStore()
-      await harness.runtime.declare({
+      await declareTestSlots(harness.runtime, {
         'shell.overlay': { kind: 'list', scope: 'root' },
         'conversation.chat.assistant-actions': { kind: 'list', scope: 'session' },
-      } as never)
+      })
       harness.provideSidebarRight({ initialMounted: undefined, onOpenTab: vi.fn() })
       const leadId = await harness.sessions.add({ id: 'lead-ceo' })
       await harness.setSessionProjection(leadId, { agentPreset: 'ceo' })
       const handle = await harness.mountPlugin((ctx) => {
         registerWaveS1Ux(ctx, { attention: createAttentionRegistry(), composeIntentStore, openHq: vi.fn() })
       })
-      const assistEntry = harness.slots.entries('conversation.chat.assistant-actions')[0]
+      const assistEntry = harness.slotEntries('conversation.chat.assistant-actions')[0]
       const openCult = (
-        assistEntry?.inject?.(leadId as never) as { openCultivation?: (c?: Record<string, unknown>) => void } | undefined
+        assistEntry?.inject?.(leadId) as { openCultivation?: (c?: Record<string, unknown>) => void } | undefined
       )?.openCultivation
       const toastEntry = harness.slots.entries('shell.overlay').find(e => e.options.id === S1_CLIENT_SURFACE_IDS.toastOverlay)
       const getToast = () => (

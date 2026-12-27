@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest'
 import { DelegationCard, delegationCardModel, formatCompactDuration } from '../../../packages/company-pack/src/client/ui/DelegationCard.tsx'
 import delegationCardsCss from '../../../packages/company-pack/src/client/ui/delegation-cards.module.css'
 import { en, zh, type CompanyT } from '../../../packages/company-pack/src/client/locales.ts'
+import { makeStartedToolCall, makeToolResultNode } from '../../support/typed-client-fixtures.ts'
 
 /**
  * 委派工具卡的 keyless 层（R3）。
@@ -19,22 +20,29 @@ import { en, zh, type CompanyT } from '../../../packages/company-pack/src/client
 type Block = Parameters<typeof delegationCardModel>[1]
 type CardProps = Parameters<typeof DelegationCard>[0]
 
-const running = (argsRaw: string): Block => ({
-  callId: 'call-1', name: 'vp_eng', argsRaw, turn: 1, step: 1, time: 0, subCalls: [],
-} as unknown as Block)
+const running = (argsRaw: string): Block =>
+  makeStartedToolCall({ callId: 'call-1', name: 'vp_eng', argsRaw, turn: 1, step: 1, time: 0 })
 
-const settled = (argsRaw: string, text: string, extra: Record<string, unknown> = {}): Block => ({
-  kind: 'tool-result',
-  seq: 1,
-  time: 0,
-  callId: 'call-1',
-  call: { name: 'vp_eng', argsRaw },
-  callTime: 0,
-  content: [{ type: 'text', text }],
-  isError: false,
-  subCalls: [],
-  ...extra,
-} as unknown as Block)
+const settled = (argsRaw: string, text: string, extra?: {
+  readonly content?: readonly { readonly type: 'text'; readonly text: string }[]
+  readonly isError?: boolean
+  readonly callTime?: number
+  readonly time?: number
+  readonly error?: { readonly name: string; readonly code: string; readonly reason?: string }
+  readonly meta?: unknown
+}): Block =>
+  makeToolResultNode({
+    callId: 'call-1',
+    name: 'vp_eng',
+    argsRaw,
+    seq: 1,
+    time: extra?.time ?? 0,
+    callTime: extra?.callTime ?? 0,
+    content: extra?.content ?? [{ type: 'text', text }],
+    isError: extra?.isError ?? false,
+    ...(extra?.error === undefined ? {} : { error: extra.error }),
+    ...(extra?.meta === undefined ? {} : { meta: extra.meta }),
+  })
 
 const withParams = (dict: Record<string, string>) => ((key: keyof typeof zh, params?: Record<string, string | number>) => {
   const template = dict[key] ?? ''
@@ -93,7 +101,7 @@ describe('委派工具卡（R3 keyless：纯函数视图模型）', () => {
       block: settled(BRIEF, '结论：可行。'),
       inspect: () => {},
       t,
-    } as unknown as CardProps))
+    } as CardProps))
     expect(html).toContain('data-tool="vp_eng"')
     expect(html).toContain('data-state="ok"')
     expect(html).toContain('data-wk-role="vp-eng"')
@@ -109,7 +117,7 @@ describe('委派工具卡（R3 keyless：纯函数视图模型）', () => {
       toolName: 'vp_eng',
       block: settled(BRIEF, '结论：可行。'),
       t: tEn,
-    } as unknown as CardProps))
+    } as CardProps))
     expect(html).toContain('VP-Eng · Engineering')
     expect(html).not.toContain('研发')
   })

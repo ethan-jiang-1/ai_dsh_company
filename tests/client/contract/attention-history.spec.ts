@@ -8,6 +8,7 @@
 import { describe, expect, it } from 'vitest'
 import type { SessionPage, SessionPageRequest } from '@deepseek-ai/dsh-api-session-controller/types'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
+import { asSessionId } from '../../support/typed-client-fixtures.ts'
 import {
   HISTORY_PAGE_MESSAGES,
   createCoalescedSessionPageFace,
@@ -37,7 +38,7 @@ function face(options: {
     if (options.failFull === true) return { ok: false, error: { message: 'boom' } }
     const events = options.events ?? []
     return { ok: true, value: { records: events.map((event, index) => ({ type: 'event', event: { ...(event as object), seq: index + 1 } })), hasMore: false } }
-  }) as unknown as SessionPageFace
+  }) as SessionPageFace
 }
 
 // 负例留证 2026-11-21：把探游标那一步改成固定失败后 `vitest run tests/client/contract/attention-history.spec.ts` 4 failed / 1 passed（重建不出任何挂起项）；
@@ -278,10 +279,10 @@ describe('cursorFromError：错误对象没有 message 时按「探不到游标�
       },
     ])
 
-    const asksPage: SessionPageFace = async (req) => {
+    const asksPage = (async (req: SessionPageRequest) => {
       if (req.address.kind !== 'subagent') return { ok: false, error: { message: 'subagent Sessions require their durable parent address' } }
       if (req.throughSeq === Number.MAX_SAFE_INTEGER) {
-        return { ok: true, value: { records: [{ type: 'event', event: { type: 'turn/start', seq: 2, time: 1, data: {} } }], hasMore: false } } as never
+        return { ok: true, value: { records: [{ type: 'event', event: { type: 'turn/start', seq: 2, time: 1, data: {} } }], hasMore: false } }
       }
       return {
         ok: true,
@@ -312,8 +313,8 @@ describe('cursorFromError：错误对象没有 message 时按「探不到游标�
           ],
           hasMore: false,
         },
-      } as never
-    }
+      }
+    }) as SessionPageFace
     const rebuilt = await readPendingAcrossSessions(asksPage, targets)
     expect(rebuilt.failed).toBe(0)
     expect(rebuilt.items).toMatchObject([
@@ -343,14 +344,15 @@ describe('cursorFromError：错误对象没有 message 时按「探不到游标�
   // 负例留证 2026-12-05：BUG-540 —— readPendingAcrossSessions 对 subagent 目标仅留裸 jumpTo 且无 resolveAttentionOpenTarget ⇒ 未加载 Lead 下点击子代理待办抛
   // unknown session，红；附带 targetSession 并解析结构化地址后绿。
   it('BUG-540：readPendingAcrossSessions 与 resolveAttentionOpenTarget 为跨会话子代理保留父子地址与 mode', async () => {
-    const page: never = (async (req: { throughSeq: number }) => {
+    const page = (async (req: SessionPageRequest) => {
       if (req.throughSeq === Number.MAX_SAFE_INTEGER) {
-        return { ok: true, value: { records: [{ event: { seq: 1, time: 100 } }], hasMore: false } }
+        return { ok: true, value: { records: [{ type: 'event', event: { seq: 1, time: 100 } }], hasMore: false } }
       }
       return {
         ok: true,
         value: {
           records: [{
+            type: 'event',
             event: {
               seq: 1,
               type: 'approval/asked',
@@ -361,10 +363,10 @@ describe('cursorFromError：错误对象没有 message 时按「探不到游标�
           hasMore: false,
         },
       }
-    }) as never
+    }) as SessionPageFace
     const rebuilt = await readPendingAcrossSessions(page, [{
       id: 'child-b',
-      address: { kind: 'subagent', parentSessionId: 'lead-b' as never, childSessionId: 'child-b' as never, mode: 'continuable' },
+      address: { kind: 'subagent', parentSessionId: asSessionId('lead-b'), childSessionId: asSessionId('child-b'), mode: 'continuable' },
     }])
     expect(rebuilt.items[0]?.targetSession).toEqual({
       parentSessionId: 'lead-b',

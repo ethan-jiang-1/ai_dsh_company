@@ -14,7 +14,9 @@ import { CommandScopeHint, registerCommandScopeHint } from '../../../packages/co
 import commandScopeHintCss from '../../../packages/company-pack/src/client/startup/CommandScopeHint.module.css'
 import { isEmbeddedWorkshopSession, registerEmbeddedWorkshopSession, subscribeEmbeddedWorkshopSessions } from '../../../packages/company-pack/src/client/contract/workshop-sessions.ts'
 import { en, zh } from '../../../packages/company-pack/src/client/locales.ts'
-import { createCompanySlotRuntime } from '../../support/company-slot-runtime.ts'
+import { createCompanySlotRuntime, declareTestSlots } from '../../support/company-slot-runtime.ts'
+import { asSessionId, makeCompanyT } from '../../support/typed-client-fixtures.ts'
+import type { ComponentProps } from 'react'
 
 /** 假会话列表快照面：`blank` 由用例指定。 */
 const listFace = (blank: boolean | undefined) => ({
@@ -22,14 +24,16 @@ const listFace = (blank: boolean | undefined) => ({
   getSnapshot: () => ({ byId: { 'session-1': blank === undefined ? undefined : { blank } } }),
 })
 
-const t = ((key: keyof typeof zh) => zh[key]) as never
+type HintProps = ComponentProps<typeof CommandScopeHint>
+type InputHook = NonNullable<HintProps['useInput']>
+const t = makeCompanyT(zh)
 
-const inputFace = (draft: string) => (sel: (s: { readonly draft: string }) => unknown) => sel({ draft })
+const inputFace = (draft: string): InputHook => sel => sel({ draft } as Parameters<Parameters<InputHook>[0]>[0])
 
 const render = (blank: boolean | undefined, draft = '/req'): string => renderToStaticMarkup(createElement(CommandScopeHint, {
-  sessionId: 'session-1' as never,
+  sessionId: asSessionId('session-1'),
   list: listFace(blank),
-  useInput: inputFace(draft) as never,
+  useInput: inputFace(draft),
   t,
 }))
 
@@ -52,7 +56,7 @@ describe('composer 命令作用域提示（BUG-290 + 2026-12-04 仅敲 / 现身�
   })
 
   it('BUG-393：内嵌培养工坊会话（blank=true）⇒ 不渲染命令作用域提示', () => {
-    const release = registerEmbeddedWorkshopSession('session-1' as never)
+    const release = registerEmbeddedWorkshopSession(asSessionId('session-1'))
     try {
       expect(render(true)).toBe('')
     } finally {
@@ -79,7 +83,7 @@ describe('composer 命令作用域提示（BUG-290 + 2026-12-04 仅敲 / 现身�
     const root = createRoot(host)
     try {
       await act(async () => {
-        root.render(createElement(CommandScopeHint, { sessionId: 'session-1' as never, list: reactiveList, useInput: inputFace('/prd') as never, t }))
+        root.render(createElement(CommandScopeHint, { sessionId: asSessionId('session-1'), list: reactiveList, useInput: inputFace('/prd'), t }))
       })
       expect(host.textContent).toContain('斜杠命令要等会话开始后才回话')
       blank = false
@@ -105,15 +109,15 @@ describe('composer 命令作用域提示（BUG-290 + 2026-12-04 仅敲 / 现身�
     const root = createRoot(host)
     try {
       await act(async () => {
-        root.render(createElement(CommandScopeHint, { sessionId: 'session-1' as never, list: listFace(true), useInput: inputFace('/req') as never, t }))
+        root.render(createElement(CommandScopeHint, { sessionId: asSessionId('session-1'), list: listFace(true), useInput: inputFace('/req'), t }))
       })
       expect(host.textContent).toContain('斜杠命令要等会话开始后才回话')
 
       let release1!: () => void
       let release2!: () => void
       await act(async () => {
-        release1 = registerEmbeddedWorkshopSession('session-1' as never)
-        release2 = registerEmbeddedWorkshopSession('session-1' as never)
+        release1 = registerEmbeddedWorkshopSession(asSessionId('session-1'))
+        release2 = registerEmbeddedWorkshopSession(asSessionId('session-1'))
       })
       expect(host.textContent).toBe('')
       expect(notifications).toBe(1)
@@ -150,11 +154,11 @@ describe('registerCommandScopeHint：挂到 composer 槽（SlotTestRuntime + HMR
         })
       })
       const ref = harness.sessions.retain(sessionId, { source: 'testView' })
-      await harness.runtime.declare({ 'conversation.input.left': { kind: 'list', scope: 'session' } } as never)
+      await declareTestSlots(harness.runtime, { 'conversation.input.left': { kind: 'list', scope: 'session' } })
 
       const handle = await harness.mountPlugin((ctx) => {
         ctx.inject(['slots'], (scoped) => {
-          registerCommandScopeHint(scoped as never, harness.sessions.list)
+          Reflect.apply(registerCommandScopeHint, undefined, [scoped, harness.sessions.list])
         })
       })
 

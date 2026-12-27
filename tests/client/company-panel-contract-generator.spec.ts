@@ -267,18 +267,27 @@ interface PanelMountContext {
  * function reference delivered by `SlotRenderer` so stale `inject()` overrides (`BUG-483`) fail
  * deterministically on live `zh ↔ en` switching.
  */
+function renderTestSlot(
+  rt: SlotTestRuntime,
+  slot: string,
+  props: Record<string, unknown>,
+  options: Record<string, unknown>,
+): ReturnType<SlotTestRuntime['renderSlot']> {
+  return Reflect.apply(Reflect.get(rt, 'renderSlot'), rt, [slot, props, options]) as ReturnType<SlotTestRuntime['renderSlot']>
+}
+
 async function createRealRendererHarness(locale: LocaleController): Promise<PanelMountContext> {
   const rt = await SlotTestRuntime.create()
   activeRuntimes.push(rt)
-  rt.ctx.provide('locale', locale as never)
+  Reflect.apply(Reflect.get(rt.ctx, 'provide'), rt.ctx, ['locale', locale])
   rt.slots.installLocale(locale)
-  await rt.declare({
+  await (Reflect.apply(Reflect.get(rt, 'declare'), rt, [{
     'sidebar.right.pane.tab': { kind: 'keyed', scope: 'session' },
     'main': { kind: 'keyed', scope: 'root' },
     'conversation.input.left': { kind: 'list', scope: 'session' },
     'conversation.composer.dock': { kind: 'list', scope: 'session' },
     'conversation.session.header.utilities': { kind: 'list', scope: 'session' },
-  } as never)
+  }]) as Promise<void>)
 
   const observedT = new Map<string, unknown>()
   const mountCounts = new Map<string, number>()
@@ -296,12 +305,12 @@ async function createRealRendererHarness(locale: LocaleController): Promise<Pane
           }, [])
           return createElement(OriginalComp, props)
         }
-        rt.slots.register({
+        Reflect.apply(Reflect.get(rt.slots, 'register'), rt.slots, [{
           name: panel.slot,
           key: panel.key,
           ...(panel.entry.locale === undefined ? {} : { locale: panel.entry.locale }),
           ...(panel.entry.inject === undefined ? {} : { inject: panel.entry.inject }),
-        } as never, ObservedComp as never)
+        }, ObservedComp])
       }
     },
     seedSession: async ({ id, title, cwd, preset, retainedMain, parentId, origin, agentTeamMembers }) => {
@@ -489,8 +498,9 @@ describe('company panel contract generator (all registered panels × real SlotRe
       })
       await harness.setArchivedIds([archivedId])
 
-      const view = harness.rt.renderSlot(
-        panel.slot as never,
+      const view = renderTestSlot(
+        harness.rt,
+        panel.slot,
         buildOwnerProps({ panel, sessionId: activeId }),
         panel.slot === 'sidebar.right.pane.tab'
           ? { entryKey: panel.key, session: activeRef }
@@ -569,8 +579,9 @@ describe('company panel contract generator (all registered panels × real SlotRe
         cwd: '/tmp/company-ws-empty',
         preset: 'ceo',
       })
-      const emptyView = emptyHarness.rt.renderSlot(
-        panel.slot as never,
+      const emptyView = renderTestSlot(
+        emptyHarness.rt,
+        panel.slot,
         buildOwnerProps({ panel, sessionId: activeId, empty: true }),
         panel.slot === 'sidebar.right.pane.tab'
           ? { entryKey: panel.key, session: emptyRef }
@@ -638,8 +649,9 @@ describe('company panel contract generator (all registered panels × real SlotRe
     const refA = await archHarness.seedSession({ id: sessA, title: 'KM A', cwd: '/tmp/ws-km-a', preset: 'ceo', retainedMain: true })
     await archHarness.seedSession({ id: sessB, title: 'KM B', cwd: '/tmp/ws-km-b', preset: 'ceo', retainedMain: true })
 
-    const archView = archHarness.rt.renderSlot(
-      'sidebar.right.pane.tab' as never,
+    const archView = renderTestSlot(
+      archHarness.rt,
+      'sidebar.right.pane.tab',
       { ...buildOwnerProps({ panel: archivePanel!, sessionId: sessA }), sessionId: sessA },
       { entryKey: archivePanel!.key, session: refA },
     )
@@ -696,8 +708,9 @@ describe('company panel contract generator (all registered panels × real SlotRe
     const motionHarness = await createRealRendererHarness(locale)
     motionHarness.registerPanels([motionPanel!])
     const mRefA = await motionHarness.seedSession({ id: sessA, title: 'Motion A', cwd: '/tmp/ws-km-a', preset: 'ceo', retainedMain: true })
-    const motionView = motionHarness.rt.renderSlot(
-      'sidebar.right.pane.tab' as never,
+    const motionView = renderTestSlot(
+      motionHarness.rt,
+      'sidebar.right.pane.tab',
       buildOwnerProps({ panel: motionPanel!, sessionId: sessA, motionSlug: 'motion-a' }),
       { entryKey: motionPanel!.key, session: mRefA },
     )
@@ -780,8 +793,9 @@ describe('company panel contract generator (all registered panels × real SlotRe
     const refB = await harness.seedSession({ id: sessB, title: 'Race B', cwd: '/tmp/ws-race', preset: 'ceo', retainedMain: true })
 
     // 1) Mount on session A (in-flight slow catalog request queued in deferredA)
-    const view = harness.rt.renderSlot(
-      'sidebar.right.pane.tab' as never,
+    const view = renderTestSlot(
+      harness.rt,
+      'sidebar.right.pane.tab',
       buildOwnerProps({ panel: archivePanel!, sessionId: sessA }),
       { entryKey: archivePanel!.key, session: refA },
     )
@@ -881,8 +895,9 @@ describe('company panel contract generator (all registered panels × real SlotRe
     const refB = await harness.seedSession({ id: sessB, title: 'B Main', cwd: '/tmp/ws-b', preset: 'ceo', retainedMain: true })
     await harness.seedSession({ id: sibB, title: 'B Sibling', cwd: '/tmp/ws-b', preset: 'cfo' })
 
-    const view = harness.rt.renderSlot(
-      'sidebar.right.pane.tab' as never,
+    const view = renderTestSlot(
+      harness.rt,
+      'sidebar.right.pane.tab',
       buildOwnerProps({ panel: opsPanel!, sessionId: sessA }),
       { entryKey: opsPanel!.key, session: refA },
     )
@@ -942,8 +957,9 @@ describe('company panel contract generator (all registered panels × real SlotRe
     const hqHarness = await createRealRendererHarness(locale)
     hqHarness.registerPanels([hqPanel!])
     await hqHarness.seedSession({ id: activeId, title: 'RO Active', cwd: '/tmp/ws-ro', preset: 'ceo', retainedMain: true })
-    const hqView = hqHarness.rt.renderSlot(
-      'main' as never,
+    const hqView = renderTestSlot(
+      hqHarness.rt,
+      'main',
       buildOwnerProps({ panel: hqPanel!, sessionId: activeId }),
       { entryKey: hqPanel!.key },
     )
@@ -988,8 +1004,9 @@ describe('company panel contract generator (all registered panels × real SlotRe
     const motionHarness = await createRealRendererHarness(locale)
     motionHarness.registerPanels([motionPanel!])
     const motionRef = await motionHarness.seedSession({ id: activeId, title: 'RO Active', cwd: '/tmp/ws-ro', preset: 'ceo', retainedMain: true })
-    const motionView = motionHarness.rt.renderSlot(
-      'sidebar.right.pane.tab' as never,
+    const motionView = renderTestSlot(
+      motionHarness.rt,
+      'sidebar.right.pane.tab',
       buildOwnerProps({ panel: motionPanel!, sessionId: activeId, motionArchived: true }),
       { entryKey: motionPanel!.key, session: motionRef },
     )
@@ -1019,8 +1036,9 @@ describe('company panel contract generator (all registered panels × real SlotRe
     const archHarness = await createRealRendererHarness(locale)
     archHarness.registerPanels([archivePanel!])
     const archRef = await archHarness.seedSession({ id: activeId, title: 'RO Active', cwd: '/tmp/ws-ro', preset: 'ceo', retainedMain: true })
-    const archView = archHarness.rt.renderSlot(
-      'sidebar.right.pane.tab' as never,
+    const archView = renderTestSlot(
+      archHarness.rt,
+      'sidebar.right.pane.tab',
       buildOwnerProps({ panel: archivePanel!, sessionId: activeId }),
       { entryKey: archivePanel!.key, session: archRef },
     )

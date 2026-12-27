@@ -50,6 +50,7 @@ import {
   summarizeSessionEvents,
   summarizeSessionTree,
 } from '../../../tools/lib/session/session-diagnose.ts'
+import { emitTypedHostEvent, provideTypedService } from '../../support/typed-host-fixtures.ts'
 
 const tempDirs: string[] = []
 
@@ -152,8 +153,11 @@ describe('DSH real v4 zstd persistence ↔ host observability ↔ session-diagno
     })
 
     // 1. Lead turn 1: real team/member, real command/run+done, real present-gate deny trace, real ask_user_question answered
-    const leadRaw = lead as unknown as { append: (...args: unknown[]) => unknown }
-    const childRaw = child as unknown as { append: (...args: unknown[]) => unknown }
+    const toAppendable = (s: { readonly append: (...args: never[]) => unknown }) => ({
+      append: (...args: unknown[]): unknown => Reflect.apply(s.append, s, args),
+    })
+    const leadRaw = toAppendable(lead)
+    const childRaw = toAppendable(child)
     lead.append('turn/start', { turn: 1 })
     appendEvent(leadRaw, 'team/member', {
       memberId: childId,
@@ -179,7 +183,7 @@ describe('DSH real v4 zstd persistence ↔ host observability ↔ session-diagno
         listDrafts: listCompanyDraftsAt,
         logger: companyLogger(ctx, 'gate'),
         onTrace: (trace) => {
-          gateTraces.push(trace as unknown as Record<string, unknown>)
+          gateTraces.push({ ...trace })
           recordCompanySessionTrace(lead, 'plugin:company/present-gate', trace)
         },
       },
@@ -191,14 +195,14 @@ describe('DSH real v4 zstd persistence ↔ host observability ↔ session-diagno
     registerTeamSeatGuard(ctx)
     const seatGuards: Array<(exec: { readonly name: string }) => string | undefined> = []
     const supportAgentCtx = ctx.extend()
-    supportAgentCtx.provide('agentPresets', { composedPreset: () => 'worker-researcher' } as never)
-    supportAgentCtx.provide('tools', {
+    provideTypedService(supportAgentCtx, 'agentPresets', { composedPreset: () => 'worker-researcher' })
+    provideTypedService(supportAgentCtx, 'tools', {
       guard: (fn: (exec: { readonly name: string }) => string | undefined) => {
         seatGuards.push(fn)
         return () => {}
       },
-    } as never)
-    ;(ctx as unknown as { emit: (ev: string, payload: unknown) => void }).emit('agent/created', {
+    })
+    emitTypedHostEvent(ctx, 'agent/created', {
       agent: { ctx: supportAgentCtx, session: lead },
     })
     await Promise.resolve()
@@ -345,13 +349,13 @@ describe('DSH real v4 zstd persistence ↔ host observability ↔ session-diagno
 
     // Fallback plain-object logger path
     const fallbackCalls: string[] = []
-    const fallbackLog = companyLogger({
+    const fallbackLog = Reflect.apply(companyLogger, undefined, [{
       logger: {
         info: (m: string) => fallbackCalls.push(`i:${m}`),
         warn: (m: string) => fallbackCalls.push(`w:${m}`),
         error: (m: string) => fallbackCalls.push(`e:${m}`),
       },
-    } as never, 'test')
+    }, 'test']) as ReturnType<typeof companyLogger>
     fallbackLog.info('a')
     fallbackLog.warn('b')
     fallbackLog.error('c')

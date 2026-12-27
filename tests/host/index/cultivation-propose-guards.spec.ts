@@ -13,6 +13,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import { apply } from '../../../packages/company-pack/src/index.ts'
+import { provideTypedService } from '../../support/typed-host-fixtures.ts'
 
 const ORIGINAL_ENV = new Map<string, string | undefined>()
 const KEYS = ['DSH_HOME', 'DSH_COMPANY_HOME', 'DSH_COMPANY_BOOTSTRAP', 'DSH_COMPANY_REBIND']
@@ -47,15 +48,15 @@ async function mount(opts: { readonly corruptBundle?: boolean } = {}): Promise<{
   }
   const ctx = new Context()
   const tools = new Map<string, { execute: Propose }>()
-  ctx.provide('tools', {
+  provideTypedService(ctx, 'tools', {
     register: (definition: { name: string; execute: Propose }) => {
       tools.set(definition.name, definition)
       return ctx.effect(() => () => { tools.delete(definition.name) })
     },
-  } as never)
-  ctx.provide('commands', { register: () => ctx.effect(() => () => {}) } as never)
-  ctx.provide('approval', { request: async () => 'rejected' } as never)
-  ctx.provide('logger', { warn: () => {}, info: () => {}, debug: () => {} } as never)
+  })
+  provideTypedService(ctx, 'commands', { register: () => ctx.effect(() => () => {}) })
+  provideTypedService(ctx, 'approval', { request: async () => 'rejected' })
+  provideTypedService(ctx, 'logger', { warn: () => {}, info: () => {}, debug: () => {} })
   void ctx.plugin({ inject: ['tools', 'approval', 'commands'], apply: (scoped: Context) => apply(scoped, {}) })
   await new Promise((resolve) => { setImmediate(resolve) })
   return { ctx, propose: tools.get('cultivation_propose')!.execute }

@@ -170,14 +170,14 @@ describe('identity · mergeAttention 与 Live ↔ History 同源差分', () => {
           const id = `ap-${String(i)}`
           const toolName = rng() < 0.15 ? undefined : pickTool(rng)
           const reason = rng() < 0.3 ? '' : `Need signoff #${String(i)} ${'a'.repeat(Math.floor(rng() * 190))}`
-          const p = (handlers.get('approval/request')!).call(
+          const p = Reflect.apply(
+            handlers.get('approval/request')!,
             { sid: 'lead-1' },
-            { id, toolName, reason } as never,
-            () => new Promise<void>((resolve) => {
+            [{ id, toolName, reason }, () => new Promise<void>((resolve) => {
               if (settle) resolve()
               else resolves.push(resolve)
-            }),
-          )
+            })],
+          ) as Promise<void>
           events.push({ type: 'approval/asked', time, data: { id, toolName, reason } })
           if (settle) {
             events.push({ type: 'approval/decided', time: time + 1, data: { id, outcome: 'allowed-once' } })
@@ -188,14 +188,14 @@ describe('identity · mergeAttention 与 Live ↔ History 同源差分', () => {
         } else {
           const callId = `q-${String(i)}`
           const qPayload = pickQuestionPayload(rng, i)
-          const p = (handlers.get('user-questions/request')!).call(
+          const p = Reflect.apply(
+            handlers.get('user-questions/request')!,
             { sid: 'lead-1' },
-            qPayload.req as never,
-            () => new Promise<void>((resolve) => {
+            [qPayload.req, () => new Promise<void>((resolve) => {
               if (settle) resolve()
               else resolves.push(resolve)
-            }),
-          )
+            })],
+          ) as Promise<void>
           events.push({ type: 'tool/call', time, data: { callId, name: ASK_TOOL_NAME, arguments: qPayload.argsJson } })
           if (settle) {
             events.push({ type: 'tool/result', time: time + 1, data: { turn: 1, step: 1, message: { toolCallId: callId, content: [{ type: 'text', text: 'ok' }] } } })
@@ -261,11 +261,11 @@ describe('identity · mergeAttention 与 Live ↔ History 同源差分', () => {
       attention: registry,
     })
     let release!: () => void
-    const pending = (handlers.get('approval/request')!).call(
+    const pending = Reflect.apply(
+      handlers.get('approval/request')!,
       {},
-      { toolName: 'request_signoff', callId: 'call-sign-1', reason: '折扣线双签' } as never,
-      () => new Promise<void>((resolve) => { release = resolve }),
-    )
+      [{ toolName: 'request_signoff', callId: 'call-sign-1', reason: '折扣线双签' }, () => new Promise<void>((resolve) => { release = resolve })],
+    ) as Promise<void>
     await Promise.resolve()
     const history = pendingAsks([
       { type: 'approval/asked', time: 1000, data: { id: 'uuid-sign-1', callId: 'call-sign-1', toolName: 'request_signoff', reason: '折扣线双签' } },
@@ -287,14 +287,14 @@ describe('identity · mergeAttention 与 Live ↔ History 同源差分', () => {
     let nextCalls = 0
     let activeDuringNext = 0
     for (const payload of malformedInputs) {
-      await (handlers.get('user-questions/request')!).call({}, payload as never, async () => {
+      await Reflect.apply(handlers.get('user-questions/request')!, {}, [payload, async () => {
         nextCalls += 1
         activeDuringNext += registry.list().length
-      })
-      await (handlers.get('approval/request')!).call({}, payload as never, async () => {
+      }])
+      await Reflect.apply(handlers.get('approval/request')!, {}, [payload, async () => {
         nextCalls += 1
         activeDuringNext += registry.list().length
-      })
+      }])
     }
     expect(nextCalls).toBe(malformedInputs.length * 2)
     expect(activeDuringNext).toBe(malformedInputs.length * 2)

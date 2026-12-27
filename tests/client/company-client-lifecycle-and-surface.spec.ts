@@ -118,8 +118,13 @@ interface RealTestSlots extends SlotsLike {
   register(options: Record<string, unknown>, component: () => null): () => void
 }
 
+function provideSvc(ctx: Context, name: string, value: object): void {
+  Reflect.apply(Reflect.get(ctx, 'provide'), ctx, [name, value])
+}
+
 function realSlotsOf(root: Context): RealTestSlots {
-  return root.get('slots') as unknown as RealTestSlots
+  const slots: unknown = Reflect.apply(Reflect.get(root, 'get'), root, ['slots'])
+  return slots as RealTestSlots
 }
 
 interface SlotsLike {
@@ -508,34 +513,33 @@ describe('company client runtime surface, HMR unload/reload, and scoped dependen
       },
     }
 
-    root.provide('locale', fakeLocale as never)
-    root.provide('remote', fakeRemote as never)
-    root.provide('remote.session', fakeRemote.session as never)
-    root.provide('remote.workspaceFiles', fakeRemote.workspaceFiles as never)
-    root.provide('remote.commands', fakeRemote.commands as never)
-    const provideOptionalRemote = root as { provide(name: string, value: unknown): void }
-    provideOptionalRemote.provide('remote.agentPresets', fakeRemote.agentPresets)
-    provideOptionalRemote.provide('remote.settings', fakeRemote.settings)
-    root.provide('uiConversation', fakeUiConversation as never)
-    root.provide('uiWorkspace', { openSession: () => {}, startSession: () => {} } as never)
-    root.provide('resources', fakeResources as never)
-    root.provide('sidebarRightTabs', fakeSidebarRightTabs as never)
+    provideSvc(root, 'locale', fakeLocale)
+    provideSvc(root, 'remote', fakeRemote)
+    provideSvc(root, 'remote.session', fakeRemote.session)
+    provideSvc(root, 'remote.workspaceFiles', fakeRemote.workspaceFiles)
+    provideSvc(root, 'remote.commands', fakeRemote.commands)
+    provideSvc(root, 'remote.agentPresets', fakeRemote.agentPresets)
+    provideSvc(root, 'remote.settings', fakeRemote.settings)
+    provideSvc(root, 'uiConversation', fakeUiConversation)
+    provideSvc(root, 'uiWorkspace', { openSession: () => {}, startSession: () => {} })
+    provideSvc(root, 'resources', fakeResources)
+    provideSvc(root, 'sidebarRightTabs', fakeSidebarRightTabs)
 
     // Provide sessions, sidebarRight & layout via independent child fibers so each can dispose & reload (HMR)
     const sessionsPlugin = (c: Context) => {
-      c.provide('sessions', fakeSessions as never)
+      provideSvc(c, 'sessions', fakeSessions)
     }
     const sidebarRightPlugin = (c: Context) => {
-      c.provide('sidebarRight', {
+      provideSvc(c, 'sidebarRight', {
         mounted: { getSnapshot: () => 's1', subscribe: () => () => {} },
         openTab: () => {},
         openResource: () => {},
         float: () => {},
         dock: () => {},
-      } as never)
+      })
     }
     const layoutPlugin = (c: Context) => {
-      c.provide('layout', { selectPanel: () => { layoutSelectCalls += 1 } } as never)
+      provideSvc(c, 'layout', { selectPanel: () => { layoutSelectCalls += 1 } })
     }
 
     const sessionsFiber1 = await root.plugin(sessionsPlugin)

@@ -10,24 +10,24 @@ import { cultivationListSeparator } from '../../../packages/company-pack/src/cli
 import { TEAM_TOOL_KEYS, TeamToolCard, teamCardModel } from '../../../packages/company-pack/src/client/ui/TeamToolCard.tsx'
 import { en, zh, type CompanyT } from '../../../packages/company-pack/src/client/locales.ts'
 import { assertEnglishUiClean } from '../../support/i18n-assertions.ts'
+import { makeStartedToolCall, makeToolResultNode } from '../../support/typed-client-fixtures.ts'
 
 type Block = Parameters<typeof teamCardModel>[1]
 
-const running = (name: string, argsRaw: string): Block => ({
-  callId: 'call-1', name, argsRaw, turn: 1, step: 1, time: 0, subCalls: [],
-} as unknown as Block)
+const running = (name: string, argsRaw: string): Block =>
+  makeStartedToolCall({ callId: 'call-1', name, argsRaw, turn: 1, step: 1, time: 0 })
 
-const settled = (name: string, argsRaw: string, text: string): Block => ({
-  kind: 'tool-result',
-  seq: 1,
-  time: 0,
-  callId: 'call-1',
-  call: { name, argsRaw },
-  callTime: 0,
-  content: [{ type: 'text', text }],
-  isError: false,
-  subCalls: [],
-} as unknown as Block)
+const settled = (name: string, argsRaw: string, text: string): Block =>
+  makeToolResultNode({
+    callId: 'call-1',
+    name,
+    argsRaw,
+    seq: 1,
+    time: 0,
+    callTime: 0,
+    content: [{ type: 'text', text }],
+    isError: false,
+  })
 
 const failed = (name: string, argsRaw: string, text: string): Block => ({
   ...settled(name, argsRaw, text),
@@ -136,7 +136,7 @@ describe('团队工具卡（S2 keyless：纯函数视图模型）', () => {
     expect(teamCardModel('team_task_update', running('team_task_update', JSON.stringify({ task_id: 't2' }))).title).toContain('t2')
     expect(teamCardModel('unknown_tool', running('unknown_tool', '{}')).title).toBe('unknown_tool')
 
-    const errorBlock = { ...settled('wait_agent', '{}', 'timed out'), isError: true } as unknown as Block
+    const errorBlock: Block = { ...settled('wait_agent', '{}', 'timed out'), isError: true }
     const quietErrHtml = renderToStaticMarkup(createElement(TeamToolCard, {
       toolName: 'wait_agent',
       block: errorBlock,
@@ -181,7 +181,7 @@ describe('TEAM_TOOL_KEYS 与 vendor 工具注册名同源（防漂移）', () =>
 // 负例留证 2026-11-26：把分隔符预拼进令牌参数后本用例 failure（中文顿号进 en 模板）。BUG-329
 describe('团队工具卡 · 依赖分隔符（BUG-329）', () => {
   it('team_task_create 带 blocked_by ⇒ 模型给出 blockIds 与 taskDeps 令牌（不预拼分隔符）', () => {
-    const model = teamCardModel('team_task_create', { argsRaw: JSON.stringify({ subject: '任务', blocked_by: ['t1', 't2'] }) } as never)
+    const model = teamCardModel('team_task_create', running('team_task_create', JSON.stringify({ subject: '任务', blocked_by: ['t1', 't2'] })))
     expect(model.blockIds).toEqual(['t1', 't2'])
     // BUG-333：有依赖就必须给 detailToken，渲染处才会按语言取模板与分隔符。
     expect(model.detailToken).toEqual({ key: 'teamCard.taskDeps', ids: ['t1', 't2'] })
@@ -200,13 +200,12 @@ describe('团队工具卡 · 依赖分隔符（BUG-329）', () => {
   })
 
   it('无 blocked_by ⇒ blockIds 为空（渲染处走空数组兜底）', () => {
-    const model = teamCardModel('team_task_create', { argsRaw: JSON.stringify({ subject: '任务' }) } as never)
+    const model = teamCardModel('team_task_create', running('team_task_create', JSON.stringify({ subject: '任务' })))
     expect(model.blockIds).toEqual([])
   })
 
   it('listSeparator / joinList / cultivationListSeparator 随语言切换（BUG-329）', async () => {
-    const { zh } = await import('../../../packages/company-pack/src/client/locales.ts')
-    expect(listSeparator(((key: keyof typeof zh) => zh[key]) as never)).toBe('、')
+    expect(listSeparator(tZh)).toBe('、')
     expect(listSeparator(tEn)).toBe(', ')
     expect(joinList(['a', '', 'b'], '、')).toBe('a、b')
     expect(joinList(['a', 'b'], ', ')).toBe('a, b')

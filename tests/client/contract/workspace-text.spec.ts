@@ -9,6 +9,7 @@
 import { act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { asSessionId } from '../../support/dsh-contract-fixtures.ts'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import {
   collectNonCompanySessionIds,
@@ -43,7 +44,7 @@ function Probe({
   readonly invalidationKey?: string | number
   readonly sessionId?: string
 }) {
-  const { state, reload } = useWorkspaceText(load, sessionId as never, {
+  const { state, reload } = useWorkspaceText(load, asSessionId(sessionId ?? 's-default'), {
     ...(refreshMs === undefined ? {} : { refreshMs }),
     ...(invalidationKey === undefined ? {} : { invalidationKey }),
   })
@@ -90,10 +91,10 @@ describe('useWorkspaceText：loading → ready / null → unreadable / 卸载中
 
   it('卸载会 abort 读取信号，晚到结果不再 setState', async () => {
     let signal: AbortSignal | undefined
-    const load = vi.fn((_sessionId: never, nextSignal: AbortSignal) => {
+    const load: WorkspaceTextLoader = (_sessionId, nextSignal) => {
       signal = nextSignal
-      return new Promise<never>(() => { /* never resolves */ })
-    }) as unknown as WorkspaceTextLoader
+      return new Promise(() => { /* never resolves */ })
+    }
     await mount(createElement(Probe, { load }))
     expect(signal?.aborted).toBe(false)
     await act(async () => { mounted?.unmount() })
@@ -120,7 +121,7 @@ describe('useWorkspaceText：loading → ready / null → unreadable / 卸载中
   it('切换 sessionId 时在新会话异步加载完成前立刻回到 loading 并清空前盘正文（BUG-394）', async () => {
     let resolveB!: (v: { readonly ok: true; readonly eof: true; readonly text: string }) => void
     const load: WorkspaceTextLoader = sessionId => (
-      sessionId === ('sA' as never)
+      sessionId === asSessionId('sA')
         ? Promise.resolve({ ok: true as const, eof: true, text: 'WORKSPACE_A_TEXT' })
         : new Promise((resolve) => { resolveB = resolve })
     )
@@ -172,7 +173,7 @@ describe('useWorkspaceText：loading → ready / null → unreadable / 卸载中
       expect(host.textContent).toContain('V3')
     } finally {
       if (origVisibility !== undefined) Object.defineProperty(document, 'visibilityState', origVisibility)
-      else delete (document as unknown as { visibilityState?: unknown }).visibilityState
+      else Reflect.deleteProperty(document, 'visibilityState')
       vi.useRealTimers()
     }
   })
@@ -194,11 +195,11 @@ describe('workspaceFileExists & makeWorkspaceTextReader / asWindowReader（BUG-2
       },
     })
     const sig = new AbortController().signal
-    expect(await workspaceFileExists(makeFace('list', ['startup.json', 'other.md']), id => id, 's1' as never, '.dsh-company/startup.json', sig)).toBe(true)
-    expect(await workspaceFileExists(makeFace('list', ['other.md']), id => id, 's1' as never, '.dsh-company/startup.json', sig)).toBe(false)
-    expect(await workspaceFileExists(makeFace('fail'), id => id, 's1' as never, '.dsh-company/startup.json', sig)).toBe(false)
-    expect(await workspaceFileExists(makeFace('throw'), id => id, 's1' as never, '.dsh-company/startup.json', sig)).toBe(false)
-    expect(await workspaceFileExists(makeFace('list', ['board.json']), id => id, 's1' as never, 'board.json', sig)).toBe(true)
+    expect(await workspaceFileExists(makeFace('list', ['startup.json', 'other.md']), id => id, asSessionId('s1'), '.dsh-company/startup.json', sig)).toBe(true)
+    expect(await workspaceFileExists(makeFace('list', ['other.md']), id => id, asSessionId('s1'), '.dsh-company/startup.json', sig)).toBe(false)
+    expect(await workspaceFileExists(makeFace('fail'), id => id, asSessionId('s1'), '.dsh-company/startup.json', sig)).toBe(false)
+    expect(await workspaceFileExists(makeFace('throw'), id => id, asSessionId('s1'), '.dsh-company/startup.json', sig)).toBe(false)
+    expect(await workspaceFileExists(makeFace('list', ['board.json']), id => id, asSessionId('s1'), 'board.json', sig)).toBe(true)
   })
 
   it('makeWorkspaceTextReader 区分 limit-1/limit/limit+1 截断与失败原因；asWindowReader 失败折 null（BUG-298）', async () => {
@@ -214,17 +215,17 @@ describe('workspaceFileExists & makeWorkspaceTextReader / asWindowReader（BUG-2
         },
       },
     })
-    const r9 = await makeWorkspaceTextReader(makeRemote(), id => id)('kb/x.md', 9)('s1' as never, new AbortController().signal)
+    const r9 = await makeWorkspaceTextReader(makeRemote(), id => id)('kb/x.md', 9)(asSessionId('s1'), new AbortController().signal)
     expect(r9.ok && !r9.eof && r9.text.split('\n').length === 9).toBe(true)
-    const r10 = await makeWorkspaceTextReader(makeRemote(), id => id)('kb/x.md', 10)('s1' as never, new AbortController().signal)
+    const r10 = await makeWorkspaceTextReader(makeRemote(), id => id)('kb/x.md', 10)(asSessionId('s1'), new AbortController().signal)
     expect(r10.ok && r10.eof).toBe(true)
-    const r11 = await makeWorkspaceTextReader(makeRemote(), id => id)('kb/x.md', 11)('s1' as never, new AbortController().signal)
+    const r11 = await makeWorkspaceTextReader(makeRemote(), id => id)('kb/x.md', 11)(asSessionId('s1'), new AbortController().signal)
     expect(r11.ok && r11.eof).toBe(true)
-    const rFail = await makeWorkspaceTextReader(makeRemote(true), id => id)('kb/x.md', 10)('s1' as never, new AbortController().signal)
+    const rFail = await makeWorkspaceTextReader(makeRemote(true), id => id)('kb/x.md', 10)(asSessionId('s1'), new AbortController().signal)
     expect(!rFail.ok && rFail.reason.includes('kb/x.md')).toBe(true)
 
-    expect(await asWindowReader(async () => ({ ok: true, eof: false, text: 'head' }))('s' as never, new AbortController().signal)).toBe('head')
-    expect(await asWindowReader(async () => ({ ok: false, reason: 'x' }))('s' as never, new AbortController().signal)).toBeNull()
+    expect(await asWindowReader(async () => ({ ok: true, eof: false, text: 'head' }))(asSessionId('s'), new AbortController().signal)).toBe('head')
+    expect(await asWindowReader(async () => ({ ok: false, reason: 'x' }))(asSessionId('s'), new AbortController().signal)).toBeNull()
   })
 
   // 负例留证 2026-12-04：BUG-473 & BUG-518 —— collectNonCompanySessionIds 读不存在的 parentSessionId 漏过 DSH 真实字段 parentId；

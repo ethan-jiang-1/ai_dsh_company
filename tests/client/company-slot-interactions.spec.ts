@@ -41,6 +41,7 @@ import { SignoffComposerCard, type SignoffPendingInteraction } from '../../packa
 import { createAttentionRegistry } from '../../packages/company-pack/src/client/contract/attention-registry.ts'
 import { registerAttentionObservers } from '../../packages/company-pack/src/client/wiring/attention-observers.ts'
 import { assertEnglishUiClean } from '../support/i18n-assertions.ts'
+import { declareTestSlots } from '../support/company-slot-runtime.ts'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -338,10 +339,14 @@ describe('DSH-native cross-surface slot interactions & invariants', () => {
     expect(onQuestion).toBeTypeOf('function')
 
     // Malformed payloads MUST delegate to next() without throwing and leave zero stuck entries
+    const callApproval = (payload: unknown, next: () => Promise<string>) =>
+      Reflect.apply(onApproval, 'owner-ceo', [payload, next]) as Promise<string>
+    const callQuestion = (payload: unknown, next: () => Promise<string>) =>
+      Reflect.apply(onQuestion, 'owner-ceo', [payload, next]) as Promise<string>
     for (const bad of [null, undefined, {}, { questions: 'not-an-array' }, { id: 123, toolName: null }]) {
       let nextCalls = 0
-      const resA = await onApproval.call('owner-ceo', bad as never, () => { nextCalls += 1; return Promise.resolve('ok-a') })
-      const resQ = await onQuestion.call('owner-ceo', bad as never, () => { nextCalls += 1; return Promise.resolve('ok-q') })
+      const resA = await callApproval(bad, () => { nextCalls += 1; return Promise.resolve('ok-a') })
+      const resQ = await callQuestion(bad, () => { nextCalls += 1; return Promise.resolve('ok-q') })
       expect(resA).toBe('ok-a')
       expect(resQ).toBe('ok-q')
       expect(nextCalls).toBe(2)
@@ -350,15 +355,13 @@ describe('DSH-native cross-surface slot interactions & invariants', () => {
 
     // In-flight valid payloads appear in registry while pending, then clear on both resolve and reject
     let resolveApproval!: (v: string) => void
-    const pendingApproval = onApproval.call(
-      'owner-ceo',
-      { id: 'apr-1', toolName: 'request_signoff', reason: 'Need executive signoff' } as never,
+    const pendingApproval = callApproval(
+      { id: 'apr-1', toolName: 'request_signoff', reason: 'Need executive signoff' },
       () => new Promise<string>((resolve) => { resolveApproval = resolve }),
     )
     let rejectQuestion!: (e: Error) => void
-    const pendingQuestion = onQuestion.call(
-      'owner-ceo',
-      { questions: [{ id: 'q1', header: 'Scope', question: 'Ship v1?' }] } as never,
+    const pendingQuestion = callQuestion(
+      { questions: [{ id: 'q1', header: 'Scope', question: 'Ship v1?' }] },
       () => new Promise<string>((_resolve, reject) => { rejectQuestion = reject }),
     )
 
@@ -400,10 +403,10 @@ describe('DSH-native cross-surface slot interactions & invariants', () => {
         })
       })
 
-      await runtime.declare({
+      await declareTestSlots(runtime, {
         'sidebar.session.row.hover': { kind: 'list', scope: 'root' },
         'sidebar.workspaces.session.menu.item': { kind: 'list', scope: 'root' },
-      } as never)
+      })
 
       const attentionObs = {
         getSnapshot: () => [{ jumpTo: ceoId, kind: 'approval' as const, label: 'Signoff' }],
@@ -420,7 +423,11 @@ describe('DSH-native cross-surface slot interactions & invariants', () => {
         },
       })
 
-      const view = runtime.renderSlot('sidebar.session.row.hover' as never, { sessionId: ceoId })
+      const view = Reflect.apply(
+        Reflect.get(runtime, 'renderSlot'),
+        runtime,
+        ['sidebar.session.row.hover', { sessionId: ceoId }],
+      ) as ReturnType<SlotTestRuntime['renderSlot']>
       expect(view.container.textContent ?? '').toContain('CEO')
       expect(view.container.textContent ?? '').toContain(companyZh['sessionPulse.pending'].replace('{count}', '1'))
 

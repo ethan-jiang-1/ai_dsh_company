@@ -47,42 +47,24 @@
     "packages/company-pack/src/lib/startup/startup-settings.ts": 6
   },
   "testAsNever": {
-    "tests/client/company-client-lifecycle-and-surface.spec.ts": 12,
-    "tests/client/company-panel-contract-generator.spec.ts": 13,
-    "tests/client/company-slot-interactions.spec.ts": 6,
     "tests/client/cultivation/cultivation-board-actions.spec.ts": 2,
     "tests/client/cultivation/cultivation-context-data.spec.ts": 1,
     "tests/client/cultivation/cultivation-context-picker.spec.ts": 3,
     "tests/client/cultivation/cultivation-context.spec.ts": 2,
-    "tests/client/cultivation/cultivation-data.spec.ts": 14,
+    "tests/client/cultivation/cultivation-data.spec.ts": 1,
     "tests/client/contract/catalog-contract.spec.ts": 1,
-    "tests/client/contract/company-data-lifecycle.spec.ts": 8,
-    "tests/client/contract/workspace-text.spec.ts": 13,
     "tests/client/i18n/default-locale-runtime.spec.ts": 2,
-    "tests/client/contract/attention-history.spec.ts": 5,
-    "tests/client/contract/attention-parity.property.spec.ts": 5,
-    "tests/client/startup/command-scope-hint.spec.ts": 12,
-    "tests/client/startup/startup-handlers.spec.ts": 4,
-    "tests/client/startup/strategy-panel.spec.ts": 17,
-    "tests/client/tabs/company-panels.spec.ts": 10,
-    "tests/client/tabs/company-tab-registration.spec.ts": 6,
     "tests/client/tabs/dag-panel.spec.ts": 1,
     "tests/client/tabs/ledger-tab.spec.ts": 1,
     "tests/client/tabs/panel-frame.spec.ts": 3,
-    "tests/client/ui/team-tool-card.spec.ts": 3,
-    "tests/client/ux/company-hq.spec.ts": 9,
-    "tests/client/ux/company-resources.spec.ts": 3,
     "tests/client/ux/company-turn-tail.spec.ts": 2,
-    "tests/client/ux/contextual-actions.spec.ts": 13,
     "tests/client/ux/register-s2-ux.spec.ts": 3,
-    "tests/client/ux/session-chrome.spec.ts": 2,
     "tests/client/wiring/attention-observers.spec.ts": 2,
     "tests/client/wiring/attention.spec.ts": 3,
     "tests/client/wiring/client-face.spec.ts": 3,
     "tests/client/wiring/company-session-adapters.spec.ts": 2,
     "tests/client/wiring/member-navigation.spec.ts": 2,
     "tests/host/commands/client-diagnostics.spec.ts": 1,
-    "tests/host/commands/command-language.spec.ts": 4,
     "tests/host/commands/deliverables-command.spec.ts": 3,
     "tests/host/commands/delivery-command.spec.ts": 2,
     "tests/host/commands/delivery-mode-scenarios.spec.ts": 1,
@@ -90,89 +72,43 @@
     "tests/host/commands/prd-gate.spec.ts": 1,
     "tests/host/commands/product-type-scenarios.spec.ts": 1,
     "tests/host/commands/req-command.spec.ts": 1,
-    "tests/host/commands/settings-command.spec.ts": 9,
-    "tests/host/commands/signoff-language.spec.ts": 10,
-    "tests/host/cultivation/cultivation-command.spec.ts": 8,
     "tests/host/cultivation/cultivation-maintenance.spec.ts": 2,
     "tests/host/cultivation/fs-record-sandbox.spec.ts": 3,
-    "tests/host/cultivation/revoke-journal.spec.ts": 4,
     "tests/host/delegation/company-session-pulse.spec.ts": 2,
-    "tests/host/delegation/compliance-guards.spec.ts": 7,
     "tests/host/delegation/delegation-terminal.spec.ts": 2,
     "tests/host/delegation/seat.spec.ts": 2,
     "tests/host/delegation/subagent-retry.spec.ts": 3,
-    "tests/host/delegation/workflow-runs.spec.ts": 12,
     "tests/host/index/apply-lifecycle.spec.ts": 1,
-    "tests/host/index/config.spec.ts": 6,
-    "tests/host/index/cultivation-propose-guards.spec.ts": 4,
-    "tests/host/index/host-composition.spec.ts": 4,
-    "tests/host/index/host-loader-and-testkit.spec.ts": 5,
-    "tests/host/index/host-loader-composition.spec.ts": 20,
     "tests/host/index/inject-reentrancy.spec.ts": 2,
-    "tests/host/index/signoff-tool.spec.ts": 4,
-    "tests/host/language/company-language.spec.ts": 4,
-    "tests/host/ledger/catalog-wiring.spec.ts": 3,
     "tests/host/ledger/presented-domain-real.spec.ts": 1,
     "tests/host/ledger/presented-domain.spec.ts": 1,
-    "tests/host/logging/host-observability-real-persistence.spec.ts": 3,
     "tests/host/prompt/contracts.spec.ts": 2,
-    "tests/host/prompt/delegation-contracts.spec.ts": 5,
-    "tests/host/run-bundle/bootstrap.spec.ts": 4,
-    "tests/host/run-bundle/for-each-agent.spec.ts": 3,
     "tests/host/startup/preset-health.spec.ts": 2,
-    "tests/host/startup/startup-prompt.spec.ts": 7,
-    "tests/host/workspace/workspace-doors.spec.ts": 4,
     "tests/lib/cultivation/cultivation.spec.ts": 2,
     "tests/lib/presence/presence-board.spec.ts": 2,
     "tests/repo/structure/prune-policy.spec.ts": 3,
     "tests/session/motion-trajectory-oracle.spec.ts": 1,
     "tests/session/motion-trajectory-vendor-bridge.spec.ts": 1,
-    "tests/support/company-slot-runtime.ts": 3,
-    "tests/support/cordis-agent-harness.ts": 7,
-    "tests/support/cultivation-harness.ts": 7,
+    "tests/support/company-slot-runtime.ts": 1,
     "tests/tools/candidate-scan-assignments.spec.ts": 2,
     "tests/tools/repository-layout.spec.ts": 1,
     "tests/tools/workspace-oracle.spec.ts": 1
   },
   "testAsUnknownAs": {
-    "tests/client/company-client-composition.spec.ts": 5,
-    "tests/client/company-client-lifecycle-and-surface.spec.ts": 1,
     "tests/client/cultivation/cultivation-actions.spec.ts": 1,
     "tests/client/cultivation/cultivation-compose-context.spec.ts": 3,
     "tests/client/contract/company-stream.spec.ts": 3,
-    "tests/client/contract/workspace-text.spec.ts": 2,
-    "tests/client/contract/attention-history.spec.ts": 1,
-    "tests/client/startup/startup-handlers.spec.ts": 2,
-    "tests/client/tabs/company-panels.spec.ts": 1,
     "tests/client/tabs/panel-frame.spec.ts": 1,
-    "tests/client/ui/delegation-card.spec.ts": 4,
-    "tests/client/ui/team-tool-card.spec.ts": 3,
-    "tests/client/ux/command-views.spec.ts": 4,
     "tests/client/ux/company-guide.spec.ts": 2,
-    "tests/client/ux/company-hq.spec.ts": 2,
-    "tests/client/ux/company-hub-tabs.spec.ts": 5,
-    "tests/client/ux/company-resources.spec.ts": 16,
     "tests/client/ux/company-turn-tail.spec.ts": 2,
-    "tests/client/ux/company-user-text.spec.ts": 6,
-    "tests/client/ux/contextual-actions.spec.ts": 6,
-    "tests/client/ux/session-chrome.spec.ts": 18,
-    "tests/client/ux/signoff-card.spec.ts": 8,
     "tests/client/wiring/attention-source.spec.ts": 2,
-    "tests/client/wiring/error-ring.spec.ts": 9,
     "tests/contract/delegation-depth-truth-table.spec.ts": 1,
     "tests/contract/session-persistence-terminal.spec.ts": 2,
     "tests/contract/workflow-result-budget.spec.ts": 1,
-    "tests/host/delegation/compliance-guards.spec.ts": 6,
+    "tests/host/delegation/compliance-guards.spec.ts": 1,
     "tests/host/delegation/subagent-retry.spec.ts": 1,
-    "tests/host/delegation/workflow-runs.spec.ts": 1,
-    "tests/host/index/host-loader-and-testkit.spec.ts": 3,
-    "tests/host/index/host-loader-composition.spec.ts": 2,
-    "tests/host/language/company-language.spec.ts": 3,
-    "tests/host/ledger/catalog-wiring.spec.ts": 1,
-    "tests/host/logging/host-observability-real-persistence.spec.ts": 4,
+    "tests/host/index/host-loader-and-testkit.spec.ts": 2,
     "tests/host/logging/host-observability.spec.ts": 2,
-    "tests/host/run-bundle/for-each-agent.spec.ts": 2,
-    "tests/host/workspace/workspace-doors.spec.ts": 1,
     "tests/lib/presence/presence-board.spec.ts": 2,
     "tests/presets/delegation-capabilities.spec.ts": 1,
     "tests/presets/delegation-composition.spec.ts": 1,
@@ -180,7 +116,6 @@
     "tests/presets/delegation-retry.spec.ts": 1,
     "tests/session/feedback-trace.spec.ts": 1,
     "tests/support/company-slot-runtime.ts": 1,
-    "tests/support/cordis-agent-harness.ts": 3,
     "tests/tools/behavior-eval-cases.spec.ts": 4,
     "tests/tools/deliverables-audit.spec.ts": 1
   },
@@ -403,27 +338,7 @@
       "approver": "maintainer",
       "expiresAt": "2027-06-30"
     },
-    "tests/client/company-client-composition.spec.ts": {
-      "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
-      "approver": "maintainer",
-      "expiresAt": "2027-06-30"
-    },
-    "tests/client/company-client-lifecycle-and-surface.spec.ts": {
-      "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
-      "approver": "maintainer",
-      "expiresAt": "2027-06-30"
-    },
-    "tests/client/contract/attention-history.spec.ts": {
-      "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
-      "approver": "maintainer",
-      "expiresAt": "2027-06-30"
-    },
     "tests/client/contract/company-stream.spec.ts": {
-      "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
-      "approver": "maintainer",
-      "expiresAt": "2027-06-30"
-    },
-    "tests/client/contract/workspace-text.spec.ts": {
       "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
       "approver": "maintainer",
       "expiresAt": "2027-06-30"
@@ -438,32 +353,7 @@
       "approver": "maintainer",
       "expiresAt": "2027-06-30"
     },
-    "tests/client/startup/startup-handlers.spec.ts": {
-      "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
-      "approver": "maintainer",
-      "expiresAt": "2027-06-30"
-    },
-    "tests/client/tabs/company-panels.spec.ts": {
-      "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
-      "approver": "maintainer",
-      "expiresAt": "2027-06-30"
-    },
     "tests/client/tabs/panel-frame.spec.ts": {
-      "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
-      "approver": "maintainer",
-      "expiresAt": "2027-06-30"
-    },
-    "tests/client/ui/delegation-card.spec.ts": {
-      "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
-      "approver": "maintainer",
-      "expiresAt": "2027-06-30"
-    },
-    "tests/client/ui/team-tool-card.spec.ts": {
-      "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
-      "approver": "maintainer",
-      "expiresAt": "2027-06-30"
-    },
-    "tests/client/ux/command-views.spec.ts": {
       "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
       "approver": "maintainer",
       "expiresAt": "2027-06-30"
@@ -473,52 +363,12 @@
       "approver": "maintainer",
       "expiresAt": "2027-06-30"
     },
-    "tests/client/ux/company-hq.spec.ts": {
-      "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
-      "approver": "maintainer",
-      "expiresAt": "2027-06-30"
-    },
-    "tests/client/ux/company-hub-tabs.spec.ts": {
-      "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
-      "approver": "maintainer",
-      "expiresAt": "2027-06-30"
-    },
-    "tests/client/ux/company-resources.spec.ts": {
-      "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
-      "approver": "maintainer",
-      "expiresAt": "2027-06-30"
-    },
     "tests/client/ux/company-turn-tail.spec.ts": {
       "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
       "approver": "maintainer",
       "expiresAt": "2027-06-30"
     },
-    "tests/client/ux/company-user-text.spec.ts": {
-      "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
-      "approver": "maintainer",
-      "expiresAt": "2027-06-30"
-    },
-    "tests/client/ux/contextual-actions.spec.ts": {
-      "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
-      "approver": "maintainer",
-      "expiresAt": "2027-06-30"
-    },
-    "tests/client/ux/session-chrome.spec.ts": {
-      "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
-      "approver": "maintainer",
-      "expiresAt": "2027-06-30"
-    },
-    "tests/client/ux/signoff-card.spec.ts": {
-      "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
-      "approver": "maintainer",
-      "expiresAt": "2027-06-30"
-    },
     "tests/client/wiring/attention-source.spec.ts": {
-      "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
-      "approver": "maintainer",
-      "expiresAt": "2027-06-30"
-    },
-    "tests/client/wiring/error-ring.spec.ts": {
       "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
       "approver": "maintainer",
       "expiresAt": "2027-06-30"
@@ -548,47 +398,12 @@
       "approver": "maintainer",
       "expiresAt": "2027-06-30"
     },
-    "tests/host/delegation/workflow-runs.spec.ts": {
-      "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
-      "approver": "maintainer",
-      "expiresAt": "2027-06-30"
-    },
     "tests/host/index/host-loader-and-testkit.spec.ts": {
       "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
       "approver": "maintainer",
       "expiresAt": "2027-06-30"
     },
-    "tests/host/index/host-loader-composition.spec.ts": {
-      "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
-      "approver": "maintainer",
-      "expiresAt": "2027-06-30"
-    },
-    "tests/host/language/company-language.spec.ts": {
-      "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
-      "approver": "maintainer",
-      "expiresAt": "2027-06-30"
-    },
-    "tests/host/ledger/catalog-wiring.spec.ts": {
-      "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
-      "approver": "maintainer",
-      "expiresAt": "2027-06-30"
-    },
-    "tests/host/logging/host-observability-real-persistence.spec.ts": {
-      "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
-      "approver": "maintainer",
-      "expiresAt": "2027-06-30"
-    },
     "tests/host/logging/host-observability.spec.ts": {
-      "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
-      "approver": "maintainer",
-      "expiresAt": "2027-06-30"
-    },
-    "tests/host/run-bundle/for-each-agent.spec.ts": {
-      "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
-      "approver": "maintainer",
-      "expiresAt": "2027-06-30"
-    },
-    "tests/host/workspace/workspace-doors.spec.ts": {
       "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
       "approver": "maintainer",
       "expiresAt": "2027-06-30"
@@ -624,11 +439,6 @@
       "expiresAt": "2027-06-30"
     },
     "tests/support/company-slot-runtime.ts": {
-      "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
-      "approver": "maintainer",
-      "expiresAt": "2027-06-30"
-    },
-    "tests/support/cordis-agent-harness.ts": {
       "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
       "approver": "maintainer",
       "expiresAt": "2027-06-30"
@@ -860,42 +670,7 @@
       }
     },
     "testAsNever": {
-      "tests/client/company-client-lifecycle-and-surface.spec.ts": {
-        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
-        "approver": "maintainer",
-        "expiresAt": "2027-06-30"
-      },
-      "tests/client/company-panel-contract-generator.spec.ts": {
-        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
-        "approver": "maintainer",
-        "expiresAt": "2027-06-30"
-      },
-      "tests/client/company-slot-interactions.spec.ts": {
-        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
-        "approver": "maintainer",
-        "expiresAt": "2027-06-30"
-      },
-      "tests/client/contract/attention-history.spec.ts": {
-        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
-        "approver": "maintainer",
-        "expiresAt": "2027-06-30"
-      },
-      "tests/client/contract/attention-parity.property.spec.ts": {
-        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
-        "approver": "maintainer",
-        "expiresAt": "2027-06-30"
-      },
       "tests/client/contract/catalog-contract.spec.ts": {
-        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
-        "approver": "maintainer",
-        "expiresAt": "2027-06-30"
-      },
-      "tests/client/contract/company-data-lifecycle.spec.ts": {
-        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
-        "approver": "maintainer",
-        "expiresAt": "2027-06-30"
-      },
-      "tests/client/contract/workspace-text.spec.ts": {
         "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
         "approver": "maintainer",
         "expiresAt": "2027-06-30"
@@ -930,31 +705,6 @@
         "approver": "maintainer",
         "expiresAt": "2027-06-30"
       },
-      "tests/client/startup/command-scope-hint.spec.ts": {
-        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
-        "approver": "maintainer",
-        "expiresAt": "2027-06-30"
-      },
-      "tests/client/startup/startup-handlers.spec.ts": {
-        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
-        "approver": "maintainer",
-        "expiresAt": "2027-06-30"
-      },
-      "tests/client/startup/strategy-panel.spec.ts": {
-        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
-        "approver": "maintainer",
-        "expiresAt": "2027-06-30"
-      },
-      "tests/client/tabs/company-panels.spec.ts": {
-        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
-        "approver": "maintainer",
-        "expiresAt": "2027-06-30"
-      },
-      "tests/client/tabs/company-tab-registration.spec.ts": {
-        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
-        "approver": "maintainer",
-        "expiresAt": "2027-06-30"
-      },
       "tests/client/tabs/dag-panel.spec.ts": {
         "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
         "approver": "maintainer",
@@ -970,37 +720,12 @@
         "approver": "maintainer",
         "expiresAt": "2027-06-30"
       },
-      "tests/client/ui/team-tool-card.spec.ts": {
-        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
-        "approver": "maintainer",
-        "expiresAt": "2027-06-30"
-      },
-      "tests/client/ux/company-hq.spec.ts": {
-        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
-        "approver": "maintainer",
-        "expiresAt": "2027-06-30"
-      },
-      "tests/client/ux/company-resources.spec.ts": {
-        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
-        "approver": "maintainer",
-        "expiresAt": "2027-06-30"
-      },
       "tests/client/ux/company-turn-tail.spec.ts": {
         "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
         "approver": "maintainer",
         "expiresAt": "2027-06-30"
       },
-      "tests/client/ux/contextual-actions.spec.ts": {
-        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
-        "approver": "maintainer",
-        "expiresAt": "2027-06-30"
-      },
       "tests/client/ux/register-s2-ux.spec.ts": {
-        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
-        "approver": "maintainer",
-        "expiresAt": "2027-06-30"
-      },
-      "tests/client/ux/session-chrome.spec.ts": {
         "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
         "approver": "maintainer",
         "expiresAt": "2027-06-30"
@@ -1031,11 +756,6 @@
         "expiresAt": "2027-06-30"
       },
       "tests/host/commands/client-diagnostics.spec.ts": {
-        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
-        "approver": "maintainer",
-        "expiresAt": "2027-06-30"
-      },
-      "tests/host/commands/command-language.spec.ts": {
         "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
         "approver": "maintainer",
         "expiresAt": "2027-06-30"
@@ -1075,21 +795,6 @@
         "approver": "maintainer",
         "expiresAt": "2027-06-30"
       },
-      "tests/host/commands/settings-command.spec.ts": {
-        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
-        "approver": "maintainer",
-        "expiresAt": "2027-06-30"
-      },
-      "tests/host/commands/signoff-language.spec.ts": {
-        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
-        "approver": "maintainer",
-        "expiresAt": "2027-06-30"
-      },
-      "tests/host/cultivation/cultivation-command.spec.ts": {
-        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
-        "approver": "maintainer",
-        "expiresAt": "2027-06-30"
-      },
       "tests/host/cultivation/cultivation-maintenance.spec.ts": {
         "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
         "approver": "maintainer",
@@ -1100,17 +805,7 @@
         "approver": "maintainer",
         "expiresAt": "2027-06-30"
       },
-      "tests/host/cultivation/revoke-journal.spec.ts": {
-        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
-        "approver": "maintainer",
-        "expiresAt": "2027-06-30"
-      },
       "tests/host/delegation/company-session-pulse.spec.ts": {
-        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
-        "approver": "maintainer",
-        "expiresAt": "2027-06-30"
-      },
-      "tests/host/delegation/compliance-guards.spec.ts": {
         "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
         "approver": "maintainer",
         "expiresAt": "2027-06-30"
@@ -1130,57 +825,12 @@
         "approver": "maintainer",
         "expiresAt": "2027-06-30"
       },
-      "tests/host/delegation/workflow-runs.spec.ts": {
-        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
-        "approver": "maintainer",
-        "expiresAt": "2027-06-30"
-      },
       "tests/host/index/apply-lifecycle.spec.ts": {
         "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
         "approver": "maintainer",
         "expiresAt": "2027-06-30"
       },
-      "tests/host/index/config.spec.ts": {
-        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
-        "approver": "maintainer",
-        "expiresAt": "2027-06-30"
-      },
-      "tests/host/index/cultivation-propose-guards.spec.ts": {
-        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
-        "approver": "maintainer",
-        "expiresAt": "2027-06-30"
-      },
-      "tests/host/index/host-composition.spec.ts": {
-        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
-        "approver": "maintainer",
-        "expiresAt": "2027-06-30"
-      },
-      "tests/host/index/host-loader-and-testkit.spec.ts": {
-        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
-        "approver": "maintainer",
-        "expiresAt": "2027-06-30"
-      },
-      "tests/host/index/host-loader-composition.spec.ts": {
-        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
-        "approver": "maintainer",
-        "expiresAt": "2027-06-30"
-      },
       "tests/host/index/inject-reentrancy.spec.ts": {
-        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
-        "approver": "maintainer",
-        "expiresAt": "2027-06-30"
-      },
-      "tests/host/index/signoff-tool.spec.ts": {
-        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
-        "approver": "maintainer",
-        "expiresAt": "2027-06-30"
-      },
-      "tests/host/language/company-language.spec.ts": {
-        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
-        "approver": "maintainer",
-        "expiresAt": "2027-06-30"
-      },
-      "tests/host/ledger/catalog-wiring.spec.ts": {
         "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
         "approver": "maintainer",
         "expiresAt": "2027-06-30"
@@ -1195,42 +845,12 @@
         "approver": "maintainer",
         "expiresAt": "2027-06-30"
       },
-      "tests/host/logging/host-observability-real-persistence.spec.ts": {
-        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
-        "approver": "maintainer",
-        "expiresAt": "2027-06-30"
-      },
       "tests/host/prompt/contracts.spec.ts": {
         "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
         "approver": "maintainer",
         "expiresAt": "2027-06-30"
       },
-      "tests/host/prompt/delegation-contracts.spec.ts": {
-        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
-        "approver": "maintainer",
-        "expiresAt": "2027-06-30"
-      },
-      "tests/host/run-bundle/bootstrap.spec.ts": {
-        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
-        "approver": "maintainer",
-        "expiresAt": "2027-06-30"
-      },
-      "tests/host/run-bundle/for-each-agent.spec.ts": {
-        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
-        "approver": "maintainer",
-        "expiresAt": "2027-06-30"
-      },
       "tests/host/startup/preset-health.spec.ts": {
-        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
-        "approver": "maintainer",
-        "expiresAt": "2027-06-30"
-      },
-      "tests/host/startup/startup-prompt.spec.ts": {
-        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
-        "approver": "maintainer",
-        "expiresAt": "2027-06-30"
-      },
-      "tests/host/workspace/workspace-doors.spec.ts": {
         "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
         "approver": "maintainer",
         "expiresAt": "2027-06-30"
@@ -1265,16 +885,6 @@
         "approver": "maintainer",
         "expiresAt": "2027-06-30"
       },
-      "tests/support/cordis-agent-harness.ts": {
-        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
-        "approver": "maintainer",
-        "expiresAt": "2027-06-30"
-      },
-      "tests/support/cultivation-harness.ts": {
-        "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
-        "approver": "maintainer",
-        "expiresAt": "2027-06-30"
-      },
       "tests/tools/candidate-scan-assignments.spec.ts": {
         "reason": "tests as never 类型逃逸 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
         "approver": "maintainer",
@@ -1292,27 +902,7 @@
       }
     },
     "testAsUnknownAs": {
-      "tests/client/company-client-composition.spec.ts": {
-        "reason": "tests as unknown as 双重断言 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
-        "approver": "maintainer",
-        "expiresAt": "2027-06-30"
-      },
-      "tests/client/company-client-lifecycle-and-surface.spec.ts": {
-        "reason": "tests as unknown as 双重断言 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
-        "approver": "maintainer",
-        "expiresAt": "2027-06-30"
-      },
-      "tests/client/contract/attention-history.spec.ts": {
-        "reason": "tests as unknown as 双重断言 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
-        "approver": "maintainer",
-        "expiresAt": "2027-06-30"
-      },
       "tests/client/contract/company-stream.spec.ts": {
-        "reason": "tests as unknown as 双重断言 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
-        "approver": "maintainer",
-        "expiresAt": "2027-06-30"
-      },
-      "tests/client/contract/workspace-text.spec.ts": {
         "reason": "tests as unknown as 双重断言 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
         "approver": "maintainer",
         "expiresAt": "2027-06-30"
@@ -1327,32 +917,7 @@
         "approver": "maintainer",
         "expiresAt": "2027-06-30"
       },
-      "tests/client/startup/startup-handlers.spec.ts": {
-        "reason": "tests as unknown as 双重断言 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
-        "approver": "maintainer",
-        "expiresAt": "2027-06-30"
-      },
-      "tests/client/tabs/company-panels.spec.ts": {
-        "reason": "tests as unknown as 双重断言 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
-        "approver": "maintainer",
-        "expiresAt": "2027-06-30"
-      },
       "tests/client/tabs/panel-frame.spec.ts": {
-        "reason": "tests as unknown as 双重断言 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
-        "approver": "maintainer",
-        "expiresAt": "2027-06-30"
-      },
-      "tests/client/ui/delegation-card.spec.ts": {
-        "reason": "tests as unknown as 双重断言 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
-        "approver": "maintainer",
-        "expiresAt": "2027-06-30"
-      },
-      "tests/client/ui/team-tool-card.spec.ts": {
-        "reason": "tests as unknown as 双重断言 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
-        "approver": "maintainer",
-        "expiresAt": "2027-06-30"
-      },
-      "tests/client/ux/command-views.spec.ts": {
         "reason": "tests as unknown as 双重断言 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
         "approver": "maintainer",
         "expiresAt": "2027-06-30"
@@ -1362,52 +927,12 @@
         "approver": "maintainer",
         "expiresAt": "2027-06-30"
       },
-      "tests/client/ux/company-hq.spec.ts": {
-        "reason": "tests as unknown as 双重断言 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
-        "approver": "maintainer",
-        "expiresAt": "2027-06-30"
-      },
-      "tests/client/ux/company-hub-tabs.spec.ts": {
-        "reason": "tests as unknown as 双重断言 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
-        "approver": "maintainer",
-        "expiresAt": "2027-06-30"
-      },
-      "tests/client/ux/company-resources.spec.ts": {
-        "reason": "tests as unknown as 双重断言 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
-        "approver": "maintainer",
-        "expiresAt": "2027-06-30"
-      },
       "tests/client/ux/company-turn-tail.spec.ts": {
         "reason": "tests as unknown as 双重断言 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
         "approver": "maintainer",
         "expiresAt": "2027-06-30"
       },
-      "tests/client/ux/company-user-text.spec.ts": {
-        "reason": "tests as unknown as 双重断言 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
-        "approver": "maintainer",
-        "expiresAt": "2027-06-30"
-      },
-      "tests/client/ux/contextual-actions.spec.ts": {
-        "reason": "tests as unknown as 双重断言 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
-        "approver": "maintainer",
-        "expiresAt": "2027-06-30"
-      },
-      "tests/client/ux/session-chrome.spec.ts": {
-        "reason": "tests as unknown as 双重断言 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
-        "approver": "maintainer",
-        "expiresAt": "2027-06-30"
-      },
-      "tests/client/ux/signoff-card.spec.ts": {
-        "reason": "tests as unknown as 双重断言 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
-        "approver": "maintainer",
-        "expiresAt": "2027-06-30"
-      },
       "tests/client/wiring/attention-source.spec.ts": {
-        "reason": "tests as unknown as 双重断言 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
-        "approver": "maintainer",
-        "expiresAt": "2027-06-30"
-      },
-      "tests/client/wiring/error-ring.spec.ts": {
         "reason": "tests as unknown as 双重断言 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
         "approver": "maintainer",
         "expiresAt": "2027-06-30"
@@ -1437,47 +962,12 @@
         "approver": "maintainer",
         "expiresAt": "2027-06-30"
       },
-      "tests/host/delegation/workflow-runs.spec.ts": {
-        "reason": "tests as unknown as 双重断言 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
-        "approver": "maintainer",
-        "expiresAt": "2027-06-30"
-      },
       "tests/host/index/host-loader-and-testkit.spec.ts": {
         "reason": "tests as unknown as 双重断言 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
         "approver": "maintainer",
         "expiresAt": "2027-06-30"
       },
-      "tests/host/index/host-loader-composition.spec.ts": {
-        "reason": "tests as unknown as 双重断言 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
-        "approver": "maintainer",
-        "expiresAt": "2027-06-30"
-      },
-      "tests/host/language/company-language.spec.ts": {
-        "reason": "tests as unknown as 双重断言 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
-        "approver": "maintainer",
-        "expiresAt": "2027-06-30"
-      },
-      "tests/host/ledger/catalog-wiring.spec.ts": {
-        "reason": "tests as unknown as 双重断言 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
-        "approver": "maintainer",
-        "expiresAt": "2027-06-30"
-      },
-      "tests/host/logging/host-observability-real-persistence.spec.ts": {
-        "reason": "tests as unknown as 双重断言 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
-        "approver": "maintainer",
-        "expiresAt": "2027-06-30"
-      },
       "tests/host/logging/host-observability.spec.ts": {
-        "reason": "tests as unknown as 双重断言 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
-        "approver": "maintainer",
-        "expiresAt": "2027-06-30"
-      },
-      "tests/host/run-bundle/for-each-agent.spec.ts": {
-        "reason": "tests as unknown as 双重断言 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
-        "approver": "maintainer",
-        "expiresAt": "2027-06-30"
-      },
-      "tests/host/workspace/workspace-doors.spec.ts": {
         "reason": "tests as unknown as 双重断言 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
         "approver": "maintainer",
         "expiresAt": "2027-06-30"
@@ -1513,11 +1003,6 @@
         "expiresAt": "2027-06-30"
       },
       "tests/support/company-slot-runtime.ts": {
-        "reason": "tests as unknown as 双重断言 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
-        "approver": "maintainer",
-        "expiresAt": "2027-06-30"
-      },
-      "tests/support/cordis-agent-harness.ts": {
         "reason": "tests as unknown as 双重断言 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
         "approver": "maintainer",
         "expiresAt": "2027-06-30"

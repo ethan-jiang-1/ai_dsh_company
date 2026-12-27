@@ -4,6 +4,10 @@
 import { describe, expect, it } from 'vitest'
 import { validateHostConfig } from '../../../packages/company-pack/src/host/run-bundle/config.ts'
 
+const validateRaw = (raw: object): void => {
+  Reflect.apply(validateHostConfig, undefined, [raw])
+}
+
 describe('validateHostConfig', () => {
   it('缺省/合法值通过', () => {
     expect(() =>{  validateHostConfig() }).not.toThrow()
@@ -14,18 +18,18 @@ describe('validateHostConfig', () => {
   it('cultivationRoot 空串/非字符串 fail-loud', () => {
     expect(() =>{  validateHostConfig({ cultivationRoot: '' }) }).toThrow(/cultivationRoot/)
     expect(() =>{  validateHostConfig({ cultivationRoot: '   ' }) }).toThrow(/cultivationRoot/)
-    expect(() =>{  validateHostConfig({ cultivationRoot: 42 as never }) }).toThrow(/cultivationRoot/)
+    expect(() =>{  validateRaw({ cultivationRoot: 42 }) }).toThrow(/cultivationRoot/)
   })
 
   it('未知键（含键名 typo）fail-loud', () => {
-    expect(() =>{  validateHostConfig({ cultivationroot: '/tmp/x' } as never) }).toThrow(/未知 host config 键/)
-    expect(() =>{  validateHostConfig({ handbookSkippresets: ['worker'] } as never) }).toThrow(/未知 host config 键/)
-    expect(() =>{  validateHostConfig({ cultivationRoot: '/tmp/x', extra: true } as never) }).toThrow(/未知 host config 键/)
+    expect(() =>{  validateRaw({ cultivationroot: '/tmp/x' }) }).toThrow(/未知 host config 键/)
+    expect(() =>{  validateRaw({ handbookSkippresets: ['worker'] }) }).toThrow(/未知 host config 键/)
+    expect(() =>{  validateRaw({ cultivationRoot: '/tmp/x', extra: true }) }).toThrow(/未知 host config 键/)
   })
 
   it('handbookSkipPresets 非数组/含空值 fail-loud', () => {
-    expect(() =>{  validateHostConfig({ handbookSkipPresets: 'worker' as never }) }).toThrow(/handbookSkipPresets/)
+    expect(() =>{  validateRaw({ handbookSkipPresets: 'worker' }) }).toThrow(/handbookSkipPresets/)
     expect(() =>{  validateHostConfig({ handbookSkipPresets: ['worker', ''] }) }).toThrow(/handbookSkipPresets/)
-    expect(() =>{  validateHostConfig({ handbookSkipPresets: ['worker', 1 as never] }) }).toThrow(/handbookSkipPresets/)
+    expect(() =>{  validateRaw({ handbookSkipPresets: ['worker', 1] }) }).toThrow(/handbookSkipPresets/)
   })
 })

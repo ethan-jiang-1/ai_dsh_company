@@ -4,6 +4,7 @@ import { act, createElement, type ComponentProps, type ReactNode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { en, zh, type CompanyKey } from '../../../packages/company-pack/src/client/locales.ts'
+import { makeCompanyT } from '../../support/typed-client-fixtures.ts'
 import {
   CompanyCommandView,
   parseCheckCommandOutput,
@@ -11,8 +12,7 @@ import {
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
-const makeT = (dict: Record<string, string>) =>
-  ((key: CompanyKey) => dict[key] ?? key) as unknown as ComponentProps<typeof CompanyCommandView>['t']
+const makeT = (dict: Record<string, string>) => makeCompanyT(dict as Record<CompanyKey, string>)
 
 const mounted: Array<{ root: Root; container: HTMLDivElement }> = []
 
@@ -68,7 +68,7 @@ describe('CompanyCommandView · /req /prd /delivery 结构化卡片', () => {
       },
       t: makeT(zh),
       openDeliverables,
-    } as unknown as ComponentProps<typeof CompanyCommandView>))
+    } as ComponentProps<typeof CompanyCommandView>))
 
     expect(container.textContent).toContain(zh['cmdCard.prdTitle'])
     expect(container.textContent).toContain(zh['cmdCard.status.error'])
@@ -94,7 +94,7 @@ describe('CompanyCommandView · /req /prd /delivery 结构化卡片', () => {
         outcome: { kind: 'success', text: 'Delivery readiness passed (demo)' },
       },
       t: makeT(en),
-    } as unknown as ComponentProps<typeof CompanyCommandView>))
+    } as ComponentProps<typeof CompanyCommandView>))
     expect(container.textContent).toContain(en['cmdCard.deliveryTitle'])
     expect(container.textContent).toContain(en['cmdCard.status.ok'])
     expect(container.textContent).not.toMatch(/[\u3400-\u9fff]/u)
@@ -102,7 +102,7 @@ describe('CompanyCommandView · /req /prd /delivery 结构化卡片', () => {
     rerender(createElement(CompanyCommandView, {
       node: { kind: 'command', seq: 3, time: 3, commandId: 'c3', name: null, args: '', outcome: null },
       t: makeT(zh),
-    } as unknown as ComponentProps<typeof CompanyCommandView>))
+    } as ComponentProps<typeof CompanyCommandView>))
     expect(container.textContent).toContain(zh['cmdCard.reqTitle'])
     expect(container.textContent).toContain(zh['cmdCard.status.pending'])
   })

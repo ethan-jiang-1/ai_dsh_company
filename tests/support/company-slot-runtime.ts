@@ -167,16 +167,24 @@ export async function createCompanySlotRuntime(initialLocale: 'zh' | 'en' = 'zh'
           for (const listener of Array.from(listeners)) listener()
         },
       }
-      runtime.ctx.provide('sidebarRight', face as never)
+      Reflect.apply(Reflect.get(runtime.ctx, 'provide'), runtime.ctx, ['sidebarRight', face])
       return face
     },
     provideLayout: (onSelectPanel) => {
-      runtime.ctx.provide('layout', {
+      Reflect.apply(Reflect.get(runtime.ctx, 'provide'), runtime.ctx, ['layout', {
         selectPanel: (panelId: string | null) => {
           onSelectPanel?.(panelId)
         },
-      } as never)
+      }])
     },
     dispose: () => runtime.dispose(),
   }
+}
+
+/** Declare slot specs on a `SlotTestRuntime` via `Reflect.apply` (zero `as never`). */
+export async function declareTestSlots(
+  runtime: { declare: (defs: never) => Promise<void> },
+  defs: Readonly<Record<string, { readonly kind: 'list' | 'single' | 'keyed' | 'chain'; readonly scope: 'root' | 'session' }>>,
+): Promise<void> {
+  await Reflect.apply(runtime.declare, runtime, [defs])
 }

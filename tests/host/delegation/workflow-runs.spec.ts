@@ -9,12 +9,20 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { createWorkflowRunsTool, registerWorkflowRuns, workflowRunRows } from '../../../packages/company-pack/src/host/delegation/workflow-runs.ts'
 import { Context, createRealAgentHarness, emitAgentCreated } from '../../support/cordis-agent-harness.ts'
+import { provideTypedService } from '../../support/typed-host-fixtures.ts'
 
-type ToolDefinition = {
-  name: string
-  description: string
-  execute(args: never, exec: never): Promise<unknown>
+type WorkflowEventInput = Parameters<typeof workflowRunRows>[0][number]
+interface WorkflowToolExecArg {
+  readonly agent?: { readonly session: { readonly id: string; readonly ownEvents: () => WorkflowEventInput[] } }
+  readonly signal: AbortSignal
 }
+interface ToolDefinition {
+  readonly name: string
+  readonly description: string
+  execute(args: Record<string, never>, exec: WorkflowToolExecArg): Promise<unknown>
+  readonly output?: { readonly render: (args: unknown, value: unknown) => Array<{ type: string; text: string }> }
+}
+const emptyArgs: Record<string, never> = {}
 
 const runStart = (seq: number, runId: string, name: string) => ({ type: 'tool-workflow/run-start', seq, data: { runId, name } })
 const agentStart = (seq: number, runId: string, label: string, childId: string) => ({
@@ -47,13 +55,13 @@ afterEach(async () => {
   while (disposers.length > 0) await disposers.pop()!()
 })
 
-function harness(events: unknown[], jobs?: unknown) {
+function harness(events: WorkflowEventInput[], jobs?: object) {
   const tools = new Map<string, ToolDefinition>()
   const ctx = new Context()
-  if (jobs !== undefined) ctx.provide('jobs', jobs as never)
+  if (jobs !== undefined) provideTypedService(ctx, 'jobs', jobs)
   disposers.push(() => ctx.fiber.dispose())
-  const tool = createWorkflowRunsTool(ctx) as ToolDefinition
-  tools.set(tool.name, tool)
+  const raw = createWorkflowRunsTool(ctx) as ToolDefinition
+  tools.set(raw.name, raw)
   return { tools, agent: { session: { id: 'parent', ownEvents: () => events } } }
 }
 
@@ -145,7 +153,7 @@ describe('workflow run durable view', () => {
     const tool = tools.get('workflow_runs')
     expect(tool).toBeDefined()
     expect(tool?.description).toContain('lost')
-    const output = await tool?.execute({} as never, { agent, signal: new AbortController().signal } as never) as {
+    const output = await tool?.execute(emptyArgs, { agent, signal: new AbortController().signal }) as {
       runs: Array<{ runId: string; status: string }>
     }
     expect(output.runs).toEqual([expect.objectContaining({ runId: 'r1', status: 'lost' })])
@@ -163,7 +171,7 @@ describe('workflow run durable view', () => {
       result(2, 'c1', backgroundText('audit', 'workflow-abc')),
     ])
     const tool = tools.get('workflow_runs')
-    return expect(tool?.execute({} as never, { agent, signal: new AbortController().signal } as never))
+    return expect(tool?.execute(emptyArgs, { agent, signal: new AbortController().signal }))
       .resolves.toEqual({ runs: [expect.objectContaining({ status: 'lost' })] })
   })
 
@@ -203,7 +211,7 @@ describe('workflow run durable view', () => {
       runStart(4, 'r2', 'same'),
       result(5, 'c2', backgroundText('same', 'jobB')),
       result(6, 'c1', backgroundText('same', 'jobA')),
-    ] as never)
+    ])
     expect(rows.map(row => [row.runId, row.jobId])).toEqual([['r1', 'jobA'], ['r2', 'jobB']])
   })
 
@@ -214,34 +222,33 @@ describe('workflow run durable view', () => {
       result(2, 'c1', backgroundText('audit', 'workflow-live')),
     ]
     const okHarness = harness(events, { list: () => [{ id: 'workflow-live' }] })
-    const tool = okHarness.tools.get('workflow_runs') as unknown as {
-      execute: (args: never, exec: unknown) => Promise<unknown>
-      output: { render: (args: unknown, value: unknown) => Array<{ type: string; text: string }> }
-    }
-    const liveOut = await tool.execute({} as never, { agent: okHarness.agent, signal: new AbortController().signal })
+    const tool = okHarness.tools.get('workflow_runs')!
+    const liveOut = await tool.execute(emptyArgs, { agent: okHarness.agent, signal: new AbortController().signal })
     expect(liveOut).toEqual({ runs: [expect.objectContaining({ runId: 'r1', status: 'running' })] })
-    expect(tool.output.render({}, liveOut)[0]?.text).toContain('"status": "running"')
+    expect(tool.output?.render({}, liveOut)[0]?.text).toContain('"status": "running"')
 
     // jobs.list throws => degrades to lost instead of crashing
     const throwingJobs = harness(events, { list: () => { throw new Error('jobs unavailable') } })
     const degraded = await throwingJobs.tools.get('workflow_runs')?.execute(
-      {} as never,
-      { agent: throwingJobs.agent, signal: new AbortController().signal } as never,
+      emptyArgs,
+      { agent: throwingJobs.agent, signal: new AbortController().signal },
     )
     expect(degraded).toEqual({ runs: [expect.objectContaining({ runId: 'r1', status: 'lost' })] })
     await expect(
-      throwingJobs.tools.get('workflow_runs')?.execute({} as never, { signal: new AbortController().signal } as never),
+      throwingJobs.tools.get('workflow_runs')?.execute(emptyArgs, { signal: new AbortController().signal }),
     ).rejects.toThrow(/calling agent/)
 
     // hasWorkflowTool fallback when scopeOf(scope) throws on non-Cordis stub scope
     const registered: string[] = []
     const listeners = new Map<string, ((payload: unknown) => void)[]>()
-    registerWorkflowRuns({
+    const stubHost: Parameters<typeof registerWorkflowRuns>[0] = Object.assign(new Context(), {
       get: () => undefined,
       on: (name: string, fn: (payload: unknown) => void) => {
         listeners.set(name, [...(listeners.get(name) ?? []), fn])
+        return () => {}
       },
-    } as never)
+    })
+    registerWorkflowRuns(stubHost)
     for (const fn of listeners.get('agent/created') ?? []) {
       fn({
         agent: {

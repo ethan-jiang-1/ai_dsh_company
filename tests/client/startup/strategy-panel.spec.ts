@@ -29,8 +29,8 @@ import {
   type StartupSettings,
 } from '../../../packages/company-pack/src/lib/startup/startup-settings.ts'
 import { assertEnglishUiClean } from '../../support/i18n-assertions.ts'
+import { asSessionId, makeSessionsMapHook, makeSidebarTabInfo } from '../../support/typed-client-fixtures.ts'
 import { translateWithLocaleRuntime as translator } from '../../support/company-slot-runtime.ts'
-import { asSessionId } from '../../support/dsh-contract-fixtures.ts'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -53,16 +53,16 @@ function render(
 ): string {
   const store = createStartupStore({ loaded, settings, options, optionsProblem, settingsProblem })
   return renderToStaticMarkup(createElement(StrategyPanel, {
-    sessionId: 'session-1',
+    sessionId: asSessionId('session-1'),
     store,
     load: async () => {},
-    save: async () => ({ ok: true }),
-    reset: async () => ({ ok: true }),
+    save: async () => ({ ok: true as const }),
+    reset: async () => ({ ok: true as const }),
     floatTab: () => {},
     unfloatTab: () => {},
-    useTabInfo: () => ({ tab: { id: 'tab1', contentId: 'dsh-company-pack/strategy' }, layout: 'dock' }),
+    useTabInfo: () => makeSidebarTabInfo('dsh-company-pack/strategy', { tabId: 'tab1' }),
     t: translator(dict),
-  } as never))
+  }))
 }
 
 const wikiSettings = { ...EMPTY_STARTUP_SETTINGS, wiki: '/w' }
@@ -167,25 +167,25 @@ describe('StrategyPanel · 策略文件的问题（BUG-297）', () => {
 describe('StrategyPanel · 字段级诊断', () => {
   it('settingsField 给出时点名该字段', () => {
     const markup = renderToStaticMarkup(createElement(StrategyPanel, {
-      sessionId: 'session-1',
+      sessionId: asSessionId('session-1'),
       store: createStartupStore({ loaded: true, settings: EMPTY_STARTUP_SETTINGS, options: EMPTY_STARTUP_OPTIONS, settingsProblem: 'corrupt', settingsField: 'productType' }),
-      load: async () => {}, save: async () => ({ ok: true }), reset: async () => ({ ok: true }),
+      load: async () => {}, save: async () => ({ ok: true as const }), reset: async () => ({ ok: true as const }),
       floatTab: () => {}, unfloatTab: () => {},
-      useTabInfo: () => ({ tab: { id: 'tab1', contentId: 'dsh-company-pack/strategy' }, layout: 'dock' }),
+      useTabInfo: () => makeSidebarTabInfo('dsh-company-pack/strategy', { tabId: 'tab1' }),
       t: translator(zh),
-    } as never))
+    }))
     expect(markup).toContain('productType')
   })
 
   it('P1.6：compact 嵌入 HQ 时去双标题与过时抽屉话术，非 compact 保留原样', () => {
     const compactMarkup = renderToStaticMarkup(createElement(StrategyPanel, {
-      sessionId: 'session-1',
+      sessionId: asSessionId('session-1'),
       compact: true,
       store: createStartupStore({ loaded: true, settings: EMPTY_STARTUP_SETTINGS, options: EMPTY_STARTUP_OPTIONS }),
-      load: async () => {}, save: async () => ({ ok: true }), reset: async () => ({ ok: true }),
-      useTabInfo: () => ({ tab: { id: 'tab1', contentId: 'dsh-company-pack/hq' }, layout: 'dock' }),
+      load: async () => {}, save: async () => ({ ok: true as const }), reset: async () => ({ ok: true as const }),
+      useTabInfo: () => makeSidebarTabInfo('dsh-company-pack/hq', { tabId: 'tab1' }),
       t: translator(zh),
-    } as never))
+    }))
     expect(compactMarkup).toContain(zh['strategy.title'])
     expect(compactMarkup).not.toContain(zh['strategy.refresh'])
     expect(compactMarkup).not.toContain(zh['strategy.hint.close'])
@@ -220,16 +220,16 @@ describe('StrategyPanel · 字段级诊断', () => {
     mounted = createRoot(host)
     await act(async () => {
       mounted?.render(createElement(StrategyPanel, {
-        sessionId: 's1',
+        sessionId: asSessionId('s1'),
         store,
         load: async () => {},
         save: async () => ({ ok: true as const }),
         reset: async () => ({ ok: true as const }),
-        useTabInfo: () => ({ tab: { id: 'tab-s', contentId: 'dsh-company-pack/strategy' } }),
+        useTabInfo: () => makeSidebarTabInfo('dsh-company-pack/strategy', { tabId: 'tab-s' }),
         floatTab: () => {},
         unfloatTab: () => {},
         t: translator(en),
-      } as never))
+      }))
     })
     expect(host.textContent).toContain('Project strategy')
     expect(host.textContent).toContain('The directory has no index.md')
@@ -244,23 +244,23 @@ describe('策略 wiki 输入：受控、切会话清理与并发护栏（BUG-301
   async function mountWith(
     store: StartupStore,
     save: (field: string, value: string | null) => Promise<{ ok: boolean }>,
-    resetImpl: (sessionId: string) => Promise<{ ok: boolean; message?: string }> = async () => ({ ok: true }),
+    resetImpl: (sessionId: string) => Promise<SaveResult> = async () => ({ ok: true as const }),
   ) {
     const host = document.createElement('div')
     document.body.append(host)
     mounted = createRoot(host)
     await act(async () => {
       mounted?.render(createElement(StrategyPanel, {
-        sessionId: 'session-1',
+        sessionId: asSessionId('session-1'),
         store,
         load: async () => {},
-        save,
+        save: save as (sessionId: string, field: string, value: string | null) => Promise<SaveResult>,
         reset: resetImpl,
         floatTab: () => {},
         unfloatTab: () => {},
-        useTabInfo: () => ({ tab: { id: 'tab1', contentId: 'dsh-company-pack/strategy' }, layout: 'dock' }),
+        useTabInfo: () => makeSidebarTabInfo('dsh-company-pack/strategy', { tabId: 'tab1' }),
         t: tZh,
-      } as never))
+      }))
     })
     return host
   }
@@ -450,16 +450,16 @@ describe('策略 wiki 输入：受控、切会话清理与并发护栏（BUG-301
     document.body.append(host)
     mounted = createRoot(host)
     const renderFor = (sessionId: string) => createElement(StrategyPanel, {
-      sessionId,
+      sessionId: asSessionId(sessionId),
       store,
       load: async () => {},
       save,
-      reset: async () => ({ ok: true }),
+      reset: async () => ({ ok: true as const }),
       floatTab: () => {},
       unfloatTab: () => {},
-      useTabInfo: () => ({ tab: { id: 'tab1', contentId: 'dsh-company-pack/strategy' }, layout: 'dock' }),
+      useTabInfo: () => makeSidebarTabInfo('dsh-company-pack/strategy', { tabId: 'tab1' }),
       t: tZh,
-    } as never)
+    })
 
     await act(async () => { mounted?.render(renderFor('sess-1')) })
     const selectTrigger = host.querySelector('[data-strategy-select="productType"]') as HTMLButtonElement
@@ -491,13 +491,13 @@ describe('策略 wiki 输入：受控、切会话清理与并发护栏（BUG-301
       },
     })
     const saveCalls: Array<{ sessionId: string; field: string; value: string | null }> = []
-    let releaseSave!: (v: { ok: true }) => void
-    const save = vi.fn(async (sessionId: string, field: string, value: string | null) => {
+    let releaseSave!: (v: SaveResult) => void
+    const save = vi.fn(async (sessionId: string, field: string, value: string | null): Promise<SaveResult> => {
       saveCalls.push({ sessionId, field, value })
       if (value === '/block-race') {
-        return new Promise<{ ok: true }>((resolve) => { releaseSave = resolve })
+        return new Promise<SaveResult>((resolve) => { releaseSave = resolve })
       }
-      return { ok: true as const }
+      return { ok: true }
     })
     const reloadSignals: Array<{ sessionId: string; signal: AbortSignal }> = []
     const load = vi.fn(async (sessionId: string, signal: AbortSignal) => {
@@ -508,16 +508,16 @@ describe('策略 wiki 输入：受控、切会话清理与并发护栏（BUG-301
     mounted = createRoot(host)
 
     const renderPanel = (sessionId: string, trans: CompanyT = tZh) => createElement(StrategyPanel, {
-      sessionId,
+      sessionId: asSessionId(sessionId),
       store,
       load,
       save,
-      reset: async () => ({ ok: true }),
+      reset: async () => ({ ok: true as const }),
       floatTab: () => {},
       unfloatTab: () => {},
-      useTabInfo: () => ({ tab: { id: 'tab1', contentId: 'dsh-company-pack/strategy' }, layout: 'dock' }),
+      useTabInfo: () => makeSidebarTabInfo('dsh-company-pack/strategy', { tabId: 'tab1' }),
       t: trans,
-    } as never)
+    })
 
     await act(async () => { mounted?.render(renderPanel('s-1')) })
 
@@ -570,7 +570,7 @@ describe('策略 wiki 输入：受控、切会话清理与并发护栏（BUG-301
     })
     expect(reloadSignals.slice(countBeforeSwitch).some(r => r.sessionId === 's-1')).toBe(false)
 
-    save.mockResolvedValueOnce({ ok: false, message: 'disk busy' } as never)
+    save.mockResolvedValueOnce({ ok: false as const, message: 'disk busy' })
     const s2Trigger = host.querySelector('[data-strategy-select="productType"]') as HTMLButtonElement
     await act(async () => { s2Trigger.click() })
     await act(async () => { (document.body.querySelector('[role="menuitem"]') as HTMLElement).click() })
@@ -581,18 +581,14 @@ describe('策略 wiki 输入：受控、切会话清理与并发护栏（BUG-301
 })
 
 describe('StrategyButton', () => {
-  const initiativeSessions = (sel: (s: {
-    projectionsBySession: Record<string, { values: Record<string, unknown> } | undefined>
-  }) => unknown) => sel({
+  const initiativeSessions = makeSessionsMapHook({
     projectionsBySession: {
       'session-1': { values: { agentPreset: 'ceo', companySessionPulse: { delegationCount: 1, presentedCount: 0 } } },
       'session-dom': { values: { agentPreset: 'ceo', companySessionPulse: { delegationCount: 1, presentedCount: 0 } } },
     },
   })
 
-  const normalCeoSessions = (sel: (s: {
-    projectionsBySession: Record<string, { values: Record<string, unknown> } | undefined>
-  }) => unknown) => sel({
+  const normalCeoSessions = makeSessionsMapHook({
     projectionsBySession: {
       'session-1': { values: { agentPreset: 'ceo' } },
     },
@@ -606,13 +602,13 @@ describe('StrategyButton', () => {
   ): string => {
     const store = createStartupStore({ loaded, settings, options: EMPTY_STARTUP_OPTIONS })
     return renderToStaticMarkup(createElement(StrategyButton, {
-      sessionId: 'session-1',
+      sessionId: asSessionId('session-1'),
       store,
       load: async () => {},
       open: () => {},
       useSessions: formal ? initiativeSessions : normalCeoSessions,
       t: translator(dict),
-    } as never))
+    }))
   }
 
   it('未读盘/普通对话全自动静默隐身；有覆盖或正式推进态显形，含英文/tooltip 与内嵌培养工坊隐藏', () => {
@@ -642,7 +638,7 @@ describe('StrategyButton', () => {
     // 未知新增品类 id 自动原样回退，不破坏扩展性
     expect(renderBtn({ ...EMPTY_STARTUP_SETTINGS, productType: 'biotech-platform' }, true, zh)).toContain('策略：biotech-platform')
 
-    const release = registerEmbeddedWorkshopSession('session-1' as never)
+    const release = registerEmbeddedWorkshopSession(asSessionId('session-1'))
     try {
       expect(renderBtn(EMPTY_STARTUP_SETTINGS, true, zh, true)).toBe('')
     } finally {
@@ -659,13 +655,13 @@ describe('StrategyButton', () => {
     mounted = createRoot(host)
     act(() => {
       mounted?.render(createElement(StrategyButton, {
-        sessionId: 'session-dom',
+        sessionId: asSessionId('session-dom'),
         store,
         load,
         open,
         useSessions: initiativeSessions,
         t: translator(zh),
-      } as never))
+      }))
     })
     expect(load).toHaveBeenCalledOnce()
     act(() => { store.set({ loaded: true, settings: EMPTY_STARTUP_SETTINGS, options: EMPTY_STARTUP_OPTIONS }) })
@@ -673,7 +669,7 @@ describe('StrategyButton', () => {
     expect(open).toHaveBeenCalledOnce()
 
     let release!: () => void
-    act(() => { release = registerEmbeddedWorkshopSession('session-dom' as never) })
+    act(() => { release = registerEmbeddedWorkshopSession(asSessionId('session-dom')) })
     expect(host.querySelector('button')).toBeNull()
     act(() => { release() })
     expect(host.querySelector('button')).not.toBeNull()
@@ -686,9 +682,7 @@ describe('StrategyButton', () => {
       options: EMPTY_STARTUP_OPTIONS,
     })
     const load = vi.fn(async () => {})
-    const useStandardSession = (sel: (s: {
-      projectionsBySession: Record<string, { values: Record<string, unknown> } | undefined>
-    }) => unknown) => sel({
+    const useStandardSession = makeSessionsMapHook({
       projectionsBySession: {
         'session-std': { values: { agentPreset: 'standard', companySessionPulse: { delegationCount: 3 } } },
       },
@@ -698,13 +692,13 @@ describe('StrategyButton', () => {
     mounted = createRoot(host)
     act(() => {
       mounted?.render(createElement(StrategyButton, {
-        sessionId: 'session-std',
+        sessionId: asSessionId('session-std'),
         store,
         load,
         open: () => {},
         useSessions: useStandardSession,
         t: translator(zh),
-      } as never))
+      }))
     })
     expect(host.innerHTML).toBe('')
     expect(load).not.toHaveBeenCalled()
@@ -721,7 +715,7 @@ describe('StrategyButton', () => {
       loaded: true,
       settings: { ...EMPTY_STARTUP_SETTINGS, productType: 'business-software' },
       options: EMPTY_STARTUP_OPTIONS,
-    }, 's-A' as never)
+    }, asSessionId('s-A'))
 
     const hostPanel = document.createElement('div')
     const hostBtn = document.createElement('div')
@@ -735,25 +729,24 @@ describe('StrategyButton', () => {
       const renderPair = (sid: string) => {
         act(() => {
           rootPanel.render(createElement(StrategyPanel, {
-            sessionId: sid,
+            sessionId: asSessionId(sid),
             store,
             load: neverResolveLoad,
-            save: async () => ({ ok: true }),
+            save: async () => ({ ok: true as const }),
             reset: async () => ({ ok: true as const }),
-            useTabInfo: () => ({ tab: { id: 'tab-s', contentId: 'dsh-company-pack/strategy' } }),
+            useTabInfo: () => makeSidebarTabInfo('dsh-company-pack/strategy', { tabId: 'tab-s' }),
             floatTab: () => {},
             unfloatTab: () => {},
             t: translator(zh),
-          } as never))
+          }))
           rootBtn.render(createElement(StrategyButton, {
-            sessionId: 's-A',
+            sessionId: asSessionId('s-A'),
             store,
             load: neverResolveLoad,
             open: () => {},
-            useSessions: (sel: (s: { projectionsBySession: Record<string, { values: Record<string, unknown> }> }) => unknown) =>
-              sel({ projectionsBySession: { 's-A': { values: { agentPreset: 'ceo' } } } }),
+            useSessions: makeSessionsMapHook({ projectionsBySession: { 's-A': { values: { agentPreset: 'ceo' } } } }),
             t: translator(zh),
-          } as never))
+          }))
         })
       }
 
@@ -767,7 +760,7 @@ describe('StrategyButton', () => {
           loaded: true,
           settings: { ...EMPTY_STARTUP_SETTINGS, deliveryMode: 'custom' },
           options: EMPTY_STARTUP_OPTIONS,
-        }, 's-B' as never)
+        }, asSessionId('s-B'))
       })
       // s-A 的 StrategyButton 不受 s-B 写入影响
       expect(hostBtn.textContent).toContain(zh['strategy.option.businessSoftware'])

@@ -17,6 +17,7 @@ import {
   emitAgentDisposed,
   type RealAgentHarness,
 } from '../../support/cordis-agent-harness.ts'
+import { emitTypedHostEvent, provideTypedService } from '../../support/typed-host-fixtures.ts'
 
 const wait = (): Promise<void> => new Promise((resolve) => { setImmediate(resolve) })
 
@@ -95,7 +96,7 @@ describe('injectEachAgent · 双 owner 生命周期与边界分支', () => {
       { filter: agent => agent.id === 'allowed' },
     )
 
-    host.provide('agents', { list: () => [allowed.agent, skipped.agent] } as never)
+    provideTypedService(host, 'agents', { list: () => [allowed.agent, skipped.agent] })
     await wait()
 
     expect(allowed.sections.has('late:allowed')).toBe(true)
@@ -112,24 +113,18 @@ describe('injectEachAgent · 双 owner 生命周期与边界分支', () => {
   })
 
   it('agent.ctx.inject 抛异常、fiber.dispose 同步抛错或异步 reject 均被安全隔离', async () => {
-    const listeners = new Map<string, ((payload: unknown) => void)[]>()
-    const stubCtx = {
-      agents: {
-        list: () => [
-          {
-            ctx: {
-              inject: () => { throw new Error('scope closed') },
-            },
+    const stubCtx = new Context()
+    provideTypedService(stubCtx, 'agents', {
+      list: () => [
+        {
+          ctx: {
+            inject: () => { throw new Error('scope closed') },
           },
-        ],
-      },
-      on: (name: string, fn: (payload: unknown) => void) => {
-        listeners.set(name, [...(listeners.get(name) ?? []), fn])
-        return () => {}
-      },
-    }
+        },
+      ],
+    })
 
-    const stop = injectEachAgent(stubCtx as never, ['tools'], () => {})
+    const stop = injectEachAgent(stubCtx, ['tools'], () => {})
     const syncThrowAgent = {
       ctx: {
         inject: (_deps: readonly string[], cb: (s: unknown) => void) => {
@@ -147,15 +142,12 @@ describe('injectEachAgent · 双 owner 生命周期与边界分支', () => {
       },
     }
 
-    for (const fn of listeners.get('agent/created') ?? []) {
-      fn({ agent: syncThrowAgent })
-      fn({ agent: asyncRejectAgent })
-    }
-    for (const fn of listeners.get('agent/disposed') ?? []) {
-      fn({ agent: syncThrowAgent })
-    }
+    emitTypedHostEvent(stubCtx, 'agent/created', { agent: syncThrowAgent })
+    emitTypedHostEvent(stubCtx, 'agent/created', { agent: asyncRejectAgent })
+    emitTypedHostEvent(stubCtx, 'agent/disposed', { agent: syncThrowAgent })
     expect(() => { stop() }).not.toThrow()
     await wait()
+    await stubCtx.fiber.dispose()
   })
 
   // 负例留证 2026-12-05：BUG-523 —— 去掉 tools/change 监听后，agentPresets.recompose 切换 preset 不重跑 filter 与 fiber ⇒ role section 冻结在旧预设，本用例红；
@@ -164,7 +156,7 @@ describe('injectEachAgent · 双 owner 生命周期与边界分支', () => {
     const host = new Context()
     let currentPreset = 'ceo'
     const harness = createRealAgentHarness({ id: 'a-recompose' })
-    harness.agent.ctx.provide('agentPresets', { composedPreset: () => currentPreset } as never)
+    provideTypedService(harness.agent.ctx, 'agentPresets', { composedPreset: () => currentPreset })
 
     const stop = injectEachAgent<RealAgentHarness['agent']>(
       host,
@@ -184,13 +176,13 @@ describe('injectEachAgent · 双 owner 生命周期与边界分支', () => {
 
     // ceo -> worker: filter becomes false, old fiber torn down
     currentPreset = 'worker'
-    ;(host as unknown as { emit(ev: string): void }).emit('tools/change')
+    emitTypedHostEvent(host, 'tools/change', undefined)
     await wait()
     expect([...harness.sections.keys()]).toEqual([])
 
     // worker -> vp-eng: filter becomes true, new fiber mounted
     currentPreset = 'vp-eng'
-    ;(host as unknown as { emit(ev: string): void }).emit('tools/change')
+    emitTypedHostEvent(host, 'tools/change', undefined)
     await wait()
     expect([...harness.sections.keys()]).toEqual(['role:vp-eng'])
 

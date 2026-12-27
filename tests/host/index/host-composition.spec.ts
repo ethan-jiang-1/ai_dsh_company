@@ -16,6 +16,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import { apply } from '../../../packages/company-pack/src/index.ts'
 import { createTempEnv, type TempEnv } from '../../support/temp-env.ts'
+import { provideTypedService } from '../../support/typed-host-fixtures.ts'
 
 let env: TempEnv
 
@@ -40,22 +41,22 @@ function mount(): { ctx: Context; tools: Map<string, unknown>; commands: Map<str
   const commands = new Map<string, unknown>()
   const approval = { calls: 0 }
   // 真服务用 cordis effect 挂 disposer；假的也照做，否则 dispose 语义测不出来。
-  ctx.provide('tools', {
+  provideTypedService(ctx, 'tools', {
     register: (definition: { name: string }) => {
       tools.set(definition.name, definition)
       return ctx.effect(() => () => { tools.delete(definition.name) })
     },
-  } as never)
-  ctx.provide('commands', {
+  })
+  provideTypedService(ctx, 'commands', {
     register: (definition: { name: string }) => {
       commands.set(definition.name, definition)
       return ctx.effect(() => () => { commands.delete(definition.name) })
     },
-  } as never)
-  ctx.provide('approval', {
+  })
+  provideTypedService(ctx, 'approval', {
     request: async () => { approval.calls += 1; return 'rejected' },
-  } as never)
-  ctx.provide('logger', { warn: () => {}, info: () => {}, debug: () => {} } as never)
+  })
+  provideTypedService(ctx, 'logger', { warn: () => {}, info: () => {}, debug: () => {} })
   return { ctx, tools, commands, approval }
 }
 

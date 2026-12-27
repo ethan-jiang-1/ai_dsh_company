@@ -53,7 +53,7 @@ async function waitUntil(assertion: () => void, timeoutMs = 5000): Promise<void>
 const sid = (value: string): SessionId => value as SessionId
 
 /** 极简远程面：只实现面板读盘用到的两个方法，记录调用次数。 */
-function stubFiles() {
+function stubFiles(): { calls: { journal: number; records: number; read: number }; files: CultivationFiles } {
   const calls = { journal: 0, records: 0, read: 0 }
   return {
     calls,
@@ -63,6 +63,8 @@ function stubFiles() {
       listRecords: async () => { calls.records++; return { ok: true, names: [] } },
       readRecordHead: async (_role: string, name: string) => { calls.read++; void name; return null },
       readRecord: async (_role: string, name: string) => { calls.read++; void name; return { ok: false as const, reason: 'unavailable' } },
+      readHead: async () => null,
+      readJournalMore: async () => null,
     },
   }
 }
@@ -73,7 +75,7 @@ describe('跨实例刷新广播：订阅侧（事件 ⇒ 重读）', () => {
 
   it('收到 CULTIVATION_CHANGED_EVENT ⇒ 立刻重读一次（不等 30s 轮询）', async () => {
     const { calls, files } = stubFiles()
-    const Probe = (): null => { useCultivationPanelData(files as never, sid('session-1')); return null }
+    const Probe = (): null => { useCultivationPanelData(files, sid('session-1')); return null }
     container = document.createElement('div')
     document.body.append(container)
     const root = createRoot(container)
@@ -103,10 +105,12 @@ describe('records 摘要全扫 + open/最近 N 全文（2026-10-27 R1）', () =>
       listRecords: async () => ({ ok: true, names }),
       readRecordHead: async (_role: string, path: string) => { heads += 1; return head(path) },
       readRecord: async (_role: string, path: string) => { full += 1; return { ok: true as const, eof: true, text: head(path) } },
-    }
+      readHead: async () => null,
+      readJournalMore: async () => null,
+    } satisfies CultivationFiles
     let data: CultivationPanelData | undefined
     function Probe(): null {
-      data = useCultivationPanelData(files as never, sid('session-1'))
+      data = useCultivationPanelData(files, sid('session-1'))
       return null
     }
     const container = document.createElement('div')
@@ -139,10 +143,12 @@ describe('record 截断（BUG-298）', () => {
       listRecords: async () => ({ ok: true as const, names: ['20261122-000000-long.md'] }),
       readRecordHead: async () => head,
       readRecord: async () => ({ ok: true as const, eof: false, text: head }),
-    }
+      readHead: async () => null,
+      readJournalMore: async () => null,
+    } satisfies CultivationFiles
     let data: CultivationPanelData | undefined
     function Probe(): null {
-      data = useCultivationPanelData(files as never, sid('session-1'))
+      data = useCultivationPanelData(files, sid('session-1'))
       return null
     }
     const container = document.createElement('div')
@@ -185,10 +191,12 @@ describe('头窗口不当作格式判据（BUG-321）', () => {
       listRecords: async () => ({ ok: true as const, names: ['20261122-000000-long.md'] }),
       readRecordHead: async () => longHead.slice(0, 200), // 头窗口：截在 frontmatter 中间
       readRecord: async () => ({ ok: true as const, eof: true, text: longHead }),
-    }
+      readHead: async () => null,
+      readJournalMore: async () => null,
+    } satisfies CultivationFiles
     let data: CultivationPanelData | undefined
     function Probe(): null {
-      data = useCultivationPanelData(files as never, sid('session-1'))
+      data = useCultivationPanelData(files, sid('session-1'))
       return null
     }
     const container = document.createElement('div')
@@ -236,7 +244,7 @@ describe('visibilitychange 后台过滤（BUG-400）', () => {
   it('document.visibilityState === hidden 时不触发重载，切回 visible 时触发', async () => {
     const { calls, files } = stubFiles()
     function Probe(): null {
-      useCultivationPanelData(files as never, sid('session-vis'))
+      useCultivationPanelData(files, sid('session-vis'))
       return null
     }
     const container = document.createElement('div')
@@ -268,7 +276,7 @@ describe('visibilitychange 后台过滤（BUG-400）', () => {
     vi.useFakeTimers()
     const { calls, files } = stubFiles()
     function Probe(): null {
-      useCultivationPanelData(files as never, sid('session-hidden-timer'))
+      useCultivationPanelData(files, sid('session-hidden-timer'))
       return null
     }
     const container = document.createElement('div')
@@ -374,13 +382,13 @@ describe('useCultivationFeedback & useCultivationPanelData 切换与竞态（BUG
     let setSession: (id: string) => void = () => {}
     const follow = async function* (_id: string) {
       if (_id === 'sess-2') throw new Error('connect failed')
-      yield { kind: 'history', events: [{ type: 'feedback/message-put', data: { sessionId: 's1', item: { messageId: 'm1', rating: 'positive', version: 'v', createdAt: 1, updatedAt: 1 } } }] }
+      yield { kind: 'history' as const, events: [{ type: 'feedback/message-put', data: { sessionId: 's1', item: { messageId: 'm1', rating: 'positive', version: 'v', createdAt: 1, updatedAt: 1 } } }] }
       await new Promise(resolve => setTimeout(resolve, 5))
     }
     function Probe(): null {
       const [session, set] = useState('sess-1')
       setSession = set
-      current = useCultivationFeedback(follow as never, session as never, true)
+      current = useCultivationFeedback(follow, sid(session), true)
       return null
     }
     const host = document.createElement('div')
@@ -420,11 +428,13 @@ describe('useCultivationFeedback & useCultivationPanelData 切换与竞态（BUG
       },
       readRecordHead: async () => null,
       readRecord: async () => ({ ok: false as const, reason: 'unavailable' }),
-    }
+      readHead: async () => null,
+      readJournalMore: async () => null,
+    } satisfies CultivationFiles
     function Probe1(): null {
       const [session, set] = useState('sess-1')
       setSession = set
-      view1.data = useCultivationPanelData(files1 as never, session as never)
+      view1.data = useCultivationPanelData(files1, sid(session))
       return null
     }
     const h1 = document.createElement('div')
@@ -458,9 +468,11 @@ describe('useCultivationFeedback & useCultivationPanelData 切换与竞态（BUG
       },
       readRecordHead: async () => rec,
       readRecord: async () => ({ ok: true as const, eof: true, text: rec }),
-    }
+      readHead: async () => null,
+      readJournalMore: async () => null,
+    } satisfies CultivationFiles
     function Probe2(): null {
-      view2.data = useCultivationPanelData(files2 as never, 'sess-1' as never)
+      view2.data = useCultivationPanelData(files2, sid('sess-1'))
       return null
     }
     const h2 = document.createElement('div')
@@ -507,8 +519,8 @@ describe('useCultivationFeedback & useCultivationPanelData 切换与竞态（BUG
       readRecordHead: async (_sid: string, path: string) => (path.includes('bad-a') ? 'corrupt' : rec),
       readRecord: async (_sid: string, path: string) => ({ ok: true as const, eof: true, text: path.includes('bad-a') ? 'corrupt' : rec }),
     }
-    function Probe({ sid }: { readonly sid: string }): null {
-      view.data = useCultivationPanelData(files, sid as never)
+    function Probe({ sid: sessionId }: { readonly sid: string }): null {
+      view.data = useCultivationPanelData(files, sid(sessionId))
       return null
     }
     const host = document.createElement('div')

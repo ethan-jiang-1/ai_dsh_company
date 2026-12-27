@@ -3,7 +3,8 @@
 import { act, createElement, useSyncExternalStore, type ComponentProps } from 'react'
 import { createRoot } from 'react-dom/client'
 import { describe, expect, it, vi } from 'vitest'
-import { en, zh, type CompanyKey, type CompanyT } from '../../../packages/company-pack/src/client/locales.ts'
+import { asSessionId, makeCompanyT, makeSessionListState, makeSessionSummary } from '../../support/typed-client-fixtures.ts'
+import { en, zh } from '../../../packages/company-pack/src/client/locales.ts'
 import {
   COMPANY_REQ_RULE_ID,
   COMPANY_ROLE_RULE_ID,
@@ -16,13 +17,7 @@ import companyUserTextCss from '../../../packages/company-pack/src/client/ux/com
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
-const makeT = (dict: Record<CompanyKey, string>): CompanyT =>
-  ((key: CompanyKey, params?: Record<string, string | number>) => {
-    const raw = dict[key]
-    return params === undefined
-      ? raw
-      : raw.replace(/\{(\w+)\}/g, (_m, k: string) => String(params[k] ?? ''))
-  }) as unknown as CompanyT
+const makeT = makeCompanyT
 
 const emptyContext = { read: () => undefined }
 
@@ -84,7 +79,7 @@ describe('Wave W2 company userText rules', () => {
         interactive: true,
         openRole,
         t: makeT(zh),
-      } as unknown as ComponentProps<typeof CompanyRoleReference>))
+      } satisfies Pick<ComponentProps<typeof CompanyRoleReference>, 'node' | 'raw' | 'interactive' | 'openRole' | 't'> as ComponentProps<typeof CompanyRoleReference>))
     })
     const roleBtn = host.querySelector('[data-ref-chip="session"]') as HTMLButtonElement | null
     expect(roleBtn).not.toBeNull()
@@ -101,7 +96,7 @@ describe('Wave W2 company userText rules', () => {
         interactive: true,
         openReq,
         t: makeT(en),
-      } as unknown as ComponentProps<typeof CompanyReqReference>))
+      } satisfies Pick<ComponentProps<typeof CompanyReqReference>, 'node' | 'raw' | 'interactive' | 'openReq' | 't'> as ComponentProps<typeof CompanyReqReference>))
     })
     const reqBtn = host.querySelector('[data-ref-chip="file"]') as HTMLButtonElement | null
     expect(reqBtn).not.toBeNull()
@@ -117,7 +112,7 @@ describe('Wave W2 company userText rules', () => {
         interactive: false,
         openRole,
         t: makeT(en),
-      } as unknown as ComponentProps<typeof CompanyRoleReference>))
+      } satisfies Pick<ComponentProps<typeof CompanyRoleReference>, 'node' | 'raw' | 'interactive' | 'openRole' | 't'> as ComponentProps<typeof CompanyRoleReference>))
     })
     expect(host.querySelector('button[data-ref-chip]')).toBeNull()
     expect(host.querySelector('span[data-ref-chip="session"]')?.textContent).toContain('CEO')
@@ -159,13 +154,11 @@ describe('Wave W2 company userText rules', () => {
   // 负例留证 2026-12-04：若 CompanyRoleReference/CompanyReqReference 不按 session agentPreset 白名单过滤 ⇒ standard 会话下 @ceo 与 REQ-001
   // 仍渲染成公司交互芯片，BUG-448 红；退化为纯文本即绿。BUG-448
   it('BUG-448：standard 非公司会话将 @角色 与 REQ-### 退化为纯文本，实时切回 ceo 后恢复芯片', async () => {
-    let snapshot: {
-      readonly projectionsBySession: Record<string, { readonly values: Record<string, unknown> }>
-      readonly byId: Record<string, { readonly projectionValues?: Record<string, unknown> }>
-    } = {
-      projectionsBySession: { s1: { values: { agentPreset: 'standard' } } },
-      byId: { s1: { projectionValues: { agentPreset: 'standard' } } },
-    }
+    const makeSnapshot = (preset: string) => makeSessionListState(
+      [makeSessionSummary({ id: 's1', projectionValues: { agentPreset: preset } })],
+      { s1: { agentPreset: preset } },
+    )
+    let snapshot = makeSnapshot('standard')
     const listeners = new Set<() => void>()
     const useSessions = <S>(sel: (state: typeof snapshot) => S): S =>
       useSyncExternalStore(
@@ -182,7 +175,7 @@ describe('Wave W2 company userText rules', () => {
     await act(async () => {
       root.render(createElement('div', null,
         createElement(CompanyRoleReference, {
-          sessionId: 's1',
+          sessionId: asSessionId('s1'),
           useSessions,
           useProjection: () => undefined,
           node: { id: COMPANY_ROLE_RULE_ID, start: 0, end: 4, data: { roleId: 'ceo', raw: '@ceo' } },
@@ -190,9 +183,9 @@ describe('Wave W2 company userText rules', () => {
           interactive: true,
           openRole,
           t: makeT(zh),
-        } as unknown as ComponentProps<typeof CompanyRoleReference>),
+        } as ComponentProps<typeof CompanyRoleReference>),
         createElement(CompanyReqReference, {
-          sessionId: 's1',
+          sessionId: asSessionId('s1'),
           useSessions,
           useProjection: () => undefined,
           node: { id: COMPANY_REQ_RULE_ID, start: 0, end: 7, data: { refId: 'REQ-001', kind: 'REQ', raw: 'REQ-001' } },
@@ -200,7 +193,7 @@ describe('Wave W2 company userText rules', () => {
           interactive: true,
           openReq,
           t: makeT(zh),
-        } as unknown as ComponentProps<typeof CompanyReqReference>),
+        } as ComponentProps<typeof CompanyReqReference>),
       ))
     })
 
@@ -210,10 +203,7 @@ describe('Wave W2 company userText rules', () => {
     expect(host.textContent).toBe('@ceoREQ-001')
 
     await act(async () => {
-      snapshot = {
-        projectionsBySession: { s1: { values: { agentPreset: 'ceo' } } },
-        byId: { s1: { projectionValues: { agentPreset: 'ceo' } } },
-      }
+      snapshot = makeSnapshot('ceo')
       for (const fn of Array.from(listeners)) fn()
     })
 

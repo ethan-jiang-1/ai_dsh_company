@@ -16,6 +16,7 @@ import { Context } from '@deepseek-ai/cordis'
 import { afterEach, describe, expect, it } from 'vitest'
 import { apply } from '../../../packages/company-pack/src/index.ts'
 import { signoffDecisionNote, signoffReason } from '../../../packages/company-pack/src/lib/accounting/signoff.ts'
+import { provideTypedService } from '../../support/typed-host-fixtures.ts'
 
 const disposers: Array<() => Promise<void>> = []
 afterEach(async () => {
@@ -33,24 +34,30 @@ async function harness(approve: 'allowed-once' | 'denied') {
   }> = []
   const requests: Array<Record<string, unknown>> = []
   const ctx = new Context()
-  ctx.provide('tools', {
-    register: (def: never) => {
+  provideTypedService(ctx, 'tools', {
+    register: (def: {
+      name: string
+      execute: (args: Record<string, unknown>, exec: Record<string, unknown>) => Promise<{
+        decision: string
+        note: string
+      }>
+    }) => {
       registered.push(def)
       return () => {}
     },
-  } as never)
-  ctx.provide('approval', {
+  })
+  provideTypedService(ctx, 'approval', {
     request: async (req: Record<string, unknown>) => {
       requests.push(req)
       return approve
     },
-  } as never)
-  ctx.provide('commands', { register: () => () => {} } as never)
-  ctx.provide('workspaceRegistry', {
+  })
+  provideTypedService(ctx, 'commands', { register: () => () => {} })
+  provideTypedService(ctx, 'workspaceRegistry', {
     list: () => [],
     getDefaultWorkspaceId: () => undefined,
     create: async (path: string) => ({ id: 'ws-1', path }),
-  } as never)
+  })
 
   const root = mkdtempSync(join(tmpdir(), 'signoff-tool-'))
   const workspace = join(root, 'company-workspace')

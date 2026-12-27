@@ -2,6 +2,11 @@
 /** request_signoff 的语言注入（BUG-367）：描述/参数英文 + execute 回执随语言。 */
 import { Context } from '@deepseek-ai/cordis'
 import { afterEach, describe, expect, it } from 'vitest'
+import {
+  installHostApprovalService,
+  installHostToolHistoryService,
+  installHostToolsService,
+} from '../../support/typed-host-fixtures.ts'
 import { registerSignoffTool } from '../../../packages/company-pack/src/host/commands/signoff-tool.ts'
 import { createCompanyLanguageState } from '../../../packages/company-pack/src/host/language/company-language.ts'
 
@@ -17,24 +22,21 @@ afterEach(async () => {
 })
 
 function mount(language: ReturnType<typeof createCompanyLanguageState>): { def: ToolDef; reasons: string[] } {
-  let def: ToolDef | undefined
-  const reasons: string[] = []
   const ctx = new Context()
   disposers.push(() => ctx.fiber.dispose())
-  ctx.provide('tools', { register: (d: ToolDef) => { def = d; return () => {} } } as never)
-  ctx.provide('approval', { request: async (req: { reason: string }) => { reasons.push(req.reason); return 'allowed-once' } } as never)
+  const defs = installHostToolsService<ToolDef & { readonly name: string }>(ctx)
+  const reasons = installHostApprovalService(ctx)
   registerSignoffTool(ctx, { language })
-  return { def: def as ToolDef, reasons }
+  return { def: defs[0]!, reasons }
 }
 
 describe('request_signoff 语言切换重注册（BUG-367）', () => {
   it('language.set 触发重新注册，新定义按新语言出回执', async () => {
     const language = createCompanyLanguageState('zh')
-    const defs: ToolDef[] = []
     const ctx = new Context()
     disposers.push(() => ctx.fiber.dispose())
-    ctx.provide('tools', { register: (d: ToolDef) => { defs.push(d); return () => {} } } as never)
-    ctx.provide('approval', { request: async () => 'allowed-once' } as never)
+    const defs = installHostToolHistoryService<ToolDef & { readonly name: string }>(ctx)
+    installHostApprovalService(ctx)
     registerSignoffTool(ctx, { language })
     expect(defs).toHaveLength(1)
     language.set('en')
@@ -44,8 +46,8 @@ describe('request_signoff 语言切换重注册（BUG-367）', () => {
 
     const bareCtx = new Context()
     disposers.push(() => bareCtx.fiber.dispose())
-    bareCtx.provide('tools', { register: () => () => {} } as never)
-    bareCtx.provide('approval', { request: async () => 'allowed-once' } as never)
+    installHostToolHistoryService(bareCtx)
+    installHostApprovalService(bareCtx)
     Object.defineProperty(bareCtx, 'effect', { configurable: true, value: undefined })
     expect(() =>{  registerSignoffTool(bareCtx, { language }) }).not.toThrow()
   })
@@ -56,14 +58,14 @@ describe('request_signoff 语言切换重注册（BUG-367）', () => {
     let registerCount = 0
     let disposeCount = 0
     const ctx = new Context()
-    ctx.provide('tools', {
+    Reflect.apply(Reflect.get(ctx, 'provide'), ctx, ['tools', {
       register: () => {
         registerCount += 1
         ctx.effect(() => () => { disposeCount += 1 })
         return () => { disposeCount += 1 }
       },
-    } as never)
-    ctx.provide('approval', { request: async () => 'allowed-once' } as never)
+    }])
+    installHostApprovalService(ctx)
     registerSignoffTool(ctx, { language })
     expect(registerCount).toBe(1)
 
@@ -77,13 +79,12 @@ describe('request_signoff 语言切换重注册（BUG-367）', () => {
 
 describe('request_signoff 无语言状态（BUG-367）', () => {
   it('不传 language 时只注册一次，行为沿用 zh 缺省', async () => {
-    let def: ToolDef | undefined
     const ctx = new Context()
     disposers.push(() => ctx.fiber.dispose())
-    ctx.provide('tools', { register: (d: ToolDef) => { def = d; return () => {} } } as never)
-    ctx.provide('approval', { request: async () => 'allowed-once' } as never)
+    const defs = installHostToolHistoryService<ToolDef & { readonly name: string }>(ctx)
+    installHostApprovalService(ctx)
     registerSignoffTool(ctx)
-    const result = await (def as ToolDef).execute({ line: '毛利线', summary: '折扣 22%' }, { agent: {}, signal: new AbortController().signal })
+    const result = await defs[0]!.execute({ line: '毛利线', summary: '折扣 22%' }, { agent: {}, signal: new AbortController().signal })
     expect(result.note).toContain('可按结论落稿')
   })
 })

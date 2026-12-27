@@ -15,6 +15,15 @@ import { collaborationInboxWarning } from '../../../packages/company-pack/src/ho
 import { parseFrontmatter } from '../../../tools/lib/core/repo-markdown.ts'
 
 import { cultivationRegistrations, invokeCultivation, withCultivationWorkspace } from '../../support/cultivation-harness.ts'
+import { provideTypedService } from '../../support/typed-host-fixtures.ts'
+
+type ProposalExec = Parameters<ReturnType<typeof cultivationRegistrations>['proposal']['execute']>[1]
+function proposalExecFor(agentPreset: string, cwd: string): ProposalExec {
+  return {
+    agent: { session: { header: { agentPreset, cwd } } },
+    signal: new AbortController().signal,
+  } as ProposalExec
+}
 
 describe('cultivation_propose 的 ctx.fs 通道（2026-10-28 二轮）', () => {
   it('有 ctx.fs 时走 createIfAbsent；不写 node:fs 文件', async () => {
@@ -36,10 +45,7 @@ describe('cultivation_propose 的 ctx.fs 通道（2026-10-28 二轮）', () => {
         targetRole: 'ceo',
         expectation: '走 ctx.fs',
         body: '记录正文',
-      }, {
-        agent: { session: { header: { agentPreset: 'ceo', cwd: workspace } } },
-        signal: new AbortController().signal,
-      } as never) as { recorded: boolean; id: string }
+      }, proposalExecFor('ceo', workspace)) as { recorded: boolean; id: string }
       expect(result.recorded).toBe(true)
       expect(calls).toHaveLength(1)
       expect(calls[0]?.expected).toEqual({ kind: 'createIfAbsent' })
@@ -127,10 +133,7 @@ describe('/cultivation 注册命令的 host 行为', () => {
         expectation: '收口前列出未决项',
         body: '先列清单，再下结论。',
         source: '.dsh-company/deliverables/brief.md',
-      }, {
-        agent: { session: { header: { agentPreset: 'ceo', cwd: workspace } } },
-        signal: new AbortController().signal,
-      } as never)
+      }, proposalExecFor('ceo', workspace))
       if (outcome === null || typeof outcome !== 'object'
         || !('id' in outcome) || typeof outcome.id !== 'string'
         || !('recorded' in outcome) || typeof outcome.recorded !== 'boolean'
@@ -432,10 +435,7 @@ describe('revoke / check 的完整性对账', () => {
     await withCultivationWorkspace(async (workspace, methods) => {
       const recordsDir = join(workspace, '.dsh-company', 'cultivation', 'records')
       const { proposal } = cultivationRegistrations({ cultivationRoot: methods }, undefined, workspace)
-      const exec = {
-        agent: { session: { header: { agentPreset: 'ceo', cwd: workspace } } },
-        signal: new AbortController().signal,
-      } as never
+      const exec = proposalExecFor('ceo', workspace)
       const base = { kind: 'suggestion', targetRole: 'cfo', expectation: '复核数字口径', body: '先对照底稿' }
       for (const over of [{ expectation: '   ' }, { expectation: '' }, { body: '  ' }, { body: '' }]) {
         const result = await proposal.execute({ ...base, ...over }, exec) as { recorded: boolean }
@@ -654,13 +654,13 @@ describe('cultivation 动态会话面：composedPresetOf 与 workingDirectory（
       let activeCwd = workspace
       const commands: Array<{ handler: (arg: { agent: unknown; rawInput: string }) => Promise<{ kind: string; text: string }> }> = []
       const tools: Array<{ execute: (args: unknown, exec: unknown) => Promise<unknown> }> = []
-      ctx.provide('tools', { register: (def: { execute: (args: unknown, exec: unknown) => Promise<unknown> }) => { tools.push(def); return () => {} } } as never)
-      ctx.provide('commands', { register: (def: { handler: (arg: { agent: unknown; rawInput: string }) => Promise<{ kind: string; text: string }> }) => { commands.push(def); return () => {} } } as never)
-      ctx.provide('agentPresets', { composedPreset: () => activePreset } as never)
-      ctx.provide('workingDirectory', {
+      provideTypedService(ctx, 'tools', { register: (def: { execute: (args: unknown, exec: unknown) => Promise<unknown> }) => { tools.push(def); return () => {} } })
+      provideTypedService(ctx, 'commands', { register: (def: { handler: (arg: { agent: unknown; rawInput: string }) => Promise<{ kind: string; text: string }> }) => { commands.push(def); return () => {} } })
+      provideTypedService(ctx, 'agentPresets', { composedPreset: () => activePreset })
+      provideTypedService(ctx, 'workingDirectory', {
         get: () => activeCwd,
         ensure: async () => activeCwd,
-      } as never)
+      })
       registerCultivation(ctx, { cultivationRoot: methods }, workspace)
 
       // 1) 以 standard 创建空白会话后切为 vp-eng → 应允许提案并署 vp-eng
@@ -810,10 +810,7 @@ describe('cultivation 动态会话面：composedPresetOf 与 workingDirectory（
           targetRole: 'vp-eng',
           expectation: '次工作区也应可培养',
           body: '记录应落到次工作区公司盘',
-        }, {
-          agent: { session: { header: { agentPreset: 'vp-eng', cwd: secondaryWorkspace } } },
-          signal: new AbortController().signal,
-        } as never) as { recorded: boolean; id: string }
+        }, proposalExecFor('vp-eng', secondaryWorkspace)) as { recorded: boolean; id: string }
         expect(prop.recorded).toBe(true)
         expect(existsSync(join(secondaryWorkspace, '.dsh-company', 'cultivation', 'records', `${prop.id}.md`))).toBe(true)
         expect(existsSync(join(primaryWorkspace, '.dsh-company', 'cultivation', 'records', `${prop.id}.md`))).toBe(false)

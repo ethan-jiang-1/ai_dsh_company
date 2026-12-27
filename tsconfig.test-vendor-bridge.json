@@ -38,7 +38,8 @@
     "tests/contract/**/*.spec.ts",
     "checks/lanes/workflow-contract.e2e.ts",
     "tests/support/temp-env.ts",
-    "tests/support/dsh-contract-fixtures.ts"
+    "tests/support/dsh-contract-fixtures.ts",
+    "tests/support/typed-host-fixtures.ts"
   ],
   "references": [
     {

@@ -82,14 +82,14 @@ function mountRootDeclarations(ctx: Context) {
   return ctx.plugin({
     inject: ['slots'],
     apply: (scoped) => {
-      scoped.slots.register({
+      Reflect.apply(scoped.slots.register, scoped.slots, [{
         name: 'root',
         children: {
           [BODY_OWNER]: { kind: 'single', scope: 'root' },
           [TITLE_OWNER]: { kind: 'single', scope: 'root' },
           [GUIDE_OWNER]: { kind: 'single', scope: 'root' },
         },
-      } as never, EMPTY_ENTRY as never)
+      }, EMPTY_ENTRY])
     },
   })
 }
@@ -98,7 +98,7 @@ function mountKeyedDeclaration(ctx: Context, owner: string, slot: string) {
   return ctx.plugin({
     inject: ['slots'],
     apply: (scoped) => {
-      scoped.slots.register({ name: owner, children: { [slot]: KEYED_SESSION } } as never, EMPTY_ENTRY as never)
+      Reflect.apply(scoped.slots.register, scoped.slots, [{ name: owner, children: { [slot]: KEYED_SESSION } }, EMPTY_ENTRY])
     },
   })
 }
@@ -370,7 +370,7 @@ describe('company tab registration', () => {
     document.body.append(host)
     const root = createRoot(host)
     await act(async () => {
-      root.render(createElement(OpsGuideEntry as never, {
+      const entryProps = {
         entryId: 'dsh-company-pack/ops',
         kind: 'company-ops',
         title: zh['tabs.ops.label'],
@@ -378,7 +378,8 @@ describe('company tab registration', () => {
         useTabInfo,
         openTab: fallbackOpen,
         t: ((key: keyof typeof zh) => zh[key]) as CompanyTabRegistrationData['t'],
-      } as never))
+      }
+      root.render(createElement(OpsGuideEntry, entryProps as Parameters<typeof OpsGuideEntry>[0]))
     })
     expect(host.querySelector(`.${tabIconsCss['wk-guide-entry-desc']}`)).toBeNull()
     expect(host.textContent).not.toContain(zh['tabs.ops.description'])

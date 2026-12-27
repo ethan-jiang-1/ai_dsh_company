@@ -18,6 +18,7 @@ import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, 
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
+import { installHostCommandsService } from '../../support/typed-host-fixtures.ts'
 import { afterEach, describe, expect, it } from 'vitest'
 import { blockCompanyWrites, unblockCompanyWrites } from '../../../packages/company-pack/src/host/run-bundle/write-gate.ts'
 import {
@@ -47,15 +48,17 @@ type Definition = {
 const roots: string[] = []
 
 function mount(root = ''): Definition {
-  let definition: Definition | undefined
-  const ctx = { commands: { register: (def: Definition) => { definition = def } } }
-  registerSettingsCommand(ctx as never, {
+  const ctx = new Context()
+  const { latest } = installHostCommandsService(ctx)
+  registerSettingsCommand(ctx, {
     workspace: root,
     dataBlocked: false,
     contentDir: CONTENT_DIR,
     text: zh => zh,
   })
-  return definition as Definition
+  const def = latest()
+  if (def === undefined) throw new Error('registerSettingsCommand did not register command')
+  return def as Definition
 }
 
 function workspace(): string {
@@ -153,15 +156,17 @@ describe('/company-settings handler', () => {
 
 describe('workspace 权威：会话 cwd ≠ boot workspace', () => {
   function mountWith(boot: string, refreshed: string[] = []) {
-    let definition: Definition | undefined
-    const ctx = { commands: { register: (def: Definition) => { definition = def } } }
-    registerSettingsCommand(ctx as never, {
+    const ctx = new Context()
+    const { latest } = installHostCommandsService(ctx)
+    registerSettingsCommand(ctx, {
       workspace: boot,
       dataBlocked: false,
       contentDir: CONTENT_DIR,
       text: zh => zh,
       refreshOptions: (target) => { refreshed.push(target) },
     })
+    const definition = latest()
+    if (definition === undefined) throw new Error('expected command')
     return definition as Definition
   }
 
@@ -228,15 +233,17 @@ describe('en 命令面（双语单一源）', () => {
   const CJK = /[\u4e00-\u9fff]/
 
   function mountEn(): { definition: Definition } {
-    let definition: Definition | undefined
-    const ctx = { commands: { register: (def: Definition) => { definition = def; return () => {} } } }
-    registerSettingsCommand(ctx as never, {
+    const ctx = new Context()
+    const { latest } = installHostCommandsService(ctx)
+    registerSettingsCommand(ctx, {
       workspace: '',
       dataBlocked: false,
       contentDir: CONTENT_DIR,
       text: (_zh, en) => en,
       language: { current: () => 'en', subscribe: () => () => {} },
     })
+    const definition = latest()
+    if (definition === undefined) throw new Error('expected command')
     return { definition: definition as Definition }
   }
 
@@ -257,41 +264,32 @@ describe('en 命令面（双语单一源）', () => {
   })
 
   it('语言切换时重注册 description（注册面没有 per-locale provider）', () => {
-    let definition: Definition | undefined
     let listener: (() => void) | undefined
     let active: 'zh' | 'en' = 'zh'
-    const disposed: number[] = []
-    const ctx = {
-      commands: {
-        register: (def: Definition) => {
-          definition = def
-          const id = disposed.length
-          disposed.push(id)
-          return () => {}
-        },
-      },
-    }
-    registerSettingsCommand(ctx as never, {
+    const ctx = new Context()
+    const { commands, latest } = installHostCommandsService(ctx)
+    registerSettingsCommand(ctx, {
       workspace: '',
       dataBlocked: false,
       contentDir: CONTENT_DIR,
       text: (_zh, en) => active === 'en' ? en : _zh,
       language: { current: () => active, subscribe: (fn) => { listener = fn; return () => {} } },
     })
-    expect(definition?.description).toBe(STARTUP_COMMAND_COPY.description.zh)
+    expect(latest()?.description).toBe(STARTUP_COMMAND_COPY.description.zh)
     active = 'en'
     listener?.()
-    expect(definition?.description).toBe(STARTUP_COMMAND_COPY.description.en)
-    expect(disposed.length).toBe(2)
+    expect(latest()?.description).toBe(STARTUP_COMMAND_COPY.description.en)
+    expect(commands.length).toBe(2)
   })
 
   it('dataBlocked：set/reset 拒绝，show 仍可读（BUG-121）', async () => {
     const root = workspace()
-    let definition: Definition | undefined
-    const ctx = { commands: { register: (def: Definition) => { definition = def } } }
-    registerSettingsCommand(ctx as never, {
+    const ctx = new Context()
+    const { latest } = installHostCommandsService(ctx)
+    registerSettingsCommand(ctx, {
       workspace: root, dataBlocked: true, contentDir: CONTENT_DIR, text: zh => zh,
     })
+    const definition = latest()!
     const agent = { session: { header: { cwd: root } } }
     const set = await (definition as Definition).handler({ rawInput: 'set productType business-software', agent })
     expect(set.kind).toBe('error')
@@ -316,15 +314,16 @@ describe('en 命令面（双语单一源）', () => {
 describe('/company-settings en 损坏路径（BUG-338）', () => {
   it('en：损坏 startup.json 的 show 回执零中文并给出警告', async () => {
     const language = createCompanyLanguageState('en')
-    let definition: Definition | undefined
-    const ctx = { commands: { register: (def: Definition) => { definition = def } } }
-    registerSettingsCommand(ctx as never, {
+    const ctx = new Context()
+    const { latest } = installHostCommandsService(ctx)
+    registerSettingsCommand(ctx, {
       workspace: '',
       dataBlocked: false,
       contentDir: CONTENT_DIR,
       text: (zh, en) => language.text(zh, en),
       language,
     })
+    const definition = latest()!
     const root = workspace()
     mkdirSync(join(root, '.dsh-company'), { recursive: true })
     writeFileSync(join(root, '.dsh-company', 'startup.json'), '{ not json')
@@ -337,21 +336,22 @@ describe('/company-settings en 损坏路径（BUG-338）', () => {
   // 负例留证 2026-12-04：BUG-511 —— en 写失败漏中文、show 把 unsafe 报成损坏、set wiki <path> 写入 null 却回执设成 <path> ⇒ 以下三用例红；修复后绿。
   it('BUG-511：en 模式写失败零中文，unsafe 不误报损坏，set wiki 占位符拒写不撒谎', async () => {
     const language = createCompanyLanguageState('en')
-    let definition: Definition | undefined
-    const ctx = { commands: { register: (def: Definition) => { definition = def } } }
-    registerSettingsCommand(ctx as never, {
+    const ctx = new Context()
+    const { latest } = installHostCommandsService(ctx)
+    registerSettingsCommand(ctx, {
       workspace: '',
       dataBlocked: false,
       contentDir: CONTENT_DIR,
       text: (zh, en) => language.text(zh, en),
       language,
     })
+    const definition = latest()! as Definition
     const root = workspace()
 
     // 1) en 写失败（write-gate blocked + dir 占坑）零中文
     blockCompanyWrites('writer lease 丢失', 'writer lease lost')
     try {
-      const gated = await definition!.handler({ rawInput: 'reset', agent: { session: { header: { cwd: root } } } })
+      const gated = await definition.handler({ rawInput: 'reset', agent: { session: { header: { cwd: root } } } })
       expect(gated.kind).toBe('error')
       expect(gated.text).not.toMatch(/[\u3400-\u9fff]/u)
     } finally {
@@ -359,12 +359,12 @@ describe('/company-settings en 损坏路径（BUG-338）', () => {
     }
 
     mkdirSync(join(root, '.dsh-company', 'startup.json'), { recursive: true })
-    const dirErr = await definition!.handler({ rawInput: 'set productType business-software', agent: { session: { header: { cwd: root } } } })
+    const dirErr = await definition.handler({ rawInput: 'set productType business-software', agent: { session: { header: { cwd: root } } } })
     expect(dirErr.kind).toBe('error')
     expect(dirErr.text).not.toMatch(/[\u3400-\u9fff]/u)
 
     // 2) show 对 unsafe 不误报 corrupt / 损坏
-    const showUnsafe = await definition!.handler({ rawInput: 'show', agent: { session: { header: { cwd: root } } } })
+    const showUnsafe = await definition.handler({ rawInput: 'show', agent: { session: { header: { cwd: root } } } })
     expect(showUnsafe.kind).toBe('success')
     expect(showUnsafe.text.toLowerCase()).not.toContain('corrupt')
     expect(showUnsafe.text.toLowerCase()).toMatch(/unsafe|symlink|directory/)
@@ -374,11 +374,11 @@ describe('/company-settings en 损坏路径（BUG-338）', () => {
     mkdirSync(join(rootClean, '.dsh-company'), { recursive: true })
     const outside = mkdtempSync(join(tmpdir(), 'settings-wiki-sym-'))
     symlinkSync(outside, join(rootClean, '.dsh-company', 'startup.json'))
-    const symShow = await definition!.handler({ rawInput: 'show', agent: { session: { header: { cwd: rootClean } } } })
+    const symShow = await definition.handler({ rawInput: 'show', agent: { session: { header: { cwd: rootClean } } } })
     expect(symShow.kind).toBe('success')
     expect(symShow.text.toLowerCase()).toMatch(/unsafe|symlink/)
     rmSync(join(rootClean, '.dsh-company', 'startup.json'))
-    const placeholder = await definition!.handler({ rawInput: 'set wiki <my-wiki>', agent: { session: { header: { cwd: rootClean } } } })
+    const placeholder = await definition.handler({ rawInput: 'set wiki <my-wiki>', agent: { session: { header: { cwd: rootClean } } } })
     expect(placeholder.kind).toBe('error')
     expect(readStartupSettings(rootClean).wiki).toBeNull()
     rmSync(outside, { recursive: true, force: true })
@@ -480,14 +480,16 @@ describe('/company-settings 覆盖率补钉', () => {
     readonly text: (zh: string, en: string) => string
     readonly contentDir?: string
   }): Definition {
-    let definition: Definition | undefined
-    const ctx = { commands: { register: (def: Definition) => { definition = def; return () => {} } } }
-    registerSettingsCommand(ctx as never, {
+    const ctx = new Context()
+    const { latest } = installHostCommandsService(ctx)
+    registerSettingsCommand(ctx, {
       workspace: '',
       dataBlocked: false,
       text: options.text,
       ...(options.contentDir === undefined ? {} : { contentDir: options.contentDir }),
     })
+    const definition = latest()
+    if (definition === undefined) throw new Error('expected command')
     return definition as Definition
   }
 
@@ -605,9 +607,9 @@ describe('/company-settings 覆盖率补钉', () => {
       seats: { cfo: { mode: 'remote', node: 'cfo-1', url: 'http://127.0.0.1:4101' } },
     }))
     const calls: string[] = []
-    let def: Definition | undefined
-    const ctx = { commands: { register: (d: Definition) => { def = d } } }
-    registerSettingsCommand(ctx as never, {
+    const ctx = new Context()
+    const { latest } = installHostCommandsService(ctx)
+    registerSettingsCommand(ctx, {
       workspace: root,
       dataBlocked: false,
       contentDir: CONTENT_DIR,
@@ -627,6 +629,7 @@ describe('/company-settings 覆盖率补钉', () => {
         },
       },
     })
+    const def = latest()!
     const onRes = await (def as Definition).handler({ rawInput: 'pulse on', agent: { session: { header: { cwd: root } } } })
     expect(onRes.kind).toBe('success')
     expect(calls).toEqual(['POST http://hub.local/pulse/opt-in', 'GET http://hub.local/pulse'])

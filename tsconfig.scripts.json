@@ -35,6 +35,8 @@
     "tests/support/dsh-contract-fixtures.ts",
     "tests/support/cordis-agent-harness.ts",
     "tests/support/cultivation-harness.ts",
+    "tests/support/typed-client-fixtures.ts",
+    "tests/support/typed-host-fixtures.ts",
     "tests/support/i18n-assertions.ts"
   ]
 }

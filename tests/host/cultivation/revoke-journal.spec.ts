@@ -6,6 +6,7 @@ import { chmodSync } from 'node:fs'
 import { Context } from '@deepseek-ai/cordis'
 import { describe, expect, it } from 'vitest'
 import { apply } from '../../../packages/company-pack/src/index.ts'
+import { provideTypedService } from '../../support/typed-host-fixtures.ts'
 import { applyRecordUpdates, nodeCultivationStorage } from '../../../packages/company-pack/src/host/cultivation/cultivation-storage.ts'
 import { blockCompanyWrites, unblockCompanyWrites } from '../../../packages/company-pack/src/host/run-bundle/write-gate.ts'
 import {
@@ -125,14 +126,14 @@ describe('host apply() 启动期 revoke journal 恢复（下沉自 revoke-recove
         DSH_COMPANY_BOOTSTRAP: process.env.DSH_COMPANY_BOOTSTRAP,
       }
       const ctx = new Context()
-      ctx.provide('tools', { register: () => () => {} } as never)
-      ctx.provide('commands', { register: () => () => {} } as never)
-      ctx.provide('approval', { request: async () => 'denied' } as never)
-      ctx.provide('workspaceRegistry', {
+      provideTypedService(ctx, 'tools', { register: () => () => {} })
+      provideTypedService(ctx, 'commands', { register: () => () => {} })
+      provideTypedService(ctx, 'approval', { request: async () => 'denied' })
+      provideTypedService(ctx, 'workspaceRegistry', {
         list: () => [],
         getDefaultWorkspaceId: () => undefined,
         create: async (path: string) => ({ id: 'ws-1', path }),
-      } as never)
+      })
       process.env.DSH_HOME = dshHome
       process.env.DSH_COMPANY_HOME = ws
       process.env.DSH_COMPANY_BOOTSTRAP = 'if-missing'

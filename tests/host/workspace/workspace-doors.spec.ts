@@ -17,6 +17,7 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import { registerWorkspaceDoors } from '../../../packages/company-pack/src/host/workspace/workspace-doors.ts'
+import { provideTypedService } from '../../support/typed-host-fixtures.ts'
 
 // 负例留证 2026-11-03：删掉 workspace-doors.ts 的 `if (summary.origin === 'subagent') return`（BUG-002 只追根会话）
 // → 「subagent 会话不进门投影」用例红（委派 child 被当成第二扇 CEO 门）；还原 → 4 passed。
@@ -34,14 +35,14 @@ function fakeCtx() {
   const ctx = new Context()
   disposers.push(() => ctx.fiber.dispose())
   const tools: { name: string; execute: (args: unknown, exec: unknown) => Promise<unknown> }[] = []
-  ctx.provide('tools', {
+  provideTypedService(ctx, 'tools', {
     register: (tool: { name: string; execute: (args: unknown, exec: unknown) => Promise<unknown> }) => {
       tools.push(tool)
       return () => {}
     },
-  } as never)
+  })
   const emit = (event: string, ...args: unknown[]) => {
-    ;(ctx as unknown as { emit(ev: string, ...payload: unknown[]): void }).emit(event, ...args)
+    Reflect.apply(Reflect.get(ctx, 'emit'), ctx, [event, ...args])
   }
   return { ctx, emit, tools }
 }
@@ -142,12 +143,12 @@ describe('workspace_doors 未设置与同名 preset 可区分（BUG-369）', () 
       symlinkSync(realWs, linkWs)
 
       const { ctx, emit, tools } = fakeCtx()
-      ctx.provide('sessionQuery', {
+      provideTypedService(ctx, 'sessionQuery', {
         listSessions: async () => [
           { header: { id: 'cold-ceo', cwd: linkWs, origin: 'human', agentPreset: 'ceo' }, live: false },
           { header: { id: 'cold-sub', cwd: realWs, origin: 'subagent', agentPreset: 'ceo' }, live: false },
         ],
-      } as never)
+      })
       registerWorkspaceDoors(ctx)
 
       // 活体另一扇通过 symlink cwd 启动为 vp-eng，随后在 session/event 中切选为 ceo
@@ -177,12 +178,12 @@ describe('workspace_doors 未设置与同名 preset 可区分（BUG-369）', () 
     const { ctx, tools } = fakeCtx()
     let disposedCount = 0
     const archived = new Set<string>(['old-ceo'])
-    ctx.provide('workspaceRegistry', {
+    provideTypedService(ctx, 'workspaceRegistry', {
       get archivedSessionIds() {
         return [...archived]
       },
-    } as never)
-    ctx.provide('sessionQuery', {
+    })
+    provideTypedService(ctx, 'sessionQuery', {
       listSessions: async () => [
         { header: { id: 'old-ceo', cwd: '/ws/b', origin: 'human', agentPreset: 'ceo' }, live: false },
         { header: { id: 'active-ceo', cwd: '/ws/b', origin: 'human', agentPreset: 'ceo' }, live: false },
@@ -194,7 +195,7 @@ describe('workspace_doors 未设置与同名 preset 可区分（BUG-369）', () 
         projections: { values: { agentPreset: id === 'switched-eng' ? 'vp-eng' : 'ceo' } },
         [Symbol.dispose]: () => { disposedCount += 1 },
       }),
-    } as never)
+    })
     registerWorkspaceDoors(ctx)
 
     const res = await tools[0]!.execute({}, execFor('/ws/b')) as { hasDuplicate: boolean; rows: Array<{ preset?: string; sessionCount: number; duplicateWarning: boolean }> }

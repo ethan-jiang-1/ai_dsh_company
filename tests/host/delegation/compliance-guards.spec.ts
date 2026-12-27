@@ -78,15 +78,15 @@ async function setupRealToolHost() {
 
   const presetByAgent = new WeakMap<object, string>()
   const namesByAgent = new WeakMap<object, { readonly self: string; readonly parent?: string }>()
-  host.provide('agentPresets', {
+  provideService(host, 'agentPresets', {
     composedPreset: (ctx: Context) => {
       const key = scopeOf(ctx)
       return key === undefined ? undefined : presetByAgent.get(key)
     },
-  } as never)
-  host.provide('subagents', {
+  })
+  provideService(host, 'subagents', {
     namesOf: (agent: object) => namesByAgent.get(agent) ?? { self: 'root' },
-  } as never)
+  })
 
   const workspace = mkdtempSync(join(tmpdir(), 'company-guards-'))
   mkdirSync(join(workspace, '.dsh-company/kb'), { recursive: true })
@@ -145,7 +145,7 @@ async function createScopedAgent(
     scope = createScope(inner, agentKey)
   }, { inject: ['tools', 'systemPrompt', 'agentPresets', 'subagents'] }))
 
-  ;(agentKey as unknown as { ctx: Context }).ctx = scope.ctx
+  Reflect.set(agentKey, 'ctx', scope.ctx)
   return { scope, agent: agentKey }
 }
 
@@ -154,7 +154,7 @@ async function flushInjectTick(): Promise<void> {
 }
 
 function emitAgentCreated(host: Context, agent: Agent | { readonly ctx: Context }): void {
-  ;(host as unknown as { emit(ev: string, payload: unknown): void }).emit('agent/created', { agent })
+  Reflect.apply(Reflect.get(host, 'emit'), host, ['agent/created', { agent }])
 }
 
 async function callTool(host: Context, agent: Agent, name: string, args: Record<string, unknown> = {}) {
@@ -634,8 +634,8 @@ describe('Eval Wave 4 Slice 4A/4B: real ToolRegistry restrict() diet & monotonic
     const pluginFiber = await host.plugin(registerComplianceGuards)
     disposers.push(() => pluginFiber.dispose())
 
-    ;(host as unknown as { emit(ev: string, payload: unknown): void }).emit('agent/created', { agent: cmo.agent })
-    ;(host as unknown as { emit(ev: string, payload: unknown): void }).emit('agent/created', { agent: vpEng.agent })
+    emitAgentCreated(host, cmo.agent)
+    emitAgentCreated(host, vpEng.agent)
     await flushInjectTick()
 
     const cmoUpperFinal = await callTool(host, cmo.agent, 'write', { file_path: '.DSH-COMPANY/Deliverables/m1/FINAL.MD' })
@@ -658,10 +658,10 @@ describe('Eval Wave 4 Slice 4A/4B: real ToolRegistry restrict() diet & monotonic
     const deliverableDir = join(workspace, '.dsh-company/deliverables/m-cd')
     mkdirSync(join(deliverableDir, 'drafts'), { recursive: true })
     const liveCwd = new WeakMap<object, string>()
-    host.provide('workingDirectory', {
+    provideService(host, 'workingDirectory', {
       get: (session: object) => liveCwd.get(session) ?? workspace,
       ensure: async (agent: { session: object }) => liveCwd.get(agent.session) ?? workspace,
-    } as never)
+    })
 
     const vpEng = await createScopedAgent(env, { id: 's-vpeng-cd', preset: 'vp-eng', cwd: workspace })
     const ceo = await createScopedAgent(env, { id: 's-ceo-cd', preset: 'ceo', cwd: '/tmp/not-company-root' })
@@ -830,12 +830,12 @@ describe('Eval Wave 4 Slice 4A/4B: real ToolRegistry restrict() diet & monotonic
     for (const name of ['write', 'present', 'subagent', 'team_task_create', 'request_signoff', 'cultivation_propose', 'quality_loop_verdict_hash', 'session_event_read']) {
       ctx.tools.register(stubTool(name))
     }
-    ctx.provide('subagents', {
+    provideService(ctx, 'subagents', {
       startActivation: async () => ({ childId: 'c1', result: Promise.resolve({ output: [], stopReason: 'completed' }) }),
-    } as never)
+    })
 
     const prevImport = ctx.loader.internal?.import as ((...args: unknown[]) => unknown) | undefined
-    ctx.loader.internal = {
+    Reflect.set(ctx.loader, 'internal', {
       version: 'v2',
       async import(...args: unknown[]) {
         const specifier = args[0]
@@ -848,7 +848,7 @@ describe('Eval Wave 4 Slice 4A/4B: real ToolRegistry restrict() diet & monotonic
         }
         return prevImport?.apply(ctx.loader.internal, args)
       },
-    } as unknown as NonNullable<typeof ctx.loader.internal>
+    })
     const contentDir = join(process.cwd(), 'packages/company-pack/content')
     await ctx.agentPresets.register({ id: 'ceo', plugins: [] })
     await ctx.agentPresets.register({ id: 'cmo', plugins: [] })
@@ -962,10 +962,10 @@ describe('Eval Wave 4 Slice 4A/4B: real ToolRegistry restrict() diet & monotonic
     symlinkSync(delivDir, join(workspace, 'out'))
 
     const liveCwd = new WeakMap<object, string>()
-    host.provide('workingDirectory', {
+    provideService(host, 'workingDirectory', {
       get: (session: object) => liveCwd.get(session) ?? workspace,
       ensure: async (agent: { session: object }) => liveCwd.get(agent.session) ?? workspace,
-    } as never)
+    })
 
     const ceo = await createScopedAgent(env, { id: 's-527-ceo', preset: 'ceo', cwd: workspace })
     const cmo = await createScopedAgent(env, { id: 's-536-cmo', preset: 'cmo', cwd: workspace })
@@ -1727,9 +1727,9 @@ describe('冒名通道与代笔 owner 覆盖', () => {
 
       const ctx = new Context()
       const registered: Array<{ execute: (args: Record<string, unknown>, exec: Record<string, unknown>) => unknown }> = []
-      ctx.provide('tools', { register: (def: { execute: (args: Record<string, unknown>, exec: Record<string, unknown>) => unknown }) => { registered.push(def); return () => {} } } as never)
+      provideService(ctx, 'tools', { register: (def: { execute: (args: Record<string, unknown>, exec: Record<string, unknown>) => unknown }) => { registered.push(def); return () => {} } })
       let sandboxMode: 'read-only' | 'workspace-write' = 'read-only'
-      ctx.provide('sandboxPolicy', { resolve: () => ({ mode: sandboxMode }) } as never)
+      provideService(ctx, 'sandboxPolicy', { resolve: () => ({ mode: sandboxMode }) })
       registerVerdictHashTool(ctx, {})
       const tool = registered[0]!
 

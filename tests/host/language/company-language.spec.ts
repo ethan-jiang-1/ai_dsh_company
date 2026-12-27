@@ -5,6 +5,7 @@
  */
 import { Context } from '@deepseek-ai/cordis'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { emitTypedHostEvent, provideTypedService } from '../../support/typed-host-fixtures.ts'
 import {
   bindSettings, createCompanyLanguage, createCompanyLanguageState, languageFromPreference, resultLabelFor,
 } from '../../../packages/company-pack/src/host/language/company-language.ts'
@@ -68,7 +69,7 @@ describe('bindSettings', () => {
       describe: () => [{ ns: 'locale', value: { preference } }],
     }
     const ctx = new Context()
-    ctx.provide('settings', settings as never)
+    provideTypedService(ctx, 'settings', settings)
     disposers.push(() => ctx.fiber.dispose())
     const listener = vi.fn()
     state.subscribe(listener)
@@ -76,18 +77,19 @@ describe('bindSettings', () => {
     await new Promise((resolve) => { setImmediate(resolve) })
     expect(state.current()).toBe('en')
     expect(listener).toHaveBeenCalledTimes(1)
-    ;(ctx as unknown as { emit(ev: string, ns: string): void }).emit('settings/document-updated', 'locale')
+    emitTypedHostEvent(ctx, 'settings/document-updated', 'locale')
     expect(listener).toHaveBeenCalledTimes(1)
     preference = 'zh'
-    ;(ctx as unknown as { emit(ev: string, ns: string): void }).emit('settings/document-updated', 'locale')
+    emitTypedHostEvent(ctx, 'settings/document-updated', 'locale')
     expect(state.current()).toBe('zh')
     expect(listener).toHaveBeenCalledTimes(2)
-    ;(ctx as unknown as { emit(ev: string, ns: string): void }).emit('settings/document-updated', 'other')
+    emitTypedHostEvent(ctx, 'settings/document-updated', 'other')
     expect(state.current()).toBe('zh')
   })
 
   it('没有 settings 服务或无 ctx.inject 也返回 zh 状态（不因极简组合抛错）', async () => {
-    expect(createCompanyLanguage({} as never).current()).toBe('zh')
+    const minimalLang = Reflect.apply(createCompanyLanguage, undefined, [{}]) as ReturnType<typeof createCompanyLanguage>
+    expect(minimalLang.current()).toBe('zh')
     const ctx = new Context()
     disposers.push(() => ctx.fiber.dispose())
     const state = createCompanyLanguage(ctx)
@@ -97,14 +99,14 @@ describe('bindSettings', () => {
   it('settings 缺失/读取抛错或 value 非对象时保持 zh', async () => {
     const state = createCompanyLanguageState('zh')
     const badCtx = new Context()
-    badCtx.provide('settings', { describe: () => [{ ns: 'locale', value: 'bad' }] } as never)
+    provideTypedService(badCtx, 'settings', { describe: () => [{ ns: 'locale', value: 'bad' }] })
     disposers.push(() => badCtx.fiber.dispose())
     bindSettings(badCtx, state)
     await new Promise((resolve) => { setImmediate(resolve) })
     expect(state.current()).toBe('zh')
 
     const ctx = new Context()
-    ctx.provide('settings', { describe: () => { throw new Error('not ready') } } as never)
+    provideTypedService(ctx, 'settings', { describe: () => { throw new Error('not ready') } })
     disposers.push(() => ctx.fiber.dispose())
     bindSettings(ctx, state)
     await new Promise((resolve) => { setImmediate(resolve) })

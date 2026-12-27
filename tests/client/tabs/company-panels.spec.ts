@@ -24,6 +24,8 @@ import { activityFromEvents, diffActivity, presenceFromEvents, type ActivityEntr
 import { assertEnglishUiClean } from '../../support/i18n-assertions.ts'
 import { readAllClientCss } from '../../support/client-css-sources.ts'
 import { translateWithLocaleRuntime as translateWith } from '../../support/company-slot-runtime.ts'
+import { asSessionId, makeSessionsMapHook, makeTeamTask } from '../../support/typed-client-fixtures.ts'
+import type { TeamEventLike } from '../../../packages/company-pack/src/lib/presence/presence.ts'
 
 const ROOT = resolve('.')
 
@@ -428,7 +430,7 @@ describe('TasksTableView & TasksAction（BUG-027 / BUG-277/278 / BUG-401 / en i1
     expect(byId('g3')).not.toContain('未知状态')
     expect(byId('g3')).not.toContain('修订缺失')
 
-    const partial = { tasks: [] } as unknown as TeamViewLike
+    const partial: TeamViewLike = { tasks: [] }
     const partialHtml = renderToStaticMarkup(createElement(TasksTableView, { view: partial }))
     expect(partialHtml).toContain('成员：（无）')
     expect(partialHtml).toContain('还没有共享任务。')
@@ -453,29 +455,47 @@ describe('TasksTableView & TasksAction（BUG-027 / BUG-277/278 / BUG-401 / en i1
     assertEnglishUiClean(renderToStaticMarkup(createElement(TasksTableView, {
       t: tEn,
       view: {
-        motionId: 'm1',
-        members: [{ name: 'ceo', status: 'running' }, { name: 'cfo', status: 'idle' }],
-        tasks: [{ id: 't1', subject: 'Audit model', status: 'pending', owner: 'cfo', blockedBy: ['missing-1'], revision: 1 }],
-      } as never,
+        members: [{ id: 'm-ceo', name: 'ceo', role: 'lead', phase: 'running' }, { id: 'm-cfo', name: 'cfo', role: 'teammate', phase: 'idle' }],
+        tasks: [{ id: 't1', subject: 'Audit model', status: 'pending', ownerName: 'cfo', blockedBy: ['missing-1'], revision: 1 }],
+      },
     })), 'TasksTableView populated en')
 
-    expect(renderToStaticMarkup(createElement(TasksAction, {
-      sessionId: 's1', leadOf: (id: string) => id, openTasks: () => {},
-      useSessions: (sel: (s: { projectionsBySession: Record<string, unknown> }) => unknown) => sel({ projectionsBySession: {} }),
-    } as never))).toContain('任务')
-    expect(renderToStaticMarkup(createElement(TasksAction, {
-      sessionId: 's1', leadOf: (id: string) => id, openTasks: () => {},
-      useSessions: (sel: (s: { projectionsBySession: Record<string, { values: { agentTeam: typeof VIEW } }> }) => unknown) =>
-        sel({ projectionsBySession: { s1: { values: { agentTeam: VIEW } } } }),
-    } as never))).toContain('(5)')
-    expect(renderToStaticMarkup(createElement(TasksAction, {
-      sessionId: 's1', leadOf: (id: string) => id, openTasks: () => {},
-      useSessions: (sel: (s: { projectionsBySession: Record<string, { values: { agentTeam: unknown } }> }) => unknown) =>
-        sel({ projectionsBySession: { s1: { values: { agentTeam: { tasks: null } } } } }),
-    } as never))).not.toContain('(')
-    // 负例留证 2026-12-23：BUG-1108 —— TasksAction 遍历 team.tasks 未过滤 null/非对象条目。
     type TasksActionProps = Parameters<typeof TasksAction>[0]
     type TasksState = Parameters<Parameters<TasksActionProps['useSessions']>[0]>[0]
+    const tasksActionProps = (useSessions: TasksActionProps['useSessions']): TasksActionProps => {
+      const subset: Pick<TasksActionProps, 'sessionId' | 'leadOf' | 'openTasks' | 'useSessions' | 't'> = {
+        sessionId: asSessionId('s1'),
+        leadOf: id => id,
+        openTasks: () => {},
+        useSessions,
+        t: tEn,
+      }
+      return subset as TasksActionProps
+    }
+    expect(renderToStaticMarkup(createElement(TasksAction, tasksActionProps(makeSessionsMapHook({}))))).toContain('Task')
+    expect(renderToStaticMarkup(createElement(TasksAction, tasksActionProps(makeSessionsMapHook({
+      projectionsBySession: {
+        s1: {
+          values: {
+            agentTeam: {
+              enabled: true,
+              tasks: (VIEW.tasks ?? [])
+                .filter(tk => tk.status === 'pending' || tk.status === 'in_progress' || tk.status === 'completed' || tk.status === 'deleted')
+                .map(tk => makeTeamTask(tk.id, tk.status as 'pending' | 'in_progress' | 'completed' | 'deleted', tk.subject)),
+            },
+          },
+        },
+      },
+    }))))).toContain('(5)')
+    const nullTasksState: TasksState = {
+      ids: [],
+      byId: {},
+      phase: 'ready',
+      projectionsBySession: { s1: { revision: 1, values: { agentTeam: { tasks: null } } } } as TasksState['projectionsBySession'],
+    }
+    const nullHtml = renderToStaticMarkup(createElement(TasksAction, tasksActionProps(selector => selector(nullTasksState))))
+    expect(nullHtml).not.toMatch(/Tasks\s*\(/)
+    // 负例留证 2026-12-23：BUG-1108 —— TasksAction 遍历 team.tasks 未过滤 null/非对象条目。
     const malformedState: TasksState = {
       ids: [],
       byId: {},
@@ -567,7 +587,7 @@ describe('PresencePanel & BudgetPanel i18n（含 BUG-336 / BUG-354）', () => {
       { type: 'team/member', time: 1, data: { teamId: 't1', member: { id: 'm2', name: 'vp-eng', phase: 'active' } } },
       { type: 'team/task', time: 2, data: { teamId: 't1', task: { id: 'a', revision: 1, subject: 'Design API', status: 'in_progress', ownerId: 'm2' } } },
       { type: 'team/task', time: 3, data: { teamId: 't1', task: { id: 'b', revision: 1, subject: 'Ship API', status: 'in_progress', ownerId: 'm2' } } },
-    ] as never)
+    ] satisfies readonly TeamEventLike[])
     const rowsHtml = renderToStaticMarkup(createElement(PresencePanel, { rows: board.rows, activity: [], t: tEn }))
     expect(rowsHtml).toContain('Design API, Ship API')
     assertEnglishUiClean(rowsHtml, 'PresencePanel rows en')
@@ -579,25 +599,26 @@ describe('PresencePanel & BudgetPanel i18n（含 BUG-336 / BUG-354）', () => {
       { type: 'team/task', time: 1, data: { teamId: 't1', task: { id: 'T1', revision: 1, subject: 'x', status: 'pending' } } },
       { type: 'team/task', time: 2, data: { teamId: 't1', task: { id: 'T1', revision: 2, subject: 'x', status: 'in_progress' } } },
       { type: 'team/task', time: 3, data: { teamId: 't1', task: { id: 'T1', revision: 3, subject: 'x', status: 'completed' } } },
-    ] as never)
+    ] satisfies readonly TeamEventLike[])
     const html = renderToStaticMarkup(createElement(PresencePanel, { rows: [], activity: board.activity, t: tEn }))
     expect(html).toContain('Unassigned claimed T1')
     expect(html).toContain('Unassigned completed T1')
     assertEnglishUiClean(html, 'PresencePanel unassigned en')
 
-    const prov = presenceFromEvents([{ type: 'team/member', time: 1, data: { teamId: 't1', member: { id: 'm1', name: 'vp-eng', phase: 'provisioning' } } }] as never)
+    const prov = presenceFromEvents([{ type: 'team/member', time: 1, data: { teamId: 't1', member: { id: 'm1', name: 'vp-eng', phase: 'provisioning' } } }] satisfies readonly TeamEventLike[])
     expect(prov.activity[0]?.token?.key).toBe('presence.activity.memberProvisioning')
 
     const owned = presenceFromEvents([
       { type: 'team/member', time: 1, data: { teamId: 't1', member: { id: 'm1', name: 'vp-eng', phase: 'active' } } },
       { type: 'team/task', time: 2, data: { teamId: 't1', task: { id: 'T3', revision: 1, subject: 'x', status: 'pending' } } },
       { type: 'team/task', time: 3, data: { teamId: 't1', task: { id: 'T3', revision: 2, subject: 'x', status: 'completed', ownerId: 'm1' } } },
-    ] as never)
+    ] satisfies readonly TeamEventLike[])
     expect(renderToStaticMarkup(createElement(PresencePanel, { rows: [], activity: owned.activity, t: tEn }))).toContain('VP-Eng completed T3')
 
-    const prev = { members: [{ id: 'm1', name: 'vp-eng', role: 'teammate', phase: 'provisioning' }] }
+    const prev: TeamViewLike = { members: [{ id: 'm1', name: 'vp-eng', role: 'teammate', phase: 'provisioning' }], tasks: [] }
     for (const phase of ['active', 'failed', 'quantum']) {
-      const entries = diffActivity(prev as never, { members: [{ id: 'm1', name: 'vp-eng', role: 'teammate', phase }] } as never, 1000)
+      const next: TeamViewLike = { members: [{ id: 'm1', name: 'vp-eng', role: 'teammate', phase }], tasks: [] }
+      const entries = diffActivity(prev, next, 1000)
       expect(entries.length, phase).toBeGreaterThan(0)
       expect(entries[0]?.token, phase).toBeDefined()
     }

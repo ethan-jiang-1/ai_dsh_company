@@ -56,6 +56,9 @@
       "@deepseek-ai/dsh-client-ui-dockkit/client": [
         "./vendor/dsh/packages/client/ui-dockkit/lib/types/client/index.d.ts"
       ],
+      "@deepseek-ai/dsh-util-values": [
+        "./vendor/dsh/packages/util/values/lib/types/index.d.ts"
+      ],
       "@deepseek-ai/dsh-remote-mock": [
         "./vendor/dsh/packages/test-support/remote-mock/lib/types/index.d.ts"
       ],
@@ -91,6 +94,7 @@
     "tests/support/client-css-sources.ts",
     "tests/support/company-slot-runtime.ts",
     "tests/support/dsh-contract-fixtures.ts",
-    "tests/support/dsh-client-contract-fixtures.ts"
+    "tests/support/dsh-client-contract-fixtures.ts",
+    "tests/support/typed-client-fixtures.ts"
   ]
 }

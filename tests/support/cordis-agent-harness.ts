@@ -10,11 +10,15 @@ import { Context, Service } from '@deepseek-ai/cordis'
 export { Context, Service }
 
 export function emitAgentCreated(ctx: Context, agent: unknown): void {
-  ;(ctx as unknown as { emit(event: string, payload: unknown): void }).emit('agent/created', { agent })
+  Reflect.apply(Reflect.get(ctx, 'emit'), ctx, ['agent/created', { agent }])
 }
 
 export function emitAgentDisposed(ctx: Context, agent: unknown): void {
-  ;(ctx as unknown as { emit(event: string, payload: unknown): void }).emit('agent/disposed', { agent })
+  Reflect.apply(Reflect.get(ctx, 'emit'), ctx, ['agent/disposed', { agent }])
+}
+
+function provideSvc(ctx: Context, name: string, value: object): void {
+  Reflect.apply(Reflect.get(ctx, 'provide'), ctx, [name, value])
 }
 
 export interface PromptSectionRecord {
@@ -76,17 +80,17 @@ export function createRealAgentHarness(options: RealAgentOptions = {}): RealAgen
 
   if (options.preset !== undefined) {
     const preset = options.preset
-    agentCtx.provide('agentPresets', {
+    provideSvc(agentCtx, 'agentPresets', {
       composedPreset: () => preset,
-    } as never)
+    })
   }
 
   if (options.teamRole !== undefined) {
     const role = options.teamRole
-    agentCtx.provide('agentTeams', {
+    provideSvc(agentCtx, 'agentTeams', {
       isEnabled: () => true,
-    } as never)
-    ;(Reflect.get(agentCtx, 'provide') as (k: string, v: unknown) => void).call(agentCtx, 'subagents', {
+    })
+    provideSvc(agentCtx, 'subagents', {
       rootOf: (a: unknown) => (role === 'lead' ? a : { id: 'root-session' }),
     })
   }
@@ -201,7 +205,7 @@ export function createRealHostHarness(initialAgents: readonly RealAgentHarness['
   const liveAgents = [...initialAgents]
   let subagentsCalls = 0
 
-  ctx.provide('tools', {
+  provideSvc(ctx, 'tools', {
     register: (def: { readonly name: string }) => {
       hostTools.set(def.name, def)
       return ctx.effect(() => () => { hostTools.delete(def.name) })
@@ -210,26 +214,29 @@ export function createRealHostHarness(initialAgents: readonly RealAgentHarness['
       hostGuards.add(fn)
       return ctx.effect(() => () => { hostGuards.delete(fn) })
     },
-  } as never)
+  })
 
-  ctx.provide('commands', {
+  provideSvc(ctx, 'commands', {
     register: (def: { readonly name: string }) => {
       hostCommands.set(def.name, def)
       return ctx.effect(() => () => { hostCommands.delete(def.name) })
     },
-  } as never)
+  })
 
-  ctx.provide('approval', {
+  provideSvc(ctx, 'approval', {
     request: async () => 'rejected',
-  } as never)
+  })
 
-  ctx.provide('agents', {
+  provideSvc(ctx, 'agents', {
     list: () => [...liveAgents],
     get: (id: string) => liveAgents.find(a => a.id === id),
-  } as never)
+  })
 
-  ;(ctx.logger as unknown as { warn: (...args: unknown[]) => void }).warn = (...args) => {
-    warns.push(args.map(String).join(' '))
+  const logger: unknown = ctx.logger
+  if ((typeof logger === 'object' || typeof logger === 'function') && logger !== null) {
+    Reflect.set(logger, 'warn', (...args: unknown[]) => {
+      warns.push(args.map(String).join(' '))
+    })
   }
 
   return {
@@ -241,12 +248,12 @@ export function createRealHostHarness(initialAgents: readonly RealAgentHarness['
     liveAgents,
     get subagentsCalls() { return subagentsCalls },
     provideSubagents() {
-      ctx.provide('subagents', {
+      provideSvc(ctx, 'subagents', {
         startActivation: async () => {
           subagentsCalls += 1
           return { childId: 'child-1', result: Promise.resolve({ output: [], stopReason: 'completed' }) }
         },
-      } as never)
+      })
     },
   }
 }

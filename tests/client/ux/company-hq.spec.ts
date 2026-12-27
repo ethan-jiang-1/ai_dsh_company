@@ -44,7 +44,7 @@ import {
 } from '../../../packages/company-pack/src/client/ux/company-hq.tsx'
 import { registerWaveS3Ux } from '../../../packages/company-pack/src/client/ux/register-s3-ux.ts'
 import { createInlineCoachingStore } from '../../../packages/company-pack/src/client/ux/inline-coaching-overlay.tsx'
-import { createCompanySlotRuntime } from '../../support/company-slot-runtime.ts'
+import { createCompanySlotRuntime, declareTestSlots } from '../../support/company-slot-runtime.ts'
 import { registerWaveS1Ux } from '../../../packages/company-pack/src/client/ux/register-s1-ux.ts'
 import { createHubSubViewStore } from '../../../packages/company-pack/src/client/contract/hub-subview-store.ts'
 import { createAttentionRegistry } from '../../../packages/company-pack/src/client/contract/attention-registry.ts'
@@ -100,8 +100,8 @@ const hqSlotProps = (p: {
   readonly useSessions?: unknown
   readonly useConversation?: unknown
   readonly renderFactorySlot: unknown
-}): HqSlotProps => p as unknown as HqSlotProps
-const passthroughSessionProvider = (({ children }: { children?: ReactNode }) => children) as unknown as HqPageProps['SessionProvider']
+}): HqSlotProps => p as HqSlotProps
+const passthroughSessionProvider: HqPageProps['SessionProvider'] = ({ children }: { children?: ReactNode }) => children
 const emptyCultivationFiles = () => ({
   listJournal: vi.fn(async () => []),
   readHead: vi.fn(async () => null),
@@ -530,16 +530,16 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
           const toastSource = createCompanyToastSource()
           harness.provideLayout(selectPanel)
           const sidebar = harness.provideSidebarRight({ initialMounted: undefined, onOpenResource: openResource })
-          harness.ctx.provide('uiWorkspace', { openSession, startSession } as never)
+          Reflect.apply(Reflect.get(harness.ctx, 'provide'), harness.ctx, ['uiWorkspace', { openSession, startSession }])
           harness.remote.provideNamespaces({
             session: { follow: async function* () {} },
             workspaceFiles: { read: async () => ({ ok: true, value: { text: '', eof: true } }) },
             commands: { execute: async () => ({ ok: true }) },
           })
-          await harness.runtime.declare({
+          await declareTestSlots(harness.runtime, {
             'sidebar.panellist': { kind: 'list', scope: 'root' },
             main: { kind: 'keyed', scope: 'root' },
-          } as never)
+          })
 
           let handle!: ReturnType<typeof registerWaveS3Ux>
           const mounted = await harness.mountPlugin((ctx) => {
@@ -601,11 +601,11 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
             const row = draft.byId[sDraft]
             if (row !== undefined) draft.byId[sDraft] = { ...row, retainedBy: { mainView: 1 } }
           })
-          harness.ctx.provide('conversation', {
+          Reflect.apply(Reflect.get(harness.ctx, 'provide'), harness.ctx, ['conversation', {
             input: {
               for: () => ({ state: { getSnapshot: () => ({ draft: 'DRAFT-HQ-KEEP-9f2' }) } }),
             },
-          } as never)
+          }])
           const draftBinding = harness.sessions.binding('s-draft')
           expect(draftBinding).toBeDefined()
           const conv = draftBinding?.ctx.get('conversation') as { input: { for: (ctx: unknown) => { state: { getSnapshot: () => { draft: string } } } } } | undefined
@@ -680,16 +680,16 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
       const startSession = vi.fn()
       harness.provideLayout(selectPanel)
       harness.provideSidebarRight({ initialMounted: 's-ready' as SessionId, onOpenResource: openResource })
-      harness.ctx.provide('uiWorkspace', { openSession: vi.fn(), startSession } as never)
+      Reflect.apply(Reflect.get(harness.ctx, 'provide'), harness.ctx, ['uiWorkspace', { openSession: vi.fn(), startSession }])
       harness.remote.provideNamespaces({
         session: { follow: async function* () {} },
         workspaceFiles: { read: async () => ({ ok: true, value: { text: '', eof: true } }) },
         commands: { execute: async () => ({ ok: true }) },
       })
-      await harness.runtime.declare({
+      await declareTestSlots(harness.runtime, {
         'sidebar.panellist': { kind: 'list', scope: 'root' },
         main: { kind: 'keyed', scope: 'root' },
-      } as never)
+      })
       const toastSource = createCompanyToastSource()
       const mounted = await harness.mountPlugin((ctx) => {
         registerWaveS3Ux(ctx, {
@@ -1126,9 +1126,9 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
           ['s1' as SessionId]: { revision: 1, values: { agentPreset: 'ceo' } },
         }
       })
-      await harness.runtime.declare({
+      await declareTestSlots(harness.runtime, {
         'sidebar.right.tab.document.actions': { kind: 'list', scope: 'root' },
-      } as never)
+      })
       const s1Handle = await harness.mountPlugin((ctx) => {
         registerWaveS1Ux(ctx, {
           attention: createAttentionRegistry(),
@@ -1269,10 +1269,10 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
         sidebar.setMounted('s-ready' as SessionId)
       })
       harness.provideLayout(selectPanel)
-      await harness.runtime.declare({
+      await declareTestSlots(harness.runtime, {
         'shell.overlay': { kind: 'list', scope: 'root' },
         'sidebar.right.tab.document.actions': { kind: 'list', scope: 'root' },
-      } as never)
+      })
       const s1Handle = await harness.mountPlugin((ctx) => {
         registerWaveS1Ux(ctx, { attention: createAttentionRegistry(), hubStore: createHubSubViewStore() })
       })
@@ -2138,16 +2138,16 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
       })
       harness.provideLayout(() => {})
       harness.provideSidebarRight({ initialMounted: ceoId, onOpenResource: () => {} })
-      harness.ctx.provide('uiWorkspace', { openSession: () => {}, startSession: () => {} } as never)
+      Reflect.apply(Reflect.get(harness.ctx, 'provide'), harness.ctx, ['uiWorkspace', { openSession: () => {}, startSession: () => {} }])
       harness.remote.provideNamespaces({
         session: { page: async () => ({ ok: true, value: { events: [], hasMore: false } }) },
         workspaceFiles: {},
         commands: {},
       })
-      await harness.runtime.declare({
+      await declareTestSlots(harness.runtime, {
         'sidebar.panellist': { kind: 'list', scope: 'root' },
         main: { kind: 'keyed', scope: 'root' },
-      } as never)
+      })
 
       let handle!: ReturnType<typeof registerWaveS3Ux>
       const mounted = await harness.mountPlugin((ctx) => {

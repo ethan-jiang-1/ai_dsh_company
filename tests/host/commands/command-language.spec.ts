@@ -14,6 +14,7 @@ import { registerSettingsCommand } from '../../../packages/company-pack/src/host
 import { registerClientDiagnostics } from '../../../packages/company-pack/src/host/commands/client-diagnostics.ts'
 import { registerLocalizedCommand } from '../../../packages/company-pack/src/host/commands/localized-command.ts'
 import { assertEnglishUiClean } from '../../support/i18n-assertions.ts'
+import { provideTypedService } from '../../support/typed-host-fixtures.ts'
 
 interface Definition {
   readonly name: string
@@ -27,11 +28,11 @@ afterEach(async () => {
   while (disposers.length > 0) await disposers.pop()!()
 })
 
-const register = (fn: (ctx: Context, options: never) => void, options: Record<string, unknown>): Definition => {
+const register = <TOpts extends object>(fn: (ctx: Context, options: TOpts) => void, options: TOpts): Definition => {
   let definition: Definition | undefined
   const ctx = new Context()
-  ctx.provide('commands', { register: (def: Definition) => { definition = def; return () => {} } } as never)
-  fn(ctx, options as never)
+  provideTypedService(ctx, 'commands', { register: (def: Definition) => { definition = def; return () => {} } })
+  fn(ctx, options)
   disposers.push(() => ctx.fiber.dispose())
   return definition as Definition
 }
@@ -40,7 +41,7 @@ describe('host 命令面语言合同（BUG-338）', () => {
   it('en：四条操作员命令的描述/提示/停写回执零中文', async () => {
     const language = createCompanyLanguageState('en')
     const definitions = [
-      register(registerDeliverablesCommand, { dataBlocked: true, workspace: '', language }),
+      register(registerDeliverablesCommand, { dataBlocked: true, workspace: '', language, exportNow: async () => ({ ok: true as const, path: '' }) }),
       register(registerPrdCommand, { dataBlocked: true, workspace: '', language }),
       register(registerReqCommand, { dataBlocked: true, workspace: '', language }),
       register(registerDeliveryCommand, { dataBlocked: true, workspace: '', language }),
@@ -58,7 +59,7 @@ describe('host 命令面语言合同（BUG-338）', () => {
     const language = createCompanyLanguageState('en')
     let definition: Definition | undefined
     const ctx = new Context()
-    ctx.provide('commands', { register: (def: Definition) => { definition = def; return () => {} } } as never)
+    provideTypedService(ctx, 'commands', { register: (def: Definition) => { definition = def; return () => {} } })
     disposers.push(() => ctx.fiber.dispose())
     registerClientDiagnostics(ctx, '/tmp/dsh-home', { language })
     assertEnglishUiClean(definition!.description, 'diagnostics en description')
@@ -91,14 +92,14 @@ describe('host 命令面语言合同（BUG-338）', () => {
     const ctx = new Context()
     let disposeCount = 0
     let registerCount = 0
-    ctx.provide('commands', {
+    provideTypedService(ctx, 'commands', {
       register: () => {
         registerCount += 1
         // 模拟真实 CommandRuntime 调 ctx.effect 的行为：UNLOADING 期必抛 INACTIVE_EFFECT
         ctx.effect(() => () => { disposeCount += 1 })
         return () => { disposeCount += 1 }
       },
-    } as never)
+    })
     registerLocalizedCommand(ctx, () => ({
       name: 'probe-cmd',
       description: language.text('中文', 'English'),
@@ -165,7 +166,7 @@ describe('host 命令面语言合同（BUG-338）', () => {
       language,
     }
     const defs = [
-      register(registerDeliverablesCommand, shared),
+      register(registerDeliverablesCommand, { ...shared, exportNow: async () => ({ ok: true as const, path: '' }) }),
       register(registerPrdCommand, shared),
       register(registerReqCommand, shared),
       register(registerDeliveryCommand, shared),

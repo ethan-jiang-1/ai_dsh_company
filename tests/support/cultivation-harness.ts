@@ -7,6 +7,12 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
 import type { CommandDefinition } from '@deepseek-ai/dsh-commands'
+import {
+  asCommandId,
+  installHostCommandsService,
+  installHostToolsService,
+  provideTypedService,
+} from './typed-host-fixtures.ts'
 import { registerCultivation, type CultivationHostConfig } from '../../packages/company-pack/src/host/cultivation/cultivation.ts'
 import type { CompanyLanguageState } from '../../packages/company-pack/src/host/language/company-language.ts'
 
@@ -37,31 +43,18 @@ export function cultivationRegistrations(
   readonly proposal: RegisteredCultivationTool
   readonly dispose: () => Promise<void>
 } {
-  const commands: CommandDefinition[] = []
-  const tools: RegisteredCultivationTool[] = []
-  let activeCommand: CommandDefinition | undefined
   const ctx = new Context()
-  ctx.provide('tools', {
-    register: (definition: RegisteredCultivationTool) => {
-      tools.push(definition)
-      return ctx.effect(() => () => {
-        const idx = tools.indexOf(definition)
-        if (idx !== -1) tools.splice(idx, 1)
-      })
-    },
-  } as never)
-  ctx.provide('commands', {
-    register: (definition: CommandDefinition) => {
-      commands.push(definition)
-      activeCommand = definition
-      return () => {
-        if (activeCommand === definition) activeCommand = undefined
-      }
-    },
-  } as never)
-  if (sessionQuery !== undefined) ctx.provide('sessionQuery', sessionQuery as never)
-  if (fs !== undefined) ctx.provide('fs', fs as never)
-  if (sandboxPolicy !== undefined) ctx.provide('sandboxPolicy', sandboxPolicy as never)
+  const tools = installHostToolsService<RegisteredCultivationTool>(ctx)
+  const { commands, latest } = installHostCommandsService(ctx)
+  if (sessionQuery !== null && sessionQuery !== undefined && typeof sessionQuery === 'object') {
+    provideTypedService(ctx, 'sessionQuery', sessionQuery)
+  }
+  if (fs !== null && fs !== undefined && typeof fs === 'object') {
+    provideTypedService(ctx, 'fs', fs)
+  }
+  if (sandboxPolicy !== null && sandboxPolicy !== undefined && typeof sandboxPolicy === 'object') {
+    provideTypedService(ctx, 'sandboxPolicy', sandboxPolicy)
+  }
   registerCultivation(
     ctx,
     config,
@@ -81,7 +74,7 @@ export function cultivationRegistrations(
   return {
     command: command.handler,
     definition: command,
-    latestDefinition: () => activeCommand,
+    latestDefinition: latest,
     proposal,
     dispose: () => ctx.fiber.dispose(),
   }
@@ -109,16 +102,17 @@ export function invokeCultivation(
   rawInput: string,
   sessionId?: string,
 ) {
-  return handler({
-    commandId: 'cultivation-test' as never,
+  const invocation = {
+    commandId: asCommandId('cultivation-test'),
     agent: {
       session: {
         ...(sessionId === undefined ? {} : { id: sessionId }),
         header: { ...(sessionId === undefined ? {} : { id: sessionId }), agentPreset: role, cwd },
       },
-    } as never,
+    },
     rawInput,
     attachments: [],
     signal: new AbortController().signal,
-  })
+  }
+  return Reflect.apply(handler, undefined, [invocation]) as ReturnType<CommandDefinition['handler']>
 }

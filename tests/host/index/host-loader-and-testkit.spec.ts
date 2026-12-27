@@ -22,7 +22,9 @@ import {
 import { startMockLlmServer } from '@deepseek-ai/dsh-llm-mock-server'
 import { resolveExampleMode } from '@deepseek-ai/dsh-loader-smoke'
 import { SessionId } from '@deepseek-ai/dsh-session'
+import { ToolCallId } from '@deepseek-ai/dsh-llm'
 import { defineTool } from '@deepseek-ai/dsh-tools'
+import { emitTypedHostEvent, provideTypedService } from '../../support/typed-host-fixtures.ts'
 import { loadCordisYaml } from '../../../tools/lib/core/repo-markdown.ts'
 import * as JsonlSessionPersistence from '../../../vendor/dsh/packages/session/session-persistence-jsonl/src/index.ts'
 import { scanZstdFrames } from '../../../vendor/dsh/packages/session/session-persistence-jsonl/src/zstd.ts'
@@ -118,7 +120,7 @@ describe('DSH Host Testkit + Mock LLM Server + Cordis Loader/Include + v4 zstd s
       const denied = (await ctx.tools.execute({
         calls: [{
           type: 'tool-call',
-          id: 'call-deny' as never,
+          id: ToolCallId('call-deny'),
           name: 'present',
           arguments: JSON.stringify({ files: [{ path: relFinal }] }),
         }],
@@ -135,7 +137,7 @@ describe('DSH Host Testkit + Mock LLM Server + Cordis Loader/Include + v4 zstd s
       const allowed = (await ctx.tools.execute({
         calls: [{
           type: 'tool-call',
-          id: 'call-allow' as never,
+          id: ToolCallId('call-allow'),
           name: 'present',
           arguments: JSON.stringify({ files: [{ path: relFinal }] }),
         }],
@@ -165,15 +167,15 @@ describe('DSH Host Testkit + Mock LLM Server + Cordis Loader/Include + v4 zstd s
       await mountAgentLoopTestDependencies(ctx)
       const agentCtx = new Context()
       const registeredTools = new Map<string, { execute: (args: unknown, exec: unknown) => Promise<Record<string, unknown>> }>()
-      agentCtx.provide('agentPresets', { composedPreset: () => 'vp-eng' } as never)
-      agentCtx.provide('tools', {
+      provideTypedService(agentCtx, 'agentPresets', { composedPreset: () => 'vp-eng' })
+      provideTypedService(agentCtx, 'tools', {
         register: (tool: { name: string; execute: (args: unknown, exec: unknown) => Promise<Record<string, unknown>> }) => {
           registeredTools.set(tool.name, tool)
           return () => { registeredTools.delete(tool.name) }
         },
-      } as never)
+      })
 
-      ctx.provide('subagents', {
+      provideTypedService(ctx, 'subagents', {
         startActivation: async () => {
           let deltaText = ''
           try {
@@ -210,11 +212,11 @@ describe('DSH Host Testkit + Mock LLM Server + Cordis Loader/Include + v4 zstd s
           }
         },
         interrupt: () => {},
-      } as never)
+      })
 
       registerSubagentRetry(ctx, { surface: SUBAGENT_RETRY_SURFACE })
       await new Promise(resolveTick => setTimeout(resolveTick, 10))
-      ;(ctx as unknown as { emit(ev: string, payload: unknown): void }).emit('agent/created', {
+      emitTypedHostEvent(ctx, 'agent/created', {
         agent: {
           session: { header: { delegationDepth: 0 } },
           options: {},

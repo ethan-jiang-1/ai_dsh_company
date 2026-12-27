@@ -88,11 +88,14 @@ interface SlotsRegistry { entries(key: string): ReadonlyArray<StoredSlotEntry> }
 interface SessionsFace {
   handleSessionAdded(session: {
     readonly sessionId: string
-    readonly cwd: string
+    readonly cwd?: string
+    readonly origin?: 'subagent'
+    readonly parentId?: string
     readonly running: boolean
     readonly blank: boolean
     readonly updatedAt: number
   }): void
+  handleSessionRemoved(sessionId: string): void
   retain(id: string, info: { readonly source: string }): { release(): void }
 }
 
@@ -280,7 +283,7 @@ describe('company client apply through the whole-client tier', () => {
     const slots = client.ctx.get('slots') as SlotsRegistry
     const brandSlot = slots.entries('sidebar.brand.name').find(
       entry => entry.locale === 'company',
-    ) as unknown as {
+    ) as {
       inject?: () => { identityStore?: CompanyIdentityStore }
     } | undefined
     const identityStore = brandSlot?.inject?.().identityStore
@@ -288,18 +291,7 @@ describe('company client apply through the whole-client tier', () => {
     expect(readCount).toBe(0)
     expect(identityStore!.get().company).toBe('')
 
-    const sessions = client.ctx.get('sessions') as unknown as {
-      handleSessionAdded(summary: {
-        sessionId: string
-        cwd?: string
-        origin?: 'subagent'
-        parentId?: string
-        running: boolean
-        blank: boolean
-        updatedAt: number
-      }): void
-      handleSessionRemoved(sessionId: string): void
-    }
+    const sessions = asSessionsFace(client.ctx.get('sessions'))!
     sessions.handleSessionAdded({
       sessionId: 's-cold-boot-1',
       cwd: '/tmp/ws-cold',
@@ -392,7 +384,7 @@ describe('company client apply through the whole-client tier', () => {
     const client = await start()
     const slots = client.ctx.get('slots') as SlotsRegistry
     const locale = client.ctx.get('locale') as { bind(ns: string): (key: string) => unknown }
-    const sessions = client.ctx.get('sessions') as unknown as {
+    const sessions = client.ctx.get('sessions') as {
       list: { getSnapshot(): unknown; subscribe(fn: () => void): () => void }
     }
 
@@ -456,11 +448,11 @@ describe('company client apply through the whole-client tier', () => {
         inject: ['slots'],
         apply: (scoped) => {
           scoped.slots.inject('shell.overlay', () =>
-            (scoped.slots as unknown as { register(opts: unknown, comp: unknown): () => void }).register({
+            Reflect.apply(scoped.slots.register, scoped.slots, [{
               name: 'shell.overlay',
               id: 'test-toolview-host',
               children: { 'tool.call.toolview': { kind: 'keyed', scope: 'session' } },
-            }, () => null))
+            }, () => null]) as () => void)
         },
       })
     }
@@ -722,7 +714,7 @@ describe('company client apply through the whole-client tier', () => {
       const hqHandle = hqMainEntry?.inject?.() as { hooks?: { cultivationRole?: { getSnapshot(): unknown } } } | undefined
       expect(hqHandle?.hooks?.cultivationRole?.getSnapshot()).toBe('vp-eng')
       // BUG-469：仅剩已归档会话时，经资源页签触发 openCultivation 须弹需要会话提示而非向 HQ 注入孤立意图
-      const wsService = (client.ctx as unknown as {
+      const wsService = (client.ctx as {
         get?: (name: string) => { list?: { getSnapshot?: () => { archivedSessionIds?: readonly string[] } } }
       }).get?.('workspaces')
       const toastHooks = (

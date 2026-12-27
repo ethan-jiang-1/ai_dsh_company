@@ -8,6 +8,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { apply } from '../../../packages/company-pack/src/index.ts'
 import { createTempEnv, type TempEnv } from '../../support/temp-env.ts'
+import { provideTypedService } from '../../support/typed-host-fixtures.ts'
 import { catalogPath } from '../../../packages/company-pack/src/host/ledger/catalog.ts'
 import { ledgerFilePath, ledgerKey } from '../../../packages/company-pack/src/host/ledger/presented-domain.ts'
 import { canonicalPath } from '../../../packages/company-pack/src/host/run-bundle/paths.ts'
@@ -53,19 +54,19 @@ function realHostCtx(options: { domain?: boolean } = {}) {
     configurable: true,
     value: Object.assign(() => ({ info: () => {}, warn, error: () => {} }), { info: () => {}, warn, error: () => {} }),
   })
-  ctx.provide('tools', { register: () => () => {} } as never)
-  ctx.provide('commands', { register: (def: unknown) => { commands.push(def); return () => {} } } as never)
+  provideTypedService(ctx, 'tools', { register: () => () => {} })
+  provideTypedService(ctx, 'commands', { register: (def: unknown) => { commands.push(def); return () => {} } })
   if (options.domain === true) {
     const table = {
       get: (key: string) => records.get(key),
       put: async (key: string, value: unknown) => { records.set(key, value) },
     }
     const handle = { name: 'company_run_bundle_ledger', table: () => table, close: async () => {} }
-    ctx.provide('storageDomain', { open: async () => handle } as never)
+    provideTypedService(ctx, 'storageDomain', { open: async () => handle })
   }
   disposers.push(() => ctx.fiber.dispose())
   const emit = (event: string, ...args: unknown[]) => {
-    ;(ctx as unknown as { emit(ev: string, ...payload: unknown[]): void }).emit(event, ...args)
+    Reflect.apply(Reflect.get(ctx, 'emit'), ctx, [event, ...args])
   }
   return { ctx, commands, records, warnings, emit }
 }

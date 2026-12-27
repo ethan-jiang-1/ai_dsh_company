@@ -69,6 +69,7 @@ export default defineConfig({
       { find: /^@deepseek-ai\/dsh-llm$/, replacement: fileURLToPath(new URL('./vendor/dsh/packages/llm/llm/src/index.ts', import.meta.url)) },
       { find: /^@deepseek-ai\/dsh-tool-call-timeout-policy$/, replacement: fileURLToPath(new URL('./vendor/dsh/packages/guard/timeout-policy/src/index.ts', import.meta.url)) },
       { find: /^@deepseek-ai\/dsh-repeat-tool-reminder$/, replacement: fileURLToPath(new URL('./vendor/dsh/packages/guard/repeat-tool-reminder/src/index.ts', import.meta.url)) },
+      { find: /^@deepseek-ai\/dsh-util-values$/, replacement: fileURLToPath(new URL('./vendor/dsh/packages/util/values/src/index.ts', import.meta.url)) },
     ],
   },
   plugins: [

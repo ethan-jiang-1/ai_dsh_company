@@ -13,6 +13,7 @@ import {
   EMPTY_STARTUP_OPTIONS,
   EMPTY_STARTUP_SETTINGS,
 } from '../../../packages/company-pack/src/lib/startup/startup-settings.ts'
+import { makeStartupRemote } from '../../support/typed-client-fixtures.ts'
 
 describe('createStartupHandlers', () => {
   it('BUG-1240：loads startup settings & options into store and saves/resets via commands.execute（wiki 字面 auto 加引号）', async () => {
@@ -24,10 +25,10 @@ describe('createStartupHandlers', () => {
     ))
     const readWorkspaceText = vi.fn(() => async () => ({ ok: true as const, text: '{}', eof: true }))
     const handlers = createStartupHandlers({
-      remote: {
+      remote: makeStartupRemote({
         commands: { execute },
-        workspaceFiles: { read: vi.fn(async () => ({ ok: false as const, error: { code: 'ENOENT' } })) },
-      } as unknown as Parameters<typeof createStartupHandlers>[0]['remote'],
+        workspaceFiles: { read: vi.fn(async () => ({ ok: false as const })) },
+      }),
       leadOf: id => id,
       readWorkspaceText,
       startupStore: store,
@@ -64,12 +65,16 @@ describe('createStartupHandlers', () => {
       })
       return { ok: false as const }
     })
-    const readWorkspaceText = makeWorkspaceTextReader({ remote: { workspaceFiles: { read } } } as never, id => id)
+    const readWorkspaceText = Reflect.apply(
+      makeWorkspaceTextReader,
+      undefined,
+      [{ remote: { workspaceFiles: { read } } }, (id: SessionId) => id],
+    ) as ReturnType<typeof makeWorkspaceTextReader>
     const handlers = createStartupHandlers({
-      remote: {
-        workspaceFiles: { stat: vi.fn().mockRejectedValue(new DOMException('Aborted', 'AbortError')) },
+      remote: makeStartupRemote({
         commands: { execute: vi.fn() },
-      } as never,
+        workspaceFiles: { list: vi.fn().mockRejectedValue(new DOMException('Aborted', 'AbortError')) },
+      }),
       leadOf: id => id,
       readWorkspaceText,
       startupStore: store,
@@ -90,8 +95,21 @@ describe('createStartupHandlers', () => {
     const readWorkspaceText = vi.fn(() => async () => ({ ok: false as const, reason: 'ENOENT' }))
     const remoteCtx = new Context()
     const testRemote = new TestRemote(remoteCtx, { commands: { execute }, workspaceFiles: { list } })
+    const callTestRemote = <T>(ns: string, method: string, args: readonly unknown[]): Promise<T> => {
+      const svc: unknown = Reflect.get(testRemote, ns)
+      const fn: unknown = typeof svc === 'object' && svc !== null ? Reflect.get(svc, method) : undefined
+      if (typeof fn !== 'function') return Promise.reject(new Error(`missing TestRemote.${ns}.${method}`))
+      return Reflect.apply(fn, svc, args) as Promise<T>
+    }
     const handlers = createStartupHandlers({
-      remote: testRemote as unknown as Parameters<typeof createStartupHandlers>[0]['remote'],
+      remote: makeStartupRemote({
+        commands: {
+          execute: (sid, line, attachments) => callTestRemote('commands', 'execute', [sid, line, attachments]),
+        },
+        workspaceFiles: {
+          list: (sid, path, signal) => callTestRemote('workspaceFiles', 'list', [sid, path, signal]),
+        },
+      }),
       leadOf: id => id,
       readWorkspaceText,
       startupStore: store,
@@ -118,7 +136,7 @@ describe('createStartupHandlers', () => {
       .mockResolvedValueOnce({ ok: true as const, value: {} })
       .mockResolvedValueOnce({ ok: true as const, value: { result: { kind: 'denied' } } })
     const h2 = createStartupHandlers({
-      remote: { commands: { execute: execVariants }, workspaceFiles: { list } } as never,
+      remote: makeStartupRemote({ commands: { execute: execVariants }, workspaceFiles: { list } }),
       leadOf: id => id,
       readWorkspaceText,
       startupStore: store,
@@ -186,10 +204,9 @@ describe('createStartupStore & createStartupHandlers 会话隔离（BUG-451）',
       return { ok: true as const, eof: true, text: '{}' }
     }
     const handlers = createStartupHandlers({
-      remote: {
+      remote: makeStartupRemote({
         commands: { execute: vi.fn() },
-        workspaceFiles: { stat: vi.fn().mockRejectedValue(new Error('ENOENT')) },
-      } as never,
+      }),
       leadOf: id => id,
       readWorkspaceText,
       startupStore: store,

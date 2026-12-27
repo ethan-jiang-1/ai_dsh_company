@@ -12,16 +12,24 @@ import {
   type ErrorRing,
 } from '../../../packages/company-pack/src/client/wiring/error-ring.ts'
 
+type FakeTarget = ErrorCaptureTarget & {
+  sessionStorage?: {
+    getItem(key: string): string | null
+    setItem(key: string, value: string): void
+  }
+  [key: string]: unknown
+}
+
 /** 假 window：只有 error-ring 用到的四个面。 */
 function fakeTarget(): {
-  target: ErrorCaptureTarget
+  target: FakeTarget
   emit: (type: string, event: unknown) => void
   consoleError: ReturnType<typeof vi.fn>
   listeners: Map<string, Set<(event: never) => void>>
 } {
   const listeners = new Map<string, Set<(event: never) => void>>()
   const consoleError = vi.fn()
-  const target = {
+  const target: FakeTarget = {
     addEventListener: (type: string, listener: (event: never) => void) => {
       const set = listeners.get(type) ?? new Set()
       set.add(listener)
@@ -32,12 +40,12 @@ function fakeTarget(): {
     },
     console: { error: consoleError },
     location: { href: 'http://127.0.0.1:1/?token=x' },
-  } as unknown as ErrorCaptureTarget
+  }
   return {
     target,
     listeners,
     consoleError,
-    emit: (type, event) => { for (const listener of listeners.get(type) ?? []) (listener as (value: unknown) => void)(event) },
+    emit: (type, event) => { for (const listener of listeners.get(type) ?? []) Reflect.apply(listener, undefined, [event]) },
   }
 }
 
@@ -138,20 +146,20 @@ describe('客户端错误环（R3-03）', () => {
       setItem: (key: string, value: string): void => { store.set(key, value) },
     }
     const first = fakeTarget()
-    ;(first.target as unknown as { sessionStorage: typeof storage }).sessionStorage = storage
+    first.target.sessionStorage = storage
     const uninstallFirst = installErrorCapture(first.target)
     first.emit('error', { error: new Error('persist me') })
-    const firstRing = (first.target as unknown as Record<string, unknown>)[ERROR_RING_KEY] as ErrorRing
+    const firstRing = first.target[ERROR_RING_KEY] as ErrorRing
     expect(firstRing.list().map(entry => entry.message)).toEqual(['Error: persist me'])
     expect(store.get(ERROR_RING_PERSIST_KEY)).toContain('persist me')
     uninstallFirst()
 
     // 新页面：同一 sessionStorage，新的环；历史条目恢复但不重新上报。
     const second = fakeTarget()
-    ;(second.target as unknown as { sessionStorage: typeof storage }).sessionStorage = storage
+    second.target.sessionStorage = storage
     const seen: string[] = []
     const uninstallSecond = installErrorCapture(second.target, undefined, (entry) => { seen.push(entry.message) })
-    const secondRing = (second.target as unknown as Record<string, unknown>)[ERROR_RING_KEY] as ErrorRing
+    const secondRing = second.target[ERROR_RING_KEY] as ErrorRing
     expect(secondRing.list().map(entry => entry.message)).toEqual(['Error: persist me'])
     expect(seen).toEqual([])
     uninstallSecond()
@@ -160,14 +168,14 @@ describe('客户端错误环（R3-03）', () => {
   it('卸载后不再捕获、console.error 还原；全局引用回到安装前', () => {
     const ring = createErrorRing()
     const { target, emit, consoleError, listeners } = fakeTarget()
-    const before = (target as unknown as Record<string, unknown>)[ERROR_RING_KEY]
+    const before = target[ERROR_RING_KEY]
     const uninstall = installErrorCapture(target, ring)
-    expect((target as unknown as Record<string, unknown>)[ERROR_RING_KEY]).toBe(ring)
+    expect(target[ERROR_RING_KEY]).toBe(ring)
     uninstall()
     emit('error', { error: new Error('late') })
     expect(ring.list()).toEqual([])
     expect(listeners.get('error')?.size).toBe(0)
-    expect((target as unknown as Record<string, unknown>)[ERROR_RING_KEY]).toBe(before)
+    expect(target[ERROR_RING_KEY]).toBe(before)
     expect((target.console as { error: unknown }).error).toBe(consoleError)
   })
 })
@@ -203,18 +211,17 @@ describe('console.error 安装幂等（BUG-363）', () => {
 
   it('BUG-401：乱序卸载 d1 后仍保留存活 d2 的全局错误环句柄，d2 卸载后恢复原始值', () => {
     const { target } = fakeTarget()
-    const g = target as unknown as Record<string, unknown>
-    expect(g[ERROR_RING_KEY]).toBeUndefined()
+    expect(target[ERROR_RING_KEY]).toBeUndefined()
     const r1 = createErrorRing()
     const r2 = createErrorRing()
     const d1 = installErrorCapture(target, r1)
     const d2 = installErrorCapture(target, r2)
-    expect(g[ERROR_RING_KEY]).toBe(r2)
+    expect(target[ERROR_RING_KEY]).toBe(r2)
 
     d1()
-    expect(g[ERROR_RING_KEY]).toBe(r2)
+    expect(target[ERROR_RING_KEY]).toBe(r2)
     d2()
-    expect(g[ERROR_RING_KEY]).toBeUndefined()
+    expect(target[ERROR_RING_KEY]).toBeUndefined()
   })
 
   it('ring.clear、textOf 多形态回退与无 sessionStorage 降级均不崩溃', () => {

@@ -11,11 +11,12 @@
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { SessionHistoryRecord, SessionPage } from '@deepseek-ai/dsh-api-session-controller/types'
 import type { SessionListState, SessionSummary } from '@deepseek-ai/dsh-api-session-controller/client'
+import type { CompanySessionPulseSnapshot } from '../../packages/company-pack/src/lib/company/session-pulse.ts'
 import { asSessionId } from './dsh-contract-fixtures.ts'
 
 /** Upstream `SessionSummary['projectionValues']` extended with company-pack's custom pulse projection. */
 export type CompanySessionProjectionValues = NonNullable<SessionSummary['projectionValues']> & {
-  readonly companySessionPulse?: { readonly revision: number; readonly pendingSignoffs?: number }
+  readonly companySessionPulse?: CompanySessionPulseSnapshot
 }
 
 /**

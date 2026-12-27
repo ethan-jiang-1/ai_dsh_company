@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { SlotCore } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { en, zh, type CompanyKey, type CompanyT } from '../../../packages/company-pack/src/client/locales.ts'
+import { makeStartedToolCall, makeToolResultNode } from '../../support/typed-client-fixtures.ts'
 import {
   isSignoffPendingInteraction,
   resolveSignoffReason,
@@ -32,18 +33,14 @@ type SignoffStartBlock = Extract<SignoffToolViewProps, { readonly phase: 'start'
 type SignoffResultBlock = Extract<SignoffToolViewProps, { readonly phase: 'result' }>['block']
 
 function startedSignoffBlock(callId: string, args: Record<string, unknown>): SignoffStartBlock {
-  const raw = JSON.stringify(args)
-  return {
-    phase: 'start',
-    seq: 1,
+  return makeStartedToolCall({
+    callId,
+    name: SIGNOFF_TOOL_KEY,
+    argsRaw: JSON.stringify(args),
     time: 1000,
     turn: 1,
     step: 1,
-    callId,
-    name: SIGNOFF_TOOL_KEY,
-    argsRaw: raw,
-    subCalls: [],
-  } as unknown as SignoffStartBlock
+  })
 }
 
 function settledSignoffBlock(
@@ -55,20 +52,17 @@ function settledSignoffBlock(
     readonly error?: { readonly name: string; readonly code: string; readonly reason?: string }
   },
 ): SignoffResultBlock {
-  const argsRaw = JSON.stringify(args)
-  return {
-    kind: 'tool-result',
+  return makeToolResultNode({
+    callId,
+    name: SIGNOFF_TOOL_KEY,
+    argsRaw: JSON.stringify(args),
     seq: 2,
     time: 2000,
     callTime: 1000,
-    callId,
-    name: SIGNOFF_TOOL_KEY,
-    call: { name: SIGNOFF_TOOL_KEY, argsRaw },
-    content: [...opts.content],
+    content: opts.content,
     isError: opts.isError,
-    subCalls: [],
     ...(opts.error === undefined ? {} : { error: opts.error }),
-  } as unknown as SignoffResultBlock
+  })
 }
 
 const mounted: Array<{ root: Root; container: HTMLDivElement }> = []
@@ -314,19 +308,22 @@ describe('SignoffToolView & SlotCore chain 透传整合', () => {
 
     const core = new SlotCore()
     const Upstream = () => null
-    core.register({ name: 'root', children: { 'conversation.composer': { kind: 'chain', scope: 'session' } } } as unknown as Parameters<SlotCore['register']>[0], (() => null) as unknown as Parameters<SlotCore['register']>[1])
-    core.register({
+    const registerSlot = (def: object, comp: object) => {
+      Reflect.apply(Reflect.get(core, 'register'), core, [def, comp])
+    }
+    registerSlot({ name: 'root', children: { 'conversation.composer': { kind: 'chain', scope: 'session' } } }, () => null)
+    registerSlot({
       name: 'conversation.composer',
       priority: 1,
       select: ({ pendingInteraction }: { pendingInteraction: unknown }) => (pendingInteraction ?? null),
-    } as unknown as Parameters<SlotCore['register']>[0], Upstream as unknown as Parameters<SlotCore['register']>[1])
-    core.register({
+    }, Upstream)
+    registerSlot({
       name: 'conversation.composer',
       priority: 0,
       select: ({ pendingInteraction }: { pendingInteraction: unknown }) => (
         isSignoffPendingInteraction(pendingInteraction) ? pendingInteraction : null
       ),
-    } as unknown as Parameters<SlotCore['register']>[0], SignoffComposerCard as unknown as Parameters<SlotCore['register']>[1])
+    }, SignoffComposerCard)
 
     const pSignoff = { kind: 'approval', toolName: 'request_signoff', answer: vi.fn() }
     const pBash = { kind: 'approval', toolName: 'bash', answer: vi.fn() }

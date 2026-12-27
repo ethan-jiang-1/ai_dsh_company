@@ -7,7 +7,7 @@ import { act, createElement, type ComponentProps } from 'react'
 import { createRoot } from 'react-dom/client'
 import { describe, expect, it, vi } from 'vitest'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import { en, zh, type CompanyKey, type CompanyT } from '../../../packages/company-pack/src/client/locales.ts'
+import { en, zh, type CompanyT } from '../../../packages/company-pack/src/client/locales.ts'
 import {
   COMPANY_MOTION_PROTOCOL,
   COMPANY_ROLE_PROTOCOL,
@@ -27,18 +27,26 @@ import {
   RoleProfileTab,
 } from '../../../packages/company-pack/src/client/ux/company-resources.tsx'
 import { RUN_BUNDLE_PATHS } from '../../../packages/company-pack/src/lib/shared/run-bundle-paths.ts'
-import { createCompanySlotRuntime } from '../../support/company-slot-runtime.ts'
+import { createCompanySlotRuntime, declareTestSlots } from '../../support/company-slot-runtime.ts'
+import { asSessionId, makeCompanyT, makeSidebarTabInfo } from '../../support/typed-client-fixtures.ts'
 import companyResourcesCss from '../../../packages/company-pack/src/client/ux/company-resources.module.css'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
-const makeT = (dict: Record<CompanyKey, string>): CompanyT =>
-  ((key: CompanyKey, params?: Record<string, string | number>) => {
-    const raw = dict[key]
-    return params === undefined
-      ? raw
-      : raw.replace(/\{(\w+)\}/g, (_m, k: string) => String(params[k] ?? ''))
-  }) as unknown as CompanyT
+const makeT = makeCompanyT
+
+type MotionProps = ComponentProps<typeof MotionDossierTab>
+type RoleProps = ComponentProps<typeof RoleProfileTab>
+const motionEl = (
+  p: Pick<MotionProps, 'sessionId' | 'useTabInfo' | 'openFinal' | 'openCultivation' | 't'>
+    & Partial<Pick<MotionProps, 'runCheck' | 'readDraftPreview' | 'requestRevision' | 'onCopyBrief' | 'reloadResource'>>
+    & { readonly useResource: (uri: string) => unknown },
+) => createElement(MotionDossierTab, p as MotionProps)
+const roleEl = (
+  p: Pick<RoleProps, 'sessionId' | 'useTabInfo' | 'startRoleSession' | 'openCultivation' | 'openMotion' | 't'>
+    & Partial<Pick<RoleProps, 'reloadResource'>>
+    & { readonly useResource: (uri: string) => unknown },
+) => createElement(RoleProfileTab, p as RoleProps)
 
 describe('Wave W2 company resource URIs & views', () => {
   it('BUG-987：编解码 company-motion:// 与 company-role:// 地址并拒绝畸形/越界路径', () => {
@@ -92,14 +100,14 @@ describe('Wave W2 company resource URIs & views', () => {
     document.body.append(host)
     const root = createRoot(host)
     await act(async () => {
-      root.render(createElement(MotionDossierTab, {
-        sessionId: 's-1' as SessionId,
-        useTabInfo: () => ({ tab: { id: 'tab-m1', contentId: address } }),
+      root.render(motionEl({
+        sessionId: asSessionId('s-1'),
+        useTabInfo: () => makeSidebarTabInfo(address, { tabId: 'tab-m1' }),
         useResource: () => snapshot,
         openFinal,
         openCultivation,
         t: makeT(zh),
-      } as unknown as ComponentProps<typeof MotionDossierTab>))
+      }))
     })
 
     expect(host.querySelector('[data-company-resource="motion"]')).not.toBeNull()
@@ -115,15 +123,15 @@ describe('Wave W2 company resource URIs & views', () => {
     const runCheck = vi.fn().mockResolvedValueOnce({ ok: true, text: 'All 5 layers valid' })
       .mockRejectedValueOnce(new Error('command offline'))
     await act(async () => {
-      root.render(createElement(MotionDossierTab, {
-        sessionId: 's-1' as SessionId,
-        useTabInfo: () => ({ tab: { id: 'tab-m1', contentId: address } }),
+      root.render(motionEl({
+        sessionId: asSessionId('s-1'),
+        useTabInfo: () => makeSidebarTabInfo(address, { tabId: 'tab-m1' }),
         useResource: () => snapshot,
         openFinal,
         openCultivation,
         runCheck,
         t: makeT(zh),
-      } as unknown as ComponentProps<typeof MotionDossierTab>))
+      }))
     })
     const reqCheckBtn = host.querySelector('[data-motion-check="req"]') as HTMLButtonElement
     await act(async () => { reqCheckBtn.click() })
@@ -174,15 +182,15 @@ describe('Wave W2 company resource URIs & views', () => {
     document.body.append(host)
     const root = createRoot(host)
     await act(async () => {
-      root.render(createElement(RoleProfileTab, {
-        sessionId: 's-1' as SessionId,
-        useTabInfo: () => ({ tab: { id: 'tab-r1', contentId: address } }),
+      root.render(roleEl({
+        sessionId: asSessionId('s-1'),
+        useTabInfo: () => makeSidebarTabInfo(address, { tabId: 'tab-r1' }),
         useResource: () => snapshot,
         startRoleSession,
         openCultivation,
         openMotion,
         t: makeT(en),
-      } as unknown as ComponentProps<typeof RoleProfileTab>))
+      }))
     })
 
     expect(host.querySelector('[data-company-resource="role"]')).not.toBeNull()
@@ -205,21 +213,21 @@ describe('Wave W2 company resource URIs & views', () => {
 
     // Invalid URI, loading/failed/partialWarning states for both MotionDossierTab & RoleProfileTab
     await act(async () => {
-      root.render(createElement(MotionDossierTab, {
-        sessionId: 's-1' as SessionId,
-        useTabInfo: () => ({ tab: { id: 'tab-m2', contentId: companyMotionAddress('s-1' as SessionId, 'x') } }),
+      root.render(motionEl({
+        sessionId: asSessionId('s-1'),
+        useTabInfo: () => makeSidebarTabInfo(companyMotionAddress(asSessionId('s-1'), 'x'), { tabId: 'tab-m2' }),
         useResource: () => ({ status: 'loading' as const, value: undefined, failure: undefined }),
         openFinal: vi.fn(),
         openCultivation: vi.fn(),
         t: makeT(zh),
-      } as unknown as ComponentProps<typeof MotionDossierTab>))
+      }))
     })
     expect(host.textContent).toContain(zh['resource.motion.loading'])
 
     // 负例留证 2026-12-05：BUG-548 —— 失败文案在 open() 闭包里固化成打开时的语言 ⇒ 热切 en 后正文仍中文；本用例红；provider 带 CompanyKey、渲染期 t 展开后绿。
-    const renderFailedMotion = (t: CompanyT): ReturnType<typeof createElement> => createElement(MotionDossierTab, {
-      sessionId: 's-1' as SessionId,
-      useTabInfo: () => ({ tab: { id: 'tab-m3', contentId: companyMotionAddress('s-1' as SessionId, 'x') } }),
+    const renderFailedMotion = (t: CompanyT): ReturnType<typeof createElement> => motionEl({
+      sessionId: asSessionId('s-1'),
+      useTabInfo: () => makeSidebarTabInfo(companyMotionAddress(asSessionId('s-1'), 'x'), { tabId: 'tab-m3' }),
       useResource: () => ({
         status: 'failed' as const,
         value: undefined,
@@ -228,7 +236,7 @@ describe('Wave W2 company resource URIs & views', () => {
       openFinal: vi.fn(),
       openCultivation: vi.fn(),
       t,
-    } as unknown as ComponentProps<typeof MotionDossierTab>)
+    })
     await act(async () => { root.render(renderFailedMotion(makeT(zh))) })
     expect(host.textContent).toContain(zh['resource.motion.notFound'])
     await act(async () => { root.render(renderFailedMotion(makeT(en))) })
@@ -237,13 +245,13 @@ describe('Wave W2 company resource URIs & views', () => {
 
     const openCult2 = vi.fn()
     await act(async () => {
-      root.render(createElement(MotionDossierTab, {
-        sessionId: 's-1' as SessionId,
-        useTabInfo: () => ({ tab: { id: 'tab-m4', contentId: companyMotionAddress('s-1' as SessionId, 'x') } }),
+      root.render(motionEl({
+        sessionId: asSessionId('s-1'),
+        useTabInfo: () => makeSidebarTabInfo(companyMotionAddress(asSessionId('s-1'), 'x'), { tabId: 'tab-m4' }),
         useResource: () => ({
           status: 'live' as const,
           value: {
-            sessionId: 's-1' as SessionId,
+            sessionId: asSessionId('s-1'),
             slug: 'rejected-motion',
             kickoff: '2026-11-28',
             type: 'decision',
@@ -263,29 +271,29 @@ describe('Wave W2 company resource URIs & views', () => {
         openFinal: vi.fn(),
         openCultivation: openCult2,
         t: makeT(zh),
-      } as unknown as ComponentProps<typeof MotionDossierTab>))
+      }))
     })
     expect(host.textContent).toContain('truncated warning')
     await act(async () => { (host.querySelector('[data-motion-cultivate]') as HTMLButtonElement).click() })
     expect(openCult2).toHaveBeenCalledWith(undefined)
 
     await act(async () => {
-      root.render(createElement(RoleProfileTab, {
-        sessionId: 's-1' as SessionId,
-        useTabInfo: () => ({ tab: { id: 'tab-r2', contentId: 'dsh-resource://company-role/invalid' } }),
+      root.render(roleEl({
+        sessionId: asSessionId('s-1'),
+        useTabInfo: () => makeSidebarTabInfo('dsh-resource://company-role/invalid', { tabId: 'tab-r2' }),
         useResource: () => ({ status: 'none' as const, value: undefined, failure: undefined }),
         startRoleSession: vi.fn(),
         openCultivation: vi.fn(),
         openMotion: vi.fn(),
         t: makeT(zh),
-      } as unknown as ComponentProps<typeof RoleProfileTab>))
+      }))
     })
     expect(host.textContent).toContain(zh['resource.role.notFound'])
 
     await act(async () => {
-      root.render(createElement(RoleProfileTab, {
-        sessionId: 's-1' as SessionId,
-        useTabInfo: () => ({ tab: { id: 'tab-r3', contentId: companyRoleAddress('ceo') } }),
+      root.render(roleEl({
+        sessionId: asSessionId('s-1'),
+        useTabInfo: () => makeSidebarTabInfo(companyRoleAddress('ceo'), { tabId: 'tab-r3' }),
         useResource: () => ({
           status: 'live' as const,
           value: {
@@ -299,22 +307,22 @@ describe('Wave W2 company resource URIs & views', () => {
         openCultivation: vi.fn(),
         openMotion: vi.fn(),
         t: makeT(en),
-      } as unknown as ComponentProps<typeof RoleProfileTab>))
+      }))
     })
     expect(host.textContent).toContain(en['ledger.unreadable'])
     expect(host.querySelector('strong')?.textContent).toBe('加粗结论')
     expect(host.textContent).not.toContain('**加粗结论**')
 
     await act(async () => {
-      root.render(createElement(RoleProfileTab, {
-        sessionId: 's-1' as SessionId,
-        useTabInfo: () => ({ tab: { id: 'tab-r3', contentId: companyRoleAddress('ceo') } }),
+      root.render(roleEl({
+        sessionId: asSessionId('s-1'),
+        useTabInfo: () => makeSidebarTabInfo(companyRoleAddress('ceo'), { tabId: 'tab-r3' }),
         useResource: () => ({ status: 'live' as const, value: { roleId: 'ceo' as const, recentMotions: [], partialWarning: 'ledger warn' }, failure: undefined }),
         startRoleSession: vi.fn(),
         openCultivation: vi.fn(),
         openMotion: vi.fn(),
         t: makeT(zh),
-      } as unknown as ComponentProps<typeof RoleProfileTab>))
+      }))
     })
     expect(host.textContent).toContain('ledger warn')
     expect(host.textContent).toContain(zh['resource.role.recentEmpty'])
@@ -327,26 +335,26 @@ describe('Wave W2 company resource URIs & views', () => {
     deps: Parameters<typeof registerCompanyResources>[1],
   ) => {
     const harness = await createCompanySlotRuntime('zh')
-    await harness.runtime.declare({
+    await declareTestSlots(harness.runtime, {
       'sidebar.right.pane.tab': { kind: 'keyed', scope: 'root' },
       'sidebar.right.pane.tab.title': { kind: 'keyed', scope: 'root' },
-    } as never)
+    })
     const providers = new Map<string, { open: (addr: string, opts: { signal: AbortSignal }) => AsyncIterable<unknown> }>()
     const tabDefs = new Map<string, { id: string; title: (addr: string) => string }>()
     const openResource = vi.fn()
-    harness.provideSidebarRight({ initialMounted: 's-1' as SessionId, onOpenResource: openResource })
-    harness.ctx.provide('resources', {
+    harness.provideSidebarRight({ initialMounted: asSessionId('s-1'), onOpenResource: openResource })
+    Reflect.apply(Reflect.get(harness.ctx, 'provide'), harness.ctx, ['resources', {
       register: (def: { protocol: string; open: (addr: string, opts: { signal: AbortSignal }) => AsyncIterable<unknown> }) => {
         providers.set(def.protocol, def)
         return () => { providers.delete(def.protocol) }
       },
-    } as never)
-    harness.ctx.provide('sidebarRightTabs', {
+    }])
+    Reflect.apply(Reflect.get(harness.ctx, 'provide'), harness.ctx, ['sidebarRightTabs', {
       register: (def: { id: string; title: (addr: string) => string }) => {
         tabDefs.set(def.id, def)
         return () => { tabDefs.delete(def.id) }
       },
-    } as never)
+    }])
     const handle = await harness.mountPlugin((ctx) => {
       registerCompanyResources(ctx, deps)
     })
@@ -759,13 +767,13 @@ describe('Wave W2 company resource URIs & views', () => {
     const root = createRoot(host)
 
     await act(async () => {
-      root.render(createElement(MotionDossierTab, {
-        sessionId: 's-1' as SessionId,
-        useTabInfo: () => ({ tab: { id: 'tab-m1', contentId: companyMotionAddress('s-1' as SessionId, 'demo') } }),
+      root.render(motionEl({
+        sessionId: asSessionId('s-1'),
+        useTabInfo: () => makeSidebarTabInfo(companyMotionAddress(asSessionId('s-1'), 'demo'), { tabId: 'tab-m1' }),
         useResource: () => ({
           status: 'live' as const,
           value: {
-            sessionId: 's-1' as SessionId,
+            sessionId: asSessionId('s-1'),
             slug: 'demo',
             kickoff: '2026-11-28',
             type: 'decision',
@@ -784,7 +792,7 @@ describe('Wave W2 company resource URIs & views', () => {
         openFinal: vi.fn(),
         openCultivation: vi.fn(),
         t: makeT(zh),
-      } as unknown as ComponentProps<typeof MotionDossierTab>))
+      }))
     })
     const draftBtn = host.querySelector('[data-motion-draft="cfo-audit.md"]') as HTMLButtonElement | null
     expect(draftBtn).not.toBeNull()
@@ -794,9 +802,9 @@ describe('Wave W2 company resource URIs & views', () => {
     expect(draftBtn?.querySelector('svg')).not.toBeNull()
 
     await act(async () => {
-      root.render(createElement(RoleProfileTab, {
-        sessionId: 's-1' as SessionId,
-        useTabInfo: () => ({ tab: { id: 'tab-r1', contentId: companyRoleAddress('vp-eng') } }),
+      root.render(roleEl({
+        sessionId: asSessionId('s-1'),
+        useTabInfo: () => makeSidebarTabInfo(companyRoleAddress('vp-eng'), { tabId: 'tab-r1' }),
         useResource: () => ({
           status: 'live' as const,
           value: {
@@ -811,7 +819,7 @@ describe('Wave W2 company resource URIs & views', () => {
         openCultivation: vi.fn(),
         openMotion: vi.fn(),
         t: makeT(zh),
-      } as unknown as ComponentProps<typeof RoleProfileTab>))
+      }))
     })
     const recentMotionBtn = [...host.querySelectorAll('button')].find(b => b.textContent?.includes('enterprise-discount-m1'))
     expect(recentMotionBtn).toBeDefined()
@@ -821,28 +829,28 @@ describe('Wave W2 company resource URIs & views', () => {
 
     // BUG-416：loading 状态不误闪空态、archived 禁用活跃目录检核、空回执显示本地化兜底
     await act(async () => {
-      root.render(createElement(RoleProfileTab, {
-        sessionId: 's-1' as SessionId,
-        useTabInfo: () => ({ tab: { id: 'tab-r-load', contentId: companyRoleAddress('ceo', 's-1' as SessionId) } }),
+      root.render(roleEl({
+        sessionId: asSessionId('s-1'),
+        useTabInfo: () => makeSidebarTabInfo(companyRoleAddress('ceo', asSessionId('s-1')), { tabId: 'tab-r-load' }),
         useResource: () => ({ status: 'loading' as const, value: undefined, failure: undefined }),
         startRoleSession: vi.fn(),
         openCultivation: vi.fn(),
         openMotion: vi.fn(),
         t: makeT(zh),
-      } as unknown as ComponentProps<typeof RoleProfileTab>))
+      }))
     })
     expect(host.textContent).toContain(zh['resource.role.loading'])
     expect(host.textContent).not.toContain(zh['resource.role.recentEmpty'])
 
     const runCheckMock = vi.fn(async () => ({ ok: false, text: '' }))
     await act(async () => {
-      root.render(createElement(MotionDossierTab, {
-        sessionId: 's-1' as SessionId,
-        useTabInfo: () => ({ tab: { id: 'tab-m-arch', contentId: companyMotionAddress('s-1' as SessionId, 'old-m') } }),
+      root.render(motionEl({
+        sessionId: asSessionId('s-1'),
+        useTabInfo: () => makeSidebarTabInfo(companyMotionAddress(asSessionId('s-1'), 'old-m'), { tabId: 'tab-m-arch' }),
         useResource: () => ({
           status: 'live' as const,
           value: {
-            sessionId: 's-1' as SessionId,
+            sessionId: asSessionId('s-1'),
             slug: 'old-m',
             dir: '.dsh-company/deliverables-archive/2026-11-28-old-m',
             kickoff: '2026-11-28',
@@ -864,7 +872,7 @@ describe('Wave W2 company resource URIs & views', () => {
         openCultivation: vi.fn(),
         runCheck: runCheckMock,
         t: makeT(zh),
-      } as unknown as ComponentProps<typeof MotionDossierTab>))
+      }))
     })
     const checkBtn = host.querySelector('[data-motion-check="req"]') as HTMLButtonElement
     expect(checkBtn.disabled).toBe(true)
@@ -873,13 +881,13 @@ describe('Wave W2 company resource URIs & views', () => {
     expect(runCheckMock).not.toHaveBeenCalled()
 
     await act(async () => {
-      root.render(createElement(MotionDossierTab, {
-        sessionId: 's-1' as SessionId,
-        useTabInfo: () => ({ tab: { id: 'tab-m-live', contentId: companyMotionAddress('s-1' as SessionId, 'live-m') } }),
+      root.render(motionEl({
+        sessionId: asSessionId('s-1'),
+        useTabInfo: () => makeSidebarTabInfo(companyMotionAddress(asSessionId('s-1'), 'live-m'), { tabId: 'tab-m-live' }),
         useResource: () => ({
           status: 'live' as const,
           value: {
-            sessionId: 's-1' as SessionId,
+            sessionId: asSessionId('s-1'),
             slug: 'live-m',
             dir: '.dsh-company/deliverables/2026-11-28-live-m',
             kickoff: '2026-11-28',
@@ -901,7 +909,7 @@ describe('Wave W2 company resource URIs & views', () => {
         openCultivation: vi.fn(),
         runCheck: runCheckMock,
         t: makeT(en),
-      } as unknown as ComponentProps<typeof MotionDossierTab>))
+      }))
     })
     await act(async () => {
       (host.querySelector('[data-motion-check="req"]') as HTMLButtonElement).click()
@@ -992,15 +1000,15 @@ describe('Wave W2 company resource URIs & views', () => {
     const host = document.createElement('div')
     document.body.append(host)
     const root = createRoot(host)
-    const renderAt = (addr: string) => createElement(MotionDossierTab, {
-      sessionId: 's-1' as SessionId,
-      useTabInfo: () => ({ tab: { id: 'tab-motion', contentId: addr } }),
+    const renderAt = (addr: string) => motionEl({
+      sessionId: asSessionId('s-1'),
+      useTabInfo: () => makeSidebarTabInfo(addr, { tabId: 'tab-motion' }),
       useResource: (uri: string) => makeMotionSnap(uri === addrA ? 'motion-a' : 'motion-b'),
       openFinal: vi.fn(),
       openCultivation: vi.fn(),
       runCheck,
       t: makeT(en),
-    } as unknown as ComponentProps<typeof MotionDossierTab>)
+    })
 
     await act(async () => { root.render(renderAt(activeAddr)) })
     const reqBtnA = host.querySelector('[data-motion-check="req"]') as HTMLButtonElement

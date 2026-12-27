@@ -54,7 +54,7 @@ function opsProps(rt: ReturnType<typeof baseRuntime>, over: Record<string, unkno
     leadOf: (id: string) => id,
     follow: async function* () {},
     ...over,
-  } as unknown as ComponentProps<typeof OpsHubTab>
+  } as ComponentProps<typeof OpsHubTab>
 }
 
 function archiveProps(rt: ReturnType<typeof baseRuntime>, over: Record<string, unknown> = {}) {
@@ -72,7 +72,7 @@ function archiveProps(rt: ReturnType<typeof baseRuntime>, over: Record<string, u
     readCatalog: vi.fn(async () => ({ ok: true as const, text: '', eof: true })),
     openFinal: vi.fn(),
     ...over,
-  } as unknown as ComponentProps<typeof ArchiveHubTab>
+  } as ComponentProps<typeof ArchiveHubTab>
 }
 
 describe('Wave W1 cohesive 2-hub tabs & tab menu actions', () => {
@@ -207,7 +207,7 @@ describe('Wave W1 cohesive 2-hub tabs & tab menu actions', () => {
         dismiss,
         openSplit,
         t,
-      } as unknown as ComponentProps<typeof CompanyTabMenuItems>))
+      } as ComponentProps<typeof CompanyTabMenuItems>))
     })
     expect(host.innerHTML).toBe('')
 
@@ -217,7 +217,7 @@ describe('Wave W1 cohesive 2-hub tabs & tab menu actions', () => {
         dismiss,
         openSplit,
         t,
-      } as unknown as ComponentProps<typeof CompanyTabMenuItems>))
+      } as ComponentProps<typeof CompanyTabMenuItems>))
     })
     const opsSplitBtn = Array.from(host.querySelectorAll('button')).find(b => b.textContent?.includes(zh['layout.splitOps']))!
     await act(async () => { opsSplitBtn.click() })
@@ -230,7 +230,7 @@ describe('Wave W1 cohesive 2-hub tabs & tab menu actions', () => {
         dismiss,
         openSplit,
         t,
-      } as unknown as ComponentProps<typeof CompanyTabMenuItems>))
+      } as ComponentProps<typeof CompanyTabMenuItems>))
     })
     const reviewSplitBtn = Array.from(host.querySelectorAll('button')).find(b => b.textContent?.includes(zh['layout.splitReview']))!
     await act(async () => { reviewSplitBtn.click() })

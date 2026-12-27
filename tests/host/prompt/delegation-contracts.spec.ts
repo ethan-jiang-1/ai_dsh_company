@@ -11,6 +11,7 @@ import {
   supportSeatNote,
 } from '../../../packages/company-pack/src/host/prompt/delegation-contracts.ts'
 import { Context, createRealAgentHarness, emitAgentCreated } from '../../support/cordis-agent-harness.ts'
+import { provideTypedService } from '../../support/typed-host-fixtures.ts'
 
 // 负例留证 2026-11-11：把 team 判据从 `seat.teamCollaborate` 改回 `seat.teamLead` ⇒「teammate: collaboration」
 // 用例红（协作面被删）；还原 → 8 passed。BUG-077
@@ -70,10 +71,10 @@ function harness(options: HarnessOptions): Harness {
     ...(options.role === 'none' || options.role === undefined ? {} : { teamRole: options.role }),
   })
   if (options.role === 'none') {
-    agentHarness.agent.ctx.provide('agentTeams', { isEnabled: () => false } as never)
+    provideTypedService(agentHarness.agent.ctx, 'agentTeams', { isEnabled: () => false })
   } else if (options.role === undefined) {
-    agentHarness.agent.ctx.provide('agentTeams', { isEnabled: () => true } as never)
-    ;(Reflect.get(agentHarness.agent.ctx, 'provide') as (k: string, v: unknown) => void).call(agentHarness.agent.ctx, 'subagents', {
+    provideTypedService(agentHarness.agent.ctx, 'agentTeams', { isEnabled: () => true })
+    provideTypedService(agentHarness.agent.ctx, 'subagents', {
       rootOf: (a: unknown) => a,
     })
   }
@@ -271,7 +272,7 @@ describe('registerDelegationContracts', () => {
     try {
       const host = new Context()
       const throwingAgent = createRealAgentHarness({ preset: 'vp-eng' })
-      throwingAgent.agent.ctx.provide('tools', { get: () => { throw new Error('scope mismatch') } } as never)
+      provideTypedService(throwingAgent.agent.ctx, 'tools', { get: () => { throw new Error('scope mismatch') } })
       const noToolsAgent = createRealAgentHarness({ preset: 'ceo' })
       disposers.push(
         () => throwingAgent.disposeAgent(host),
@@ -302,16 +303,16 @@ describe('registerDelegationContracts', () => {
       const agentCtx = new Context()
       const sections: string[] = []
       const textFns: Array<() => string> = []
-      agentCtx.provide('systemPrompt', {
+      provideTypedService(agentCtx, 'systemPrompt', {
         getSectionOrder: () => 2800,
         section: (s: { name: string; text: () => string }) => {
           sections.push(s.name)
           textFns.push(s.text)
           return () => {}
         },
-      } as never)
-      agentCtx.provide('tools', undefined)
-      agentCtx.provide('agentPresets', { composedPreset: (target: unknown) => target === agentCtx ? 'vp-eng' : undefined } as never)
+      })
+      Reflect.apply(Reflect.get(agentCtx, 'provide'), agentCtx, ['tools', undefined])
+      provideTypedService(agentCtx, 'agentPresets', { composedPreset: (target: unknown) => target === agentCtx ? 'vp-eng' : undefined })
       disposers.push(() => agentCtx.fiber.dispose(), () => hostFallback.fiber.dispose())
       registerDelegationContracts(hostFallback, dir)
       emitAgentCreated(hostFallback, { ctx: agentCtx })

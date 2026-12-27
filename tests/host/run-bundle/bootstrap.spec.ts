@@ -20,6 +20,7 @@ import { Context } from '@deepseek-ai/cordis'
 import { repositoryRoot as ROOT } from '../../../tools/lib/core/repository-layout.ts'
 import { describe, expect, it } from 'vitest'
 import { apply } from '../../../packages/company-pack/src/index.ts'
+import { provideTypedService } from '../../support/typed-host-fixtures.ts'
 import { loadCompanyFixture } from '../../support/company-fixture.ts'
 import {
   applyBootstrap,
@@ -509,14 +510,14 @@ describe('host apply() 权限/缺骨架/坏索引恢复（下沉自 permissions-
       DSH_COMPANY_BOOTSTRAP: process.env.DSH_COMPANY_BOOTSTRAP,
     }
     const ctx = new Context()
-    ctx.provide('tools', { register: () => () => {} } as never)
-    ctx.provide('commands', { register: () => () => {} } as never)
-    ctx.provide('approval', { request: async () => 'denied' } as never)
-    ctx.provide('workspaceRegistry', {
+    provideTypedService(ctx, 'tools', { register: () => () => {} })
+    provideTypedService(ctx, 'commands', { register: () => () => {} })
+    provideTypedService(ctx, 'approval', { request: async () => 'denied' })
+    provideTypedService(ctx, 'workspaceRegistry', {
       list: () => [],
       getDefaultWorkspaceId: () => undefined,
       create: async (path: string) => ({ id: 'ws-1', path }),
-    } as never)
+    })
     process.env.DSH_HOME = dshHome
     process.env.DSH_COMPANY_HOME = workspace
     process.env.DSH_COMPANY_BOOTSTRAP = 'if-missing'
