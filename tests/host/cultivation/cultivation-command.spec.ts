@@ -1230,3 +1230,30 @@ describe('B3-e · 收件箱回写失败告警后缀走 t()（BUG-1232）', () =>
     expect(enOut).toBe('(note: collaboration inbox update failed: boom)')
   })
 })
+
+describe('cultivation command error-code mapping', () => {
+  it('maps typed transition-guard errors to localized error receipts', async () => {
+    await withCultivationWorkspace(async (workspace, methods) => {
+      const recordsDir = join(workspace, '.dsh-company', 'cultivation', 'records')
+      writeFileSync(join(recordsDir, 'r-open.md'), recordText({
+        kind: 'correction',
+        targetRole: 'ceo',
+        proposerRole: 'ceo',
+        proposerKind: 'human',
+        source: 'test',
+        expectation: 'Check cash first',
+        body: 'Verify cash before acting.',
+      }))
+      const { command } = cultivationRegistrations({ cultivationRoot: methods }, undefined, workspace)
+
+      expect(await invokeCultivation(command, 'ceo', workspace, 'verify --role=ghost r-open pass :: ok')).toMatchObject({ kind: 'error' })
+      expect(await invokeCultivation(command, 'ceo', workspace, 'verify r-open pass ::')).toMatchObject({ kind: 'error' })
+      expect(await invokeCultivation(command, 'ceo', workspace, `verify r-open pass :: ${'x'.repeat(2000)}`)).toMatchObject({ kind: 'error' })
+      expect(await invokeCultivation(command, 'ceo', workspace, 'revoke --role=nobody rule-a')).toMatchObject({ kind: 'error' })
+      expect(await invokeCultivation(command, 'ceo', workspace, 'revoke BAD_SLUG')).toMatchObject({ kind: 'error' })
+      expect(await invokeCultivation(command, 'ceo', workspace, 'check --role=unknown')).toMatchObject({ kind: 'error' })
+      expect(await invokeCultivation(command, 'ceo', workspace, 'share r-open maybe')).toMatchObject({ kind: 'error' })
+      expect(await invokeCultivation(command, 'ceo', workspace, 'adopt r-open as BAD_SLUG')).toMatchObject({ kind: 'error' })
+    })
+  })
+})
