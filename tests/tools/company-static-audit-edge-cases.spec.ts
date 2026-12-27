@@ -590,6 +590,22 @@ describe('company-static-audit · 破壁 2 收口（异步注释豁免与 void e
           return { ok: false as const, reason: 'read-failed' }
         })
       }
+      export function badShadowedCatchAndBlock(p: Promise<unknown>) {
+        return p.catch((err: unknown) => {
+          const alias = err
+          try { throw new Error('inner') } catch (alias) { void alias }
+          { const alias = 1; return { ok: false as const, n: alias } }
+        })
+      }
+      export function badShadowedFnDecl(p: Promise<unknown>) {
+        return p.catch((err: unknown) => {
+          const alias = err
+          { function alias() { return 1 } return { ok: false as const, n: alias() } }
+        })
+      }
+      export function goodSideEffectCatch(warn: (m: string) => void) {
+        try { throw new Error('x') } catch { warn('boom'); return undefined }
+      }
       export function badSyncWrappedVoid() {
         try { throw new Error('x') } catch (err) { /* intentional-fallback: x */ (void err); return undefined }
       }
@@ -600,7 +616,7 @@ describe('company-static-audit · 破壁 2 收口（异步注释豁免与 void e
         try { throw new Error('x') } catch (err) { void err; return undefined }
       }
     `, { baselines: { srcUnfilteredFallbackCatch: {}, srcSilentCatchReturn: {} }, r4Caps: { silentCatch: 0, silentPromiseCatch: 0 } })
-    expect(report.metrics.unfilteredFallbackCatch).toBe(9)
+    expect(report.metrics.unfilteredFallbackCatch).toBe(11)
     expect(report.violations.some(v => v.rule === 'R4:hygiene-ratchet' && v.file === rel)).toBe(true)
   })
 })
