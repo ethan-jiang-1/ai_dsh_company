@@ -1,12 +1,12 @@
 ---
-status: 调查中
+status: 修复就绪
 severity: P2
 opened: 2026-12-27
 ---
 
 # BUG-1216：present 完成通知的 label 永远解析不到（还按旧参数形状读 title/slug/path）
 
-> 严重级别：P2（完成通知失名：真实 present 参数只有 files[] → 一律退回 “Deliverable”）｜发现：2026-12-27｜状态：调查中
+> 严重级别：P2（完成通知失名：真实 present 参数只有 files[] → 一律退回 “Deliverable”）｜发现：2026-12-27｜状态：修复就绪
 >
 > 来源：[用户故事第三轮](../research/user-story-e2e-round3/README.md) · 缺陷总表 [2026-12-27-defect-tally](../research/user-story-e2e-round3/2026-12-27-defect-tally.md)
 

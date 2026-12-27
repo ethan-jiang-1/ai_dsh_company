@@ -1,12 +1,12 @@
 ---
-status: 调查中
+status: 修复就绪
 severity: P1
 opened: 2026-12-27
 ---
 
 # BUG-1213：共享 attention 历史源在首次扫描落地前就 `ready:true` → HQ 立刻当它已覆盖（空共享历史）
 
-> 严重级别：P1（假绿：ready 早于扫描；HQ 跳过自己的扫描并用空 boundary 下结论）｜发现：2026-12-27｜状态：调查中
+> 严重级别：P1（假绿：ready 早于扫描；HQ 跳过自己的扫描并用空 boundary 下结论）｜发现：2026-12-27｜状态：修复就绪
 >
 > 来源：[用户故事第三轮](../research/user-story-e2e-round3/README.md) · 缺陷总表 [2026-12-27-defect-tally](../research/user-story-e2e-round3/2026-12-27-defect-tally.md)
 

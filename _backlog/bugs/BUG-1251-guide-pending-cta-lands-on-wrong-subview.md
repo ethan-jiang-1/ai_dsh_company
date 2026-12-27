@@ -1,12 +1,12 @@
 ---
-status: 调查中
+status: 修复就绪
 severity: P1
 opened: 2026-12-27
 ---
 
 # BUG-1251：今日案头「立即处理」只 openTab(company-ops) 不选 attention 子视图 → 落在别的子视图上
 
-> 严重级别：P1（入口指错：待办 CTA 打开后看不到待办）｜发现：2026-12-27｜状态：调查中
+> 严重级别：P1（入口指错：待办 CTA 打开后看不到待办）｜发现：2026-12-27｜状态：修复就绪
 >
 > 来源：[用户故事第三轮](../research/user-story-e2e-round3/README.md) · 缺陷总表 [2026-12-27-defect-tally](../research/user-story-e2e-round3/2026-12-27-defect-tally.md)
 
@@ -21,10 +21,8 @@ client 今日案头 guide 的 pending CTA → hubStore.select。
 ## 复现
 
 ```sh
-cd "$(git rev-parse --show-toplevel)"
-sed -n '287,296p' packages/company-pack/src/client/ux/company-guide.tsx
-grep -n "hubStore?.select('ops', 'attention')" packages/company-pack/src/client/ux/register-s1-ux.ts
-# guide 无 hubStore injection；其它入口都 select('ops','attention')
+cd "$(git rev-parse --show-toplevel)" && npx vitest run tests/client/ux/company-guide.spec.ts -t "BUG-1251" --reporter=verbose
+# 修复前（红）：点待办 CTA 只 openEntry('company-ops')，不先 select attention 子视图；修复后（绿）：selectAttention 先于 openTab。
 ```
 
 ## 根因与证据

@@ -1,12 +1,12 @@
 ---
-status: 调查中
+status: 修复就绪
 severity: P1
 opened: 2026-12-27
 ---
 
 # BUG-1214：multi-node 无 self 席位会话时 self 动作静默回落到 primaryId（同 BUG-1194 族）
 
-> 严重级别：P1（席位归属错：self=cfo 的动作发到 ceo 的 primary 会话）｜发现：2026-12-27｜状态：调查中
+> 严重级别：P1（席位归属错：self=cfo 的动作发到 ceo 的 primary 会话）｜发现：2026-12-27｜状态：修复就绪
 >
 > 来源：[用户故事第三轮](../research/user-story-e2e-round3/README.md) · 缺陷总表 [2026-12-27-defect-tally](../research/user-story-e2e-round3/2026-12-27-defect-tally.md)
 

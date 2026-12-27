@@ -1,12 +1,12 @@
 ---
-status: 调查中
+status: 修复就绪
 severity: P2
 opened: 2026-12-27
 ---
 
 # BUG-1215：HQ 会话清单只按 origin 过滤 → 只在 subagentCatalog 里的子代理能进正式事项 / 当 primary
 
-> 严重级别：P2（边界判据不一致：同一个 byId 行 isSubagentEntry=true，却进 HQ 会话清单）｜发现：2026-12-27｜状态：调查中
+> 严重级别：P2（边界判据不一致：同一个 byId 行 isSubagentEntry=true，却进 HQ 会话清单）｜发现：2026-12-27｜状态：修复就绪
 >
 > 来源：[用户故事第三轮](../research/user-story-e2e-round3/README.md) · 缺陷总表 [2026-12-27-defect-tally](../research/user-story-e2e-round3/2026-12-27-defect-tally.md)
 

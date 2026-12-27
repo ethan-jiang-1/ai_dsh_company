@@ -1,12 +1,12 @@
 ---
-status: 调查中
+status: 修复就绪
 severity: P2
 opened: 2026-12-27
 ---
 
 # BUG-1249：subagentHistoryTargets 只限深度不限总量：无 cap/capped 计数，可拉起 N 次 pageHistory
 
-> 严重级别：P2（有界性缺口：树大时 pageHistory 调用无上限，也无边界提示）｜发现：2026-12-27｜状态：调查中
+> 严重级别：P2（有界性缺口：树大时 pageHistory 调用无上限，也无边界提示）｜发现：2026-12-27｜状态：修复就绪
 >
 > 来源：[用户故事第三轮](../research/user-story-e2e-round3/README.md) · 缺陷总表 [2026-12-27-defect-tally](../research/user-story-e2e-round3/2026-12-27-defect-tally.md)
 
@@ -21,9 +21,8 @@ client attention 历史扫描目标构造 / 读取。
 ## 复现
 
 ```sh
-cd "$(git rev-parse --show-toplevel)"
-sed -n '402,478p' packages/company-pack/src/client/contract/attention-history.ts
-grep -n "HISTORY_SCAN_CAP" packages/company-pack/src/client/tabs/AttentionTab.tsx
+cd "$(git rev-parse --show-toplevel)" && npx vitest run tests/client/tabs/attention-tab.spec.ts -t "BUG-1249" --reporter=verbose
+# 修复前（红）：25 个 catalog 子代理全部成为 pageHistory 目标（无总 cap、无边界）；修复后（绿）：≤21 次 page 调用 + 边界文案可见。
 ```
 
 ## 根因与证据

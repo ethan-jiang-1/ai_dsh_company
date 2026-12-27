@@ -1,12 +1,12 @@
 ---
-status: 调查中
+status: 修复就绪
 severity: P1
 opened: 2026-12-27
 ---
 
 # BUG-1256：「待你拍板」计数把 completion 通知也算进去：1 条完成通知 → 显示「1 项待你拍板」
 
-> 严重级别：P1（数字语义错：AttentionKind 含 completion，非待拍板；让 guide/session-chrome 的 count 与文案不符）｜发现：2026-12-27｜状态：调查中
+> 严重级别：P1（数字语义错：AttentionKind 含 completion，非待拍板；让 guide/session-chrome 的 count 与文案不符）｜发现：2026-12-27｜状态：修复就绪
 >
 > 来源：[用户故事第三轮](../research/user-story-e2e-round3/README.md) · 缺陷总表 [2026-12-27-defect-tally](../research/user-story-e2e-round3/2026-12-27-defect-tally.md)
 
@@ -21,10 +21,8 @@ client 今日案头 / 会话行 hover 卡计数。
 ## 复现
 
 ```sh
-cd "$(git rev-parse --show-toplevel)"
-sed -n '183,188p' packages/company-pack/src/client/ux/company-guide.tsx
-sed -n '100,110p' packages/company-pack/src/client/ux/session-chrome.tsx
-grep -n "completion" packages/company-pack/src/lib/presence/attention.ts | head -3
+cd "$(git rev-parse --show-toplevel)" && npx vitest run tests/client/ux/company-guide.spec.ts tests/client/ux/session-chrome.spec.ts -t "BUG-1256" --reporter=verbose
+# 修复前（红）：1 条 completion 被算成「1 项待你拍板」/ CEO hover card 亮着；修复后（绿）：completion 不计入待拍板，question 才计。
 ```
 
 ## 根因与证据

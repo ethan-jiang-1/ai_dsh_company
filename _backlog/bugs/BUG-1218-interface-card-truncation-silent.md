@@ -1,12 +1,12 @@
 ---
-status: 调查中
+status: 修复就绪
 severity: P1
 opened: 2026-12-27
 ---
 
 # BUG-1218：interface.md 读至 120 行上限（eof=false）被当「没有名片」静默丢卡，无截断边界
 
-> 严重级别：P1（静默丢内容：与已修 BUG-1190 同族，半份 interface 被当不存在）｜发现：2026-12-27｜状态：调查中
+> 严重级别：P1（静默丢内容：与已修 BUG-1190 同族，半份 interface 被当不存在）｜发现：2026-12-27｜状态：修复就绪
 >
 > 来源：[用户故事第三轮](../research/user-story-e2e-round3/README.md) · 缺陷总表 [2026-12-27-defect-tally](../research/user-story-e2e-round3/2026-12-27-defect-tally.md)
 
@@ -21,10 +21,11 @@ client HQ：高管 interface 名片读取（`interfaceCards`）。
 ## 复现
 
 ```sh
+cd "$(git rev-parse --show-toplevel)" && npx vitest run tests/client/ux/company-hq-round3.spec.tsx -t "BUG-1218" --reporter=verbose
+# 修复前（红）：interface.md eof=false（120 行上限）被当无名片 → 整张卡消失、无 boundary；修复后（绿）：仍出名片 + truncated 提示。
+
 cd "$(git rev-parse --show-toplevel)"
 grep -n "INTERFACE_CARD_READ_LIMIT" packages/company-pack/src/client/contract/read-limits.ts
-sed -n '625,640p' packages/company-pack/src/client/ux/company-hq.tsx
-# 现状：res.ok && res.eof ? parseRoleInterfaceCard(res.text) : null —— eof=false 直接丢，无 boundary 字段
 ```
 
 ## 根因与证据

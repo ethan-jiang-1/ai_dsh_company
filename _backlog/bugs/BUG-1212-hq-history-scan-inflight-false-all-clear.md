@@ -1,12 +1,12 @@
 ---
-status: 调查中
+status: 修复就绪
 severity: P1
 opened: 2026-12-27
 ---
 
 # BUG-1212：HQ 要务历史扫描在途时仍渲染「当前没有需要你拍板的事项」绝对空态（无 loading 边界）
 
-> 严重级别：P1（假绿：pageHistory 还在扫就断言没有待办；与 BUG-1186 同口径）｜发现：2026-12-27｜状态：调查中
+> 严重级别：P1（假绿：pageHistory 还在扫就断言没有待办；与 BUG-1186 同口径）｜发现：2026-12-27｜状态：修复就绪
 >
 > 来源：[用户故事第三轮](../research/user-story-e2e-round3/README.md) · 缺陷总表 [2026-12-27-defect-tally](../research/user-story-e2e-round3/2026-12-27-defect-tally.md)
 
