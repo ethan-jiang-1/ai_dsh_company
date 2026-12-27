@@ -274,27 +274,53 @@ describe('B6 · 侧栏树键盘方向键与 dispose', () => {
     expect(treeKeyAction(flat, 2, 'ArrowLeft')).toEqual({ kind: 'focus', index: 0 })
   })
 
-  it('BUG-1253：DOM 的 role=group 结构：leaf ← 回父行，展开行 → 到首个子行', () => {
+  it('BUG-1253：真实上游 DOM 形状（HoverCard span 包组头、会话行在 role=group 外）也回父/到首子', () => {
     document.body.innerHTML = ''
     const tree = document.createElement('div')
     tree.setAttribute('role', 'tree')
+    const groupSection = (ws: HTMLDivElement, childSections: HTMLElement[], sessions: HTMLDivElement[]): HTMLElement => {
+      const section = document.createElement('div')
+      section.style.setProperty('--dsh-workspace-indent', '0px')
+      const hover = document.createElement('span')
+      hover.append(ws)
+      section.append(hover)
+      if (childSections.length > 0) {
+        const group = document.createElement('div')
+        group.setAttribute('role', 'group')
+        group.append(...childSections)
+        section.append(group)
+      }
+      section.append(...sessions)
+      return section
+    }
     const ws = workspaceRow('ws', true)
-    const group = document.createElement('div')
-    group.setAttribute('role', 'group')
-    const a = sessionRow('a')
-    const b = sessionRow('b')
-    group.append(a, b)
-    tree.append(ws, group)
+    const child = workspaceRow('child', true)
+    const leafWs = workspaceRow('leaf', false)
+    const s1 = sessionRow('s1')
+    const s2 = sessionRow('s2')
+    const childSection = groupSection(child, [], [s1, s2])
+    const leafSection = groupSection(leafWs, [], [])
+    const rootSection = groupSection(ws, [childSection, leafSection], [])
+    tree.append(rootSection)
     document.body.append(tree)
     const dispose = installSidebarTreeKeyboard(document)
-    a.focus()
-    press(a, 'ArrowLeft')
-    expect(document.activeElement).toBe(ws)
-    ws.focus()
-    press(ws, 'ArrowRight')
-    expect(document.activeElement).toBe(a)
-    dispose()
-    document.body.innerHTML = ''
+    try {
+      s1.focus()
+      press(s1, 'ArrowLeft')
+      expect(document.activeElement).toBe(child)
+      leafWs.focus()
+      press(leafWs, 'ArrowLeft')
+      expect(document.activeElement).toBe(ws)
+      ws.focus()
+      press(ws, 'ArrowRight')
+      expect(document.activeElement).toBe(child)
+      child.focus()
+      press(child, 'ArrowRight')
+      expect(document.activeElement).toBe(s1)
+    } finally {
+      dispose()
+      document.body.innerHTML = ''
+    }
   })
 
   it('BUG-1257：install→dispose 还原原始 tabindex 并清掉 data-* 残留', () => {

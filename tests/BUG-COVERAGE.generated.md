@@ -7,8 +7,8 @@
 
 | 指标 | 数量 |
 |---|---|
-| 已修卡 | 1192 |
-| 有具名守卫 | 1087 |
+| 已修卡 | 1198 |
+| 有具名守卫 | 1093 |
 | 无具名守卫 | 105 |
 | 覆盖率 | 91.2% |
 
@@ -41,6 +41,7 @@
 | tests/host/company-node/hub-duty.spec.ts | 14 | 763、777、791、793、820、821、858、883、894、908、932、970、977、1015 |
 | tests/lib/docs/requirements-check.spec.ts | 14 | 160、169、338、370、382、420、491、492、504、505、543、900、939、942 |
 | tests/checks/round7-gate-hardening.test.ts | 13 | 1071、1111、1112、1113、1114、1115、1116、1117、1118、1119、1120、1121、1122 |
+| tests/client/ux/company-hub-tabs.spec.ts | 13 | 387、403、583、585、596、603、622、863、1185、1242、1244、1245、1248 |
 | tests/client/wiring/attention-source.spec.ts | 12 | 404、438、450、455、535、563、621、812、938、1046、1147、1196 |
 | tests/host/ledger/presented-domain.spec.ts | 12 | 346、457、466、477、478、479、576、652、1032、1065、1093、1159 |
 | tests/checks/gates-negative.test.ts | 11 | 816、831、849、867、910、923、1053、1056、1133、1135、1136 |
@@ -57,7 +58,6 @@
 | tests/client/cultivation/cultivation-actions.spec.ts | 9 | 629、691、956、960、961、1102、1165、1226、1233 |
 | tests/client/tabs/deliverables-tab-states.spec.ts | 9 | 298、310、395、398、412、418、447、517、1199 |
 | tests/client/ui/brand.spec.ts | 9 | 341、368、394、472、592、608、1110、1153、1154 |
-| tests/client/ux/company-hub-tabs.spec.ts | 9 | 387、403、583、585、596、603、622、863、1185 |
 | tests/client/cultivation/cultivation-board-actions.spec.ts | 8 | 397、400、404、413、629、1012、1070、1229 |
 | tests/client/cultivation/cultivation-context-data.spec.ts | 8 | 366、468、485、684、863、913、957、1230 |
 | tests/client/ux/signoff-card.spec.ts | 8 | 389、392、401、419、516、626、985、1193 |
@@ -81,6 +81,7 @@
 | tests/tools/company-static-audit.spec.ts | 7 | 340、867、926、927、928、929、1175 |
 | tests/checks/deploy-scripts.test.ts | 6 | 806、830、847、865、1123、1125 |
 | tests/client/cultivation/cultivation-copy.spec.ts | 6 | 335、340、391、405、579、639 |
+| tests/client/tabs/dag-panel.spec.ts | 6 | 337、395、397、418、585、1246 |
 | tests/client/ux/board-decision-card.spec.ts | 6 | 604、625、1201、1202、1237、1238 |
 | tests/client/ux/company-triggers-shortcuts.spec.ts | 6 | 399、414、486、556、602、618 |
 | tests/host/commands/prd-command.spec.ts | 6 | 057、058、060、134、338、685 |
@@ -94,7 +95,6 @@
 | tests/checks/meta-gate-fail-closed.test.ts | 5 | 1171、1172、1173、1174、1180 |
 | tests/client/preset-picker/curated-preset-picker.spec.ts | 5 | 829、1208、1209、1210、1239 |
 | tests/client/tabs/company-tab-registration.spec.ts | 5 | 460、464、483、605、637 |
-| tests/client/tabs/dag-panel.spec.ts | 5 | 337、395、397、418、585 |
 | tests/client/ui/team-tool-card.spec.ts | 5 | 329、333、515、617、1050 |
 | tests/client/ux/ambient-chrome.spec.ts | 5 | 393、398、400、404、550 |
 | tests/client/ux/contextual-actions.spec.ts | 5 | 393、469、541、863、1108 |
@@ -143,6 +143,7 @@
 | tests/client/company-client-composition.spec.ts | 3 | 341、544、844 |
 | tests/client/company-client-lifecycle-and-surface.spec.ts | 3 | 610、612、1105 |
 | tests/client/company-ui-journeys.spec.ts | 3 | 562、564、573 |
+| tests/client/contract/company-data-lifecycle.spec.ts | 3 | 582、624、1243 |
 | tests/client/cultivation/cultivation-context.spec.ts | 3 | 405、415、500 |
 | tests/client/tabs/panel-frame.spec.ts | 3 | 391、398、403 |
 | tests/client/ux/company-turn-tail.spec.ts | 3 | 399、417、599 |
@@ -170,7 +171,6 @@
 | tests/tools/team-migration.spec.ts | 3 | 866、944、1061 |
 | tests/checks/company-root-carriers.test.ts | 2 | 867、1141 |
 | tests/client/contract/attention-parity.property.spec.ts | 2 | 304、388 |
-| tests/client/contract/company-data-lifecycle.spec.ts | 2 | 582、624 |
 | tests/client/contract/company-stream.spec.ts | 2 | 365、1100 |
 | tests/client/contract/scoped-store.spec.ts | 2 | 451、990 |
 | tests/client/i18n/locales.spec.ts | 2 | 391、447 |
@@ -1501,6 +1501,12 @@
 | 1238 | 2026-12-27 | tests/client/ux/board-decision-card.spec.ts |
 | 1239 | 2026-12-27 | tests/client/preset-picker/curated-preset-picker.spec.ts |
 | 1240 | 2026-12-27 | tests/client/startup/startup-handlers.spec.ts；tests/host/commands/settings-command.spec.ts |
+| 1242 | 2026-12-27 | tests/client/ux/company-hub-tabs.spec.ts |
+| 1243 | 2026-12-27 | tests/client/contract/company-data-lifecycle.spec.ts |
+| 1244 | 2026-12-27 | tests/client/ux/company-hub-tabs.spec.ts |
+| 1245 | 2026-12-27 | tests/client/ux/company-hub-tabs.spec.ts |
+| 1246 | 2026-12-27 | tests/client/tabs/dag-panel.spec.ts |
+| 1248 | 2026-12-27 | tests/client/ux/company-hub-tabs.spec.ts |
 | 1249 | 2026-12-27 | tests/client/contract/attention-history-round3.spec.ts；tests/client/tabs/attention-tab.spec.ts |
 | 1251 | 2026-12-27 | tests/client/ux/company-guide.spec.ts |
 | 1256 | 2026-12-27 | tests/client/ux/company-guide.spec.ts；tests/client/ux/session-chrome.spec.ts |

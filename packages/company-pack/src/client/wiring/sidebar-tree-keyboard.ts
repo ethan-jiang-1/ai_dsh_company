@@ -131,15 +131,40 @@ export function syncRovingTabIndex(tree: Element, preferred?: HTMLElement): HTML
   return roving
 }
 
-/** 从真实 DOM 的 role=group 容器推出父行下标（无 group / 顶层 = null）。 */
+/** 工作区头行（`data-row-key="workspace:*"`）。 */
+function isWorkspaceRow(row: HTMLElement): boolean {
+  return (row.getAttribute(UPSTREAM_DOM_ANCHORS.rowKey) ?? '').startsWith('workspace:')
+}
+
+/**
+ * 一个 group section（= 含组头的祖先容器）自己的组头行：同级里最靠前、且不在嵌套 role=group 内的
+ * workspace 行。不能按「前一个兄弟就是父行」找：上游组头被 HoverCard 的 span 包着，会话行又排在
+ * role=group 之后而不是里面（BUG-1253 盲审）。
+ */
+function owningHeaderOf(section: Element): HTMLElement | undefined {
+  const scope = section.closest('[role="group"]')
+  return rowsOf(section).find(row => isWorkspaceRow(row) && row.closest('[role="group"]') === scope)
+}
+
+/** 从真实 DOM 结构推出父行下标（顶层 / 无组头 = null）。 */
 function parentIndexOf(row: HTMLElement, rows: readonly HTMLElement[]): number | null {
-  const group = row.closest('[role="group"]')
-  if (group === null) return null
-  let sibling = group.previousElementSibling
-  while (sibling !== null && sibling.getAttribute('role') !== 'treeitem') sibling = sibling.previousElementSibling
-  if (sibling === null) return null
-  const index = rows.indexOf(sibling as HTMLElement)
-  return index === -1 ? null : index
+  let section: Element | null
+  if (isWorkspaceRow(row)) {
+    const group = row.closest('[role="group"]')
+    if (group === null) return null
+    section = group.parentElement
+  } else {
+    section = row.parentElement
+  }
+  while (section !== null) {
+    const header = owningHeaderOf(section)
+    if (header !== undefined && header !== row) {
+      const index = rows.indexOf(header)
+      return index === -1 ? null : index
+    }
+    section = section.parentElement
+  }
+  return null
 }
 
 /** 安装器依赖（侧栏搜索框的无障碍名/占位文案随语言热切换）。 */
