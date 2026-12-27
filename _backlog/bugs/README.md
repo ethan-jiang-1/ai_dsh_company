@@ -10,12 +10,6 @@
 
 | 缺陷卡 | 严重级 | 状态 | 一句话 |
 |---|---|---|---|
-| [BUG-1250](BUG-1250-coaching-scene-clipped-double-brace.md) | P2 | 调查中 | coaching.sceneClipped 用了双大括号 {{limit}}：翻译后显示字面量 {6000} |
-| [BUG-1252](BUG-1252-subagent-chat-title-root-overridden.md) | P1 | 调查中 | subagent-chat-title 把所有 subagentchat 页签（含根会话）都改名：根会话显示「成员对话」 |
-| [BUG-1253](BUG-1253-sidebar-tree-keyboard-arrow-semantics.md) | P2 | 调查中 | 侧栏树键盘 ←/→ 语义错：leaf 的 ← 跳到平级上一行，展开行的 → 跳到下一行而不是首个子项 |
-| [BUG-1254](BUG-1254-huddle-ribbon-live-region-timer.md) | P2 | 调查中 | huddle-ribbon 的 role=status/aria-live 包里含每秒重渲染的计时器 → 读屏每秒念一次 |
-| [BUG-1255](BUG-1255-instance-guard-localstorage-gettitem-throws.md) | P2 | 调查中 | instance-guard 的 localStorage getItem 无 try/catch：SecurityError 会从 startInstanceGuard 抛出 → apply 失败 |
-| [BUG-1257](BUG-1257-sidebar-tree-cleanup-leaves-roving-tabindex.md) | P2 | 调查中 | sidebar-tree-keyboard 的 dispose 只清 data-* 标记，不还原 tabIndex 0/-1 → HMR 后树行仍可 Tab 但无处理器 |
 
 > 第十轮（2026-12-27，用户故事第三轮端到端探索；研究题名页 [user-story-e2e-round3](../research/user-story-e2e-round3/README.md)）：本轮入账 46 张 **BUG-1212..1257（21 P1 + 25 P2）**。用户同日授权系统化扫描并分批修复 → [6 批修复计划](../research/user-story-e2e-round3/2026-12-27-round3-fix-plan.md) 与下方「修复交接（第十轮）」。缺陷总表 = [2026-12-27-defect-tally](../research/user-story-e2e-round3/2026-12-27-defect-tally.md)。
 >

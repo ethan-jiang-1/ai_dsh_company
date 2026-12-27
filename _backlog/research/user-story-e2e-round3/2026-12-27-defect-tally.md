@@ -65,14 +65,14 @@ intent: 一页看全本轮抓到的缺陷与聚类，逐条可点回卡；只报
 
 ### chrome / i18n / a11y（BUG-1250..1257）
 
-| [BUG-1250](../../bugs/BUG-1250-coaching-scene-clipped-double-brace.md) | P2 | coaching.sceneClipped 用了双大括号 {{limit}}：翻译后显示字面量 {6000} |
+| [BUG-1250](../../_archive/fixed_bugs/BUG-1250-coaching-scene-clipped-double-brace.md) | P2 | coaching.sceneClipped 用了双大括号 {{limit}}：翻译后显示字面量 {6000} |
 | [BUG-1251](../../_archive/fixed_bugs/BUG-1251-guide-pending-cta-lands-on-wrong-subview.md) | P1 | 今日案头「立即处理」只 openTab(company-ops) 不选 attention 子视图 → 落在别的子视图上 |
-| [BUG-1252](../../bugs/BUG-1252-subagent-chat-title-root-overridden.md) | P1 | subagent-chat-title 把所有 subagentchat 页签（含根会话）都改名：根会话显示「成员对话」 |
-| [BUG-1253](../../bugs/BUG-1253-sidebar-tree-keyboard-arrow-semantics.md) | P2 | 侧栏树键盘 ←/→ 语义错：leaf 的 ← 跳到平级上一行，展开行的 → 跳到下一行而不是首个子项 |
-| [BUG-1254](../../bugs/BUG-1254-huddle-ribbon-live-region-timer.md) | P2 | huddle-ribbon 的 role=status/aria-live 包里含每秒重渲染的计时器 → 读屏每秒念一次 |
-| [BUG-1255](../../bugs/BUG-1255-instance-guard-localstorage-gettitem-throws.md) | P2 | instance-guard 的 localStorage getItem 无 try/catch：SecurityError 会从 startInstanceGuard 抛出 → apply 失败 |
+| [BUG-1252](../../_archive/fixed_bugs/BUG-1252-subagent-chat-title-root-overridden.md) | P1 | subagent-chat-title 把所有 subagentchat 页签（含根会话）都改名：根会话显示「成员对话」 |
+| [BUG-1253](../../_archive/fixed_bugs/BUG-1253-sidebar-tree-keyboard-arrow-semantics.md) | P2 | 侧栏树键盘 ←/→ 语义错：leaf 的 ← 跳到平级上一行，展开行的 → 跳到下一行而不是首个子项 |
+| [BUG-1254](../../_archive/fixed_bugs/BUG-1254-huddle-ribbon-live-region-timer.md) | P2 | huddle-ribbon 的 role=status/aria-live 包里含每秒重渲染的计时器 → 读屏每秒念一次 |
+| [BUG-1255](../../_archive/fixed_bugs/BUG-1255-instance-guard-localstorage-gettitem-throws.md) | P2 | instance-guard 的 localStorage getItem 无 try/catch：SecurityError 会从 startInstanceGuard 抛出 → apply 失败 |
 | [BUG-1256](../../_archive/fixed_bugs/BUG-1256-attention-count-includes-completions.md) | P1 | 「待你拍板」计数把 completion 通知也算进去：1 条完成通知 → 显示「1 项待你拍板」 |
-| [BUG-1257](../../bugs/BUG-1257-sidebar-tree-cleanup-leaves-roving-tabindex.md) | P2 | sidebar-tree-keyboard 的 dispose 只清 data-* 标记，不还原 tabIndex 0/-1 → HMR 后树行仍可 Tab 但无处理器 |
+| [BUG-1257](../../_archive/fixed_bugs/BUG-1257-sidebar-tree-cleanup-leaves-roving-tabindex.md) | P2 | sidebar-tree-keyboard 的 dispose 只清 data-* 标记，不还原 tabIndex 0/-1 → HMR 后树行仍可 Tab 但无处理器 |
 
 > P1 的判据口径沿用第二轮：用户可见结论错 / 局部漏检 / 假绿 / 截断静默 / 流程堵死；P2 = 文案·排序·a11y·健壮性等次一级。
 > 逐卡复核命令见每张卡 `## 复现`。

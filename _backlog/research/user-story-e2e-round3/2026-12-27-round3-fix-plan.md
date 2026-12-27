@@ -54,12 +54,12 @@ intent: 记录用户 2026-12-27 授权系统化扫描并分批修复 _backlog/bu
 | [1247](../../_archive/fixed_bugs/BUG-1247-tasks-action-count-ignores-stream-overlay.md) | P2 | client | TasksAction 计数只读 agentTeam 投影，不看 stream overlay → 与看板数不一致 | `tests/client/ux/company-hub-tabs.spec.ts` | B5-b |
 | [1246](../../_archive/fixed_bugs/BUG-1246-delegation-flow-terminal-failure-shows-idle.md) | P2 | client | `stateOf(node)` 忽略 terminal → failed/interrupted 节点给 idle 状态点 | `tests/client/ux/company-hub-tabs.spec.ts` | B5-c |
 | [1248](../../_archive/fixed_bugs/BUG-1248-recent-drafts-cap-eight-silent.md) | P2 | client | `listRecentMotionDrafts` 截 8 无 capped；UI 只印「8 份草稿」 | `tests/client/ux/company-hub-tabs.spec.ts` | B5-d |
-| [1250](../../bugs/BUG-1250-coaching-scene-clipped-double-brace.md) | P2 | client | `coaching.sceneClipped` 写成 `{{limit}}`，translate 只认 `{limit}` → 显示 `{6000}` | `tests/client/i18n/locales.spec.ts` | B6-a |
-| [1252](../../bugs/BUG-1252-subagent-chat-title-root-overridden.md) | P1 | client | title slot 覆盖 root-session chat；fallback 只读 row.title 不读 summary.displayTitle | `tests/client/ux/subagent-chat-title.spec.ts` | B6-b |
-| [1253](../../bugs/BUG-1253-sidebar-tree-keyboard-arrow-semantics.md) | P2 | client | ArrowLeft leaf 走 index-1（应父级）；ArrowRight expanded 走 index+1（应首子项） | `tests/client/wiring/sidebar-tree-keyboard.spec.ts` | B6-c |
-| [1257](../../bugs/BUG-1257-sidebar-tree-cleanup-leaves-roving-tabindex.md) | P2 | client | cleanup 删 data-* 却不还原 syncRovingTabIndex 写出的 tabIndex | `tests/client/wiring/sidebar-tree-keyboard.spec.ts` | B6-c |
-| [1254](../../bugs/BUG-1254-huddle-ribbon-live-region-timer.md) | P2 | client | aria-live 容器包住每秒重渲染的 elapsed → 读屏每秒播报 | `tests/client/ux/huddle-ribbon.spec.ts` | B6-d |
-| [1255](../../bugs/BUG-1255-instance-guard-localstorage-gettitem-throws.md) | P2 | client | instance-guard check() 的 localStorage getItem 无 try/catch → SecurityError 逃出 apply | `tests/client/wiring/instance-guard.spec.ts` | B6-e |
+| [1250](../../_archive/fixed_bugs/BUG-1250-coaching-scene-clipped-double-brace.md) | P2 | client | `coaching.sceneClipped` 写成 `{{limit}}`，translate 只认 `{limit}` → 显示 `{6000}` | `tests/client/i18n/locales.spec.ts` | B6-a |
+| [1252](../../_archive/fixed_bugs/BUG-1252-subagent-chat-title-root-overridden.md) | P1 | client | title slot 覆盖 root-session chat；fallback 只读 row.title 不读 summary.displayTitle | `tests/client/ux/subagent-chat-title.spec.ts` | B6-b |
+| [1253](../../_archive/fixed_bugs/BUG-1253-sidebar-tree-keyboard-arrow-semantics.md) | P2 | client | ArrowLeft leaf 走 index-1（应父级）；ArrowRight expanded 走 index+1（应首子项） | `tests/client/wiring/sidebar-tree-keyboard.spec.ts` | B6-c |
+| [1257](../../_archive/fixed_bugs/BUG-1257-sidebar-tree-cleanup-leaves-roving-tabindex.md) | P2 | client | cleanup 删 data-* 却不还原 syncRovingTabIndex 写出的 tabIndex | `tests/client/wiring/sidebar-tree-keyboard.spec.ts` | B6-c |
+| [1254](../../_archive/fixed_bugs/BUG-1254-huddle-ribbon-live-region-timer.md) | P2 | client | aria-live 容器包住每秒重渲染的 elapsed → 读屏每秒播报 | `tests/client/ux/huddle-ribbon.spec.ts` | B6-d |
+| [1255](../../_archive/fixed_bugs/BUG-1255-instance-guard-localstorage-gettitem-throws.md) | P2 | client | instance-guard check() 的 localStorage getItem 无 try/catch → SecurityError 逃出 apply | `tests/client/wiring/instance-guard.spec.ts` | B6-e |
 
 ## 2. 六批划分（按共享机制聚类；批内组仍按组各自落 commit）
 

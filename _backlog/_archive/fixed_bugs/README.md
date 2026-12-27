@@ -1,11 +1,17 @@
 # fixed_bugs/ · 已修复缺陷卡（L0 热池）
 
-从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 179 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN+`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
+从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 185 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN+`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
 
 ## L0 热池清单（按编号倒序）
 
 | BUG | 状态 | opened | 标题 |
 |---|---|---|---|
+| [BUG-1257](BUG-1257-sidebar-tree-cleanup-leaves-roving-tabindex.md) | 已修 | 2026-12-27 | BUG-1257：sidebar-tree-keyboard 的 dispose 只清 data-* 标记，不还原 tabIndex 0/-1 → HMR 后树行仍可 Tab 但无处理器 |
+| [BUG-1255](BUG-1255-instance-guard-localstorage-gettitem-throws.md) | 已修 | 2026-12-27 | BUG-1255：instance-guard 的 localStorage getItem 无 try/catch：SecurityError 会从 startInstanceGuard 抛出 → apply 失败 |
+| [BUG-1254](BUG-1254-huddle-ribbon-live-region-timer.md) | 已修 | 2026-12-27 | BUG-1254：huddle-ribbon 的 role=status/aria-live 包里含每秒重渲染的计时器 → 读屏每秒念一次 |
+| [BUG-1253](BUG-1253-sidebar-tree-keyboard-arrow-semantics.md) | 已修 | 2026-12-27 | BUG-1253：侧栏树键盘 ←/→ 语义错：leaf 的 ← 跳到平级上一行，展开行的 → 跳到下一行而不是首个子项 |
+| [BUG-1252](BUG-1252-subagent-chat-title-root-overridden.md) | 已修 | 2026-12-27 | BUG-1252：subagent-chat-title 把所有 subagentchat 页签（含根会话）都改名：根会话显示「成员对话」 |
+| [BUG-1250](BUG-1250-coaching-scene-clipped-double-brace.md) | 已修 | 2026-12-27 | BUG-1250：coaching.sceneClipped 用了双大括号 {{limit}}：翻译后显示字面量 {6000} |
 | [BUG-1248](BUG-1248-recent-drafts-cap-eight-silent.md) | 已修 | 2026-12-27 | BUG-1248：listRecentMotionDrafts 截在 8 条却打印「8 份草稿」：无 capped、最老动议的过程稿先被丢 |
 | [BUG-1247](BUG-1247-tasks-action-count-ignores-stream-overlay.md) | 已结 | 2026-12-27 | BUG-1247：TasksAction 头的「任务板 (N)」只读 agentTeam 投影，不含 follow 流 overlay → 与看板数不一致 |
 | [BUG-1246](BUG-1246-delegation-flow-terminal-failure-shows-idle.md) | 已修 | 2026-12-27 | BUG-1246：DelegationFlowPanel 的 stateOf 忽略 terminal 失败：failed/interrupted 节点给 idle 状态点 |

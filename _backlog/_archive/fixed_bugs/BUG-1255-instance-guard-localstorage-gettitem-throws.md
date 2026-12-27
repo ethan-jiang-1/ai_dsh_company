@@ -1,14 +1,16 @@
 ---
-status: 修复就绪
+status: 已修
 severity: P2
 opened: 2026-12-27
 ---
 
 # BUG-1255：instance-guard 的 localStorage getItem 无 try/catch：SecurityError 会从 startInstanceGuard 抛出 → apply 失败
 
-> 严重级别：P2（健壮性/隐私模式：writeBeat 有 catch 但 check() 的读取没护）｜发现：2026-12-27｜状态：修复就绪
+> 严重级别：P2（健壮性/隐私模式：writeBeat 有 catch 但 check() 的读取没护）｜发现：2026-12-27｜状态：已修（5518851e）｜授权：用户 2026-12-27（系统化扫描并分批修复 _backlog/bugs 46 张）｜审查：agent（独立盲审 5518851e → 483b0388 复验）— PASS（首轮 1 blocker：1253 真实 DOM 结构；修后 delta BLOCKER=0）
 >
-> 来源：[用户故事第三轮](../research/user-story-e2e-round3/README.md) · 缺陷总表 [2026-12-27-defect-tally](../research/user-story-e2e-round3/2026-12-27-defect-tally.md)
+> 来源：[用户故事第三轮](../../research/user-story-e2e-round3/README.md) · 缺陷总表 [2026-12-27-defect-tally](../../research/user-story-e2e-round3/2026-12-27-defect-tally.md)
+>
+> **留痕**：commit 5518851eda7bee84f94e80a30701658742d4722d
 
 ## 症状
 
@@ -45,3 +47,11 @@ client 单元（stub localStorage getter throw）。载体：`tests/client/wirin
 ## 已修判定
 
 getItem 抛 SecurityError 时 startInstanceGuard 不抛、行为同无存储。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/client/wiring/instance-guard.ts`、`tests/client/wiring/instance-guard.spec.ts`
+- 红：修复前（未改产品代码、只加入带 BUG-1255 的回归测试）运行 `npx vitest run tests/client/wiring/instance-guard.spec.ts -t "BUG-1255"` 实测 1 failed | 13 skipped (14)（localStorage getter 抛 SecurityError 从 startInstanceGuard 抛出）；同一条命令修复后绿。
+- 绿：运行 `npx vitest run tests/client/wiring/instance-guard.spec.ts -t "BUG-1255"` 实测 1 passed | 13 skipped (14)；同批 5 套 53 用例、typecheck/lint/dup 绿。
+- 提交：commit 5518851e
+- 首修 5518851e；1253 盲审 blocker 后最终提交 483b0388。
