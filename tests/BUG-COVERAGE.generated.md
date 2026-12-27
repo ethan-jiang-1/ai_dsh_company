@@ -7,10 +7,10 @@
 
 | 指标 | 数量 |
 |---|---|
-| 已修卡 | 1198 |
-| 有具名守卫 | 1093 |
+| 已修卡 | 1204 |
+| 有具名守卫 | 1099 |
 | 无具名守卫 | 105 |
-| 覆盖率 | 91.2% |
+| 覆盖率 | 91.3% |
 
 ## 守卫 → 事故（反查，按承接事故数倒序）
 
@@ -84,6 +84,8 @@
 | tests/client/tabs/dag-panel.spec.ts | 6 | 337、395、397、418、585、1246 |
 | tests/client/ux/board-decision-card.spec.ts | 6 | 604、625、1201、1202、1237、1238 |
 | tests/client/ux/company-triggers-shortcuts.spec.ts | 6 | 399、414、486、556、602、618 |
+| tests/client/wiring/instance-guard.spec.ts | 6 | 364、397、403、551、989、1255 |
+| tests/client/wiring/sidebar-tree-keyboard.spec.ts | 6 | 570、606、614、620、1253、1257 |
 | tests/host/commands/prd-command.spec.ts | 6 | 057、058、060、134、338、685 |
 | tests/host/contract/dsh-producer-consumer-contract.spec.ts | 6 | 432、433、436、526、533、540 |
 | tests/host/cultivation/cultivation-regressions.spec.ts | 6 | 708、709、710、711、712、1091 |
@@ -98,9 +100,9 @@
 | tests/client/ui/team-tool-card.spec.ts | 5 | 329、333、515、617、1050 |
 | tests/client/ux/ambient-chrome.spec.ts | 5 | 393、398、400、404、550 |
 | tests/client/ux/contextual-actions.spec.ts | 5 | 393、469、541、863、1108 |
+| tests/client/ux/subagent-chat-title.spec.ts | 5 | 636、668、679、1109、1252 |
 | tests/client/wiring/attention-observers.spec.ts | 5 | 299、312、331、597、1200 |
 | tests/client/wiring/company-context-wiring.spec.ts | 5 | 366、393、461、482、1107 |
-| tests/client/wiring/instance-guard.spec.ts | 5 | 364、397、403、551、989 |
 | tests/host/company-node/duty-shell.spec.ts | 5 | 823、916、933、973、1082 |
 | tests/host/delegation/duty-tool-guard.spec.ts | 5 | 756、808、854、984、1090 |
 | tests/host/fs/safe-file.spec.ts | 5 | 664、666、836、945、964 |
@@ -119,9 +121,8 @@
 | tests/client/startup/command-scope-hint.spec.ts | 4 | 290、293、393、400 |
 | tests/client/ux/company-hq-round3.spec.tsx | 4 | 1212、1214、1215、1218 |
 | tests/client/ux/delegation-invariants.spec.ts | 4 | 583、584、585、621 |
+| tests/client/ux/huddle-ribbon.spec.ts | 4 | 583、587、598、1254 |
 | tests/client/ux/session-chrome.spec.ts | 4 | 445、581、863、1256 |
-| tests/client/ux/subagent-chat-title.spec.ts | 4 | 636、668、679、1109 |
-| tests/client/wiring/sidebar-tree-keyboard.spec.ts | 4 | 570、606、614、620 |
 | tests/host/commands/command-language.spec.ts | 4 | 338、510、514、576 |
 | tests/host/company-node/provider.spec.ts | 4 | 820、861、921、976 |
 | tests/host/cultivation/cultivation-command-edges.spec.ts | 4 | 934、935、953、954 |
@@ -145,9 +146,9 @@
 | tests/client/company-ui-journeys.spec.ts | 3 | 562、564、573 |
 | tests/client/contract/company-data-lifecycle.spec.ts | 3 | 582、624、1243 |
 | tests/client/cultivation/cultivation-context.spec.ts | 3 | 405、415、500 |
+| tests/client/i18n/locales.spec.ts | 3 | 391、447、1250 |
 | tests/client/tabs/panel-frame.spec.ts | 3 | 391、398、403 |
 | tests/client/ux/company-turn-tail.spec.ts | 3 | 399、417、599 |
-| tests/client/ux/huddle-ribbon.spec.ts | 3 | 583、587、598 |
 | tests/client/wiring/member-navigation.spec.ts | 3 | 464、602、621 |
 | tests/client/wiring/session-archive-fallback.spec.ts | 3 | 573、620、690 |
 | tests/host/commands/signoff-file.spec.ts | 3 | 780、817、843 |
@@ -173,7 +174,6 @@
 | tests/client/contract/attention-parity.property.spec.ts | 2 | 304、388 |
 | tests/client/contract/company-stream.spec.ts | 2 | 365、1100 |
 | tests/client/contract/scoped-store.spec.ts | 2 | 451、990 |
-| tests/client/i18n/locales.spec.ts | 2 | 391、447 |
 | tests/client/tabs/ledger-tab.spec.ts | 2 | 303、311 |
 | tests/client/ui/delegation-card.spec.ts | 2 | 616、1107 |
 | tests/client/ui/role-badge.spec.ts | 2 | 445、581 |
@@ -1508,5 +1508,11 @@
 | 1246 | 2026-12-27 | tests/client/tabs/dag-panel.spec.ts |
 | 1248 | 2026-12-27 | tests/client/ux/company-hub-tabs.spec.ts |
 | 1249 | 2026-12-27 | tests/client/contract/attention-history-round3.spec.ts；tests/client/tabs/attention-tab.spec.ts |
+| 1250 | 2026-12-27 | tests/client/i18n/locales.spec.ts |
 | 1251 | 2026-12-27 | tests/client/ux/company-guide.spec.ts |
+| 1252 | 2026-12-27 | tests/client/ux/subagent-chat-title.spec.ts |
+| 1253 | 2026-12-27 | tests/client/wiring/sidebar-tree-keyboard.spec.ts |
+| 1254 | 2026-12-27 | tests/client/ux/huddle-ribbon.spec.ts |
+| 1255 | 2026-12-27 | tests/client/wiring/instance-guard.spec.ts |
 | 1256 | 2026-12-27 | tests/client/ux/company-guide.spec.ts；tests/client/ux/session-chrome.spec.ts |
+| 1257 | 2026-12-27 | tests/client/wiring/sidebar-tree-keyboard.spec.ts |

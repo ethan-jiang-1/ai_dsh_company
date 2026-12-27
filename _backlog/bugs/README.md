@@ -55,8 +55,8 @@
 | B5 | b | 1243,1247 | 读模型归属分裂 → events 按 sessionId + 同一 overlay 计数 | 5 || c0a42586（1243）；1247 已结 非缺陷 |
 | B5 | c | 1246 | stateOf 忽略 terminal → 失败 terminal → warning/danger | 5 || c0a42586 |
 | B5 | d | 1248 | drafts 截 8 无 capped → 显示「还有 N 份」 | 5 || c0a42586 |
-| B6 | a | 1250 | {{limit}} → {limit} + 守卫识别 | 6 | — |
-| B6 | b | 1252 | root chat 被覆盖 / 不读 displayTitle → 不覆盖 + 回退 | 6 | — |
-| B6 | c | 1253,1257 | 左右键语义错 / dispose 不还原 tabIndex → 按树找父与首子 + 还原 | 6 | — |
-| B6 | d | 1254 | live region 含 elapsed → elapsed aria-hidden | 6 | — |
-| B6 | e | 1255 | storage 读取无 try → 同 writeBeat 降级 | 6 | — |
+| B6 | a | 1250 | {{limit}} → {limit} + 守卫识别 | 6 || 5518851e |
+| B6 | b | 1252 | root chat 被覆盖 / 不读 displayTitle → 不覆盖 + 回退 | 6 || 5518851e |
+| B6 | c | 1253,1257 | 左右键语义错 / dispose 不还原 tabIndex → 按树找父与首子 + 还原 | 6 || 5518851e；1253→483b0388 |
+| B6 | d | 1254 | live region 含 elapsed → elapsed aria-hidden | 6 || 5518851e |
+| B6 | e | 1255 | storage 读取无 try → 同 writeBeat 降级 | 6 || 5518851e |

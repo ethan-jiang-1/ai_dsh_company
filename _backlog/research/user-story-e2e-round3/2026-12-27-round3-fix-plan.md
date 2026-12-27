@@ -119,4 +119,10 @@ intent: 记录用户 2026-12-27 授权系统化扫描并分批修复 _backlog/bu
 | B3 | 首修 33ec9ffa；盲审 blocker 修复 889da077 | f269e7a4 | 逐卡见卡内证据；7 套 306 用例、typecheck/lint/dup 绿、全量 pnpm test 5096 passed | PASS（首轮 1 blocker → rejectLine 同族修后 delta 复验 BLOCKER=0） |
 | B4 | 0a743349 | 0f0aee87 | 逐卡见卡内证据；5 套 96 用例 + 周边绿、typecheck/lint/dup 绿；1241 控制实跑 PASS（证伪 + 护栏） | PASS（独立盲审 BLOCKER=0；1241 前提被证伪） |
 | B5 | 首修 85ef86c4；盲审 blocker 修复 c0a42586 | 19c638c0 | 逐卡见卡内证据；4 套 76 用例、typecheck/lint/dup 绿；1247 复核为死件（已结 非缺陷） | PASS（首轮 1 blocker → 1242 stale 扣减修后 delta BLOCKER=0） |
-| B6 | — | — | — | — |
+| B6 | 首修 5518851e；盲审 blocker 1253 修复 483b0388 | ddedbf86 | 逐卡见卡内证据；5 套 53 用例、typecheck/lint/dup 绿、全量 pnpm test 5120 passed | PASS（首轮 1 blocker：1253 真实 DOM 结构 → 修后 delta BLOCKER=0） |
+
+## 6. 收口（2026-12-27）
+
+- 46/46 张已归档至 `_backlog/_archive/fixed_bugs/`：**44 已修 + 2 已结（非缺陷/撤回：BUG-1241、BUG-1247）**。
+- 6 批全部经过独立盲审：首轮 4 批各 1–4 个 blocker 全修并 delta 复验；B1/B4 首轮 0 blocker。最终 `pnpm verify` ALL PASS；全量 `pnpm test` 5120 passed。
+- 两张证伪记录：BUG-1241（`load()` 用模块级纯 `presetOfSession`，composed 每次 load 重读，原诊断前提不成立；保留防御性护栏与回归测试）；BUG-1247（`TasksAction` 自 9992eabf W1 cleanup 后无生产注册，原症状不可达）。
