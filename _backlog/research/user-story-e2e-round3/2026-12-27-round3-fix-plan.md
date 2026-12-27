@@ -118,5 +118,5 @@ intent: 记录用户 2026-12-27 授权系统化扫描并分批修复 _backlog/bu
 | B2 | 首修 b487f1fc；盲审 blocker 修复 71b54bc9 | f4bfe53b | 逐卡见卡内证据；company-resources 23 用例绿、typecheck/lint/dup 绿、全量 pnpm test 5086 passed（delta 后 5096） | PASS（首轮 4 blocker → 全修后 delta 复验 BLOCKER=0） |
 | B3 | 首修 33ec9ffa；盲审 blocker 修复 889da077 | f269e7a4 | 逐卡见卡内证据；7 套 306 用例、typecheck/lint/dup 绿、全量 pnpm test 5096 passed | PASS（首轮 1 blocker → rejectLine 同族修后 delta 复验 BLOCKER=0） |
 | B4 | 0a743349 | 0f0aee87 | 逐卡见卡内证据；5 套 96 用例 + 周边绿、typecheck/lint/dup 绿；1241 控制实跑 PASS（证伪 + 护栏） | PASS（独立盲审 BLOCKER=0；1241 前提被证伪） |
-| B5 | — | — | — | — |
+| B5 | 首修 85ef86c4；盲审 blocker 修复 c0a42586 | 19c638c0 | 逐卡见卡内证据；4 套 76 用例、typecheck/lint/dup 绿；1247 复核为死件（已结 非缺陷） | PASS（首轮 1 blocker → 1242 stale 扣减修后 delta BLOCKER=0） |
 | B6 | — | — | — | — |

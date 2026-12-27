@@ -57,10 +57,10 @@
 | B4 | b | 1240 | auto 哨兵冲突 → 显式 clear 表达 | 4 || 0a743349 |
 | B4 | c | 1239,1241 | 只订 status / composed 永久缓存 → 渲染依赖 selector + 每次 load 重读 | 4 || 0a743349 |
 | B4 | d | 1237,1238 | skipped 回看无标记 / 编辑不清反馈 → 标记 + 清 error/hint | 4 || 0a743349 |
-| B5 | a | 1242,1244,1245 | 抬头丢 activeDelegations / unknown→continuable / running 盖 failed → 合并维度 + 保 unknown + failed 优先 | 5 | — |
-| B5 | b | 1243,1247 | 读模型归属分裂 → events 按 sessionId + 同一 overlay 计数 | 5 | — |
-| B5 | c | 1246 | stateOf 忽略 terminal → 失败 terminal → warning/danger | 5 | — |
-| B5 | d | 1248 | drafts 截 8 无 capped → 显示「还有 N 份」 | 5 | — |
+| B5 | a | 1242,1244,1245 | 抬头丢 activeDelegations / unknown→continuable / running 盖 failed → 合并维度 + 保 unknown + failed 优先 | 5 || c0a42586 |
+| B5 | b | 1243,1247 | 读模型归属分裂 → events 按 sessionId + 同一 overlay 计数 | 5 || c0a42586（1243）；1247 已结 非缺陷 |
+| B5 | c | 1246 | stateOf 忽略 terminal → 失败 terminal → warning/danger | 5 || c0a42586 |
+| B5 | d | 1248 | drafts 截 8 无 capped → 显示「还有 N 份」 | 5 || c0a42586 |
 | B6 | a | 1250 | {{limit}} → {limit} + 守卫识别 | 6 | — |
 | B6 | b | 1252 | root chat 被覆盖 / 不读 displayTitle → 不覆盖 + 回退 | 6 | — |
 | B6 | c | 1253,1257 | 左右键语义错 / dispose 不还原 tabIndex → 按树找父与首子 + 还原 | 6 | — |
