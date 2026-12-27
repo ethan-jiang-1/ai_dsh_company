@@ -27,6 +27,11 @@ export type TreeKeyAction =
 export interface TreeRowShape {
   /** `aria-expanded` 的值；`undefined` = 叶子行。 */
   readonly expanded: boolean | undefined
+  /**
+   * 树结构：父行下标。`null` = 已知是顶层（无父）；`undefined` = 调用方没给结构（走扁平行序兜底）。
+   * 安装器从 DOM 的 role=group 结构算出来；纯函数测试可直接给。
+   */
+  readonly parentIndex?: number | null | undefined
 }
 
 /**
@@ -41,6 +46,13 @@ export interface TreeRowShape {
  * @param key - 按键名（`KeyboardEvent.key`）。
  * @returns 动作；不识别的按键返回 `undefined`（不拦截）。
  */
+function nearestExpandedParent(rows: readonly TreeRowShape[], index: number): number | undefined {
+  for (let cursor = index - 1; cursor >= 0; cursor -= 1) {
+    if (rows[cursor]?.expanded === true) return cursor
+  }
+  return undefined
+}
+
 export function treeKeyAction(rows: readonly TreeRowShape[], index: number, key: string): TreeKeyAction | undefined {
   if (index < 0 || index >= rows.length) return undefined
   const row = rows[index]
@@ -51,13 +63,24 @@ export function treeKeyAction(rows: readonly TreeRowShape[], index: number, key:
     case 'ArrowUp': return index > 0 ? { kind: 'focus', index: index - 1 } : undefined
     case 'Home': return { kind: 'focus', index: 0 }
     case 'End': return { kind: 'focus', index: last }
-    case 'ArrowLeft':
+    case 'ArrowLeft': {
       if (row.expanded === true) return { kind: 'toggle' }
-      return index > 0 ? { kind: 'focus', index: index - 1 } : undefined
-    case 'ArrowRight':
+      // 有结构就用 parentIndex（根 = null）；没结构时退回「最近的展开祖先」启发式（纯函数旧调用方）。
+      const parent = row.parentIndex !== undefined ? row.parentIndex : nearestExpandedParent(rows, index)
+      return parent !== null && parent !== undefined && parent >= 0 && parent < rows.length
+        ? { kind: 'focus', index: parent }
+        : undefined
+    }
+    case 'ArrowRight': {
       if (row.expanded === false) return { kind: 'toggle' }
-      if (row.expanded === true) return index < last ? { kind: 'focus', index: index + 1 } : undefined
-      return undefined
+      if (row.expanded !== true) return undefined
+      const hasStructure = rows.some(item => item.parentIndex !== undefined)
+      if (hasStructure) {
+        const child = rows.findIndex((item, candidate) => candidate > index && item.parentIndex === index)
+        return child === -1 ? undefined : { kind: 'focus', index: child }
+      }
+      return index < last ? { kind: 'focus', index: index + 1 } : undefined
+    }
     case 'Enter':
     case ' ': return { kind: 'activate' }
     default: return undefined
@@ -108,6 +131,17 @@ export function syncRovingTabIndex(tree: Element, preferred?: HTMLElement): HTML
   return roving
 }
 
+/** 从真实 DOM 的 role=group 容器推出父行下标（无 group / 顶层 = null）。 */
+function parentIndexOf(row: HTMLElement, rows: readonly HTMLElement[]): number | null {
+  const group = row.closest('[role="group"]')
+  if (group === null) return null
+  let sibling = group.previousElementSibling
+  while (sibling !== null && sibling.getAttribute('role') !== 'treeitem') sibling = sibling.previousElementSibling
+  if (sibling === null) return null
+  const index = rows.indexOf(sibling as HTMLElement)
+  return index === -1 ? null : index
+}
+
 /** 安装器依赖（侧栏搜索框的无障碍名/占位文案随语言热切换）。 */
 export interface SidebarTreeKeyboardDeps {
   /** 侧栏搜索框的占位文案（`workspace` 字典的 `search.placeholder`）；用于把 ↓ 入口限定在它身上。 */
@@ -123,9 +157,17 @@ export interface SidebarTreeKeyboardDeps {
 export function installSidebarTreeKeyboard(doc: Document, deps: Partial<SidebarTreeKeyboardDeps> = {}): () => void {
   const trees = (): HTMLElement[] => elementsInDocument<HTMLElement>(doc, '[role="tree"]').filter(ownedTree)
   const roving = new WeakMap<Element, HTMLElement>()
+  // BUG-1257：安装前记录原始 tabindex 属性（null = 原本没有），dispose 时逐个还原。
+  const originalTabIndex = new WeakMap<Element, string | null>()
+  const rememberTabIndex = (tree: HTMLElement): void => {
+    for (const row of rowsOf(tree)) {
+      if (!originalTabIndex.has(row)) originalTabIndex.set(row, row.getAttribute('tabindex'))
+    }
+  }
   const sync = (): void => {
     for (const tree of trees()) {
       tree.setAttribute(TREE_MARK, 'true')
+      rememberTabIndex(tree)
       const previous = roving.get(tree)
       const active = doc.activeElement
       const activeRow = active !== null && active instanceof Element
@@ -155,6 +197,7 @@ export function installSidebarTreeKeyboard(doc: Document, deps: Partial<SidebarT
     const tree = row.closest<HTMLElement>('[role="tree"]')
     if (tree === null || !tree.hasAttribute(TREE_MARK)) return
     roving.set(tree, row)
+    rememberTabIndex(tree)
     syncRovingTabIndex(tree, row)
   }
 
@@ -190,7 +233,11 @@ export function installSidebarTreeKeyboard(doc: Document, deps: Partial<SidebarT
     if (tree === null || !tree.hasAttribute(TREE_MARK)) return
     const rows = rowsOf(tree)
     const index = rows.indexOf(row)
-    const action = treeKeyAction(rows.map(item => ({ expanded: expandedOf(item) })), index, event.key)
+    const action = treeKeyAction(
+      rows.map(item => ({ expanded: expandedOf(item), parentIndex: parentIndexOf(item, rows) })),
+      index,
+      event.key,
+    )
     if (action === undefined) return
     event.preventDefault()
     event.stopPropagation()
@@ -230,7 +277,14 @@ export function installSidebarTreeKeyboard(doc: Document, deps: Partial<SidebarT
     mutations?.disconnect()
     doc.removeEventListener('focusin', onFocusIn, true)
     doc.removeEventListener('keydown', onKeyDown, true)
-    for (const row of elementsInDocument<HTMLElement>(doc, `[${ROW_MARK}]`)) row.removeAttribute(ROW_MARK)
+    for (const row of elementsInDocument<HTMLElement>(doc, `[${ROW_MARK}]`)) {
+      if (originalTabIndex.has(row)) {
+        const original = originalTabIndex.get(row)
+        if (original === null || original === undefined) row.removeAttribute('tabindex')
+        else row.setAttribute('tabindex', original)
+      }
+      row.removeAttribute(ROW_MARK)
+    }
     for (const tree of elementsInDocument<HTMLElement>(doc, `[${TREE_MARK}]`)) tree.removeAttribute(TREE_MARK)
   }
 }

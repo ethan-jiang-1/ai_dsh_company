@@ -97,6 +97,14 @@ export function subagentChatTitleFromSnapshot(address: string, snapshot: unknown
   if (childId === undefined) return fallback
   const byId = field(snapshot, 'byId')
   const row = field(byId, String(childId))
+  const displayTitle = nonEmpty(field(row, 'displayTitle'))
+  // displayTitle 的兜底可能是裸 session id（子会话无标题时 = id）——绝不能把它当标题。
+  const usableDisplay = displayTitle !== undefined && displayTitle !== String(childId) ? displayTitle : undefined
+  // BUG-1252：无 ?query 的地址是根会话 chat（upstream sessionChatAddress）——按 session 的 displayTitle
+  // 显示，不要走子代理 label/catalog 回退，更不要退成「成员对话」。
+  if (!address.includes('?')) {
+    return usableDisplay ?? nonEmpty(field(row, 'title')) ?? fallback
+  }
   const own = nonEmpty(field(field(row, 'projectionValues'), 'subagent') === undefined
     ? undefined
     : field(field(field(row, 'projectionValues'), 'subagent'), 'label'))
@@ -115,7 +123,7 @@ export function subagentChatTitleFromSnapshot(address: string, snapshot: unknown
       if (label !== undefined) return label
     }
   }
-  return nonEmpty(field(row, 'title')) ?? fallback
+  return nonEmpty(field(row, 'title')) ?? usableDisplay ?? fallback
 }
 
 /** 同上，但读一次快照（命令式调用点/纯函数单测用；座位组件走响应式订阅）。 */

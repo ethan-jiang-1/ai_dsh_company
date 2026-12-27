@@ -216,17 +216,20 @@ export function HuddleRibbon({
       : t('huddle.blocked')
 
   return (
-    <div className={cx(s['wk-huddle-ribbon'])} data-company-huddle-ribbon="" role="status" aria-live="polite">
+    <div className={cx(s['wk-huddle-ribbon'])} data-company-huddle-ribbon="">
       <span className={cx(s['wk-huddle-main'])}>
         <StateDot state={activeCount > 0 ? 'ongoing' : 'warning'} />
-        <span className={cx(s['wk-huddle-label'])}>{primaryText}</span>
+        {/* BUG-1254：live region 只包状态文本；每秒变的 elapsed 移到区外并 aria-hidden。 */}
+        <span className={cx(s['wk-huddle-status'])} role="status" aria-live="polite">
+          <span className={cx(s['wk-huddle-label'])}>{primaryText}</span>
+          {pendingCount > 0 ? (
+            <Tag tone="warning">{t('huddle.pendingAlert', { count: pendingCount })}</Tag>
+          ) : failedCount > 0 ? (
+            <Tag tone="danger">{t('huddle.failedAlert', { count: failedCount })}</Tag>
+          ) : null}
+        </span>
         {elapsed !== null ? (
-          <span className={cx(s['wk-huddle-elapsed'])} data-huddle-elapsed="">{elapsed}</span>
-        ) : null}
-        {pendingCount > 0 ? (
-          <Tag tone="warning">{t('huddle.pendingAlert', { count: pendingCount })}</Tag>
-        ) : failedCount > 0 ? (
-          <Tag tone="danger">{t('huddle.failedAlert', { count: failedCount })}</Tag>
+          <span className={cx(s['wk-huddle-elapsed'])} data-huddle-elapsed="" aria-hidden="true">{elapsed}</span>
         ) : null}
       </span>
       <Button size="sm" variant="ghost" data-huddle-open-desk="" onClick={openLiveDesk}>

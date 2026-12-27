@@ -7,7 +7,7 @@
 // 负例留证 2026-11-27：deliverables.footer 恢复裸 `**派生显示**` ⇒ BUG-391 用例红；清除后绿。BUG-391
 // 负例留证 2026-12-04：locales 保留 veto / 点「开始」 / 14 个废键或复数缺失 ⇒ BUG-447 用例红；全量清理后绿。BUG-447
 import { describe, expect, it } from 'vitest'
-import { COMPANY_NS, en, zh, type CompanyKey } from '../../../packages/company-pack/src/client/locales.ts'
+import { COMPANY_NS, defaultCompanyT, en, zh, type CompanyKey } from '../../../packages/company-pack/src/client/locales.ts'
 
 const CJK = /[\u3400-\u9fff]/u
 const PLACEHOLDER = /\{([a-zA-Z][\w]*)\}/gu
@@ -79,5 +79,18 @@ describe('company locale 字典', () => {
     expect(zh['resource.motion.checksHeading']).toBe(zh['dock.checksButton'])
     expect(zh['resource.motion.checkReq']).toBe(zh['dock.action.req'])
     expect(zh['resource.motion.checkDelivery']).toBe(zh['dock.action.delivery'])
+  })
+})
+
+// 负例留证 2026-12-27：coaching.sceneClipped 写 {{limit}}（translate 只认单层）→ 显示字面量 {6000}，BUG-1250 用例红；改单层并加双大括号守卫后绿。BUG-1250
+describe('BUG-1250：占位符不得写双大括号', () => {
+  it('BUG-1250：无 {{…}} 残留；defaultCompanyT 把 limit 换成 6000', () => {
+    for (const key of Object.keys(zh) as CompanyKey[]) {
+      expect(zh[key], `${key} zh 双大括号`).not.toContain('{{')
+      expect(en[key], `${key} en 双大括号`).not.toContain('{{')
+    }
+    const rendered = defaultCompanyT('coaching.sceneClipped', { limit: 6000 })
+    expect(rendered).toContain('6000')
+    expect(rendered).not.toContain('{6000}')
   })
 })

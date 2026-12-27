@@ -567,4 +567,36 @@ describe('V6.5 Slice 2 HuddleRibbon (conversation.input.dock)', () => {
     }
     expect(reconcilePulseDelegations({ seats: [] }, byId, 'lead')).toEqual({ activeCount: 1, failedCount: 1 })
   })
+
+  // 负例留证 2026-12-27：role=status 包整条丝带（含每秒变的 elapsed）→ 读屏每秒播报，BUG-1254 用例红；live 区只包状态文本后绿。BUG-1254
+  it('BUG-1254：aria-live 区只包状态文本，不含每秒变化的 elapsed', async () => {
+    const expanded = makeSnapshot(false)
+    const { harness } = await createRibbonHarness(expanded, vi.fn())
+    const rt = harness.runtime
+    const sActive = SessionId('s-ribbon-1254')
+    const ref = await seedTestSession(rt, sActive, {
+      blank: false,
+      title: 'huddle 1254',
+      preset: 'ceo',
+      pulse: {
+        revision: 1,
+        activeDelegations: 1,
+        delegationCount: 1,
+        activeSince: Date.now() - 70_000,
+        seats: [{ id: 'c-1254', roleId: 'vp-eng', status: 'running', mode: 'one-shot' }],
+      },
+    })
+    const view = rt.renderSlot('conversation.input.dock', makeInputZone(rt, sActive), { session: ref })
+    const ribbon = view.container.querySelector('[data-company-huddle-ribbon]')
+    expect(ribbon).not.toBeNull()
+    const live = ribbon!.matches('[role="status"]') ? ribbon : ribbon!.querySelector('[role="status"]')
+    expect(live).not.toBeNull()
+    expect(live!.textContent).toContain('1 位高管推进中')
+    const elapsed = ribbon!.querySelector('[data-huddle-elapsed]')
+    expect(elapsed).not.toBeNull()
+    expect(live!.contains(elapsed)).toBe(false)
+    expect(live!.textContent).not.toMatch(/\d+:\d{2}/)
+    expect(elapsed!.getAttribute('aria-hidden')).toBe('true')
+  })
+
 })

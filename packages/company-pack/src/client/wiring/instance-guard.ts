@@ -83,9 +83,17 @@ export function startInstanceGuard(
   writeBeat(selfId)
   const beatTimer = window.setInterval(() => { writeBeat(selfId) }, 5_000)
   const check = () => {
-    const view = doc.defaultView
-    const storage = view?.localStorage as { getItem?(key: string): string | null } | undefined
-    const message = shouldWarn(storage?.getItem?.(KEY) ?? null, Date.now(), selfId, t)
+    let raw: string | null = null
+    try {
+      const view = doc.defaultView
+      const storage = view?.localStorage as { getItem?(key: string): string | null } | undefined
+      raw = storage?.getItem?.(KEY) ?? null
+    } catch {
+      // BUG-1255：受限 iframe / 隐私模式下 localStorage getter 或 getItem 会抛 SecurityError；
+      // 与 writeBeat 同款降级：按「无 storage」处理（不警告、不抛）。
+      raw = null
+    }
+    const message = shouldWarn(raw, Date.now(), selfId, t)
     if (message === null) {
       removeBanner(doc)
     } else {

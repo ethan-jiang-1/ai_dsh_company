@@ -250,3 +250,64 @@ describe('行内动作的键盘显形（BUG-570 / BUG-614）', () => {
     dispose()
   })
 })
+
+// 负例留证 2026-12-27：leaf 的 ← 跳上一行（不是父）、展开行 → 盲跳下一行（不是首子），BUG-1253 用例红；parentIndex 结构语义后绿。BUG-1253
+// 负例留证 2026-12-27：dispose 只删 data-* 不清 tabindex → 卸载后行仍 tabbable，BUG-1257 用例红；还原原 tabindex 后绿。BUG-1257
+describe('B6 · 侧栏树键盘方向键与 dispose', () => {
+  it('BUG-1253：parentIndex 结构下 ← 回父、→ 首子；无结构回退也回最近的展开父行', () => {
+    const rows = [
+      { expanded: true, parentIndex: null },
+      { expanded: undefined, parentIndex: 0 },
+      { expanded: true, parentIndex: 0 },
+      { expanded: undefined, parentIndex: 2 },
+      { expanded: undefined, parentIndex: 0 },
+    ]
+    expect(treeKeyAction(rows, 3, 'ArrowLeft')).toEqual({ kind: 'focus', index: 2 })
+    expect(treeKeyAction(rows, 4, 'ArrowLeft')).toEqual({ kind: 'focus', index: 0 })
+    expect(treeKeyAction(rows, 2, 'ArrowRight')).toEqual({ kind: 'focus', index: 3 })
+    expect(treeKeyAction(rows, 0, 'ArrowRight')).toEqual({ kind: 'focus', index: 1 })
+    // 已展开但没有子行 → no-op
+    expect(treeKeyAction([{ expanded: true, parentIndex: null }], 0, 'ArrowRight')).toBeUndefined()
+
+    // 旧式纯函数调用（无 parentIndex）仍按最近的展开祖先回父。
+    const flat = [{ expanded: true }, { expanded: undefined }, { expanded: undefined }]
+    expect(treeKeyAction(flat, 2, 'ArrowLeft')).toEqual({ kind: 'focus', index: 0 })
+  })
+
+  it('BUG-1253：DOM 的 role=group 结构：leaf ← 回父行，展开行 → 到首个子行', () => {
+    document.body.innerHTML = ''
+    const tree = document.createElement('div')
+    tree.setAttribute('role', 'tree')
+    const ws = workspaceRow('ws', true)
+    const group = document.createElement('div')
+    group.setAttribute('role', 'group')
+    const a = sessionRow('a')
+    const b = sessionRow('b')
+    group.append(a, b)
+    tree.append(ws, group)
+    document.body.append(tree)
+    const dispose = installSidebarTreeKeyboard(document)
+    a.focus()
+    press(a, 'ArrowLeft')
+    expect(document.activeElement).toBe(ws)
+    ws.focus()
+    press(ws, 'ArrowRight')
+    expect(document.activeElement).toBe(a)
+    dispose()
+    document.body.innerHTML = ''
+  })
+
+  it('BUG-1257：install→dispose 还原原始 tabindex 并清掉 data-* 残留', () => {
+    document.body.innerHTML = ''
+    const { tree, rows } = buildTree()
+    rows[0]!.setAttribute('tabindex', '0')
+    const before = rows.map(row => row.getAttribute('tabindex'))
+    const dispose = installSidebarTreeKeyboard(document)
+    expect(rows.map(row => row.getAttribute('tabindex'))).not.toEqual(before)
+    dispose()
+    expect(rows.map(row => row.getAttribute('tabindex'))).toEqual(before)
+    expect(rows.every(row => !row.hasAttribute('data-company-kbd-row'))).toBe(true)
+    expect(tree.hasAttribute('data-company-kbd-tree')).toBe(false)
+    document.body.innerHTML = ''
+  })
+})

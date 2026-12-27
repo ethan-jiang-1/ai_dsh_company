@@ -78,7 +78,7 @@ describe('subagentchat 页签标题回退（BUG-636）', () => {
         projectionsBySession: {},
       }),
     }, defaultCompanyT)).toBe('Cold Parent Label')
-    expect(subagentChatTitle('dsh-resource://subagentchat/session/c-noparent', {
+    expect(subagentChatTitle('dsh-resource://subagentchat/session/c-noparent?mode=continuable', {
       getSnapshot: () => ({
         byId: {},
         projectionsBySession: {
@@ -260,5 +260,28 @@ describe('BUG-1109：subagentChatTitleFromSnapshot 尊重 ?parent= 与冷父会�
 
     const protoAddr = 'dsh-resource://subagentchat/session/constructor?parent=toString&mode=continuable'
     expect(subagentChatTitle(protoAddr, multiParent, defaultCompanyT)).toBe('成员对话')
+  })
+})
+
+// 负例留证 2026-12-27：root sessionChatAddress 的标题走子代理链 → byId 只有 displayTitle 时显示「成员对话」，BUG-1252 用例红；根地址/缺 title 回退 displayTitle 后绿。BUG-1252
+describe('BUG-1252：根会话地址按 displayTitle 显示，不冒充成员对话', () => {
+  it('BUG-1252：无 ?query 的根会话地址 + displayTitle → 显示 session 标题；子代理缺 label/title 也回退 displayTitle', () => {
+    const rootAddress = 'dsh-resource://subagentchat/session/s-root'
+    const rootSnap = {
+      getSnapshot: () => ({
+        byId: { 's-root': { displayTitle: 'company-workspace' } },
+        projectionsBySession: {},
+      }),
+    }
+    expect(subagentChatTitle(rootAddress, rootSnap, defaultCompanyT)).toBe('company-workspace')
+
+    const childAddress = 'dsh-resource://subagentchat/session/child-dt?parent=p1&mode=continuable'
+    const childSnap = {
+      getSnapshot: () => ({
+        byId: { 'child-dt': { displayTitle: 'Child Display' } },
+        projectionsBySession: { p1: { values: { subagentCatalog: [] } } },
+      }),
+    }
+    expect(subagentChatTitle(childAddress, childSnap, defaultCompanyT)).toBe('Child Display')
   })
 })

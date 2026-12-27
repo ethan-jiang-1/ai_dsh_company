@@ -38,3 +38,10 @@
   font-variant-numeric: tabular-nums;
   color: var(--dsw-alias-label-secondary);
 }
+
+.wk-huddle-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}

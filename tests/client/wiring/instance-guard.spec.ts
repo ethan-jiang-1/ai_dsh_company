@@ -217,3 +217,26 @@ describe('BUG-989：shouldWarn 拒绝非对象 JSON', () => {
     expect(localStorage.getItem(KEY)).toBe('null')
   })
 })
+
+// 负例留证 2026-12-27：instance-guard check() 直接读 localStorage → SecurityError 从 startInstanceGuard 抛出，BUG-1255 用例红；try/catch 降级后绿。BUG-1255
+describe('BUG-1255：localStorage 不可读时 startInstanceGuard 降级', () => {
+  it('BUG-1255：localStorage getter 抛 SecurityError → startInstanceGuard 不抛、无横幅', () => {
+    vi.useFakeTimers()
+    const original = Object.getOwnPropertyDescriptor(window, 'localStorage')
+    let dispose: (() => void) | undefined
+    try {
+      Object.defineProperty(window, 'localStorage', {
+        configurable: true,
+        get() { throw new DOMException('denied', 'SecurityError') },
+      })
+      expect(() => { dispose = startInstanceGuard(document) }).not.toThrow()
+      expect(document.getElementById(BANNER_ID)).toBeNull()
+      expect(() => { vi.advanceTimersByTime(10_000) }).not.toThrow()
+      expect(document.getElementById(BANNER_ID)).toBeNull()
+      expect(() => { dispose?.() }).not.toThrow()
+    } finally {
+      if (original !== undefined) Object.defineProperty(window, 'localStorage', original)
+      else Reflect.deleteProperty(window, 'localStorage')
+    }
+  })
+})
