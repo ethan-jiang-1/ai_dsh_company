@@ -1,12 +1,12 @@
 ---
-status: 调查中
+status: 修复就绪
 severity: P1
 opened: 2026-12-27
 ---
 
 # BUG-1245：authoritative tree 的 running 盖掉 presence 行明确的 failed：遇阻标签与「一键重派」消失
 
-> 严重级别：P1（失败被吞：行源说 failed，tree 说 running → 显示 running）｜发现：2026-12-27｜状态：调查中
+> 严重级别：P1（失败被吞：行源说 failed，tree 说 running → 显示 running）｜发现：2026-12-27｜状态：修复就绪
 >
 > 来源：[用户故事第三轮](../research/user-story-e2e-round3/README.md) · 缺陷总表 [2026-12-27-defect-tally](../research/user-story-e2e-round3/2026-12-27-defect-tally.md)
 
@@ -21,8 +21,8 @@ client 本案现场：mergeExecutiveSeats 的 status 合并。
 ## 复现
 
 ```sh
-cd "$(git rev-parse --show-toplevel)" && npx vitest run --config _backlog/research/user-story-e2e-round3/probes/hunt-desk/hunt-desk-vitest.config.ts _backlog/research/user-story-e2e-round3/probes/hunt-desk/seat-status.spec.tsx -t "probe C" --reporter=verbose
-# row failed + tree running => running（failure hidden, redispatch gone）
+cd "$(git rev-parse --show-toplevel)" && npx vitest run tests/client/ux/company-hub-tabs.spec.ts -t "BUG-1245" --reporter=verbose
+# 修复前（红）：tree running 盖掉 row 明确 failed；修复后（绿）：failed 优先。
 ```
 
 ## 根因与证据

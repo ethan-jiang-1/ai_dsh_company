@@ -1,12 +1,12 @@
 ---
-status: 调查中
+status: 修复就绪
 severity: P2
 opened: 2026-12-27
 ---
 
 # BUG-1246：DelegationFlowPanel 的 stateOf 忽略 terminal 失败：failed/interrupted 节点给 idle 状态点
 
-> 严重级别：P2（同屏判据分裂：terminal Tag 写 failed，StateDot 还是 idle/inactive）｜发现：2026-12-27｜状态：调查中
+> 严重级别：P2（同屏判据分裂：terminal Tag 写 failed，StateDot 还是 idle/inactive）｜发现：2026-12-27｜状态：修复就绪
 >
 > 来源：[用户故事第三轮](../research/user-story-e2e-round3/README.md) · 缺陷总表 [2026-12-27-defect-tally](../research/user-story-e2e-round3/2026-12-27-defect-tally.md)
 
@@ -21,9 +21,8 @@ client 右栏委派流程面板（DelegationFlowPanel）。
 ## 复现
 
 ```sh
-cd "$(git rev-parse --show-toplevel)"
-sed -n '50,56p' packages/company-pack/src/client/tabs/DelegationFlowPanel.tsx
-# stateOf 不检查 node.terminal
+cd "$(git rev-parse --show-toplevel)" && npx vitest run tests/client/tabs/dag-panel.spec.ts -t "BUG-1246" --reporter=verbose
+# 修复前（红）：terminal failed/interrupted 节点给 idle 状态点；修复后（绿）：给 warning。
 ```
 
 ## 根因与证据

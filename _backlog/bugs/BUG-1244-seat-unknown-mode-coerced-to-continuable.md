@@ -1,12 +1,12 @@
 ---
-status: 调查中
+status: 修复就绪
 severity: P2
 opened: 2026-12-27
 ---
 
 # BUG-1244：mergeExecutiveSeats 把 presence 行的 unknown mode 强制成 continuable → 错显示「推门直聊」/错 mode
 
-> 严重级别：P2（判据不一致：tree-only 同 node 是 unknown，row+tree 变 continuable）｜发现：2026-12-27｜状态：调查中
+> 严重级别：P2（判据不一致：tree-only 同 node 是 unknown，row+tree 变 continuable）｜发现：2026-12-27｜状态：修复就绪
 >
 > 来源：[用户故事第三轮](../research/user-story-e2e-round3/README.md) · 缺陷总表 [2026-12-27-defect-tally](../research/user-story-e2e-round3/2026-12-27-defect-tally.md)
 
@@ -21,8 +21,8 @@ client 本案现场：mergeExecutiveSeats 的 mode 归一。
 ## 复现
 
 ```sh
-cd "$(git rev-parse --show-toplevel)" && npx vitest run --config _backlog/research/user-story-e2e-round3/probes/hunt-desk/hunt-desk-vitest.config.ts _backlog/research/user-story-e2e-round3/probes/hunt-desk/seat-status.spec.tsx -t "probe B" --reporter=verbose
-# row + tree node mode unknown → seat.mode = continuable
+cd "$(git rev-parse --show-toplevel)" && npx vitest run tests/client/ux/company-hub-tabs.spec.ts -t "BUG-1244" --reporter=verbose
+# 修复前（红）：row + tree node mode unknown 被强改 continuable；修复后（绿）：保持 unknown。
 ```
 
 ## 根因与证据

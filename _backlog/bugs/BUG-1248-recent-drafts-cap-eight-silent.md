@@ -1,12 +1,12 @@
 ---
-status: 调查中
+status: 修复就绪
 severity: P2
 opened: 2026-12-27
 ---
 
 # BUG-1248：listRecentMotionDrafts 截在 8 条却打印「8 份草稿」：无 capped、最老动议的过程稿先被丢
 
-> 严重级别：P2（静默截断：9+ drafts 看不见，也无「还有 N 份」）｜发现：2026-12-27｜状态：调查中
+> 严重级别：P2（静默截断：9+ drafts 看不见，也无「还有 N 份」）｜发现：2026-12-27｜状态：修复就绪
 >
 > 来源：[用户故事第三轮](../research/user-story-e2e-round3/README.md) · 缺陷总表 [2026-12-27-defect-tally](../research/user-story-e2e-round3/2026-12-27-defect-tally.md)
 
@@ -21,9 +21,8 @@ client 本案现场：边跑边读·过程草稿列表。
 ## 复现
 
 ```sh
-cd "$(git rev-parse --show-toplevel)"
-sed -n '70,120p' packages/company-pack/src/client/tabs/live-matter-desk.tsx
-# MAX_DRAFT_ITEMS = 8；UI :790 只渲染 items.length
+cd "$(git rev-parse --show-toplevel)" && npx vitest run tests/client/ux/company-hub-tabs.spec.ts -t "BUG-1248" --reporter=verbose
+# 修复前（红）：9 份草稿只显示 8 份且无 capped 提示；修复后（绿）：8 条可见 + 「还有 1 份草稿未显示」。
 ```
 
 ## 根因与证据
