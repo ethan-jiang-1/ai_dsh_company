@@ -1,0 +1,616 @@
+/**
+ * Charter, policy, rules-library, and executive-wall sections for Dream Team HQ.
+ *
+ * Pure prop-driven JSX sections preserving every `data-*`, ARIA attribute,
+ * CSS module class, and `t(...)` key verbatim. Zero CJK literals and zero type escapes.
+ */
+import type { Dispatch, ReactNode, SetStateAction } from 'react'
+import type { SessionId } from '@deepseek-ai/dsh-session/types'
+import { Button, Input, Pill, Tag } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import type { CompanyCharterInfo, PolicyLineSummary } from '../../lib/company/charter-docs.ts'
+import type { RoleInterfaceCard } from '../../lib/company/role-interface-card.ts'
+import type { deriveFourBuckets } from '../../lib/company/collaboration-inbox.ts'
+import { RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
+import { isRoleId, ROLE_IDS, type RoleId } from '../../lib/shared/role-copy.ts'
+import type { CompanyKey, CompanyT } from '../locales.ts'
+import { isImeComposing } from '../contract/ime.ts'
+import { CHARTER_READ_LIMIT, INTERFACE_CARD_READ_LIMIT, POLICY_LINES_READ_LIMIT } from '../contract/read-limits.ts'
+import type { useViewerSeats } from '../contract/viewer-seats.ts'
+import { formatStartupOptionLabel } from '../contract/startup-types.ts'
+import { ROLE_MARK } from '../contract/RoleBadge.tsx'
+import { roleText } from '../roles.ts'
+import { cx } from '../contract/cx.ts'
+import roleBadgeCss from '../contract/RoleBadge.module.css'
+import primitivesCss from '../contract/primitives.module.css'
+import s from './company-hq.module.css'
+import uxSharedCss from './ux-shared.module.css'
+import {
+  beginRequestSignoff,
+  beginVerifyRule,
+  resetActionState,
+  updateSignoffDraft,
+  updateVerifyEvidence,
+  type CollaborationBucketActionState,
+  type RulesActionState,
+} from './hq-state.ts'
+import type { HqRoleStatus } from './hq-selectors.ts'
+
+function isPlainEnterKey(event: { readonly key: string; readonly nativeEvent: KeyboardEvent }): boolean {
+  return event.key === 'Enter' && !isImeComposing(event)
+}
+
+export interface HqRuleRecordRow {
+  readonly id: string
+  readonly targetRole: string
+  readonly expectation: string
+  readonly methodSlug?: string | undefined
+}
+
+
+export function HqCharterAndPolicyCards({
+  t,
+  sessionId,
+  charterLoaded,
+  activeCharter,
+  activeCharterTruncated,
+  activePolicyLines,
+  activePolicyFileTruncated,
+  activePolicyItemsTruncated,
+  openWorkspaceFile,
+  onTriggerStarter,
+}: {
+  readonly t: CompanyT
+  readonly sessionId: SessionId
+  readonly charterLoaded: boolean
+  readonly activeCharter: CompanyCharterInfo | null
+  readonly activeCharterTruncated: boolean
+  readonly activePolicyLines: readonly PolicyLineSummary[]
+  readonly activePolicyFileTruncated: boolean
+  readonly activePolicyItemsTruncated: boolean
+  readonly openWorkspaceFile?: ((sessionId: SessionId, path: string) => void) | undefined
+  readonly onTriggerStarter: (prompt: string) => void
+}): ReactNode {
+  return (
+    <div className={cx(s['wk-hq-grid'])}>
+      <section className={cx(s['wk-hq-card'])} data-hq-charter-card="">
+        <div className={cx(s['wk-hq-card-head'])}>
+          <div className={cx(s['wk-hq-card-title'])}>{t('hq.charter.title')}</div>
+          {activeCharter?.isSample === true ? (
+            <Tag tone="info">{t('hq.charter.sampleTag')}</Tag>
+          ) : null}
+        </div>
+        {activeCharterTruncated ? (
+          <div className={cx(primitivesCss['wk-meta'])} data-hq-charter-truncated="">
+            {t('hq.charter.truncated', { limit: CHARTER_READ_LIMIT })}
+          </div>
+        ) : null}
+        {!charterLoaded ? (
+          <div className={cx(s['wk-hq-empty'])}>{t('hq.charter.loading')}</div>
+        ) : activeCharter === null ? (
+          <div className={cx(s['wk-hq-empty'])}>{t('hq.charter.unreadable')}</div>
+        ) : (
+          <dl className={cx(s['wk-hq-kv-list'])}>
+            {activeCharter.company !== '' ? (
+              <div className={cx(s['wk-hq-kv-row'])}>
+                <dt>{t('hq.charter.companyLabel')}</dt>
+                <dd>{activeCharter.company}</dd>
+              </div>
+            ) : null}
+            {activeCharter.productName !== '' ? (
+              <div className={cx(s['wk-hq-kv-row'])}>
+                <dt>{t('hq.charter.productNameLabel')}</dt>
+                <dd>{activeCharter.productName}</dd>
+              </div>
+            ) : null}
+            {activeCharter.productType !== '' ? (
+              <div className={cx(s['wk-hq-kv-row'])}>
+                <dt>{t('hq.charter.productTypeLabel')}</dt>
+                <dd>{formatStartupOptionLabel(activeCharter.productType, t)}</dd>
+              </div>
+            ) : null}
+            {activeCharter.timeZone !== '' ? (
+              <div className={cx(s['wk-hq-kv-row'])}>
+                <dt>{t('hq.charter.timeZoneLabel')}</dt>
+                <dd>{activeCharter.timeZone}</dd>
+              </div>
+            ) : null}
+          </dl>
+        )}
+        <div className={cx(s['wk-hq-card-actions'])}>
+          {openWorkspaceFile !== undefined ? (
+            <Button
+              size="sm"
+              variant="outline"
+              data-hq-open-company-file=""
+              onClick={() => { openWorkspaceFile(sessionId, RUN_BUNDLE_PATHS.company) }}
+            >
+              {t('hq.charter.openFile')}
+            </Button>
+          ) : null}
+          <Button
+            size="sm"
+            variant="ghost"
+            data-hq-ask-ceo-charter=""
+            onClick={() => { onTriggerStarter(t('hq.day0.askCeoPrompt')) }}
+          >
+            {t('hq.charter.askCeoUpdate')}
+          </Button>
+        </div>
+      </section>
+
+      <section className={cx(s['wk-hq-card'])} data-hq-policy-lines-card="">
+        <div className={cx(s['wk-hq-card-head'])}>
+          <div className={cx(s['wk-hq-card-title'])}>{t('hq.policy.title')}</div>
+          {openWorkspaceFile !== undefined ? (
+            <Button
+              size="sm"
+              variant="ghost"
+              data-hq-open-policy-file=""
+              onClick={() => { openWorkspaceFile(sessionId, RUN_BUNDLE_PATHS.policyLines) }}
+            >
+              {t('hq.charter.openFile')}
+            </Button>
+          ) : null}
+        </div>
+        <p className={cx(primitivesCss['wk-meta'])}>{t('hq.policy.subtitle')}</p>
+        {activePolicyFileTruncated ? (
+          <div className={cx(primitivesCss['wk-meta'])} data-hq-policy-truncated="">
+            {t('hq.policy.truncated', { limit: POLICY_LINES_READ_LIMIT })}
+          </div>
+        ) : activePolicyItemsTruncated ? (
+          <div className={cx(primitivesCss['wk-meta'])} data-hq-policy-truncated="">
+            {t('hq.policy.itemsTruncated', { limit: activePolicyLines.length })}
+          </div>
+        ) : null}
+        {!charterLoaded ? (
+          <div className={cx(s['wk-hq-empty'])}>{t('hq.charter.loading')}</div>
+        ) : activePolicyLines.length === 0 ? (
+          <div className={cx(s['wk-hq-empty'])}>{t('hq.policy.empty')}</div>
+        ) : (
+          <ul className={cx(s['wk-hq-policy-list'])}>
+            {activePolicyLines.map((line, idx) => (
+              <li key={`${line.label}:${String(idx)}`} className={cx(s['wk-hq-policy-item'])}>
+                <span className={cx(s['wk-hq-policy-label'])}>{line.label}</span>
+                <span className={cx(s['wk-hq-policy-detail'])}>{line.detail}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </div>
+  )
+}
+
+export function HqRulesLibraryCard({
+  t,
+  primarySeat,
+  rulesFilterRole,
+  setRulesFilterRole,
+  rulesFeedback,
+  setRulesFeedback,
+  openRuleProposalsCount,
+  filteredRules,
+  rulesBusy,
+  isRulesBusyRef,
+  revokingSlug,
+  verifyingId,
+  verifyEvidence,
+  verifyingBusy,
+  setRulesAction,
+  onTriggerEnact,
+  onRevokeRule,
+  onVerifyRule,
+}: {
+  readonly t: CompanyT
+  readonly primarySeat: RoleId
+  readonly rulesFilterRole: RoleId | 'all'
+  readonly setRulesFilterRole: Dispatch<SetStateAction<RoleId | 'all'>>
+  readonly rulesFeedback: string | null
+  readonly setRulesFeedback: Dispatch<SetStateAction<string | null>>
+  readonly openRuleProposalsCount: number
+  readonly filteredRules: readonly HqRuleRecordRow[]
+  readonly rulesBusy: boolean
+  readonly isRulesBusyRef: () => boolean
+  readonly revokingSlug: string | null
+  readonly verifyingId: string | null
+  readonly verifyEvidence: string
+  readonly verifyingBusy: boolean
+  readonly setRulesAction: Dispatch<SetStateAction<RulesActionState>>
+  readonly onTriggerEnact: (defaultRole?: RoleId) => void
+  readonly onRevokeRule: (roleId: string, slug: string) => Promise<void>
+  readonly onVerifyRule: (recordId: string, roleId: string, evidence: string) => Promise<void>
+}): ReactNode {
+  return (
+    <section className={cx(s['wk-hq-card'])} data-hq-rules-library="">
+      <div className={cx(s['wk-hq-card-head'])}>
+        <div>
+          <div className={cx(s['wk-hq-card-title'])}>{t('hq.rules.title')}</div>
+          <p className={cx(primitivesCss['wk-meta'])}>{t('hq.rules.subtitle')}</p>
+        </div>
+        <Button
+          size="sm"
+          variant="primary"
+          data-hq-rules-new=""
+          onClick={() => { onTriggerEnact(rulesFilterRole === 'all' ? primarySeat : rulesFilterRole) }}
+        >
+          {t('hq.rules.newRule')}
+        </Button>
+      </div>
+      <div className={cx(uxSharedCss['wk-hq-role-switcher'])} role="group" aria-label={t('hq.rules.title')}>
+        <Pill
+          active={rulesFilterRole === 'all'}
+          aria-pressed={rulesFilterRole === 'all'}
+          data-hq-rules-filter="all"
+          onClick={() => { setRulesFilterRole('all') }}
+        >
+          {t('hq.rules.allRoles')}
+        </Pill>
+        {ROLE_IDS.map(roleId => (
+          <Pill
+            key={roleId}
+            active={rulesFilterRole === roleId}
+            aria-pressed={rulesFilterRole === roleId}
+            data-hq-rules-filter={roleId}
+            onClick={() => { setRulesFilterRole(roleId) }}
+          >
+            <span className={cx(roleBadgeCss['wk-hq-role-pill'])}>
+              <span className={cx(roleBadgeCss['wk-role-badge'])} data-wk-role={roleId} aria-hidden="true">{ROLE_MARK[roleId]}</span>
+              <span>{roleText(roleId, 'short', t)}</span>
+            </span>
+          </Pill>
+        ))}
+      </div>
+      {rulesFeedback !== null ? (
+        <p className={cx(uxSharedCss['wk-signoff-error'])} role="alert">{rulesFeedback}</p>
+      ) : null}
+      {openRuleProposalsCount > 0 ? (
+        <div className={cx(primitivesCss['wk-meta'])}>
+          {t('hq.rules.pendingCount', { count: openRuleProposalsCount })}
+        </div>
+      ) : null}
+      {filteredRules.length === 0 ? (
+        <div className={cx(s['wk-hq-empty'])}>{t('hq.rules.empty')}</div>
+      ) : (
+        <div className={cx(s['wk-hq-list'])}>
+          {filteredRules.map((rec) => {
+            const slug = rec.methodSlug
+            const roleKey = isRoleId(rec.targetRole) ? rec.targetRole : null
+            const busyKey = slug !== undefined ? `${rec.targetRole}:${slug}` : ''
+            const isVerifying = verifyingId === rec.id
+            return (
+              <div key={rec.id} className={cx(s['wk-hq-rule-entry'])} data-hq-rule-row={rec.id}>
+                <div className={cx(s['wk-hq-row'])}>
+                  {roleKey !== null ? (
+                    <span className={cx(roleBadgeCss['wk-role-badge'])} data-wk-role={roleKey} aria-hidden="true">{ROLE_MARK[roleKey]}</span>
+                  ) : null}
+                  <span className={cx(s['wk-hq-row-label'])} title={rec.expectation}>{rec.expectation}</span>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    disabled={rulesBusy}
+                    data-hq-rule-verify={rec.id}
+                    onClick={() => {
+                      if (isRulesBusyRef() || rulesBusy) return
+                      setRulesFeedback(null)
+                      setRulesAction(isVerifying ? resetActionState() : beginVerifyRule(rec.id, ''))
+                    }}
+                  >
+                    {t('hq.rules.verifyPass')}
+                  </Button>
+                  {slug !== undefined ? (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={rulesBusy}
+                      data-hq-rule-revoke={slug}
+                      onClick={() => { void onRevokeRule(rec.targetRole, slug) }}
+                    >
+                      {revokingSlug === busyKey ? t('hq.rules.revoking') : t('hq.rules.revoke')}
+                    </Button>
+                  ) : null}
+                </div>
+                {isVerifying ? (
+                  <div className={cx(s['wk-hq-rule-verify-form'])} data-hq-rule-verify-form={rec.id}>
+                    <Input
+                      value={verifyEvidence}
+                      onChange={(e) => { setRulesAction(cur => updateVerifyEvidence(cur, e.target.value)) }}
+                      placeholder={t('hq.rules.verifyPlaceholder')}
+                      data-hq-rule-verify-input=""
+                      disabled={verifyingBusy}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Escape') {
+                          e.preventDefault()
+                          if (isRulesBusyRef() || rulesBusy) return
+                          setRulesAction(resetActionState())
+                          setRulesFeedback(null)
+                          return
+                        }
+                        if (e.key === 'Enter' && !isImeComposing(e)) {
+                          e.preventDefault()
+                          void onVerifyRule(rec.id, rec.targetRole, verifyEvidence)
+                        }
+                      }}
+                    />
+                    <Button
+                      size="sm"
+                      variant="primary"
+                      disabled={verifyingBusy}
+                      data-hq-rule-verify-confirm=""
+                      onClick={() => { void onVerifyRule(rec.id, rec.targetRole, verifyEvidence) }}
+                    >
+                      {t('hq.rules.verifyConfirm')}
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      disabled={rulesBusy}
+                      data-hq-rule-verify-cancel=""
+                      onClick={() => {
+                        if (isRulesBusyRef() || rulesBusy) return
+                        setRulesAction(resetActionState())
+                        setRulesFeedback(null)
+                      }}
+                    >
+                      {t('hq.rules.verifyCancel')}
+                    </Button>
+                  </div>
+                ) : null}
+              </div>
+            )
+          })}
+        </div>
+      )}
+    </section>
+  )
+}
+
+export function HqExecutiveWallSection({
+  t,
+  bucketFeedback,
+  roleStatusMap,
+  activeRulesByRole,
+  pendingByRole,
+  viewerSeats,
+  fourBuckets,
+  interfaceCards,
+  truncatedInterfaces,
+  primaryId,
+  primarySessionId,
+  primaryWorkspaceId,
+  bucketBusyKey,
+  isBucketBusyRef,
+  requestingSignoffRole,
+  signoffSlugDraft,
+  signoffLineDraft,
+  signoffSummaryDraft,
+  setBucketAction,
+  startRoleSession,
+  openRoleProfile,
+  selectCultivationRole,
+  onTriggerEnact,
+  onRequestSignoff,
+}: {
+  readonly t: CompanyT
+  readonly bucketFeedback: string | null
+  readonly roleStatusMap: ReadonlyMap<RoleId, HqRoleStatus>
+  readonly activeRulesByRole: ReadonlyMap<RoleId, number>
+  readonly pendingByRole: ReadonlyMap<RoleId, number>
+  readonly viewerSeats: ReturnType<typeof useViewerSeats>
+  readonly fourBuckets: ReturnType<typeof deriveFourBuckets>
+  readonly interfaceCards: Readonly<Partial<Record<RoleId, RoleInterfaceCard>>>
+  readonly truncatedInterfaces: readonly RoleId[]
+  readonly primaryId: SessionId | undefined
+  readonly primarySessionId: SessionId | undefined
+  readonly primaryWorkspaceId: string | undefined
+  readonly bucketBusyKey: string | null
+  readonly isBucketBusyRef: () => boolean
+  readonly requestingSignoffRole: RoleId | null
+  readonly signoffSlugDraft: string
+  readonly signoffLineDraft: string
+  readonly signoffSummaryDraft: string
+  readonly setBucketAction: Dispatch<SetStateAction<CollaborationBucketActionState>>
+  readonly startRoleSession?: ((roleId: RoleId, workspaceId?: string) => void) | undefined
+  readonly openRoleProfile?: ((roleId: RoleId, sessionId?: SessionId) => void) | undefined
+  readonly selectCultivationRole?: ((role: RoleId | null) => void) | undefined
+  readonly onTriggerEnact: (defaultRole?: RoleId) => void
+  readonly onRequestSignoff: (roleId: RoleId) => Promise<void>
+}): ReactNode {
+  return (
+    <section className={cx(s['wk-hq-section'])} data-hq-executives="">
+      <div className={cx(s['wk-hq-section-head'])}>
+        <h2 className={cx(s['wk-hq-section-title'])}>{t('hq.execWallHeading')}</h2>
+        <p className={cx(s['wk-hq-subtitle'])}>{t('hq.execWallSubtitle')}</p>
+      </div>
+      {bucketFeedback !== null ? (
+        <p className={cx(uxSharedCss['wk-signoff-error'])} role="status" data-hq-signoff-feedback="">
+          {bucketFeedback}
+        </p>
+      ) : null}
+      <div className={cx(s['wk-hq-exec-grid'])}>
+        {ROLE_IDS.map((roleId) => {
+          const status = roleStatusMap.get(roleId) ?? 'ready'
+          const statusTone = status === 'running' ? 'info' : status === 'active' ? 'success' : 'outline'
+          const statusKey: CompanyKey = status === 'running'
+            ? 'hq.execStatusRunning'
+            : status === 'active'
+              ? 'hq.execStatusActive'
+              : 'hq.execStatusReady'
+          const activeRuleCount = activeRulesByRole.get(roleId) ?? 0
+          const seat = viewerSeats.seats.find(candidate => candidate.role === roleId)
+          const seatPosition = seat?.position ?? 'local'
+          const localOnly = viewerSeats.mode === 'multi-node' && seatPosition !== 'self'
+          const seatPositionKey: CompanyKey = seatPosition === 'self'
+            ? 'hq.execSeatSelf'
+            : seatPosition === 'remote'
+              ? 'hq.execSeatRemote'
+              : seatPosition === 'unlisted'
+                ? 'hq.execSeatUnlisted'
+                : 'hq.execSeatLocal'
+          const outboundSuggestions = viewerSeats.mode === 'multi-node'
+            ? (fourBuckets.outboundBySeat[roleId] ?? [])
+            : []
+          return (
+            <article key={roleId} className={cx(s['wk-hq-exec-card'])} data-hq-exec-card={roleId}>
+              <div className={cx(s['wk-hq-exec-head'])}>
+                <span className={cx(uxSharedCss['wk-role-avatar'])} data-role={roleId}>{roleText(roleId, 'short', t)}</span>
+                <div className={cx(s['wk-hq-exec-id'])}>
+                  <div className={cx(s['wk-hq-exec-name'])}>{roleText(roleId, 'label', t)}</div>
+                  <div className={cx(s['wk-hq-exec-tags'])}>
+                    {viewerSeats.mode === 'multi-node' ? (
+                      <span data-hq-seat-position={roleId} data-position={seatPosition}>
+                        <Tag tone="outline">{t(seatPositionKey)}</Tag>
+                      </span>
+                    ) : null}
+                    {outboundSuggestions.map(entry => (
+                      <span key={entry.suggestionId} data-hq-outbound-suggestion={roleId}>
+                        <Tag tone={entry.status === 'adopted' ? 'success' : entry.status === 'rejected' ? 'outline' : 'info'}>
+                          {t(`hq.fourBuckets.outbound.${entry.status}`)}
+                        </Tag>
+                      </span>
+                    ))}
+                    {localOnly ? null : <Tag tone={statusTone}>{t(statusKey)}</Tag>}
+                    {!localOnly && activeRuleCount > 0 ? (
+                      <span className={cx(primitivesCss['wk-meta'], uxSharedCss['wk-tabular'])}>{t('hq.execActiveRules', { count: activeRuleCount })}</span>
+                    ) : null}
+                    {!localOnly && (pendingByRole.get(roleId) ?? 0) > 0 ? (
+                      <span className={cx(primitivesCss['wk-meta'], uxSharedCss['wk-tabular'])} data-hq-pending={roleId}>{t('hq.execPendingSuggestions', { count: pendingByRole.get(roleId) ?? 0 })}</span>
+                    ) : null}
+                  </div>
+                </div>
+              </div>
+              <p className={cx(s['wk-hq-exec-charter'])}>{t(`roleProfile.${roleId}.charter`)}</p>
+              {viewerSeats.mode === 'multi-node' && interfaceCards[roleId] !== undefined ? (
+                <div data-hq-interface-card={roleId}>
+                  <div className={cx(primitivesCss['wk-meta'], uxSharedCss['wk-tabular'])} data-hq-interface-count={roleId}>
+                    {t('hq.interface.count', { count: interfaceCards[roleId].adoptedRules })}
+                  </div>
+                  {truncatedInterfaces.includes(roleId) ? (
+                    <div className={cx(primitivesCss['wk-meta'])} data-hq-interface-truncated={roleId}>
+                      {t('hq.interface.truncated', { limit: INTERFACE_CARD_READ_LIMIT })}
+                    </div>
+                  ) : null}
+                  {interfaceCards[roleId].publicTitles.length > 0 ? (
+                    <ul className={cx(s['wk-hq-policy-list'])} data-hq-interface-titles={roleId} aria-label={t('hq.interface.titlesHeading')}>
+                      {interfaceCards[roleId].publicTitles.map((title, idx) => (
+                        <li key={`${roleId}-title-${String(idx)}`} className={cx(primitivesCss['wk-meta'])}>{title}</li>
+                      ))}
+                    </ul>
+                  ) : null}
+                </div>
+              ) : null}
+              <div className={cx(s['wk-hq-exec-actions'])}>
+                {localOnly ? null : (
+                  <Button
+                    size="sm"
+                    variant="primary"
+                    data-hq-start-role={roleId}
+                    onClick={() => { startRoleSession?.(roleId, primaryWorkspaceId) }}
+                  >
+                    {t('hq.execStartSession')}
+                  </Button>
+                )}
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  data-hq-role-profile={roleId}
+                  onClick={() => { openRoleProfile?.(roleId, primarySessionId) }}
+                >
+                  {t('hq.execViewProfile')}
+                </Button>
+                {primaryId !== undefined && viewerSeats.mode === 'multi-node' && seatPosition === 'remote' ? (
+                  <>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      data-hq-suggest-role={roleId}
+                      onClick={() => { onTriggerEnact(roleId) }}
+                    >
+                      {t('hq.execSuggestRule')}
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      disabled={bucketBusyKey !== null}
+                      data-hq-request-signoff={roleId}
+                      onClick={() => {
+                        if (isBucketBusyRef() || bucketBusyKey !== null) return
+                        if (requestingSignoffRole === roleId) {
+                          setBucketAction(resetActionState())
+                        } else {
+                          setBucketAction(beginRequestSignoff(roleId))
+                        }
+                      }}
+                    >
+                      {t('hq.execRequestSignoff')}
+                    </Button>
+                  </>
+                ) : null}
+                {primaryId !== undefined && !localOnly ? (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    data-hq-enact-role={roleId}
+                    onClick={() => { onTriggerEnact(roleId) }}
+                  >
+                    {t('hq.execEnactRule')}
+                  </Button>
+                ) : null}
+                {primaryId !== undefined && !localOnly ? (
+                  <Button
+                    size="sm"
+                    variant="primary"
+                    data-hq-cultivate={roleId}
+                    onClick={() => { selectCultivationRole?.(roleId) }}
+                  >
+                    {t('hq.cultivateRole')}
+                  </Button>
+                ) : null}
+              </div>
+              {primaryId !== undefined && viewerSeats.mode === 'multi-node' && seatPosition === 'remote' && requestingSignoffRole === roleId ? (
+                <div className={cx(s['wk-hq-rule-verify-form'])} data-hq-request-signoff-form={roleId}>
+                  <Input
+                    value={signoffSlugDraft}
+                    onChange={(e) => { setBucketAction(cur => updateSignoffDraft(cur, { slug: e.target.value })) }}
+                    placeholder={t('hq.requestSignoff.slugPlaceholder')}
+                    data-hq-request-signoff-slug={roleId}
+                    disabled={bucketBusyKey !== null}
+                  />
+                  <Input
+                    value={signoffLineDraft}
+                    onChange={(e) => { setBucketAction(cur => updateSignoffDraft(cur, { line: e.target.value })) }}
+                    placeholder={t('hq.requestSignoff.linePlaceholder')}
+                    data-hq-request-signoff-line={roleId}
+                    disabled={bucketBusyKey !== null}
+                  />
+                  <Input
+                    value={signoffSummaryDraft}
+                    onChange={(e) => { setBucketAction(cur => updateSignoffDraft(cur, { summary: e.target.value })) }}
+                    placeholder={t('hq.requestSignoff.summaryPlaceholder')}
+                    data-hq-request-signoff-summary={roleId}
+                    disabled={bucketBusyKey !== null}
+                    onKeyDown={(e) => {
+                      if (isPlainEnterKey(e)) {
+                        e.preventDefault()
+                        void onRequestSignoff(roleId)
+                      }
+                    }}
+                  />
+                  <Button
+                    size="sm"
+                    variant="primary"
+                    disabled={bucketBusyKey !== null || signoffLineDraft.trim() === '' || signoffSummaryDraft.trim() === ''}
+                    data-hq-request-signoff-send={roleId}
+                    onClick={() => { void onRequestSignoff(roleId) }}
+                  >
+                    {t('hq.requestSignoff.send')}
+                  </Button>
+                </div>
+              ) : null}
+            </article>
+          )
+        })}
+      </div>
+    </section>
+  )
+}
+

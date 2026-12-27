@@ -24,6 +24,20 @@ import { cx } from '../contract/cx.ts'
 import { isImeComposing } from '../contract/ime.ts'
 import s from './StrategyPanel.module.css'
 import { errorMessage } from '../../lib/shared/error-message.ts'
+import {
+  beginOrQueueStrategyCommit,
+  completeStrategyCommit,
+  discardStrategyQueue,
+  feedbackForSession,
+  initialStrategyFeedbackState,
+  initialStrategyMutationState,
+  invalidateStrategySession,
+  isCurrentStrategyEpoch,
+  isStrategyBusy,
+  setStrategyErrorFeedback,
+  type StrategyFeedbackState,
+  type StrategyMutationState,
+} from './strategy-panel-state.ts'
 
 export {
   formatStartupOptionLabel,
@@ -251,16 +265,22 @@ export function useStartupFace(store: StartupStore, sessionId: SessionId): Start
 
 export function StrategyPanel(props: StrategyPanelProps): ReactNode {
   const { sessionId, load, save, reset, t } = props
-  const [busy, setBusy] = useState(false)
-  const [errorState, setErrorState] = useState<{ readonly sessionId: SessionId; readonly message: string } | null>(null)
-  const error = errorState?.sessionId === sessionId ? errorState.message : null
+  const [mutation, setMutation] = useState<StrategyMutationState<() => Promise<SaveResult>>>(() => initialStrategyMutationState())
+  const [feedback, setFeedback] = useState<StrategyFeedbackState>(() => initialStrategyFeedbackState())
+  const busy = isStrategyBusy(mutation)
+  const error = feedbackForSession(feedback, sessionId)
   const mountedRef = useRef(true)
   const activeSessionRef = useRef(sessionId)
   activeSessionRef.current = sessionId
-  const inFlightRef = useRef(false)
+  const mutationRef = useRef<StrategyMutationState<() => Promise<SaveResult>>>(mutation)
   const reloadControllerRef = useRef<AbortController | null>(null)
   const skipBlurRef = useRef(false)
   const [resetNonce, setResetNonce] = useState(0)
+
+  const syncMutation = useCallback((next: StrategyMutationState<() => Promise<SaveResult>>): void => {
+    mutationRef.current = next
+    setMutation(next)
+  }, [])
 
   useEffect(() => {
     mountedRef.current = true
@@ -284,38 +304,25 @@ export function StrategyPanel(props: StrategyPanelProps): ReactNode {
     return () => {
       controller.abort()
       if (reloadControllerRef.current === controller) reloadControllerRef.current = null
-      inFlightRef.current = false
       skipBlurRef.current = false
-      setBusy(false)
       // BUG-1211：切走/重载即作废旧 epoch 的 finally 与排队动作（A→B→A 的旧 save 不得解新 save 的 busy）。
-      commitEpochRef.current += 1
-      pendingCommitRef.current = []
+      syncMutation(invalidateStrategySession(mutationRef.current))
     }
-  }, [reload])
+  }, [reload, syncMutation])
 
-  const commitEpochRef = useRef(0)
-  // BUG-1234：在途保存的待办是队列（单槽会让连选两项时前一项被后一项静默覆盖）。
-  const pendingCommitRef = useRef<Array<{ readonly sessionId: SessionId; readonly action: () => Promise<SaveResult> }>>([])
-
-  const commit = useCallback(async (action: () => Promise<SaveResult>): Promise<void> => {
-    if (inFlightRef.current) {
-      // BUG-1192：wiki blur 自动保存期间同级 select 不再 disabled；选中后的改动排队，等当前保存结束再跑。
-      pendingCommitRef.current.push({ sessionId, action })
-      return
-    }
-    const targetSession = sessionId
-    // BUG-1211：用 epoch 而不是 session-id 相等做 guard——A→B→A 后旧 save 的 finally 不得解掉新 save 的 busy。
-    const epoch = ++commitEpochRef.current
-    inFlightRef.current = true
-    setBusy(true)
-    setErrorState(null)
+  const runCommit = useCallback(async (
+    targetSession: SessionId,
+    epoch: number,
+    action: () => Promise<SaveResult>,
+  ): Promise<void> => {
+    setFeedback(initialStrategyFeedbackState())
     try {
       const result = await action()
-      if (!mountedRef.current || commitEpochRef.current !== epoch) return
+      if (!mountedRef.current || !isCurrentStrategyEpoch(mutationRef.current, epoch)) return
       if (!result.ok) {
         // 盲审 blocker：保存失败时丢弃排队动作（不能让它自动执行并清掉失败提示）。
-        pendingCommitRef.current = []
-        setErrorState({ sessionId: targetSession, message: result.message })
+        syncMutation(discardStrategyQueue(mutationRef.current, epoch))
+        setFeedback(setStrategyErrorFeedback(targetSession, result.message))
         return
       }
       reloadControllerRef.current?.abort()
@@ -323,20 +330,29 @@ export function StrategyPanel(props: StrategyPanelProps): ReactNode {
       reloadControllerRef.current = controller
       await load(targetSession, controller.signal)
     } catch (cause) {
-      if (!mountedRef.current || commitEpochRef.current !== epoch) return
-      pendingCommitRef.current = []
-      setErrorState({ sessionId: targetSession, message: errorMessage(cause) })
+      if (!mountedRef.current || !isCurrentStrategyEpoch(mutationRef.current, epoch)) return
+      syncMutation(discardStrategyQueue(mutationRef.current, epoch))
+      setFeedback(setStrategyErrorFeedback(targetSession, errorMessage(cause)))
     } finally {
-      if (mountedRef.current && commitEpochRef.current === epoch) {
-        inFlightRef.current = false
-        setBusy(false)
-        const pending = pendingCommitRef.current.shift()
-        if (pending !== undefined && pending.sessionId === activeSessionRef.current) {
-          void commit(pending.action)
+      if (mountedRef.current && isCurrentStrategyEpoch(mutationRef.current, epoch)) {
+        const next = completeStrategyCommit(mutationRef.current, epoch, activeSessionRef.current)
+        syncMutation(next.state)
+        if (next.nextCommit !== null && next.state.kind === 'saving') {
+          void runCommit(next.nextCommit.sessionId, next.state.epoch, next.nextCommit.action)
         }
       }
     }
-  }, [load, sessionId])
+  }, [load, syncMutation])
+
+  const commit = useCallback((action: () => Promise<SaveResult>): void => {
+    const transition = beginOrQueueStrategyCommit(mutationRef.current, sessionId, action)
+    syncMutation(transition.state)
+    if (transition.startedEpoch === null) {
+      // BUG-1192/1234：在途保存期间改动进入 FIFO 队列，等当前保存结束再跑。
+      return
+    }
+    void runCommit(sessionId, transition.startedEpoch, action)
+  }, [runCommit, sessionId, syncMutation])
 
   const optionsUnreadable = face.optionsProblem === 'unreadable'
   // BUG-1235：options 读坏（EMPTY）不是「内容里没有这个值」——此时不判 invalid，只出 unreadable 横幅。
@@ -387,8 +403,8 @@ export function StrategyPanel(props: StrategyPanelProps): ReactNode {
             templatePath={face.options.wikiTemplate}
             skipBlurRef={skipBlurRef}
             resetNonce={resetNonce}
-            onPick={(field, value) => { void commit(() => save(sessionId, field, value)) }}
-            onWiki={(value) => { void commit(() => save(sessionId, 'wiki', value)) }}
+            onPick={(field, value) => { commit(() => save(sessionId, field, value)) }}
+            onWiki={(value) => { commit(() => save(sessionId, 'wiki', value)) }}
           />
         ))}
         <p className={cx(s['wk-strategy-hint'])}>{t('strategy.hint.noSave')}</p>
@@ -402,7 +418,7 @@ export function StrategyPanel(props: StrategyPanelProps): ReactNode {
           onClick={() => {
             skipBlurRef.current = false
             setResetNonce(value => value + 1)
-            void commit(() => reset(sessionId))
+            commit(() => reset(sessionId))
           }}
         >
           {t('strategy.reset')}

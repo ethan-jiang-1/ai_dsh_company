@@ -5,7 +5,7 @@
     "packages/company-pack/src/client/contract/attention-history.ts": 1,
     "packages/company-pack/src/client/startup/StrategyButton.tsx": 1,
     "packages/company-pack/src/client/ux/ambient-chrome.tsx": 1,
-    "packages/company-pack/src/client/ux/company-hq.tsx": 2,
+    "packages/company-pack/src/client/ux/company-hq.tsx": 1,
     "packages/company-pack/src/client/ux/company-resources.tsx": 1,
     "packages/company-pack/src/client/ux/company-turn-tail.tsx": 1,
     "packages/company-pack/src/client/ux/contextual-actions.tsx": 1,

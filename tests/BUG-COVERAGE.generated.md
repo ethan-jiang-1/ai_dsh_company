@@ -147,6 +147,7 @@
 | tests/client/contract/company-data-lifecycle.spec.ts | 3 | 582、624、1243 |
 | tests/client/cultivation/cultivation-context.spec.ts | 3 | 405、415、500 |
 | tests/client/i18n/locales.spec.ts | 3 | 391、447、1250 |
+| tests/client/startup/strategy-panel-state.spec.ts | 3 | 394、1192、1211 |
 | tests/client/tabs/panel-frame.spec.ts | 3 | 391、398、403 |
 | tests/client/ux/company-turn-tail.spec.ts | 3 | 399、417、599 |
 | tests/client/wiring/member-navigation.spec.ts | 3 | 464、602、621 |
@@ -225,6 +226,7 @@
 | tests/client/preset-picker/picker-store-edge-paths.spec.ts | 1 | 1104 |
 | tests/client/tabs/attention-tab-edge-paths.spec.ts | 1 | 1045 |
 | tests/client/ui/styles-contrast.spec.ts | 1 | 609 |
+| tests/client/ux/hq-state-machine.spec.ts | 1 | 1212 |
 | tests/client/ux/register-s1-ux.spec.ts | 1 | 554 |
 | tests/client/wiring/attention-stream-cap-round3.spec.ts | 1 | 1217 |
 | tests/client/wiring/viewer-seats.spec.ts | 1 | 828 |
@@ -695,7 +697,7 @@
 | 391 | 2026-11-15 | tests/client/cultivation/cultivation-copy.spec.ts；tests/client/i18n/locales.spec.ts；tests/client/tabs/panel-frame.spec.ts |
 | 392 | 2026-11-15 | tests/client/ux/signoff-card.spec.ts |
 | 393 | 2026-11-15 | tests/client/startup/command-scope-hint.spec.ts；tests/client/ux/ambient-chrome.spec.ts；tests/client/ux/company-hq.spec.ts；tests/client/ux/contextual-actions.spec.ts；tests/client/wiring/company-context-wiring.spec.ts |
-| 394 | 2026-11-15 | tests/client/contract/workspace-text.spec.ts；tests/client/startup/startup-handlers.spec.ts；tests/client/startup/strategy-panel.spec.ts；tests/client/ui/brand.spec.ts |
+| 394 | 2026-11-15 | tests/client/contract/workspace-text.spec.ts；tests/client/startup/startup-handlers.spec.ts；tests/client/startup/strategy-panel-state.spec.ts；tests/client/startup/strategy-panel.spec.ts；tests/client/ui/brand.spec.ts |
 | 395 | 2026-11-15 | tests/client/tabs/dag-panel.spec.ts；tests/client/tabs/deliverables-tab-states.spec.ts |
 | 396 | 2026-11-15 | tests/client/cultivation/cultivation-compose-context.spec.ts；tests/client/cultivation/cultivation-context-picker.spec.ts |
 | 397 | 2026-11-15 | tests/client/cultivation/cultivation-board-actions.spec.ts；tests/client/cultivation/cultivation-compose-context.spec.ts；tests/client/tabs/dag-panel.spec.ts；tests/client/wiring/instance-guard.spec.ts |
@@ -1452,7 +1454,7 @@
 | 1189 | 2026-11-15 | tests/client/ux/company-hq.spec.ts |
 | 1190 | 2026-11-15 | tests/client/ux/company-hq.spec.ts |
 | 1191 | 2026-11-15 | tests/client/ux/company-hq.spec.ts |
-| 1192 | 2026-11-15 | tests/client/startup/strategy-panel.spec.ts |
+| 1192 | 2026-11-15 | tests/client/startup/strategy-panel-state.spec.ts；tests/client/startup/strategy-panel.spec.ts |
 | 1193 | 2026-11-15 | tests/client/ux/signoff-card.spec.ts |
 | 1194 | 2026-11-15 | tests/client/ux/company-hq.spec.ts |
 | 1195 | 2026-11-15 | tests/client/ux/company-hq.spec.ts |
@@ -1471,8 +1473,8 @@
 | 1208 | 2026-12-27 | tests/client/preset-picker/curated-preset-picker.spec.ts |
 | 1209 | 2026-12-27 | tests/client/preset-picker/curated-preset-picker.spec.ts |
 | 1210 | 2026-12-27 | tests/client/preset-picker/curated-preset-picker.spec.ts |
-| 1211 | 2026-12-27 | tests/client/startup/strategy-panel.spec.ts |
-| 1212 | 2026-12-27 | tests/client/ux/company-hq-round3.spec.tsx |
+| 1211 | 2026-12-27 | tests/client/startup/strategy-panel-state.spec.ts；tests/client/startup/strategy-panel.spec.ts |
+| 1212 | 2026-12-27 | tests/client/ux/company-hq-round3.spec.tsx；tests/client/ux/hq-state-machine.spec.ts |
 | 1213 | 2026-12-27 | tests/client/wiring/attention-round3.spec.ts |
 | 1214 | 2026-12-27 | tests/client/ux/company-hq-round3.spec.tsx |
 | 1215 | 2026-12-27 | tests/client/ux/company-hq-round3.spec.tsx |

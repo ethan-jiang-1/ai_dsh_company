@@ -10,6 +10,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { zh, type CompanyKey, type CompanyT } from '../../../packages/company-pack/src/client/locales.ts'
+import type { RoleId } from '../../../packages/company-pack/src/lib/shared/role-copy.ts'
 import { createStartupStore } from '../../../packages/company-pack/src/client/contract/startup-store.ts'
 import { createViewerSeatsStore } from '../../../packages/company-pack/src/client/contract/viewer-seats.ts'
 import { CompanyHqPage, createHqSectionStore, type HqSection } from '../../../packages/company-pack/src/client/ux/company-hq.tsx'
@@ -271,6 +272,267 @@ describe('B1-a · interface.md eof=false 仍出名片并带截断边界（BUG-12
       expect(host.querySelector('[data-hq-interface-titles="cfo"]')?.textContent).toContain('Margin floor check')
       const truncated = host.querySelector('[data-hq-interface-truncated="cfo"]')
       expect(truncated?.textContent).toContain(zh['hq.interface.truncated'].replace('{limit}', String(INTERFACE_CARD_READ_LIMIT)))
+    } finally {
+      await act(async () => { root.unmount() })
+      host.remove()
+    }
+  })
+})
+
+describe('HQ 动作失败与边界分支覆盖', () => {
+  it('rules library：verify 空依据 / 失败 / 抛错、revoke 失败 / 抛错，以及无 openInlineCoaching 时回退切换培养区', async () => {
+    const hqStore = createHqSectionStore()
+    hqStore.select('strategy')
+    const recordText = [
+      '---',
+      'schema: 2',
+      'kind: correction',
+      'targetRole: ceo',
+      'proposerRole: ceo',
+      'proposerKind: human',
+      'source: chairman',
+      'status: adopted',
+      'methodSlug: rule-alpha',
+      'createdAt: 2026-12-20T00:00:00.000Z',
+      'decidedAt: 2026-12-20T00:00:00.000Z',
+      'expectation: Always verify unit economics first.',
+      '---',
+      'Always verify unit economics first.',
+    ].join('\n')
+    const runMock = vi.fn(async (_line: string) => ({ ok: false as const, text: 'denied by host' }))
+    const cultivationFiles = {
+      listJournal: vi.fn(async () => []),
+      readHead: vi.fn(async () => null),
+      listRecords: vi.fn(async () => ({ ok: true as const, names: ['rec-1.md'] })),
+      readRecordHead: vi.fn(async () => recordText),
+      readRecord: vi.fn(async () => ({ ok: true as const, eof: true, text: recordText })),
+    }
+    const selectSection = vi.fn((s: HqSection) => { hqStore.select(s) })
+    const selectCultivationRole = vi.fn((r: RoleId | null) => { hqStore.selectCultivationRole(r) })
+    const session = { id: 's-1' as SessionId, cwd: '/ws', blank: false, projectionValues: { agentPreset: 'ceo' } }
+    const { host, root } = await mount(createElement(CompanyHqPage, baseProps(makeT(zh), {
+      useHqSection: <S,>(sel: (v: HqSection) => S) => sel(hqStore.store.getSnapshot()),
+      useSessions: <S,>(sel: (v: { byId: Record<string, unknown>; projectionsBySession: Record<string, unknown> }) => S) =>
+        sel({ byId: { 's-1': session }, projectionsBySession: {} }),
+      selectSection,
+      selectCultivationRole,
+      cultivationFiles,
+      cultivationActions: () => ({ run: runMock }),
+    })))
+    try {
+      await flush()
+      const verifyBtn = host.querySelector('[data-hq-rule-verify="rec-1"]') as HTMLButtonElement | null
+      expect(verifyBtn).not.toBeNull()
+      await act(async () => { verifyBtn!.click() })
+      const confirmBtn = host.querySelector('[data-hq-rule-verify-confirm]') as HTMLButtonElement
+      await act(async () => { confirmBtn.click() })
+      expect(host.textContent).toContain(zh['hq.rules.verifyEvidenceRequired'])
+
+      const input = host.querySelector('[data-hq-rule-verify-input]') as HTMLInputElement
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, 'checked Q4 deck')
+        input.dispatchEvent(new Event('input', { bubbles: true }))
+      })
+      await act(async () => { confirmBtn.click() })
+      await flush()
+      expect(host.textContent).toContain('denied by host')
+
+      runMock.mockRejectedValueOnce(new Error('verify boom'))
+      await act(async () => { confirmBtn.click() })
+      await flush()
+      expect(host.textContent).toContain('verify boom')
+
+      runMock.mockRejectedValueOnce('verify string fail')
+      await act(async () => { confirmBtn.click() })
+      await flush()
+      expect(host.textContent).toContain('verify string fail')
+
+      await act(async () => { (host.querySelector('[data-hq-rule-verify-cancel]') as HTMLButtonElement).click() })
+      runMock.mockResolvedValueOnce({ ok: false as const, text: 'revoke denied' })
+      await act(async () => { (host.querySelector('[data-hq-rule-revoke="rule-alpha"]') as HTMLButtonElement).click() })
+      await flush()
+      expect(host.textContent).toContain('revoke denied')
+
+      runMock.mockRejectedValueOnce(new Error('revoke boom'))
+      await act(async () => { (host.querySelector('[data-hq-rule-revoke="rule-alpha"]') as HTMLButtonElement).click() })
+      await flush()
+      expect(host.textContent).toContain('revoke boom')
+
+      runMock.mockRejectedValueOnce('revoke string fail')
+      await act(async () => { (host.querySelector('[data-hq-rule-revoke="rule-alpha"]') as HTMLButtonElement).click() })
+      await flush()
+      expect(host.textContent).toContain('revoke string fail')
+
+      await act(async () => { (host.querySelector('[data-hq-rules-new]') as HTMLButtonElement).click() })
+      expect(selectCultivationRole).toHaveBeenCalledWith('ceo')
+      expect(selectSection).toHaveBeenCalledWith('cultivation')
+    } finally {
+      await act(async () => { root.unmount() })
+      host.remove()
+    }
+  })
+
+  it('four buckets：duty-correct / adopt / reject 失败与 pulse 抛错均如实写入 feedback', async () => {
+    const hqStore = createHqSectionStore()
+    hqStore.select('overview')
+    const viewerSeatsStore = createViewerSeatsStore()
+    expect(viewerSeatsStore.applyText(JSON.stringify({
+      enabled: true,
+      self: 'ceo',
+      seats: { cfo: { mode: 'remote', node: 'cfo-1', url: 'http://127.0.0.1:4101' } },
+    }))).toBe(true)
+    const inboxJson = JSON.stringify({
+      v: 1,
+      updatedAt: '2026-12-19T03:00:00Z',
+      dutyAnswered: [
+        {
+          consultId: 'c-done',
+          dutySessionId: 'duty-done-1',
+          fromSeat: 'cfo',
+          threadKey: 't2',
+          promptSummary: 'Overnight cash question',
+          replySummary: 'Shared cash band',
+          status: 'tier1-answered',
+          updatedAt: '2026-12-19T02:00:00Z',
+        },
+      ],
+      suggestions: [
+        {
+          hubMessageId: 'm-1',
+          suggestionId: 's-1',
+          fromSeat: 'cfo',
+          expectation: 'Lead with cash impact',
+          body: 'Check runway first',
+          chairmanPinned: true,
+          localRecordId: 'rec-s1',
+          status: 'open',
+          createdAt: '2026-12-19T03:00:00Z',
+        },
+      ],
+      outboundSuggestions: [],
+      signoffRequests: [],
+      corrections: [],
+    })
+    const runMock = vi.fn(async (_line: string) => ({ ok: false as const, text: 'bucket denied' }))
+    const readWorkspaceFile = vi.fn(async (_sid: SessionId, path: string) => {
+      if (path === '.dsh-company/collaboration-inbox.json') return { ok: true as const, eof: true, text: inboxJson }
+      return { ok: false as const, reason: 'missing' }
+    })
+    const session = { id: 's-ceo' as SessionId, cwd: '/ws', blank: false, projectionValues: { agentPreset: 'ceo' } }
+    const { host, root } = await mount(createElement(CompanyHqPage, baseProps(makeT(zh), {
+      useHqSection: <S,>(sel: (v: HqSection) => S) => sel(hqStore.store.getSnapshot()),
+      useSessions: <S,>(sel: (v: { byId: Record<string, unknown>; projectionsBySession: Record<string, unknown> }) => S) =>
+        sel({ byId: { 's-ceo': session }, projectionsBySession: {} }),
+      selectSection: (s: HqSection) => { hqStore.select(s) },
+      readWorkspaceFile,
+      viewerSeatsStore,
+      cultivationActions: () => ({ run: runMock }),
+    })))
+    try {
+      await flush()
+      await act(async () => { (host.querySelector('[data-hq-duty-correct-toggle="c-done"]') as HTMLButtonElement).click() })
+      const corrInput = host.querySelector('[data-hq-duty-correct-input="c-done"]') as HTMLInputElement
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(corrInput, 'fix band')
+        corrInput.dispatchEvent(new Event('input', { bubbles: true }))
+      })
+      runMock.mockResolvedValueOnce({ ok: false as const, text: 'correct failed' })
+      await act(async () => { (host.querySelector('[data-hq-duty-correct-send="c-done"]') as HTMLButtonElement).click() })
+      await flush()
+      expect(host.textContent).toContain('correct failed')
+
+      runMock.mockResolvedValueOnce({ ok: false as const, text: 'adopt failed' })
+      await act(async () => { (host.querySelector('[data-hq-suggestion-adopt="rec-s1"]') as HTMLButtonElement).click() })
+      await flush()
+      expect(host.textContent).toContain('adopt failed')
+
+      await act(async () => { (host.querySelector('[data-hq-suggestion-reject-toggle="rec-s1"]') as HTMLButtonElement).click() })
+      const rejInput = host.querySelector('[data-hq-suggestion-reject-input="rec-s1"]') as HTMLInputElement
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(rejInput, 'not now')
+        rejInput.dispatchEvent(new Event('input', { bubbles: true }))
+      })
+      runMock.mockResolvedValueOnce({ ok: false as const, text: 'reject failed' })
+      await act(async () => { (host.querySelector('[data-hq-suggestion-reject="rec-s1"]') as HTMLButtonElement).click() })
+      await flush()
+      expect(host.textContent).toContain('reject failed')
+
+      runMock.mockRejectedValueOnce(new Error('pulse boom'))
+      await act(async () => { (host.querySelector('[data-hq-pulse-toggle]') as HTMLButtonElement).click() })
+      await flush()
+      expect(host.textContent).toContain('pulse boom')
+
+      runMock.mockRejectedValueOnce('pulse string fail')
+      await act(async () => { (host.querySelector('[data-hq-pulse-toggle]') as HTMLButtonElement).click() })
+      await flush()
+      expect(host.textContent).toContain('pulse string fail')
+    } finally {
+      await act(async () => { root.unmount() })
+      host.remove()
+    }
+  })
+
+  it('request-signoff：非法 line（含 ::）、非法 slug 与 host 拒绝均被拦截并给出反馈', async () => {
+    const hqStore = createHqSectionStore()
+    hqStore.select('cultivation')
+    const viewerSeatsStore = createViewerSeatsStore()
+    expect(viewerSeatsStore.applyText(JSON.stringify({
+      enabled: true,
+      self: 'ceo',
+      seats: { cfo: { mode: 'remote', node: 'cfo-1', url: 'http://127.0.0.1:4101' } },
+    }))).toBe(true)
+    const runMock = vi.fn<(_line: string) => Promise<{ ok: true; text: string } | { ok: false; text: string }>>(
+      async () => ({ ok: false, text: 'signoff rejected' }),
+    )
+    const openInlineCoaching = vi.fn()
+    const session = { id: 's-ceo' as SessionId, cwd: '/ws', blank: false, projectionValues: { agentPreset: 'ceo' } }
+    const { host, root } = await mount(createElement(CompanyHqPage, baseProps(makeT(zh), {
+      useHqSection: <S,>(sel: (v: HqSection) => S) => sel(hqStore.store.getSnapshot()),
+      useSessions: <S,>(sel: (v: { byId: Record<string, unknown>; projectionsBySession: Record<string, unknown> }) => S) =>
+        sel({ byId: { 's-ceo': session }, projectionsBySession: {} }),
+      selectSection: (s: HqSection) => { hqStore.select(s) },
+      viewerSeatsStore,
+      openInlineCoaching,
+      cultivationActions: () => ({ run: runMock }),
+    })))
+    try {
+      await flush()
+      const setVal = async (el: HTMLInputElement, val: string): Promise<void> => {
+        await act(async () => {
+          Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(el, val)
+          el.dispatchEvent(new Event('input', { bubbles: true }))
+        })
+      }
+      await act(async () => { (host.querySelector('[data-hq-enact-role="ceo"]') as HTMLButtonElement).click() })
+      expect(openInlineCoaching).toHaveBeenCalledWith({ sessionId: 's-ceo', defaultRole: 'ceo' })
+
+      await act(async () => { (host.querySelector('[data-hq-request-signoff="cfo"]') as HTMLButtonElement).click() })
+      const slugInput = host.querySelector('[data-hq-request-signoff-slug="cfo"]') as HTMLInputElement
+      const lineInput = host.querySelector('[data-hq-request-signoff-line="cfo"]') as HTMLInputElement
+      const summaryInput = host.querySelector('[data-hq-request-signoff-summary="cfo"]') as HTMLInputElement
+      const sendBtn = host.querySelector('[data-hq-request-signoff-send="cfo"]') as HTMLButtonElement
+
+      await setVal(lineInput, 'bad :: line')
+      await setVal(summaryInput, 'approve')
+      await act(async () => { sendBtn.click() })
+      expect(host.textContent).toContain(zh['hq.requestSignoff.invalidLine'])
+
+      await setVal(lineInput, 'budget')
+      await setVal(slugInput, 'BAD SLUG!')
+      await act(async () => { sendBtn.click() })
+      expect(host.textContent).toContain(zh['hq.requestSignoff.invalidSlug'])
+
+      await setVal(slugInput, 'q4-plan')
+      await act(async () => { sendBtn.click() })
+      await flush()
+      expect(host.textContent).toContain('signoff rejected')
+      expect(runMock).toHaveBeenCalledTimes(1)
+
+      runMock.mockResolvedValueOnce({ ok: true as const, text: 'signoff sent' })
+      await act(async () => { sendBtn.click() })
+      await flush()
+      expect(host.textContent).toContain('signoff sent')
+      expect(host.querySelector('[data-hq-request-signoff-form="cfo"]')).toBeNull()
     } finally {
       await act(async () => { root.unmount() })
       host.remove()

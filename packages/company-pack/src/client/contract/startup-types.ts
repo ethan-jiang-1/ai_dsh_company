@@ -22,10 +22,12 @@ export interface StrategyPanelInjected {
   readonly t: CompanyT
 }
 
-/** StrategyPanel 页签体 props = 槽运行时 + 注入面。 */
-export type StrategyPanelProps = PropsRuntime<'sidebar.right.pane.tab'> & StrategyPanelInjected & {
-  readonly compact?: boolean | undefined
-}
+/** StrategyPanel 页签体 props = 槽运行时最小面 + 注入面（与 DeliverablesTabProps / LedgerTabProps 同构）。 */
+export type StrategyPanelProps =
+  Pick<PropsRuntime<'sidebar.right.pane.tab'>, 'sessionId' | 'useTabInfo'>
+  & Partial<Pick<PropsRuntime<'sidebar.right.pane.tab'>, 'useProjection' | 'useSessions'>>
+  & StrategyPanelInjected
+  & { readonly compact?: boolean | undefined }
 
 /** 已知启动策略枚举 → 双语人话文案 key（未知未来 id 自动原样回退，不破坏换产品类型扩展性）。 */
 const STARTUP_OPTION_LABELS: Readonly<Record<string, CompanyKey>> = {

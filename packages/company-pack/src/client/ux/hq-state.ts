@@ -11,6 +11,74 @@ import type { RoleId } from '../../lib/shared/role-copy.ts'
 import type { CompanyKey } from '../locales.ts'
 import { isNonCompanyPreset, isSubagentEntry, type ProjectionBag } from '../contract/workspace-text.ts'
 import { isWorkshopSessionTitle } from '../contract/workshop-sessions.ts'
+import type { PendingAcrossSessions } from '../contract/attention-history.ts'
+
+export const EMPTY_HISTORY_STATE: PendingAcrossSessions = {
+  items: [],
+  asksCapped: 0,
+  scanned: 0,
+  failed: 0,
+  window: 'none',
+}
+
+/** Closed discriminated union replacing separate `historyState` + `historyLoading` booleans. */
+export type HqHistoryScanState =
+  | { readonly kind: 'disabled' }
+  | { readonly kind: 'loading'; readonly idsKey: string; readonly lastKnown: PendingAcrossSessions }
+  | { readonly kind: 'ready'; readonly idsKey: string; readonly data: PendingAcrossSessions }
+
+export function initialHistoryScanState(hasPageHistory: boolean): HqHistoryScanState {
+  return hasPageHistory
+    ? { kind: 'loading', idsKey: '', lastKnown: EMPTY_HISTORY_STATE }
+    : { kind: 'disabled' }
+}
+
+export function disableHistoryScan(): HqHistoryScanState {
+  return { kind: 'disabled' }
+}
+
+export function beginHistoryScan(prev: HqHistoryScanState, idsKey: string): HqHistoryScanState {
+  const prevKey = prev.kind === 'disabled' ? null : prev.idsKey
+  const prevData = prev.kind === 'ready'
+    ? prev.data
+    : prev.kind === 'loading'
+      ? prev.lastKnown
+      : EMPTY_HISTORY_STATE
+  return {
+    kind: 'loading',
+    idsKey,
+    lastKnown: prevKey === idsKey ? prevData : EMPTY_HISTORY_STATE,
+  }
+}
+
+export function finishHistoryScan(idsKey: string, data: PendingAcrossSessions): HqHistoryScanState {
+  return { kind: 'ready', idsKey, data }
+}
+
+export function failHistoryScan(idsKey: string, targetCount: number): HqHistoryScanState {
+  return {
+    kind: 'ready',
+    idsKey,
+    data: { items: [], asksCapped: 0, scanned: 0, failed: targetCount, window: 'none' },
+  }
+}
+
+export function historyDataOf(state: HqHistoryScanState): PendingAcrossSessions {
+  if (state.kind === 'ready') return state.data
+  if (state.kind === 'loading') return state.lastKnown
+  return EMPTY_HISTORY_STATE
+}
+
+export function isHistoryScanInFlight(
+  state: HqHistoryScanState,
+  useSharedHistory: boolean,
+  hasTargetsAndReader: boolean,
+): boolean {
+  if (useSharedHistory || !hasTargetsAndReader) return false
+  if (state.kind === 'loading') return true
+  if (state.kind === 'disabled') return false
+  return state.data.scanned === 0 && state.data.failed === 0 && state.data.items.length === 0
+}
 
 /** Charter & policy-line loading state keyed by `<primaryId>::<primaryCwd>`. */
 export type CharterLoadState =

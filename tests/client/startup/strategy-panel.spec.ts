@@ -10,13 +10,14 @@
 import { readdirSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { act, createElement, type ComponentProps } from 'react'
+import { act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { StrategyButton } from '../../../packages/company-pack/src/client/startup/StrategyButton.tsx'
 import strategyButtonCss from '../../../packages/company-pack/src/client/startup/StrategyButton.module.css'
-import { formatCheckedAt, formatStartupOptionLabel, StrategyPanel } from '../../../packages/company-pack/src/client/startup/StrategyPanel.tsx'
+import { formatCheckedAt, formatStartupOptionLabel, StrategyPanel, type SaveResult } from '../../../packages/company-pack/src/client/startup/StrategyPanel.tsx'
+import type { SidebarRightTabInfo } from '@deepseek-ai/dsh-client-ui-sidebar-right/client'
 import strategyPanelCss from '../../../packages/company-pack/src/client/startup/StrategyPanel.module.css'
 import { createStartupStore, type StartupStore } from '../../../packages/company-pack/src/client/contract/startup-store.ts'
 import { registerEmbeddedWorkshopSession } from '../../../packages/company-pack/src/client/contract/workshop-sessions.ts'
@@ -738,7 +739,7 @@ describe('StrategyButton', () => {
             store,
             load: neverResolveLoad,
             save: async () => ({ ok: true }),
-            reset: async () => ({ ok: true }),
+            reset: async () => ({ ok: true as const }),
             useTabInfo: () => ({ tab: { id: 'tab-s', contentId: 'dsh-company-pack/strategy' } }),
             floatTab: () => {},
             unfloatTab: () => {},
@@ -932,9 +933,27 @@ describe('B4 · StrategyPanel 交互状态机（BUG-1192 / BUG-1211）', () => {
     options: { ...EMPTY_STARTUP_OPTIONS, productTypes: ['alpha', 'beta'], deliveryModes: [] },
   })
 
+  function makeTabInfo(contentId = 'dsh-company-pack/strategy'): SidebarRightTabInfo {
+    const controller = new AbortController()
+    return {
+      sidebar: { expanded: true, fullscreen: false },
+      panel: { id: 'pane-1' as SidebarRightTabInfo['panel']['id'], isFloating: false },
+      tab: {
+        id: 'tab-1' as SidebarRightTabInfo['tab']['id'],
+        kind: contentId,
+        title: 'Strategy',
+        contentId,
+        visible: true,
+        navigation: { address: contentId, params: undefined, revision: 1 },
+        signal: controller.signal,
+        actions: { bindCommands: () => () => {}, openResource: () => {}, openTab: () => {}, close: () => {} },
+      },
+    }
+  }
+
   async function mountPanel(
     store: StartupStore,
-    save: (sessionId: string, field: string, value: string | null) => Promise<{ ok: boolean }>,
+    save: (sessionId: string, field: string, value: string | null) => Promise<SaveResult>,
     sessionId = 'session-1',
   ): Promise<HTMLElement> {
     const host = document.createElement('div')
@@ -942,25 +961,25 @@ describe('B4 · StrategyPanel 交互状态机（BUG-1192 / BUG-1211）', () => {
     mounted = createRoot(host)
     await act(async () => {
       mounted?.render(createElement(StrategyPanel, {
-        sessionId,
+        sessionId: asSessionId(sessionId),
         store,
         load: async () => {},
         save,
-        reset: async () => ({ ok: true }),
+        reset: async () => ({ ok: true as const }),
         floatTab: () => {},
         unfloatTab: () => {},
-        useTabInfo: () => ({ tab: { id: 'tab1', contentId: 'dsh-company-pack/strategy' }, layout: 'dock' }),
+        useTabInfo: () => makeTabInfo(),
         t: tZh,
-      } as ComponentProps<typeof StrategyPanel>))
+      }))
     })
     return host
   }
 
   it('BUG-1192：wiki blur 保存期间同级 select 不 disabled（第一次点击即展开菜单），选中项排队执行', async () => {
     const store = makeStore()
-    const resolvers: Array<(v: { ok: boolean }) => void> = []
+    const resolvers: Array<(v: SaveResult) => void> = []
     const save = vi.fn(
-      (_sid: string, _field: string, _value: string | null) => new Promise<{ ok: boolean }>((resolve) => { resolvers.push(resolve) }),
+      (_sid: string, _field: string, _value: string | null) => new Promise<SaveResult>((resolve) => { resolvers.push(resolve) }),
     )
     const host = await mountPanel(store, save)
     const input = host.querySelector('[data-field="wiki"] input') as HTMLInputElement
@@ -991,27 +1010,27 @@ describe('B4 · StrategyPanel 交互状态机（BUG-1192 / BUG-1211）', () => {
     const store = createStartupStore()
     store.set({ loaded: true, settings: { ...EMPTY_STARTUP_SETTINGS, wiki: '/oldA' }, options: EMPTY_STARTUP_OPTIONS }, asSessionId('A'))
     store.set({ loaded: true, settings: { ...EMPTY_STARTUP_SETTINGS, wiki: '/oldB' }, options: EMPTY_STARTUP_OPTIONS }, asSessionId('B'))
-    const resolvers: Array<(v: { ok: boolean }) => void> = []
+    const resolvers: Array<(v: SaveResult) => void> = []
     const calls: string[] = []
-    const save = (sid: string, field: string, value: string | null): Promise<{ ok: boolean }> => {
+    const save = (sid: string, field: string, value: string | null): Promise<SaveResult> => {
       calls.push(`${sid}:${field}:${String(value)}`)
-      return new Promise<{ ok: boolean }>((resolve) => { resolvers.push(resolve) })
+      return new Promise<SaveResult>((resolve) => { resolvers.push(resolve) })
     }
     const host = document.createElement('div')
     document.body.append(host)
     mounted = createRoot(host)
     const props = (sessionId: string) => ({
-      sessionId,
+      sessionId: asSessionId(sessionId),
       store,
       load: async () => {},
       save,
-      reset: async () => ({ ok: true }),
-      useTabInfo: () => ({ tab: { id: 't', contentId: 't' } }),
+      reset: async () => ({ ok: true as const }),
+      useTabInfo: () => makeTabInfo('t'),
       t: tZh,
       compact: true,
     })
     const render = async (sessionId: string): Promise<void> => {
-      await act(async () => { mounted?.render(createElement(StrategyPanel, props(sessionId) as ComponentProps<typeof StrategyPanel>)) })
+      await act(async () => { mounted?.render(createElement(StrategyPanel, props(sessionId))) })
     }
     await render('A')
     const input = (): HTMLInputElement => host.querySelector('[data-field="wiki"] input') as HTMLInputElement
@@ -1044,10 +1063,10 @@ describe('B4 · StrategyPanel 交互状态机（BUG-1192 / BUG-1211）', () => {
   // 盲审 blocker：保存失败时不得自动执行排队的 select 动作并清掉失败提示。
   it('BUG-1192 盲审：wiki 保存失败后排队动作不自动执行，失败提示保留', async () => {
     const store = makeStore()
-    const resolvers: Array<(v: { ok: boolean; message?: string }) => void> = []
+    const resolvers: Array<(v: SaveResult) => void> = []
     const save = vi.fn(
       (_sid: string, _field: string, _value: string | null) =>
-        new Promise<{ ok: boolean; message?: string }>((resolve) => { resolvers.push(resolve) }),
+        new Promise<SaveResult>((resolve) => { resolvers.push(resolve) }),
     )
     const host = await mountPanel(store, save)
     const input = host.querySelector('[data-field="wiki"] input') as HTMLInputElement
@@ -1079,9 +1098,9 @@ describe('B4 · StrategyPanel 交互状态机（BUG-1192 / BUG-1211）', () => {
       settings: { ...EMPTY_STARTUP_SETTINGS, wiki: 'old/wiki' },
       options: { ...EMPTY_STARTUP_OPTIONS, productTypes: ['alpha'], deliveryModes: ['gamma'] },
     })
-    const resolvers: Array<(v: { ok: boolean }) => void> = []
+    const resolvers: Array<(v: SaveResult) => void> = []
     const save = vi.fn((_sid: string, _field: string, _value: string | null) =>
-      new Promise<{ ok: boolean }>((resolve) => { resolvers.push(resolve) }))
+      new Promise<SaveResult>((resolve) => { resolvers.push(resolve) }))
     const host = await mountPanel(store, save)
     const input = host.querySelector('[data-field="wiki"] input') as HTMLInputElement
     await act(async () => {

@@ -1,17 +1,26 @@
 // 负例留证 2026-12-23：若 `charterForScope` 返回旧工作区底牌，或规则/协作桶状态机允许
 // `revoking` 与 `verifying` / `correcting` 与 `rejecting` 等互斥态并存，本测试立即红。
+// 负例留证 2026-12-27：若 `beginHistoryScan` 在 `idsKey` 变化时仍保留旧 `lastKnown` 或 `isHistoryScanInFlight` 忽略 `ready` 态，BUG-1212 用例立即红。
 /** Unit tests for the discriminated-union state machines in `hq-state.ts`. */
 import { describe, expect, it } from 'vitest'
 import {
   activeBucketBusyKey,
   beginBucketBusy,
   beginCorrectConsult,
+  beginHistoryScan,
   beginRejectSuggestion,
   beginRequestSignoff,
   beginRevokeRule,
   beginVerifyRule,
   charterForScope,
   clearCompletedBucketAction,
+  disableHistoryScan,
+  EMPTY_HISTORY_STATE,
+  failHistoryScan,
+  finishHistoryScan,
+  historyDataOf,
+  initialHistoryScanState,
+  isHistoryScanInFlight,
   isRulesActionBusy,
   resetActionState,
   setBucketActionBusy,
@@ -135,5 +144,39 @@ describe('HQ discriminated-union state machines', () => {
     expect(clearCompletedBucketAction(newer, { kind: 'rejecting', suggestionId: 's-1' })).toEqual(newer)
     expect(clearCompletedBucketAction(newer, { kind: 'requesting-signoff', role: 'cfo' })).toEqual({ kind: 'idle' })
     expect(clearCompletedBucketAction(newer, { kind: 'requesting-signoff', role: 'ceo' })).toEqual(newer)
+  })
+
+  it('HqHistoryScanState unifies disabled, loading(lastKnown), and ready states without overlapping booleans (BUG-1212)', () => {
+    expect(initialHistoryScanState(false)).toEqual({ kind: 'disabled' })
+    expect(isHistoryScanInFlight(disableHistoryScan(), false, true)).toBe(false)
+    expect(historyDataOf(disableHistoryScan())).toEqual(EMPTY_HISTORY_STATE)
+
+    const init = initialHistoryScanState(true)
+    expect(init).toEqual({ kind: 'loading', idsKey: '', lastKnown: EMPTY_HISTORY_STATE })
+    expect(isHistoryScanInFlight(init, false, true)).toBe(true)
+    expect(isHistoryScanInFlight(init, true, true)).toBe(false)
+    expect(isHistoryScanInFlight(init, false, false)).toBe(false)
+
+    const scannedData = { items: [], asksCapped: 1, scanned: 2, failed: 0, window: 'some' as const }
+    const ready = finishHistoryScan('s1', scannedData)
+    expect(historyDataOf(ready)).toEqual(scannedData)
+    expect(isHistoryScanInFlight(ready, false, true)).toBe(false)
+    expect(isHistoryScanInFlight(finishHistoryScan('s1', EMPTY_HISTORY_STATE), false, true)).toBe(true)
+
+    // Same idsKey preserves lastKnown during pulse refresh; changed idsKey clears stale data
+    const refreshing = beginHistoryScan(ready, 's1')
+    expect(refreshing).toEqual({ kind: 'loading', idsKey: 's1', lastKnown: scannedData })
+    expect(historyDataOf(refreshing)).toEqual(scannedData)
+    expect(beginHistoryScan(refreshing, 's1')).toEqual({ kind: 'loading', idsKey: 's1', lastKnown: scannedData })
+    expect(beginHistoryScan(ready, 's2')).toEqual({ kind: 'loading', idsKey: 's2', lastKnown: EMPTY_HISTORY_STATE })
+    expect(beginHistoryScan(disableHistoryScan(), 's3')).toEqual({ kind: 'loading', idsKey: 's3', lastKnown: EMPTY_HISTORY_STATE })
+
+    const failed = failHistoryScan('s2', 3)
+    expect(failed).toEqual({
+      kind: 'ready',
+      idsKey: 's2',
+      data: { items: [], asksCapped: 0, scanned: 0, failed: 3, window: 'none' },
+    })
+    expect(isHistoryScanInFlight(failed, false, true)).toBe(false)
   })
 })

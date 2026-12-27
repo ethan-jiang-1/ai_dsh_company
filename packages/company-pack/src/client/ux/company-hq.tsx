@@ -7,7 +7,7 @@
 import '../contract/session-source.ts'
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { createSnapshotStore, type ObservableSnapshot, type SnapshotStore } from '@deepseek-ai/dsh-client-store'
-import { Button, Input, Modal, Pill, SegmentedTabs, Tag } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { Button } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type {
   InjectFace,
   PropsLocale,
@@ -24,53 +24,26 @@ import type { UseSidebarRightTabInfo } from '@deepseek-ai/dsh-client-ui-sidebar-
 import type {} from '@deepseek-ai/dsh-client-ui-sidebar/client'
 import type {} from '@deepseek-ai/dsh-client-ui-workspace/client'
 import type { CultivationContext } from '../../lib/cultivation/cultivation-context.ts'
-import {
-  parseCompanyCharter,
-  parsePolicyLinesWithMeta,
-  summarizeCrossWorkspacePending,
-} from '../../lib/company/charter-docs.ts'
-import { parseRoleInterfaceCard, type RoleInterfaceCard } from '../../lib/company/role-interface-card.ts'
+import { summarizeCrossWorkspacePending } from '../../lib/company/charter-docs.ts'
 import { isDutySessionId } from '../../lib/company/duty-session.ts'
-import {
-  deriveFourBuckets,
-  EMPTY_COLLABORATION_INBOX,
-  parseCollaborationInboxResult,
-  type CollaborationInboxSnapshot,
-} from '../../lib/company/collaboration-inbox.ts'
-import {
-  EMPTY_COLLABORATION_PULSE,
-  parseCollaborationPulse,
-  type CollaborationPulseSnapshot,
-} from '../../lib/company/collaboration-pulse.ts'
-import { RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
-import { ASKS_CAP, attentionItemKey, mergeAttention, type LivePending } from '../../lib/presence/attention.ts'
+import { deriveFourBuckets } from '../../lib/company/collaboration-inbox.ts'
+import { mergeAttention, type LivePending } from '../../lib/presence/attention.ts'
 import type { StartupField } from '../../lib/startup/startup-settings.ts'
-import { asOptional } from '../../lib/shared/guards.ts'
-import { isRoleId, ROLE_IDS, type RoleId } from '../../lib/shared/role-copy.ts'
-import { resolveSessionDisplayRole, resolveSessionEffectiveCwd } from '../../lib/delegation/delegation-tree.ts'
+import { isRoleId, type RoleId } from '../../lib/shared/role-copy.ts'
 import { isValidDeliverableSlug } from '../../lib/accounting/signoff.ts'
-import type { CompanyKey } from '../locales.ts'
 import {
-  HISTORY_PAGE_MESSAGES,
   historyCandidates,
+  historyTargetsKey,
   readPendingAcrossSessions,
-  resolveAttentionOpenTarget,
   subagentHistoryTargetsBounded,
   type AttentionOpenTarget,
   type HistoryTarget,
-  type PendingAcrossSessions,
   type SessionPageFace,
-  historyTargetsKey,
 } from '../contract/attention-history.ts'
 import { EMPTY_SHARED_HISTORY, type SharedHistorySnapshot } from '../contract/attention-source.ts'
-import { isImeComposing } from '../contract/ime.ts'
-import {
-  clearHiddenWorkshopSidebarRows,
-  syncHiddenWorkshopSidebarRows,
-} from '../contract/workshop-sessions.ts'
+import { clearHiddenWorkshopSidebarRows, syncHiddenWorkshopSidebarRows } from '../contract/workshop-sessions.ts'
 import {
   adoptLine,
-  CULTIVATION_CHANGED_EVENT,
   dutyCorrectLine,
   rejectLine,
   resolveDraftProblem,
@@ -90,36 +63,40 @@ import {
   type WorkspaceTextRead,
 } from '../contract/cultivation-data.ts'
 import {
-  COLLABORATION_INBOX_READ_LIMIT,
-  COLLABORATION_PULSE_READ_LIMIT,
-  CHARTER_READ_LIMIT,
-  INTERFACE_CARD_READ_LIMIT,
-  POLICY_LINES_READ_LIMIT,
-} from '../contract/read-limits.ts'
-import { collectNonCompanySessionIds, deriveCompanySessionStage, expandArchivedSessionIds, filterLivePendingByWorkspace, isSubagentEntry, mergeSessionProjectionValues, pickSelfSeatSession, readCompanyPulse, resolveRootSessionId, sessionCwdOf, useArchivedSessionSet, type ProjectionBag } from '../contract/workspace-text.ts'
+  collectNonCompanySessionIds,
+  expandArchivedSessionIds,
+  filterLivePendingByWorkspace,
+  mergeSessionProjectionValues,
+  pickSelfSeatSession,
+  readCompanyPulse,
+  resolveRootSessionId,
+  useArchivedSessionSet,
+  type ProjectionBag,
+} from '../contract/workspace-text.ts'
 import { roleText } from '../roles.ts'
-import { formatStartupOptionLabel, type SaveResult, type StrategyPanelProps } from '../contract/startup-types.ts'
+import { type SaveResult } from '../contract/startup-types.ts'
 import type { StartupStore } from '../contract/startup-store.ts'
 import type { ComposeIntentStore } from '../contract/compose-intent-store.ts'
 import type { DeliverablesFocusStore } from '../contract/deliverables-focus-store.ts'
 import type { HqDomainViews } from '../contract/hq-views.ts'
 import { SegmentedTabPanels } from '../contract/SegmentedTabPanels.tsx'
-import { ATTENTION_KEYS, formatAttentionWhat } from '../contract/attention-format.ts'
-import { ROLE_MARK, readPresetFromSnapshot } from '../contract/RoleBadge.tsx'
+import { formatAttentionWhat } from '../contract/attention-format.ts'
+import { readPresetFromSnapshot } from '../contract/RoleBadge.tsx'
 import { cx } from '../contract/cx.ts'
-import roleBadgeCss from '../contract/RoleBadge.module.css'
-import primitivesCss from '../contract/primitives.module.css'
 import s from './company-hq.module.css'
 import uxSharedCss from './ux-shared.module.css'
 import {
   activeBucketBusyKey,
-  beginCorrectConsult,
-  beginRejectSuggestion,
-  beginRequestSignoff,
+  beginHistoryScan,
   beginRevokeRule,
-  beginVerifyRule,
   charterForScope,
   clearCompletedBucketAction,
+  disableHistoryScan,
+  failHistoryScan,
+  finishHistoryScan,
+  historyDataOf,
+  initialHistoryScanState,
+  isHistoryScanInFlight,
   isRulesActionBusy,
   pickPrimarySession,
   readKnownCultivationIds,
@@ -128,13 +105,36 @@ import {
   setBucketActionBusy,
   setVerifyBusy,
   STARTER_MOTIONS,
-  updateBucketDraft,
-  updateSignoffDraft,
-  updateVerifyEvidence,
-  type CharterLoadState,
   type CollaborationBucketActionState,
+  type HqHistoryScanState,
   type RulesActionState,
 } from './hq-state.ts'
+import {
+  deriveActiveMainRootId,
+  deriveActiveRulesSummary,
+  deriveFormalSessionEntries,
+  deriveHqPendingBounded,
+  deriveMainViewCwd,
+  derivePrimaryWorkspaceId,
+  deriveRoleStatusMap,
+} from './hq-selectors.ts'
+import { useHqCharterData, useHqCollaborationData } from './hq-loaders.ts'
+import {
+  HQ_HISTORY_SCAN_CAP,
+  HqDay0Banner,
+  HqFourBucketsCard,
+  HqHeader,
+  HqHistoryNotices,
+  HqInitiativesCard,
+  HqSinglePendingCard,
+  HqStarterConflictModal,
+  HqStarterGrid,
+} from './hq-overview-sections.tsx'
+import {
+  HqCharterAndPolicyCards,
+  HqExecutiveWallSection,
+  HqRulesLibraryCard,
+} from './hq-governance-sections.tsx'
 import { HqCultivationWorkshop } from './hq-workshop.tsx'
 
 export const COMPANY_HQ_PANEL_ID = 'dsh-company-pack/hq' as MainPanelId
@@ -174,36 +174,17 @@ export function createHqSectionStore(): HqSectionStore {
     store,
     cultivationRole,
     focusTarget,
-    select(section) {
-      if (store.getSnapshot() === section) return
-      store.set(section)
-    },
-    selectCultivationRole(role) {
-      if (cultivationRole.getSnapshot() === role) return
-      cultivationRole.set(role)
-    },
-    requestFocus(target) {
-      focusNonce += 1
-      focusTarget.set({ target, nonce: focusNonce })
-    },
-    clearFocus() {
-      if (focusTarget.getSnapshot() === null) return
-      focusTarget.set(null)
-    },
+    select(section) { if (store.getSnapshot() !== section) store.set(section) },
+    selectCultivationRole(role) { if (cultivationRole.getSnapshot() !== role) cultivationRole.set(role) },
+    requestFocus(target) { focusNonce += 1; focusTarget.set({ target, nonce: focusNonce }) },
+    clearFocus() { if (focusTarget.getSnapshot() !== null) focusTarget.set(null) },
   }
 }
 
 /** 左侧全局导航图标 (`sidebar.panellist`)。 */
 export function CompanyHqIcon({ size, active }: PropsRuntime<'sidebar.panellist'>): ReactNode {
   return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 18 18"
-      fill="none"
-      aria-hidden="true"
-      data-company-hq-icon={active ? 'active' : 'idle'}
-    >
+    <svg width={size} height={size} viewBox="0 0 18 18" fill="none" aria-hidden="true" data-company-hq-icon={active ? 'active' : 'idle'}>
       <rect x="2.5" y="3" width="13" height="12" rx="2.5" stroke="currentColor" strokeWidth="1.35" />
       <path d="M5.5 7.5h7M5.5 10.5h4.5" stroke="currentColor" strokeWidth="1.35" strokeLinecap="round" />
       <circle cx="12.5" cy="10.5" r="1" fill="currentColor" />
@@ -221,9 +202,7 @@ export type HqCultivationConversationSlotProps =
   & PropsRenderFactories
 
 /** 在总部培养工坊内挂载官方 DSH 内嵌会话视图 (`conversation.content` embedded)。 */
-export function HqCultivationConversationSlot({
-  renderFactorySlot,
-}: HqCultivationConversationSlotProps): ReactNode {
+export function HqCultivationConversationSlot({ renderFactorySlot }: HqCultivationConversationSlotProps): ReactNode {
   // BUG-393：内嵌培养工坊永远以 `active` + `hero:false` 渲染，不复用顶层「选择工作区」Hero 阻断与动议模板行。
   // DSH 0.3.0：embedded 形态也要求 onWorkspaceSelected；本 occurrence 恒为 active（无 Hero），回调不会被调用。
   return renderFactorySlot('conversation.content', {
@@ -231,20 +210,8 @@ export function HqCultivationConversationSlot({
     phase: 'active',
     hero: false,
     onWorkspaceSelected: async () => {},
-  }, {
-    slots: { views: FixedChatConversationView },
-  })
+  }, { slots: { views: FixedChatConversationView } })
 }
-
-const EMPTY_HISTORY_STATE: PendingAcrossSessions = {
-  items: [],
-  asksCapped: 0,
-  scanned: 0,
-  failed: 0,
-  window: 'none',
-}
-/** HQ 跨会话扫描每类目标（根会话候选 / 子代理）的上限：同一数字用于分派与边界文案。 */
-const HQ_HISTORY_SCAN_CAP = 20
 
 export interface CompanyHqInjected {
   readonly hooks: {
@@ -313,8 +280,13 @@ const hqTabInfo: UseSidebarRightTabInfo = () => ({
   tab: { id: 'company-hq-tab', contentId: COMPANY_HQ_PANEL_ID },
 }) as unknown as ReturnType<UseSidebarRightTabInfo>
 
-function isSignalAborted(sig: { readonly aborted: boolean }): boolean {
-  return sig.aborted
+const EMPTY_WORKSPACE_ITEMS: readonly { readonly workspaceId?: unknown; readonly sessionIds?: readonly unknown[] | undefined }[] = []
+
+function useWorkspaceItems(hook: unknown) {
+  if (typeof hook !== 'function') return EMPTY_WORKSPACE_ITEMS
+  const select = hook as (sel: (state: { readonly items?: typeof EMPTY_WORKSPACE_ITEMS }) => unknown) => unknown
+  const items = select(state => state.items ?? EMPTY_WORKSPACE_ITEMS)
+  return Array.isArray(items) ? items as typeof EMPTY_WORKSPACE_ITEMS : EMPTY_WORKSPACE_ITEMS
 }
 
 function resolveOptionalHook<H>(hook: H | undefined, fallback: H): H {
@@ -325,94 +297,34 @@ function scrollSectionIntoView(el: { scrollIntoView?: (arg?: ScrollIntoViewOptio
   el?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
 }
 
-function noopUseCultivationRole<S>(sel: (value: RoleId | null) => S): S {
-  return sel(null)
-}
-
-function noopUseHqFocus<S>(sel: (value: HqFocusIntent | null) => S): S {
-  return sel(null)
-}
-
-function isPlainEnterKey(event: { readonly key: string; readonly nativeEvent: KeyboardEvent }): boolean {
-  return event.key === 'Enter' && !isImeComposing(event)
-}
-
-interface WorkspaceItemFace {
-  readonly workspaceId?: unknown
-  readonly sessionIds?: readonly unknown[] | undefined
-}
-
-const EMPTY_WORKSPACE_ITEMS: readonly WorkspaceItemFace[] = []
-
-/** 读工作区清单：HQ 直渲染/单测可能不提供 `useWorkspaces`，缺省空表而不是崩溃。 */
-function useWorkspaceItems(hook: unknown): readonly WorkspaceItemFace[] {
-  if (typeof hook !== 'function') return EMPTY_WORKSPACE_ITEMS
-  const select = hook as (sel: (state: { readonly items?: readonly WorkspaceItemFace[] }) => unknown) => unknown
-  const items = select(state => state.items ?? EMPTY_WORKSPACE_ITEMS)
-  return Array.isArray(items) ? items as readonly WorkspaceItemFace[] : EMPTY_WORKSPACE_ITEMS
-}
+function noopRoleHook<S>(sel: (value: RoleId | null) => S): S { return sel(null) }
+function noopFocusHook<S>(sel: (value: HqFocusIntent | null) => S): S { return sel(null) }
 
 /** 梦之队全局总部主面板（`main` keyed 槽；W3 960px 居中旗舰布局）。 */
 export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
   const {
-    t,
-    useHqSection,
-    useWorkspaces,
-    useAttentionItems,
-    selectSection,
-    selectCultivationRole,
-    clearHqFocus,
-    returnToChat,
-    openSession,
-    startRoleSession,
-    openRoleProfile,
-    startStarterMotion,
-    openMotion,
-    useSessions,
-    sessions,
-    cultivationFiles,
-    cultivationActions,
-    followEvents,
-    readLedger,
-    readCatalog,
-    readCompanyDoc,
-    readPolicyLines,
-    readWorkspaceFile,
-    workspaceFileExists,
-    contextSources,
-    openContext,
-    openFinal,
-    openWorkspaceFile,
-    openInlineCoaching,
-    toastSource,
-    pageHistory,
-    sharedHistory,
-    startupStore,
-    loadStartup,
-    saveStartup,
-    resetStartup,
-    composeIntentStore,
-    deliverablesFocusStore,
-    viewerSeatsStore,
-    renderSlot,
-    SessionProvider,
+    t, useHqSection, useWorkspaces, useAttentionItems, selectSection, selectCultivationRole, clearHqFocus,
+    returnToChat, openSession, startRoleSession, openRoleProfile, startStarterMotion, openMotion,
+    useSessions, sessions, cultivationFiles, cultivationActions, followEvents,
+    readLedger, readCatalog, readCompanyDoc, readPolicyLines, readWorkspaceFile, workspaceFileExists,
+    contextSources, openContext, openFinal, openWorkspaceFile, openInlineCoaching, toastSource,
+    pageHistory, sharedHistory, startupStore, loadStartup, saveStartup, resetStartup,
+    composeIntentStore, deliverablesFocusStore, viewerSeatsStore, renderSlot, SessionProvider,
     views: { CultivationBoard, DeliverablesTab, LedgerTab, StrategyPanel },
   } = props
 
-  const useCultivationRole = resolveOptionalHook(props.useCultivationRole, noopUseCultivationRole)
-  const useHqFocus = resolveOptionalHook(props.useHqFocus, noopUseHqFocus)
+  const useCultivationRole = resolveOptionalHook(props.useCultivationRole, noopRoleHook)
+  const useHqFocus = resolveOptionalHook(props.useHqFocus, noopFocusHook)
   const section = useHqSection(value => value)
   const requestedCultivationRole = useCultivationRole(value => value)
   const hqFocus = useHqFocus(value => value)
   const strategySectionRef = useRef<HTMLElement | null>(null)
   const viewerSeats = useViewerSeats(viewerSeatsStore)
-  // null = 尚未有上一帧：首次挂载就落在本页且带受控角色时也算一次「切入」，必须滚。
   const livePendingItems = useAttentionItems(value => value)
   const archivedSet = useArchivedSessionSet(useWorkspaces)
   const workspaceItems = useWorkspaceItems(useWorkspaces)
   const byId = useSessions(state => state.byId)
   const projectionsBySession = useSessions(state => state.projectionsBySession)
-  // BUG-563/621：归档只记父会话 id，仅真实子代理沿父链一起退出 HQ 的会话/角色/待办视图。
   const expandedArchivedSet = useMemo(
     () => expandArchivedSessionIds(archivedSet, byId, projectionsBySession),
     [archivedSet, byId, projectionsBySession],
@@ -436,61 +348,34 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
     syncHiddenWorkshopSidebarRows(knownCultivationIds, 'hq')
     return () => { clearHiddenWorkshopSidebarRows('hq') }
   }, [knownCultivationIds])
+
   const rawSummaryList = useMemo(
     () => sessionSummaryList({ byId, projectionsBySession }, expandedArchivedSet),
     [byId, projectionsBySession, expandedArchivedSet],
   )
   const byIdValues = Object.values(byId) as ReadonlyArray<(typeof byId)[SessionId] | undefined>
-  const activeMainRootId = useMemo(() => {
-    for (const row of byIdValues) {
-      if (row === undefined) continue
-      const retained: { readonly mainView?: number } | undefined = asOptional(row.retainedBy)
-      if ((retained?.mainView ?? 0) <= 0) continue
-      if (knownCultivationIds.has(row.id) || isDutySessionId(String(row.id))) continue
-      const rootId = resolveRootSessionId(byId, row.id, projectionsBySession)
-      if (rootId !== undefined) return rootId
-    }
-    return undefined
-  }, [byId, projectionsBySession, knownCultivationIds, byIdValues])
+  const activeMainRootId = useMemo(
+    () => deriveActiveMainRootId(byId, byIdValues, projectionsBySession, knownCultivationIds),
+    [byId, byIdValues, projectionsBySession, knownCultivationIds],
+  )
   const primarySession = pickPrimarySession(rawSummaryList, knownCultivationIds, pinnedSessionIdRef.current, activeMainRootId)
   if (primarySession !== undefined && !knownCultivationIds.has(primarySession.id) && !isDutySessionId(String(primarySession.id))) {
     pinnedSessionIdRef.current = primarySession.id
   }
+  const primaryId = primarySession?.id
   const primaryCwd = primarySession?.cwd
-  // BUG-594：从会话工具栏点「项目策略」打开 HQ 时自动把 [data-hq-strategy-section] 滚入视口并消费一次聚焦意图；切离策略页即清理陈旧意图。
+
   useEffect(() => {
     if (hqFocus?.target !== 'strategy-panel') return
-    if (section !== 'strategy') {
-      clearHqFocus?.()
-      return
-    }
+    if (section !== 'strategy') { clearHqFocus?.(); return }
     const target = strategySectionRef.current
     if (target === null) return
     scrollSectionIntoView(target)
     clearHqFocus?.()
   }, [section, hqFocus?.nonce, hqFocus?.target, primarySession?.id, clearHqFocus])
 
-  // BUG-547/565：HQ 已锚定 primarySession，其工作区必须随「以此角色开会」一起下发，
-  // 否则主视图停在异盘时会新开在错误工作区；零工作区由 S3 守卫阻止清空主视图。
-  const primaryWorkspaceId = useMemo(() => {
-    if (primarySession === undefined) return undefined
-    const id = primarySession.id
-    const hit = workspaceItems.find(item => item.sessionIds?.some(sid => String(sid) === id))
-    return typeof hit?.workspaceId === 'string' ? hit.workspaceId : undefined
-  }, [workspaceItems, primarySession])
-  // BUG-563：活体待办按 HQ 主会话工作区收口，异盘条目不进本盘 HQ（工作区未知时不做假过滤）。
-  // 主会话缺席时用当前 mainView 会话的 cwd 兜底锚定；两者都无 = 工作区未知，fail-closed 不展示活体待办。
-  const mainViewCwd = useMemo(() => {
-    for (const row of byIdValues) {
-      if (row === undefined) continue
-      if (isDutySessionId(row.id)) continue
-      const retained: { readonly mainView?: number } | undefined = asOptional(row.retainedBy)
-      if ((retained?.mainView ?? 0) <= 0) continue
-      const resolvedCwd = sessionCwdOf(byId, row.id)
-      if (typeof resolvedCwd === 'string' && resolvedCwd !== '') return resolvedCwd
-    }
-    return undefined
-  }, [byId, byIdValues])
+  const primaryWorkspaceId = useMemo(() => derivePrimaryWorkspaceId(primarySession, workspaceItems), [workspaceItems, primarySession])
+  const mainViewCwd = useMemo(() => deriveMainViewCwd(byId, byIdValues), [byId, byIdValues])
   const scopedLivePendingItems = useMemo(
     () => filterLivePendingByWorkspace(livePendingItems, byId, primaryCwd ?? mainViewCwd),
     [livePendingItems, byId, primaryCwd, mainViewCwd],
@@ -502,209 +387,65 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
     )),
     [rawSummaryList, knownCultivationIds, primaryCwd],
   )
-  const roleStatusMap = useMemo(() => {
-    const status = new Map<RoleId, 'running' | 'active' | 'ready'>()
-    for (const roleId of ROLE_IDS) status.set(roleId, 'ready')
-    for (const item of byIdValues) {
-      if (item === undefined || isDutySessionId(item.id) || expandedArchivedSet.has(item.id) || knownCultivationIds.has(item.id)) continue
-      const isSubagent = isSubagentEntry(item.id, item, byId, projectionsBySession)
-      if (isSubagent && !item.running) continue
-      const effectiveCwd = isSubagent ? resolveSessionEffectiveCwd(item.id, byId) : item.cwd
-      if (primaryCwd !== undefined) {
-        if (isSubagent) {
-          if (effectiveCwd !== primaryCwd) continue
-        } else if (effectiveCwd !== undefined && effectiveCwd !== primaryCwd) {
-          continue
-        }
-      }
-      const preset = resolveSessionDisplayRole(item.id, { byId, projectionsBySession })
-      if (typeof preset === 'string' && isRoleId(preset)) {
-        const current = status.get(preset) ?? 'ready'
-        if (item.running) status.set(preset, 'running')
-        else if (!isSubagent && current === 'ready') status.set(preset, 'active')
-      }
-    }
-    return status
-  }, [byId, byIdValues, expandedArchivedSet, knownCultivationIds, primaryCwd, projectionsBySession])
-  const [historyState, setHistoryState] = useState<PendingAcrossSessions>(EMPTY_HISTORY_STATE)
-  // BUG-1212：HQ 自己的 historyState 扫描在途要进边界——未读到不得说「没有」。
-  // BUG-1212 盲审补：首帧（effect 跑之前）也要算「在途」——pageHistory 存在即有扫描；别再闪一帧 pendingEmpty。
-  const [historyLoading, setHistoryLoading] = useState(pageHistory !== undefined)
-  const primaryId = primarySession?.id
+  const roleStatusMap = useMemo(
+    () => deriveRoleStatusMap(byId, byIdValues, projectionsBySession, expandedArchivedSet, knownCultivationIds, primaryCwd),
+    [byId, byIdValues, expandedArchivedSet, knownCultivationIds, primaryCwd, projectionsBySession],
+  )
+
+  const charterScopeKey = `${String(primaryId ?? '')}::${primaryCwd ?? ''}`
+  const [interfaceRefreshTick, setInterfaceRefreshTick] = useState(0)
+  const { interfaceCards, truncatedInterfaces, collaborationInbox, collaborationPulse, inboxProblem } = useHqCollaborationData({
+    mode: viewerSeats.mode,
+    primaryId,
+    charterScopeKey,
+    section,
+    refreshTick: interfaceRefreshTick,
+    setRefreshTick: setInterfaceRefreshTick,
+    readWorkspaceFile,
+    workspaceFileExists,
+  })
+  const charterState = useHqCharterData({ primaryId, charterScopeKey, section, readCompanyDoc, readPolicyLines })
+  const charterView = charterForScope(charterState, charterScopeKey)
+
+  const [historyScanState, setHistoryScanState] = useState<HqHistoryScanState>(() => initialHistoryScanState(pageHistory !== undefined))
   const subscribeSharedHistory = useCallback(
     (listener: () => void) => (sharedHistory === undefined ? () => {} : sharedHistory.subscribe(listener)),
     [sharedHistory],
   )
-  const getSharedHistory = useCallback(
-    () => sharedHistory?.getSnapshot() ?? EMPTY_SHARED_HISTORY,
-    [sharedHistory],
-  )
+  const getSharedHistory = useCallback(() => sharedHistory?.getSnapshot() ?? EMPTY_SHARED_HISTORY, [sharedHistory])
   const sharedHistorySnap = useSyncExternalStore(subscribeSharedHistory, getSharedHistory, getSharedHistory)
   const isSharedHistoryCovering = (snap: SharedHistorySnapshot | undefined): boolean => (
-    snap?.ready === true
-    && typeof primaryCwd === 'string'
-    && primaryCwd !== ''
-    && snap.cwd === primaryCwd
-    && knownCultivationIds.size === 0
+    snap?.ready === true && typeof primaryCwd === 'string' && primaryCwd !== '' && snap.cwd === primaryCwd && knownCultivationIds.size === 0
   )
   const useSharedHistory = isSharedHistoryCovering(sharedHistorySnap)
-  // BUG-864：Bucket 3 同事建议必须由 viewerSeats.self 对应本地席位会话采纳/拒绝。
   const selfSessionId = useMemo(() => {
     const self = viewerSeats.self
     if (self === undefined) return undefined
     const matches = rawSummaryList.filter((row) => {
-      const rootId = resolveRootSessionId(byId, row.id, projectionsBySession)
-      if (rootId !== String(row.id)) return false
-      const preset = projectionsBySession[row.id]?.values.agentPreset ?? row.projectionValues?.agentPreset
-      return preset === self
+      if (resolveRootSessionId(byId, row.id, projectionsBySession) !== String(row.id)) return false
+      return (projectionsBySession[row.id]?.values.agentPreset ?? row.projectionValues?.agentPreset) === self
     })
-    // BUG-892：primaryCwd 已知时不回退到别的 cwd 的 self 会话（跨工作区投递采纳/拒绝命令）。
     return pickSelfSeatSession(matches, primaryCwd)?.id
   }, [byId, primaryCwd, projectionsBySession, rawSummaryList, viewerSeats.self])
-  const effectiveHqSessionId = (primaryId ?? 'hq-none') as SessionId
-  // 轻量规矩摘要加载器：仅扫 `cultivation/records`（零 6 路 journal RPC），同步驱动规矩库与高管规矩数。
-  // 2026-12-09：高管班子卡墙搬到 cultivation 页后，生效规矩数在该页展示；overview 不再消费这份摘要。
-  const hqRulesData = useCultivationRecordSummaries(cultivationFiles, effectiveHqSessionId, {
+
+  const hqRulesData = useCultivationRecordSummaries(cultivationFiles, (primaryId ?? 'hq-none') as SessionId, {
     enabled: primaryId !== undefined && (section === 'strategy' || section === 'cultivation'),
   })
-  const [charterState, setCharterState] = useState<CharterLoadState>({ kind: 'loading', scopeKey: '' })
-  const [charterRefreshTick, setCharterRefreshTick] = useState(0)
+  const rulesSummary = useMemo(() => deriveActiveRulesSummary(hqRulesData.records ?? undefined), [hqRulesData.records])
+
   const [rulesFilterRole, setRulesFilterRole] = useState<RoleId | 'all'>('all')
   const [rulesAction, setRulesAction] = useState<RulesActionState>({ kind: 'idle' })
   const [rulesFeedback, setRulesFeedback] = useState<string | null>(null)
-  const revokingSlug = rulesAction.kind === 'revoking' ? rulesAction.slug : null
-  const verifyingId = rulesAction.kind === 'verifying' ? rulesAction.recordId : null
-  const verifyEvidence = rulesAction.kind === 'verifying' ? rulesAction.evidence : ''
-  const verifyingBusy = rulesAction.kind === 'verifying' && rulesAction.busy
-  const rulesBusy = isRulesActionBusy(rulesAction)
-
-  const charterScopeKey = `${String(primaryId ?? '')}::${primaryCwd ?? ''}`
-  const [interfaceCards, setInterfaceCards] = useState<Readonly<Partial<Record<RoleId, RoleInterfaceCard>>>>({})
-  const [truncatedInterfaces, setTruncatedInterfaces] = useState<readonly RoleId[]>([])
-  const [collaborationInbox, setCollaborationInbox] = useState<CollaborationInboxSnapshot>(EMPTY_COLLABORATION_INBOX)
-  const [collaborationPulse, setCollaborationPulse] = useState<CollaborationPulseSnapshot>(EMPTY_COLLABORATION_PULSE)
   const [bucketAction, setBucketAction] = useState<CollaborationBucketActionState>({ kind: 'idle' })
   const [bucketFeedback, setBucketFeedback] = useState<string | null>(null)
-  const [interfaceRefreshTick, setInterfaceRefreshTick] = useState(0)
-  const inboxScopeRef = useRef<string | null>(null)
-  const [inboxProblem, setInboxProblem] = useState<'truncated' | 'unreadable' | 'malformed' | null>(null)
-  const correctingConsultId = bucketAction.kind === 'correcting' ? bucketAction.consultId : null
-  const correctionDraft = bucketAction.kind === 'correcting' ? bucketAction.draft : ''
-  const rejectingSuggestionId = bucketAction.kind === 'rejecting' ? bucketAction.suggestionId : null
-  const rejectDraft = bucketAction.kind === 'rejecting' ? bucketAction.draft : ''
-  const requestingSignoffRole = bucketAction.kind === 'requesting-signoff' ? bucketAction.role : null
-  const signoffSlugDraft = bucketAction.kind === 'requesting-signoff' ? bucketAction.slug : ''
-  const signoffLineDraft = bucketAction.kind === 'requesting-signoff' ? bucketAction.line : ''
-  const signoffSummaryDraft = bucketAction.kind === 'requesting-signoff' ? bucketAction.summary : ''
-  const bucketBusyKey = activeBucketBusyKey(bucketAction)
-  useEffect(() => {
-    if (typeof window === 'undefined') return
-    const onChanged = (): void => { setInterfaceRefreshTick(v => v + 1) }
-    window.addEventListener(CULTIVATION_CHANGED_EVENT, onChanged)
-    window.addEventListener('focus', onChanged)
-    return () => {
-      window.removeEventListener(CULTIVATION_CHANGED_EVENT, onChanged)
-      window.removeEventListener('focus', onChanged)
-    }
-  }, [])
-  useEffect(() => {
-    if (viewerSeats.mode !== 'multi-node' || primaryId === undefined) return
-    setInterfaceRefreshTick(v => v + 1)
-    const timer = setInterval(() => { setInterfaceRefreshTick(v => v + 1) }, 5000)
-    return () => { clearInterval(timer) }
-  }, [primaryId, section, viewerSeats.mode])
-  useEffect(() => {
-    if (viewerSeats.mode !== 'multi-node' || primaryId === undefined || readWorkspaceFile === undefined) {
-      inboxScopeRef.current = charterScopeKey
-      setInterfaceCards({})
-      setTruncatedInterfaces([])
-      setCollaborationInbox(EMPTY_COLLABORATION_INBOX)
-      setCollaborationPulse(EMPTY_COLLABORATION_PULSE)
-      setInboxProblem(null)
-      return
-    }
-    // BUG-1189：charterScopeKey 变化时先把上一盘的三份读模型清空，新读在途期间不得继续显示旧盘条目。
-    if (inboxScopeRef.current !== charterScopeKey) {
-      inboxScopeRef.current = charterScopeKey
-      setInterfaceCards({})
-      setTruncatedInterfaces([])
-      setCollaborationInbox(EMPTY_COLLABORATION_INBOX)
-      setCollaborationPulse(EMPTY_COLLABORATION_PULSE)
-      setInboxProblem(null)
-    }
-    const controller = new AbortController()
-    void Promise.all([
-      Promise.all(
-        ROLE_IDS.map(async (roleId) => {
-          const res = await readWorkspaceFile(primaryId, `${RUN_BUNDLE_PATHS.kb}/${roleId}/interface.md`, INTERFACE_CARD_READ_LIMIT, controller.signal)
-            .catch(() => ({ ok: false as const, reason: 'read-failed' }))
-          // BUG-1218：读至 120 行上限（eof=false）时仍用已读前缀出名片，并记截断边界；丢卡 = 把截断说成没有。
-          const card = res.ok ? parseRoleInterfaceCard(res.text) : null
-          return [roleId, card, res.ok && !res.eof] as const
-        }),
-      ),
-      readWorkspaceFile(primaryId, RUN_BUNDLE_PATHS.collaborationInbox, COLLABORATION_INBOX_READ_LIMIT, controller.signal)
-        .catch(() => ({ ok: false as const, reason: 'read-failed' })),
-      readWorkspaceFile(primaryId, RUN_BUNDLE_PATHS.collaborationPulse, COLLABORATION_PULSE_READ_LIMIT, controller.signal)
-        .catch(() => ({ ok: false as const, reason: 'read-failed' })),
-    ]).then(async ([entries, inboxRes, pulseRes]) => {
-      if (controller.signal.aborted) return
-      const next: Partial<Record<RoleId, RoleInterfaceCard>> = {}
-      const nextTruncated: RoleId[] = []
-      for (const [roleId, card, truncated] of entries) {
-        if (card !== null) next[roleId] = card
-        if (card !== null && truncated) nextTruncated.push(roleId)
-      }
-      setInterfaceCards(next)
-      setTruncatedInterfaces(nextTruncated)
-      if (inboxRes.ok && inboxRes.eof) {
-        // BUG-1195：坏 JSON / 坏形状 / 不支持的版本不得静默折成空收件箱——用严格结果判别并显式报警。
-        const parsedInbox = parseCollaborationInboxResult(inboxRes.text)
-        if (parsedInbox.ok) {
-          setCollaborationInbox(parsedInbox.snapshot)
-          setInboxProblem(null)
-        } else if (parsedInbox.reason === 'empty') {
-          setCollaborationInbox(EMPTY_COLLABORATION_INBOX)
-          setInboxProblem(null)
-        } else {
-          setCollaborationInbox(EMPTY_COLLABORATION_INBOX)
-          setInboxProblem('malformed')
-        }
-      } else if (inboxRes.ok) {
-        setCollaborationInbox(EMPTY_COLLABORATION_INBOX)
-        setInboxProblem('truncated')
-      } else if (inboxRes.reason.startsWith('read-denied:') && workspaceFileExists !== undefined) {
-        // The client reader folds every failure into `read-denied`; only a real
-        // existence probe can tell a missing inbox (normal) from a too-large or
-        // unreadable file that must surface an alert instead of empty buckets.
-        let exists = false
-        try {
-          exists = await workspaceFileExists(primaryId, RUN_BUNDLE_PATHS.collaborationInbox, controller.signal)
-        } catch {
-          exists = false
-        }
-        // BUG-828：异步探测期间切换工作区已 abort，不得把新工作区收件箱清空或误标 unreadable。
-        if (isSignalAborted(controller.signal)) return
-        setCollaborationInbox(EMPTY_COLLABORATION_INBOX)
-        setInboxProblem(exists ? 'unreadable' : null)
-      } else if (inboxRes.reason.startsWith('read-denied:')) {
-        // Legacy prop shape (tests/older compositions) has no probe; keep the
-        // historical missing-file meaning rather than alarming on every render.
-        setCollaborationInbox(EMPTY_COLLABORATION_INBOX)
-        setInboxProblem(null)
-      } else {
-        setCollaborationInbox(EMPTY_COLLABORATION_INBOX)
-        setInboxProblem('unreadable')
-      }
-      setCollaborationPulse(pulseRes.ok && pulseRes.eof ? parseCollaborationPulse(pulseRes.text) : EMPTY_COLLABORATION_PULSE)
-    })
-    return () => { controller.abort() }
-  }, [charterScopeKey, interfaceRefreshTick, primaryId, readWorkspaceFile, viewerSeats.mode, workspaceFileExists])
   const mountedRef = useRef(true)
   const rulesBusyRef = useRef(false)
   const bucketBusyRef = useRef(false)
   const activeScopeRef = useRef(charterScopeKey)
   activeScopeRef.current = charterScopeKey
+  const rulesBusy = isRulesActionBusy(rulesAction)
+  const bucketBusyKey = activeBucketBusyKey(bucketAction)
+
   useEffect(() => {
     mountedRef.current = true
     return () => { mountedRef.current = false }
@@ -716,103 +457,10 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
     setBucketFeedback(null)
     setRulesFeedback(null)
     setRulesAction(resetActionState())
-    // BUG-1198：role 筛选是 scope 内状态——跨主会话/工作区残留会把新盘规矩遮成「暂无」。
     setRulesFilterRole('all')
   }, [charterScopeKey])
-  // 回到首页或底牌页签、或浏览器重获焦点时刷新底牌与红线，确保用户盘上修改 company.md / policy-lines.md 后立即生效。
-  useEffect(() => {
-    if (section === 'overview' || section === 'strategy') {
-      setCharterRefreshTick(v => v + 1)
-    }
-  }, [section])
-  useEffect(() => {
-    if (typeof window === 'undefined') return
-    const onFocus = (): void => { setCharterRefreshTick(v => v + 1) }
-    window.addEventListener('focus', onFocus)
-    return () => { window.removeEventListener('focus', onFocus) }
-  }, [])
-  useEffect(() => {
-    if (primaryId === undefined || (readCompanyDoc === undefined && readPolicyLines === undefined)) {
-      setCharterState({
-        kind: 'ready',
-        scopeKey: charterScopeKey,
-        charter: null,
-        policyLines: [],
-        policyFileTruncated: false,
-        policyItemsTruncated: false,
-        charterTruncated: false,
-      })
-      return
-    }
-    const controller = new AbortController()
-    setCharterState(prev => (
-      prev.kind === 'ready' && prev.scopeKey === charterScopeKey
-        ? prev
-        : { kind: 'loading', scopeKey: charterScopeKey }
-    ))
-    void Promise.all([
-      readCompanyDoc !== undefined
-        ? readCompanyDoc(primaryId, controller.signal).catch(() => ({ ok: false as const, reason: 'read-failed' }))
-        : Promise.resolve({ ok: false as const, reason: 'unavailable' }),
-      readPolicyLines !== undefined
-        ? readPolicyLines(primaryId, controller.signal).catch(() => ({ ok: false as const, reason: 'read-failed' }))
-        : Promise.resolve({ ok: false as const, reason: 'unavailable' }),
-    ]).then(([companyRes, policyRes]) => {
-      if (controller.signal.aborted) return
-      const parsedPolicy = policyRes.ok ? parsePolicyLinesWithMeta(policyRes.text) : { items: [], truncated: false }
-      setCharterState({
-        kind: 'ready',
-        scopeKey: charterScopeKey,
-        charter: companyRes.ok ? parseCompanyCharter(companyRes.text) : null,
-        policyLines: parsedPolicy.items,
-        policyFileTruncated: policyRes.ok && !policyRes.eof,
-        policyItemsTruncated: policyRes.ok && parsedPolicy.truncated,
-        // BUG-1190：读至 200 行上限（eof=false）必须可见，不能把半份底牌当完整。
-        charterTruncated: companyRes.ok && !companyRes.eof,
-      })
-    })
-    return () => { controller.abort() }
-  }, [charterScopeKey, charterRefreshTick, primaryId, readCompanyDoc, readPolicyLines])
 
-  const charterView = charterForScope(charterState, charterScopeKey)
-  const charterLoaded = charterView.loaded
-  const activeCharter = charterView.charter
-  const activePolicyLines = charterView.policyLines
-  const activePolicyFileTruncated = charterView.policyFileTruncated
-  const activePolicyItemsTruncated = charterView.policyItemsTruncated
-  const activeCharterTruncated = charterView.charterTruncated
-  const workspaceLabel = workspaceLabelOf(primaryCwd ?? mainViewCwd)
-  const activeRulesByRole = useMemo(() => {
-    const counts = new Map<RoleId, number>()
-    for (const r of ROLE_IDS) counts.set(r, 0)
-    for (const rec of hqRulesData.records ?? []) {
-      if (rec.status === 'adopted' && rec.revokedAt === undefined && isRoleId(rec.targetRole)) {
-        counts.set(rec.targetRole, (counts.get(rec.targetRole) ?? 0) + 1)
-      }
-    }
-    return counts
-  }, [hqRulesData.records])
-  const allActiveRules = useMemo(
-    () => (hqRulesData.records ?? []).filter(rec => rec.status === 'adopted' && rec.revokedAt === undefined),
-    [hqRulesData.records],
-  )
-  const openRuleProposalsCount = useMemo(
-    () => (hqRulesData.records ?? []).filter(rec => rec.status === 'open').length,
-    [hqRulesData.records],
-  )
-  // 培养卡 S2：卡墙每卡的「待你批」数（open 记录按目标角色计），让老板不点进去也知道哪位有事。
-  const pendingByRole = useMemo(() => {
-    const counts = new Map<RoleId, number>()
-    for (const rec of hqRulesData.records ?? []) {
-      if (rec.status === 'open' && isRoleId(rec.targetRole)) {
-        counts.set(rec.targetRole, (counts.get(rec.targetRole) ?? 0) + 1)
-      }
-    }
-    return counts
-  }, [hqRulesData.records])
   const triggerInlineEnact = useCallback((defaultRole?: RoleId) => {
-    // BUG-1194：多节点的「我（self）」席位动作必须以 self 席位会话为 target（不是主视图会话）。
-    // BUG-1214：self 席位会话缺席时不能回落 primary（那是别人的席位）；与 adopt/reject 同口径拒绝。
     const targetSessionId = viewerSeats.mode === 'multi-node' ? selfSessionId : primaryId
     if (targetSessionId === undefined) {
       if (viewerSeats.mode === 'multi-node') setBucketFeedback(t('toast.cultivationNeedSession'))
@@ -830,10 +478,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
   const handleRevokeRule = useCallback(async (roleId: string, slug: string): Promise<void> => {
     if (primaryId == null || rulesBusyRef.current || rulesBusy) return
     const draft = revokeLine(slug, roleId, t('meta.language') === 'en' ? 'en' : 'zh')
-    if (!draft.ok) {
-      setRulesFeedback(resolveDraftProblem(draft.problem, t('meta.language') === 'en' ? 'en' : 'zh'))
-      return
-    }
+    if (!draft.ok) { setRulesFeedback(resolveDraftProblem(draft.problem, t('meta.language') === 'en' ? 'en' : 'zh')); return }
     const capturedScope = charterScopeKey
     rulesBusyRef.current = true
     setRulesAction(beginRevokeRule(`${roleId}:${slug}`))
@@ -846,9 +491,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
       if (outcome.ok) {
         if (typeof window === 'undefined') hqRulesData.refresh()
         toastSource?.notify(t('coaching.undoneToast'), 'success')
-      } else {
-        setRulesFeedback(outcome.text)
-      }
+      } else setRulesFeedback(outcome.text)
     } catch (error) {
       if (!mountedRef.current || activeScopeRef.current !== capturedScope) return
       rulesBusyRef.current = false
@@ -860,15 +503,9 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
   const handleVerifyRule = useCallback(async (recordId: string, roleId: string, evidence: string): Promise<void> => {
     if (primaryId == null || rulesBusyRef.current || rulesBusy) return
     const trimmed = evidence.trim()
-    if (trimmed === '') {
-      setRulesFeedback(t('hq.rules.verifyEvidenceRequired'))
-      return
-    }
+    if (trimmed === '') { setRulesFeedback(t('hq.rules.verifyEvidenceRequired')); return }
     const draft = verifyLine(recordId, 'pass', trimmed, roleId, t('meta.language') === 'en' ? 'en' : 'zh')
-    if (!draft.ok) {
-      setRulesFeedback(resolveDraftProblem(draft.problem, t('meta.language') === 'en' ? 'en' : 'zh'))
-      return
-    }
+    if (!draft.ok) { setRulesFeedback(resolveDraftProblem(draft.problem, t('meta.language') === 'en' ? 'en' : 'zh')); return }
     const capturedScope = charterScopeKey
     rulesBusyRef.current = true
     setRulesAction(cur => setVerifyBusy(cur, true))
@@ -892,15 +529,13 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
       setRulesFeedback(error instanceof Error ? error.message : String(error))
     }
   }, [charterScopeKey, cultivationActions, hqRulesData, primaryId, rulesBusy, t, toastSource])
+
   const prevPrimaryIdRef = useRef<SessionId | undefined>(primaryId)
   useEffect(() => {
-    if (prevPrimaryIdRef.current !== undefined && prevPrimaryIdRef.current !== primaryId) {
-      selectCultivationRole?.(null)
-    }
+    if (prevPrimaryIdRef.current !== undefined && prevPrimaryIdRef.current !== primaryId) selectCultivationRole?.(null)
     prevPrimaryIdRef.current = primaryId
   }, [primaryId, selectCultivationRole])
-  // BUG-409：把已订阅的主会话投影透传给 HQ 内嵌的 DeliverablesTab / LedgerTab，确保 companySessionPulse 失效刷新生效；
-  // 同形支持上游 UseProjection 二参 selector 重载与按 key 回退（projectionsBySession → primarySession.projectionValues）。
+
   const projectionsOpt = projectionsBySession as Readonly<Record<string, { readonly values?: ProjectionBag } | undefined>> | undefined
   const primaryLiveProjection = primaryId === undefined ? undefined : projectionsOpt?.[primaryId]?.values
   const primarySummaryProjection = primarySession?.projectionValues
@@ -916,38 +551,18 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
     for (const id of collectNonCompanySessionIds(byId, projectionsBySession)) ids.add(id)
     return ids
   }, [byId, projectionsBySession, expandedArchivedSet, knownCultivationIds])
+
   const historyScan = useMemo(() => {
     if (primaryId === undefined) {
       return { targets: [] as readonly HistoryTarget[], idsKey: '', pulseKey: '', total: 0, capped: 0, subagentsCapped: 0, workspaceUnknown: false }
     }
-    const candidates = historyCandidates(
-      byId,
-      primaryId,
-      HQ_HISTORY_SCAN_CAP,
-      excludedSessionIds,
-    )
-    const ids = [...new Set(candidates.ok ? [primaryId, ...candidates.ids] : [primaryId])]
-      .filter(id => !excludedSessionIds.has(id))
-    // BUG-1249：子代理扫描目标也有总上限，截掉的个数进边界（与 AttentionTab / 共享源同一判据）。
-    const subTargets = subagentHistoryTargetsBounded(
-      byId,
-      projectionsBySession,
-      ids,
-      excludedSessionIds,
-      HQ_HISTORY_SCAN_CAP,
-    )
+    const candidates = historyCandidates(byId, primaryId, HQ_HISTORY_SCAN_CAP, excludedSessionIds)
+    const ids = [...new Set(candidates.ok ? [primaryId, ...candidates.ids] : [primaryId])].filter(id => !excludedSessionIds.has(id))
+    const subTargets = subagentHistoryTargetsBounded(byId, projectionsBySession, ids, excludedSessionIds, HQ_HISTORY_SCAN_CAP)
     const targets: HistoryTarget[] = [...ids, ...subTargets.targets]
-    const targetIds = targets.map(target => (typeof target === 'string' ? target : target.id))
-    const liveProjections = projectionsBySession as
-      | Readonly<Record<string, { readonly values?: ProjectionBag } | undefined>>
-      | undefined
-    const pulseSig = targetIds.map((id) => {
-      const pulse = readCompanyPulse(
-        mergeSessionProjectionValues(
-          liveProjections?.[id]?.values,
-          byId[id as SessionId]?.projectionValues,
-        ),
-      )
+    const pulseSig = targets.map((target) => {
+      const id = typeof target === 'string' ? target : target.id
+      const pulse = readCompanyPulse(mergeSessionProjectionValues(projectionsOpt?.[id]?.values, byId[id as SessionId]?.projectionValues))
       return `${id}:${String(pulse?.revision ?? 0)}`
     }).sort().join('\n')
     return {
@@ -959,102 +574,67 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
       subagentsCapped: subTargets.capped,
       workspaceUnknown: !candidates.ok,
     }
-  }, [byId, primaryId, projectionsBySession, excludedSessionIds])
+  }, [byId, primaryId, projectionsBySession, projectionsOpt, excludedSessionIds])
 
-  const lastIdsKeyRef = useRef<string>('')
   useEffect(() => {
     if (useSharedHistory || isSharedHistoryCovering(sharedHistory?.getSnapshot())) {
-      lastIdsKeyRef.current = ''
-      setHistoryLoading(false)
-      setHistoryState(prev => (
-        prev.items.length === 0
-        && prev.asksCapped === 0
-        && prev.scanned === 0
-        && prev.failed === 0
-        && prev.window === 'none'
-          ? prev
-          : EMPTY_HISTORY_STATE
-      ))
+      setHistoryScanState(prev => (prev.kind === 'disabled' ? prev : disableHistoryScan()))
       return
     }
     const targets = historyScan.targets
-    const idsChanged = lastIdsKeyRef.current !== historyScan.idsKey
-    lastIdsKeyRef.current = historyScan.idsKey
-    if (targets.length === 0 || pageHistory === undefined) {
-      setHistoryLoading(false)
-      setHistoryState(EMPTY_HISTORY_STATE)
-      return
-    }
-    if (idsChanged) {
-      setHistoryState(EMPTY_HISTORY_STATE)
-    }
-    setHistoryLoading(true)
+    if (targets.length === 0 || pageHistory === undefined) { setHistoryScanState(disableHistoryScan()); return }
+    setHistoryScanState(prev => beginHistoryScan(prev, historyScan.idsKey))
     const controller = new AbortController()
     void readPendingAcrossSessions(pageHistory, targets, controller.signal)
-      .then((rebuilt) => {
-        if (!isSignalAborted(controller.signal)) {
-          setHistoryLoading(false)
-          setHistoryState(rebuilt)
-        }
-      })
-      .catch(() => {
-        if (!isSignalAborted(controller.signal)) {
-          setHistoryLoading(false)
-          setHistoryState({ items: [], asksCapped: 0, scanned: 0, failed: targets.length, window: 'none' })
-        }
-      })
+      .then((rebuilt) => { if (!controller.signal.aborted) setHistoryScanState(finishHistoryScan(historyScan.idsKey, rebuilt)) })
+      .catch(() => { if (!controller.signal.aborted) setHistoryScanState(failHistoryScan(historyScan.idsKey, targets.length)) })
     return () => { controller.abort() }
   // eslint-disable-next-line react-hooks/exhaustive-deps -- targets identity is encoded in historyScan.idsKey
   }, [historyScan.idsKey, historyScan.pulseKey, pageHistory, useSharedHistory, sharedHistory, primaryCwd, knownCultivationIds.size])
 
-  const effectiveHistoryItems = useSharedHistory ? sharedHistorySnap.items : historyState.items
+  const historyData = historyDataOf(historyScanState)
+  const effectiveHistoryItems = useSharedHistory ? sharedHistorySnap.items : historyData.items
   const effectiveHistoryBoundary = useSharedHistory
     ? sharedHistorySnap.boundary
     : {
       candidatesCapped: historyScan.capped,
       candidatesTotal: historyScan.total,
-      asksCapped: historyState.asksCapped,
-      failed: historyState.failed,
-      window: historyState.window,
+      asksCapped: historyData.asksCapped,
+      failed: historyData.failed,
+      window: historyData.window,
       subagentsCapped: historyScan.subagentsCapped,
     }
-  const effectiveHistoryLoading = !useSharedHistory && historyScan.targets.length > 0 && pageHistory !== undefined
-    && (historyLoading || (historyState.scanned === 0 && historyState.failed === 0 && historyState.items.length === 0))
+  const effectiveHistoryLoading = isHistoryScanInFlight(
+    historyScanState,
+    useSharedHistory,
+    historyScan.targets.length > 0 && pageHistory !== undefined,
+  )
   const historyWorkspaceUnknown = !useSharedHistory && historyScan.workspaceUnknown
-
   const pendingItems = useMemo(
-    () => mergeAttention(scopedLivePendingItems, effectiveHistoryItems).filter(
-      item => item.kind !== 'completion' && !excludedSessionIds.has(item.jumpTo),
-    ),
+    () => mergeAttention(scopedLivePendingItems, effectiveHistoryItems).filter(item => item.kind !== 'completion' && !excludedSessionIds.has(item.jumpTo)),
     [scopedLivePendingItems, effectiveHistoryItems, excludedSessionIds],
   )
-  const fourBuckets = useMemo(
-    () => deriveFourBuckets({
-      mode: viewerSeats.mode,
-      self: viewerSeats.self,
-      pendingAttention: pendingItems.map(item => ({
-        kind: item.kind,
-        jumpTo: item.jumpTo,
-        detail: formatAttentionWhat(item, t),
-        ...(item.id === undefined ? {} : { id: item.id }),
-        ...(item.callId === undefined ? {} : { callId: item.callId }),
-        ...(item.eventKey === undefined ? {} : { eventKey: item.eventKey }),
-        ...(item.targetSession === undefined ? {} : { targetSession: item.targetSession }),
-      })),
-      inbox: collaborationInbox,
-    }),
-    [collaborationInbox, pendingItems, t, viewerSeats.mode, viewerSeats.self],
-  )
+  const fourBuckets = useMemo(() => deriveFourBuckets({
+    mode: viewerSeats.mode,
+    self: viewerSeats.self,
+    pendingAttention: pendingItems.map(item => ({
+      kind: item.kind,
+      jumpTo: item.jumpTo,
+      detail: formatAttentionWhat(item, t),
+      ...(item.id === undefined ? {} : { id: item.id }),
+      ...(item.callId === undefined ? {} : { callId: item.callId }),
+      ...(item.eventKey === undefined ? {} : { eventKey: item.eventKey }),
+      ...(item.targetSession === undefined ? {} : { targetSession: item.targetSession }),
+    })),
+    inbox: collaborationInbox,
+  }), [collaborationInbox, pendingItems, t, viewerSeats.mode, viewerSeats.self])
+
   const runBucketAction = useCallback(async (
     key: string,
     command: string,
-    // BUG-1194：multi-node 下缺省 target 必须是 self 席位会话（不是主视图 primary）—— adopt/reject 早已显式传，
-    // 其余同族 self 动作（duty-correct / request-signoff / pulse toggle）走这个缺省。
     explicitTargetSessionId?: SessionId,
   ): Promise<Awaited<ReturnType<ReturnType<typeof cultivationActions>['run']>> | undefined> => {
-    // BUG-1214：多节点 self 席位会话缺席时拒绝并提示，绝不回落 primaryId（同 adopt/reject 的拒绝对话）。
-    const targetSessionId = explicitTargetSessionId
-      ?? (viewerSeats.mode === 'multi-node' ? selfSessionId : primaryId)
+    const targetSessionId = explicitTargetSessionId ?? (viewerSeats.mode === 'multi-node' ? selfSessionId : primaryId)
     if (targetSessionId === undefined) {
       if (viewerSeats.mode === 'multi-node') setBucketFeedback(t('toast.cultivationNeedSession'))
       return undefined
@@ -1064,11 +644,10 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
     bucketBusyRef.current = true
     setBucketAction(cur => setBucketActionBusy(cur, key, true))
     setBucketFeedback(null)
-    let outcome: Awaited<ReturnType<ReturnType<typeof cultivationActions>['run']>>
     try {
-      outcome = await cultivationActions(targetSessionId).run(command)
+      const outcome = await cultivationActions(targetSessionId).run(command)
+      return !mountedRef.current || activeScopeRef.current !== capturedScope ? undefined : outcome
     } catch (error) {
-      // BUG-1047：统一捕获治理动作 RPC 拒绝并写入 bucketFeedback，杜绝静默吞错与 unhandled rejection。
       if (mountedRef.current && activeScopeRef.current === capturedScope) {
         setBucketFeedback(error instanceof Error ? error.message : String(error))
       }
@@ -1079,121 +658,84 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
         setBucketAction(cur => setBucketActionBusy(cur, key, false))
       }
     }
-    if (!mountedRef.current || activeScopeRef.current !== capturedScope) return undefined
-    return outcome
   }, [bucketBusyKey, charterScopeKey, cultivationActions, primaryId, selfSessionId, t, viewerSeats.mode])
+
   const handleDutyCorrect = useCallback(async (consultId: string): Promise<void> => {
     if (!primaryId || bucketBusyRef.current || bucketBusyKey !== null) return
-    const text = correctionDraft.trim()
+    const text = bucketAction.kind === 'correcting' ? bucketAction.draft.trim() : ''
     if (text === '') return
     const draft = dutyCorrectLine(consultId, text, t('meta.language') === 'en' ? 'en' : 'zh')
-    if (!draft.ok) {
-      setBucketFeedback(resolveDraftProblem(draft.problem, t('meta.language') === 'en' ? 'en' : 'zh'))
-      return
-    }
+    if (!draft.ok) { setBucketFeedback(resolveDraftProblem(draft.problem, t('meta.language') === 'en' ? 'en' : 'zh')); return }
     const outcome = await runBucketAction(`correct:${consultId}`, draft.line)
     if (outcome === undefined) return
-    if (!outcome.ok) {
-      setBucketFeedback(outcome.text)
-      return
-    }
+    if (!outcome.ok) { setBucketFeedback(outcome.text); return }
     setBucketAction(cur => clearCompletedBucketAction(cur, { kind: 'correcting', consultId }))
     setBucketFeedback(t('hq.fourBuckets.correctSent'))
     setInterfaceRefreshTick(v => v + 1)
-  }, [bucketBusyKey, correctionDraft, primaryId, runBucketAction, t])
+  }, [bucketAction, bucketBusyKey, primaryId, runBucketAction, t])
+
   const handleSuggestionAdopt = useCallback(async (recordId: string): Promise<void> => {
     const targetSessionId = viewerSeats.mode === 'multi-node' ? selfSessionId : primaryId
-    if (targetSessionId === undefined) {
-      setBucketFeedback(t('toast.cultivationNeedSession'))
-      return
-    }
+    if (targetSessionId === undefined) { setBucketFeedback(t('toast.cultivationNeedSession')); return }
     const draft = adoptLine(recordId, t('meta.language') === 'en' ? 'en' : 'zh')
-    if (!draft.ok) {
-      setBucketFeedback(resolveDraftProblem(draft.problem, t('meta.language') === 'en' ? 'en' : 'zh'))
-      return
-    }
+    if (!draft.ok) { setBucketFeedback(resolveDraftProblem(draft.problem, t('meta.language') === 'en' ? 'en' : 'zh')); return }
     const outcome = await runBucketAction(`adopt:${recordId}`, draft.line, targetSessionId)
     if (outcome === undefined) return
     setBucketFeedback(outcome.text)
     if (outcome.ok) setInterfaceRefreshTick(v => v + 1)
   }, [primaryId, runBucketAction, selfSessionId, t, viewerSeats.mode])
+
   const handleSuggestionReject = useCallback(async (recordId: string): Promise<void> => {
     if (bucketBusyRef.current || bucketBusyKey !== null) return
     const targetSessionId = viewerSeats.mode === 'multi-node' ? selfSessionId : primaryId
-    if (targetSessionId === undefined) {
-      setBucketFeedback(t('toast.cultivationNeedSession'))
-      return
-    }
-    const lang = t('meta.language') === 'en' ? 'en' : 'zh'
-    const draft = rejectLine(recordId, rejectDraft, lang)
-    if (!draft.ok) {
-      setBucketFeedback(draft.problem.message)
-      return
-    }
+    if (targetSessionId === undefined) { setBucketFeedback(t('toast.cultivationNeedSession')); return }
+    const draft = rejectLine(recordId, bucketAction.kind === 'rejecting' ? bucketAction.draft : '', t('meta.language') === 'en' ? 'en' : 'zh')
+    if (!draft.ok) { setBucketFeedback(draft.problem.message); return }
     const outcome = await runBucketAction(`reject:${recordId}`, draft.line, targetSessionId)
     if (outcome === undefined) return
-    if (!outcome.ok) {
-      setBucketFeedback(outcome.text)
-      return
-    }
+    if (!outcome.ok) { setBucketFeedback(outcome.text); return }
     setBucketAction(cur => clearCompletedBucketAction(cur, { kind: 'rejecting', suggestionId: recordId }))
     setInterfaceRefreshTick(v => v + 1)
-  }, [bucketBusyKey, primaryId, rejectDraft, runBucketAction, selfSessionId, t, viewerSeats.mode])
+  }, [bucketAction, bucketBusyKey, primaryId, runBucketAction, selfSessionId, t, viewerSeats.mode])
+
   const handleRequestSignoff = useCallback(async (roleId: RoleId): Promise<void> => {
-    if (!primaryId || bucketBusyRef.current || bucketBusyKey !== null) return
-    const line = signoffLineDraft.trim()
-    const summary = signoffSummaryDraft.trim()
+    if (!primaryId || bucketBusyRef.current || bucketBusyKey !== null || bucketAction.kind !== 'requesting-signoff') return
+    const line = bucketAction.line.trim()
+    const summary = bucketAction.summary.trim()
     if (line === '' || summary === '') return
-    // BUG-829 / BUG-1051：阻止签字线/摘要里的 ::、--slug= 与 \r/\n/\0 劫持后续命令解析与外发 notice。
     if (line.includes('::') || line.includes('--slug=') || /[\r\n\u0000]/.test(line) || /[\r\n\u0000]/.test(summary)) {
-      setBucketFeedback(t('hq.requestSignoff.invalidLine'))
-      return
+      setBucketFeedback(t('hq.requestSignoff.invalidLine')); return
     }
-    const slug = signoffSlugDraft.trim()
-    if (slug !== '' && !isValidDeliverableSlug(slug)) {
-      setBucketFeedback(t('hq.requestSignoff.invalidSlug'))
-      return
-    }
-    const slugFlag = slug === '' ? '' : ` --slug=${slug}`
-    const outcome = await runBucketAction(
-      `signoff:${roleId}`,
-      `/deliverables request-signoff ${roleId} ${line}${slugFlag} :: ${summary}`,
-    )
+    const slug = bucketAction.slug.trim()
+    if (slug !== '' && !isValidDeliverableSlug(slug)) { setBucketFeedback(t('hq.requestSignoff.invalidSlug')); return }
+    const outcome = await runBucketAction(`signoff:${roleId}`, `/deliverables request-signoff ${roleId} ${line}${slug === '' ? '' : ` --slug=${slug}`} :: ${summary}`)
     if (outcome === undefined) return
     setBucketFeedback(outcome.text)
-    if (outcome.ok) {
-      setBucketAction(cur => clearCompletedBucketAction(cur, { kind: 'requesting-signoff', role: roleId }))
-    }
-  }, [bucketBusyKey, primaryId, runBucketAction, signoffLineDraft, signoffSlugDraft, signoffSummaryDraft, t])
+    if (outcome.ok) setBucketAction(cur => clearCompletedBucketAction(cur, { kind: 'requesting-signoff', role: roleId }))
+  }, [bucketAction, bucketBusyKey, primaryId, runBucketAction, t])
+
   const handleTogglePulse = useCallback(async (enabled: boolean): Promise<void> => {
     const outcome = await runBucketAction('pulse-toggle', `/company-settings pulse ${enabled ? 'on' : 'off'}`)
     if (outcome === undefined) return
     setBucketFeedback(outcome.text)
     if (outcome.ok) setInterfaceRefreshTick(v => v + 1)
   }, [runBucketAction])
+
   const crossWsPending = useMemo(
     () => summarizeCrossWorkspacePending(livePendingItems, byId, primaryCwd ?? mainViewCwd, excludedSessionIds),
     [livePendingItems, byId, primaryCwd, mainViewCwd, excludedSessionIds],
   )
-  const hqPendingBounded = (effectiveHistoryBoundary.candidatesCapped > 0 && effectiveHistoryBoundary.candidatesTotal > 0)
-    || effectiveHistoryBoundary.asksCapped > 0
-    || effectiveHistoryBoundary.failed > 0
-    || effectiveHistoryBoundary.window === 'some'
-    || (effectiveHistoryBoundary.subagentsCapped ?? 0) > 0
-    || effectiveHistoryLoading
-    || historyWorkspaceUnknown
+  const hqPendingBounded = deriveHqPendingBounded(effectiveHistoryBoundary, effectiveHistoryLoading, historyWorkspaceUnknown)
   const triggerCeoStarter = useCallback((prompt: string): void => {
     const scopeOpts = primaryWorkspaceId === undefined ? undefined : { workspaceId: primaryWorkspaceId }
-    const status = startStarterMotion?.(viewerSeats.primarySeat, prompt, scopeOpts)
-    if (status === 'draft-blocked') setStarterConflict({ roleId: viewerSeats.primarySeat, prompt, ...scopeOpts })
+    if (startStarterMotion?.(viewerSeats.primarySeat, prompt, scopeOpts) === 'draft-blocked') {
+      setStarterConflict({ roleId: viewerSeats.primarySeat, prompt, ...scopeOpts })
+    }
   }, [primaryWorkspaceId, startStarterMotion, viewerSeats.primarySeat])
-  const onCultivationSessionCreated = useCallback(
-    (createdId: SessionId) => {
-      createdCultivationIdsRef.current.add(String(createdId))
-      setCreatedCount(c => c + 1)
-    },
-    [],
-  )
+  const onCultivationSessionCreated = useCallback((createdId: SessionId) => {
+    createdCultivationIdsRef.current.add(String(createdId))
+    setCreatedCount(c => c + 1)
+  }, [])
   const isKnownCultivationSession = useCallback(
     (id: SessionId) => readKnownCultivationIds(createdCultivationIdsRef.current, byId).has(String(id)),
     [byId],
@@ -1204,52 +746,20 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
       ?? (typeof primarySession.projectionValues?.agentPreset === 'string' ? primarySession.projectionValues.agentPreset : null)
     return typeof raw === 'string' && isRoleId(raw) ? raw : null
   })
-  // 培养卡 S2（走查修正 2026-12-10）：未选角色 = 只有卡墙。带培养意图的 fallback 深链
-  // （成品页 / 消息下在无浮层仓时 openHq('cultivation')，不带 roleId）不能落在卡墙上失去表单——
-  // 意图在场 ⇒ 自动落到当前会话角色的专页（compose 在那里消费意图并预填）。
   const [intentTick, setIntentTick] = useState(0)
-  useEffect(() => {
-    if (composeIntentStore === undefined) return
-    return composeIntentStore.subscribe(() => { setIntentTick(v => v + 1) })
-  }, [composeIntentStore])
+  useEffect(
+    () => (composeIntentStore === undefined ? undefined : composeIntentStore.subscribe(() => { setIntentTick(v => v + 1) })),
+    [composeIntentStore],
+  )
   useEffect(() => {
     if (requestedCultivationRole !== null || viewerRole === null) return
     const intent = composeIntentStore?.get() ?? null
-    if (intent === null || (intent.filePath === undefined && intent.messageId === undefined)) return
-    selectCultivationRole?.(viewerRole)
+    if (intent !== null && (intent.filePath !== undefined || intent.messageId !== undefined)) selectCultivationRole?.(viewerRole)
   }, [intentTick, requestedCultivationRole, viewerRole, composeIntentStore, selectCultivationRole])
 
-  const formalSessionEntries = useMemo(() => {
-    const entries: Array<{
-      readonly item: (typeof sessionList)[number]
-      readonly stage: ReturnType<typeof deriveCompanySessionStage>
-    }> = []
-    let hiddenCasual = 0
-    const liveProjections = projectionsBySession as
-      | Readonly<Record<string, { readonly values?: ProjectionBag } | undefined>>
-      | undefined
-    for (const item of sessionList) {
-      if (item.blank === true) continue
-      const liveValues = liveProjections?.[item.id]?.values
-      const summaryValues = item.projectionValues
-      // BUG-1049：复用 mergeSessionProjectionValues，防止 liveValues 中的 undefined 键覆盖摘要投影。
-      const values = mergeSessionProjectionValues(liveValues, summaryValues)
-      const stage = deriveCompanySessionStage(values)
-      if (stage !== 'normal' || item.running === true) {
-        entries.push({ item, stage })
-      } else {
-        hiddenCasual += 1
-      }
-    }
-    return { entries, hiddenCasual }
-  }, [sessionList, projectionsBySession])
-
-  // 2026-12-09：要务页签自带待拍板数角标——页签名自己就说明「有 N 件事等你」。
-  // 历史窗口被截断（hqPendingBounded）时只报下限，不假装精确。
+  const formalSessionEntries = useMemo(() => deriveFormalSessionEntries(sessionList, projectionsOpt), [sessionList, projectionsOpt])
   const pendingBadgeCount = viewerSeats.mode === 'multi-node' ? fourBuckets.actionableCount : pendingItems.length
-  const pendingBadgeText = hqPendingBounded
-    ? t('hq.tab.pendingBadgeBounded', { count: pendingBadgeCount })
-    : t('hq.tab.pendingBadge', { count: pendingBadgeCount })
+  const pendingBadgeText = hqPendingBounded ? t('hq.tab.pendingBadgeBounded', { count: pendingBadgeCount }) : t('hq.tab.pendingBadge', { count: pendingBadgeCount })
   const overviewTabLabel = pendingBadgeCount === 0
     ? t('hq.tab.overview')
     : (
@@ -1261,61 +771,19 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
         <span className={cx(s['wk-hq-sr-only'])}>{pendingBadgeText}</span>
       </span>
     )
+  const historyNotices = <HqHistoryNotices t={t} historyWorkspaceUnknown={historyWorkspaceUnknown} boundary={effectiveHistoryBoundary} />
 
   return (
     <div className={cx(s['wk-hq-page'])} data-company-hq="">
-      <header className={cx(s['wk-hq-header'])} data-window-drag="">
-        <div className={cx(s['wk-hq-header-inner'])}>
-          <div className={cx(s['wk-hq-header-nav'])}>
-            <Button
-              size="sm"
-              variant="ghost"
-              className={cx(s['wk-hq-back'])}
-              data-hq-back=""
-              onClick={returnToChat}
-            >
-              {t('hq.returnToChat')}
-            </Button>
-          </div>
-          <div className={cx(s['wk-hq-header-title'])}>
-            <h1 className={cx(s['wk-hq-title'])}>{t('hq.title')}</h1>
-            <div className={cx(s['wk-hq-header-meta'])}>
-              <p className={cx(s['wk-hq-subtitle'])}>{t('hq.subtitle')}</p>
-              {workspaceLabel !== null ? (
-                <span className={cx(primitivesCss['wk-meta'], s['wk-hq-workspace-pill'])} data-hq-workspace-focus="">
-                  {t('hq.workspaceFocus', { workspace: workspaceLabel })}
-                </span>
-              ) : null}
-              {crossWsPending.pendingCount > 0 ? (
-                <span data-hq-cross-ws-notice="">
-                  <Tag tone="warning">
-                    {t('hq.crossWsPending', {
-                      workspaces: crossWsPending.otherWorkspaces,
-                      count: crossWsPending.pendingCount,
-                    })}
-                  </Tag>
-                </span>
-              ) : null}
-            </div>
-          </div>
-          <div className={cx(primitivesCss['wk-tablist-scroll'], s['wk-hq-tablist-scroll'])}>
-            <SegmentedTabs<HqSection>
-              size="sm"
-              className={cx(s['wk-hq-tabs'])}
-              label={t('hq.title')}
-              value={section}
-              onChange={selectSection}
-              items={[
-                { value: 'overview', label: overviewTabLabel, id: 'company-hq-segments-overview', panelId: 'company-hq-segments-overview-panel' },
-                { value: 'ledger', label: t('hq.tab.ledger'), id: 'company-hq-segments-ledger', panelId: 'company-hq-segments-ledger-panel' },
-                { value: 'strategy', label: t('hq.tab.strategy'), id: 'company-hq-segments-strategy', panelId: 'company-hq-segments-strategy-panel' },
-                { value: 'cultivation', label: t('hq.tab.cultivation'), id: 'company-hq-segments-cultivation', panelId: 'company-hq-segments-cultivation-panel' },
-              ]}
-            />
-          </div>
-        </div>
-      </header>
-
+      <HqHeader
+        t={t}
+        workspaceLabel={workspaceLabelOf(primaryCwd ?? mainViewCwd)}
+        crossWsPending={crossWsPending}
+        section={section}
+        overviewTabLabel={overviewTabLabel}
+        selectSection={selectSection}
+        returnToChat={returnToChat}
+      />
       <div className={cx(s['wk-hq-body'])}>
         <div className={cx(s['wk-hq-container'])} data-hq-container="960">
           <SegmentedTabPanels<HqSection>
@@ -1326,534 +794,62 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                 id: 'overview',
                 render: () => {
                   const collapseStarters = formalSessionEntries.entries.length > 0 || pendingBadgeCount > 0
-                  const starterGrid = (
-                    <div className={cx(s['wk-hq-starter-grid'])}>
-                      {STARTER_MOTIONS.map(item => (
-                        <article key={item.id} className={cx(s['wk-hq-starter-card'])} data-hq-starter-card={item.id}>
-                          <div className={cx(s['wk-hq-starter-title'])}>{t(item.titleKey)}</div>
-                          <p className={cx(s['wk-hq-starter-desc'])}>{t(item.descKey)}</p>
-                          <div className={cx(s['wk-hq-starter-foot'])}>
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              data-hq-starter-launch={item.id}
-                              onClick={() => { triggerCeoStarter(t(item.promptKey)) }}
-                            >
-                              {t('hq.startersLaunch')}
-                            </Button>
-                          </div>
-                        </article>
-                      ))}
-                    </div>
-                  )
-                  const historyNotices = (
-                    <>
-                      {historyWorkspaceUnknown && (
-                        <div className={cx(primitivesCss['wk-meta'])}>{t('attention.historyWorkspaceUnknown')}</div>
-                      )}
-                      {effectiveHistoryBoundary.candidatesCapped > 0 && effectiveHistoryBoundary.candidatesTotal > 0 && (
-                        <div className={cx(primitivesCss['wk-meta'])}>
-                          {t('attention.candidatesCapped', { count: effectiveHistoryBoundary.candidatesCapped })}
-                        </div>
-                      )}
-                      {effectiveHistoryBoundary.asksCapped > 0 && (
-                        <div className={cx(primitivesCss['wk-meta'])}>
-                          {t('attention.asksCapped', { count: effectiveHistoryBoundary.asksCapped, limit: ASKS_CAP })}
-                        </div>
-                      )}
-                      {(effectiveHistoryBoundary.subagentsCapped ?? 0) > 0 && (
-                        <div className={cx(primitivesCss['wk-meta'])} data-hq-subagents-capped="">
-                          {t('attention.subagentsCapped', {
-                            count: effectiveHistoryBoundary.subagentsCapped ?? 0,
-                            limit: HQ_HISTORY_SCAN_CAP,
-                          })}
-                        </div>
-                      )}
-                      {effectiveHistoryBoundary.failed > 0 && (
-                        <div className={cx(primitivesCss['wk-error'])}>
-                          {effectiveHistoryBoundary.failed === 1
-                            ? t('attention.historyFailedOne')
-                            : t('attention.historyFailed', { count: effectiveHistoryBoundary.failed })}
-                        </div>
-                      )}
-                      {effectiveHistoryBoundary.window === 'some' && (
-                        <div className={cx(primitivesCss['wk-meta'])}>{t('attention.historyWindow', { count: HISTORY_PAGE_MESSAGES })}</div>
-                      )}
-                    </>
-                  )
+                  const starterGrid = <HqStarterGrid t={t} onLaunch={triggerCeoStarter} />
                   return (
                     <div className={cx(uxSharedCss['wk-hq-overview-stack'])} data-hq-space="briefing">
-                      {activeCharter?.isSample === true ? (
-                        <section className={cx(s['wk-hq-day0-banner'])} data-hq-day0-banner="">
-                          <div className={cx(s['wk-hq-day0-copy'])}>
-                            <div className={cx(s['wk-hq-day0-head'])}>
-                              <Tag tone="info">{t('hq.day0.badge')}</Tag>
-                              <span className={cx(s['wk-hq-card-title'])}>{t('hq.day0.title')}</span>
-                            </div>
-                            <p className={cx(primitivesCss['wk-meta'])}>{t('hq.day0.body')}</p>
-                          </div>
-                          <div className={cx(s['wk-hq-day0-actions'])}>
-                            <Button
-                              size="sm"
-                              variant="primary"
-                              data-hq-day0-ask-ceo=""
-                              onClick={() => { triggerCeoStarter(t('hq.day0.askCeoPrompt')) }}
-                            >
-                              {t('hq.day0.askCeo')}
-                            </Button>
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              data-hq-day0-view-charter=""
-                              onClick={() => { selectSection('strategy') }}
-                            >
-                              {t('hq.day0.viewCharter')}
-                            </Button>
-                          </div>
-                        </section>
+                      {charterView.charter?.isSample === true ? (
+                        <HqDay0Banner t={t} onAskCeo={() => { triggerCeoStarter(t('hq.day0.askCeoPrompt')) }} onViewCharter={() => { selectSection('strategy') }} />
                       ) : null}
                       <div className={cx(s['wk-hq-grid'])}>
                         {viewerSeats.mode === 'multi-node' ? (
-                          <section className={cx(s['wk-hq-card'])} data-hq-pending="" data-hq-four-buckets="">
-                            <div className={cx(s['wk-hq-card-title'])}>{t('hq.fourBuckets.title')}</div>
-                            {bucketFeedback !== null ? (
-                              <p className={cx(uxSharedCss['wk-signoff-error'])} role="status">{bucketFeedback}</p>
-                            ) : null}
-                            {inboxProblem !== null ? (
-                              <p className={cx(uxSharedCss['wk-signoff-error'])} role="alert" data-hq-inbox-problem={inboxProblem}>
-                                {t('hq.fourBuckets.inboxProblem')}
-                              </p>
-                            ) : null}
-                            {historyNotices}
-                            {inboxProblem === null ? (
-                              <>
-                                <div data-hq-bucket="pending-questions">
-                                  <div className={cx(primitivesCss['wk-meta'])}>{t('hq.fourBuckets.bucket1')}</div>
-                                  {fourBuckets.pendingQuestions.length === 0 ? (
-                                    <div className={cx(s['wk-hq-empty'])}>{t('hq.fourBuckets.bucket1Empty')}</div>
-                                  ) : (
-                                    <div className={cx(s['wk-hq-list'])}>
-                                      {fourBuckets.pendingQuestions.map(item => (
-                                        <div key={item.key} className={cx(s['wk-hq-row'])}>
-                                          <Tag tone="warning">
-                                            {item.fromSeat === undefined
-                                              ? t('hq.fourBuckets.bucket1')
-                                              : isRoleId(item.fromSeat)
-                                                ? roleText(item.fromSeat, 'label', t)
-                                                : item.fromSeat}
-                                          </Tag>
-                                          <span className={cx(s['wk-hq-row-label'])} title={item.summary}>{item.summary}</span>
-                                          <Button
-                                            size="sm"
-                                            variant="ghost"
-                                            onClick={() => {
-                                              openSession(resolveAttentionOpenTarget(
-                                                {
-                                                  jumpTo: item.dutySessionId,
-                                                  ...(item.targetSession === undefined ? {} : { targetSession: item.targetSession }),
-                                                },
-                                                byId,
-                                                projectionsBySession,
-                                                primaryId,
-                                              ))
-                                            }}
-                                          >
-                                            {t('hq.openSession')}
-                                          </Button>
-                                        </div>
-                                      ))}
-                                    </div>
-                                  )}
-                                </div>
-                                <div data-hq-bucket="duty-answered">
-                                  <div className={cx(primitivesCss['wk-meta'])}>{t('hq.fourBuckets.bucket2')}</div>
-                                  <div className={cx(primitivesCss['wk-meta'])}>{t('hq.fourBuckets.bucket2Note')}</div>
-                                  {fourBuckets.dutyAnswered.length === 0 ? (
-                                    <div className={cx(s['wk-hq-empty'])}>{t('hq.fourBuckets.bucket2Empty')}</div>
-                                  ) : (
-                                    <div className={cx(s['wk-hq-list'])}>
-                                      {fourBuckets.dutyAnswered.map((item) => {
-                                        const isCorrecting = correctingConsultId === item.consultId
-                                        const statusKey: CompanyKey = item.status === 'corrected'
-                                          ? 'hq.fourBuckets.bucket2Status.corrected'
-                                          : item.status === 'owner-answered'
-                                            ? 'hq.fourBuckets.bucket2Status.owner'
-                                            : item.status === 'failed'
-                                              ? 'hq.fourBuckets.bucket2Status.failed'
-                                              : 'hq.fourBuckets.bucket2Status.tier1'
-                                        // BUG-893：失败时把 diagnostic 摆在前面，别被 promptSummary 盖住。
-                                        const summary = item.status === 'failed'
-                                          ? item.replySummary || item.promptSummary || item.dutySessionId
-                                          : item.promptSummary || item.replySummary || item.dutySessionId
-                                        return (
-                                          <div key={item.consultId} className={cx(s['wk-hq-rule-entry'])}>
-                                            <div className={cx(s['wk-hq-row'])}>
-                                              <Tag tone={item.status === 'corrected' ? 'info' : 'outline'}>{t(statusKey)}</Tag>
-                                              <span className={cx(s['wk-hq-row-label'])} title={summary}>{summary}</span>
-                                              <Button
-                                                size="sm"
-                                                variant="ghost"
-                                                onClick={() => { openSession(item.dutySessionId as SessionId) }}
-                                              >
-                                                {t('hq.openSession')}
-                                              </Button>
-                                              <Button
-                                                size="sm"
-                                                variant="outline"
-                                                disabled={bucketBusyKey !== null}
-                                                data-hq-duty-correct-toggle={item.consultId}
-                                                onClick={() => {
-                                                  if (bucketBusyRef.current || bucketBusyKey !== null) return
-                                                  if (isCorrecting) {
-                                                    setBucketAction(resetActionState())
-                                                  } else {
-                                                    setBucketAction(beginCorrectConsult(item.consultId, item.correctionText ?? ''))
-                                                  }
-                                                }}
-                                              >
-                                                {t('hq.fourBuckets.correctSend')}
-                                              </Button>
-                                            </div>
-                                            {isCorrecting ? (
-                                              <div className={cx(s['wk-hq-rule-verify-form'])}>
-                                                <Input
-                                                  value={correctionDraft}
-                                                  onChange={(e) => { setBucketAction(cur => updateBucketDraft(cur, e.target.value)) }}
-                                                  placeholder={t('hq.fourBuckets.correctPlaceholder')}
-                                                  data-hq-duty-correct-input={item.consultId}
-                                                  disabled={bucketBusyKey !== null}
-                                                  onKeyDown={(e) => {
-                                                    if (isPlainEnterKey(e)) {
-                                                      e.preventDefault()
-                                                      void handleDutyCorrect(item.consultId)
-                                                    }
-                                                  }}
-                                                />
-                                                <Button
-                                                  size="sm"
-                                                  variant="primary"
-                                                  disabled={bucketBusyKey !== null || correctionDraft.trim() === ''}
-                                                  data-hq-duty-correct-send={item.consultId}
-                                                  onClick={() => { void handleDutyCorrect(item.consultId) }}
-                                                >
-                                                  {t('hq.fourBuckets.correctSend')}
-                                                </Button>
-                                              </div>
-                                            ) : null}
-                                          </div>
-                                        )
-                                      })}
-                                    </div>
-                                  )}
-                                  {fourBuckets.corrections.length > 0 ? (
-                                    <div className={cx(s['wk-hq-list'])} data-hq-received-corrections="">
-                                      <div className={cx(primitivesCss['wk-meta'])}>{t('hq.fourBuckets.correctionsReceived')}</div>
-                                      {fourBuckets.corrections.map(item => (
-                                        <div key={item.hubMessageId} className={cx(s['wk-hq-row'])}>
-                                          <Tag tone="info">{isRoleId(item.fromSeat) ? roleText(item.fromSeat, 'short', t) : item.fromSeat}</Tag>
-                                          <span className={cx(s['wk-hq-row-label'])} title={item.text}>{item.text}</span>
-                                        </div>
-                                      ))}
-                                    </div>
-                                  ) : null}
-                                </div>
-                                <div data-hq-bucket="suggestions">
-                                  <div className={cx(primitivesCss['wk-meta'])}>{t('hq.fourBuckets.bucket3')}</div>
-                                  {fourBuckets.colleagueSuggestions.length === 0 ? (
-                                    <div className={cx(s['wk-hq-empty'])}>{t('hq.fourBuckets.bucket3Empty')}</div>
-                                  ) : (
-                                    <div className={cx(s['wk-hq-list'])}>
-                                      {fourBuckets.colleagueSuggestions.map((item) => {
-                                        const isRejecting = rejectingSuggestionId === item.localRecordId
-                                        const statusKey: CompanyKey = item.status === 'adopted'
-                                          ? 'hq.fourBuckets.suggestionStatus.adopted'
-                                          : item.status === 'rejected'
-                                            ? 'hq.fourBuckets.suggestionStatus.rejected'
-                                            : 'hq.fourBuckets.suggestionStatus.open'
-                                        const fromLabel = isRoleId(item.fromSeat) ? roleText(item.fromSeat, 'short', t) : item.fromSeat
-                                        return (
-                                          <div key={item.suggestionId} className={cx(s['wk-hq-rule-entry'])}>
-                                            <div className={cx(s['wk-hq-row'])}>
-                                              <Tag tone="outline">{fromLabel}</Tag>
-                                              {item.chairmanPinned ? (
-                                                <span data-hq-chairman-pinned="">
-                                                  <Tag tone="info">{t('hq.fourBuckets.chairmanPinned')}</Tag>
-                                                </span>
-                                              ) : null}
-                                              <Tag tone={item.status === 'open' ? 'warning' : item.status === 'adopted' ? 'success' : 'outline'}>
-                                                {t(statusKey)}
-                                              </Tag>
-                                              <span className={cx(s['wk-hq-row-label'])} title={item.body ? `${item.expectation}\n${item.body}` : item.expectation}>
-                                                {item.expectation}
-                                              </span>
-                                              {item.status === 'open' ? (
-                                                <>
-                                                  <Button
-                                                    size="sm"
-                                                    variant="primary"
-                                                    disabled={bucketBusyKey !== null}
-                                                    data-hq-suggestion-adopt={item.localRecordId}
-                                                    onClick={() => { void handleSuggestionAdopt(item.localRecordId) }}
-                                                  >
-                                                    {t('hq.fourBuckets.adopt')}
-                                                  </Button>
-                                                  <Button
-                                                    size="sm"
-                                                    variant="ghost"
-                                                    disabled={bucketBusyKey !== null}
-                                                    data-hq-suggestion-reject-toggle={item.localRecordId}
-                                                    onClick={() => {
-                                                      if (bucketBusyRef.current || bucketBusyKey !== null) return
-                                                      if (isRejecting) {
-                                                        setBucketAction(resetActionState())
-                                                      } else {
-                                                        setBucketAction(beginRejectSuggestion(item.localRecordId, ''))
-                                                      }
-                                                    }}
-                                                  >
-                                                    {t('hq.fourBuckets.reject')}
-                                                  </Button>
-                                                </>
-                                              ) : null}
-                                            </div>
-                                            {isRejecting ? (
-                                              <div className={cx(s['wk-hq-rule-verify-form'])}>
-                                                <Input
-                                                  value={rejectDraft}
-                                                  onChange={(e) => { setBucketAction(cur => updateBucketDraft(cur, e.target.value)) }}
-                                                  placeholder={t('hq.fourBuckets.rejectPlaceholder')}
-                                                  data-hq-suggestion-reject-input={item.localRecordId}
-                                                  disabled={bucketBusyKey !== null}
-                                                  onKeyDown={(e) => {
-                                                    if (isPlainEnterKey(e)) {
-                                                      e.preventDefault()
-                                                      void handleSuggestionReject(item.localRecordId)
-                                                    }
-                                                  }}
-                                                />
-                                                <Button
-                                                  size="sm"
-                                                  variant="outline"
-                                                  disabled={bucketBusyKey !== null || rejectDraft.trim() === ''}
-                                                  data-hq-suggestion-reject={item.localRecordId}
-                                                  onClick={() => { void handleSuggestionReject(item.localRecordId) }}
-                                                >
-                                                  {t('hq.fourBuckets.rejectConfirm')}
-                                                </Button>
-                                              </div>
-                                            ) : null}
-                                          </div>
-                                        )
-                                      })}
-                                    </div>
-                                  )}
-                                </div>
-                                <div data-hq-bucket="signoffs">
-                                  <div className={cx(primitivesCss['wk-meta'])}>{t('hq.fourBuckets.bucket4')}</div>
-                                  {fourBuckets.signoffRequests.length === 0 ? (
-                                    <div className={cx(s['wk-hq-empty'])}>{t('hq.fourBuckets.bucket4Empty')}</div>
-                                  ) : (
-                                    <div className={cx(s['wk-hq-list'])}>
-                                      {fourBuckets.signoffRequests.map((item) => {
-                                        const fromLabel = isRoleId(item.fromSeat) ? roleText(item.fromSeat, 'short', t) : item.fromSeat
-                                        const label = item.deliverableSlug ? `[${item.deliverableSlug}] ${item.line}: ${item.summary}` : `${item.line}: ${item.summary}`
-                                        return (
-                                          <div key={item.requestId} className={cx(s['wk-hq-row'])}>
-                                            <Tag tone="outline">{fromLabel}</Tag>
-                                            <span className={cx(s['wk-hq-row-label'])} title={label}>{label}</span>
-                                            {item.status === 'open' ? (
-                                              <Button
-                                                size="sm"
-                                                variant="primary"
-                                                data-hq-signoff-open={item.requestId}
-                                                onClick={() => {
-                                                  const slugTag = item.deliverableSlug ? `[deliverable: ${item.deliverableSlug}] ` : ''
-                                                  const requestTag = `[signoff-request: ${item.requestId}] `
-                                                  triggerCeoStarter(
-                                                    `${requestTag}${slugTag}${item.line}: ${item.summary} (${fromLabel})\n${t('hq.fourBuckets.signoffPrefillInstruction')}`,
-                                                  )
-                                                }}
-                                              >
-                                                {t('hq.fourBuckets.signoffOpen')}
-                                              </Button>
-                                            ) : (
-                                              <Tag tone="success">{t('hq.fourBuckets.signoffDecided')}</Tag>
-                                            )}
-                                          </div>
-                                        )
-                                      })}
-                                    </div>
-                                  )}
-                                  {fourBuckets.outboundSignoffs.length > 0 ? (
-                                    <div data-hq-outbound-signoffs="">
-                                      <div className={cx(primitivesCss['wk-meta'])}>{t('hq.fourBuckets.outboundSignoffsHeading')}</div>
-                                      <div className={cx(s['wk-hq-list'])}>
-                                        {fourBuckets.outboundSignoffs.map((item) => {
-                                          const toLabel = isRoleId(item.toSeat) ? roleText(item.toSeat, 'short', t) : item.toSeat
-                                          const base = item.deliverableSlug ? `[${item.deliverableSlug}] ${item.line}: ${item.summary}` : `${item.line}: ${item.summary}`
-                                          return (
-                                            <div key={item.requestId} className={cx(s['wk-hq-row'])} data-hq-outbound-signoff={item.requestId}>
-                                              <Tag tone="outline">{toLabel}</Tag>
-                                              <span className={cx(s['wk-hq-row-label'])} title={base}>{base}</span>
-                                              {item.status === 'decided' ? (
-                                                <span className={cx(primitivesCss['wk-meta'])}>
-                                                  {t('hq.fourBuckets.outboundSignoffDecided', { decision: item.decision ?? '' })}
-                                                  {item.signoffPath ? ` · ${item.signoffPath}` : ''}
-                                                </span>
-                                              ) : (
-                                                <Tag tone="info">{t('hq.fourBuckets.outboundSignoffSent')}</Tag>
-                                              )}
-                                            </div>
-                                          )
-                                        })}
-                                      </div>
-                                    </div>
-                                  ) : null}
-                                </div>
-                              </>
-                            ) : null}
-                            <div data-hq-pulse-controls="">
-                              <div className={cx(s['wk-hq-row'])}>
-                                <span className={cx(primitivesCss['wk-meta'])}>{t('hq.pulse.title')}</span>
-                                <span className={cx(s['wk-hq-row-label'], primitivesCss['wk-meta'])}>{t('hq.pulse.subtitle')}</span>
-                                <Button
-                                  size="sm"
-                                  variant="outline"
-                                  disabled={bucketBusyKey !== null || primaryId === undefined}
-                                  data-hq-pulse-toggle=""
-                                  onClick={() => { void handleTogglePulse(!collaborationPulse.enabled) }}
-                                >
-                                  {collaborationPulse.enabled ? t('hq.pulse.optOut') : t('hq.pulse.optIn')}
-                                </Button>
-                              </div>
-                              {collaborationPulse.enabled ? (
-                                <div data-hq-company-pulse="">
-                                  <div className={cx(primitivesCss['wk-meta'], uxSharedCss['wk-tabular'])}>
-                                    {t('hq.pulse.finalDocs', { count: collaborationPulse.finalDocs })}
-                                  </div>
-                                  <div className={cx(s['wk-hq-list'])}>
-                                    {collaborationPulse.seats.map(row => (
-                                      <div key={row.seat} className={cx(s['wk-hq-row'])}>
-                                        <Tag tone="outline">{isRoleId(row.seat) ? roleText(row.seat, 'short', t) : row.seat}</Tag>
-                                        <span className={cx(primitivesCss['wk-meta'], uxSharedCss['wk-tabular'])}>
-                                          {t('hq.pulse.seatRow', { consults: row.consults, pending: row.pending })}
-                                        </span>
-                                      </div>
-                                    ))}
-                                  </div>
-                                </div>
-                              ) : null}
-                            </div>
-                          </section>
+                          <HqFourBucketsCard
+                            t={t}
+                            bucketFeedback={bucketFeedback}
+                            inboxProblem={inboxProblem}
+                            historyNotices={historyNotices}
+                            fourBuckets={fourBuckets}
+                            collaborationPulse={collaborationPulse}
+                            primaryId={primaryId}
+                            bucketBusyKey={bucketBusyKey}
+                            isBucketBusyRef={() => bucketBusyRef.current}
+                            correctingConsultId={bucketAction.kind === 'correcting' ? bucketAction.consultId : null}
+                            correctionDraft={bucketAction.kind === 'correcting' ? bucketAction.draft : ''}
+                            rejectingSuggestionId={bucketAction.kind === 'rejecting' ? bucketAction.suggestionId : null}
+                            rejectDraft={bucketAction.kind === 'rejecting' ? bucketAction.draft : ''}
+                            setBucketAction={setBucketAction}
+                            byId={byId}
+                            projectionsBySession={projectionsBySession}
+                            openSession={openSession}
+                            onDutyCorrect={handleDutyCorrect}
+                            onSuggestionAdopt={handleSuggestionAdopt}
+                            onSuggestionReject={handleSuggestionReject}
+                            onTogglePulse={handleTogglePulse}
+                            onTriggerStarter={triggerCeoStarter}
+                          />
                         ) : (
-                          <section className={cx(s['wk-hq-card'])} data-hq-pending="">
-                            <div className={cx(s['wk-hq-card-title'])}>{t('hq.pendingHeading')}</div>
-                            {historyNotices}
-                            {pendingItems.length === 0 ? (
-                              <div className={cx(s['wk-hq-empty'])} data-hq-pending-empty="">
-                                {effectiveHistoryLoading
-                                  ? t('attention.historyScanning')
-                                  : hqPendingBounded ? t('attention.emptyWaitingBounded') : t('hq.pendingEmpty')}
-                              </div>
-                            ) : (
-                              <div className={cx(s['wk-hq-list'])}>
-                                {pendingItems.map(item => (
-                                  <div key={attentionItemKey(item)} className={cx(s['wk-hq-row'])}>
-                                    <Tag tone={item.kind === 'approval' ? 'danger' : 'warning'}>
-                                      {t(ATTENTION_KEYS[item.kind])}
-                                    </Tag>
-                                    <span className={cx(s['wk-hq-row-label'])} title={formatAttentionWhat(item, t)}>{formatAttentionWhat(item, t)}</span>
-                                    <Button
-                                      size="sm"
-                                      variant="ghost"
-                                      aria-label={`${t('hq.openSession')}: ${formatAttentionWhat(item, t)}`}
-                                      onClick={() => {
-                                        openSession(resolveAttentionOpenTarget(
-                                          item,
-                                          byId,
-                                          projectionsBySession,
-                                          primaryId,
-                                        ))
-                                      }}
-                                    >
-                                      {t('hq.openSession')}
-                                    </Button>
-                                  </div>
-                                ))}
-                              </div>
-                            )}
-                          </section>
+                          <HqSinglePendingCard
+                            t={t}
+                            historyNotices={historyNotices}
+                            pendingItems={pendingItems}
+                            effectiveHistoryLoading={effectiveHistoryLoading}
+                            hqPendingBounded={hqPendingBounded}
+                            byId={byId}
+                            projectionsBySession={projectionsBySession}
+                            primaryId={primaryId}
+                            openSession={openSession}
+                          />
                         )}
-
-                        <section className={cx(s['wk-hq-card'])} data-hq-initiatives="">
-                          <div className={cx(s['wk-hq-card-head'])}>
-                            <div className={cx(s['wk-hq-card-title'])}>{t('hq.sessionsHeading')}</div>
-                            {formalSessionEntries.hiddenCasual > 0 ? (
-                              <span className={cx(primitivesCss['wk-meta'])}>
-                                {formalSessionEntries.hiddenCasual === 1
-                                  ? t('hq.sessionsHiddenCasualOne')
-                                  : t('hq.sessionsHiddenCasual', { count: formalSessionEntries.hiddenCasual })}
-                              </span>
-                            ) : null}
-                          </div>
-                          {formalSessionEntries.entries.length === 0 ? (
-                            <div className={cx(s['wk-hq-empty'])}>{t('hq.sessionsEmpty')}</div>
-                          ) : (
-                            <div className={cx(s['wk-hq-list'])}>
-                              {formalSessionEntries.entries.map(({ item, stage }) => {
-                                const presetRaw = projectionsOpt?.[item.id]?.values?.agentPreset ?? item.projectionValues?.agentPreset
-                                const rolePreset = typeof presetRaw === 'string' && Object.hasOwn(ROLE_MARK, presetRaw) ? presetRaw : null
-                                // BUG-410：严格对齐上游 SessionSummary（title 为持久化标题，displayTitle 兜底目录名/sessionId）与 tree.ts
-                                const wsLabel = workspaceLabelOf(item.cwd)
-                                const isPlaceholderDisplay = (candidate: string | undefined): boolean =>
-                                  candidate === undefined
-                              || candidate === ''
-                              || candidate === String(item.id)
-                              || (wsLabel !== null && candidate === wsLabel)
-                                const storedTitle = typeof item.title === 'string' ? item.title.trim() : undefined
-                                const displayFallback = typeof item.displayTitle === 'string' ? item.displayTitle.trim() : undefined
-                                const durableTitle = storedTitle !== undefined && storedTitle !== ''
-                                  ? storedTitle
-                                  : (!isPlaceholderDisplay(displayFallback) ? displayFallback : undefined)
-                                const roleShort = rolePreset === null ? null : roleText(rolePreset, 'short', t, rolePreset)
-                                const displayLabel = durableTitle !== undefined
-                                  ? durableTitle
-                                  : (roleShort !== null ? t('hq.sessionUnnamedRole', { role: roleShort }) : t('hq.sessionUnnamed'))
-                                const statusTone = stage === 'delivered' ? 'success' : item.running === true ? 'warning' : 'info'
-                                const statusLabel = stage === 'delivered'
-                                  ? t('sessionStage.delivered')
-                                  : item.running === true
-                                    ? t('hq.execStatusRunning')
-                                    : t('sessionStage.initiative')
-                                return (
-                                  <div key={item.id} className={cx(s['wk-hq-row'])} data-hq-initiative-stage={stage}>
-                                    {rolePreset !== null ? (
-                                      <span className={cx(roleBadgeCss['wk-role-badge'])} data-wk-role={rolePreset} aria-hidden="true">{ROLE_MARK[rolePreset]}</span>
-                                    ) : null}
-                                    <span className={cx(s['wk-hq-row-label'])} title={displayLabel}>{displayLabel}</span>
-                                    <Tag tone={statusTone}>{statusLabel}</Tag>
-                                    <Button
-                                      size="sm"
-                                      variant="ghost"
-                                      aria-label={`${t('hq.openSession')}: ${displayLabel}`}
-                                      onClick={() => { openSession(item.id) }}
-                                    >
-                                      {t('hq.openSession')}
-                                    </Button>
-                                  </div>
-                                )
-                              })}
-                            </div>
-                          )}
-                        </section>
+                        <HqInitiativesCard
+                          t={t}
+                          formalSessionEntries={formalSessionEntries}
+                          projectionsBySession={projectionsOpt}
+                          openSession={openSession}
+                        />
                       </div>
-
                       <section className={cx(s['wk-hq-section'])} data-hq-starter-motions="">
                         {collapseStarters ? (
                           <details className={cx(s['wk-hq-starters-details'])}>
-                            <summary className={cx(s['wk-hq-starters-summary'])}>
-                              {t('hq.startersCollapseSummary', { count: STARTER_MOTIONS.length })}
-                            </summary>
+                            <summary className={cx(s['wk-hq-starters-summary'])}>{t('hq.startersCollapseSummary', { count: STARTER_MOTIONS.length })}</summary>
                             {starterGrid}
                           </details>
                         ) : (
@@ -1916,278 +912,55 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
               {
                 id: 'strategy',
                 render: () => {
-                  if (primarySession === undefined) {
-                    return <div className={cx(s['wk-hq-empty'])} data-hq-space="charter">{t('hq.strategyEmpty')}</div>
-                  }
-                  const filteredRules = rulesFilterRole === 'all'
-                    ? allActiveRules
-                    : allActiveRules.filter(rec => rec.targetRole === rulesFilterRole)
+                  if (primarySession === undefined) return <div className={cx(s['wk-hq-empty'])} data-hq-space="charter">{t('hq.strategyEmpty')}</div>
+                  const filteredRules = rulesFilterRole === 'all' ? rulesSummary.allActiveRules : rulesSummary.allActiveRules.filter(rec => rec.targetRole === rulesFilterRole)
                   return (
                     <div className={cx(s['wk-hq-charter-stack'])} data-hq-space="charter">
-                      <div className={cx(s['wk-hq-grid'])}>
-                        <section className={cx(s['wk-hq-card'])} data-hq-charter-card="">
-                          <div className={cx(s['wk-hq-card-head'])}>
-                            <div className={cx(s['wk-hq-card-title'])}>{t('hq.charter.title')}</div>
-                            {activeCharter?.isSample === true ? (
-                              <Tag tone="info">{t('hq.charter.sampleTag')}</Tag>
-                            ) : null}
-                          </div>
-                          {activeCharterTruncated ? (
-                            <div className={cx(primitivesCss['wk-meta'])} data-hq-charter-truncated="">
-                              {t('hq.charter.truncated', { limit: CHARTER_READ_LIMIT })}
-                            </div>
-                          ) : null}
-                          {!charterLoaded ? (
-                            <div className={cx(s['wk-hq-empty'])}>{t('hq.charter.loading')}</div>
-                          ) : activeCharter === null ? (
-                            <div className={cx(s['wk-hq-empty'])}>{t('hq.charter.unreadable')}</div>
-                          ) : (
-                            <dl className={cx(s['wk-hq-kv-list'])}>
-                              {activeCharter.company !== '' ? (
-                                <div className={cx(s['wk-hq-kv-row'])}>
-                                  <dt>{t('hq.charter.companyLabel')}</dt>
-                                  <dd>{activeCharter.company}</dd>
-                                </div>
-                              ) : null}
-                              {activeCharter.productName !== '' ? (
-                                <div className={cx(s['wk-hq-kv-row'])}>
-                                  <dt>{t('hq.charter.productNameLabel')}</dt>
-                                  <dd>{activeCharter.productName}</dd>
-                                </div>
-                              ) : null}
-                              {activeCharter.productType !== '' ? (
-                                <div className={cx(s['wk-hq-kv-row'])}>
-                                  <dt>{t('hq.charter.productTypeLabel')}</dt>
-                                  <dd>{formatStartupOptionLabel(activeCharter.productType, t)}</dd>
-                                </div>
-                              ) : null}
-                              {activeCharter.timeZone !== '' ? (
-                                <div className={cx(s['wk-hq-kv-row'])}>
-                                  <dt>{t('hq.charter.timeZoneLabel')}</dt>
-                                  <dd>{activeCharter.timeZone}</dd>
-                                </div>
-                              ) : null}
-                            </dl>
-                          )}
-                          <div className={cx(s['wk-hq-card-actions'])}>
-                            {openWorkspaceFile !== undefined ? (
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                data-hq-open-company-file=""
-                                onClick={() => { openWorkspaceFile(primarySession.id, RUN_BUNDLE_PATHS.company) }}
-                              >
-                                {t('hq.charter.openFile')}
-                              </Button>
-                            ) : null}
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              data-hq-ask-ceo-charter=""
-                              onClick={() => { triggerCeoStarter(t('hq.day0.askCeoPrompt')) }}
-                            >
-                              {t('hq.charter.askCeoUpdate')}
-                            </Button>
-                          </div>
-                        </section>
-
-                        <section className={cx(s['wk-hq-card'])} data-hq-policy-lines-card="">
-                          <div className={cx(s['wk-hq-card-head'])}>
-                            <div className={cx(s['wk-hq-card-title'])}>{t('hq.policy.title')}</div>
-                            {openWorkspaceFile !== undefined ? (
-                              <Button
-                                size="sm"
-                                variant="ghost"
-                                data-hq-open-policy-file=""
-                                onClick={() => { openWorkspaceFile(primarySession.id, RUN_BUNDLE_PATHS.policyLines) }}
-                              >
-                                {t('hq.charter.openFile')}
-                              </Button>
-                            ) : null}
-                          </div>
-                          <p className={cx(primitivesCss['wk-meta'])}>{t('hq.policy.subtitle')}</p>
-                          {activePolicyFileTruncated ? (
-                            <div className={cx(primitivesCss['wk-meta'])} data-hq-policy-truncated="">
-                              {t('hq.policy.truncated', { limit: POLICY_LINES_READ_LIMIT })}
-                            </div>
-                          ) : activePolicyItemsTruncated ? (
-                            <div className={cx(primitivesCss['wk-meta'])} data-hq-policy-truncated="">
-                              {t('hq.policy.itemsTruncated', { limit: activePolicyLines.length })}
-                            </div>
-                          ) : null}
-                          {!charterLoaded ? (
-                            <div className={cx(s['wk-hq-empty'])}>{t('hq.charter.loading')}</div>
-                          ) : activePolicyLines.length === 0 ? (
-                            <div className={cx(s['wk-hq-empty'])}>{t('hq.policy.empty')}</div>
-                          ) : (
-                            <ul className={cx(s['wk-hq-policy-list'])}>
-                              {activePolicyLines.map((line, idx) => (
-                                <li key={`${line.label}:${String(idx)}`} className={cx(s['wk-hq-policy-item'])}>
-                                  <span className={cx(s['wk-hq-policy-label'])}>{line.label}</span>
-                                  <span className={cx(s['wk-hq-policy-detail'])}>{line.detail}</span>
-                                </li>
-                              ))}
-                            </ul>
-                          )}
-                        </section>
-                      </div>
-
+                      <HqCharterAndPolicyCards
+                        t={t}
+                        sessionId={primarySession.id}
+                        charterLoaded={charterView.loaded}
+                        activeCharter={charterView.charter}
+                        activeCharterTruncated={charterView.charterTruncated}
+                        activePolicyLines={charterView.policyLines}
+                        activePolicyFileTruncated={charterView.policyFileTruncated}
+                        activePolicyItemsTruncated={charterView.policyItemsTruncated}
+                        openWorkspaceFile={openWorkspaceFile}
+                        onTriggerStarter={triggerCeoStarter}
+                      />
                       <section ref={strategySectionRef} className={cx(s['wk-hq-card'])} data-hq-strategy-section="">
                         <StrategyPanel
-                          {...({
-                            sessionId: primarySession.id,
-                            useSessions,
-                            useTabInfo: hqTabInfo,
-                            store: startupStore,
-                            load: loadStartup,
-                            save: saveStartup,
-                            reset: resetStartup,
-                            compact: true,
-                            t,
-                          } as unknown as StrategyPanelProps)}
+                          sessionId={primarySession.id}
+                          useSessions={useSessions}
+                          useTabInfo={hqTabInfo}
+                          store={startupStore}
+                          load={loadStartup}
+                          save={saveStartup}
+                          reset={resetStartup}
+                          compact
+                          t={t}
                         />
                       </section>
-
-                      <section className={cx(s['wk-hq-card'])} data-hq-rules-library="">
-                        <div className={cx(s['wk-hq-card-head'])}>
-                          <div>
-                            <div className={cx(s['wk-hq-card-title'])}>{t('hq.rules.title')}</div>
-                            <p className={cx(primitivesCss['wk-meta'])}>{t('hq.rules.subtitle')}</p>
-                          </div>
-                          <Button
-                            size="sm"
-                            variant="primary"
-                            data-hq-rules-new=""
-                            onClick={() => { triggerInlineEnact(rulesFilterRole === 'all' ? viewerSeats.primarySeat : rulesFilterRole) }}
-                          >
-                            {t('hq.rules.newRule')}
-                          </Button>
-                        </div>
-                        <div className={cx(uxSharedCss['wk-hq-role-switcher'])} role="group" aria-label={t('hq.rules.title')}>
-                          <Pill
-                            active={rulesFilterRole === 'all'}
-                            aria-pressed={rulesFilterRole === 'all'}
-                            data-hq-rules-filter="all"
-                            onClick={() => { setRulesFilterRole('all') }}
-                          >
-                            {t('hq.rules.allRoles')}
-                          </Pill>
-                          {ROLE_IDS.map(roleId => (
-                            <Pill
-                              key={roleId}
-                              active={rulesFilterRole === roleId}
-                              aria-pressed={rulesFilterRole === roleId}
-                              data-hq-rules-filter={roleId}
-                              onClick={() => { setRulesFilterRole(roleId) }}
-                            >
-                              <span className={cx(roleBadgeCss['wk-hq-role-pill'])}>
-                                <span className={cx(roleBadgeCss['wk-role-badge'])} data-wk-role={roleId} aria-hidden="true">{ROLE_MARK[roleId]}</span>
-                                <span>{roleText(roleId, 'short', t)}</span>
-                              </span>
-                            </Pill>
-                          ))}
-                        </div>
-                        {rulesFeedback !== null ? (
-                          <p className={cx(uxSharedCss['wk-signoff-error'])} role="alert">{rulesFeedback}</p>
-                        ) : null}
-                        {openRuleProposalsCount > 0 ? (
-                          <div className={cx(primitivesCss['wk-meta'])}>
-                            {t('hq.rules.pendingCount', { count: openRuleProposalsCount })}
-                          </div>
-                        ) : null}
-                        {filteredRules.length === 0 ? (
-                          <div className={cx(s['wk-hq-empty'])}>{t('hq.rules.empty')}</div>
-                        ) : (
-                          <div className={cx(s['wk-hq-list'])}>
-                            {filteredRules.map((rec) => {
-                              const slug = rec.methodSlug
-                              const roleKey = isRoleId(rec.targetRole) ? rec.targetRole : null
-                              const busyKey = slug !== undefined ? `${rec.targetRole}:${slug}` : ''
-                              const isVerifying = verifyingId === rec.id
-                              return (
-                                <div key={rec.id} className={cx(s['wk-hq-rule-entry'])} data-hq-rule-row={rec.id}>
-                                  <div className={cx(s['wk-hq-row'])}>
-                                    {roleKey !== null ? (
-                                      <span className={cx(roleBadgeCss['wk-role-badge'])} data-wk-role={roleKey} aria-hidden="true">{ROLE_MARK[roleKey]}</span>
-                                    ) : null}
-                                    <span className={cx(s['wk-hq-row-label'])} title={rec.expectation}>{rec.expectation}</span>
-                                    <Button
-                                      size="sm"
-                                      variant="ghost"
-                                      disabled={rulesBusy}
-                                      data-hq-rule-verify={rec.id}
-                                      onClick={() => {
-                                        if (rulesBusyRef.current || rulesBusy) return
-                                        setRulesFeedback(null)
-                                        setRulesAction(isVerifying ? resetActionState() : beginVerifyRule(rec.id, ''))
-                                      }}
-                                    >
-                                      {t('hq.rules.verifyPass')}
-                                    </Button>
-                                    {slug !== undefined ? (
-                                      <Button
-                                        size="sm"
-                                        variant="outline"
-                                        disabled={rulesBusy}
-                                        data-hq-rule-revoke={slug}
-                                        onClick={() => { void handleRevokeRule(rec.targetRole, slug) }}
-                                      >
-                                        {revokingSlug === busyKey ? t('hq.rules.revoking') : t('hq.rules.revoke')}
-                                      </Button>
-                                    ) : null}
-                                  </div>
-                                  {isVerifying ? (
-                                    <div className={cx(s['wk-hq-rule-verify-form'])} data-hq-rule-verify-form={rec.id}>
-                                      <Input
-                                        value={verifyEvidence}
-                                        onChange={(e) => { setRulesAction(cur => updateVerifyEvidence(cur, e.target.value)) }}
-                                        placeholder={t('hq.rules.verifyPlaceholder')}
-                                        data-hq-rule-verify-input=""
-                                        disabled={verifyingBusy}
-                                        onKeyDown={(e) => {
-                                          if (e.key === 'Escape') {
-                                            e.preventDefault()
-                                            if (rulesBusyRef.current || rulesBusy) return
-                                            setRulesAction(resetActionState())
-                                            setRulesFeedback(null)
-                                            return
-                                          }
-                                          if (e.key === 'Enter' && !isImeComposing(e)) {
-                                            e.preventDefault()
-                                            void handleVerifyRule(rec.id, rec.targetRole, verifyEvidence)
-                                          }
-                                        }}
-                                      />
-                                      <Button
-                                        size="sm"
-                                        variant="primary"
-                                        disabled={verifyingBusy}
-                                        data-hq-rule-verify-confirm=""
-                                        onClick={() => { void handleVerifyRule(rec.id, rec.targetRole, verifyEvidence) }}
-                                      >
-                                        {t('hq.rules.verifyConfirm')}
-                                      </Button>
-                                      <Button
-                                        size="sm"
-                                        variant="ghost"
-                                        disabled={rulesBusy}
-                                        data-hq-rule-verify-cancel=""
-                                        onClick={() => {
-                                          if (rulesBusyRef.current || rulesBusy) return
-                                          setRulesAction(resetActionState())
-                                          setRulesFeedback(null)
-                                        }}
-                                      >
-                                        {t('hq.rules.verifyCancel')}
-                                      </Button>
-                                    </div>
-                                  ) : null}
-                                </div>
-                              )
-                            })}
-                          </div>
-                        )}
-                      </section>
+                      <HqRulesLibraryCard
+                        t={t}
+                        primarySeat={viewerSeats.primarySeat}
+                        rulesFilterRole={rulesFilterRole}
+                        setRulesFilterRole={setRulesFilterRole}
+                        rulesFeedback={rulesFeedback}
+                        setRulesFeedback={setRulesFeedback}
+                        openRuleProposalsCount={rulesSummary.openRuleProposalsCount}
+                        filteredRules={filteredRules}
+                        rulesBusy={rulesBusy}
+                        isRulesBusyRef={() => rulesBusyRef.current}
+                        revokingSlug={rulesAction.kind === 'revoking' ? rulesAction.slug : null}
+                        verifyingId={rulesAction.kind === 'verifying' ? rulesAction.recordId : null}
+                        verifyEvidence={rulesAction.kind === 'verifying' ? rulesAction.evidence : ''}
+                        verifyingBusy={rulesAction.kind === 'verifying' && rulesAction.busy}
+                        setRulesAction={setRulesAction}
+                        onTriggerEnact={triggerInlineEnact}
+                        onRevokeRule={handleRevokeRule}
+                        onVerifyRule={handleVerifyRule}
+                      />
                     </div>
                   )
                 },
@@ -2199,219 +972,37 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                   <div data-hq-space="bench">
                     {requestedCultivationRole !== null ? (
                       <div className={cx(s['wk-hq-section-head'])} data-hq-cultivation-detail="">
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          data-hq-cultivation-back=""
-                          onClick={() => { selectCultivationRole?.(null) }}
-                        >
-                          {t('hq.cultivationBack')}
-                        </Button>
-                        <h2 className={cx(s['wk-hq-section-title'])}>
-                          {isRoleId(requestedCultivationRole) ? t('hq.cultivateHeading', { role: roleText(requestedCultivationRole, 'label', t) }) : ''}
-                        </h2>
+                        <Button size="sm" variant="ghost" data-hq-cultivation-back="" onClick={() => { selectCultivationRole?.(null) }}>{t('hq.cultivationBack')}</Button>
+                        <h2 className={cx(s['wk-hq-section-title'])}>{isRoleId(requestedCultivationRole) ? t('hq.cultivateHeading', { role: roleText(requestedCultivationRole, 'label', t) }) : ''}</h2>
                       </div>
                     ) : (
-                      <section className={cx(s['wk-hq-section'])} data-hq-executives="">
-                        <div className={cx(s['wk-hq-section-head'])}>
-                          <h2 className={cx(s['wk-hq-section-title'])}>{t('hq.execWallHeading')}</h2>
-                          <p className={cx(s['wk-hq-subtitle'])}>{t('hq.execWallSubtitle')}</p>
-                        </div>
-                        {bucketFeedback !== null ? (
-                          <p className={cx(uxSharedCss['wk-signoff-error'])} role="status" data-hq-signoff-feedback="">
-                            {bucketFeedback}
-                          </p>
-                        ) : null}
-                        <div className={cx(s['wk-hq-exec-grid'])}>
-                          {ROLE_IDS.map((roleId) => {
-                            const status = roleStatusMap.get(roleId) ?? 'ready'
-                            const statusTone = status === 'running' ? 'info' : status === 'active' ? 'success' : 'outline'
-                            const statusKey: CompanyKey = status === 'running'
-                              ? 'hq.execStatusRunning'
-                              : status === 'active'
-                                ? 'hq.execStatusActive'
-                                : 'hq.execStatusReady'
-                            const activeRuleCount = activeRulesByRole.get(roleId) ?? 0
-                            const seat = viewerSeats.seats.find(candidate => candidate.role === roleId)
-                            const seatPosition = seat?.position ?? 'local'
-                            const localOnly = viewerSeats.mode === 'multi-node' && seatPosition !== 'self'
-                            const seatPositionKey: CompanyKey = seatPosition === 'self'
-                              ? 'hq.execSeatSelf'
-                              : seatPosition === 'remote'
-                                ? 'hq.execSeatRemote'
-                                : seatPosition === 'unlisted'
-                                  ? 'hq.execSeatUnlisted'
-                                  : 'hq.execSeatLocal'
-                            const outboundSuggestions = viewerSeats.mode === 'multi-node'
-                              ? (fourBuckets.outboundBySeat[roleId] ?? [])
-                              : []
-                            return (
-                              <article key={roleId} className={cx(s['wk-hq-exec-card'])} data-hq-exec-card={roleId}>
-                                <div className={cx(s['wk-hq-exec-head'])}>
-                                  <span className={cx(uxSharedCss['wk-role-avatar'])} data-role={roleId}>{roleText(roleId, 'short', t)}</span>
-                                  <div className={cx(s['wk-hq-exec-id'])}>
-                                    <div className={cx(s['wk-hq-exec-name'])}>{roleText(roleId, 'label', t)}</div>
-                                    <div className={cx(s['wk-hq-exec-tags'])}>
-                                      {viewerSeats.mode === 'multi-node' ? (
-                                        <span data-hq-seat-position={roleId} data-position={seatPosition}>
-                                          <Tag tone="outline">{t(seatPositionKey)}</Tag>
-                                        </span>
-                                      ) : null}
-                                      {outboundSuggestions.map(entry => (
-                                        <span key={entry.suggestionId} data-hq-outbound-suggestion={roleId}>
-                                          <Tag tone={entry.status === 'adopted' ? 'success' : entry.status === 'rejected' ? 'outline' : 'info'}>
-                                            {t(`hq.fourBuckets.outbound.${entry.status}`)}
-                                          </Tag>
-                                        </span>
-                                      ))}
-                                      {localOnly ? null : <Tag tone={statusTone}>{t(statusKey)}</Tag>}
-                                      {!localOnly && activeRuleCount > 0 ? (
-                                        <span className={cx(primitivesCss['wk-meta'], uxSharedCss['wk-tabular'])}>{t('hq.execActiveRules', { count: activeRuleCount })}</span>
-                                      ) : null}
-                                      {!localOnly && (pendingByRole.get(roleId) ?? 0) > 0 ? (
-                                        <span className={cx(primitivesCss['wk-meta'], uxSharedCss['wk-tabular'])} data-hq-pending={roleId}>{t('hq.execPendingSuggestions', { count: pendingByRole.get(roleId) ?? 0 })}</span>
-                                      ) : null}
-                                    </div>
-                                  </div>
-                                </div>
-                                <p className={cx(s['wk-hq-exec-charter'])}>{t(`roleProfile.${roleId}.charter`)}</p>
-                                {viewerSeats.mode === 'multi-node' && interfaceCards[roleId] !== undefined ? (
-                                  <div data-hq-interface-card={roleId}>
-                                    <div className={cx(primitivesCss['wk-meta'], uxSharedCss['wk-tabular'])} data-hq-interface-count={roleId}>
-                                      {t('hq.interface.count', { count: interfaceCards[roleId].adoptedRules })}
-                                    </div>
-                                    {truncatedInterfaces.includes(roleId) ? (
-                                      <div className={cx(primitivesCss['wk-meta'])} data-hq-interface-truncated={roleId}>
-                                        {t('hq.interface.truncated', { limit: INTERFACE_CARD_READ_LIMIT })}
-                                      </div>
-                                    ) : null}
-                                    {interfaceCards[roleId].publicTitles.length > 0 ? (
-                                      <ul className={cx(s['wk-hq-policy-list'])} data-hq-interface-titles={roleId} aria-label={t('hq.interface.titlesHeading')}>
-                                        {interfaceCards[roleId].publicTitles.map((title, idx) => (
-                                          <li key={`${roleId}-title-${String(idx)}`} className={cx(primitivesCss['wk-meta'])}>{title}</li>
-                                        ))}
-                                      </ul>
-                                    ) : null}
-                                  </div>
-                                ) : null}
-                                <div className={cx(s['wk-hq-exec-actions'])}>
-                                  {localOnly ? null : (
-                                    <Button
-                                      size="sm"
-                                      variant="primary"
-                                      data-hq-start-role={roleId}
-                                      onClick={() => { startRoleSession?.(roleId, primaryWorkspaceId) }}
-                                    >
-                                      {t('hq.execStartSession')}
-                                    </Button>
-                                  )}
-                                  <Button
-                                    size="sm"
-                                    variant="ghost"
-                                    data-hq-role-profile={roleId}
-                                    onClick={() => { openRoleProfile?.(roleId, primarySession?.id) }}
-                                  >
-                                    {t('hq.execViewProfile')}
-                                  </Button>
-                                  {primaryId !== undefined && viewerSeats.mode === 'multi-node' && seatPosition === 'remote' ? (
-                                    <>
-                                      <Button
-                                        size="sm"
-                                        variant="outline"
-                                        data-hq-suggest-role={roleId}
-                                        onClick={() => { triggerInlineEnact(roleId) }}
-                                      >
-                                        {t('hq.execSuggestRule')}
-                                      </Button>
-                                      <Button
-                                        size="sm"
-                                        variant="ghost"
-                                        disabled={bucketBusyKey !== null}
-                                        data-hq-request-signoff={roleId}
-                                        onClick={() => {
-                                          if (bucketBusyRef.current || bucketBusyKey !== null) return
-                                          if (requestingSignoffRole === roleId) {
-                                            setBucketAction(resetActionState())
-                                          } else {
-                                            setBucketAction(beginRequestSignoff(roleId))
-                                          }
-                                        }}
-                                      >
-                                        {t('hq.execRequestSignoff')}
-                                      </Button>
-                                    </>
-                                  ) : null}
-                                  {primaryId !== undefined && !localOnly ? (
-                                    <Button
-                                      size="sm"
-                                      variant="ghost"
-                                      data-hq-enact-role={roleId}
-                                      onClick={() => { triggerInlineEnact(roleId) }}
-                                    >
-                                      {t('hq.execEnactRule')}
-                                    </Button>
-                                  ) : null}
-                                  {primaryId !== undefined && !localOnly ? (
-                                    <Button
-                                      size="sm"
-                                      variant="primary"
-                                      data-hq-cultivate={roleId}
-                                      onClick={() => { selectCultivationRole?.(roleId) }}
-                                    >
-                                      {t('hq.cultivateRole')}
-                                    </Button>
-                                  ) : null}
-                                </div>
-                                {primaryId !== undefined && viewerSeats.mode === 'multi-node' && seatPosition === 'remote' && requestingSignoffRole === roleId ? (
-                                  <div className={cx(s['wk-hq-rule-verify-form'])} data-hq-request-signoff-form={roleId}>
-                                    <Input
-                                      value={signoffSlugDraft}
-                                      onChange={(e) => { setBucketAction(cur => updateSignoffDraft(cur, { slug: e.target.value })) }}
-                                      placeholder={t('hq.requestSignoff.slugPlaceholder')}
-                                      data-hq-request-signoff-slug={roleId}
-                                      disabled={bucketBusyKey !== null}
-                                    />
-                                    <Input
-                                      value={signoffLineDraft}
-                                      onChange={(e) => { setBucketAction(cur => updateSignoffDraft(cur, { line: e.target.value })) }}
-                                      placeholder={t('hq.requestSignoff.linePlaceholder')}
-                                      data-hq-request-signoff-line={roleId}
-                                      disabled={bucketBusyKey !== null}
-                                    />
-                                    <Input
-                                      value={signoffSummaryDraft}
-                                      onChange={(e) => { setBucketAction(cur => updateSignoffDraft(cur, { summary: e.target.value })) }}
-                                      placeholder={t('hq.requestSignoff.summaryPlaceholder')}
-                                      data-hq-request-signoff-summary={roleId}
-                                      disabled={bucketBusyKey !== null}
-                                      onKeyDown={(e) => {
-                                        if (isPlainEnterKey(e)) {
-                                          e.preventDefault()
-                                          void handleRequestSignoff(roleId)
-                                        }
-                                      }}
-                                    />
-                                    <Button
-                                      size="sm"
-                                      variant="primary"
-                                      disabled={bucketBusyKey !== null || signoffLineDraft.trim() === '' || signoffSummaryDraft.trim() === ''}
-                                      data-hq-request-signoff-send={roleId}
-                                      onClick={() => { void handleRequestSignoff(roleId) }}
-                                    >
-                                      {t('hq.requestSignoff.send')}
-                                    </Button>
-                                  </div>
-                                ) : null}
-                              </article>
-                            )
-                          })}
-                        </div>
-                      </section>
+                      <HqExecutiveWallSection
+                        t={t}
+                        bucketFeedback={bucketFeedback}
+                        roleStatusMap={roleStatusMap}
+                        activeRulesByRole={rulesSummary.activeRulesByRole}
+                        pendingByRole={rulesSummary.pendingByRole}
+                        viewerSeats={viewerSeats}
+                        fourBuckets={fourBuckets}
+                        interfaceCards={interfaceCards}
+                        truncatedInterfaces={truncatedInterfaces}
+                        primaryId={primaryId}
+                        primarySessionId={primarySession?.id}
+                        primaryWorkspaceId={primaryWorkspaceId}
+                        bucketBusyKey={bucketBusyKey}
+                        isBucketBusyRef={() => bucketBusyRef.current}
+                        requestingSignoffRole={bucketAction.kind === 'requesting-signoff' ? bucketAction.role : null}
+                        signoffSlugDraft={bucketAction.kind === 'requesting-signoff' ? bucketAction.slug : ''}
+                        signoffLineDraft={bucketAction.kind === 'requesting-signoff' ? bucketAction.line : ''}
+                        signoffSummaryDraft={bucketAction.kind === 'requesting-signoff' ? bucketAction.summary : ''}
+                        setBucketAction={setBucketAction}
+                        startRoleSession={startRoleSession}
+                        openRoleProfile={openRoleProfile}
+                        selectCultivationRole={selectCultivationRole}
+                        onTriggerEnact={triggerInlineEnact}
+                        onRequestSignoff={handleRequestSignoff}
+                      />
                     )}
-
-                    {/* 培养卡 S2（走查修正 2026-12-10）：未选角色 = 只有卡墙；工坊（左板 + 右栏对话）
-                        属于「正在培养某个人」的专页——挂在卡墙下面复刻旧双栏正是用户圈红的糊涂源。
-                        会话生命周期键按角色分存，进专页即恢复，不丢既有工坊会话。 */}
                     {requestedCultivationRole !== null ? (
                       <div data-hq-cultivation-anchor="">
                         <HqCultivationWorkshop
@@ -2446,38 +1037,22 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
           />
         </div>
       </div>
-      <Modal
+      <HqStarterConflictModal
+        t={t}
         open={starterConflict !== null}
-        onClose={() => { setStarterConflict(null) }}
-        title={t('hq.starterDraftTitle')}
-        closeLabel={t('hq.starterDraftCancel')}
-        footer={(
-          <div className={cx(uxSharedCss['wk-resource-actions'])}>
-            <Button size="sm" variant="ghost" data-starter-draft-cancel="" onClick={() => { setStarterConflict(null) }}>
-              {t('hq.starterDraftCancel')}
-            </Button>
-            <Button
-              size="sm"
-              variant="primary"
-              data-starter-draft-overwrite=""
-              onClick={() => {
-                const conflict = starterConflict
-                setStarterConflict(null)
-                if (conflict !== null) {
-                  void startStarterMotion?.(conflict.roleId, conflict.prompt, {
-                    force: true,
-                    ...(conflict.workspaceId === undefined ? {} : { workspaceId: conflict.workspaceId }),
-                  })
-                }
-              }}
-            >
-              {t('hq.starterDraftOverwrite')}
-            </Button>
-          </div>
-        )}
-      >
-        <p className={cx(uxSharedCss['wk-resource-summary'])}>{t('hq.starterDraftBody')}</p>
-      </Modal>
+        onCancel={() => { setStarterConflict(null) }}
+        onOverwrite={() => {
+          const conflict = starterConflict
+          setStarterConflict(null)
+          if (conflict !== null) {
+            void startStarterMotion?.(
+              conflict.roleId,
+              conflict.prompt,
+              { force: true, ...(conflict.workspaceId === undefined ? {} : { workspaceId: conflict.workspaceId }) },
+            )
+          }
+        }}
+      />
     </div>
   )
 }
