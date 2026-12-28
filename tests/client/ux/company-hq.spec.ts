@@ -1272,3 +1272,58 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
     host.remove()
   })
 })
+
+describe('composeIntent messageId → 展开培养（coverage）', () => {
+  it('messageId intent（无 filePath）触发 selectCultivationRole(viewerRole)', async () => {
+    const hqStore = createHqSectionStore()
+    const composeIntentStore = createComposeIntentStore()
+    composeIntentStore.publish({ messageId: 'm-1', target: 'hq' })
+    const selectCultivationRole = vi.fn()
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    const state = {
+      byId: { 'lead-1': { id: 'lead-1', origin: 'human', cwd: '/ws', updatedAt: 100, displayTitle: 'Lead', retainedBy: { mainView: 1 } } },
+      projectionsBySession: { 'lead-1': { values: { agentPreset: 'ceo' } } },
+    }
+    try {
+      await act(async () => {
+        root.render(createElement(CompanyHqPage, hqPageProps({
+          t: makeT(zh),
+          useHqSection: (sel: (v: HqSection) => unknown) => sel(hqStore.store.getSnapshot()),
+          useAttentionItems: (sel: (v: readonly unknown[]) => unknown) => sel([]),
+          selectSection: (s: HqSection) => { hqStore.select(s) },
+          returnToChat: vi.fn(),
+          openSession: vi.fn(),
+          startRoleSession: vi.fn(),
+          openRoleProfile: vi.fn(),
+          startStarterMotion: vi.fn(),
+          openMotion: vi.fn(),
+          useSessions: (sel: (v: typeof state) => unknown) => sel(state),
+          sessions: { retain: vi.fn(), create: vi.fn() },
+          cultivationFiles: emptyCultivationFiles(),
+          cultivationActions: () => ({ run: vi.fn(async () => ({ ok: true as const, text: 'ok' })) }),
+          followEvents: async function* () {},
+          readLedger: vi.fn(async () => ({ ok: true as const, text: '' })),
+          readCatalog: vi.fn(async () => ({ ok: true as const, text: '' })),
+          contextSources: vi.fn(emptyContextSources),
+          openContext: vi.fn(async () => ({ ok: true as const })),
+          openFinal: vi.fn(),
+          startupStore: createStartupStore(),
+          loadStartup: vi.fn(async () => {}),
+          saveStartup: vi.fn(async () => ({ ok: true as const })),
+          resetStartup: vi.fn(async () => ({ ok: true as const })),
+          renderSlot: () => null,
+          SessionProvider: passthroughSessionProvider,
+          composeIntentStore,
+          selectCultivationRole,
+        })))
+        await Promise.resolve()
+      })
+      expect(selectCultivationRole).toHaveBeenCalledWith('ceo')
+    } finally {
+      await act(async () => { root.unmount() })
+      host.remove()
+    }
+  })
+})

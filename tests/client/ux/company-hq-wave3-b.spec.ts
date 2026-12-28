@@ -92,10 +92,19 @@ describe('Wave S3 CompanyHqPage · B（W3/席位/工坊/四桶等）', () => {
     act(() => { firstStarter.click() })
     expect(startStarterMotion).toHaveBeenCalledOnce()
     expect(document.body.textContent).toContain(zh['hq.starterDraftTitle'])
+    // coverage：取消关闭确认框、不触发覆盖；再次点 starter 可重新打开
+    const cancelBtn = document.body.querySelector('[data-starter-draft-cancel]') as HTMLButtonElement | null
+    expect(cancelBtn).not.toBeNull()
+    act(() => { cancelBtn!.click() })
+    expect(document.body.textContent).not.toContain(zh['hq.starterDraftTitle'])
+    expect(startStarterMotion).toHaveBeenCalledTimes(1)
+    startStarterMotion.mockReturnValueOnce('draft-blocked')
+    act(() => { firstStarter.click() })
+    expect(startStarterMotion).toHaveBeenCalledTimes(2)
     const overwrite = document.body.querySelector('[data-starter-draft-overwrite]') as HTMLButtonElement | null
     expect(overwrite).not.toBeNull()
     act(() => { overwrite!.click() })
-    expect(startStarterMotion).toHaveBeenCalledTimes(2)
+    expect(startStarterMotion).toHaveBeenCalledTimes(3)
     expect(startStarterMotion).toHaveBeenLastCalledWith('ceo', expect.any(String), { force: true })
 
     // English HQ：总览（示例场景）与高管班子（班子卡墙）都零 CJK
@@ -450,6 +459,14 @@ describe('Wave S3 CompanyHqPage · B（W3/席位/工坊/四桶等）', () => {
     expect(adoptCall?.sessionId).toBe('cult-cmo-1')
     expect(adoptCall?.line).toBe('/cultivation adopt cmo-open')
     expect(actionsBySession).not.toHaveBeenCalledWith('s-ceo')
+
+    // coverage：已创建工坊会话若 cwd 与主盘不同 / 标题不再像工坊会话 → hasUncoveredWorkshopSession 逐条命中
+    const created = (sessionsState.byId as Record<string, { cwd?: string; displayTitle?: string }>)['cult-cmo-1']!
+    created.cwd = '/tmp/ws-other'
+    await renderHq()
+    created.cwd = '/tmp/ws'
+    created.displayTitle = '普通会话'
+    await renderHq()
 
     act(() => { root.unmount() })
     host.remove()

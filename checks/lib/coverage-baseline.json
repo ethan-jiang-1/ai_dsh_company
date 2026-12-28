@@ -94,7 +94,7 @@
       "branches": 91.3
     },
     "packages/company-pack/src/index.ts": {
-      "statements": 79.55,
+      "statements": 79.68,
       "branches": 75.78
     },
     "packages/company-pack/src/client/css-modules.d.ts": {
@@ -102,12 +102,20 @@
       "branches": 100
     },
     "packages/company-pack/src/client/index.ts": {
-      "statements": 87.23,
-      "branches": 69.26
+      "statements": 87.46,
+      "branches": 71.33
+    },
+    "packages/company-pack/src/client/locales.en.ts": {
+      "statements": 100,
+      "branches": 100
     },
     "packages/company-pack/src/client/locales.ts": {
       "statements": 100,
       "branches": 75
+    },
+    "packages/company-pack/src/client/locales.zh.ts": {
+      "statements": 100,
+      "branches": 100
     },
     "packages/company-pack/src/client/roles.ts": {
       "statements": 92.85,
@@ -233,6 +241,10 @@
       "statements": 100,
       "branches": 100
     },
+    "packages/company-pack/src/client/contract/motion-resource-text.ts": {
+      "statements": 92.85,
+      "branches": 80.88
+    },
     "packages/company-pack/src/client/contract/pane-role.ts": {
       "statements": 100,
       "branches": 100
@@ -250,6 +262,10 @@
       "branches": 88.88
     },
     "packages/company-pack/src/client/contract/session-source.ts": {
+      "statements": 100,
+      "branches": 100
+    },
+    "packages/company-pack/src/client/contract/shared-history.ts": {
       "statements": 100,
       "branches": 100
     },
@@ -359,7 +375,7 @@
     },
     "packages/company-pack/src/client/startup/startup-handlers.ts": {
       "statements": 100,
-      "branches": 95.83
+      "branches": 100
     },
     "packages/company-pack/src/client/startup/startup-load.ts": {
       "statements": 100,
@@ -371,7 +387,7 @@
     },
     "packages/company-pack/src/client/tabs/AttentionTab.tsx": {
       "statements": 100,
-      "branches": 94.82
+      "branches": 95.34
     },
     "packages/company-pack/src/client/tabs/DelegationFlowPanel.tsx": {
       "statements": 100,
@@ -407,7 +423,7 @@
     },
     "packages/company-pack/src/client/tabs/live-matter-desk.tsx": {
       "statements": 92.85,
-      "branches": 84.07
+      "branches": 84.16
     },
     "packages/company-pack/src/client/ui/Brand.tsx": {
       "statements": 100,
@@ -437,13 +453,25 @@
       "statements": 99.19,
       "branches": 95.96
     },
+    "packages/company-pack/src/client/ux/company-hq-slots.tsx": {
+      "statements": 100,
+      "branches": 100
+    },
     "packages/company-pack/src/client/ux/company-hq.tsx": {
-      "statements": 92.92,
-      "branches": 84.3
+      "statements": 93.02,
+      "branches": 84.34
+    },
+    "packages/company-pack/src/client/ux/company-resource-refresh.ts": {
+      "statements": 92.5,
+      "branches": 81.81
+    },
+    "packages/company-pack/src/client/ux/company-resources-plumbing.tsx": {
+      "statements": 91.37,
+      "branches": 89.06
     },
     "packages/company-pack/src/client/ux/company-resources.tsx": {
-      "statements": 89.92,
-      "branches": 86.03
+      "statements": 92.45,
+      "branches": 88.73
     },
     "packages/company-pack/src/client/ux/company-toast.tsx": {
       "statements": 100,
@@ -481,13 +509,17 @@
       "statements": 92.3,
       "branches": 84.52
     },
+    "packages/company-pack/src/client/ux/hq-section-store.ts": {
+      "statements": 100,
+      "branches": 100
+    },
     "packages/company-pack/src/client/ux/hq-selectors.ts": {
       "statements": 100,
       "branches": 96.69
     },
     "packages/company-pack/src/client/ux/hq-state.ts": {
-      "statements": 86.75,
-      "branches": 80.19
+      "statements": 86.92,
+      "branches": 80.38
     },
     "packages/company-pack/src/client/ux/hq-workshop.tsx": {
       "statements": 87.69,
@@ -500,6 +532,10 @@
     "packages/company-pack/src/client/ux/inline-coaching-overlay.tsx": {
       "statements": 80.7,
       "branches": 70.71
+    },
+    "packages/company-pack/src/client/ux/motion-dossier-tab.tsx": {
+      "statements": 84.61,
+      "branches": 84.12
     },
     "packages/company-pack/src/client/ux/register-s1-ux.ts": {
       "statements": 100,
@@ -516,6 +552,10 @@
     "packages/company-pack/src/client/ux/register-s4-ux.ts": {
       "statements": 100,
       "branches": 100
+    },
+    "packages/company-pack/src/client/ux/role-profile-tab.tsx": {
+      "statements": 100,
+      "branches": 90.9
     },
     "packages/company-pack/src/client/ux/session-chrome.tsx": {
       "statements": 100,
@@ -549,6 +589,10 @@
       "statements": 97.04,
       "branches": 88.11
     },
+    "packages/company-pack/src/client/wiring/error-text.ts": {
+      "statements": 100,
+      "branches": 100
+    },
     "packages/company-pack/src/client/wiring/instance-guard.ts": {
       "statements": 100,
       "branches": 97.29
@@ -572,6 +616,10 @@
     "packages/company-pack/src/client/wiring/title-state.ts": {
       "statements": 100,
       "branches": 96.15
+    },
+    "packages/company-pack/src/client/wiring/title-wiring.ts": {
+      "statements": 93.58,
+      "branches": 77.55
     },
     "packages/company-pack/src/host/commands/blocked-text.ts": {
       "statements": 100,
@@ -598,8 +646,12 @@
       "branches": 89.39
     },
     "packages/company-pack/src/host/commands/delivery-command.ts": {
-      "statements": 97.77,
+      "statements": 100,
       "branches": 98.03
+    },
+    "packages/company-pack/src/host/commands/init-motion-tool.ts": {
+      "statements": 94.44,
+      "branches": 96.55
     },
     "packages/company-pack/src/host/commands/localized-command.ts": {
       "statements": 100,
@@ -619,11 +671,15 @@
     },
     "packages/company-pack/src/host/commands/settings-command.ts": {
       "statements": 100,
-      "branches": 95.26
+      "branches": 95.58
     },
     "packages/company-pack/src/host/commands/signoff-tool.ts": {
       "statements": 99.44,
       "branches": 100
+    },
+    "packages/company-pack/src/host/commands/validate-deliverable-tool.ts": {
+      "statements": 84.61,
+      "branches": 72.72
     },
     "packages/company-pack/src/host/commands/verdict-hash-tool.ts": {
       "statements": 98.24,
@@ -709,6 +765,10 @@
       "statements": 95.94,
       "branches": 87.12
     },
+    "packages/company-pack/src/host/cultivation/cultivation-errors.ts": {
+      "statements": 92.3,
+      "branches": 87.5
+    },
     "packages/company-pack/src/host/cultivation/cultivation-hub-dispatch.ts": {
       "statements": 97.56,
       "branches": 90.19
@@ -722,8 +782,8 @@
       "branches": 99.02
     },
     "packages/company-pack/src/host/cultivation/cultivation.ts": {
-      "statements": 81.97,
-      "branches": 78.75
+      "statements": 82.75,
+      "branches": 79.58
     },
     "packages/company-pack/src/host/cultivation/revoke-journal.ts": {
       "statements": 97.22,
@@ -738,8 +798,8 @@
       "branches": 94.54
     },
     "packages/company-pack/src/host/delegation/compliance-guards.ts": {
-      "statements": 95.65,
-      "branches": 88.47
+      "statements": 96.71,
+      "branches": 88.95
     },
     "packages/company-pack/src/host/delegation/delegation-terminal.ts": {
       "statements": 100,
@@ -783,7 +843,7 @@
     },
     "packages/company-pack/src/host/fs/workspace-fence-rules.ts": {
       "statements": 100,
-      "branches": 95.93
+      "branches": 95.96
     },
     "packages/company-pack/src/host/fs/workspace-fence.ts": {
       "statements": 98.31,
@@ -985,13 +1045,21 @@
       "statements": 99.41,
       "branches": 95.69
     },
+    "packages/company-pack/src/lib/commands/company-settings-codec.ts": {
+      "statements": 95.65,
+      "branches": 96.15
+    },
     "packages/company-pack/src/lib/company/charter-docs.ts": {
       "statements": 98.42,
       "branches": 93.89
     },
+    "packages/company-pack/src/lib/company/collaboration-inbox-view.ts": {
+      "statements": 88.37,
+      "branches": 71.73
+    },
     "packages/company-pack/src/lib/company/collaboration-inbox.ts": {
-      "statements": 90.23,
-      "branches": 83.63
+      "statements": 90.43,
+      "branches": 85
     },
     "packages/company-pack/src/lib/company/collaboration-pulse.ts": {
       "statements": 100,
@@ -1086,8 +1154,8 @@
       "branches": 100
     },
     "packages/company-pack/src/lib/docs/prd-check.ts": {
-      "statements": 87.47,
-      "branches": 85.83
+      "statements": 88.63,
+      "branches": 87.46
     },
     "packages/company-pack/src/lib/docs/prd-legacy-json-adapter.ts": {
       "statements": 99.28,
@@ -1438,8 +1506,12 @@
       "branches": 87.33
     },
     "tools/lib/eval/verifier-calibration.ts": {
-      "statements": 98.45,
-      "branches": 90.46
+      "statements": 100,
+      "branches": 91.45
+    },
+    "tools/lib/eval/verifier-layer1.ts": {
+      "statements": 100,
+      "branches": 86.48
     },
     "tools/lib/probe/browser-audit.ts": {
       "statements": 97.16,
@@ -1450,7 +1522,7 @@
       "branches": 100
     },
     "tools/lib/probe/company-tab-catalog.ts": {
-      "statements": 96,
+      "statements": 96.29,
       "branches": 92.3
     },
     "tools/lib/probe/diagnosis.ts": {
@@ -1514,12 +1586,12 @@
       "branches": 82.17
     },
     "tools/lib/repo/backlog-ledger.ts": {
-      "statements": 94.38,
-      "branches": 88.49
+      "statements": 94.68,
+      "branches": 88.86
     },
     "tools/lib/repo/bug-coverage.ts": {
       "statements": 100,
-      "branches": 96.15
+      "branches": 98.86
     },
     "tools/lib/repo/escape-ledger.ts": {
       "statements": 98.64,
