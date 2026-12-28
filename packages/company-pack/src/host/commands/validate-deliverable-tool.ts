@@ -41,6 +41,7 @@ export function registerValidateDeliverableTool(ctx: Context, options: ValidateD
     },
     finalizeContent: sanitizeToolContentFinalizer,
     async execute(args, exec) {
+      await Promise.resolve()
       const agent = exec.agent
       if (agent === undefined) return { ok: false, reason: 'validate_deliverable needs an agent session context.' }
       const cwd = rawSessionHeaderCwd(agent.session)
