@@ -1254,3 +1254,27 @@ describe('cultivation command error-code mapping', () => {
     })
   })
 })
+
+describe('cultivation workingDirectory 服务异常回退（coverage）', () => {
+  it('ensure/get 抛错 → 警告并回退 header.cwd，list 仍成功', async () => {
+    const { Context } = await import('@deepseek-ai/cordis')
+    const { registerCultivation } = await import('../../../packages/company-pack/src/host/cultivation/cultivation.ts')
+    await withCultivationWorkspace(async (workspace, methods) => {
+      const ctx = new Context()
+      const commands: Array<{ handler: (arg: { agent: unknown; rawInput: string }) => Promise<{ kind: string; text: string }> }> = []
+      const tools: Array<{ execute: (args: unknown, exec: unknown) => Promise<unknown> }> = []
+      provideTypedService(ctx, 'tools', { register: (def: { execute: (args: unknown, exec: unknown) => Promise<unknown> }) => { tools.push(def); return () => {} } })
+      provideTypedService(ctx, 'commands', { register: (def: { handler: (arg: { agent: unknown; rawInput: string }) => Promise<{ kind: string; text: string }> }) => { commands.push(def); return () => {} } })
+      provideTypedService(ctx, 'agentPresets', { composedPreset: () => 'ceo' })
+      provideTypedService(ctx, 'workingDirectory', {
+        get: () => { throw new Error('get boom') },
+        ensure: async () => { throw new Error('ensure boom') },
+      })
+      registerCultivation(ctx, { cultivationRoot: methods }, workspace)
+      const agent = { ctx, session: { header: { agentPreset: 'ceo', cwd: workspace } } }
+      const res = await commands[0]!.handler({ agent, rawInput: 'check' })
+      expect(res.kind).toBe('success')
+      await ctx.fiber.dispose()
+    })
+  })
+})

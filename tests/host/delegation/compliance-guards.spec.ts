@@ -2086,3 +2086,12 @@ describe('BUG-1008/1010：分隔符归一化防冒充与非角色名 ceo 子会�
     await fiber.dispose()
   })
 })
+
+describe('compliance-guards 非对象 arguments 防御（coverage）', () => {
+  it('write / wait_agent / quality_loop_produce 的 null arguments 走安全空路径', () => {
+    expect(evaluateCompanyComplianceGuard('ceo', { name: 'write', arguments: null })).toBeUndefined()
+    expect(evaluateCompanyComplianceGuard('ceo', { name: 'wait_agent', arguments: null })).toBeUndefined()
+    expect(evaluateCompanyComplianceGuard('ceo', { name: 'quality_loop_produce', arguments: null }))
+      .toContain('method: <pack>@<version>')
+  })
+})
