@@ -755,3 +755,76 @@ describe('/company-settings 覆盖率补钉', () => {
     }
   })
 })
+
+describe('settings-command coverage 补测（usage / pulse hub-failed）', () => {
+  it('未知子命令 → usage 回执（非 unknown-field 分支）', async () => {
+    const def = mount()
+    const root = workspace()
+    const result = await def.handler({ rawInput: 'bogus', agent: { session: { header: { cwd: root } } } })
+    expect(result.kind).toBe('error')
+  })
+
+  it('pulse on：Hub 回 503 → hub-failed 回执点名 HTTP 503', async () => {
+    const root = workspace()
+    writeFileSync(join(root, '.dsh-company/collaboration.json'), JSON.stringify({
+      enabled: true,
+      self: 'ceo',
+      seats: { cfo: { mode: 'remote', node: 'cfo-1', url: 'http://127.0.0.1:4101' } },
+    }))
+    const ctx = new Context()
+    const { latest } = installHostCommandsService(ctx)
+    registerSettingsCommand(ctx, {
+      workspace: root,
+      dataBlocked: false,
+      contentDir: CONTENT_DIR,
+      text: zh => zh,
+      hubCollaboration: {
+        hubUrl: 'http://hub.local',
+        hubToken: 'tok',
+        fetchImpl: async () => new Response('hub down', { status: 503 }),
+      },
+    })
+    const def = latest()!
+    const result = await (def as Definition).handler({ rawInput: 'pulse on', agent: { session: { header: { cwd: root } } } })
+    expect(result.kind).toBe('error')
+    expect(result.text).toContain('HTTP 503')
+  })
+})
+
+describe('settings-command coverage 补测 2（无 fetchImpl / 非 Error 对象）', () => {
+  it('pulse on：hubCollaboration 有 hub 无 fetchImpl → 走默认 fetch（single-host 短路，无网络）', async () => {
+    const root = workspace()
+    const ctx = new Context()
+    const { latest } = installHostCommandsService(ctx)
+    registerSettingsCommand(ctx, {
+      workspace: root,
+      dataBlocked: false,
+      contentDir: CONTENT_DIR,
+      text: zh => zh,
+      hubCollaboration: { hubUrl: 'http://hub.local', hubToken: 'tok' },
+    })
+    const result = await (latest()! as Definition).handler({
+      rawInput: 'pulse on',
+      agent: { session: { header: { cwd: root } } },
+    })
+    expect(result.kind).toBe('error')
+  })
+
+  it('写盘抛非 Error 的普通对象（无 message）→ localizedErrorDetail 回退 String(error)', async () => {
+    const root = workspace()
+    const def = mount(root)
+    const spy = vi.spyOn(companyRootModule, 'writeCompanyAtomic').mockImplementation(() => {
+      throw { code: 'EBUSY' }
+    })
+    try {
+      const result = await def.handler({
+        rawInput: 'set productType business-software',
+        agent: { session: { header: { cwd: root } } },
+      })
+      expect(result.kind).toBe('error')
+      expect(result.text).toContain('[object Object]')
+    } finally {
+      spy.mockRestore()
+    }
+  })
+})

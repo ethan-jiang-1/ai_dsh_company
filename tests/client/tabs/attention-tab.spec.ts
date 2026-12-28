@@ -1443,4 +1443,22 @@ describe('AttentionTab · sharedHistory（W4）', () => {
     await waitUntil(() => { expect(host.textContent).toContain('共享快照审批') })
     expect(pageHistory).not.toHaveBeenCalled()
   })
+
+  it('sharedHistory 旧快照 boundary 缺 subagentsCapped → ?? 0 回退不崩', async () => {
+    const useSessionsStub = makeSessionsHook([
+      makeSessionSummary({ id: 'session-lead', cwd: '/ws' }),
+      makeSessionSummary({ id: 'session-x', cwd: '/ws', updatedAt: 1 }),
+    ])
+    const pageHistory = vi.fn<SessionPageFace>(async () => makeSessionPageOk([]))
+    const snap = {
+      cwd: '/ws',
+      ready: true,
+      items: [{ kind: 'approval' as const, who: 'session-x', what: '旧快照审批', time: 1000, jumpTo: 'session-x' }],
+      boundary: { candidatesCapped: 0, candidatesTotal: 1, asksCapped: 0, failed: 0, window: 'none' as const },
+    }
+    const sharedHistory = { getSnapshot: () => snap, subscribe: () => () => {} }
+    const host = await mount(createElement(AttentionTab, props({ pageHistory, useSessions: useSessionsStub, sharedHistory })))
+    await waitUntil(() => { expect(host.textContent).toContain('旧快照审批') })
+    expect(pageHistory).not.toHaveBeenCalled()
+  })
 })
