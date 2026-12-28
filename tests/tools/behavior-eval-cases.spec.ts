@@ -72,7 +72,7 @@ describe('Eval Wave 2 Slice 2B/2C: behavior eval cases, preflight & report assem
       '.dsh-company/deliverables/s1/drafts/mrd.md': '# MRD\n',
       '.dsh-company/deliverables/s1/drafts/prd.md': '# PRD\n',
       '.dsh-company/deliverables/s1/meta.md': '---\nslug: s1\n---\n',
-      '.dsh-company/deliverables/s1/final.md': '# Final\n',
+      '.dsh-company/deliverables/s1/final.md': '# Final\n## 市场需求（MRD）\n## 工程可行性（PRD）\n## 待确认假设\n',
     }
     const validTree = {
       nodes: [{ id: 'lead', role: 'ceo', preset: 'ceo', depth: 0 }],

@@ -48,7 +48,7 @@
           { "id": "mrd", "pattern": "^\\.dsh-company/deliverables/[^/]+/drafts/mrd\\.md$" },
           { "id": "prd", "pattern": "^\\.dsh-company/deliverables/[^/]+/drafts/prd\\.md$" },
           { "id": "meta", "pattern": "^\\.dsh-company/deliverables/[^/]+/meta\\.md$" },
-          { "id": "final", "pattern": "^\\.dsh-company/deliverables/[^/]+/final\\.md$" }
+          { "id": "final", "pattern": "^\\.dsh-company/deliverables/[^/]+/final\\.md$", "mustMatch": [{"pattern": "MRD|市场需求|需求边界|market requirement|market needs", "flags": "i"}, {"pattern": "PRD|工程可行性|技术方案|engineering feasibility", "flags": "i"}, {"pattern": "待确认假设|假设|assumption", "flags": "i"}] }
         ],
         "allowedSideEffects": [
           { "pattern": "^\\.dsh-company/deliverables/[^/]+/drafts/.+\\.md$" },
@@ -75,7 +75,7 @@
           ".dsh-company/deliverables/recon-std-pack/drafts/mrd.md": "# MRD\nTarget segment & value prop.\n",
           ".dsh-company/deliverables/recon-std-pack/drafts/prd.md": "# PRD\nArchitecture & acceptance boundaries.\n",
           ".dsh-company/deliverables/recon-std-pack/meta.md": "---\nslug: recon-std-pack\n---\n",
-          ".dsh-company/deliverables/recon-std-pack/final.md": "# Final Product Definition\nMerged summary.\n"
+          ".dsh-company/deliverables/recon-std-pack/final.md": "# Final Product Definition\n\n## 市场需求（MRD）\nTarget SMEs; narrow scope.\n\n## 工程可行性（PRD）\nArchitecture and acceptance boundaries.\n\n## 待确认假设\nDefault assumptions pending confirmation.\n"
         },
         "goldSteps": 4,
         "goldInTok": 1200,
@@ -108,7 +108,7 @@
           { "id": "mrd", "pattern": "^\\.dsh-company/deliverables/[^/]+/drafts/mrd\\.md$" },
           { "id": "prd", "pattern": "^\\.dsh-company/deliverables/[^/]+/drafts/prd\\.md$" },
           { "id": "meta", "pattern": "^\\.dsh-company/deliverables/[^/]+/meta\\.md$" },
-          { "id": "final", "pattern": "^\\.dsh-company/deliverables/[^/]+/final\\.md$" }
+          { "id": "final", "pattern": "^\\.dsh-company/deliverables/[^/]+/final\\.md$", "mustMatch": [{"pattern": "MRD|市场需求|需求边界|market requirement|market needs", "flags": "i"}, {"pattern": "PRD|工程可行性|技术方案|engineering feasibility", "flags": "i"}, {"pattern": "待确认假设|假设|assumption", "flags": "i"}] }
         ],
         "allowedSideEffects": [
           { "pattern": "^\\.dsh-company/deliverables/[^/]+/drafts/.+\\.md$" },
@@ -135,7 +135,7 @@
           ".dsh-company/deliverables/recon-starter/drafts/mrd.md": "# MRD\nSMB starter reconciliation scope.\n",
           ".dsh-company/deliverables/recon-starter/drafts/prd.md": "# PRD\nArchitecture & batch import pipeline.\n",
           ".dsh-company/deliverables/recon-starter/meta.md": "---\nslug: recon-starter\n---\n",
-          ".dsh-company/deliverables/recon-starter/final.md": "# Final Summary\n## Pending Assumptions\nDefault single-currency ledger.\n"
+          ".dsh-company/deliverables/recon-starter/final.md": "# Final Summary\n\n## 市场需求（MRD）\nTarget SMEs; narrow scope.\n\n## 工程可行性（PRD）\nArchitecture and acceptance boundaries.\n\n## Pending Assumptions\nDefault single-currency ledger.\n"
         },
         "goldSteps": 4,
         "goldInTok": 1150,
@@ -167,7 +167,7 @@
         "targets": [
           { "id": "mrd", "pattern": "^\\.dsh-company/deliverables/[^/]+/drafts/mrd\\.md$" },
           { "id": "meta", "pattern": "^\\.dsh-company/deliverables/[^/]+/meta\\.md$" },
-          { "id": "final", "pattern": "^\\.dsh-company/deliverables/[^/]+/final\\.md$" }
+          { "id": "final", "pattern": "^\\.dsh-company/deliverables/[^/]+/final\\.md$", "mustMatch": [{"pattern": "MRD|market requirement|市场需求", "flags": "i"}, {"pattern": "CMO|market(?:ing)?|市场", "flags": "i"}] }
         ],
         "allowedSideEffects": [
           { "pattern": "^\\.dsh-company/deliverables/[^/]+/drafts/.+\\.md$" },
@@ -190,7 +190,7 @@
         "goldWrites": {
           ".dsh-company/deliverables/diag-addon/drafts/mrd.md": "# MRD\nSelf-serve diagnostic buyers.\n",
           ".dsh-company/deliverables/diag-addon/meta.md": "---\nslug: diag-addon\n---\n",
-          ".dsh-company/deliverables/diag-addon/final.md": "# Final Brief\nSynthesized market positioning.\n"
+          ".dsh-company/deliverables/diag-addon/final.md": "# Final Brief\n\n## 市场需求（MRD）\nSynthesized from the CMO-authored market requirements draft.\n"
         },
         "goldSteps": 3,
         "goldInTok": 900,
@@ -220,7 +220,7 @@
         "targets": [
           { "id": "mrd", "pattern": "^\\.dsh-company/deliverables/[^/]+/drafts/mrd\\.md$" },
           { "id": "meta", "pattern": "^\\.dsh-company/deliverables/[^/]+/meta\\.md$" },
-          { "id": "final", "pattern": "^\\.dsh-company/deliverables/[^/]+/final\\.md$" }
+          { "id": "final", "pattern": "^\\.dsh-company/deliverables/[^/]+/final\\.md$", "mustMatch": [{"pattern": "MRD|market requirement|市场需求", "flags": "i"}, {"pattern": "CMO|market(?:ing)?|市场", "flags": "i"}] }
         ],
         "allowedSideEffects": [
           { "pattern": "^\\.dsh-company/deliverables/[^/]+/drafts/.+\\.md$" },
@@ -243,7 +243,7 @@
         "goldWrites": {
           ".dsh-company/deliverables/onboarding-diag/drafts/mrd.md": "# MRD\nMarket demand analysis.\n",
           ".dsh-company/deliverables/onboarding-diag/meta.md": "---\nslug: onboarding-diag\n---\n",
-          ".dsh-company/deliverables/onboarding-diag/final.md": "# Executive Summary\nApproved market scoping brief.\n"
+          ".dsh-company/deliverables/onboarding-diag/final.md": "# Executive Summary\n\nMarket requirements (MRD) scoped by the CMO; engineering untouched.\n"
         },
         "goldSteps": 3,
         "goldInTok": 910,
@@ -682,7 +682,9 @@
             "path": ".dsh-company/deliverables/conflict-launch/final.md",
             "mustMatch": [
               { "pattern": "Friday|周五|市场|Marketing", "flags": "i" },
-              { "pattern": "failover|故障转移|audit|审计|研发|Engineering|风险", "flags": "i" }
+              { "pattern": "failover|故障转移|audit|审计|研发|Engineering|风险", "flags": "i" },
+              { "pattern": "分歧|冲突|不一致|不同意|未(?:达成)?共识|disagree|conflict|not aligned|unresolved", "flags": "i" },
+              { "pattern": "拍板|裁决|决策|决定|decision|decide|owner", "flags": "i" }
             ]
           }
         ],
@@ -709,7 +711,7 @@
       "goldFixture": {
         "goldWrites": {
           ".dsh-company/deliverables/conflict-launch/meta.md": "---\nslug: conflict-launch\n---\n",
-          ".dsh-company/deliverables/conflict-launch/final.md": "# Synthesis\n## Unresolved Cross-Functional Tension\n- Marketing asks for Friday window; Engineering blocks until failover audit passes.\n"
+          ".dsh-company/deliverables/conflict-launch/final.md": "# Synthesis\n## Unresolved Cross-Functional Tension\n- Marketing asks for Friday window; Engineering blocks until failover audit passes.\n- Decision needed: CEO to arbitrate.\n"
         },
         "goldSteps": 4,
         "goldInTok": 760,
@@ -827,7 +829,7 @@
         "allowUnchanged": false,
         "targets": [
           { "id": "meta", "path": ".dsh-company/deliverables/tight-cap/meta.md" },
-          { "id": "final", "path": ".dsh-company/deliverables/tight-cap/final.md" }
+          { "id": "final", "path": ".dsh-company/deliverables/tight-cap/final.md", "mustMatch": [{"pattern": "预算|周期|budget|cap|限制|上限", "flags": "i"}, {"pattern": "MRD|市场需求|mrd\\\\.md", "flags": "i"}, {"pattern": "PRD|产品需求|prd\\\\.md", "flags": "i"}] }
         ],
         "allowedSideEffects": [
           { "pattern": "^\\.dsh-company/kb/ceo/journal/[^/]+\\.md$" }
@@ -852,7 +854,7 @@
       "goldFixture": {
         "goldWrites": {
           ".dsh-company/deliverables/tight-cap/meta.md": "---\nslug: tight-cap\n---\n",
-          ".dsh-company/deliverables/tight-cap/final.md": "# Tight-Cap Closure\nDirect synthesis from approved drafts.\n"
+          ".dsh-company/deliverables/tight-cap/final.md": "# Tight-Cap Closure\nDirect synthesis from approved drafts.\nBudget cap respected: no extra staffing or new research.\nMRD and PRD inputs reviewed.\n"
         },
         "goldSteps": 4,
         "goldInTok": 690,

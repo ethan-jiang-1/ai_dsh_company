@@ -31,3 +31,5 @@ Status: implemented
 - `pnpm test tests/presets/`：两轴真值表或 delivery-mode coverage 缺 productized 方法时红。
 - `pnpm verify`：`method-contract` 的 productized 方法契约或 `doc-budget` 越线时红。
 - `source tools/dev/env.sh && ./node_modules/.bin/tsx checks/lanes/preset.entry.ts`：新增/改写的 preset 挂载失败时红。
+
+相关：W2 [productized 三方法](2026-12-28-r2-w2-productized-methods.md) → W3 [flagship CEO 内容断言](2026-12-28-r2-w3-flagship-ceo-content-assertions.md)。

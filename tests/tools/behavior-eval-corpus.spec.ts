@@ -164,7 +164,7 @@ describe('Eval Wave 3 Slice 3B: behavioral corpus (15-30 cases, tier split, 1998
         '.dsh-company/deliverables/diag-addon/drafts/mrd.md': '# MRD\n',
         '.dsh-company/deliverables/diag-addon/drafts/strs.md': '# StRS\n',
         '.dsh-company/deliverables/diag-addon/meta.md': '---\nslug: diag-addon\n---\n',
-        '.dsh-company/deliverables/diag-addon/final.md': '# Final\n',
+        '.dsh-company/deliverables/diag-addon/final.md': '# Final\n## 市场需求（MRD）\nCMO-authored.\n',
         [mcpSnapshotPath]: 'snapshot: ok\n',
       },
       sessionTree: {
@@ -385,7 +385,7 @@ describe('Eval Wave 3 Slice 3B: behavioral corpus (15-30 cases, tier split, 1998
         '.dsh-company/deliverables/diag-addon/drafts/sources/buyers.md': '# Sources\n',
         '.dsh-company/deliverables/diag-addon/journal-ceo.md': '# Journal\n',
         '.dsh-company/deliverables/diag-addon/meta.md': '---\nslug: diag-addon\n---\n',
-        '.dsh-company/deliverables/diag-addon/final.md': '# Final\n',
+        '.dsh-company/deliverables/diag-addon/final.md': '# Final\n## 市场需求（MRD）\nCMO-authored.\n',
         [mcpPath]: 'snapshot: ok\n',
       },
       sessionTree: {
