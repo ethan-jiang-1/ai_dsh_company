@@ -17,9 +17,9 @@
 | 守卫资产 | 承接 BUG 数 | BUG |
 |---|---|---|
 | tests/repo/release/shipped-shape.spec.ts | 42 | 213、214、215、216、217、218、219、220、221、222、223、224、225、226、227、228、233、234、235、236、237、243、244、245、246、247、248、249、250、251、252、253、256、261、262、263、264、265、271、272、866、909 |
+| tests/host/cultivation/cultivation-command.spec.ts | 36 | 117、139、316、326、349、351、405、480、481、497、542、629、647、648、649、650、657、658、659、662、663、676、686、708、709、710、711、712、826、934、935、953、954、1091、1162、1232 |
 | tests/client/ui/client-css.spec.ts | 28 | 386、387、398、402、403、411、412、419、440、441、487、488、516、545、551、559、560、561、587、588、590、591、611、613、614、615、632、644 |
 | tests/client/tabs/attention-tab.spec.ts | 27 | 292、305、317、318、319、320、323、327、328、330、388、390、438、473、535、540、563、624、922、931、946、1045、1184、1186、1187、1217、1249 |
-| tests/host/cultivation/cultivation-command.spec.ts | 26 | 117、139、316、326、349、351、405、480、481、497、542、629、647、648、649、650、657、658、659、662、663、676、686、826、1162、1232 |
 | tests/host/delegation/compliance-guards.spec.ts | 26 | 467、476、520、523、527、529、536、674、675、680、681、688、699、700、701、802、825、826、851、937、978、979、1008、1009、1010、1064 |
 | tests/host/ledger/catalog.spec.ts | 24 | 138、231、232、238、239、259、260、275、276、357、362、383、530、651、654、687、704、707、801、887、897、941、996、1037 |
 | tests/client/ux/company-resources.spec.ts | 21 | 411、416、489、522、546、548、627、987、1011、1044、1204、1205、1206、1207、1219、1220、1221、1222、1223、1224、1225 |
@@ -94,7 +94,6 @@
 | tests/client/wiring/sidebar-tree-keyboard.spec.ts | 6 | 570、606、614、620、1253、1257 |
 | tests/host/commands/prd-command.spec.ts | 6 | 057、058、060、134、338、685 |
 | tests/host/contract/dsh-producer-consumer-contract.spec.ts | 6 | 432、433、436、526、533、540 |
-| tests/host/cultivation/cultivation-regressions.spec.ts | 6 | 708、709、710、711、712、1091 |
 | tests/host/delegation/subagent-retry.spec.ts | 6 | 045、053、344、501、715、1020 |
 | tests/host/ledger/governance-export.spec.ts | 6 | 114、147、377、827、1029、1092 |
 | tests/host/run-bundle/lease.spec.ts | 6 | 124、254、345、653、760、1000 |
@@ -129,7 +128,6 @@
 | tests/client/ux/session-chrome.spec.ts | 4 | 445、581、863、1256 |
 | tests/host/commands/command-language.spec.ts | 4 | 338、510、514、576 |
 | tests/host/company-node/provider.spec.ts | 4 | 820、861、921、976 |
-| tests/host/cultivation/cultivation-command-edges.spec.ts | 4 | 934、935、953、954 |
 | tests/host/prompt/delegation-contracts.spec.ts | 4 | 072、077、079、470 |
 | tests/host/prompt/handbook.spec.ts | 4 | 047、342、470、683 |
 | tests/host/run-bundle/runtime-guard.spec.ts | 4 | 477、529、854、1027 |
@@ -1009,11 +1007,11 @@
 | 705 | 2026-11-15 | tests/tools/quality-loop.spec.ts |
 | 706 | 2026-11-15 | tests/host/index/host-loader-composition.spec.ts；tests/host/workspace/session-company-root.spec.ts |
 | 707 | 2026-11-15 | tests/host/ledger/catalog.spec.ts |
-| 708 | 2026-11-15 | tests/host/cultivation/cultivation-regressions.spec.ts |
-| 709 | 2026-11-15 | tests/host/contract/cultivation-skill-loader.spec.ts；tests/host/cultivation/cultivation-regressions.spec.ts |
-| 710 | 2026-11-15 | tests/host/cultivation/cultivation-regressions.spec.ts |
-| 711 | 2026-11-15 | tests/client/cultivation/cultivation-data.spec.ts；tests/host/cultivation/cultivation-regressions.spec.ts |
-| 712 | 2026-11-15 | tests/host/cultivation/cultivation-regressions.spec.ts |
+| 708 | 2026-11-15 | tests/host/cultivation/cultivation-command.spec.ts |
+| 709 | 2026-11-15 | tests/host/contract/cultivation-skill-loader.spec.ts；tests/host/cultivation/cultivation-command.spec.ts |
+| 710 | 2026-11-15 | tests/host/cultivation/cultivation-command.spec.ts |
+| 711 | 2026-11-15 | tests/client/cultivation/cultivation-data.spec.ts；tests/host/cultivation/cultivation-command.spec.ts |
+| 712 | 2026-11-15 | tests/host/cultivation/cultivation-command.spec.ts |
 | 713 | 2026-11-15 | tests/host/prompt/language-policy.spec.ts |
 | 714 | 2026-11-15 | tests/host/commands/prd-gate.spec.ts |
 | 715 | 2026-11-15 | tests/host/contract/tool-pipeline-testkit.spec.ts；tests/host/delegation/subagent-retry.spec.ts |
@@ -1196,8 +1194,8 @@
 | 931 | 2026-11-15 | tests/client/tabs/attention-tab.spec.ts |
 | 932 | 2026-11-15 | tests/host/company-node/hub-duty.spec.ts |
 | 933 | 2026-11-15 | tests/host/company-node/duty-shell.spec.ts |
-| 934 | 2026-11-15 | tests/host/cultivation/cultivation-command-edges.spec.ts |
-| 935 | 2026-11-15 | tests/host/cultivation/cultivation-command-edges.spec.ts |
+| 934 | 2026-11-15 | tests/host/cultivation/cultivation-command.spec.ts |
+| 935 | 2026-11-15 | tests/host/cultivation/cultivation-command.spec.ts |
 | 936 | 2026-11-15 | tests/host/delegation/company-session-pulse.spec.ts |
 | 937 | 2026-11-15 | tests/host/delegation/compliance-guards.spec.ts |
 | 938 | 2026-11-15 | tests/client/wiring/attention-source.spec.ts |
@@ -1214,8 +1212,8 @@
 | 950 | 2026-11-15 | tests/host/cultivation/cultivation-context.spec.ts |
 | 951 | 2026-11-15 | tests/host/cultivation/revoke-journal.spec.ts |
 | 952 | 2026-11-15 | tests/host/cultivation/cultivation-context.spec.ts |
-| 953 | 2026-11-15 | tests/host/cultivation/cultivation-command-edges.spec.ts |
-| 954 | 2026-11-15 | tests/host/cultivation/cultivation-command-edges.spec.ts |
+| 953 | 2026-11-15 | tests/host/cultivation/cultivation-command.spec.ts |
+| 954 | 2026-11-15 | tests/host/cultivation/cultivation-command.spec.ts |
 | 955 | 2026-11-15 | tests/lib/cultivation/cultivation-record-time.spec.ts |
 | 956 | 2026-11-15 | tests/client/cultivation/cultivation-actions.spec.ts |
 | 957 | 2026-11-15 | tests/client/cultivation/cultivation-context-data.spec.ts |
@@ -1352,7 +1350,7 @@
 | 1088 | 2026-11-15 | tests/host/run-bundle/write-gate.spec.ts |
 | 1089 | 2026-11-15 | tests/host/commands/prd-gate.spec.ts |
 | 1090 | 2026-11-15 | tests/host/delegation/duty-tool-guard.spec.ts |
-| 1091 | 2026-11-15 | tests/host/cultivation/cultivation-regressions.spec.ts |
+| 1091 | 2026-11-15 | tests/host/cultivation/cultivation-command.spec.ts |
 | 1092 | 2026-11-15 | tests/host/ledger/governance-export.spec.ts |
 | 1093 | 2026-11-15 | tests/host/ledger/presented-domain.spec.ts |
 | 1094 | 2026-11-15 | tests/host/delegation/company-team-mode.spec.ts |

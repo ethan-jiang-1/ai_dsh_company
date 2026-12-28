@@ -46,6 +46,6 @@ Status: implemented
 
 ## 验证
 
-- `tests/tools/quality-loop.spec.ts`、`tests/host/commands/verdict-hash-tool.spec.ts`、`tests/host/ledger/presented-domain.spec.ts`、`tests/host/commands/signoff-file.spec.ts`、`tests/host/cultivation/cultivation-command-edges.spec.ts`：三解析器 `artifact-sha256` 任一失步、显式目标缺失静默回退 `final.md`、呈交后篡改漏检、旧账本误判 corrupt 或失败缺 `errorCode` 即红。
+- `tests/tools/quality-loop.spec.ts`、`tests/host/commands/verdict-hash-tool.spec.ts`、`tests/host/ledger/presented-domain.spec.ts`、`tests/host/commands/signoff-file.spec.ts`、`tests/host/cultivation/cultivation-command.spec.ts`：三解析器 `artifact-sha256` 任一失步、显式目标缺失静默回退 `final.md`、呈交后篡改漏检、旧账本误判 corrupt 或失败缺 `errorCode` 即红。
 - `tests/host/commands/prd-gate.spec.ts`、`tests/host/delegation/compliance-guards.spec.ts`、`tests/presets/presets.spec.ts`：残留占位符、多轮质量环误拦、产物路径越界、单轮串行 `produce → wait_agent → verify` 被误锁、同步并发 `verify` 逃逸、或 `wait_agent > 180s` 放行即红。
 - `checks/lanes/preset.entry.ts` 与 `checks/lanes/replay.e2e.ts`：工具参数 schema 漂移、skill frontmatter `description` 变化或真实挂载回归即红。

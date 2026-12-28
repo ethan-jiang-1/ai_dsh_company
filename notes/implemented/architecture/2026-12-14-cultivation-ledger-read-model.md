@@ -3,7 +3,7 @@
 Status: implemented
 
 > Owns: `packages/company-pack/src/host/cultivation/cultivation-storage.ts#loadRecords`
-> Pin: `tests/host/cultivation/cultivation-regressions.spec.ts`
+> Pin: `tests/host/cultivation/cultivation-command.spec.ts`
 > Supersedes: 无
 
 > （2026-12-14）
@@ -56,7 +56,7 @@ Status: implemented
 
 ## 验证
 
-- 钉住它的检查：`tests/host/cultivation/cultivation-regressions.spec.ts`（slug 文法、
+- 钉住它的检查：`tests/host/cultivation/cultivation-command.spec.ts`（slug 文法、
   重复 status 收敛、归档隐藏负例、check 跨角色与参数报错）· `tests/host/cultivation/cultivation-maintenance.spec.ts`
   （archive/purge 既有语义；原一次性 profile 迁移与对应 spec 已于 2026-12-23 下线）。
 - 红形态：放宽 `SLUG_RE`、让 `applyRecordUpdates` 只改首行、让 `archive`
