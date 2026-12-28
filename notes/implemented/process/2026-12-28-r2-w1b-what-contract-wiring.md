@@ -37,3 +37,5 @@ Status: implemented
 - 相关：W1-A [doc-budget slack WARN](2026-12-28-r2-w1-doc-budget-slack-warn.md)。
 
 相关：W1-C [BUG 毕业账本](2026-12-28-r2-w1c-bug-graduation-ledger.md)。
+
+相关：W2 [validate_deliverable 工具](2026-12-28-r2-w2-validate-deliverable-tool.md)。
