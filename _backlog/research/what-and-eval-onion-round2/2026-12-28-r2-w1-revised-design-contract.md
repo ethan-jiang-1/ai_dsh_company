@@ -89,5 +89,5 @@ R2-W1 本批只含 W1-A / W1-B / W1-C / W1-D 四片。原蓝图 R2-W1 中另外 
 
 - **G1–G5 通过**：Spec 第 6 轮 / Standards 第 4 轮 BLOCKER=0。
 - **R2-W1 已落地**（commit `c9cbf808` W1-A、`176941c2` W1-B、`5b8cd458` W1-C、`8e3af26b` W1-D，加盲审修复 `b59ddb9d`）：双轴盲审通过（W1-A 0/0；W1-B/C/D 修复后终审 BLOCKER=0）。W1-F..I / W1-A2 仍待设计。
-- **R2-W2 slice 1 已落地**：`validate_deliverable` 宿主工具（复用 gateToolCall）+ 测试 + Note。`init_motion`、method 盘面守卫、产品化方法补齐、技能瘦身等 W2 其余未做。
+- **R2-W2 slice 1–2 已落地**：`validate_deliverable` 宿主工具（复用 gateToolCall）+ `init_motion` 宿主工具（safe primitives 写盘）+ 测试 + Note。method 盘面守卫、产品化方法补齐、技能瘦身、真模型活跑等 W2 其余未做。
 - **R2-W3 / W4 / W5 未开始**。
