@@ -28,3 +28,5 @@ Status: implemented
 ## 验证
 
 - `tests/client/` 1305 全绿；`pnpm dup` 0 clones；`pnpm verify` 全绿（src-layering 无循环）；typecheck/lint 绿。
+
+相关：W5 [company-resource refresh hook 抽出](2026-12-29-r2-w5-company-resource-refresh-hook-extraction.md)。
