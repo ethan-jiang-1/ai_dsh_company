@@ -2,7 +2,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { bugIntervalsContain, derivePrunedIds, readBacklogArchiveLedger } from '../../tools/lib/repo/backlog-ledger.ts'
-import { bugGuards } from '../../tools/lib/repo/bug-coverage.ts'
+import { bugGuards, readGraduation, testTitleIndex } from '../../tools/lib/repo/bug-coverage.ts'
 import type { GateContext } from './lib/worktree-files.ts'
 
 // ── 守卫负例门禁（guard-red-record，2026-10-09 立）──────────────────────────────
@@ -57,12 +57,59 @@ export function run({ root, ok, fail }: GateContext): void {
       }
     }
   }
+  const graduation = readGraduation(root)
+  for (const problem of graduation.problems) problems.push(problem)
+  const titlesByFile = testTitleIndex(root)
+  let graduated = 0
+  for (const entry of graduation.entries) {
+    const bug = typeof entry?.bug === 'string' ? entry.bug : ''
+    const test = typeof entry?.test === 'string' ? entry.test : ''
+    const testTitle = typeof entry?.testTitle === 'string' ? entry.testTitle : ''
+    const kind = typeof entry?.kind === 'string' ? entry.kind : ''
+    const proof = typeof entry?.proof === 'string' ? entry.proof : ''
+    const m = /^BUG-(\d+)$/.exec(bug)
+    const num = m !== null ? Number(m[1]) : NaN
+    if (!Number.isInteger(num) || !bugCardExists(num)) {
+      problems.push(`bug-graduation.json：${bug || '(空 bug)'} 悬空（不在 fixed_bugs 也不在 ledger）`)
+      continue
+    }
+    if (!['property', 'deep-seam', 'architecture'].includes(kind)) {
+      problems.push(`bug-graduation.json：${bug} kind 非法（${kind || '(空)'}）`)
+      continue
+    }
+    if (proof.trim() === '') { problems.push(`bug-graduation.json：${bug} proof 为空`); continue }
+    if (!test.startsWith('tests/') || test.includes('..')) {
+      problems.push(`bug-graduation.json：${bug} test 必须在 tests/ 下（${test || '(空)'}）`)
+      continue
+    }
+    const id = String(num).padStart(3, '0')
+    if ((guards.get(id) ?? []).length > 0) {
+      problems.push(`bug-graduation.json：${bug} 双通道（标题守卫 + graduation 同时存在）`)
+      continue
+    }
+    const titles = titlesByFile.get(test)
+    if (titles === undefined || !titles.has(testTitle)) {
+      problems.push(`bug-graduation.json：${bug} testTitle 不存在于 ${test}`)
+      continue
+    }
+    const text = readFileSync(join(root, test), 'utf8')
+    const record = new RegExp(
+      `^\\s*//\\s*负例留证\\s+\\d{4}-\\d{2}-\\d{2}：(?:[^\\n]*\\n(?:\\s*//[^\\n]*\\n)*\\s*//)?[^\\n]*${bug}(?!\\d)`,
+      'm',
+    )
+    if (!record.test(text)) {
+      problems.push(`bug-graduation.json：${bug} 的 ${test} 缺同款 // 负例留证 行`)
+      continue
+    }
+    graduated += 1
+  }
+  claims += graduated
   if (claims === 0 && problems.length === 0) {
     fail('guard-red-record', '未发现任何带 BUG-nnn 的具名守卫声明（0 守卫不得假绿）')
     return
   }
   if (problems.length === 0) {
-    ok(`guard-red-record ×${String(claims)} 条守卫声明（${String(guards.size)} 个 BUG 号；每条都对到真事故卡 + 自带红配方）`)
+    ok(`guard-red-record ×${String(claims)} 条守卫声明（${String(guards.size)} 个标题守卫号 + ${String(graduated)} 条 graduation；每条都对到真事故卡 + 自带红配方）`)
   } else {
     fail(
       'guard-red-record',

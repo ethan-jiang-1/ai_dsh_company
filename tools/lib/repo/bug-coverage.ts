@@ -258,11 +258,91 @@ export function bugGuards(root: string): Map<string, string[]> {
   return guards
 }
 
+export interface BugGraduationEntry {
+  readonly bug: string
+  readonly test: string
+  readonly testTitle: string
+  readonly kind: string
+  readonly proof: string
+}
+
+export const BUG_GRADUATION_REL = 'checks/lib/bug-graduation.json'
+
+/** 读毕业账本（原始形状；判据在 checks/gates/guard-red-record.ts）。 */
+export function readGraduation(root: string): { entries: readonly BugGraduationEntry[]; problems: string[] } {
+  const path = join(root, BUG_GRADUATION_REL)
+  if (!existsSync(path)) return { entries: [], problems: [] }
+  let raw: unknown
+  try {
+    raw = JSON.parse(readFileSync(path, 'utf8'))
+  } catch (error) {
+    return { entries: [], problems: [`${BUG_GRADUATION_REL} 不可解析：${error instanceof Error ? error.message : String(error)}`] }
+  }
+  const record = raw as { schemaVersion?: unknown; entries?: unknown } | null
+  if (record === null || typeof record !== 'object' || !Array.isArray(record.entries)) {
+    return { entries: [], problems: [`${BUG_GRADUATION_REL} 缺 entries 数组`] }
+  }
+  if (record.schemaVersion !== 1) return { entries: [], problems: [`${BUG_GRADUATION_REL} schemaVersion 须为 1`] }
+  return { entries: record.entries as BugGraduationEntry[], problems: [] }
+}
+
+/** 所有 it/test/describe 的标题（相对路径 → 标题集合）；复用 bugGuards 的括号配平解析。 */
+export function testTitleIndex(root: string): Map<string, Set<string>> {
+  const out = new Map<string, Set<string>>()
+  for (const path of testFiles(root)) {
+    const rel = relative(root, path)
+    const text = readFileSync(path, 'utf8')
+    const lines = text.split('\n')
+    let lineStart = 0
+    for (const line of lines) {
+      if (!/^\s*(?:\/\/|\*)/.test(line)) {
+        const callRe = /\b(?:it|test|describe)\b/g
+        for (let match = callRe.exec(line); match !== null; match = callRe.exec(line)) {
+          if (insideStringLiteral(line.slice(0, match.index))) continue
+          let cursor = lineStart + match.index + match[0].length
+          let ok = true
+          for (;;) {
+            const rest = text.slice(cursor)
+            const each = /^\s*\.each\s*\(/.exec(rest)
+            if (each === null) break
+            const open = cursor + each[0].length - 1
+            const close = matchingParen(text, open)
+            if (close === -1) { ok = false; break }
+            cursor = close + 1
+          }
+          if (!ok) continue
+          const paren = /^\s*\(/.exec(text.slice(cursor))
+          if (paren === null) continue
+          const open = cursor + paren[0].length - 1
+          const title = firstArgumentTitle(text, open)
+          const set = out.get(rel) ?? new Set<string>()
+          set.add(title)
+          out.set(rel, set)
+        }
+      }
+      lineStart += line.length + 1
+    }
+  }
+  return out
+}
+
 /** 覆盖报告模型。 */
 export function coverageReport(root: string): BugCoverageModel {
   const bugs = fixedBugs(root)
   const guards = bugGuards(root)
-  const rows = bugs.map(bug => ({ ...bug, guards: guards.get(bug.id) ?? [] }))
+  const gradByBug = new Map<string, string[]>()
+  for (const entry of readGraduation(root).entries) {
+    const m = /^BUG-(\d+)$/.exec(entry.bug)
+    if (m === null) continue
+    const id = String(Number(m[1])).padStart(3, '0')
+    const list = gradByBug.get(id) ?? []
+    list.push(entry.test)
+    gradByBug.set(id, list)
+  }
+  const rows = bugs.map(bug => ({
+    ...bug,
+    guards: [...new Set([...(guards.get(bug.id) ?? []), ...(gradByBug.get(bug.id) ?? [])])],
+  }))
   const covered = rows.filter(row => row.guards.length > 0)
   const uncovered = rows.filter(row => row.guards.length === 0)
   // 反查：守卫资产 → 事故集合（同一文件多条 BUG 标题只算一次）。
@@ -286,7 +366,7 @@ export function renderCoverage(model: BugCoverageModel): string {
   lines.push('# 历史缺陷 → 具名守卫覆盖（生成物，勿手改）')
   lines.push('')
   lines.push('> 生成 = `pnpm exec tsx tools/repo/bug-coverage.ts --write`；一致门 = `tests/repo/budget/bug-coverage.spec.ts`。')
-  lines.push('> 口径 = `it/test/describe` 标题里的 `BUG-<NNN+>`；标题没写 BUG 的守卫不计入——「无守卫」是候选缺口，不是「一定没测」。')
+  lines.push('> 口径 = `it/test/describe` 标题里的 `BUG-<NNN+>`，或 `checks/lib/bug-graduation.json` 里通过校验的 graduation 记录；两者都没有的守卫不计入——「无守卫」是候选缺口，不是「一定没测」。')
   lines.push('')
   lines.push('## 汇总')
   lines.push('')

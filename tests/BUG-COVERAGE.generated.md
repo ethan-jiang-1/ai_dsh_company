@@ -1,7 +1,7 @@
 # 历史缺陷 → 具名守卫覆盖（生成物，勿手改）
 
 > 生成 = `pnpm exec tsx tools/repo/bug-coverage.ts --write`；一致门 = `tests/repo/budget/bug-coverage.spec.ts`。
-> 口径 = `it/test/describe` 标题里的 `BUG-<NNN+>`；标题没写 BUG 的守卫不计入——「无守卫」是候选缺口，不是「一定没测」。
+> 口径 = `it/test/describe` 标题里的 `BUG-<NNN+>`，或 `checks/lib/bug-graduation.json` 里通过校验的 graduation 记录；两者都没有的守卫不计入——「无守卫」是候选缺口，不是「一定没测」。
 
 ## 汇总
 

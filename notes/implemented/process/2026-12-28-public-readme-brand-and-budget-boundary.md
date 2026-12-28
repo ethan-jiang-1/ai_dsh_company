@@ -34,7 +34,7 @@ Status: implemented
 
 ## 验证
 
-- `pnpm verify`：`surface-coverage`（漏登根 `LICENSE` 即红）、`doc-budget`（内部文档超限/空置仍红，根 `README.md` 不再误拦）、`release-ready`（偏离 `engines.dsh` 或恢复旧 Plugins 页验装文案即红）、`dist-manual` / `readme-manual-commands`（写出手册未收录的 `dsh` 命令即红）、`dev-product-parity`（写入退役词或未发布市场索引名即红）、`nav-count-claims`（写入页签/preset/篇数计数短语即红）、`command-refs`（写出裸 `pnpm setup` 即红）、`md-links` / `bare-path`（坏链或死路径即红）。
+- `pnpm verify`：`surface-coverage`（漏登根 `LICENSE` 即红）、`doc-budget`（内部文档超限仍红；空置 >20% 自 2026-12-28 起 WARN；根 `README.md` 不再误拦）、`release-ready`（偏离 `engines.dsh` 或恢复旧 Plugins 页验装文案即红）、`dist-manual` / `readme-manual-commands`（写出手册未收录的 `dsh` 命令即红）、`dev-product-parity`（写入退役词或未发布市场索引名即红）、`nav-count-claims`（写入页签/preset/篇数计数短语即红）、`command-refs`（写出裸 `pnpm setup` 即红）、`md-links` / `bare-path`（坏链或死路径即红）。
 - `pnpm exec vitest run tests/repo/pack/pack-metadata.spec.ts tests/tools/deploy-assets.spec.ts tests/repo/budget/asset-lanes.spec.ts`：守卫 `icon.svg` 合法且未超限、`README.md` 保留 `./tools/deploy/README.md` 以及 `LICENSE` 的 `SURFACE_RULES` 登记。
 - `pnpm exec tsx tools/release/market-index.ts --check`：守卫 `market-index.json` 与新 `icon.svg` 内联图标及版本一致。
 - `pnpm notes:audit --strict`：守卫本 Note 三边格式、无收据污染且具备活 `docs/` 入链。

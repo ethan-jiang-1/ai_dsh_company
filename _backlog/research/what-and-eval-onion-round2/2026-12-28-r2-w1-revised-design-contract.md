@@ -47,7 +47,7 @@ R2-W1 本批只含 W1-A / W1-B / W1-C / W1-D 四片。原蓝图 R2-W1 中另外 
 
 ## W1-C · BUG 毕业账本（机械可判的等价承接）
 
-- **Current**：`tests/repo/budget/bug-coverage.spec.ts` 只认测试标题含 `BUG-nnn` 的守卫（`bugGuards`，`tools/lib/repo/bug-coverage.ts:207-240`）；`guard-red-record` 要求同文件 `// 负例留证`。改为允许 tests/support/ 下 `bug-graduation.json` 的显式记录作为等价承接。
+- **Current**：`tests/repo/budget/bug-coverage.spec.ts` 只认测试标题含 `BUG-nnn` 的守卫（`bugGuards`，`tools/lib/repo/bug-coverage.ts:207-240`）；`guard-red-record` 要求同文件 `// 负例留证`。改为允许 `checks/lib/bug-graduation.json` 的显式记录作为等价承接（原拟 tests/support/，但 `face-boundaries` 禁止非 tests 源引用 tests/support/ 字面量 → 改住 checks/lib）。
 - **Schema（rev3）**：
   ```
   {"schemaVersion":1,"entries":[{"bug":"BUG-1217","test":"tests/client/contract/attention-parity.property.spec.ts","testTitle":"<该文件内 it/test/describe 的精确标题>","kind":"property|deep-seam|architecture","proof":"≤ 一句可判定的承接理由"}]}
@@ -63,7 +63,7 @@ R2-W1 本批只含 W1-A / W1-B / W1-C / W1-D 四片。原蓝图 R2-W1 中另外 
 - **失败路径**：① 1 条属性测试 + 1 条 graduation 记录承接 10 个旧 BUG → 旧微测可删且 covered 不回退；② graduation 指向不存在文件 → 红；③ 文件无负例留证 → 红；④ 悬空 BUG → 红；⑤ 双通道 → 红。
 - **预约定公开 Seam**：`tools/lib/repo/bug-coverage.ts`（`coverageReport`）+ `checks/gates/guard-red-record.ts`；单测直接调函数。**注意** `coverageReport` 全量运行很慢（`tests/repo/budget/bug-coverage.spec.ts:12` 记 >30s），不称毫秒级。
 - **Out of Scope**：不改 `checks/lib/coverage-baseline.json`；不删 `src/` 的 `BUG-nnn` 注释。
-- **验收**：新增 tests/repo/budget/ 下的 bug-graduation.spec.ts（正负例）；`tests/support/bug-coverage-baseline.json` 的 `covered` 基线同 diff 改为**同 diff 实跑得到的 covered 数**（用 `coverageReport` 实测值，不写死 1,099）；`pnpm exec tsx tools/repo/bug-coverage.ts --write` 刷新 `tests/BUG-COVERAGE.generated.md`；`pnpm verify && pnpm test:checks && pnpm test tests/repo/` 全绿；`tests/checks/gate-mutation.test.ts` 对应分支；真树红→绿、双轴盲审、同 diff Note。
+- **验收**：新增 tests/repo/budget/ 下的 bug-graduation.spec.ts（coverage 正例）与 tests/checks/bug-graduation-guard.test.ts（guard 正负例；tests/repo 不得 import checks/gates）；`tests/support/bug-coverage-baseline.json` 的 `covered` 基线同 diff 改为**同 diff 实跑得到的 covered 数**（用 `coverageReport` 实测值，不写死 1,099）；`pnpm exec tsx tools/repo/bug-coverage.ts --write` 刷新 `tests/BUG-COVERAGE.generated.md`；`pnpm verify && pnpm test:checks && pnpm test tests/repo/` 全绿；`tests/checks/gate-mutation.test.ts` 对应分支；真树红→绿、双轴盲审、同 diff Note。
 
 ## W1-D · `notes:for` 排序 + `escape-ledger` FixBites 持久化（rev3）
 

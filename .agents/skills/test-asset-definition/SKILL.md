@@ -19,7 +19,7 @@ description: Use when adding, refactoring, or harvesting test assets (unit/slot/
    - 模型可见面变更（persona/skill/prompt/工具 schema）→ 阶 5：[snapshots/replay](../../../snapshots/replay/) 同 diff 刷新/新增并目检 diff（`workspace.expected/` 独立编写）。
 3. **探索用完即删，E2E 数据隔离。** 一次性探索脚本放 `runtime/tmp/`，沉淀真问题后立即删除；持久 E2E 数据经 [e2e-runtime.ts](../../../tools/lib/core/e2e-runtime.ts) 落 `runtime/e2e/`（不写 dev home，清理走 `pnpm e2e:clean --apply`）。
 4. **守红线**（细则住唯一家）：Client 测可见行为不锁类名/内部 hook；Vitest 走源码面、零未白名单 `vi.mock`（[docs/testing.md §3.2](../../../docs/testing.md)）；真浏览器车道守异常/SSE 绊线、就绪轮询与宿主权威态双证（[cdp-probe.md](../../../docs/guides/cdp-probe.md)）。
-5. **Prove-it-red + 头注明边界。** 头注写清「证明什么 / 不证明什么」；先造真红再修绿；修 BUG（opened ≥ 2026-11-15）标题带 `BUG-nnn` + `// 负例留证 日期：…`（`guard-red-record` 强制）。
+5. **Prove-it-red + 头注明边界。** 头注写清「证明什么 / 不证明什么」；先造真红再修绿；修 BUG（opened ≥ 2026-11-15）标题带 `BUG-nnn`，或在 `checks/lib/bug-graduation.json` 写通过校验的 graduation 记录 + 同文件 `// 负例留证 日期：…`（`guard-red-record` 强制）。
 6. **同 diff 减法与索引。** 新快资产替代旧慢探针时同 diff 删除旧探针、更新 `tools/lib/core/asset-lanes.ts`、刷新 `checks/INDEX.generated.md`；直引 `vendor/dsh` 源码须过 `pnpm typecheck`。
 
 ## 完成判据

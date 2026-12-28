@@ -51,5 +51,5 @@ Status: implemented
 - `tests/tools/behavior-eval-cases.spec.ts`、`tests/tools/behavior-eval-corpus.spec.ts` 与 `checks/lanes/behavior-eval.entry.ts --mock`：preset 回落 `ceo`、非对称 `k`、欠功效小样本、考场元词泄漏或旧构建未重编即红。
 - `tests/tools/verifier-calibration.spec.ts` 与 `checks/audit/verifier-calibration-audit.ts --self-test`：退回 Wald 零宽区间、wall 耗尽误计翻转或竞态写盘误报即红。
 - `tests/repo/budget/debt-ceiling.spec.ts`、`tests/tools/company-static-audit.spec.ts`、`checks/audit/company-static-audit.ts --strict-surplus` 与 `tests/checks/security-scan-fixtures.test.ts`：任一盈余未收紧、抑制指令反弹、重新引入 `failOpenUndefined`、`src/` 出现运行时 `BUG-NNN` 字符串或无意义注释（`R4:no-runtime-bug-id-string` / `R4:no-meaningless-comment`），或安全夹具失去干净、违规与无输入面三种退出码区分度即红。
-- `tests/session/entry-probe.spec.ts` 与 `checks/gates/doc-budget.ts`：入口基线失配或受管文档越出留白/空置区间即红。
+- `tests/session/entry-probe.spec.ts` 与 `checks/gates/doc-budget.ts`：入口基线失配或受管文档越出留白区间即红；空置 >20% 自 2026-12-28 起报 WARN（[见](2026-12-28-r2-w1-doc-budget-slack-warn.md)）。
 - `checks/lanes/replay.e2e.ts` 与 `checks/lanes/preset.entry.ts`：运行态文案与金样侧车失配或任一 preset 挂载失败即红。

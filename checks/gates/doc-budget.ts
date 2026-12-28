@@ -31,6 +31,11 @@ import type { GateContext } from './lib/worktree-files.ts'
 //     notes/implemented/process/2026-12-17-zero-prompt-iron-law.md）并再压总纲至骨架 → 绿。
 //   ⑦ 2026-12-19（BUG-759）启动口令上移首个可注入面后 `FAIL doc-budget: AGENTS.md 8003B 超上限 7680B…`；
 //     提额到 8192B（论证住 notes/implemented/bug-fix/2026-12-19-startup-trigger-earliest-injectable.md）→ 绿。
+// 负例留证 2026-12-28（W1-A，SLACK_FLOOR → WARN）：
+//   ① 临时把 docs/guides/orient.md 的 cap 抬到 20000 → `pnpm verify --only doc-budget` 出
+//      `WARN doc-budget: docs/guides/orient.md 4424B 只占上限 20000B 的 22%（空置 >20%…）` 且 exit 0；
+//   ② 把 slack 分支换回 fail → `FAIL doc-budget: … 空置 >20%` 且 exit 1；还原 → PASS；
+//   ③ warn 缺席时 fail-closed（tests/checks/gates-negative.test.ts）。
 // 2026-12-28：仓根 `README.md` 移出 `DOC_BYTE_BUDGETS`——它是面向人类访客的 GitHub 产品门面而非
 //   Agent 上下文注入面，存在性与事实准确性由 `readme-manual-commands`、`release-ready`、
 //   `dev-product-parity`、`nav-count-claims`、`command-refs`、`md-links`、`bare-path` 共同守卫

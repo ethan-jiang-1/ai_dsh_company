@@ -1,6 +1,6 @@
 // 状态：常驻
 // 何时跑：改七个高风险门禁（naming-contract / company-root-carriers / fix-evidence / notes-tree / notes-format /
-//         backlog-liveness / vendor-pin）及 notes-supersession、retired-path 判据后；
+//         backlog-liveness / vendor-pin）及 notes-supersession、retired-path、doc-budget、guard-red-record 判据后；
 //         `pnpm test:checks` 与 `tsx checks/lanes/generative.e2e.ts`。
 // 跑法：`pnpm exec vitest run --config vitest.checks.config.ts tests/checks/gate-mutation.test.ts`
 // 这是**分支级定向 mutation**：逐条阉割门禁的核心拒绝分支（或浅克隆跳过分支），坏夹具必须当场漏过（或浅克隆分支翻转）；
@@ -14,6 +14,7 @@ import assert from 'node:assert/strict'
 import { test } from 'vitest'
 import * as naming from '../../checks/gates/naming-contract.ts'
 import * as docBudget from '../../checks/gates/doc-budget.ts'
+import * as guardRedRecord from '../../checks/gates/guard-red-record.ts'
 import * as barePath from '../../checks/gates/bare-path.ts'
 import * as carrier from '../../checks/gates/company-root-carriers.ts'
 import * as fixEvidence from '../../checks/gates/fix-evidence.ts'
@@ -1080,6 +1081,29 @@ test('doc-budget：删空置 WARN 分支 → slack 夹具 WARN 静默消失', as
     assert.deepEqual(mutated.warns, [], '阉割空置 WARN 分支后 WARN 静默消失')
   } finally {
     mutSlack.cleanup()
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('guard-red-record：删 graduation kind 校验 → 非法 kind 夹具漏过', async () => {
+  const root = fixture({
+    'tests/demo/demo.spec.ts': "// 负例留证 2026-12-28：… BUG-1217 …\nit('covers history bound', () => {})\n",
+    'checks/lib/bug-graduation.json': JSON.stringify({
+      schemaVersion: 1,
+      entries: [{ bug: 'BUG-1217', test: 'tests/demo/demo.spec.ts', testTitle: 'covers history bound', kind: 'vibes', proof: 'p' }],
+    }),
+    '_backlog/_archive/fixed_bugs/BUG-1217-demo.md': '---\nstatus: 已修\nopened: 2026-12-28\n---\n\n# demo\n',
+  })
+  const mutKind = await mutant(
+    'guard-red-record',
+    "if (!['property', 'deep-seam', 'architecture'].includes(kind)) {",
+    'if (false) {',
+  )
+  try {
+    assert.match(invoke(guardRedRecord, root).problems.join(), /kind 非法/)
+    assert.deepEqual(invoke(mutKind.mod, root).problems, [])
+  } finally {
+    mutKind.cleanup()
     rmSync(root, { recursive: true, force: true })
   }
 })
