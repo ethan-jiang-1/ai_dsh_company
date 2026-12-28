@@ -27,4 +27,4 @@ Status: implemented
 
 ## 验证
 
-- `pnpm verify` / lint / typecheck 全绿；full `pnpm test` 5264 passed；coverage-ratchet 复跑只剩 company-hq。
+- `pnpm verify` / lint / typecheck 全绿；full `pnpm test` 全绿；coverage-ratchet 复跑只剩 company-hq。

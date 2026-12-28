@@ -31,3 +31,5 @@ W5 目标之一「`locales.ts` 死键归零」：zh 字典 839 键里存在运�
 ## 验证
 
 - 死键扫描复跑 → 0 候选；`tests/client/i18n/` 15 绿；full `pnpm test` 5239 绿；typecheck/lint/verify 全绿。
+
+相关：W5 [client errorText 抽出](2026-12-29-r2-w5-client-index-error-text-extraction.md)。
