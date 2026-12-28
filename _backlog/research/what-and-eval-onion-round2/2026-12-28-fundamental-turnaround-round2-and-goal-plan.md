@@ -24,7 +24,7 @@ intent: 在零重复一轮 W0A–W2 的前提下，按 Behavioral What 契约给
 - **Schema / 硬不变量**：严格遵守 `notes/rejected/` 三条过程护栏（不建中心 Note `INDEX.md`、不删 `src/` `BUG-NNN` 注释、不加第 59 门、不往 `pre-push` 塞变异）。`link-debt.ts` 退役须证明 `md-links.ts` 覆盖等价。
 - **预约定 Seam（1 行权衡）**：`checks/gates/doc-budget.ts` + `checks/lib/backlog-liveness.ts` + `tools/lib/repo/escape-ledger.ts` + `tools/lib/repo/bug-coverage.ts`（抓门禁规则回退与假绿；不证文档语义质量；keyless 秒级）。
 - **Out of Scope**：零改动 `packages/company-pack/` 运行时与 `vendor/dsh/`。
-- **验收标准（rev3，以 [修订设计合同 rev2/3](2026-12-28-r2-w1-revised-design-contract.md) 为准）**：`pnpm verify && pnpm test:checks && pnpm test tests/repo/` 与对应单测全绿；`doc-budget` 的 `SLACK_FLOOR` 改非阻塞 WARN（`HEADROOM_FLOOR` 保留 FAIL）；`_backlog/issues/README.md` 与 `notes/README.md` 含 4 项 Behavioral What 必填节；`CODING_STANDARDS.md` 与 `GLOSSARY.md` 接入 `close-out-definition`、`dev-loop.md` 与需求模板；`_backlog/methods/requirements-elicitation.md:40` 不再反驳 `GLOSSARY.md`。
+- **验收标准（rev3，以 [修订设计合同 rev2/3](2026-12-28-r2-w1-revised-design-contract.md) 为准）**：`pnpm verify && pnpm test:checks && pnpm test tests/repo/` 与对应单测全绿；`doc-budget` 的 `SLACK_FLOOR` 改非阻塞 WARN（`HEADROOM_FLOOR` 保留 FAIL）；`_backlog/issues/README.md` 与 `notes/README.md` 含 5 项 Behavioral What 必填节；`CODING_STANDARDS.md` 与 `GLOSSARY.md` 接入 `close-out-definition`、`dev-loop.md` 与需求模板；`_backlog/methods/requirements-elicitation.md:40` 不再反驳 `GLOSSARY.md`。
 - **rev2 范围（G5 后）**：本波拆为 W1-A..D（本批）+ W1-F..I（待设计：`_dist/安装手册.md` 解耦、`coverage-baseline` 域级地板、门禁数 `< 58`、Note 清扫）。`gate count < 58` 与 Note 净减不再属本批验收；`HEADROOM_FLOOR` 保留。见 [修订设计合同 rev2](2026-12-28-r2-w1-revised-design-contract.md)。
 
 ### R2-W2 · 产品智能体地基重构：确定性工具化 + 拆掉虚假仪式（keyless + 人工在场活跑）
@@ -73,7 +73,7 @@ intent: 在零重复一轮 W0A–W2 的前提下，按 Behavioral What 契约给
 | `cases.json` 旗舰多角色 CEO 题实质内容断言 | **0 / 6** | **6 / 6**（配人工抽验清单 + Tier A 原子评测） |
 | `tests/ -> src/` 直接扇出 / 残余补丁测试文件 | **92.3%（253/274）** / **16+ 份**（HQ spec 7,094L） | **≤ 65%** / **0 份**（HQ spec 拆为旅程 + 属性测试） |
 | `src/` >1,000 行上帝文件数 / 已知活缺陷 | **6 份**（3 ABA + 引号丢失 + `overrides` 误报 + 3 轮询） | **≤ 1 份** / **全部清零** |
-| `checks/gates/` 门禁数 & `doc-budget` | **58 门** / 含 `SLACK_FLOOR=0.2`、39/52 ≤300B | **`< 58` 门** / 取消 `SLACK_FLOOR` 并恢复合理留白 |
+| `checks/gates/` 门禁数 & `doc-budget` | **58 门** / 含 `SLACK_FLOOR=0.2`、39/52 ≤300B | 本批：`SLACK_FLOOR` 改 WARN、`HEADROOM_FLOOR` 保留（门禁数 `< 58` 与放宽留白拆 W1-H / W1-A2） |
 | `_dist/安装手册.md` 孤立噪音提交 / 漂移 Note / 遥测 | 20 次 solo 提交 / 71.2% 漂移 / `FixBites` GC 抹零 | 常规变更 **0** 次 solo 手册提交 / 活跃 `notes/implemented/` 净减 **≥30%** / 持久化 `FixBites` & 修复 Class 13 错桶 |
 
 ## 四、待用户拍板的 Design-Tree Frontier（5 题，每题附推荐项）
@@ -85,7 +85,7 @@ intent: 在零重复一轮 W0A–W2 的前提下，按 Behavioral What 契约给
    - **推荐**：引入显式“深 Seam / 属性测试 / 架构根除承接旧 `BUG-nnn`”毕业账本，并将内部文件覆盖率地板升级为**域 / 公开 Seam 级下限**（保留新文件底线与关键围栏测试），正式放行 `Replace, don't layer`。
    - 备选：维持逐文件 ≥95%/90% 与同文件 53 条 `// 负例留证` 硬锁（代价：每次拆文件继续被迫补 `*-edges.spec.ts`）。
 3. **F3 · `doc-budget` 双向夹具与 `_dist/安装手册.md` 忙活提交处理**
-   - **推荐**：取消 `doc-budget.ts` 的 `SLACK_FLOOR = 0.2` 并为 39 份紧绷文档放宽合理留白（不再逼出削字高尔夫）；将墙钟日期与易变本地 `.tgz` sha256 从 tracked `_dist/安装手册.md` 解耦（移至发布侧 `release-manifest.json` / gitignored `.sha256` 旁文件）。
+   - **推荐**：`doc-budget.ts` 的 `SLACK_FLOOR = 0.2` 改非阻塞 WARN（`HEADROOM_FLOOR` 保留 FAIL，39 份紧绷文档放宽留白拆 W1-A2）；将墙钟日期与易变本地 `.tgz` sha256 从 tracked `_dist/安装手册.md` 解耦（移至发布侧 `release-manifest.json` / gitignored `.sha256` 旁文件，拆 W1-F）。
    - 备选：保留现状继续逐字节削文档、每次发版/跨午夜提交手册。
 4. **F4 · 产品智能体是否新增 `init_motion` 与 `validate_deliverable` 两个宿主确定性工具？**
    - **推荐**：是——仅增这两个最小且纯复用既有 `bootstrap`/`prd-check`/`requirements-check` 的确定性工具 + `compliance-guards` 查 method 盘面，同步撤除重复仪式并在双门实证下瘦身技能。

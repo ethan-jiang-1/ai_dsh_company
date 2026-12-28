@@ -58,7 +58,7 @@ R2-W1 本批只含 W1-A / W1-B / W1-C / W1-D 四片。原蓝图 R2-W1 中另外 
   2. 该文件含匹配 `guard-red-record` 同款正则的 `// 负例留证 YYYY-MM-DD：…BUG-nnn…`（`checks/gates/guard-red-record.ts:51-57`）。
   3. `bug` 能解析到已修卡或 ledger（同 guard-red-record 的悬空检查）。
   4. `kind` ∈ 封闭枚举；`proof` 非空；同一 BUG 不得同时出现在标题守卫与 graduation（双通道 → 红）。
-- **机械 owner**：`checks/gates/guard-red-record.ts` 读 `bug-graduation.json`，对每一条按上述 1–4 校验，违例 `fail`（**不能只写在 coverageReport 里**）；`coverageReport` 增加 `graduation` 来源，`byGuard` 归并同一 test 文件；`renderCoverage` 口径句更新。同步更新 `tests/failure-classes.md:54` 与 `.agents/skills/test-asset-definition/SKILL.md:22` 里「标题带 BUG-nnn」的旧表述，以及 `tests/support/bug-coverage-baseline.json` 的 `reason` 文案。
+- **机械 owner**：`checks/gates/guard-red-record.ts` 读 `bug-graduation.json`，对每一条按上述 1–4 校验，违例 `fail`（**不能只写在 coverageReport 里**）；**`claims` 计数改为 `bugGuards` 标题命中 + 有效 graduation entry 的并集**（graduation-only、零标题守卫时不得因 `claims===0` 误红）；`coverageReport` 增加 `graduation` 来源，`byGuard` 归并同一 test 文件；`renderCoverage` 口径句更新。同步更新 `tests/failure-classes.md:54` 与 `.agents/skills/test-asset-definition/SKILL.md:22` 里「标题带 BUG-nnn」的旧表述，以及 `tests/support/bug-coverage-baseline.json` 的 `reason` 文案。
 - **单一机械覆盖谓词**：`covered(bug) := bugGuards 标题命中 OR 通过上述全部判据的 graduation entry`。
 - **失败路径**：① 1 条属性测试 + 1 条 graduation 记录承接 10 个旧 BUG → 旧微测可删且 covered 不回退；② graduation 指向不存在文件 → 红；③ 文件无负例留证 → 红；④ 悬空 BUG → 红；⑤ 双通道 → 红。
 - **预约定公开 Seam**：`tools/lib/repo/bug-coverage.ts`（`coverageReport`）+ `checks/gates/guard-red-record.ts`；单测直接调函数。**注意** `coverageReport` 全量运行很慢（`tests/repo/budget/bug-coverage.spec.ts:12` 记 >30s），不称毫秒级。
@@ -70,7 +70,7 @@ R2-W1 本批只含 W1-A / W1-B / W1-C / W1-D 四片。原蓝图 R2-W1 中另外 
 - **notes:for**：`probes/analyze/notes-audit-probe.ts` 档内按「最近活跃」降序（复用现有 `gitCommitTime`（`probes/analyze/notes-audit-probe.ts:102`）取最近 commit 时间，**不用 mtime**；同时间按 file 名升序 tie-break），再 `slice(0,12)`；`--json` 也按同一排序（保持全量）。
   - 失败路径：`pnpm notes:for src/host` 前 12 条包含最新 Note。实测：当前 17 篇只显示前 12 篇，**2026-12-27 的 Note 被隐藏**；G3 P9 原型按 commit 时间降序后首条即 2026-12-27。
 - **escape-ledger**：`tools/lib/repo/backlog-ledger.ts` 的 cold 记录从 `escape-stats.json` 保留 **`priorBugRefs`（确定为字段名，不用「或 fixBite 标记」）**；`escape-ledger.ts` 的 `isFixBite` 继续用 `priorBugRefs.length>0`。
-  - **Schema 变更**：`EscapeStatsBucketBase`（daily/undated 桶）新增可选 `priorBugRefsByBug?: Record<string, readonly string[]>`（key = `BUG-nnn`，value = 老 BUG 引用数组）；`DAILY_BUCKET_KEYS` / `UNDATED_BUCKET_KEYS` 加该键；`parseBacklogEscapeStatsFile` 校验 key/value 形状（未知键仍 fail-closed）；`expandBucketRecords` 把 `priorBugRefsByBug[bugId]` 传入 `ColdEscapeBugRecord.priorBugRefs`；`backlog:gc` 写 `escape-stats.json` 时同步落盘。
+  - **Schema 变更**：`EscapeStatsBucketBase`（daily/undated 桶）新增可选 `priorBugRefsByBug?: Record<string, readonly string[]>`（key = `BUG-nnn`，value = 老 BUG 引用数组）；`DAILY_BUCKET_KEYS` / `UNDATED_BUCKET_KEYS` 加该键；`parseBacklogEscapeStatsFile` 校验 key/value 形状（未知键仍 fail-closed）；`ColdEscapeBugRecord`（`tools/lib/repo/backlog-ledger.ts:108-117`）**当前无 `priorBugRefs` 字段，须新增该可选字段**；`expandBucketRecords` 把 `priorBugRefsByBug[bugId]` 传入该字段；`backlog:gc` 写 `escape-stats.json` 时同步落盘。
   - 实测：L0 42 张卡有 priorBugRefs；1,146 条 cold 记录 0 条有（G3 P7）。
 - **失败路径**：① 模拟 GC 后带 priorBugRefs 的 cold 记录仍让 `isFixBite` 为 true；② `priorBugRefsByBug` 形状非法 → `parseBacklogEscapeStatsFile` 报 problem（fail-closed）；③ 无 refs 的旧数据仍是 0，不假绿；④ notes:for 的 `--json` 排序与文本一致；⑤ 同时间 tie-break 稳定。
 - **Schema / 硬不变量**：`escape-stats.json` 的日桶结构变化须兼容 `backlog-liveness` 的 `backlogEscapeStatsProblems`（严格 key 校验）；无 priorBugRefs 的旧数据不假绿。

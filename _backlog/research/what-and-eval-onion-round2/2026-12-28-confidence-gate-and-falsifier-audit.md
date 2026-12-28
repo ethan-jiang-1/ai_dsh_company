@@ -198,3 +198,9 @@ intent: 回应用户“一定要非常有自信才动手”的挑战，区分一
 - **Standards：BLOCKER=3** — gate-change-definition 完成面仍缺（`gate-mutation.test.ts` 未提；W1-C 缺 verify/test:checks）；N1 同；N2：`docs/AGENTS.md:33` 同步句在 rev2 丢了。
 - **rev3 响应**：SLACK_FLOOR → 非阻塞 WARN（warn 缺席则 fail-closed）+ docs/AGENTS.md 同步；W1-C 增机械 owner（guard-red-record 读 graduation）+ gate-mutation + 实测基线；W1-D 确定 `priorBugRefsByBug` schema 与失败路径 + P9 原型；修 stale 文本（W1-A2、第 40 行、W1-F..I）。
 - **待第三轮 G5 复审确认 BLOCKER=0。**
+
+### G5 第三轮复审（rev3 后）
+
+- **Spec：BLOCKER=2** — W1-C/W1-D 的 G3 仍缺「positive graduation 真跑过 guard-red-record / coverageReport」与「已执行的 FixBites 持久化结果」；新 blocker：`guard-red-record` 的 `claims` 只数标题守卫，graduation-only 时仍会 `claims===0` 误红（rev3.1 已补并集计数）。
+- **Standards：BLOCKER=0** — 前两轮 blocker 全部 FIXED。非阻塞提醒：`ColdEscapeBugRecord` 缺 `priorBugRefs` 字段（rev3.1 已补）、blueprint 写「4 项」而合同列 5 项、blueprint 仍写「取消 SLACK_FLOOR / 恢复合理留白」（rev3.1 已改口径）。
+- **下一步**：做 positive graduation 原型（临时 fixture 跑 `guard-red-record` 与 `coverageReport`）与 executed FixBites 模拟，再复审。
