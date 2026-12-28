@@ -32,3 +32,5 @@ W5 余项「补丁测试文件归零」：「`/cultivation` 命令用法早退�
 ## 验证
 
 - 合并 spec 74 绿；full `pnpm test`、verify、lint、typecheck 全绿；live-pointer-paths.spec 过。
+
+相关：W5 [register-s3-ux-edge-paths 并回 company-hq.spec](2026-12-29-r2-w5-register-s3-edge-paths-merge.md)。
