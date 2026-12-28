@@ -48,7 +48,7 @@ import { isUnknownArray } from '../lib/shared/guards.ts'
 import { isRoleId, type RoleId } from '../lib/shared/role-copy.ts'
 import { RUN_BUNDLE_PATHS } from '../lib/shared/run-bundle-paths.ts'
 import { makeOpenMember } from './wiring/member-navigation.ts'
-import { applyTitleSnapshot, titleUpdateFor } from './wiring/title-state.ts'
+import { mainViewSession, registerTitle } from './wiring/title-wiring.ts'
 import { registerCompanyTabs } from './tabs/company-tab-registration.ts'
 import { cancelPendingLeadDelivery, listRecentMotionDraftsBounded, prefillPromptToMain, relayMentionToMain } from './tabs/live-matter-desk.tsx'
 import { DeliverablesTab } from './tabs/DeliverablesTab.tsx'
@@ -59,12 +59,9 @@ import { trackReturnToMain } from './contract/sidebar-right-guard.ts'
 import { DelegationCard } from './ui/DelegationCard.tsx'
 import globalCss from './ui/global.css?inline'
 import { installGlobalStyles } from './contract/global-style-mount.ts'
-import { clearConversationPaneRoles, syncConversationPaneRole } from './contract/pane-role.ts'
 import {
-  conversationPanes,
   UPSTREAM_CLIENT_LOCALE_KEYS,
   UPSTREAM_CLIENT_SLOTS,
-  UPSTREAM_DOM_ANCHORS,
 } from './contract/dom-anchors.ts'
 import { createStartupStore, type StartupStore } from './contract/startup-store.ts'
 import { createStartupHandlers } from './startup/startup-handlers.ts'
@@ -73,7 +70,7 @@ import { StrategyPanel } from './startup/StrategyPanel.tsx'
 import { CultivationBoard } from './cultivation/CultivationBoard.tsx'
 import { registerCommandScopeHint } from './startup/CommandScopeHint.tsx'
 import { createErrorRelay, ERROR_RING_KEY, installErrorCapture, type ClientErrorEntry, type ErrorCaptureTarget, type ErrorRing } from './wiring/error-ring.ts'
-import { ROLE_SHORT, RoleBadge, readPresetFromSnapshot, readPresetOf, sessionTitleOf, type RoleBadgeSourceFace } from './contract/RoleBadge.tsx'
+import { RoleBadge, readPresetFromSnapshot, type RoleBadgeSourceFace } from './contract/RoleBadge.tsx'
 import { TeamToolCard } from './ui/TeamToolCard.tsx'
 import { TEAM_TOOL_KEYS } from './contract/team-tool-keys.ts'
 import { createHubSubViewStore, type HubSubViewStore } from './contract/hub-subview-store.ts'
@@ -95,11 +92,9 @@ import { archivedSessionIdsFromContext, hasActiveCompanySession, pickCompanySess
 import { createCompanyToastSource, type CompanyToastSource } from './ux/company-toast.tsx'
 import { createInlineCoachingStore } from './ux/inline-coaching-overlay.tsx'
 import {
-  clearHiddenWorkshopSidebarRows,
   isEmbeddedWorkshopSession,
   isWorkshopSessionTitle,
   readStoredWorkshopSessionIds,
-  syncHiddenWorkshopSidebarRows,
 } from './contract/workshop-sessions.ts'
 
 /** Required services: the slot registry plus the remote namespace we read. */
@@ -136,13 +131,6 @@ function workspacesListOf(ctx: unknown): {
     }
   } | undefined
   return ws?.list
-}
-
-/** 从 `sessions.list` 快照中取当前主视图会话（无 mainView 保留时返回 undefined）。 */
-function mainViewSession<T extends { readonly retainedBy?: { readonly mainView?: number } }>(
-  byId: Readonly<Record<string, T | undefined>>,
-): T | undefined {
-  return Object.values(byId).find((s): s is T => s !== undefined && (s.retainedBy?.mainView ?? 0) > 0)
 }
 
 function errorText(error: unknown): string {
@@ -739,110 +727,6 @@ function registerCompanyTabsWiring(
 
     // BUG-290：会话还没开始时把「命令要等会话开始」说在明处（注册体住组件模块，可单测）。
     registerCommandScopeHint({ slots: scoped.slots as CompanySlotRegistryLike }, scoped.sessions.list)
-  })
-}
-
-const DEV_TITLE_PREFIX_RE = /^(\[dev:[^\]]+\])\s*/u
-
-function stripDevTitlePrefix(title: string): string {
-  return title.replace(DEV_TITLE_PREFIX_RE, '')
-}
-
-function formatWithDevTitlePrefix(currentTitle: string, bareTitle: string): string {
-  const m = DEV_TITLE_PREFIX_RE.exec(currentTitle)
-  if (m === null) return bareTitle
-  const prefix = m[1] ?? ''
-  return bareTitle === '' ? prefix : `${prefix} ${bareTitle}`
-}
-
-function registerTitle(ctx: ClientContext): void {
-  // 角色身份 UX · C 段：窗口标题带角色 + 整窗角色色条（2026-09-26 立，提案 §五 C）。
-  // vendor 的 DocumentTitle 只在 activePanelId===null 时显示会话标题（用户真实用法下不可靠，
-  // 实测"压根儿找不到变化"）⇒ 本效果无条件接管标题：始终「【角色】会话标题」；
-  // 并把当前角色写到 :root[data-wk-role] 供 CSS 顶部色条使用。
-  // 数据 = 上游 agentPreset 投影（A 段已验）+ 会话列表标题；订阅快照，无轮询。
-  ctx.inject(['sessions'], (scoped) => {
-    const tCompany = ctx.locale.bind(COMPANY_NS)
-    let triggerUpdate: (() => void) | undefined
-    scoped.effect(() => {
-      const list = scoped.sessions.list
-      const baseTitle = stripDevTitlePrefix(typeof document !== 'undefined' ? document.title : '')
-      const tracker = applyTitleSnapshot(baseTitle)
-      let desiredTitle: string | undefined
-      let reapplying = false
-      const writeTitle = (next: string): void => {
-        if (typeof document === 'undefined') return
-        const target = formatWithDevTitlePrefix(document.title, next)
-        if (document.title === target) return
-        reapplying = true
-        try {
-          document.title = target
-        } finally {
-          reapplying = false
-        }
-      }
-      const update = (): void => {
-        const state = list.getSnapshot()
-        const current = mainViewSession(state.byId)
-        const preset = current === undefined ? null : readPresetOf(list, current.id)
-        const rawUpdate = titleUpdateFor({ current, preset, roleShort: ROLE_SHORT, titleOf: sessionTitleOf, t: tCompany })
-        const result = tracker.apply(rawUpdate)
-        desiredTitle = rawUpdate.title !== undefined ? result.title : undefined
-        if (result.title !== undefined) writeTitle(result.title)
-        const root = document.documentElement
-        if (result.role === undefined) delete root.dataset.wkRole
-        else root.dataset.wkRole = result.role
-        // 按单个会话面板同步 data-company-role，避免全局 :root[data-wk-role] 污染分屏 standard 会话（BUG-587）。
-        for (const el of conversationPanes(document)) {
-          const sid = el.getAttribute(UPSTREAM_DOM_ANCHORS.conversationSession)
-          if (sid !== null && sid !== '') {
-            syncConversationPaneRole(sid, readPresetOf(list, sid as SessionId), document)
-          }
-        }
-        const workshopIds: string[] = [...readStoredWorkshopSessionIds()]
-        for (const [id, entry] of Object.entries(state.byId) as ReadonlyArray<
-          [string, { readonly title?: string; readonly displayTitle?: string } | undefined]
-        >) {
-          if (entry !== undefined && (isWorkshopSessionTitle(entry.title) || isWorkshopSessionTitle(entry.displayTitle))) {
-            workshopIds.push(id)
-          }
-        }
-        syncHiddenWorkshopSidebarRows(workshopIds, 'title')
-      }
-      triggerUpdate = update
-      update()
-      const hasHead = (doc: { readonly head?: unknown }): boolean => doc.head !== null && doc.head !== undefined
-      const observer = typeof MutationObserver !== 'undefined' && typeof document !== 'undefined' && hasHead(document)
-        ? new MutationObserver(() => {
-          if (!reapplying && desiredTitle !== undefined && stripDevTitlePrefix(document.title) !== desiredTitle) {
-            writeTitle(desiredTitle)
-          }
-        })
-        : null
-      observer?.observe(document.head, { childList: true, characterData: true, subtree: true })
-      const offList = list.subscribe(update)
-      const offLocale = ctx.on('locale/change', update)
-      return () => {
-        triggerUpdate = undefined
-        observer?.disconnect()
-        observer?.takeRecords()
-        offList()
-        offLocale()
-        desiredTitle = undefined
-        const reset = tracker.apply({})
-        if (reset.title !== undefined) writeTitle(reset.title)
-        if (typeof document !== 'undefined') delete document.documentElement.dataset.wkRole
-        clearConversationPaneRoles()
-        clearHiddenWorkshopSidebarRows('title')
-      }
-    })
-    scoped.inject(['layout'], (withLayout) => {
-      withLayout.effect(() => {
-        const off = withLayout.layout.panelInfo.subscribe(() => triggerUpdate?.())
-        triggerUpdate?.()
-        return off
-      })
-    })
   })
 }
 

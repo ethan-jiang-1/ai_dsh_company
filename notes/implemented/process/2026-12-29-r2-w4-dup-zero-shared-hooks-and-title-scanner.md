@@ -32,3 +32,5 @@ Status: implemented
 - `tests/client/tabs/attention-tab.spec.ts` + `tests/client/ux/company-hq.spec.ts`：sharedHistory 订阅或 company-hq 渲染回归时红。
 - `tests/repo/budget/bug-coverage.spec.ts` / `tests/repo/budget/bug-graduation.spec.ts` / `tests/checks/bug-graduation-guard.test.ts`：标题扫描或 graduation 校验回归时红。
 - `pnpm verify` / `pnpm typecheck` / `pnpm lint` 全绿。
+
+相关：W5 [title wiring 抽出](2026-12-29-r2-w5-title-wiring-extraction.md)。
