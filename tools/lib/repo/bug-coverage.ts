@@ -146,7 +146,7 @@ function matchingParen(text: string, openIndex: number): number {
   let depth = 0
   let quote: string | null = null
   for (let i = openIndex; i < text.length; i += 1) {
-    const ch = text[i] ?? ''
+    const ch = text.charAt(i)
     if (quote !== null) {
       if (ch === '\\') { i += 1; continue }
       if (ch === quote) quote = null
@@ -177,13 +177,13 @@ function insideStringLiteral(prefix: string): boolean {
 /** 取调用第一个实参（标题）：字符串字面量原样；非字面量则读到顶层 `,` / `)`。 */
 function firstArgumentTitle(text: string, openIndex: number): string {
   let i = openIndex + 1
-  while (i < text.length && /\s/.test(text[i] ?? '')) i += 1
+  while (i < text.length && /\s/.test(text.charAt(i))) i += 1
   const quote = text[i]
   if (quote === "'" || quote === '"' || quote === '`') {
     let out = ''
     for (i += 1; i < text.length; i += 1) {
-      const ch = text[i] ?? ''
-      if (ch === '\\') { out += text[i + 1] ?? ''; i += 1; continue }
+      const ch = text.charAt(i)
+      if (ch === '\\') { out += text.charAt(i + 1); i += 1; continue }
       if (ch === quote) break
       out += ch
     }
@@ -192,7 +192,7 @@ function firstArgumentTitle(text: string, openIndex: number): string {
   let out = ''
   let depth = 0
   for (; i < text.length; i += 1) {
-    const ch = text[i] ?? ''
+    const ch = text.charAt(i)
     if (ch === '(' || ch === '[' || ch === '{') depth += 1
     else if (ch === ')' || ch === ']' || ch === '}') {
       if (depth === 0) break
@@ -402,9 +402,8 @@ export function coverageReport(root: string): BugCoverageModel {
   const guards = bugGuards(root)
   const gradByBug = new Map<string, string[]>()
   for (const entry of validateGraduation(root).valid) {
-    const m = /^BUG-(\d+)$/.exec(entry.bug)
-    if (m === null) continue
-    const id = String(Number(m[1])).padStart(3, '0')
+    // validateGraduation 已保证 entry.bug 形如 BUG-<digits>，无需再判 null。
+    const id = String(Number(entry.bug.slice(4))).padStart(3, '0')
     const list = gradByBug.get(id) ?? []
     list.push(entry.test)
     gradByBug.set(id, list)

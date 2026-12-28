@@ -73,3 +73,66 @@ describe('bug graduation ledger coverage', () => {
     } finally { rmSync(root, { recursive: true, force: true }) }
   })
 })
+
+describe('bug graduation — error paths（coverage-ratchet）', () => {
+  const BASE = { bug: 'BUG-1217', test: 'tests/demo/demo.spec.ts', testTitle: 'covers history bound', kind: 'property', proof: 'property test' }
+  const setEntry = (root: string, patch: Record<string, string>): void => {
+    writeFileSync(join(root, 'checks/lib/bug-graduation.json'), JSON.stringify({ schemaVersion: 1, entries: [{ ...BASE, ...patch }] }))
+  }
+  const problemOf = (root: string): string => validateGraduation(root).problems.join('\n')
+
+  it('readGraduation：缺 entries 数组 / schemaVersion≠1 / entry 缺字段 都报 problems', () => {
+    const root = mkdtempSync(join(tmpdir(), 'bug-graduation-'))
+    try {
+      mkdirSync(join(root, 'checks/lib'), { recursive: true })
+      const json = join(root, 'checks/lib/bug-graduation.json')
+      writeFileSync(json, JSON.stringify({ schemaVersion: 1 }))
+      expect(readGraduation(root).problems.length).toBeGreaterThan(0)
+      writeFileSync(json, JSON.stringify({ schemaVersion: 2, entries: [] }))
+      expect(readGraduation(root).problems.join('\n')).toContain('schemaVersion')
+      writeFileSync(json, JSON.stringify({ schemaVersion: 1, entries: [{ bug: 'BUG-1217' }] }))
+      expect(readGraduation(root).problems.join('\n')).toContain('缺字符串字段')
+    } finally { rmSync(root, { recursive: true, force: true }) }
+  })
+
+  it('validateGraduation：tests 缺失 / 非 BUG 号 / 悬空 / test 不在 tests 下', () => {
+    let root = fixture()
+    try {
+      rmSync(join(root, 'tests'), { recursive: true, force: true })
+      expect(problemOf(root)).toContain('tests/ 不存在')
+    } finally { rmSync(root, { recursive: true, force: true }) }
+
+    root = fixture()
+    try {
+      setEntry(root, { bug: 'BUG-abc' })
+      expect(problemOf(root)).toContain('不是合法 BUG 号')
+      setEntry(root, { bug: 'BUG-9999' })
+      expect(problemOf(root)).toContain('悬空')
+      setEntry(root, { test: 'src/demo.spec.ts' })
+      expect(problemOf(root)).toContain('必须在 tests/ 下')
+    } finally { rmSync(root, { recursive: true, force: true }) }
+  })
+
+  it('validateGraduation：双通道 / 缺 // 负例留证 / tests 判定', () => {
+    let root = fixture()
+    try {
+      writeFileSync(join(root, 'tests/demo/guard.spec.ts'), "it('BUG-1217 已有标题守卫', () => {})\n")
+      expect(problemOf(root)).toContain('双通道')
+    } finally { rmSync(root, { recursive: true, force: true }) }
+
+    root = fixture()
+    try {
+      writeFileSync(join(root, 'tests/demo/demo.spec.ts'), "it('covers history bound', () => {})\n")
+      expect(problemOf(root)).toContain('负例留证')
+    } finally { rmSync(root, { recursive: true, force: true }) }
+  })
+
+  it('validateGraduation：fixedBugs 抛错（坏 ledger）→ problem 而不是崩', () => {
+    const root = fixture()
+    try {
+      mkdirSync(join(root, '_backlog/_archive'), { recursive: true })
+      writeFileSync(join(root, '_backlog/_archive/ledger.json'), '{not-json')
+      expect(problemOf(root)).toContain('无法读取已修卡')
+    } finally { rmSync(root, { recursive: true, force: true }) }
+  })
+})
