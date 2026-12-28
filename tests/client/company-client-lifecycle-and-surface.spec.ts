@@ -29,6 +29,7 @@ import type {} from '@deepseek-ai/dsh-client-ui-sidebar-right/client'
 import * as companyClient from '../../packages/company-pack/src/client/index.ts'
 import { COMPANY_NS } from '../../packages/company-pack/src/client/locales.ts'
 import { HEARTBEAT_KEY } from '../../packages/company-pack/src/client/wiring/instance-guard.ts'
+import { errorText } from '../../packages/company-pack/src/client/wiring/error-text.ts'
 import { trackReturnToMain } from '../../packages/company-pack/src/client/contract/sidebar-right-guard.ts'
 import { DELEGATION_TOOL_KEYS } from '../../packages/company-pack/src/client/wiring/delegation-keys.ts'
 import { TEAM_TOOL_KEYS } from '../../packages/company-pack/src/client/ui/TeamToolCard.tsx'
@@ -1094,5 +1095,18 @@ describe('company client runtime surface, HMR unload/reload, and scoped dependen
       disposeDecl()
       await root.fiber.dispose()
     }
+  })
+})
+
+describe('client index errorText helper（coverage）', () => {
+  it('Error / string / {message} / 普通对象 / 不可序列化对象 → 可读文本', () => {
+    expect(errorText(new Error('boom'))).toBe('boom')
+    expect(errorText('plain')).toBe('plain')
+    expect(errorText({ message: 'msg-obj' })).toBe('msg-obj')
+    expect(errorText({ a: 1 })).toBe('{"a":1}')
+    const circular: { self?: unknown } = {}
+    circular.self = circular
+    expect(errorText(circular)).toMatch(/circular/i)
+    expect(errorText({ toJSON: () => { throw 'stringly' } })).toBe('unknown error')
   })
 })

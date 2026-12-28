@@ -22,6 +22,7 @@ import { DreamTeamBrandName, DreamTeamHeroMark, DreamTeamSidebarMark } from './u
 import { COMPANY_PRESET_PICKER_CONFIG, registerCuratedPresetPicker } from './preset-picker/register-curated-preset-picker.ts'
 import { registerLayer0SurfaceShadows } from './ux/surface-purification.ts'
 import { COMPANY_NS, en, zh } from './locales.ts'
+import { errorText } from './wiring/error-text.ts'
 import { startInstanceGuard } from './wiring/instance-guard.ts'
 import { installDockTabStripInView } from './wiring/dock-tab-strip-in-view.ts'
 import { installSidebarTreeKeyboard } from './wiring/sidebar-tree-keyboard.ts'
@@ -133,19 +134,6 @@ function workspacesListOf(ctx: unknown): {
   return ws?.list
 }
 
-function errorText(error: unknown): string {
-  if (error instanceof Error) return error.message
-  if (typeof error === 'string') return error
-  if (typeof error === 'object' && error !== null && 'message' in error && typeof error.message === 'string') {
-    return error.message
-  }
-  try {
-    return JSON.stringify(error)
-  } catch (error: unknown) {
-    // intentional-fallback: non-serializable error value falls back to placeholder
-    return error instanceof Error ? error.message : 'unknown error'
-  }
-}
 
 export function apply(ctx: ClientContext): Promise<void> {
   // typed zh/en 字典：先注册再登记任何带 locale 的槽，避免首帧显示 key。
