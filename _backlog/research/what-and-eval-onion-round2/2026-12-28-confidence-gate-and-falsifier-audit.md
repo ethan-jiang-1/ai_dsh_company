@@ -121,3 +121,30 @@ intent: 回应用户“一定要非常有自信才动手”的挑战，区分一
 | `checks/gates/dist-manual.ts` / `dist-freshness.ts` + `export-dist.ts` | 2026-10-25 RFC：tgz 的 sha256 是收件人唯一字节凭证；`dist-manual` 强制手册含 64-hex sha 并对照本地 tgz；`readiness.manualProductProblem` 要求手册是当前模板逐字节产物（含 `打包日期`） | 若把 sha/date 从 tracked 手册删掉，要同时改 gate 与模板，否则 verify 红 | 需设计「手册只由版本/模板确定，sha/date 移入发布时生成的 manifest 或旁文件」，并改 `dist-manual` / `readiness` 判据；尚未原型 |
 
 **G2 结论**：原蓝图的「退役零收益门禁」「取消 SLACK_FLOOR」「放宽覆盖率/守卫棘轮」都不能按字面执行——每一项都有它买来的收益，必须先给等价或更优的承接机制。下一步（G3）：为上述承接设计做一次性原型/红测试并预注册预测。
+
+## 8. G3 原型 / 红测试 / 预注册预测（2026-12-28 round 2）
+
+一次性脚本住 `runtime/tmp/`（gitignored，不改生产代码）。
+
+### P1 · `doc-budget` 空置下限确实在瘦身场景判红
+
+- 实树：当前规则下 0 条 FAIL。
+- 模拟把 `docs/policy.md` 裁到 75%（11,841 B / cap 16,384 B = 72.3%）：当前规则 → `FAIL doc-budget: docs/policy.md 11841B 只占上限 16384B 的 72%（空置 >20%：按现行内容下调上限，或 Note 论证保留）`。
+- 候选规则（删 `SLACK_FLOOR`；保留 cap 与 docs 5% headroom）→ PASS；若同时删 `HEADROOM_FLOOR` 也 PASS。
+- 预注册预测：改后「把任一 docs 文件裁到 <80%」必须不再红；「内容超 cap」仍红；「单行 >350 字」仍红；`pnpm verify` 其余门禁不变。
+- 待定：空置信号以 `WARN` 保留还是只留只读审计（当前 0 份文档会触发 WARN；瘦身时会触发）。
+
+### P2 · `requirements-check` 与校准集 ID Schema 分裂，且表现为「空真空通过」
+
+- `checkRequirements` 对 `layer: PRD` + `### PRD-REQ-01` + `- source: StRS-01` 的文档：`ok: true`、`definitions: 0`、`errors: 0`（**静默真空通过**）。
+- 同文档改成 `### REQ-001`：`ok: false`、`definitions: 1`、error `悬空 source REQ-001 → StRS-01`。
+- 结论：校准稿的 `PRD-REQ-01` / `StRS-01` / `SYRS-01` 等 ID 在现有 `requirements-check` 里**一个定义都认不出来**——Layer 1 下沉前必须先统一 Schema，且要补「零定义不得通过」的 fail-closed。
+- 预注册预测：统一 Schema 后，同一校准快照必须产出 ≥1 个定义并对悬空边报错；零定义快照必须红。
+
+### P3 · `bug-coverage` 快照（毕业账本输入）
+
+- `coverageReport` 实跑：`total 1204, covered 1099, uncovered 105`；105 条 uncovered 全部 `opened: —`（冷账旧卡）；`opened >= 2026-11-15` 的 1,029 条全部 covered，新修缺口 0。
+- 基线 `tests/support/bug-coverage-baseline.json` 仍是 2026-11-14 的 `covered: 76 / total: 181`（只升不降门禁早已被 1,099 远超）。
+- 推论：毕业账本要能同时数「标题具名守卫」与「graduation 记录」，并保留「新修 BUG 必须有可追溯承接」的守卫；schema 草案（下一轮）：`{bug, test, kind, proof, redRecord}`，`test` 必须存在且含对应 `BUG-nnn` 锚点。
+
+**G3 仍未做**：P4 `init_motion` / `validate_deliverable` 契约原型；G4 公开 Seam / 失败路径 / Schema / Out of Scope 补全；G5 独立双轴盲审。**G1–G5 未全绿，不改生产代码。**
