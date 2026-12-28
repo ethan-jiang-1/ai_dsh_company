@@ -138,7 +138,7 @@ R2-W1 本批只含 W1-A / W1-B / W1-C / W1-D 四片。原蓝图 R2-W1 中另外 
 | W5-20 agent-note-edges 并回主 spec | `3894c625` | 完成（补丁文件 5→4；ci 白名单同步）|
 | W5-21 cultivation edges+regressions 并回主 spec | `733ea993` | 完成（补丁文件 4→2）|
 | W5-22 register-s3-ux-edge-paths 并回 company-hq.spec | `312eb954` | 完成（补丁文件 2→1）|
-| W5-23 workspace-fence-guard-edges 并回主 spec | (pending) | 完成（补丁文件 1→0）|
+| W5-23 workspace-fence-guard-edges 并回主 spec | `2af70748` | 完成（补丁文件 1→0）|
 
 收口验证：`pnpm verify` exit 0（唯一预期 WARN = dist-freshness 发布产物落后）；`pnpm test` 5239 passed / 0 failed（467 files）；`source tools/dev/env.sh && pnpm smoke:surface` → 3 lane ALL PASS（client-load / preset / replay；需先 build:client）。`pnpm test:checks` 仅 `dev-instance-and-probe` 一条不绿——本轮定位：本机沙箱 `/bin/ps` 报 Operation not permitted（exit 126），`verifyPidIsDshInstance` 的 ps-EPERM 回退走 lsof 时判不出 `node -e … -- dsh web` 租约子进程 → 不发 SIGTERM → 断言红；同文件未改，非本次代码回归。
 
