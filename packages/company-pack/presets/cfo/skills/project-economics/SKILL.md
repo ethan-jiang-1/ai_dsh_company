@@ -18,7 +18,7 @@ The standard play for any quote / budget / project initiation:
 4. **Cash risk**: advance-funding months = the time cost precedes collection; a contract with more than one month of advance funding goes through the CFO first; can the company carry a one-notch payment delay — if not, veto.
 5. **Format and delivery**: use the structure in `<company-content>/templates/decision-memo.md`, one page max; deliver to `.dsh-company/deliverables/<slug>/drafts/cfo.md`.
 
-**Delivery-mode boundary**: this method applies only to `delivery mode = project-services`. A `productized` motion (including SaaS / private deployment / perpetual license) lacks product pricing / economic methods → report "missing method" first; do not force 3-4-3 / maintenance annual fee.
+**Delivery-mode boundary**: this method applies only to `delivery mode = project-services`. A `productized` motion (including SaaS / private deployment / perpetual license) uses productized-economics; do not force 3-4-3 / maintenance annual fee.
 
 Red lines: numbers must be reproducible (formula + multipliers listed item by item); **threshold formulas get a boundary-value self-check** — name where each multiplier is applied, substitute the critical value back into the original formula to verify direction (wrong multiplier placement is systematic, up to 2×);
 mark unverified unit prices "unproven" and do not issue a dollar conclusion.

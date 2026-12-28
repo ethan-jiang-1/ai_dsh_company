@@ -11,7 +11,7 @@ description: 'Ongoing economics of managed operations / maintenance services: re
 ## When to use
 
 - motions with ongoing SLA / on-call / monitoring / monthly report / renewal;
-- **does not apply** to `project-services` (one-off SOW/UAT) or `productized` (product license/subscription) — those need their own economic methods; report the gap first.
+- **does not apply** to `project-services` (project-economics) or `productized` (productized-economics) — those have their own economic methods.
 
 ## Method
 

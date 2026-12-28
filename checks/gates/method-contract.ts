@@ -6,7 +6,7 @@
 //   ① 三个经营角色的每个 skill 必须有 `> **方法契约**：` 或 `> **Method contract**:` 块，声明
 //      `适用产品类型 = ...` / `applicable product types = ...`、`需要事实 = ...` / `required facts = ...`；
 //      方法可按交付模式适用，声明 `适用交付模式 = ...` / `applicable delivery modes = ...`；
-//   ② 类型值 = `all` 或真实类型包 id；交付模式值 = `all` 或真实交付模式包 id；
+//   ② 类型值 = `all` 或真实类型包 id；交付模式值 = `all`、真实交付模式包 id，或默认 `productized`（不建包）；
 //      类型集不含公司默认类型时必须声明 `fail-closed`；
 //   ③ `需要事实` = `无` 或 `kb/<file>`，且每个 `<file>` 必须是 seed.json 的真实 target
 //      （方法不能要求一个没被播种的事实）；
@@ -17,6 +17,7 @@
 // 负例留证 2026-11-11（实地造红→还原→绿）：删 `project-economics` 的契约块 → 红；把
 //   `适用产品类型` 改成 `nope` → 红；把 `需要事实` 改成 `kb/nope.md` → 红；删 `cfo-workflow` 的
 //   `fail-closed` → 红；还原 → 绿。
+// 负例留证 2026-12-28（W2 productized 方法）：把默认 `productized` 从 modes 移除 → 三个 productized 方法契约红；还原 → 绿。
 // 负例留证 2026-11-12（英文单份 pilot）：`customer-voice` 的 `> **Method contract**` 块被删/字段
 //   改成 `applicable product types = nope` → 红；还原 → 绿。中文契约块继续绿（两方向都跑）。
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
@@ -72,6 +73,10 @@ export function run({ root, ok, fail }: GateContext): void {
   const modes = existsSync(modeDir)
     ? readdirSync(modeDir, { withFileTypes: true }).filter(entry => entry.isDirectory()).map(entry => entry.name).sort()
     : []
+  // 2026-12-28（W2）：productized 是默认交付模式、按约定不建 delivery-modes 包（delivery-mode-coverage 钉住）；
+  // 三个经营角色补齐 productized 方法后，方法契约允许声明该默认值。
+  if (!modes.includes('productized')) modes.push('productized')
+  modes.sort()
   const seedPath = join(content, 'kb-setup/seed.json')
   let seedTargets = new Set<string>()
   try {

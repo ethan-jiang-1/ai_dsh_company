@@ -16,7 +16,7 @@ The end-to-end rhythm for any delivery review / operations plan task:
 
 > **Delivery-mode dispatch**: first read the motion's `meta.md` product type (fallback to `company.md`) and delivery mode (default `productized`);
 > `ops-feasibility` applies only to delivery mode = `project-services`; `managed-service` uses managed-service-ops;
-> for a `productized` motion, report "missing method" first; **do not force SOW / UAT**.
+> `productized` uses productized-ops; **do not force SOW / UAT**.
 > Delivery documents are in `content/delivery-modes/project-services/document-map.md`; the seat roster is `kb/roster.md`; `<to fill>` = config gap; do not judge "no one" and do not invent names.
 
 > This is COO workflow #1; add later workflows as `ops-workflow-<topic>`.

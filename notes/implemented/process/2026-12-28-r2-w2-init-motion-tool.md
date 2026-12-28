@@ -31,3 +31,5 @@ CEO 每场动议要手抄 `meta.md`、建 `drafts/ceo.md`；漏字段/错 produc
 - `pnpm verify`、`pnpm typecheck`、`pnpm lint` 全绿。
 
 相关：W2 [quality_loop method 盘面校验](2026-12-28-r2-w2-quality-loop-method-disk-check.md)。
+
+相关：W2 [productized 三方法](2026-12-28-r2-w2-productized-methods.md)。

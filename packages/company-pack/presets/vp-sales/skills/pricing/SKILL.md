@@ -1,6 +1,6 @@
 ---
 name: pricing
-description: 'Pricing method (project-services): milestone billing 3-4-3, maintenance annual fee, discount / gross-margin dual sign-off; productized lacks a product pricing method → fail-closed.'
+description: 'Pricing method (project-services): milestone billing 3-4-3, maintenance annual fee, discount / gross-margin dual sign-off; productized uses productized-pricing.'
 ---
 # Pricing (project / SI)
 
@@ -11,7 +11,7 @@ description: 'Pricing method (project-services): milestone billing 3-4-3, mainte
 ## When to use
 
 - customer-site delivery, systems integration, custom development, projects with implementation;
-- `productized` motions (including SaaS / private deployment / perpetual license) **do not apply**: there is no method pack yet for subscription, ARR, CAC, retention, SLO pricing — report "missing method" first; do not force the project billing curve onto them.
+- `productized` motions (including SaaS / private deployment / perpetual license) use productized-pricing; do not force the project billing curve onto them.
 
 ## Method
 

@@ -79,7 +79,7 @@ describe('交付模式覆盖：每个 mode 都有经营侧方法 + workflow 分�
   })
 
   it('没有方法声明不存在的交付模式', () => {
-    const declared = new Set(modes)
+    const declared = new Set([...modes, 'productized'])
     for (const role of ROLES) {
       for (const skill of skillsOf(role)) {
         for (const match of skill.text.matchAll(/(?:适用交付模式|applicable delivery modes)\s*=\s*([^（(；;\n]+)/gi)) {

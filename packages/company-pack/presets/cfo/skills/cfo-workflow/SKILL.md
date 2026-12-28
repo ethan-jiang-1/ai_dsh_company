@@ -18,7 +18,7 @@ The end-to-end rhythm for any pricing / budget / finance-compliance task:
 
 > **Delivery-mode dispatch**: first read the motion's `meta.md` product type (fallback to `company.md`) and delivery mode (default `productized`);
 > `project-economics` applies only to delivery mode = `project-services`; `managed-service` uses managed-service-economics;
-> for a `productized` motion, report "missing method" first; **do not force 3-4-3 / maintenance annual fee**.
+> `productized` uses productized-economics; **do not force 3-4-3 / maintenance annual fee**.
 > Delivery documents are in `content/delivery-modes/project-services/document-map.md`; the rate card is `kb/rates.md`; `<to fill>` = config gap; ask for rates first; do not invent numbers.
 
 > This is CFO workflow #1; add later workflows as `cfo-workflow-<topic>`.

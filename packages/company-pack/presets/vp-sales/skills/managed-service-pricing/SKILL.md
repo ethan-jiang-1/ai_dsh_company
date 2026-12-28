@@ -11,7 +11,7 @@ description: 'Pricing for managed operations / maintenance services: packages/ti
 ## When to use
 
 - motions with ongoing SLA / on-call / monitoring / monthly report / renewal;
-- **does not apply** to `project-services` (project 3-4-3) or `productized` (product subscription/license) — report the missing method first; do not force it.
+- **does not apply** to `project-services` (project 3-4-3) or `productized` (productized-pricing) — use their own pricing skills.
 
 ## Method
 

@@ -22,7 +22,7 @@ The end-to-end rhythm for any market judgment / customer analysis / pricing task
 
 > **Delivery-mode dispatch**: first read the motion's `meta.md` product type (fallback to `company.md`) and delivery mode (default `productized`);
 > `pricing` applies only to delivery mode = `project-services`; `managed-service` uses managed-service-pricing;
-> for `productized` subscription / private deployment / perpetual-license pricing, report "missing method" first; **do not force 3-4-3 / maintenance annual fee**.
+> `productized` subscription / private deployment / perpetual-license uses productized-pricing; **do not force 3-4-3 / maintenance annual fee**.
 > Delivery documents are in `content/delivery-modes/<id>/document-map.md`.
 
 > This is VP-Sales workflow #1; add later workflows as `sales-workflow-<topic>`.

@@ -4,7 +4,7 @@
  * 判据：方法适用性看交付模式，不看产品类型——
  *   project-services → CFO project-economics / COO ops-feasibility / VP-Sales pricing
  *   managed-service  → CFO managed-service-economics / COO managed-service-ops / VP-Sales managed-service-pricing
- *   productized      → 无方法，三个 workflow 都 fail-closed
+ *   productized      → productized-economics / productized-ops / productized-pricing
  * 方法正文不得再出现“business-software … fail-closed”这类产品类型条件（那会与契约矛盾）。
  *
  * 红配方：把 pricing 的 description 改回 “business-software 缺定价方法” → 本 spec 红；
@@ -33,7 +33,11 @@ const METHODS: Record<typeof MODES[number], Partial<Record<Role, string>>> = {
     coo: 'managed-service-ops',
     'vp-sales': 'managed-service-pricing',
   },
-  productized: {},
+  productized: {
+    cfo: 'productized-economics',
+    coo: 'productized-ops',
+    'vp-sales': 'productized-pricing',
+  },
 }
 
 function contractOf(text: string): { type: string; mode: string } | null {

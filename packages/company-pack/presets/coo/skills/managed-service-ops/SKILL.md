@@ -11,7 +11,7 @@ description: 'Deliverability of managed operations / maintenance services: SLA, 
 ## When to use
 
 - motions with ongoing SLA / on-call / monitoring / monthly report / renewal;
-- **does not apply** to `project-services` (one-off SOW/UAT) or `productized` (no operations SLA) — those need their own delivery methods; report the gap first.
+- **does not apply** to `project-services` (ops-feasibility) or `productized` (productized-ops) — those have their own delivery methods.
 
 ## Method
 
