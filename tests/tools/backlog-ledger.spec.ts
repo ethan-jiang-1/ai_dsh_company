@@ -393,6 +393,27 @@ describe('backlog-ledger: 盘面读取、L0-L1 非重检查与逃逸滚动统计
     expect(computed.totalPoolBugs).toBe(3)
   })
 
+  it('priorBugRefsByBug 经 roll → render → parse → cold 保留（FixBites 不随 GC 丢失）', () => {
+    const rolled = rollEscapeStats({
+      prunedFixed: [{ bugNumber: 1217, date: '2026-12-28', classId: 9, modules: ['src/x.ts'], priorBugRefs: ['BUG-1185', 'BUG-1189'] }],
+      asOf: '2026-12-28',
+    })
+    expect(rolled.daily[0]?.priorBugRefsByBug).toEqual({ 'BUG-1217': ['BUG-1185', 'BUG-1189'] })
+    const file = { version: 1 as const, updatedAt: '2026-12-28T00:00:00Z', ...rolled }
+    const text = renderBacklogEscapeStatsFile(file)
+    const parsed = parseBacklogEscapeStatsFile(JSON.parse(text))
+    expect(parsed.problems).toEqual([])
+    const cold = buildPrunedColdBugsForStats(parsed.stats, id => `Class-${String(id)}`)
+    expect(cold.find(c => c.bugId === 'BUG-1217')?.priorBugRefs).toEqual(['BUG-1185', 'BUG-1189'])
+    const again = rollEscapeStats({ prev: rolled, prunedFixed: [], asOf: '2026-12-28' })
+    expect(again.daily[0]?.priorBugRefsByBug).toEqual({ 'BUG-1217': ['BUG-1185', 'BUG-1189'] })
+    const bad = parseBacklogEscapeStatsFile({
+      ...file,
+      daily: [{ ...(file.daily[0] ?? {}), priorBugRefsByBug: { NOTBUG: [] } }],
+    })
+    expect(bad.problems.length).toBeGreaterThan(0)
+  })
+
   it('fixedBugs 与 loadBugRecords 正确合并 L0 热池与 L1 冷账，排除 nonFixedBugIds 并保留棘轮日', () => {
     const root = makeTempDir('ledger-merge-')
     writeRel(

@@ -41,7 +41,7 @@ import {
   renderBacklogEscapeStatsFile,
   rollEscapeStats,
 } from '../lib/repo/backlog-ledger.ts'
-import { classifyBugFailureClass, extractBugModules, parseFrontmatterDate } from '../lib/repo/escape-ledger.ts'
+import { classifyBugFailureClass, extractBugModules, extractPriorBugRefs, parseFrontmatterDate } from '../lib/repo/escape-ledger.ts'
 
 export const DEFAULT_FIXED_BUGS_HOT = 60
 export const DEFAULT_SETTLED_ISSUES_HOT = 60
@@ -131,6 +131,7 @@ interface BugCardMeta {
   bytes: number
   classId: number
   modules: string[]
+  priorBugRefs?: readonly string[]
 }
 
 interface IssueCardMeta {
@@ -189,6 +190,7 @@ function scanArchiveFixedBugs(root: string): BugCardMeta[] {
       bytes: statSync(fullPath).size,
       classId,
       modules: extractBugModules(entry.name, text),
+      priorBugRefs: extractPriorBugRefs(formatBugId(Number(m[1])), text),
     })
   }
   return items.sort((a, b) => b.bugNumber - a.bugNumber || a.file.localeCompare(b.file))
@@ -462,6 +464,7 @@ export function planBacklogGc(root: string, options: GcPlanOptions = {}): GcPlan
       date: b.dateForStats,
       classId: b.classId,
       modules: b.modules,
+      ...(b.priorBugRefs === undefined ? {} : { priorBugRefs: b.priorBugRefs }),
     }))
 
   let nextEscapeStats: BacklogEscapeStatsFile | null = null

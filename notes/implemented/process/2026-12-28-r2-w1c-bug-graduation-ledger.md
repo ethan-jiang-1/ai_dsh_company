@@ -36,3 +36,5 @@ Status: implemented
 - `tests/checks/bug-graduation-guard.test.ts`：graduation-only 正向 guard 绿；缺负例留证 / 错 testTitle / 双通道 / 非法 kind / 空 proof 红。
 - `tests/checks/gate-mutation.test.ts`：删 graduation kind 校验 → 非法 kind 夹具漏过。
 - `tests/repo/budget/bug-coverage.spec.ts`：`tests/BUG-COVERAGE.generated.md` 与盘面一致、baseline 不回退。
+
+相关：W1-D [notes:for 与 FixBites](2026-12-28-r2-w1d-notes-for-and-fixbites.md)。

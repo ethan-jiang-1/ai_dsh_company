@@ -38,8 +38,8 @@ const EPOCH_KEYS = new Set([
   'prunedBytes',
 ])
 const ESCAPE_STATS_FILE_KEYS = new Set(['version', 'updatedAt', 'windowDays', 'asOf', 'olderFixedCount', 'undatedFixed', 'daily'])
-const DAILY_BUCKET_KEYS = new Set(['date', 'fixedCount', 'classCounts', 'moduleCounts', 'bugIntervals'])
-const UNDATED_BUCKET_KEYS = new Set(['fixedCount', 'classCounts', 'moduleCounts', 'bugIntervals'])
+const DAILY_BUCKET_KEYS = new Set(['date', 'fixedCount', 'classCounts', 'moduleCounts', 'bugIntervals', 'priorBugRefsByBug'])
+const UNDATED_BUCKET_KEYS = new Set(['fixedCount', 'classCounts', 'moduleCounts', 'bugIntervals', 'priorBugRefsByBug'])
 
 export type BugInterval = readonly [number, number]
 
@@ -61,6 +61,7 @@ export interface EscapeStatsBucketBase {
   classCounts: Record<string, number>
   moduleCounts: Record<string, number>
   bugIntervals?: BugInterval[]
+  priorBugRefsByBug?: Record<string, readonly string[]>
 }
 
 export interface EscapeStatsDailyBucket extends EscapeStatsBucketBase {
@@ -103,6 +104,7 @@ export interface PrunedFixedBugStatInput {
   date: string | null
   classId: number
   modules: readonly string[]
+  priorBugRefs?: readonly string[]
 }
 
 export interface ColdEscapeBugRecord {
@@ -114,6 +116,7 @@ export interface ColdEscapeBugRecord {
   classLabel: string
   modules: string[]
   fromLedger: true
+  priorBugRefs?: readonly string[]
 }
 
 export function formatBugId(id: number): string {
@@ -441,6 +444,21 @@ function parseStatsBucket(
     }
   }
   const bucket: EscapeStatsBucketBase = { fixedCount, classCounts, moduleCounts }
+  if (rec.priorBugRefsByBug !== undefined) {
+    const raw = asRecord(rec.priorBugRefsByBug)
+    if (raw === null) problems.push(`${scope}.priorBugRefsByBug: 必须为对象`)
+    else {
+      const out: Record<string, string[]> = {}
+      for (const [key, val] of Object.entries(raw)) {
+        if (!/^BUG-\d+$/.test(key)) { problems.push(`${scope}.priorBugRefsByBug.${key}: key 必须是 BUG-nnn`); continue }
+        if (!Array.isArray(val) || val.some(v => typeof v !== 'string' || !/^BUG-\d+$/.test(v))) {
+          problems.push(`${scope}.priorBugRefsByBug.${key}: 必须为 BUG-nnn 字符串数组`); continue
+        }
+        out[key] = val as string[]
+      }
+      bucket.priorBugRefsByBug = out
+    }
+  }
   if (rec.bugIntervals !== undefined) {
     const intervals = parseCanonicalIntervals(rec.bugIntervals, `${scope}.bugIntervals`, problems)
     const count = countBugIntervals(intervals)
@@ -540,6 +558,7 @@ export function renderBacklogEscapeStatsFile(stats: BacklogEscapeStatsFile): str
       classCounts: day.classCounts,
       moduleCounts: day.moduleCounts,
       bugIntervals: day.bugIntervals,
+      ...(day.priorBugRefsByBug === undefined ? {} : { priorBugRefsByBug: day.priorBugRefsByBug }),
     }
     lines.push(`    ${JSON.stringify(canonicalDay)}${comma}`)
   }
@@ -1057,6 +1076,7 @@ interface MutableBucket {
   classCounts: Map<string, number>
   moduleCounts: Map<string, number>
   bugNumbers: Set<number>
+  priorBugRefsByBug: Map<string, readonly string[]>
 }
 
 function makeMutableBucket(): MutableBucket {
@@ -1065,6 +1085,7 @@ function makeMutableBucket(): MutableBucket {
     classCounts: new Map(),
     moduleCounts: new Map(),
     bugNumbers: new Set(),
+    priorBugRefsByBug: new Map(),
   }
 }
 
@@ -1079,6 +1100,9 @@ function seedBucketFromBase(target: MutableBucket, source: EscapeStatsBucketBase
   if (source.bugIntervals !== undefined) {
     for (const num of expandBugIntervals(source.bugIntervals)) target.bugNumbers.add(num)
   }
+  for (const [key, val] of Object.entries(source.priorBugRefsByBug ?? {})) {
+    if (!target.priorBugRefsByBug.has(key)) target.priorBugRefsByBug.set(key, val)
+  }
 }
 
 function addBugToBucket(target: MutableBucket, item: PrunedFixedBugStatInput): void {
@@ -1090,6 +1114,9 @@ function addBugToBucket(target: MutableBucket, item: PrunedFixedBugStatInput): v
   for (const mod of new Set(item.modules)) {
     if (mod === '') continue
     target.moduleCounts.set(mod, (target.moduleCounts.get(mod) ?? 0) + 1)
+  }
+  if (item.priorBugRefs !== undefined && item.priorBugRefs.length > 0) {
+    target.priorBugRefsByBug.set(formatBugId(item.bugNumber), item.priorBugRefs)
   }
 }
 
@@ -1111,6 +1138,9 @@ function finalizeBucket(bucket: MutableBucket): EscapeStatsBucketBase {
   }
   if (bucket.bugNumbers.size > 0) {
     out.bugIntervals = idsToBugIntervals([...bucket.bugNumbers])
+  }
+  if (bucket.priorBugRefsByBug.size > 0) {
+    out.priorBugRefsByBug = Object.fromEntries([...bucket.priorBugRefsByBug.entries()].sort((a, b) => a[0].localeCompare(b[0])))
   }
   return out
 }
@@ -1236,6 +1266,7 @@ function expandBucketRecords(
       classLabel: labelForClassId(classId),
       modules: perBugModules[i] ?? [],
       fromLedger: true,
+      ...(bucket.priorBugRefsByBug?.[bugId] === undefined ? {} : { priorBugRefs: bucket.priorBugRefsByBug[bugId] }),
     })
   }
   return records

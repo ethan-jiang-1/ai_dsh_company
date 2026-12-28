@@ -284,10 +284,19 @@ function queryNotesForPath(rawTarget: string) {
   }
 
   const scope = includeArchived ? notes : activeNotes
+  const commitTimeCache = new Map<string, number | undefined>()
+  const commitTimeOf = (file: string): number => {
+    if (!commitTimeCache.has(file)) commitTimeCache.set(file, gitCommitTime(file))
+    return commitTimeCache.get(file) ?? -1
+  }
   const hits = scope
     .map(classify)
     .filter((item): item is NonNullable<ReturnType<typeof classify>> => item !== null)
-    .sort((left, right) => left.tier - right.tier || left.file.localeCompare(right.file))
+    .sort((left, right) => {
+      if (left.tier !== right.tier) return left.tier - right.tier
+      const timeDelta = commitTimeOf(right.file) - commitTimeOf(left.file)
+      return timeDelta !== 0 ? timeDelta : left.file.localeCompare(right.file)
+    })
   const hiddenArchivedCount = (includeArchived || asJson)
     ? 0
     : archivedNotes.map(classify).filter(item => item !== null).length

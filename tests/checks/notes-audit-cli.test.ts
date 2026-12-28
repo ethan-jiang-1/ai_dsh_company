@@ -343,3 +343,33 @@ test('W4-S1：notes:for-diff 按 git diff 批量汇总活跃 Owns Note 与 rejec
     rmSync(root, { recursive: true, force: true })
   }
 })
+
+test('notes:for 档内按最近 commit 时间降序（最新排前；同时间按路径 tie-break）', () => {
+  const root = mkdtempSync(join(tmpdir(), 'notes-for-recency-'))
+  try {
+    const note = (name: string): string =>
+      `# Agent Note: ${name}\n\nStatus: implemented\n\n> Owns: \`docs/contracts/demo.md\`\n`
+      + '> Pin: 无 — 测试\n> Supersedes: 无\n\n## 问题\n\n提到 `packages/app/index.ts`\n'
+    write(root, 'packages/app/index.ts', 'export const x = 1\n')
+    write(root, 'notes/implemented/feature/2026-11-01-a-old.md', note('a old'))
+    const git = (args: readonly string[], env: Record<string, string> = {}) =>
+      spawnSync('git', ['-C', root, ...args], { encoding: 'utf8', env: { ...process.env, ...env } })
+    assert.equal(git(['init']).status, 0)
+    assert.equal(git(['config', 'user.email', 'test@example.com']).status, 0)
+    assert.equal(git(['config', 'user.name', 'Test']).status, 0)
+    assert.equal(git(['add', '.']).status, 0)
+    assert.equal(git(['commit', '-m', 'old'], { GIT_AUTHOR_DATE: '2026-11-01T00:00:00Z', GIT_COMMITTER_DATE: '2026-11-01T00:00:00Z' }).status, 0)
+    write(root, 'notes/implemented/feature/2026-12-20-z-new.md', note('z new'))
+    assert.equal(git(['add', '.']).status, 0)
+    assert.equal(git(['commit', '-m', 'new'], { GIT_AUTHOR_DATE: '2026-12-20T00:00:00Z', GIT_COMMITTER_DATE: '2026-12-20T00:00:00Z' }).status, 0)
+    const res = runProbe(['--root', root, '--for', 'packages/app/index.ts', '--json'], root)
+    assert.equal(res.status, 0, res.stderr)
+    const hits = JSON.parse(res.stdout) as NotesForHit[]
+    assert.deepEqual(hits.map(h => h.file), [
+      'notes/implemented/feature/2026-12-20-z-new.md',
+      'notes/implemented/feature/2026-11-01-a-old.md',
+    ])
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
