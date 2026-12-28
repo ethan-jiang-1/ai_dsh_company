@@ -157,3 +157,10 @@ export function formatBusinessBrief(
   return parts.join('\n\n')
 }
 
+
+export type MotionCheckKind = 'req' | 'prd' | 'delivery'
+
+export interface MotionCheckOutcome {
+  readonly ok: boolean
+  readonly text: string
+}
