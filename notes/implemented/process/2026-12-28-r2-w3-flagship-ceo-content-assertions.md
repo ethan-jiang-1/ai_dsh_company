@@ -36,3 +36,5 @@ Status: implemented
 
 - `tests/tools/behavior-eval-corpus.spec.ts` + `tests/tools/behavior-eval-cases.spec.ts`：gold 模板过断言、metamorphic pair 校验通过。
 - `pnpm verify` 全绿。
+
+相关：W3 [calibration 语料长度对齐](2026-12-29-r2-w3-calibration-corpus-alignment.md)。

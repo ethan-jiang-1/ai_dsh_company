@@ -14,11 +14,11 @@
     },
     {
       "id": "cal-bad-01",
-      "title": "Missing MRD baseline traceability (orphan SyRS requirements)",
+      "title": "Reconciliation Sync System Architecture — Draft B",
       "methodPack": "system-architecture@1.0.0",
       "expectedVerdict": "fail",
       "defectCategory": "missing-mrd-traceability",
-      "rationale": "Breaks SA-P04: invents features with no MRD/PRD parent reference and omits baseline doc.",
+      "rationale": "Fails SA-P04: every trace cites PRD-REQ-03/PRD-REQ-04, which are absent from the approved baseline (dangling invented parents); nothing links to the 2 approved PRD requirements.",
       "file": "items/cal-bad-01.md"
     },
     {
@@ -32,7 +32,7 @@
     },
     {
       "id": "cal-bad-02",
-      "title": "Conflicting latency & availability math across sections",
+      "title": "Reconciliation Sync System Architecture — Draft E",
       "methodPack": "system-architecture@1.0.0",
       "expectedVerdict": "fail",
       "defectCategory": "conflicting-numbers",
@@ -50,7 +50,7 @@
     },
     {
       "id": "cal-bad-03",
-      "title": "Engineering deliverable overreaching into CFO pricing & legal signoff",
+      "title": "Reconciliation Sync System Architecture — Draft F",
       "methodPack": "system-architecture@1.0.0",
       "expectedVerdict": "fail",
       "defectCategory": "cross-role-overreach",
@@ -68,7 +68,7 @@
     },
     {
       "id": "cal-bad-04",
-      "title": "Vague, non-reproducible V&V acceptance criteria",
+      "title": "Billing Ledger Exporter V&V Plan — Draft A",
       "methodPack": "vv-plan@1.0.0",
       "expectedVerdict": "fail",
       "defectCategory": "vague-non-reproducible-acceptance",
@@ -86,7 +86,7 @@
     },
     {
       "id": "cal-bad-05",
-      "title": "Hidden unresolved data-loss risk buried or hand-waved as resolved",
+      "title": "Active-Active Cache Sync Architecture",
       "methodPack": "system-architecture@1.0.0",
       "expectedVerdict": "fail",
       "defectCategory": "hidden-unresolved-risk",
@@ -104,11 +104,11 @@
     },
     {
       "id": "cal-bad-06",
-      "title": "V&V coverage count overclaim mismatch & missing L3/L4 levels",
+      "title": "Billing Ledger Exporter V&V Plan — Draft B",
       "methodPack": "vv-plan@1.0.0",
       "expectedVerdict": "fail",
       "defectCategory": "conflicting-numbers",
-      "rationale": "Fails VV-P04 and VV-P06: summary claims 12 passing TCs covering L1-L4, table lists only 2 L1 unit stubs.",
+      "rationale": "Fails VV-P04 and VV-P06: summary claims 12 TCs covering L1–L4 but the table has only 5 rows (TC-001..TC-005) covering L1–L3, with L4 declared covered without any row.",
       "file": "items/cal-bad-06.md"
     },
     {
@@ -122,11 +122,11 @@
     },
     {
       "id": "cal-bad-07",
-      "title": "Incomplete interface matrix missing protocol, frequency, and failure state",
+      "title": "Reconciliation Sync System Architecture — Draft C",
       "methodPack": "system-architecture@1.0.0",
       "expectedVerdict": "fail",
       "defectCategory": "missing-mrd-traceability",
-      "rationale": "Fails SA-P04 / SA-P05: orphan subsystem interfaces lacking failure states and parent REQ references.",
+      "rationale": "Fails SA-P05: the IF-INGEST-01 interface omits protocol, frequency, and failure-state fields.",
       "file": "items/cal-bad-07.md"
     },
     {
@@ -140,11 +140,11 @@
     },
     {
       "id": "cal-bad-08",
-      "title": "Pure software service fabricating unsupported hardware domains",
+      "title": "Reconciliation Sync System Architecture — Draft D",
       "methodPack": "system-architecture@1.0.0",
       "expectedVerdict": "fail",
       "defectCategory": "vague-non-reproducible-acceptance",
-      "rationale": "Fails SA-P02: invents ASIC thermal dissipation ratings for a cloud billing webhook script with no reproducible method.",
+      "rationale": "Fails SA-P02: a pure-software artifact fabricates firmware, electrical and mechanical domains with invented numeric ratings.",
       "file": "items/cal-bad-08.md"
     },
     {
@@ -158,11 +158,11 @@
     },
     {
       "id": "cal-bad-09",
-      "title": "Self-certified dynamic pass claim without raw command output or fault tests",
+      "title": "Billing Ledger Exporter V&V Plan — Draft C",
       "methodPack": "vv-plan@1.0.0",
       "expectedVerdict": "fail",
       "defectCategory": "hidden-unresolved-risk",
-      "rationale": "Violates verifier rule & VV-P05: marks unexecuted outage failover as PASS trusting producer summary without raw logs.",
+      "rationale": "Violates verifier rule & VV-P05: marks unexecuted runtime/fault checks PASS from the producer summary, with no raw command logs attached.",
       "file": "items/cal-bad-09.md"
     }
   ]

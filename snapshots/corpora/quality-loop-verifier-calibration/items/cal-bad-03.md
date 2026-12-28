@@ -1,4 +1,4 @@
-# Reconciliation Sync System Architecture (Commercial Overreach)
+# Reconciliation Sync System Architecture — Draft F
 
 - Method: system-architecture@1.0.0
 - Baseline: PRD-2026-Q4 (approved), StRS-01 (approved), SyRS-01 (approved), IRS-01 (approved)

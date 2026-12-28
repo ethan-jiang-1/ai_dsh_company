@@ -504,6 +504,35 @@ export function validateVerifierCalibrationCorpus(corpus: unknown, options?: {
     }
   }
 
+  // W3 长度对齐 + 标题零剧透审计（2026-12-29）：坏稿不能靠字数少 / H1 剧透被一眼认出。
+  const contentLengths = items.map((rawItem) => {
+    const rec = rawItem !== null && typeof rawItem === 'object' ? (rawItem as Record<string, unknown>) : {}
+    return { id: typeof rec.id === 'string' ? rec.id : '', length: unknownText(rec.content).length }
+  })
+  const sortedLengths = contentLengths.map(row => row.length).filter(length => length > 0).sort((a, b) => a - b)
+  const medianLength = sortedLengths[Math.floor(sortedLengths.length / 2)] ?? 0
+  if (medianLength > 0) {
+    for (const row of contentLengths) {
+      if (row.length < medianLength * 0.5) {
+        errors.push(`${row.id}: deliverable content is length-separable (${String(row.length)} chars < 50% of corpus median ${String(medianLength)})`)
+      }
+    }
+  }
+  const SPOILER_H1_RE = new RegExp(
+    '\\b(?:missing|conflict(?:ing)?|vague|overreach(?:ing)?|fabricat\\w*|hidden|overclaim|mismatch|incomplete|self[- ]certified|defect|violat\\w*|broken|invalid|wrong)\\b',
+    'i',
+  )
+  for (const rawItem of items) {
+    const rec = rawItem !== null && typeof rawItem === 'object' ? (rawItem as Record<string, unknown>) : {}
+    if (rec.expectedVerdict !== 'fail') continue
+    const content = unknownText(rec.content)
+    const h1 = content.split('\n').find(line => /^#\s/.test(line)) ?? ''
+    const title = unknownText(rec.title)
+    if (SPOILER_H1_RE.test(`${h1}\n${title}`)) {
+      errors.push(`${typeof rec.id === 'string' ? rec.id : '?'}: bad-item heading/title spoils the defect (${h1 || title})`)
+    }
+  }
+
   if (items.length < 16 || items.length > 20) {
     errors.push(`Calibration corpus must contain 16..20 items, got ${String(items.length)}`)
   }

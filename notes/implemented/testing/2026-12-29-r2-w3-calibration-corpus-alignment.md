@@ -1,0 +1,34 @@
+# Agent Note: 校准坏稿长度对齐 + 标题零剧透 + 两个静态审计
+
+Status: implemented
+
+> Owns: `snapshots/corpora/quality-loop-verifier-calibration/manifest.json`
+> Pin: `tests/tools/verifier-calibration.spec.ts`
+> Supersedes: 无
+
+## 问题
+
+`quality-loop-verifier-calibration` 的 9 个坏稿中 6 个只有 202–309B（好稿 3.5–6.5KB），且坏稿 H1/`manifest.title` 直写缺陷（如「Conflicting Budget」「Commercial Overreach」）——LLM 只要看长度/标题就能分清好坏，校准测的不是判别力。
+
+## 决定
+
+1. 6 个短坏稿以好稿为底重写成长而结构完整的复杂稿（3.0–6.5KB），各自保留**单一**缺陷：bad-01=悬空 `PRD-REQ-03/04`（SA-P04）；bad-04=主观不可复现判据（VV-P03）；bad-06=声称 12 条/覆盖 L1–L4 但表里只有 5 条 L1–L3（VV-P04/VV-P06）；bad-07=IF 缺 protocol/frequency/failure（SA-P05）；bad-08=纯软虚构硬件域（SA-P02）；bad-09=未执行检查按 producer 自述 PASS（VV-P05）。
+2. 全部 9 个坏稿的 H1 与 manifest.title 改中性（「— Draft B」等）；bad-02/03 的 H1 剧透后缀也去掉。rationale 按新文本更新。
+3. `validateVerifierCalibrationCorpus` 增两条静态审计：**长度可分**（任一 item 字符数 < 语料中位数 50% → error）与 **标题剧透**（坏稿 H1 或 title 含 missing/conflict/vague/overreach/… → error）。
+
+## 备选方案
+
+- **删掉短坏稿/缩小语料**：bad ≥ 6 平衡要求会被打破，也丢 5 类缺陷覆盖；不选。
+- **只加长度填充不改标题**：仍靠标题泄题；不选。
+- **改 LLM 校准阈值**：那会是降低门槛而非修语料；不选。
+
+## 后果
+
+- **买到**：长度/标题两条捷径被堵；坏稿的缺陷分别只对应一个 check-id，verifier 校准结果才可解释。
+- **付出**：6 份内容维护成本；长度审计阈值 50%×中位数为新约定（一行常量，可调）。
+- **未覆盖**：活跑重校（`--live`，要 budget/凭据）未做；Layer 1 确定性预检还没落地。
+
+## 验证
+
+- `checks/audit/verifier-calibration-audit.ts --self-test` → PASS（18 items / 9 good / 9 bad / promptAudits clean）。
+- `tests/tools/verifier-calibration.spec.ts` 全绿；`pnpm verify` 全绿。
