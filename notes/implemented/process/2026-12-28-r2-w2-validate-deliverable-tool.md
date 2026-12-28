@@ -29,3 +29,5 @@ Status: implemented
 
 - `tests/host/commands/validate-deliverable-tool.spec.ts`：缺 meta 的交付路径返回 deny（reason 含 meta.md）；非交付路径放行；缺层 meta 返回 deny。
 - `pnpm verify`、`pnpm typecheck` 全绿。
+
+相关：W2 [init_motion 工具](2026-12-28-r2-w2-init-motion-tool.md)。
