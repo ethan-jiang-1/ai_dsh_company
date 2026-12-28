@@ -125,6 +125,8 @@ R2-W1 本批只含 W1-A / W1-B / W1-C / W1-D 四片。原蓝图 R2-W1 中另外 
 | W5-7 company-resource-refresh hook 抽出 | `8674db88` | 完成（company-resources 1370→1283 行）|
 | W5-8 role-profile-tab 抽出 | `8bc99567` | 完成（company-resources 1283→1123 行）|
 | W5-9 motion-dossier-tab 抽出 | `888096f1` | 完成（company-resources 1123→440 行）|
+| W5-10 company-hq-slots 抽出 | `e26640be` | 完成（company-hq 1032→996 行）|
+| W5-11 collaboration-inbox-view 抽出 | `e26640be` + `7b96aace` | 完成（collaboration-inbox 1101→903 行；>1000 行文件 6→1 达标）|
 
 收口验证：`pnpm verify` exit 0（唯一预期 WARN = dist-freshness 发布产物落后）；`pnpm test` 5239 passed / 0 failed（459 files）；`source tools/dev/env.sh && pnpm smoke:surface` → 3 lane ALL PASS（client-load / preset / replay；需先 build:client）。`pnpm test:checks` 仅 `dev-instance-and-probe` 一条不绿——本轮定位：本机沙箱 `/bin/ps` 报 Operation not permitted（exit 126），`verifyPidIsDshInstance` 的 ps-EPERM 回退走 lsof 时判不出 `node -e … -- dsh web` 租约子进程 → 不发 SIGTERM → 断言红；同文件未改，非本次代码回归。
 
