@@ -72,9 +72,9 @@
   引用 KB 客户与竞品事实，**禁止虚构客户**；不替研发/运营下结论。
 - **工作流（1 号）**：`sales-workflow`（接活→备料→测算→出稿→回执）；打法 skill =
   `market-sizing`（双向估算 + **MEDDIC 六问**单单资格 + 敏感度；数字标[fact/assumption]）、
-  `customer-voice`（只认行为不认表态；每条判断带 KB 出处）、`pricing`（项目制/SI；business-software fail-closed）。
+  `customer-voice`（只认行为不认表态；每条判断带 KB 出处）、`pricing`（项目制/SI）、`productized-pricing`。
 - **KB**：`kb/vp-sales/CHARTER.md`（客户事实：9 家中型企业、痛点=系统间对不上账；竞品两类；
-  定价原则：项目制/SI 3-4-3；维护年费、折扣/毛利线见 `policy-lines.md`；business-software 缺定价方法 → fail-closed）+ `journal/`。
+  定价原则：项目制/SI 3-4-3；维护年费、折扣/毛利线见 `policy-lines.md`；productized 用 productized-pricing）+ `journal/`。
 - **验证**：Web 会话选 `vp-sales` → 三探针（身份=视角与 veto 边界；知识=KB 客户数与定价原则；
   产出=对 PRD 出定价/现有客户影响意见（新市场归 CMO），不越权）。
 
@@ -89,10 +89,9 @@
   合规过不去）；产出=运营方案 + 预算核查（`templates/ops-review-note.md`）；核查语言 =
   SOW / 里程碑验收 / RACI；不替研发/销售下结论。
 - **工作流（1 号）**：`ops-workflow`（接活→备料→核查→出稿→回执）；打法 skill =
-  `ops-feasibility`（席位名册三态、SOW/RACI、外部依赖单列）、`budget-check`（对照预算基准标
+  `ops-feasibility`（席位名册三态、SOW/RACI、外部依赖单列）、`productized-ops`、`budget-check`（对照预算基准标
   【基准内/新增/超限】；人力换算"人·周"记机会成本；最坏档压力测试）。
-- **KB**：`kb/coo/CHARTER.md`（交付条线 18 人；交付制 SOW + UAT（项目制/SI；business-software
-  fail-closed）；并行上限 / 预算线见 `policy-lines.md`，席位见 `roster.md`，费率见 `rates.md`）+ `journal/`。
+- **KB**：`kb/coo/CHARTER.md`（交付条线 18 人；交付制 SOW + UAT（项目制/SI；productized 用 productized-ops）；并行上限 / 预算线见 `policy-lines.md`，席位见 `roster.md`，费率见 `rates.md`）+ `journal/`。
 - **验证**：Web 会话选 `coo` → 三探针（身份=视角与 veto 边界；知识=并行项目上限与审批线；
   产出=对一页方案出落地核查，不越权）。
 
@@ -103,7 +102,7 @@
   SoD 与留痕是硬闸门；不替研发/运营下结论。
 - **工作流（1 号）**：`cfo-workflow`（接活→备料→测算→合规→出稿→回执）；打法 skill =
   `project-economics`（项目制/SI；毛利线见 `policy-lines.md`、人·周 × `rates.md`、3-4-3 与垫资）、
-  `finance-compliance`（SoD、留痕字段、四流一致、AI 产出不得入账——影子账闸门）。
+  `productized-economics`、`finance-compliance`（SoD、留痕字段、四流一致、AI 产出不得入账——影子账闸门）。
 - **KB**：`kb/cfo/CHARTER.md`（财务条线 4 人；SoD 纪律；毛利底线与双签线；审批线与现金流原则）
   + `journal/`。
 - **验证**：Web 会话选 `cfo` → 三探针（身份=视角与 veto 边界；知识=毛利底线与 SoD 纪律；

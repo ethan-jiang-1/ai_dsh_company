@@ -28,6 +28,6 @@ Status: implemented
 
 ## 验证
 
-- `pnpm test tests/presets/`：18 files / 185 tests 全绿（含 2×3 真值表与 delivery-mode coverage）。
-- `pnpm verify` 全绿（含 `method-contract`、`doc-budget`）。
-- `source tools/dev/env.sh && ./node_modules/.bin/tsx checks/lanes/preset.entry.ts`：preset-smoke ALL PASS。
+- `pnpm test tests/presets/`：两轴真值表或 delivery-mode coverage 缺 productized 方法时红。
+- `pnpm verify`：`method-contract` 的 productized 方法契约或 `doc-budget` 越线时红。
+- `source tools/dev/env.sh && ./node_modules/.bin/tsx checks/lanes/preset.entry.ts`：新增/改写的 preset 挂载失败时红。
