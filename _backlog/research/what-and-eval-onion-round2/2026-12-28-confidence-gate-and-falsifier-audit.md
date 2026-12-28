@@ -105,3 +105,19 @@ intent: 回应用户“一定要非常有自信才动手”的挑战，区分一
 **G1 结论**：核心承重数字（1,257 守恒、92.3% 直引、71.2% 漂移、30d 逃逸率、39/52 有效红线、校准坏稿 6/9、`_dist` 125/20）已一手复现；5 项需改口径，1 项（Markdown 语料 8.74 MB / 1,001）不复现、不得再作为承重数字引用。
 
 **仍未做（下一轮）**：G2 理由考古（`link-debt`、`bug-coverage`、`guard-red-record`、`coverage-baseline`、`mirror.spec.ts`、`dist-manual`/`dist-freshness`）；G3 原型/红测试/预注册预测；G4 Seam 契约；G5 盲审。
+
+## 7. G2 理由考古（2026-12-28 round 1）
+
+对每个拟放宽/删除的规则，读原实现头注 + `git log -S`，写明它买来的收益与「裸删会丢什么」。结论：**6 项中 5 项都不能裸删**；`mirror.spec.ts` 其实不是深 Seam 的硬障碍。
+
+| 规则 | 原收益（一手出处） | 裸删/放宽的后果 | 需要的承接设计（尚未定稿） |
+|---|---|---|---|
+| `doc-budget` `SLACK_FLOOR = 0.2` | 2026-12-12 Note：cap 长期高于内容会诱导把决策索引抄回文档，要求 cap 随内容下调 | 文档瘦身到 80% 以下会被判红；裸删则 cap 可长期悬空 | 单向硬上界 + docs 5% headroom 保留；空置改 `WARN`/只读审计；或「同 diff 下调 cap」进审查准则。需原型 |
+| `link-debt` gate | 2026-11-03 立：`md-links` 对 `snapshots/`、`runtime/`、`company-workspace/` 证据路径与冻结层直接跳过（见 `tools/lib/core/markdown-links.ts` 第 229–231、322–323 行），44 条死链曾看不见；本门把 moved/live 计数棘轮化 | `md-links` 不覆盖证据路径 → 新死链漏检 | **不能当重复门禁退役**；若为降门禁数，须把 moved 规则并入 `md-links` 并证等价 |
+| `tests/repo/budget/bug-coverage.spec.ts` + baseline | 2026-11-14：181 张已修卡哪些没有具名守卫；「具名守卫只升不降 + 新修 BUG 必须带 `BUG-nnn` 标题」 | 无具名锚点后深 Seam 承接无从自动核对 | 显式「毕业账本」：新修 BUG 须有 `BUG-nnn` 标题 **或** 指向真实深 Seam/属性测试的可机械解析 graduation 记录 |
+| `guard-red-record` gate | 2026-10-09 立：标题声称守卫 `BUG-nnn` 就必须带 `// 负例留证` 红配方（曾抓到 36 个 spec 无一处负例） | 没红配方的「守卫」可能永不能红 | 与上条同一毕业账本：graduation 记录须含可复跑红配方或指向已有红测试；不能只删门禁 |
+| `checks/lib/coverage-baseline.json`（逐文件 395 键地板） | 2026-11-13：当时 188 插桩文件 3 个 0%、30 个 <80%；从实测起步只许变好；防 `git mv + --drop` 重置（BUG-203） | 逐文件地板挡住拆文件/删内部防御分支；直接废除会丢「不回归」保护 | 改域/公开 Seam 级地板：仍须有「不回归」机械判据与改名/删除防绕过；键与判据待设计 |
+| `tests/repo/structure/mirror.spec.ts` | 2026-11-15：`tests/host`、`tests/client` 镜像 `src` 组；例外表须真对不上 | 只是目录镜像约定 | **不是深 Seam 的硬障碍**（例外表可登记 `tests/client/contract` 等）；保留，别把移除镜像当深化前提 |
+| `checks/gates/dist-manual.ts` / `dist-freshness.ts` + `export-dist.ts` | 2026-10-25 RFC：tgz 的 sha256 是收件人唯一字节凭证；`dist-manual` 强制手册含 64-hex sha 并对照本地 tgz；`readiness.manualProductProblem` 要求手册是当前模板逐字节产物（含 `打包日期`） | 若把 sha/date 从 tracked 手册删掉，要同时改 gate 与模板，否则 verify 红 | 需设计「手册只由版本/模板确定，sha/date 移入发布时生成的 manifest 或旁文件」，并改 `dist-manual` / `readiness` 判据；尚未原型 |
+
+**G2 结论**：原蓝图的「退役零收益门禁」「取消 SLACK_FLOOR」「放宽覆盖率/守卫棘轮」都不能按字面执行——每一项都有它买来的收益，必须先给等价或更优的承接机制。下一步（G3）：为上述承接设计做一次性原型/红测试并预注册预测。
