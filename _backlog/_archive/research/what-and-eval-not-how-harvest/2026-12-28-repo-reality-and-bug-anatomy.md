@@ -19,7 +19,7 @@ intent: 用 HEAD bcc8b1be 实测数据还原硬功夫、流程、改码思路与
   - `checks/gates/` 满编 **58** 道门禁；
   - 核心流程与规则文档 9 份合计 **119,366 B**（`AGENTS.md` 7,978B、`docs/AGENTS.md` 6,019B、`docs/policy.md` 15,370B、`docs/testing.md` 10,574B、`docs/guides/dev-loop.md` 10,941B、`_backlog/README.md` 21,552B、`_backlog/AGENTS.md` 5,975B、`_backlog/methods/bug-fix.md` 24,152B、`notes/README.md` 16,805B）；
   - `.agents/skills/` 11 份开发 skill 合计 **57,307 B**；
-  - `DOC_BYTE_BUDGETS` 52 项占 **401,271 / 425,152 B（94.4%）**，其中 **16 份文件有效留白 `< 40 B`**（来源 = [plane-c 审计](../../_archive/research/three-plane-prose-and-agent-control-hygiene/2026-12-27-plane-c-governance-docs-and-p7-audit.md)）；
+  - `DOC_BYTE_BUDGETS` 52 项占 **401,271 / 425,152 B（94.4%）**，其中 **16 份文件有效留白 `< 40 B`**（来源 = [plane-c 审计](../three-plane-prose-and-agent-control-hygiene/2026-12-27-plane-c-governance-docs-and-p7-audit.md)）；
   - `notes/implemented/` 活跃沉淀 **247** 篇（`notes/rejected/` 仅 **8** 篇）；
   - `tests/` 共 **470** 个 `*.spec.{ts,tsx}`、**133,759** 行测试代码，含 **4,518** 处 `BUG-NNN` 提及与 **1,753** 条标题带 `BUG-NNN` 的用例。
 - **内侧（括号里三件硬事）存在结构缺口**：领域概念词表缺位、高频热区深模块 Seam 缺失、测试耦合 90.9% 源文件、唯一 LLM Judge（`quality-loop-verifier`）盲化活跑 `Youden J = 0.0000`、`cases.json` 偏重流程合规而不验产出物实质质量。
@@ -69,7 +69,7 @@ intent: 用 HEAD bcc8b1be 实测数据还原硬功夫、流程、改码思路与
 
 ### 2.3 为什么 12-23 / 12-26 / 12-27 连续三波防线后，12-27 单日仍炸出 74 张？
 
-在经历了 `pstack-04`（2026-12-23）、`pstack-05`（2026-12-26）、`02-deep-modules`（2026-12-26/27）之后，2026-12-27 单日 Round 2（`BUG-1184..1211`，28 张）与 Round 3（`BUG-1212..1257`，46 张：21 P1 + 25 P2）仍集中挖出 **74** 张缺陷。逐条归因 Round 3（见 [defect-tally](../../_archive/research/user-story-e2e-round3/2026-12-27-defect-tally.md)），**29/46 张（63%）** 反复撞在 **4 个缺失的深模块原语 / Seam** 上：
+在经历了 `pstack-04`（2026-12-23）、`pstack-05`（2026-12-26）、`02-deep-modules`（2026-12-26/27）之后，2026-12-27 单日 Round 2（`BUG-1184..1211`，28 张）与 Round 3（`BUG-1212..1257`，46 张：21 P1 + 25 P2）仍集中挖出 **74** 张缺陷。逐条归因 Round 3（见 [defect-tally](../user-story-e2e-round3/2026-12-27-defect-tally.md)），**29/46 张（63%）** 反复撞在 **4 个缺失的深模块原语 / Seam** 上：
 
 1. **缺 `BoundedResult<T>` 显式截断契约（6 张）**：`BUG-1217`、`BUG-1218`、`BUG-1220`、`BUG-1223`、`BUG-1248`、`BUG-1249`——重演历史 `BUG-320` 的“静默截断无 `capped`/边界”（**二轮勘误**：`Bounded<T>` 已存在于 `packages/company-pack/src/lib/shared/bounded.ts` 并受 R1 守卫，勿新建平行包装类型，详见 [二轮勘误](./2026-12-28-round2-primary-source-verification-and-corrections.md)）。
 2. **缺 `Loadable<T>` / `AsyncProjection<T>` 首次加载态契约（4 张）**：`BUG-1212`、`BUG-1213`、`BUG-1235`、`BUG-1236`——在途/不可读与真“空/无值”混用同一个渲染分支，制造绝对空态假绿。
@@ -81,9 +81,9 @@ intent: 用 HEAD bcc8b1be 实测数据还原硬功夫、流程、改码思路与
 ### 3.1 硬功夫：God-File 并存浅层分散 + 测试石化反向激励
 
 - `packages/company-pack/src/` 共 **306** 个源码文件、**71,150** 行，巨型混责文件（`cultivation.ts` 1,676L、`company-resources.tsx` 1,658L、`company-hq.tsx` 1,063L、`client/index.ts` 1,061L）与分散在多处的浅层状态拼装并存。
-- 据 [02 基线实测](../../_archive/research/deep-modules-and-layout-harvest/2026-12-26-repo-baseline-and-import-graph.md)：**955 条 `test → src` 直引触达 241/265 源文件（90.9%）**——测试表面贴着实现文件铺开，而不是收束在少量公开 Seam 上。
+- 据 [02 基线实测](../deep-modules-and-layout-harvest/2026-12-26-repo-baseline-and-import-graph.md)：**955 条 `test → src` 直引触达 241/265 源文件（90.9%）**——测试表面贴着实现文件铺开，而不是收束在少量公开 Seam 上。
 - **反向激励闭环**：`tests/support/bug-coverage-baseline.json`（`newBugSince: 2026-11-15`，标题带 `BUG-NNN` 具名守卫只升不降）叠加逐文件 `checks/lib/coverage-baseline.json`，在实践中鼓励“局部打补丁 + 叠加新的 `BUG-NNN` 浅测”，却给“合并深模块 + 删除被覆盖的旧浅测（Replace, don't layer）”制造了极高阻力。
-- [hotspot-architecture-scan](../../_archive/research/deep-modules-and-layout-harvest/2026-12-26-hotspot-architecture-scan.md) 找出的 6 个深化/删除候选中，迄今仅最便宜的删除 `C2`（五只旧页签）落地，其余 `H1`（7 处 Cordis 工具守卫装配 seam）、`H2`（旧 workspace 文件账本状态机）、`C1`（三套待办历史扫描）、`C3`（两套资源页签刷新状态机）、`H3`（账本写后派生链 owner）均未实施。
+- [hotspot-architecture-scan](../deep-modules-and-layout-harvest/2026-12-26-hotspot-architecture-scan.md) 找出的 6 个深化/删除候选中，迄今仅最便宜的删除 `C2`（五只旧页签）落地，其余 `H1`（7 处 Cordis 工具守卫装配 seam）、`H2`（旧 workspace 文件账本状态机）、`C1`（三套待办历史扫描）、`C3`（两套资源页签刷新状态机）、`H3`（账本写后派生链 owner）均未实施。
 
 ### 3.2 流程：50% 门禁管元治理 + 上下文压力倒挂
 
@@ -100,7 +100,7 @@ intent: 用 HEAD bcc8b1be 实测数据还原硬功夫、流程、改码思路与
 | **产品运行态代码架构 / UI / 回放鲜度** | **7** | **12.1%** | `client-halves`、`company-root-carriers`、`cordis-health`、`replay-scene-liveness`、`src-layering`、`surface-coverage`、`ui-expected-freshness` |
 
 - **上下文压力倒挂**：实现态 Agent 必须背负近 120 KB 核心流程文档 + 57 KB 仓内 skills + 94.4% 满载的 `docs/`（`client-ui.md` 1B、`host-and-lib.md` 1B、`data-model.md` 4B、`testing.md` 8B 余量）与高频事务税（例如 12-27 提交史显示连续出现 `_dist/安装手册.md` 刷新与 6 步翻卡/归档提交）；而上下文压力最小的审查态却**不存在 `CODING_STANDARDS.md`**，也未建立独立的 Fowler 12 坏味道 Standards 轴（现行 `interrogate` 盲审偏重遗漏与流程合规，不系统阻断 `Divergent Change` / `Shotgun Surgery` / `Primitive Obsession`）。
-- **术语层缺失**：[docs/reference/glossary.md](../../../docs/reference/glossary.md) 仅 20 行“本项目 ↔ DSH 官方 ↔ vendor 路径”映射，缺乏零实现细节的业务领域词表，导致 `attention/completion/pending`、`seat/presence/delegation`、`loaded/empty/truncated` 等高频词反复失焦。
+- **术语层缺失**：[docs/reference/glossary.md](../../../../docs/reference/glossary.md) 仅 20 行“本项目 ↔ DSH 官方 ↔ vendor 路径”映射，缺乏零实现细节的业务领域词表，导致 `attention/completion/pending`、`seat/presence/delegation`、`loaded/empty/truncated` 等高频词反复失焦。
 - **全局 Matt Skills 失联**：全局已安装约 27 个 Matt Pocock 工程/文档 skills（`grilling`、`domain-modeling`、`prototype`、`codebase-design`、`tdd`、`diagnosing-bugs`、`code-review`、`retro`、`writing-for-agents` 等），却未与本仓 11 个 `.agents/skills/` 划清边界与路由。
 
 ### 3.3 下笔改代码思路：事后捕虫替代事前契约
@@ -122,18 +122,18 @@ intent: 用 HEAD bcc8b1be 实测数据还原硬功夫、流程、改码思路与
 - **行为评测语料重流程合规、轻业务实质与覆盖盲区**：
   - `snapshots/corpora/company-behavior-cases/cases.json` 共 **20** 题（14 Regression / 6 Capability），按 preset 分布：`ceo` 10、`cfo` 3、`vp-eng` 2、`vp-sales` 2、`coo` 2、`worker-researcher` 1——**`cmo`、`quality-loop-producer`、`worker`、`worker-orchestrator` 目标 preset 覆盖为 0**。
   - `goldFixture` 示例仅 1 行 `# MRD\nTarget segment & value prop.\n` 即得满分，判据高度集中于文件落点、角色轨迹、`Mb=0` 与 Minefield，几乎不评估产出物的业务实质质量；且缺少真实 `/feedback` 线上失败轨迹回流。
-  - 旗舰题 `ceo-product-def-two-piece` 单轮耗时约 **14 分钟、416,976 tokens** 且未收齐 `repeat=3`（来源 = [L4 基线 Note](../../../notes/implemented/testing/2026-12-23-l4-behavior-eval-decontamination-and-baseline.md)），同时缺少秒级、SDK 风格具名 LLM Seam 的原子能力回归评测层。
+  - 旗舰题 `ceo-product-def-two-piece` 单轮耗时约 **14 分钟、416,976 tokens** 且未收齐 `repeat=3`（来源 = [L4 基线 Note](../../../../notes/implemented/testing/2026-12-23-l4-behavior-eval-decontamination-and-baseline.md)），同时缺少秒级、SDK 风格具名 LLM Seam 的原子能力回归评测层。
   - 同期 `runtime/reports/eval/2026-12-27-post-gap-live-extra.json` 显示 `cfo-signoff-threshold-escalate` 与 `cfo-signoff-threshold-short` 曾 `0/3`（总均分 0.3333），修齐草稿/规则后 `2026-12-28-post-gap-cfo-sales-live.json` 虽达 `3/3` 全绿（9/9），但饱和小样本 `overallCi95` 仍宽达 `[0.7009, 1.0000]`。
 
 ## 四、已做对、必须保住的底座（不倒洗澡水）
 
 本仓并非“一无是处”，以下资产在方向与质量上已对齐甚至强于 `06` 包，后续换挡须完整保留：
 
-1. `vendor/dsh/` 零字节改动 P0 铁律（[docs/policy.md](../../../docs/policy.md)）与 `vendor-pin` 硬闸。
+1. `vendor/dsh/` 零字节改动 P0 铁律（[docs/policy.md](../../../../docs/policy.md)）与 `vendor-pin` 硬闸。
 2. `checks/gates/src-layering.ts` 层方向与 client 7 域 0 跨域 / 0 环强门禁。
 3. `checks/lib/company-static-audit.ts` R1–R5 静态审计（`src/` 静默与未过滤 `catch` 已归零）。
 4. 极克制的 Mock 纪律：470 个 spec 中仅 **3** 个文件含 `vi.mock`（32 个含 `vi.spyOn`）。
-5. DSH 原生测试底座梯队：`SlotTestRuntime`、whole-client 真装配、真 `SessionStore` v4 zstd 持久化、5 场景 keyless replay（[tests/failure-classes.md](../../../tests/failure-classes.md)）。
+5. DSH 原生测试底座梯队：`SlotTestRuntime`、whole-client 真装配、真 `SessionStore` v4 zstd 持久化、5 场景 keyless replay（[tests/failure-classes.md](../../../../tests/failure-classes.md)）。
 6. `checks/gates/handbook-budget.ts` 消费零 vendor 单源纯模块 `packages/company-pack/src/lib/prompt/host-prompt-text.ts`。
 7. 确定性维护杠杆脚本：`pnpm backlog:close`、`pnpm notes:archive`、`pnpm notes:for-diff`。
 8. 不可跳过的独立只读 `interrogate` 盲审与 `fix-evidence` 可执行红→绿证据链。

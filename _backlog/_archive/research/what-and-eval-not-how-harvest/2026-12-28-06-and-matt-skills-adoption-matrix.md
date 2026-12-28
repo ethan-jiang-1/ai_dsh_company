@@ -23,7 +23,7 @@ intent: 逐条核对 06 包四分支与 01–05 / 全局已装 Matt Skills 在�
 | 条目 | 判定 | 本仓现状与依据 | 具体采纳动作 |
 |---|---|---|---|
 | 设计树 `frontier` 分轮追问 + 事实归 Agent、决定归人 | 已有但缺位或倒挂→纠偏 | `_backlog/` 推敲制度已强调事实与决定分离，但缺乏显式 `frontier` 批量追问与“每题带推荐答案”协议 | 在需求/方案未决时直接调用全局 `grilling` skill |
-| 零实现细节 `GLOSSARY.md` 领域词表 | 空白高杠杆→采纳 | [docs/reference/glossary.md](../../../docs/reference/glossary.md) 仅 20 行 DSH 路径对照；`attention`/`completion`/`seat`/`presence`/`loaded`/`truncated` 等词长期混用引发成片缺陷 | 在既有词表之外补一页零实现细节的业务概念词表（明确不写文件路径与代码实现），用全局 `domain-modeling` 随决策维护 |
+| 零实现细节 `GLOSSARY.md` 领域词表 | 空白高杠杆→采纳 | [docs/reference/glossary.md](../../../../docs/reference/glossary.md) 仅 20 行 DSH 路径对照；`attention`/`completion`/`seat`/`presence`/`loaded`/`truncated` 等词长期混用引发成片缺陷 | 在既有词表之外补一页零实现细节的业务概念词表（明确不写文件路径与代码实现），用全局 `domain-modeling` 随决策维护 |
 | 详尽失败路径 User Stories（含异常/边界/模型失灵）前置 | 空白高杠杆→采纳 | 异常/截断/在途空态长期在写完代码后的 8 轮 Bug Hunt + 3 轮 E2E 中补写 | 升为 feature/issue 的必填前置段落，直接 1:1 映射下游 Seam 测试与 Eval entries |
 | 具名 Schema 与系统级硬不变量（剥离行号/路径清单） | 已有但缺位或倒挂→纠偏 | `host-and-lib`/`data-model` 已钉部分契约，但缺 `BoundedResult<T>`（**二轮勘误**：仓内已有 `Bounded<T>`，应复用收口而非新建，见 [二轮勘误](./2026-12-28-round2-primary-source-verification-and-corrections.md)）、`Loadable<T>`、`SessionScoped<T>` 等横切不变量 | 把 4 个高频复发缺陷簇收口为显式共享类型契约，写进公开 Seam |
 | 预约定公开 Seam（理想 = 1）+ 1 行权衡（抓什么/漏什么/耗时） | 空白高杠杆→采纳 | 955 条 `test → src` 直引 241/265 源文件（90.9%），测试表面默认贴实现文件 | 开工前必须列出候选 Seam + 1 行权衡并获确认；优先复用既有高层 Seam |
@@ -35,7 +35,7 @@ intent: 逐条核对 06 包四分支与 01–05 / 全局已装 Matt Skills 在�
 | 条目 | 判定 | 本仓现状与依据 | 具体采纳动作 |
 |---|---|---|---|
 | 公开 Seam 行为测试 + **Replace, don't layer**（删被覆盖旧浅层单测） | 已有但缺位或倒挂→纠偏 | `vi.mock` 仅 3 处很好；但 90.9% 直引 + `bug-coverage-baseline.json`（只升不降）+ 逐文件 `coverage-baseline.json` 变相阻止删旧浅测 | 设计显式“深 Seam / 不变量测试承接旧 `BUG-NNN`”迁移路径，允许删除冗余浅测并同步 `--prune` 基线 |
-| 独立事实源断言（杜绝 Tautological）+ 垂直红绿切片（重构延至 Review） | 已有且更优 | [docs/testing.md](../../../docs/testing.md) §3 与 `workspace.expected/` 独立编写纪律已落地 | 与全局 `tdd` skill 配合，禁止实现中途无边界重构与横向堆测试 |
+| 独立事实源断言（杜绝 Tautological）+ 垂直红绿切片（重构延至 Review） | 已有且更优 | [docs/testing.md](../../../../docs/testing.md) §3 与 `workspace.expected/` 独立编写纪律已落地 | 与全局 `tdd` skill 配合，禁止实现中途无边界重构与横向堆测试 |
 | SDK 风格具名外部边界 Mock | 已有且更优 | 本仓测试默认直跑真实 `SessionStore`、`SlotTestRuntime`、真实文件系统替身 | 重点把该范式迁移至 LLM 能力调用层（见 1.4） |
 | 排障先立 **2 秒必红** 反馈环（Red/Deterministic/Fast/Agent-runnable） | 已有且更优 | `_backlog/methods/bug-fix.md` 与 `backlog-liveness` 已强守“没红不修”，但方法页膨胀至 **24,152 B** | 压薄 `bug-fix.md`，把通用诊断步骤委托全局 `diagnosing-bugs` skill；缺 Seam 时允许书面报告“架构缺 Seam” |
 | **Fresh-Context 双轴隔离审查（Spec 轴 + Standards 轴 + 12 Fowler 坏味道）** | 空白高杠杆→采纳 | 仓内**无 `CODING_STANDARDS.md`**；现行 `interrogate` 盲审把遗漏、合同与 Note 完整性混在单通道，无独立坏味道 Standards 轴 | 新建极薄 `CODING_STANDARDS.md`，把 `policy.md §P5` 盲审升级为并行双轴（分开呈报、不合并排序） |
@@ -62,11 +62,11 @@ intent: 逐条核对 06 包四分支与 01–05 / 全局已装 Matt Skills 在�
 
 ## 二、明确尊重的既有 ADR 与不搬清单（防走回头路）
 
-1. **严守 `vendor/dsh/` 零字节改动**：任何采纳均不得碰 `vendor/dsh/`（[docs/policy.md §P0](../../../docs/policy.md#p0-绝对铁律严禁改动-vendordsh)）。
-2. **严守 `MAX_GATES = 58` 封顶**：不因采纳 `06` 新增第 59 道 gate（[docs/policy.md §P2](../../../docs/policy.md#p2-门禁准入原语垄断与资产封顶2026-09-28-立2026-11-14-升格)）。
-3. **不照搬 `dependency-cruiser` 与“每域 index + 路径深度定公私”大重排**：延续 [deep-modules-and-layout-harvest](../../_archive/research/deep-modules-and-layout-harvest/2026-12-26-digestion-matrix.md) 实测结论（全 `src` 0 环、`src-layering` 已守更高杠杆 WHOM 方向，硬改会搅动 282 条同层跨组边）。
-4. **不机械剥除 `src/` 中 `BUG-NNN` 注释、不靠同模型辩论直接删运行态提示词**：延续 [2026-12-27 rejected Note](../../../notes/rejected/process/2026-12-27-mechanical-comment-stripping-shadow-budgets-and-debate-proof.md)——源码 `BUG-NNN` 是冷库溯源锚点；运行态提示词瘦身必须过活跑非劣效消融。
-5. **不把重型 diff-mutation 塞进秒级 `pre-push`**：延续 [2026-12-21 rejected Note](../../../notes/rejected/testing/2026-12-21-prepush-diff-mutation-and-archive-revert-gate.md)。
+1. **严守 `vendor/dsh/` 零字节改动**：任何采纳均不得碰 `vendor/dsh/`（[docs/policy.md §P0](../../../../docs/policy.md#p0-绝对铁律严禁改动-vendordsh)）。
+2. **严守 `MAX_GATES = 58` 封顶**：不因采纳 `06` 新增第 59 道 gate（[docs/policy.md §P2](../../../../docs/policy.md#p2-门禁准入原语垄断与资产封顶2026-09-28-立2026-11-14-升格)）。
+3. **不照搬 `dependency-cruiser` 与“每域 index + 路径深度定公私”大重排**：延续 [deep-modules-and-layout-harvest](../deep-modules-and-layout-harvest/2026-12-26-digestion-matrix.md) 实测结论（全 `src` 0 环、`src-layering` 已守更高杠杆 WHOM 方向，硬改会搅动 282 条同层跨组边）。
+4. **不机械剥除 `src/` 中 `BUG-NNN` 注释、不靠同模型辩论直接删运行态提示词**：延续 [2026-12-27 rejected Note](../../../../notes/rejected/process/2026-12-27-mechanical-comment-stripping-shadow-budgets-and-debate-proof.md)——源码 `BUG-NNN` 是冷库溯源锚点；运行态提示词瘦身必须过活跑非劣效消融。
+5. **不把重型 diff-mutation 塞进秒级 `pre-push`**：延续 [2026-12-21 rejected Note](../../../../notes/rejected/testing/2026-12-21-prepush-diff-mutation-and-archive-revert-gate.md)。
 6. **不另设零散暂存池、不复制 Matt Skills 正文进仓**：防止出现两套规范彼此漂移的双份上下文税。
 
 ## 三、全局已装 Matt Skills ↔ 本仓 `.agents/skills/` 桥接设计

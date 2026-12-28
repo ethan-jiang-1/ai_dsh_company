@@ -1,6 +1,6 @@
 # research/ · 归档研究题（L0 热池）
 
-从活跃区迁入的题目录：slug 与题名页原样保留；触发条件与模型见[活跃页](../../research/README.md)。本页独占本目录 L0 题名索引（共 54 题）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- <slug>`。归档总枢见 [`../README.md`](../README.md)。
+从活跃区迁入的题目录：slug 与题名页原样保留；触发条件与模型见[活跃页](../../research/README.md)。本页独占本目录 L0 题名索引（共 55 题）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- <slug>`。归档总枢见 [`../README.md`](../README.md)。
 
 归档是冻结证据，**不是实施授权**；引用归档材料不使研究「复活」。跨卡、长期仍需使用的现行参考不住这里——登记在 [`docs/README.md`](../../../docs/README.md) 与其实际 owner。
 
@@ -14,6 +14,7 @@
 
 | 名头 | 材料 | 历史消费者 | 产出的卡 | 归档 |
 |---|---|---|---|---|
+| [what-and-eval-not-how-harvest/](what-and-eval-not-how-harvest/README.md) · `06-what-and-eval-not-how` 消化与根本改观研究（二轮 6 项一手勘误 → Wave 0A–2 全量收口：双轴盲审、Verifier 救治、Seam 深化、测试合并与实证门控 Skill 减负） | 4 份 | 用户 2026-12-28 委托；[W0A](../settled_issues/2026-12-28-what-and-eval-w0a-two-axis-review-and-replace-unblock.md) · [W0B](../settled_issues/2026-12-28-what-and-eval-w0b-verifier-rehab-and-eval-upgrades.md) · [W1](../settled_issues/2026-12-28-what-and-eval-w1-client-host-seam-deepening.md) · [W2](../settled_issues/2026-12-28-what-and-eval-w2-evidence-gated-diet-and-spec-consolidation.md) | 同 4 张卡（[W0A Note](../../../notes/implemented/process/2026-12-28-what-and-eval-two-axis-review-and-replace-unblock.md) · [W0B Note](../../../notes/implemented/testing/2026-12-28-verifier-calibration-rehabilitation-and-eval-upgrades.md) · [W1 Note](../../../notes/implemented/architecture/2026-12-28-wave1-client-host-seam-deepening.md) · [W2 Note](../../../notes/implemented/testing/2026-12-28-wave2-spec-consolidation-and-evidence-gated-skill-diet.md)） | 2026-12-28 |
 | [public-readme-and-brand-showcase/](public-readme-and-brand-showcase/README.md) · DSH 插件对外根部 README 风格基准与梦之队门面重塑调研 | 3 份 | [2026-12-28-public-readme-and-brand-showcase.md](../settled_issues/2026-12-28-public-readme-and-brand-showcase.md) | [2026-12-28-public-readme-and-brand-showcase.md](../settled_issues/2026-12-28-public-readme-and-brand-showcase.md) | 2026-12-28 |
 | [three-plane-prose-and-agent-control-hygiene/](three-plane-prose-and-agent-control-hygiene/README.md) · 三面散文卫生、AI 控制流派与“先证有效再动手”治理框架（Round-1 三面审计 + 双路红队 + Round-2 四路核验 → S1–S5 全量落地） | 5 份 | 用户 2026-12-27 授权；[2026-12-27 三面治理推敲卡](../settled_issues/2026-12-27-three-plane-prose-and-agent-control-hygiene.md) | 同卡（[implemented Note](../../../notes/implemented/process/2026-12-27-three-plane-rulers-single-source-and-hygiene.md) · [rejected Note](../../../notes/rejected/process/2026-12-27-mechanical-comment-stripping-shadow-budgets-and-debate-proof.md)） | 2026-12-27 |
 | [deep-modules-and-layout-harvest/](deep-modules-and-layout-harvest/README.md) · 02-deep-modules-and-layout 消化：深模块透镜可借，目录入口门禁不照搬 | 4 份 | 用户 2026-12-26 委托；[2026-12-27 删除五只旧页签 issue](../settled_issues/2026-12-27-delete-legacy-five-tabs.md) 消费 | [2026-12-27 删除五只旧页签（C2）](../settled_issues/2026-12-27-delete-legacy-five-tabs.md)（仅 C2；其余候选留研究） | 2026-12-27 |

@@ -21,7 +21,7 @@ opened: 2026-12-28
 
 ## 已知与未决
 
-- **研究出处**：[what-and-eval-not-how-harvest](../../research/what-and-eval-not-how-harvest/README.md)（二轮 4 路一手源码深审勘误）。
+- **研究出处**：[what-and-eval-not-how-harvest](../research/what-and-eval-not-how-harvest/README.md)（二轮 4 路一手源码深审勘误）。
 - **历史 ADR 核对**：遵守 `policy.md §P0/§P2` 与 `notes/rejected/process/2026-12-27-mechanical-comment-stripping-shadow-budgets-and-debate-proof.md`，保留全部 `BUG-NNN` 注释与既有门禁上限 58。
 
 ## 方案与取舍

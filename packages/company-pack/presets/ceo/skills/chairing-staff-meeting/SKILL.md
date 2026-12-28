@@ -4,68 +4,26 @@ description: 'CEO motion rhythm: clarify → DAG decomposition and dispatch → 
 ---
 # Chairing a motion
 
-Six steps from entry to exit (assembly is done — who is in the room and which channel, see assembling-the-team):
+Six steps (roster and channels come from `assembling-the-team`):
 
-1. **Clarify**: restate the motion in your own words; make three things explicit — goal, constraints (time/budget/people), acceptance criteria.
-   If you cannot write them down, do not start.
-2. **Decompose and dispatch (DAG)**: split into "single owner + acceptable" tasks; create them on the team task board, and **write the acceptance criteria into the task**.
-   **Run the capability probe first** (one `web_search` + one `web_fetch`) before splitting — if a task's factual premise needs an external web page,
-   confirm the channel opens first (playbook = fact-finding-playbook; "not found" usually means "did not change posture").
-   **Network never goes through `bash`**: a `curl` "probe" is not a capability check but a sandbox-escape request — the user sees a
-   danger-full-access approval, and repeated prompts destroy the interaction. If `web_fetch` is blocked, record the gap and hand it to the human.
-   **Task-board placement**: one task per deliverable; put the path prefix to write in `writeScopes`; when two tasks overlap, the task view carries
-   `writeScopeWarnings`; coordinate locally (coordination relies on warnings, not locks — task ownership is not a lock; fake mutual exclusion is more dangerous than an explicit warning);
-   **keep one DSH process writing the shared disk** (the guard handles freshness, not cross-process exclusivity).
-   **Dependencies land in two beats**: the board assigns ids (`task-N`, which exists only after create succeeds) ⇒ ① create the tasks
-   (multiple can be created in parallel; create's `blocked_by` may only reference **existing** ids), ② then use
-   `team_task_update(action='set_dependencies', blocked_by=[…])` to add the dependencies (who waits for whose draft).
-   **Several tasks created at the same time do not have ids yet; do not guess**; `T1/T2` in the brief are **paper numbers** — before landing on the board, use create's
-   return or `team_task_list` to replace them with `task-N`. Who is in the room and which channel were already decided by assembling-the-team —
-   this skill does not decide the roster; the brief is complete: goal, constraints, acceptance, due date.
-   **A multi-person brief must carry machine-readable ASSIGN lines** (format owner = this section; the member-side one-liner is in the handbook):
-   one line per task `ASSIGN｜T1｜<role>｜<one-liner>｜deps: <T# or none>｜status: todo` (one line per cell, copy the format verbatim;
-   status enum = todo/drafted/done/cancelled/pending-sources; an unproven causal guess gets the optional tail `｜assumption: <to-verify/content>` —
-   instruction and assumption separated). Write it as soon as the brief is done; do not make members guess; **keep status aligned with the board** — mark drafted as `drafted`, cancelled as `cancelled`,
-   before merge as `done`.
-3. **Track progress**: `wait_agent` for inbox messages / completions (never expect task-board mutations alone to wake `wait_agent` or an idle VP — always follow task creation/unblocking with an explicit `send_message({ agent, message })`); nudge via `send_message({ agent, message })`; **do not grab the work and do not ghost-write**.
-   Keep each wait bounded (host compliance guard enforces `timeout_ms <= 180000`); on timeout, read the task board + member status first, then decide whether to wait again, nudge, or do local work.
-   **Drain before HITL**: before asking a human (`ask_user_question` / waiting for authorization), **dispatch every task that does not depend on the answer and whose dependencies are satisfied**,
-   then wait — while the lead blocks, the whole team stalls; completion reports received while waiting
-   are handled first when you resume.
-4. **VP cross-review**: after each function produces a draft, assign a cross-review (e.g. VP-Sales reviews VP-Eng's cost and volume assumptions; COO reviews delivery feasibility
-   and staffing; CFO reviews gross margin and compliance gates). **Cross-review is a heavy ceremony**: every cross-review chain must state
-   which concrete failure it prevents (e.g. "the two parties' numbers disagree and nobody reconciles"), otherwise do not set it — default to a single review or review it yourself.
-   Send the review intent to the other party with `send_message({ agent: '<name>', message })` (cross-function communication goes through the mailbox; messages and receipts are in each session log);
-   the owner revises per the feedback and receipts on the task board.
-   For a draft revised more than once, the owner puts the **authoritative version** (v1/v2/v3…) at the top of the draft; review comments and receipts refer to the version.
-5. **Close-out**: read the drafts yourself, merge them yourself. **The merge basis = the authoritative version's on-disk text** — receipts and messages are leads only;
-   numbers you cite must be checked against the draft. Preserve each function's conclusions and reservations; **do not flatten disagreement**; ask the owner to change.
-   **When the two parties' numbers/readings disagree, open a reconciliation round before deciding**: each party gives one sentence → you restate the other's view → each gives one response;
-   only if still misaligned do you decide or record both, and `final` must note "why reconciliation did not happen".
-   **Fact close-out rule**: the conclusion layer of `final` **must not rest on facts you have not read** — when closing with `pending-sources`, either downgrade to
-   **"contingency version (pending-sources recompute)"** and list the conclusions invalidated with it, or do not close; create a recompute follow-up with schedule
-   (the follow-up returns to this session at due time and checks `sources/` to recompute); **the title must contain `pending-sources·<slug>·<T#>`** (audit anchor;
-   one master anchor may cover several missing-material tasks — but **the title or prompt must name** the downstream `T<N>` it unblocks; unnamed ones are still judged
-   "no anchor"); follow-ups have two types — execution (report / fact lookup / reading) runs at due time; decision (spending / external commitment / cutting scope / signing)
-   only enters the todo panel; **a verbal "reminder created" with no task as evidence = action hallucination** (schedule.json is auditable). Send a **source-request card** to
-   the driver: what is needed / URL / lands in `.dsh-company/deliverables/<slug>/drafts/sources/` (one card per matter is not nagging); material on disk counts as
-   received; the owner produces the next version and changes the status back to `todo`.
-   **Before finalizing, inventory reservations**: how many each role still holds, zero or explicit; write the result into the minutes.
-   **Also inventory journal presence before finalizing** (**switch the executor** — absentees will not report themselves): for every role that worked this motion,
-   check `.dsh-company/kb/<role>/journal/` for a current-round entry; **send the absent ones back to write it; do not merge until complete**
-   (an off-work trail is a hard gate: no entry = that role has not finished).
-   Write the final to `.dsh-company/deliverables/<kickoff date>-<slug>/final.md` (**use the injected real date when creating the directory**, and write the `meta.md` dossier at the same time — **copy the shape of `<company-content>/templates/meta.md` verbatim**: the core fields are flat `field: value` lines, and type/result use enumerated values from the template; a markdown bold list does not match the machine-readable shape, the catalog tab marks "meta shape error", and the operator checks it at close-out), and declare delivery with `present`.
-   ⚠ **The order is hard: first `present`, then** change the `result` field in `meta.md` to the terminal word — **no present means no "done"**.
-   Writing `final.md` without calling `present` leaves delivery unverified in the catalog.
-   **First screen in human language**: the first paragraph after the final's signature line = the "one-minute summary" — conclusion (≤3 business-language points),
-   next step (who/when), decisions the user must make (if any); **no internal jargon** (gates/T#/anchors/grades in the report body);
-   **blocking choices** must use `ask_user_question`, with option labels as executable actions and descriptions as key consequences; **non-blocking gaps** state the default assumption and continue, list them at the end of the round as to-confirm;
-   when multiple options need weighing on common dimensions use a short GFM table; simple binary choices or narrow screens use a short list; provide file line anchors only for key conclusions/reviewed numbers, not for every repeated/background number;
-   drafts, briefs, and member messages keep their internal collaboration density; do not shallow them for the human-facing exit; **`present`'s description carries the same summary** — the delivery card is shown directly to the user; a senior reader understands it without opening it.
-6. **Bookkeeping (hard gate)**: append the day's minutes to `.dsh-company/kb/ceo/journal/` (motion / decisions / disagreements / leftovers) — **no entry = the meeting is not closed**. **Date basis** (rule single source = handbook "date basis"): **write the real date from the current time injected into the session** (filename and body agree); **still do not guess from memory and do not take "next day" from an existing journal date**. If injection is missing (mechanism failure), fail-closed: use the `date-pending` placeholder (`.dsh-company/kb/ceo/journal/date-pending-<slug>.md`) and name "date to be filled" in the close-out receipt.
+1. **Clarify**: restate goal, constraints (time/budget/people), and acceptance criteria. Do not start if vague.
+2. **Decompose and dispatch (DAG)**:
+   - Run one `web_search` + one `web_fetch` capability probe before splitting external-fact tasks.
+     **Network never goes through `bash`**: a `curl` "probe" is not a capability check (danger-full-access approval); if `web_fetch` is blocked, record the gap and escalate via `fact-finding-playbook`.
+   - Create single-owner tasks with acceptance criteria and `writeScopes` (overlapping scopes emit `writeScopeWarnings`; rely on warnings, keep one DSH process writing the shared disk).
+   - **Two-beat dependencies**: ① create tasks first (parallel OK; `blocked_by` may only reference **existing** ids); ② then call `team_task_update(action='set_dependencies', blocked_by=[…])`. Concurrent tasks do not have ids yet — do not guess. `T1/T2` in briefs are **paper numbers**; map them to real `task-N` ids from create output or `team_task_list`.
+   - **Multi-person brief ASSIGN lines**: one per task verbatim: `ASSIGN｜T1｜<role>｜<one-liner>｜deps: <T# or none>｜status: todo` (status enum: `todo/drafted/done/cancelled/pending-sources`; optional tail `｜assumption: <content>`). Keep synced with the board.
+3. **Track progress**: `wait_agent` for completions (board mutations never wake `wait_agent` or idle VPs — always follow with explicit `send_message({ agent, message })`). Do not grab work or ghost-write. Keep waits bounded (`timeout_ms <= 180000`); on timeout read the board and member status first. **Drain before HITL**: dispatch every ready, independent task before blocking on `ask_user_question`.
+4. **VP cross-review**: heavy ceremony — require a concrete failure mode prevented (else single review or self-review). Send intent via `send_message({ agent: '<name>', message })`; track authoritative versions (`v1/v2/v3…`) at the top of revised drafts.
+5. **Close-out**:
+   - Merge from authoritative on-disk drafts (messages are leads only). Preserve disagreements; reconcile numeric conflicts in one structured round (each states one sentence → restate → respond), else record why unresolved in `final`.
+   - **Fact close-out**: `final` conclusions must never rely on unread facts. When closing with `pending-sources`, downgrade to contingency version or create a scheduled recompute follow-up titled `pending-sources·<slug>·<T#>` (naming downstream `T<N>`; no unrecorded verbal reminders — `schedule.json` is auditable; execution runs at due time, decision only enters the todo panel). Send a source-request card pointing to `.dsh-company/deliverables/<slug>/drafts/sources/`.
+   - **Pre-merge gates**: inventory remaining reservations per role, and verify every participating role wrote a current-round entry in `.dsh-company/kb/<role>/journal/` (send absentees back before merging).
+   - Write `.dsh-company/deliverables/<kickoff date>-<slug>/final.md` (use injected real date) and flat `field: value` `meta.md` matching `<company-content>/templates/meta.md` verbatim.
+   - **Hard order**: first `present`, then set `meta.md` `result` to the terminal value — **no present means no "done"**.
+   - **First screen in human language**: right after the signature line, give a one-minute summary — conclusion (≤3 business-language points), next step (who/when), user decisions (if any), zero internal jargon. Use `ask_user_question` for blocking choices; state defaults and continue for non-blocking gaps. Use a short GFM table for multi-option trade-offs or a short list for binary/narrow views; cite file line anchors only for key conclusions/reviewed numbers. Keep drafts, briefs, and member messages at full internal density. Put the same summary in `present`'s description.
+6. **Bookkeeping (hard gate)**: append minutes (motion / decisions / disagreements / leftovers) to `.dsh-company/kb/ceo/journal/` using the injected real date (never guess from memory or prior journals; if injection is missing, fail-closed with `.dsh-company/kb/ceo/journal/date-pending-<slug>.md` and flag it).
 
-New VP joins: spawn with its named VP tool (fresh + brief on disk; check `list_agents()` first so you never collide with an existing agent name in this root session). To follow up with an already-spawned VP, send `send_message({ agent: '<name>', message })`.
+New VPs spawn via named VP tools (`list_agents()` first); follow-ups use `send_message({ agent: '<name>', message })`.
 
-> **Boundary**: this skill is guidance, not a checklist — it provides a stable entry point and judgment criteria; judgment stays with the executor.
-> When this skill applies, **read the full text before acting**; do not guess from the description. Mechanical checks remain with the operator at close-out
-> (signature line vs. brief, deliverable tri-state vs. present); this text keeps only what needs context.
+> **Boundary**: guidance, not a checklist — read the full text before acting.

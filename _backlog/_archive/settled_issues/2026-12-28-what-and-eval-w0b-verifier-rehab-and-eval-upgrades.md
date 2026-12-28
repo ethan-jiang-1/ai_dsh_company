@@ -21,7 +21,7 @@ opened: 2026-12-28
 
 ## 已知与未决
 
-- **研究出处**：[what-and-eval-not-how-harvest](../../research/what-and-eval-not-how-harvest/README.md)。
+- **研究出处**：[what-and-eval-not-how-harvest](../research/what-and-eval-not-how-harvest/README.md)。
 - **历史 ADR 核对**：遵守 `BUG-850` / `BUG-896` / `BUG-1148` / `BUG-1166` / `BUG-1167` / `BUG-1168` 既有守卫，不引入惩罚倍数、HTML 注释缺陷或考场词泄漏。
 
 ## 方案与取舍

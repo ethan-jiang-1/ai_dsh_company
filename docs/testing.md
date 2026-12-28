@@ -17,13 +17,13 @@
 | 认证档（真模型） | 真行为 | 跨面正确 |
 | 行为质量档（`candidate-scan-eval` 已耗；角色评估见第 8 级） | 候选扫描内容质量 | 机制回归 |
 
-换档先问这层能否证明目标性质，不为安心堆档。
+换档先问能否证明目标性质。
 
 ### 1.1 资产命名语法（文件名 = 证据类型；目录 = lane；两者冲突 = 红）
 
 | 名字 | 证据类型 / 命令 |
 |---|---|
-| `tests/**/*.spec.{ts,tsx}` | 进程内 keyless（`pnpm test:spec`；`pnpm test` 兼容）；目录 = 被测面 |
+| `tests/**/*.spec.{ts,tsx}` | keyless（`pnpm test:spec`；`pnpm test` 兼容）；目录 = 被测面 |
 | `checks/lanes/*.e2e.ts` | 真进程（`pnpm test:e2e`；含 keyless process/built 与自行 spawn vitest 的 meta-lane） |
 | `checks/lanes/*.entry.ts` | 真浏览器 / 真 profile / 真 tarball（`pnpm test:entry`） |
 | `checks/lanes/*-lane.ts` | lane runner（只调度） |
@@ -39,7 +39,7 @@
 
 ## 3. 证据纪律（DSH 教义的本仓投影）
 
-1. **验证世界，不信自报**：断言取自会话日志、在盘文件与外部观察，自述不算证据。
+1. **验证世界，不信自报**：断言读日志、盘面与外部观察。
 2. **mock 白名单**：只替非确定边界（模型/网络/时钟），下游保真并自述边界。keyless 层零未白名单模块 mock（现两处：`foundation-safety` 的 `node:os`、下条 `node:fs` 例外）；`company-client-composition` 与 `probe-web.spec` 仅作参数注入。
    - **定点读取观察例外**：`tests/host/contract/file-shape-agreement.spec.ts` 可包装 `node:fs.readFileSync`，仅对显式绝对路径计数或注入一次失败/读后变更，其余真实 call-through；禁扩为业务 spec 计数器。
 3. **真实入口**："能跑"取自真实形态（`pnpm dsh`/真挂载/发布产物）；手搭不算数。
@@ -63,8 +63,8 @@
 
 - 不默认全量：按 §2 选最小证据；CI = 门禁 + 干净环境；pre-push = 免浏览器/免 `DSH_HOME` 安全网（`verify` + `tools/lib/core/asset-lanes.ts`）。
 - **真入口面**（`client-load`/`preset`/`ui-scene`/`replay`）：不拦 `push`，归 `pnpm smoke:surface`/CI/`release --verify`。
-- **容器**：`verify-docker.ts` 不进 `pre-push`，冷建归 `docker-smoke.yml`（[Note](../notes/implemented/architecture/2026-12-21-docker-verification-tiering-and-build-caching.md)）。
-- **执行下限** = `vitest*.config.ts` + `pre-push` 增量覆盖（[Note](../notes/implemented/process/2026-12-03-prepush-incremental-coverage-and-dev-discipline.md)）+ `coverage-baseline.json`（只升不降，新 80/70）。
+- **容器**：`verify-docker.ts` 不进 `pre-push`（[Note](../notes/implemented/architecture/2026-12-21-docker-verification-tiering-and-build-caching.md)）。
+- **下限** = `vitest*.config.ts` + `pre-push` 增量覆盖（[Note](../notes/implemented/process/2026-12-03-prepush-incremental-coverage-and-dev-discipline.md)）+ `coverage-baseline.json`（只升不降，新 80/70）。
 - **前道**：[防逃逸](../notes/implemented/testing/2026-12-03-front-loaded-escape-prevention.md) · [探针](../notes/implemented/testing/2026-12-03-probe-dirty-fixtures-and-ux-redlines.md)。
 - **演进**：[W1](../notes/implemented/testing/2026-12-05-defense-wave1-true-renderer-browser-ci-doc-as-test.md) ·
   [W2](../notes/implemented/testing/2026-12-05-defense-wave2-dsh-contract-fidelity-and-static-fitness.md) ·
@@ -80,8 +80,9 @@
   [Flake/CI](../notes/implemented/testing/2026-12-24-flake-observability-wait-and-ci-cost-governance.md) ·
   [盲校](../notes/implemented/testing/2026-12-24-blind-verifier-calibration-and-ratchet-hardening.md) ·
   [右头防漏](../notes/implemented/testing/2026-12-26-eval-integrity-explain-the-number-and-double-edit.md) ·
+  [W2减负](../notes/implemented/testing/2026-12-28-wave2-spec-consolidation-and-evidence-gated-skill-diet.md) ·
   [CPU让路](../notes/implemented/process/2026-12-24-cpu-budget-and-nice-priority.md) ·
   [否决变异](../notes/rejected/testing/2026-12-21-prepush-diff-mutation-and-archive-revert-gate.md)。
 - **矩阵**：`host-world-matrix`/`company-panel-contract-generator`/`company-ui-journeys`、`escape-rate-audit`。
 - **覆盖**：`coverage:ratchet`；[failure-classes](../tests/failure-classes.md)；`tsconfig.*`/`lint`/`dup`；[§P3](./policy.md)。
-- **未覆盖**：多人 UX（[evidence](../notes/archived/testing/2026-10-09-collaboration-probe-evidence.md)，并发归 `company-root-process.e2e`）。
+- **未覆盖**：多人 UX（[ev](../notes/archived/testing/2026-10-09-collaboration-probe-evidence.md)，并发 `company-root-process.e2e`）。

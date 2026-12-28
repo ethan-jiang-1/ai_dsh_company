@@ -23,7 +23,7 @@ opened: 2026-12-28
 
 ## 已知与未决
 
-- **研究出处**：[what-and-eval-not-how-harvest](../../research/what-and-eval-not-how-harvest/README.md)（重点见 [二轮勘误](../../research/what-and-eval-not-how-harvest/2026-12-28-round2-primary-source-verification-and-corrections.md)）。
+- **研究出处**：[what-and-eval-not-how-harvest](../research/what-and-eval-not-how-harvest/README.md)（重点见 [二轮勘误](../research/what-and-eval-not-how-harvest/2026-12-28-round2-primary-source-verification-and-corrections.md)）。
 - **历史 ADR 核对**：涉及 `src/README.md`、`docs/contracts/client-ui.md`、`docs/contracts/host-and-lib.md`；遵守 `4cef4248` / `80fbdda0` 之后的既有 `Bounded<T>` 与两页签边界。
 
 ## 方案与取舍

@@ -19,7 +19,7 @@ intent: 回答“亡羊补牢是否来得及、如何从根本上扭转缺陷率
    - **Client 读模型与显式边界原语**（终结 2026-12-27 Round 3 中 29/46 的高频复发簇）：
      - 显式 `BoundedResult<T>`（**二轮勘误**：改为复用既有 `Bounded<T>` 并收口 6 旁路，见 [二轮勘误](./2026-12-28-round2-primary-source-verification-and-corrections.md)；根治静默截断 `BUG-1217/1218/1220/1223/1248/1249`）；
      - 显式 `Loadable<T>` / `AsyncProjection<T>`（区分 `loading` / `unreadable` / `ready-empty` / `ready-data`，根治首帧假空态 `BUG-1212/1213/1235/1236`）；
-     - 统一 Client 投影读模型 Seam（收拢 `presence`/`tree`/`stream`/`history`/`catalog` 权威合流，终结 `BUG-1214/1215/1230/1242..1247/1256` 多端打架）+ 落地 [hotspot 巡检](../../_archive/research/deep-modules-and-layout-harvest/2026-12-26-hotspot-architecture-scan.md) 候选 `C1`（收口三套待办历史扫描到 `attention-source`）与 `C3`（资源页签刷新状态机收口）；
+     - 统一 Client 投影读模型 Seam（收拢 `presence`/`tree`/`stream`/`history`/`catalog` 权威合流，终结 `BUG-1214/1215/1230/1242..1247/1256` 多端打架）+ 落地 [hotspot 巡检](../deep-modules-and-layout-harvest/2026-12-26-hotspot-architecture-scan.md) 候选 `C1`（收口三套待办历史扫描到 `attention-source`）与 `C3`（资源页签刷新状态机收口）；
      - 类型化校验错误枚举 + 共享文本解析/脱敏原语（终结 `BUG-1221/1222/1224..1226/1232/1233/1240/1250`）。
    - **Host 深模块收口**（优先落地已证 `Strong` 与高杠杆候选）：
      - `H1`：单一 Host 工具守卫装配 Seam（收口 7 处重写的 Cordis `guard`/pre-execute/dispose 协议）；
@@ -59,7 +59,7 @@ intent: 回答“亡羊补牢是否来得及、如何从根本上扭转缺陷率
    - **Tier A · 秒级原子能力 Seam Eval（SDK 风格具名边界）**：把核心概率决策拆成独立、快跑、低成本的具名能力（如 CEO 轻重分流、角色派发选择、CFO 折扣/毛利签核判线、VP-Eng 缺 MRD 拦截、Verifier 单项判分），每次改 `presets/` 或换模型一键全量回归；
    - **Tier B · 端到端业务实质质量与盲区补齐**：升级 `snapshots/corpora/company-behavior-cases/cases.json`——在既有 `Rc/Mb/Minefield` 之上补业务实质判据（关键约束命中、数值一致、分歧保留、待确认假设完整），标配**固定人工抽验清单**抓“结构全对但回答不好”；补齐零覆盖的 `cmo`、`quality-loop-producer`、`worker`、`worker-orchestrator`；从真实试用 `/feedback` 持续捞错题回流；严格遵守无 Key 显式阻塞规则。
 3. **实证门控的运行态提示词减重（~394 KB）**：
-   - 严守 [2026-12-27 rejected Note](../../../notes/rejected/process/2026-12-27-mechanical-comment-stripping-shadow-budgets-and-debate-proof.md)：借助修复后的 Tier A + Tier B 活跑非劣效消融，重点压瘦 `vp-eng`（20.3 KB）与 `ceo`（19.3 KB），把可确定性拦截的约束下沉 `ctx.tools.guard()`，同步观测 `retryMasked` 与 417k token 巨型动议耗时的下降。
+   - 严守 [2026-12-27 rejected Note](../../../../notes/rejected/process/2026-12-27-mechanical-comment-stripping-shadow-budgets-and-debate-proof.md)：借助修复后的 Tier A + Tier B 活跑非劣效消融，重点压瘦 `vp-eng`（20.3 KB）与 `ceo`（19.3 KB），把可确定性拦截的约束下沉 `ctx.tools.guard()`，同步观测 `retryMasked` 与 417k token 巨型动议耗时的下降。
 
 ### 杠杆 5 · 分阶段路线图（Phase 0 → Phase 2）与退出度量
 

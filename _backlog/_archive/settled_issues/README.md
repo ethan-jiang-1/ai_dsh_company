@@ -1,11 +1,12 @@
 # settled_issues/ · 已有结论的问题（L0 热池）
 
-从 [`../../issues/`](../../issues/README.md) 迁入；结论与下游去向写在卡片顶部的 `> **结论/去向**` 块。本页独占本目录 L0 活卡索引（共 65 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- <stem>`。归档总枢见 [`../README.md`](../README.md)。
+从 [`../../issues/`](../../issues/README.md) 迁入；结论与下游去向写在卡片顶部的 `> **结论/去向**` 块。本页独占本目录 L0 活卡索引（共 66 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- <stem>`。归档总枢见 [`../README.md`](../README.md)。
 
 ## L0 热池清单（按日期倒序）
 
 | 日期 | 结论卡 | 状态 | 标题 |
 |---|---|---|---|
+| 2026-12-28 | [2026-12-28-what-and-eval-w2-evidence-gated-diet-and-spec-consolidation](2026-12-28-what-and-eval-w2-evidence-gated-diet-and-spec-consolidation.md) | 已结 | 推敲：Wave 2 — 叠层补丁测试合并、技能去冗减负与实证驱动收口 |
 | 2026-12-28 | [2026-12-28-what-and-eval-w1-client-host-seam-deepening](2026-12-28-what-and-eval-w1-client-host-seam-deepening.md) | 已结 | 推敲：Wave 1 — Client 与 Host 高杠杆 Seam 深化及活缺陷根治 |
 | 2026-12-28 | [2026-12-28-what-and-eval-w0b-verifier-rehab-and-eval-upgrades](2026-12-28-what-and-eval-w0b-verifier-rehab-and-eval-upgrades.md) | 已结 | 推敲：Wave 0B — `quality-loop-verifier` 校准救治与行为评估底座四项升级 |
 | 2026-12-28 | [2026-12-28-what-and-eval-w0a-two-axis-review-and-replace-unblock](2026-12-28-what-and-eval-w0a-two-axis-review-and-replace-unblock.md) | 已结 | 推敲：Wave 0A — 并行双轴盲审、领域词表与 `Replace, don't layer` 工具解除阻塞 |

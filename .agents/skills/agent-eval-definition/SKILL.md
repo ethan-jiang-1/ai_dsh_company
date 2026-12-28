@@ -37,6 +37,7 @@ description: Use when designing, adding, or running behavioral evaluations for c
    - 优先从真实试用（DSH 原生 `message-feedback` / `/feedback` + `session-inspector`）捞 15–30 条真实失败做 Open/Axial Coding 沉淀脱敏错题集，不拍脑袋手造数百题；
    - 工具面瘦身严禁靠静态语义 RAG 盲裁互依赖工具池，必须按日志使用频次做保依赖静态裁剪（preset 行 / `ctx.tools.restrict()`）；
    - 升 DSH pin 或换主力模型时，按 `warrant` / `refute` 压测拆除过时 persona 文本拐杖（安全红线排除自动剪枝，禁无回归推土机重写）。
+   - **按需 Skill 减负须过双门实证**：静态字节下降不单调降低运行态总 token；裁剪运行态 `SKILL.md` 须同时核验结果非劣效与条件步数/token 成本，反弹切片整片 revert，并保留回放封印锁定的 YAML `description:` 行。
 
 ## 完成判据
 
