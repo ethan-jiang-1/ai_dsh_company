@@ -35,3 +35,5 @@ Status: implemented
 
 - `docs/contracts/client-ui.md` 双语行从 `locales.ts` 更新为 `locales.zh.ts` / `locales.en.ts`（`locales.ts` 出口）——压字后 doc-budget 留白回到 ≥5%。
 - `packages/company-pack/src/README.md`：顶层装配行补 locales 出口说明；`ux/` 清单补 company-resources 的 4 个新拆模块与 company-hq 的 `company-hq-slots` / `hq-section-store`。
+
+相关：W5 [company-hq.spec 抽 harness/拆 Round 3](2026-12-29-r2-w5-company-hq-spec-harness-split.md)。
