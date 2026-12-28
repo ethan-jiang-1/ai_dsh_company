@@ -217,4 +217,10 @@ intent: 回应用户“一定要非常有自信才动手”的挑战，区分一
 - 当前 cold 1,146 → fixBites 0；L0 42 张有 `priorBugRefs`；按 `priorBugRefsByBug` 持久化模拟 GC 后 fixBites = **42**（无持久化 = 0）。
 - 结论：schema 设计能把 42 个 FixBites 保留下来。
 
-**G5 第四轮复审待做**：Spec 上轮 BLOCKER=2（正向 graduation 原型、executed FixBites）已由 P11/P12 补；Standards 上轮 BLOCKER=0。**G1–G5 未全绿，不改生产代码。**
+**G5 第四轮复审**：Spec BLOCKER=1（P12 仍非执行型）→ 已由 P13 补；Standards BLOCKER=0。**G5 第五轮复审待做；G1–G5 未全绿，不改生产代码。**
+
+### P13 · `priorBugRefsByBug` round-trip 已执行原型（临时 worktree，未改主树）
+
+- 在临时 worktree 的 `tools/lib/repo/backlog-ledger.ts` 加 `priorBugRefsByBug` 到 daily/undated 桶允许键、`EscapeStatsBucketBase`、`ColdEscapeBugRecord.priorBugRefs`，并在 `parseStatsBucket` 校验形状、`expandBucketRecords` 透传。
+- 实跑 `parseBacklogEscapeStatsFile → buildPrunedColdBugsForStats → isFixBite`：带 `priorBugRefsByBug: {'BUG-1217': ['BUG-1185','BUG-1189']}` 的桶 → problems=0，cold record 带 `priorBugRefs`，isFixBite = 1；不带 → isFixBite = 0；非法 key `NOTBUG` → problems=1（`key 必须是 BUG-nnn`）。
+- 结论：schema 透传在真实 parser/expand 代码路径上跑通（worktree 原型；主树未改）。**G5 第五轮复审待做。**

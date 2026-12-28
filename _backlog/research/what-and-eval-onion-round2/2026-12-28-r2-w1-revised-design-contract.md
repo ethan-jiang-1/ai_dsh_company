@@ -6,7 +6,7 @@ intent: 按 G2/G3 与 G5 两轮双轴盲审（首轮 4/5 → 二轮 3/3）修订
 # R2-W1 修订设计合同 rev3（G4）
 
 > 前置：[confidence gate 自查](2026-12-28-confidence-gate-and-falsifier-audit.md) G1–G3 + §9 G5 两轮盲审。
-> rev3 响应二轮 Spec BLOCKER=3 / Standards BLOCKER=3；**待第三轮 G5 复审**。
+> rev3 响应二轮 Spec BLOCKER=3 / Standards BLOCKER=3；三轮后 Standards BLOCKER=0、Spec BLOCKER=2 → rev3.1 + P11/P12/P13 → **待 G5 第五轮复审确认**。
 
 ## 0. 范围决定（回应 G5 Spec #1）
 
@@ -58,7 +58,7 @@ R2-W1 本批只含 W1-A / W1-B / W1-C / W1-D 四片。原蓝图 R2-W1 中另外 
   2. 该文件含匹配 `guard-red-record` 同款正则的 `// 负例留证 YYYY-MM-DD：…BUG-nnn…`（`checks/gates/guard-red-record.ts:51-57`）。
   3. `bug` 能解析到已修卡或 ledger（同 guard-red-record 的悬空检查）。
   4. `kind` ∈ 封闭枚举；`proof` 非空；同一 BUG 不得同时出现在标题守卫与 graduation（双通道 → 红）。
-- **机械 owner**：`checks/gates/guard-red-record.ts` 读 `bug-graduation.json`，对每一条按上述 1–4 校验，违例 `fail`（**不能只写在 coverageReport 里**）；**`claims` 计数改为 `bugGuards` 标题命中 + 有效 graduation entry 的并集**（graduation-only、零标题守卫时不得因 `claims===0` 误红）；`coverageReport` 增加 `graduation` 来源，`byGuard` 归并同一 test 文件；`renderCoverage` 口径句更新。同步更新 `tests/failure-classes.md:54` 与 `.agents/skills/test-asset-definition/SKILL.md:22` 里「标题带 BUG-nnn」的旧表述，以及 `tests/support/bug-coverage-baseline.json` 的 `reason` 文案。
+- **机械 owner**：单一读家 = `tools/lib/repo/bug-coverage.ts` 的 `readGraduation` / `testTitleIndex`（guard 与 coverageReport 共用）；`checks/gates/guard-red-record.ts` 读 `bug-graduation.json`，对每一条按上述 1–4 校验，违例 `fail`（**不能只写在 coverageReport 里**）；**`claims` 计数改为 `bugGuards` 标题命中 + 有效 graduation entry 的并集**（graduation-only、零标题守卫时不得因 `claims===0` 误红）；`coverageReport` 增加 `graduation` 来源，`byGuard` 归并同一 test 文件；`renderCoverage` 口径句更新。同步更新 `tests/failure-classes.md:54` 与 `.agents/skills/test-asset-definition/SKILL.md:22` 里「标题带 BUG-nnn」的旧表述，以及 `tests/support/bug-coverage-baseline.json` 的 `reason` 文案。
 - **单一机械覆盖谓词**：`covered(bug) := bugGuards 标题命中 OR 通过上述全部判据的 graduation entry`。
 - **失败路径**：① 1 条属性测试 + 1 条 graduation 记录承接 10 个旧 BUG → 旧微测可删且 covered 不回退；② graduation 指向不存在文件 → 红；③ 文件无负例留证 → 红；④ 悬空 BUG → 红；⑤ 双通道 → 红。
 - **预约定公开 Seam**：`tools/lib/repo/bug-coverage.ts`（`coverageReport`）+ `checks/gates/guard-red-record.ts`；单测直接调函数。**注意** `coverageReport` 全量运行很慢（`tests/repo/budget/bug-coverage.spec.ts:12` 记 >30s），不称毫秒级。
@@ -82,4 +82,4 @@ R2-W1 本批只含 W1-A / W1-B / W1-C / W1-D 四片。原蓝图 R2-W1 中另外 
 
 - W1-A/B/C/D 的公开 Seam、失败路径、Schema/硬不变量、Out of Scope 已补齐（rev3）。
 - W1-F..I 与 W1-A2 已显式拆出待设计（见 §0）。
-- G5 复核：首轮 Spec BLOCKER=4 / Standards BLOCKER=5 → rev2 后 Spec BLOCKER=3 / Standards BLOCKER=3 → rev3 修复后**待第三轮复审**。
+- G5 复核：首轮 Spec BLOCKER=4 / Standards BLOCKER=5 → rev2 后 Spec 3 / Standards 3 → rev3 后 Standards 0 / Spec 2 → rev3.1 + P11/P12/P13 后**待第五轮复审**。
