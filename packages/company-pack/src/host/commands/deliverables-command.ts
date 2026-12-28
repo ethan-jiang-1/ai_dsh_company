@@ -304,6 +304,12 @@ export function registerDeliverablesCommand(ctx: Context, options: DeliverablesC
       const store = await storePromise
       // BUG-552：把当前公司语言下达到账本/索引层，错误与告警不再吐硬编码中文。
       const lang = options.language?.current() ?? 'zh'
+      const syncAndExport = (ledger: Parameters<typeof regenerate>[1]) => {
+        const nextOutcome = regenerationOutcome(regenerate(targetWorkspace, ledger, lang))
+        if (nextOutcome.writeError === undefined) options.exportNow(store, targetWorkspace)
+        return nextOutcome
+      }
+      // Custom injected `audit` spies may wrap `auditLedger`; bypass `auditLedgerAndSync` to avoid nested lock deadlock.
       const useAtomicSync = options.audit === undefined || options.audit === auditLedger
       let result: Awaited<ReturnType<typeof auditLedger>>
       let outcome: { readonly writeError: string | undefined; readonly skipped: number }
@@ -313,11 +319,7 @@ export function registerDeliverablesCommand(ctx: Context, options: DeliverablesC
           store,
           parsed.path,
           parsed.value,
-          (ledger) => {
-            const nextOutcome = regenerationOutcome(regenerate(targetWorkspace, ledger, lang))
-            if (nextOutcome.writeError === undefined) options.exportNow(store, targetWorkspace)
-            return nextOutcome
-          },
+          syncAndExport,
           new Date(),
           lang,
         )
@@ -325,12 +327,7 @@ export function registerDeliverablesCommand(ctx: Context, options: DeliverablesC
         outcome = synced.synced ?? { writeError: undefined, skipped: 0 }
       } else {
         result = await audit(targetWorkspace, store, parsed.path, parsed.value, new Date(), lang)
-        outcome = result.ledger === undefined
-          ? { writeError: undefined, skipped: 0 }
-          : regenerationOutcome(regenerate(targetWorkspace, result.ledger, lang))
-        if (result.ledger !== undefined && outcome.writeError === undefined) {
-          options.exportNow(store, targetWorkspace)
-        }
+        outcome = result.ledger === undefined ? { writeError: undefined, skipped: 0 } : syncAndExport(result.ledger)
       }
       if (result.ledger === undefined) {
         return { kind: 'error' as const, text: result.warning ?? text('审计写入失败', 'The audit write failed') }

@@ -135,7 +135,7 @@ export interface CatalogChildSummaryLike {
 const AUTO_AGENT_NAME_RE = /^agent-\d+$/i
 
 /**
- * 成员展示键（跨 `rowsFromTeamView` / `TasksTableView` / `diffActivity` / `memberNames` 共用）：
+ * 成员展示键（跨 `rowsFromTeamView` / `diffActivity` / `memberNames` 共用）：
  * 优先使用已知角色 preset 替代自动生成的 `agent-1` 或自定义短名，避免 UI 泄漏 `agent-1`。
  */
 export function memberDisplayKey(member: {

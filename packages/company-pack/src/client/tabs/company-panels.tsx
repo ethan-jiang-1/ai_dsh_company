@@ -1,19 +1,15 @@
 /**
- * 公司视图的四个面板（条目 ① S1）：**纯展示**——数据由各页签容器（`company-tabs` / `TasksPanel` / `DeliverablesTab`）折好，这里只画。
+ * 公司视图的共享面板（**纯展示**）——数据由各页签容器（`live-matter-desk` / `company-tabs` / `DeliverablesTab`）折好，这里只画。
  *
- * 视觉纪律：颜色一律 `--dsw-*` 令牌；状态用官方 `StateDot`/`Tag`（platform module，零体积）；
+ * 视觉纪律：颜色一律 `--dsw-*` 令牌；状态用官方 `Tag`（platform module，零体积）；
  * DAG 是自绘 SVG（平台无 mermaid / 图表渲染器，研究 §1.5）。
  */
 import { clauseSeparator, joinList, listSeparator } from '../contract/list-separator.ts'
-import { MAX_ACTIVITY } from '../contract/use-company-data.ts'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
-import { Button, StateDot, Tag } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { Button, Tag } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { BoardCard, BoardColumn, TaskRow } from '../../lib/presence/board.ts'
-import type { BudgetSummary } from '../../lib/accounting/budget.ts'
-import { formatTokens } from '../../lib/accounting/budget.ts'
 import type { DagLayout } from '../../lib/presence/dag.ts'
-import type { ActivityEntry, PresenceRow } from '../../lib/presence/presence.ts'
-import { memberDot } from '../../lib/presence/presence-status.ts'
+import type { ActivityEntry } from '../../lib/presence/presence.ts'
 import { defaultCompanyT, type CompanyKey, type CompanyT } from '../locales.ts'
 import { cx } from '../contract/cx.ts'
 import primitivesCss from '../contract/primitives.module.css'
@@ -93,7 +89,7 @@ function statusBadge(node: DagLayout['nodes'][number], t: CompanyT): { text: str
 }
 
 /**
- * 空态 / 加载态的统一呈现（条目「视觉打磨」③）：**一处定义**，四个面板与页签体共用，
+ * 空态 / 加载态的统一呈现（条目「视觉打磨」③）：**一处定义**，`BoardPanel`、`DagPanel` 与各页签体共用，
  * 避免"（空）""还没有…""当前没有…"各写各的。
  * @param props.text - 文案（句末统一带句号；加载态用省略号）。
  * @param props.kind - `empty`（默认）或 `loading`。
@@ -211,9 +207,7 @@ export function dagDependencyChain(edges: DagLayout['edges'], selectedId: string
   }
   const walk = (start: string, adjacency: Map<string, string[]>): void => {
     const queue = [start]
-    while (queue.length > 0) {
-      const current = queue.shift()
-      if (current === undefined) break
+    for (let current = queue.shift(); current !== undefined; current = queue.shift()) {
       for (const next of adjacency.get(current) ?? []) {
         if (!related.has(next)) {
           related.add(next)
@@ -422,161 +416,6 @@ export function DagPanel({
           {inspectNotice !== null ? <div className={cx(primitivesCss['wk-meta'])} role="status">{t(`dag.${inspectNotice}`)}</div> : null}
         </div>
       ) : null}
-    </div>
-  )
-}
-
-/**
- * 在场 + 协作动态：成员行（状态点 + 当前任务）+ 变化流。
- * @param props.rows - 在场板行。
- * @param props.activity - 动态（打开期间的变化；流式升级见 S1 后续步）。
- * @returns 在场面板。
- */
-export function PresencePanel({
-  rows,
-  activity,
-  activityCapped = 0,
-  activityLimit = MAX_ACTIVITY,
-  historyTruncated = false,
-  t = defaultT,
-}: {
-  readonly rows: readonly PresenceRow[]
-  readonly activity: readonly ActivityEntry[]
-  readonly activityCapped?: number
-  readonly activityLimit?: number
-  readonly historyTruncated?: boolean
-  readonly t?: CompanyT
-}) {
-  return (
-    <div>
-      {rows.length === 0
-        ? <StateNote text={t('presence.empty')} />
-        : rows.map(row => (
-          <div className={cx(primitivesCss['wk-row'])} key={row.id}>
-            <span className={cx(primitivesCss['wk-row-name'])}>
-              <StateDot state={memberDot(row.status)} />
-              {row.displayName}
-              {row.role === 'lead' ? <Tag tone="neutral">{t('presence.leadTag')}</Tag> : null}
-            </span>
-            <Tag tone={row.status === 'failed' ? 'danger' : row.status === 'running' ? 'info' : 'outline'}>
-              {t(`presence.status.${row.status}`)}
-            </Tag>
-            <span className={cx(primitivesCss['wk-row-task'])} title={row.currentTasks === null ? '' : joinList(row.currentTasks, listSeparator(t))}>{row.currentTasks === null ? '—' : joinList(row.currentTasks, listSeparator(t))}</span>
-          </div>
-        ))}
-      <div className={cx(primitivesCss['wk-section-title'])}>{t('presence.activity')}</div>
-      {activityCapped > 0 && (
-        <div className={cx(primitivesCss['wk-meta'])}>{t('presence.activityCapped', { count: activityCapped, limit: activityLimit })}</div>
-      )}
-      {historyTruncated && (
-        <div className={cx(primitivesCss['wk-meta'])} data-presence-history-truncated="">{t('presence.historyTruncated')}</div>
-      )}
-      {activity.length === 0
-        ? <StateNote text={t('presence.emptyActivity')} />
-        : (
-          <ul className={cx(primitivesCss['wk-activity'])}>
-            {activity.map(entry => (
-              /* key 用内容而非下标：列表倒序重建时下标会整体位移，用下标会让**旧条目重放动画** */
-              <li key={`${String(entry.time)}-${entry.kind}-${entry.text}`}>{activityText(entry, t)}</li>
-            ))}
-          </ul>
-        )}
-    </div>
-  )
-}
-
-/** 数字滚动时长（ms）。 */
-const COUNT_UP_MS = 320
-
-/**
- * 令牌总数滚动到目标值（rAF 插值）。
- * **尊重 `prefers-reduced-motion`**：命中时直接落终值，不做插值（官方惯例）。
- * @param target - 目标值。
- * @returns 当前显示值。
- */
-function useCountUp(target: number): number {
-  const safeTarget = Number.isFinite(target) ? target : 0
-  const [value, setValue] = useState(safeTarget)
-  const fromRef = useRef(safeTarget)
-  const currentRef = useRef(safeTarget)
-  useEffect(() => {
-    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
-      currentRef.current = safeTarget
-      fromRef.current = safeTarget
-      setValue(safeTarget)
-      return
-    }
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      currentRef.current = safeTarget
-      fromRef.current = safeTarget
-      setValue(safeTarget)
-      return
-    }
-    const from = fromRef.current
-    if (from === safeTarget) {
-      currentRef.current = safeTarget
-      setValue(safeTarget)
-      return
-    }
-    let frame = 0
-    const started = performance.now()
-    const tick = (now: number): void => {
-      const progress = Math.min(1, (now - started) / COUNT_UP_MS)
-      const next = Math.round(from + (safeTarget - from) * progress)
-      currentRef.current = next
-      setValue(next)
-      if (progress < 1) frame = requestAnimationFrame(tick)
-      else fromRef.current = safeTarget
-    }
-    frame = requestAnimationFrame(tick)
-    return () => {
-      cancelAnimationFrame(frame)
-      fromRef.current = currentRef.current
-    }
-  }, [safeTarget])
-  return value
-}
-
-/**
- * 用量：总令牌 + 四路占比条 + 会话统计（**只做令牌不做美元**，研究 §1.7）。
- * @param props.summary - `budgetSummary` 折好的摘要。
- * @returns 用量面板。
- */
-const BUDGET_ROW_KEYS: Record<string, CompanyKey> = {
-  uncachedInput: 'budget.row.uncachedInput',
-  cacheRead: 'budget.row.cacheRead',
-  cacheWrite: 'budget.row.cacheWrite',
-  output: 'budget.row.output',
-}
-
-export function BudgetPanel({ summary, t = defaultT }: { readonly summary: BudgetSummary; readonly t?: CompanyT }) {
-  const total = useCountUp(summary.totalTokens)
-  const toolSharePct = summary.toolShare !== null && Number.isFinite(summary.toolShare)
-    ? Math.round(summary.toolShare * 100)
-    : null
-  return (
-    <div>
-      <div className={cx(s['wk-usage-total'])}>{formatTokens(total)} <span className={cx(primitivesCss['wk-meta'])}>{t('budget.tokensUnit')}</span></div>
-      <div className={cx(primitivesCss['wk-meta'])}>
-        {t('budget.turns', { turns: summary.turns ?? '—' })} · {t('budget.steps', { steps: summary.steps ?? '—' })}
-        {toolSharePct === null ? '' : ` · ${t('budget.toolShare', { share: toolSharePct })}`}
-      </div>
-      {summary.rows.map((row) => {
-        const safeTokens = Number.isFinite(row.tokens) ? row.tokens : 0
-        const safePct = Number.isFinite(row.share) ? Math.round(row.share * 100) : 0
-        return (
-          <div className={cx(s['wk-usage-row'])} key={row.label}>
-            <div className={cx(s['wk-usage-head'])}>
-              <span>{Object.hasOwn(BUDGET_ROW_KEYS, row.id) ? t(BUDGET_ROW_KEYS[row.id] as CompanyKey) : row.label}</span>
-              <span>{formatTokens(safeTokens)}{t('budget.share', { share: safePct })}</span>
-            </div>
-            <div className={cx(s['wk-bar'])}>
-              <div className={cx(s['wk-bar-fill'])} style={{ width: `${String(safePct)}%` }} />
-            </div>
-          </div>
-        )
-      })}
-      <StateNote text={t('budget.tokensOnly')} />
     </div>
   )
 }

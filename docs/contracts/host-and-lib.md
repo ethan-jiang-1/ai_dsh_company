@@ -1,9 +1,15 @@
 # Host 与共享纯逻辑架构（`src/host/` + `src/lib/`）
 
-> **读法**：改宿主（host）与纯逻辑（lib）时读。上游 = [architecture.md](../architecture.md)；模块图 = [src](../../packages/company-pack/src/README.md) · [host](../../packages/company-pack/src/host/README.md)。
-> 核心决策 = [v65-dual-gate](../../notes/implemented/feature/2026-12-06-v65-slice3-dual-gate-decision-desk-resilience-and-dossier.md) · [command-slug](../../notes/implemented/architecture/2026-11-10-command-slug-boundary.md) · [delivery-v2](../../notes/implemented/feature/2026-11-11-delivery-check-v2.md) ·
-> [shape-layer](../../notes/implemented/architecture/2026-11-14-shape-layer-and-structure-semantics.md) · [dir-align](../../notes/implemented/architecture/2026-11-15-src-tests-dir-alignment.md) ·
-> [fuzz](../../notes/implemented/architecture/2026-11-23-fuzz-bounded-differential-guards.md) · [l1-减熵](../../notes/implemented/architecture/2026-12-23-l1-structural-subtraction-and-legacy-deletion.md) · [左头单源](../../notes/implemented/architecture/2026-12-26-left-end-schema-single-source-and-write-safety.md)。
+> 改 host/lib 时读。上游 = [architecture.md](../architecture.md)；模块 = [src](../../packages/company-pack/src/README.md) · [host](../../packages/company-pack/src/host/README.md)。
+> [v65](../../notes/implemented/feature/2026-12-06-v65-slice3-dual-gate-decision-desk-resilience-and-dossier.md) ·
+> [slug](../../notes/implemented/architecture/2026-11-10-command-slug-boundary.md) ·
+> [delivery](../../notes/implemented/feature/2026-11-11-delivery-check-v2.md) ·
+> [shape](../../notes/implemented/architecture/2026-11-14-shape-layer-and-structure-semantics.md) ·
+> [dir](../../notes/implemented/architecture/2026-11-15-src-tests-dir-alignment.md) ·
+> [fuzz](../../notes/implemented/architecture/2026-11-23-fuzz-bounded-differential-guards.md) ·
+> [l1](../../notes/implemented/architecture/2026-12-23-l1-structural-subtraction-and-legacy-deletion.md) ·
+> [schema](../../notes/implemented/architecture/2026-12-26-left-end-schema-single-source-and-write-safety.md) ·
+> [w1](../../notes/implemented/architecture/2026-12-28-wave1-client-host-seam-deepening.md)。
 
 ## 1. 分层与依赖方向
 
@@ -54,4 +60,4 @@ packages/company-pack/src/index.ts      ← 唯一 host 入口（只导出 apply
 - **无证/坏盘零写入**：无盘时 `dataBlocked` 全阻断；次盘 `bundle.json` 损坏/高版本按[目标闸门](../../notes/implemented/architecture/2026-12-13-session-root-anchor-and-secondary-write-gate.md)拒写（`cultivation`/`verdict-hash` 同锚）。
 - **公司会话不出区**：读限锚点/白名单（`content/`+`presets/` / 方法 / 附件 / wiki），duty 限锚点+公开面；外置 wiki 逐文件 read，禁目录级 `glob`/`grep`；写与 `cd` 限锚点内（[duty](../../notes/implemented/architecture/2026-12-18-duty-session-boundary.md) · [disk](../../notes/implemented/architecture/2026-12-18-company-disk-independence-gate.md)）。
 - **实时 preset 重挂**：`injectEachAgent` 随 'tools/change' 重挂（[recompose](../../notes/implemented/architecture/2026-12-05-inject-each-agent-live-recompose.md)）。
-- **双编译面**：`src/{index.ts,host/,lib/}` 经 `tsc -b` + `tsdown` 出 `lib/index.js`（[bootstrap.md](../guides/bootstrap.md)）。
+- **双编译面**：`src/{index.ts,host/,lib/}` → `lib/index.js`（[bootstrap.md](../guides/bootstrap.md)）。

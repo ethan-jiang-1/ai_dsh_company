@@ -11,18 +11,8 @@ import type { Context } from '@deepseek-ai/cordis'
 import { isSupportPreset } from '../../lib/delegation/delegation-surface.ts'
 import { companyLogger, recordCompanySessionTrace } from '../logging/host-observability.ts'
 import { composedPresetOf } from '../prompt/handbook.ts'
-import { injectEachAgent } from '../run-bundle/for-each-agent.ts'
+import { attachAgentToolGuard, type GuardAgent } from '../shared/tool-guard-attach.ts'
 import { TEAM_SURFACE_TOOLS } from './seat.ts'
-
-/** 只取本模块用到的 tools.guard 面（不扩大 peer 依赖）。 */
-interface GuardTools {
-  guard(guard: (exec: { readonly name: string }) => string | undefined): () => void
-}
-
-interface AgentLike {
-  readonly ctx: Context
-  readonly session?: unknown
-}
 
 /** 模型可见的拒绝理由：点名工具/座位、给出替代路径、叫停重试；非 support 或非 team 工具返回 undefined。 */
 export function supportTeamDenial(preset: string | undefined, tool: string): string | undefined {
@@ -37,13 +27,11 @@ export function supportTeamDenial(preset: string | undefined, tool: string): str
  * @param ctx - Host 上下文。
  */
 export function registerTeamSeatGuard(ctx: Context): void {
-  injectEachAgent<AgentLike>(ctx, ['tools'], (scope, agent) => {
-    const preset = composedPresetOf(scope) ?? composedPresetOf(agent.ctx)
-    if (!isSupportPreset(preset)) return
-    const tools = scope.get('tools') as GuardTools | undefined
-    if (tools?.guard === undefined) return
+  attachAgentToolGuard(ctx, (scope, agent: GuardAgent, preset) => {
+    if (!isSupportPreset(preset)) return undefined
     const seatLog = companyLogger(ctx, 'seat-guard')
-    scope.effect(() => tools.guard((exec) => {
+    return (rawExec) => {
+      const exec = rawExec as { readonly name: string }
       const livePreset = composedPresetOf(scope) ?? composedPresetOf(agent.ctx) ?? preset
       const denial = supportTeamDenial(livePreset, exec.name)
       if (denial !== undefined && livePreset !== undefined) {
@@ -55,6 +43,6 @@ export function registerTeamSeatGuard(ctx: Context): void {
         seatLog.warn(`company-pack: seat-guard denied tool="${exec.name}" for support preset="${livePreset}"`)
       }
       return denial
-    }))
+    }
   })
 }

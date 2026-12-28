@@ -21,6 +21,10 @@ export interface UseScopedAsyncLoadOptions<T> {
   readonly onError?: ((error: unknown) => void) | undefined
 }
 
+type InternalAsyncState<T> =
+  | { readonly status: 'idle'; readonly scopeKey: string }
+  | ScopedAsyncState<T>
+
 export function useScopedAsyncLoad<T>(options: UseScopedAsyncLoadOptions<T>): ScopedAsyncState<T> {
   const {
     scopeKey,
@@ -32,25 +36,22 @@ export function useScopedAsyncLoad<T>(options: UseScopedAsyncLoadOptions<T>): Sc
     onError,
   } = options
 
-  const [state, setState] = useState<ScopedAsyncState<T>>(() => (
+  const [state, setState] = useState<InternalAsyncState<T>>(() => (
     enabled
       ? { status: 'loading', scopeKey }
-      : { status: 'ready', scopeKey, data: fallbackData }
+      : { status: 'idle', scopeKey }
   ))
   const seqRef = useRef(0)
   const onErrorRef = useRef(onError)
   onErrorRef.current = onError
-  const fallbackRef = useRef(fallbackData)
-  fallbackRef.current = fallbackData
 
   useEffect(() => {
     const seq = ++seqRef.current
     if (!enabled) {
-      const nextFallback = fallbackRef.current
       setState(prev => (
-        prev.status === 'ready' && prev.scopeKey === scopeKey && Object.is(prev.data, nextFallback)
+        prev.status === 'idle' && prev.scopeKey === scopeKey
           ? prev
-          : { status: 'ready', scopeKey, data: nextFallback }
+          : { status: 'idle', scopeKey }
       ))
       return
     }
@@ -77,6 +78,6 @@ export function useScopedAsyncLoad<T>(options: UseScopedAsyncLoadOptions<T>): Sc
   }, [enabled, scopeKey, refreshKey, keepDataOnRefresh, load])
 
   if (!enabled) return { status: 'ready', scopeKey, data: fallbackData }
-  if (state.scopeKey !== scopeKey) return { status: 'loading', scopeKey }
+  if (state.scopeKey !== scopeKey || state.status === 'idle') return { status: 'loading', scopeKey }
   return state
 }

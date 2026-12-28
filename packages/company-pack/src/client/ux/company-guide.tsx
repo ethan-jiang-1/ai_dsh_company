@@ -218,11 +218,15 @@ function CompanyGuideBody({
   }> => {
     if (typeof readCatalog !== 'function' || typeof sessionId !== 'string') return EMPTY_GUIDE_DELIVERABLES
     const res = await readCatalog(sessionId, signal)
-    if (res.ok && !res.eof) {
+    if (!res.ok) {
+      if (res.reason.startsWith('read-denied:') || res.reason === 'unavailable') return EMPTY_GUIDE_DELIVERABLES
+      throw new Error(res.reason)
+    }
+    if (!res.eof) {
       return { selection: { items: [], skipped: 0, badShape: false }, truncated: true }
     }
     return {
-      selection: res.ok ? selectRecentDeliverablesWithMeta(res.text, 3) : { items: [], skipped: 0, badShape: false },
+      selection: selectRecentDeliverablesWithMeta(res.text, 3),
       truncated: false,
     }
   }, [readCatalog, sessionId])

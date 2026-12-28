@@ -20,6 +20,7 @@ import primitivesCss from '../../../packages/company-pack/src/client/contract/pr
 import { en, zh, type CompanyT } from '../../../packages/company-pack/src/client/locales.ts'
 import { buildApprovalCopy, buildQuestionCopy, type LivePending } from '../../../packages/company-pack/src/lib/presence/attention.ts'
 import type { TeamStreamFrame } from '../../../packages/company-pack/src/lib/presence/presence.ts'
+import * as attentionHistoryModule from '../../../packages/company-pack/src/client/contract/attention-history.ts'
 import type { SessionPageFace } from '../../../packages/company-pack/src/client/contract/attention-history.ts'
 import { assertEnglishUiClean } from '../../support/i18n-assertions.ts'
 import { translateWithLocaleRuntime as translateWith } from '../../support/company-slot-runtime.ts'
@@ -1127,5 +1128,64 @@ describe('B1-b · 流式与子代理扫描上限边界（BUG-1217 / BUG-1249）'
       expect(host.textContent).toContain('Catalog child approval')
     })
     expect(host.textContent).not.toContain('Unknown ghost approval')
+  })
+
+  it('excludes stored and titled/displayTitle-titled workshop sessions from items and history scan', async () => {
+    const storageKey = 'dsh-company-hq-cultivation:ceo:cfo'
+    localStorage.setItem(storageKey, 'ws-stored')
+    const prefix = zh['hq.cultivationSessionPrefix']
+    const useSessions = makeSessionsHook([
+      makeSessionSummary({ id: 'session-lead', cwd: '/ws', updatedAt: 10 }),
+      makeSessionSummary({ id: 'ws-stored', cwd: '/ws', updatedAt: 9 }),
+      makeSessionSummary({ id: 'ws-titled', cwd: '/ws', updatedAt: 8, title: `${prefix} CFO` }),
+      makeSessionSummary({ id: 'ws-display-titled', cwd: '/ws', updatedAt: 7, displayTitle: `${prefix} CTO` }),
+    ])
+    const scanned: string[] = []
+    const pageHistory = vi.fn<SessionPageFace>(async (req) => {
+      if (req.address.kind === 'session') scanned.push(String(req.address.sessionId))
+      return makeSessionPageOk([])
+    })
+    const live: readonly LivePending[] = [
+      { kind: 'approval', sessionId: 'ws-stored', id: 'apr-stored', what: 'Stored workshop approval', since: 1 },
+      { kind: 'approval', sessionId: 'ws-titled', id: 'apr-titled', what: 'Titled workshop approval', since: 2 },
+      { kind: 'approval', sessionId: 'ws-display-titled', id: 'apr-display', what: 'Display-titled workshop approval', since: 3 },
+      { kind: 'approval', sessionId: 'session-lead', id: 'apr-lead', what: 'Lead approval keep', since: 4 },
+    ]
+    try {
+      const host = await mount(createElement(AttentionTab, props({ getPending: () => live, pageHistory, useSessions })))
+      await waitUntil(() => {
+        expect(host.textContent).toContain('Lead approval keep')
+      })
+      expect(host.textContent).not.toContain('Stored workshop approval')
+      expect(host.textContent).not.toContain('Titled workshop approval')
+      expect(host.textContent).not.toContain('Display-titled workshop approval')
+      expect(scanned).toContain('session-lead')
+      expect(scanned).not.toContain('ws-stored')
+      expect(scanned).not.toContain('ws-titled')
+      expect(scanned).not.toContain('ws-display-titled')
+    } finally {
+      localStorage.removeItem(storageKey)
+    }
+  })
+
+  it('ignores rejected readPendingAcrossSessions after unmount without warning or state update', async () => {
+    let rejectRead!: (reason: unknown) => void
+    const deferred = new Promise<never>((_resolve, reject) => { rejectRead = reject })
+    const spy = vi.spyOn(attentionHistoryModule, 'readPendingAcrossSessions').mockReturnValueOnce(deferred)
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    try {
+      const useSessions = makeSessionsHook([makeSessionSummary({ id: 'session-lead', cwd: '/ws', updatedAt: 9 })])
+      const pageHistory = vi.fn<SessionPageFace>(async () => makeSessionPageOk([]))
+      await mount(createElement(AttentionTab, props({ pageHistory, useSessions })))
+      expect(spy).toHaveBeenCalledTimes(1)
+      act(() => { mounted?.unmount() })
+      mounted = null
+      rejectRead(new Error('late failure after unmount'))
+      await act(async () => { await Promise.resolve(); await Promise.resolve() })
+      expect(warnSpy).not.toHaveBeenCalled()
+    } finally {
+      spy.mockRestore()
+      warnSpy.mockRestore()
+    }
   })
 })

@@ -14,11 +14,15 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
+import { mountAgentLoopTestDependencies, mountAgentLoopTestHarness } from '@deepseek-ai/dsh-agent-loop-testkit'
+import { SessionId } from '@deepseek-ai/dsh-session'
+import type { ResolvedSubagentStartRequest, SubagentProvider } from '@deepseek-ai/dsh-subagent'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { apply, type HostConfig } from '../../../packages/company-pack/src/index.ts'
 import { StartupOptionsWatch } from '../../../packages/company-pack/src/host/startup/startup-watch.ts'
 import { readStartupSettings } from '../../../packages/company-pack/src/host/startup/startup-store.ts'
 import * as bootstrapModule from '../../../packages/company-pack/src/host/run-bundle/bootstrap.ts'
+import { readCollaborationInboxState } from '../../../packages/company-pack/src/host/company-node/collaboration-inbox-store.ts'
 import { createTempEnv, type TempEnv } from '../../support/temp-env.ts'
 
 let env: TempEnv
@@ -302,5 +306,83 @@ describe('company-pack host apply 覆盖率补钉', () => {
     await boot(third.ctx)
     await waitFor(() => third.logs.some(m => m.includes('成品目录') && m.includes('损坏')))
     await third.ctx.fiber.dispose()
+  })
+
+  it('hub 协作模式：onOutboundConsult 持久化出站问询并在 inbox 损坏时告警不中断', async () => {
+    mkdirSync(join(env.company, '.dsh-company'), { recursive: true })
+    writeFileSync(join(env.company, '.dsh-company/collaboration.json'), JSON.stringify({
+      schemaVersion: 1,
+      enabled: true,
+      self: 'ceo',
+      hub: { url: 'http://127.0.0.1:9', companyId: 'co-test' },
+      seats: { 'vp-eng': { mode: 'remote', node: 'node-eng' } },
+    }))
+    env.set({ COMPANY_HUB_TOKEN: 'hub-tok', COMPANY_NODE_TOKEN: 'node-tok' })
+    let consultSeq = 0
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url
+      if (url.includes('/seats')) {
+        return new Response(JSON.stringify({ seats: [] }), { status: 200, headers: { 'content-type': 'application/json' } })
+      }
+      if (init?.method === 'POST' && url.endsWith('/messages')) {
+        consultSeq += 1
+        return new Response(JSON.stringify({
+          ok: true,
+          message: {
+            id: `c-${String(consultSeq)}`,
+            state: 'done',
+            result: { ok: true, text: 'pong' },
+          },
+        }), { status: 200, headers: { 'content-type': 'application/json' } })
+      }
+      return new Response(JSON.stringify({ ok: true }), { status: 200, headers: { 'content-type': 'application/json' } })
+    })
+
+    let captured: SubagentProvider | undefined
+    const { ctx } = mount()
+    const provide = Reflect.get(ctx, 'provide') as (name: string, value: unknown) => void
+    provide.call(ctx, 'subagents', {
+      registerProvider: (provider: SubagentProvider) => {
+        captured = provider
+        return () => {}
+      },
+    })
+    const parentCtx = new Context()
+    try {
+      await boot(ctx)
+      expect(typeof captured?.start).toBe('function')
+      await mountAgentLoopTestDependencies(parentCtx, { tools: { mode: 'native' } })
+      const harness = await mountAgentLoopTestHarness(parentCtx)
+      const parent = await harness.create(SessionId('s-hub-parent'), {}, {})
+      const makeReq = (): ResolvedSubagentStartRequest => ({
+        cwd: env.company,
+        agentPreset: 'vp-eng',
+        prompt: [{ type: 'text', text: 'check status' }],
+        parent,
+        signal: new AbortController().signal,
+        maxDepth: 2,
+      })
+
+      const run1 = await captured!.start!(makeReq())
+      const res1 = await run1.result
+      expect(res1.stopReason).toBe('completed')
+      const inbox = readCollaborationInboxState(env.company)
+      expect(inbox.kind).toBe('ok')
+      if (inbox.kind === 'ok') {
+        expect(inbox.snapshot.outboundConsults?.some(e => e.consultId === 'c-1' && e.toSeat === 'vp-eng')).toBe(true)
+      }
+
+      // Corrupt inbox forces updateCollaborationInbox to throw; consult still completes and logs warn
+      writeFileSync(join(env.company, '.dsh-company/collaboration-inbox.json'), '{corrupt')
+      const run2 = await captured!.start!(makeReq())
+      const res2 = await run2.result
+      expect(res2.stopReason).toBe('completed')
+      expect(readCollaborationInboxState(env.company).kind).toBe('invalid')
+      const hostLogPath = join(env.home, 'logs/company-host.log')
+      expect(readFileSync(hostLogPath, 'utf8')).toContain('outbound consult persistence failed')
+    } finally {
+      await parentCtx.fiber.dispose()
+      await ctx.fiber.dispose()
+    }
   })
 })

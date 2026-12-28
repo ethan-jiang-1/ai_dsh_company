@@ -6433,4 +6433,185 @@ describe('B3 · HQ 跨 scope 状态、错误态与席位路由（BUG-1189/1198/1
       host.remove()
     }
   })
+
+  it('covers useWorkspaceItems non-array fallback, multi-node missing selfSessionId enact notice, rule verify/revoke errors, and hq-loaders timer + throw fallbacks', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const viewerSeatsStore = makeMultiNodeViewer()
+    const hqStore = createHqSectionStore()
+    hqStore.select('overview')
+    let inboxCalls = 0
+    const readWorkspaceFile = vi.fn(async (_sid: SessionId, path: string) => {
+      if (path === '.dsh-company/collaboration-inbox.json') {
+        inboxCalls += 1
+        return { ok: false as const, reason: 'read-denied: missing' }
+      }
+      return { ok: false as const, reason: 'read-denied: missing' }
+    })
+    const workspaceFileExists = vi.fn(async () => {
+      throw new Error('exists-probe-boom')
+    })
+    const readCompanyDoc = vi.fn(async () => { throw new Error('charter-boom') })
+    const readPolicyLines = vi.fn(async () => { throw new Error('policy-boom') })
+    const runAction = vi.fn(async () => { throw new Error('action-boom') })
+    const recordHead = [
+      '---',
+      'kind: suggestion',
+      'targetRole: cfo',
+      'proposerRole: ceo',
+      'proposerKind: human',
+      'source: chairman',
+      'status: adopted',
+      'methodSlug: method-cfo-err',
+      'createdAt: 2026-12-06T01:00:00Z',
+      'decidedAt: 2026-12-06T01:00:00Z',
+      'expectation: Check margin',
+      '---',
+      'Check margin before signoff.',
+    ].join('\n')
+    const sessionsState = {
+      byId: {
+        'lead-x': { id: 'lead-x' as SessionId, origin: 'human', cwd: '/ws', updatedAt: 100, blank: false, projectionValues: { agentPreset: 'ceo' } },
+        // Subagent with self seat preset is ignored when selecting selfSessionId (line 447)
+        'sub-self': { id: 'sub-self' as SessionId, origin: 'subagent', parentId: 'lead-x', cwd: '/ws', updatedAt: 90, blank: false, projectionValues: { agentPreset: 'cfo' } },
+      },
+      projectionsBySession: {},
+    }
+    const render = () => createElement(CompanyHqPage, hqPageProps({
+      t: makeT(zh),
+      useHqSection: <S>(sel: (v: HqSection) => S) => sel(hqStore.store.getSnapshot()),
+      useWorkspaces: <S>(sel: (v: { readonly items: string; readonly archivedSessionIds: readonly string[] }) => S) =>
+        sel({ items: 'not-an-array', archivedSessionIds: [] }),
+      useAttentionItems: <S>(sel: (v: readonly unknown[]) => S) => sel([]),
+      selectSection: (next: HqSection) => { hqStore.select(next) },
+      returnToChat: vi.fn(),
+      openSession: vi.fn(),
+      useSessions: <S>(sel: (v: typeof sessionsState) => S) => sel(sessionsState),
+      sessions: { retain: vi.fn(), create: vi.fn() },
+      cultivationFiles: {
+        ...emptyCultivationFiles(),
+        listRecords: vi.fn(async () => ({ ok: true as const, names: ['r-err.md'] })),
+        readRecordHead: vi.fn(async () => recordHead),
+        readRecord: vi.fn(async () => ({ ok: true as const, eof: true, text: recordHead })),
+      },
+      cultivationActions: () => ({ run: runAction }),
+      followEvents: async function* () {},
+      readLedger: vi.fn(async () => ({ ok: true as const, eof: true, text: '' })),
+      readCatalog: vi.fn(async () => ({ ok: true as const, eof: true, text: '' })),
+      readWorkspaceFile,
+      workspaceFileExists,
+      readCompanyDoc,
+      readPolicyLines,
+      contextSources: vi.fn(emptyContextSources),
+      openContext: vi.fn(async () => ({ ok: true as const })),
+      openFinal: vi.fn(),
+      viewerSeatsStore,
+      startupStore: createStartupStore(),
+      loadStartup: vi.fn(async () => {}),
+      saveStartup: vi.fn(async () => ({ ok: true as const })),
+      resetStartup: vi.fn(async () => ({ ok: true as const })),
+      renderSlot: () => null,
+      SessionProvider: passthroughSessionProvider,
+    }))
+    const { host, root } = await mountHq(render())
+    try {
+      await act(async () => { await vi.advanceTimersByTimeAsync(0) })
+      const initialCalls = inboxCalls
+      expect(workspaceFileExists).toHaveBeenCalled()
+      expect(readCompanyDoc).toHaveBeenCalled()
+      expect(readPolicyLines).toHaveBeenCalled()
+      // 5s collaboration polling interval in multi-node mode (hq-loaders.ts line 121)
+      await act(async () => { await vi.advanceTimersByTimeAsync(5000) })
+      expect(inboxCalls).toBeGreaterThan(initialCalls)
+
+      // Missing selfSessionId in multi-node mode surfaces cultivationNeedSession feedback on enact
+      hqStore.select('cultivation')
+      await act(async () => { root.render(render()); await vi.advanceTimersByTimeAsync(0) })
+      const enactBtn = host.querySelector('[data-hq-enact-role="cfo"]') as HTMLButtonElement | null
+      expect(enactBtn).not.toBeNull()
+      await act(async () => { enactBtn!.click() })
+      expect(host.textContent).toContain(zh['toast.cultivationNeedSession'])
+
+      // Rule verify empty evidence + revoke thrown error set feedback message
+      hqStore.select('strategy')
+      await act(async () => { root.render(render()); await Promise.resolve(); await Promise.resolve() })
+      const verifyBtn = host.querySelector('[data-hq-rule-verify="r-err"]') as HTMLButtonElement | null
+      expect(verifyBtn).not.toBeNull()
+      await act(async () => { verifyBtn!.click() })
+      const confirmBtn = host.querySelector('[data-hq-rule-verify-confirm]') as HTMLButtonElement | null
+      expect(confirmBtn).not.toBeNull()
+      await act(async () => { confirmBtn!.click(); await Promise.resolve(); await Promise.resolve() })
+      expect(host.textContent).toContain(zh['hq.rules.verifyEvidenceRequired'])
+
+      const revokeBtn = host.querySelector('[data-hq-rule-revoke="method-cfo-err"]') as HTMLButtonElement | null
+      expect(revokeBtn).not.toBeNull()
+      await act(async () => { revokeBtn!.click(); await Promise.resolve(); await Promise.resolve() })
+      expect(host.textContent).toContain('action-boom')
+
+      // Verify with non-empty evidence throwing action-boom also sets feedback
+      await act(async () => { verifyBtn!.click() })
+      const verifyInput = host.querySelector('[data-hq-rule-verify-input]') as HTMLInputElement | null
+      expect(verifyInput).not.toBeNull()
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(verifyInput!, 'checked')
+        verifyInput!.dispatchEvent(new Event('input', { bubbles: true }))
+      })
+      const confirmBtn2 = host.querySelector('[data-hq-rule-verify-confirm]') as HTMLButtonElement | null
+      expect(confirmBtn2).not.toBeNull()
+      await act(async () => { confirmBtn2!.click(); await Promise.resolve(); await Promise.resolve() })
+      expect(host.textContent).toContain('action-boom')
+    } finally {
+      await act(async () => { root.unmount() })
+      host.remove()
+      warnSpy.mockRestore()
+      vi.useRealTimers()
+    }
+  })
+
+  it('hq-loaders treats empty inbox as non-malformed and omits unreadable problem on read-denied without workspaceFileExists', async () => {
+    const viewerSeatsStore = makeMultiNodeViewer()
+    const hqStore = createHqSectionStore()
+    hqStore.select('overview')
+    const s = { id: 's-empty-inbox' as SessionId, cwd: '/ws', blank: false, projectionValues: { agentPreset: 'ceo' } }
+    const render = (inboxRes: { ok: true; eof: true; text: string } | { ok: false; reason: string }) =>
+      createElement(CompanyHqPage, hqPageProps({
+        t: makeT(zh),
+        useHqSection: <S>(sel: (v: HqSection) => S) => sel(hqStore.store.getSnapshot()),
+        useAttentionItems: <S>(sel: (v: readonly unknown[]) => S) => sel([]),
+        selectSection: (next: HqSection) => { hqStore.select(next) },
+        returnToChat: vi.fn(),
+        openSession: vi.fn(),
+        useSessions: <S>(sel: (v: { byId: Record<string, unknown>; projectionsBySession: Record<string, unknown> }) => S) =>
+          sel({ byId: { 's-empty-inbox': s }, projectionsBySession: {} }),
+        sessions: { retain: vi.fn(), create: vi.fn() },
+        cultivationFiles: emptyCultivationFiles(),
+        cultivationActions: () => ({ run: vi.fn(async () => ({ ok: true as const, text: 'ok' })) }),
+        followEvents: async function* () {},
+        readLedger: vi.fn(async () => ({ ok: true as const, eof: true, text: '' })),
+        readCatalog: vi.fn(async () => ({ ok: true as const, eof: true, text: '' })),
+        readWorkspaceFile: vi.fn(async (_sid: SessionId, path: string) => (
+          path === '.dsh-company/collaboration-inbox.json' ? inboxRes : { ok: false as const, reason: 'read-denied: missing' }
+        )),
+        contextSources: vi.fn(emptyContextSources),
+        openContext: vi.fn(async () => ({ ok: true as const })),
+        openFinal: vi.fn(),
+        viewerSeatsStore,
+        startupStore: createStartupStore(),
+        loadStartup: vi.fn(async () => {}),
+        saveStartup: vi.fn(async () => ({ ok: true as const })),
+        resetStartup: vi.fn(async () => ({ ok: true as const })),
+        renderSlot: () => null,
+        SessionProvider: passthroughSessionProvider,
+      }))
+    const { host, root } = await mountHq(render({ ok: true, eof: true, text: '' }))
+    try {
+      await act(async () => { await Promise.resolve(); await Promise.resolve() })
+      expect(host.querySelector('[data-hq-inbox-problem]')).toBeNull()
+      await act(async () => { root.render(render({ ok: false, reason: 'read-denied: missing' })); await Promise.resolve(); await Promise.resolve() })
+      expect(host.querySelector('[data-hq-inbox-problem]')).toBeNull()
+    } finally {
+      await act(async () => { root.unmount() })
+      host.remove()
+    }
+  })
 })

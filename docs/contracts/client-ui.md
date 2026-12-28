@@ -1,13 +1,12 @@
 # Client UI 与 DSH 原生扩展架构（`src/client/`）
 
-> **读法**：修改浏览器端扩展架构、DSH 槽位注册、界面布局或样式约束时读。
-> 上游 = [architecture.md](../architecture.md)；模块导览 = [src/README](../../packages/company-pack/src/README.md)。
-> 决策检索：`pnpm notes:for packages/company-pack/src/client`；单点入口 =
-> [ts-align-phase2](../../notes/implemented/architecture/2026-12-08-ts-align-phase2-client-css-modules-and-domain-graph.md) ·
-> [client-static-guards](../../notes/implemented/testing/2026-11-23-client-static-guards-and-contract-sweep.md) ·
-> [hero-headline](../../notes/implemented/feature/2026-12-03-hero-headline-brand-customization.md) ·
-> [wave3-client-seams](../../notes/implemented/architecture/2026-12-05-defense-wave3-world-matrix-client-seams-and-dual-engine.md) ·
-> [dom-anchors](../../notes/implemented/architecture/2026-12-11-upstream-dom-anchors-single-home.md)。
+> 改浏览器扩展、槽位、布局或样式时读。上游 = [architecture.md](../architecture.md)；模块 = [src/README](../../packages/company-pack/src/README.md)；`pnpm notes:for packages/company-pack/src/client`。
+> [ts-align](../../notes/implemented/architecture/2026-12-08-ts-align-phase2-client-css-modules-and-domain-graph.md) ·
+> [guards](../../notes/implemented/testing/2026-11-23-client-static-guards-and-contract-sweep.md) ·
+> [hero](../../notes/implemented/feature/2026-12-03-hero-headline-brand-customization.md) ·
+> [w3](../../notes/implemented/architecture/2026-12-05-defense-wave3-world-matrix-client-seams-and-dual-engine.md) ·
+> [dom](../../notes/implemented/architecture/2026-12-11-upstream-dom-anchors-single-home.md) ·
+> [w1](../../notes/implemented/architecture/2026-12-28-wave1-client-host-seam-deepening.md)。
 
 ## 1. 装配、作用域与槽位
 

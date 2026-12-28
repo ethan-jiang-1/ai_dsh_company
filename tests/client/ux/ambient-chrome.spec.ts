@@ -2,11 +2,11 @@
 // 负例留证 2026-11-27：MotionCommandDock / HeroMotionOptions 去掉 isEmbeddedWorkshopSession 抑制 ⇒ HQ 内嵌培养工坊渲染顶层动议指挥带与 Hero 胶囊（BUG-393）；还原后绿。BUG-393
 // 负例留证 2026-11-27：HeroMotionOptions / MotionCommandDock 无条件 inputActions.setDraft 覆盖已有草稿 ⇒ 未发用户输入被静默抹掉（BUG-398）；
 // 先读 useInput draft 保留非空用户输入后绿。BUG-398
-// 负例留证 2026-11-27：ComposerStatusPill 缺失 embedded 守卫或 HeroMotionOptions 缺失 readCompanyRole 守卫 ⇒ 工坊露出底部胶囊且普通非公司会话曝光公司模板（BUG-400）；
+// 负例留证 2026-11-27：HeaderAttentionUtility 缺失 embedded 守卫 ⇒ 工坊露出顶栏待办角标（BUG-400）；
 // 补守卫与订阅后绿。BUG-400
-// 负例留证 2026-11-27：HeaderAttentionUtility / ComposerStatusPill 只绑定活体 registry 而非 merged observable ⇒ 刷新后有历史待批时仍报待办 0 / 就绪（BUG-404）；
+// 负例留证 2026-11-27：HeaderAttentionUtility 只绑定活体 registry 而非 merged observable ⇒ 刷新后有历史待批时仍报待办 0 / 就绪（BUG-404）；
 // 接入合并源后绿。BUG-404
-/** Wave S1：全局 Toast、页头/侧栏角标、Hero 速启、动议指挥带与脚手栏组件测试。 */
+/** Wave S1：全局 Toast、页头/侧栏角标与动议指挥带组件测试。 */
 import { act, createElement, Fragment, type ComponentProps, type ReactNode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -20,7 +20,6 @@ import {
 } from '../../../packages/company-pack/src/client/ux/company-toast.tsx'
 import { isEmbeddedWorkshopSession, registerEmbeddedWorkshopSession } from '../../../packages/company-pack/src/client/contract/workshop-sessions.ts'
 import {
-  ComposerStatusPill,
   HeaderAttentionUtility,
   MotionCommandDock,
   SidebarFooterCompanyAction,
@@ -38,13 +37,11 @@ type ToastProps = ComponentProps<typeof CompanyToastOverlay>
 type HeaderProps = ComponentProps<typeof HeaderAttentionUtility>
 type FooterProps = ComponentProps<typeof SidebarFooterCompanyAction>
 type DockProps = ComponentProps<typeof MotionCommandDock>
-type StatusPillProps = ComponentProps<typeof ComposerStatusPill>
 type HookInput<P> = { [K in keyof P]?: K extends 'sessionId' ? string : K extends 'useSessions' | 'useInput' | 'input' | 'inputActions' | 'session' ? unknown : P[K] }
 const toastProps = (p: Partial<ToastProps>): ToastProps => p as ToastProps
 const headerProps = (p: HookInput<HeaderProps>): HeaderProps => p as HeaderProps
 const footerProps = (p: Partial<FooterProps>): FooterProps => p as FooterProps
 const dockProps = (p: HookInput<DockProps>): DockProps => p as DockProps
-const statusPillProps = (p: HookInput<StatusPillProps>): StatusPillProps => p as StatusPillProps
 
 function useHookFrom<T>(obs: { getSnapshot(): T }) {
   return <S>(sel: (v: T) => S) => sel(obs.getSnapshot())
@@ -117,7 +114,7 @@ describe('CompanyToastOverlay · .set() 状态源与全局通知', () => {
   })
 })
 
-describe('Header / Footer / Hero / MotionDock / ComposerDock', () => {
+describe('Header / Footer / MotionDock', () => {
   it('在公司角色与挂起待办变化时渲染双语状态并响应点击动作 · BUG-550', () => {
     const reg = createAttentionRegistry()
     const obs = asAttentionObservable(reg)
@@ -177,13 +174,6 @@ describe('Header / Footer / Hero / MotionDock / ComposerDock', () => {
         focusComposer,
         t: tZh,
       })),
-      createElement(ComposerStatusPill, statusPillProps({
-        sessionId: 's1',
-        useSessions: useSessionsCompany,
-        useAttentionItems: useHookFrom(obs),
-        openTab,
-        t: tEn,
-      })),
     ))
 
     const pickMenuItem = (triggerSelector: string, label: string): void => {
@@ -217,8 +207,6 @@ describe('Header / Footer / Hero / MotionDock / ComposerDock', () => {
     expect(focusComposer).toHaveBeenCalledTimes(1)
     pickMenuItem('[data-company-checks-menu]', zh['dock.action.attention'].replace('{count}', '1'))
     expect(focusComposer).toHaveBeenCalledTimes(1)
-    const composerBtn = container.querySelector('[data-company-composer-dock] button, [data-company-composer-dock] [role="button"]') as HTMLElement | null
-    act(() => { composerBtn?.click() })
     expect(openTab).toHaveBeenCalledWith('company-attention')
     expect(openTab).toHaveBeenCalledWith('company-board')
 
@@ -248,18 +236,12 @@ describe('Header / Footer / Hero / MotionDock / ComposerDock', () => {
       createElement(MotionCommandDock, dockProps({ sessionId: 's2', inputActions: { setDraft }, useSessions: useSessionsOther, useAttentionItems: useHookFrom(obs), openTab, onRunPreDeliveryCheck, t: tEn })),
       createElement(MotionCommandDock, dockProps({ sessionId: 's1', inputActions: { setDraft }, useSessions: useSessionsBlank, useAttentionItems: useHookFrom(obs), openTab, onRunPreDeliveryCheck, t: tEn })),
       createElement(MotionCommandDock, dockProps({ sessionId: 's-casual', inputActions: { setDraft }, useSessions: useSessionsCasualCeo, useAttentionItems: useHookFrom(obs), openTab, onRunPreDeliveryCheck, t: tEn })),
-      createElement(ComposerStatusPill, statusPillProps({ sessionId: 's2', useSessions: useSessionsOther, useAttentionItems: useHookFrom(obs), openTab, t: tEn })),
-      createElement(ComposerStatusPill, statusPillProps({ sessionId: 's1', useSessions: useSessionsCompany, useAttentionItems: useHookFrom(obs), openTab, t: tEn })),
       createElement(HeaderAttentionUtility, headerProps({ sessionId: 's1', useAttentionItems: useHookFrom(obs), openTab, t: tEn })),
     ))
     expect(container.querySelector('[data-company-header-attention]')).toBeNull()
     expect(container.querySelector('[data-company-motion-dock]')).toBeNull()
-    expect(container.querySelector('[data-company-composer-dock]')?.textContent).toBe(en['roles.ceo.short'])
-    const idleComposerPill = container.querySelector('[data-company-composer-dock] button, [data-company-composer-dock] [role="button"]') as HTMLElement | null
-    act(() => { idleComposerPill?.click() })
-    expect(openTab).toHaveBeenCalledWith('company-board')
 
-    // BUG-393 + BUG-400：内嵌培养工坊会话隐藏顶层 MotionCommandDock 与 ComposerStatusPill
+    // BUG-393 + BUG-400：内嵌培养工坊会话隐藏顶层 MotionCommandDock
     const releaseWorkshop = registerEmbeddedWorkshopSession(asSessionId('s-workshop'))
     try {
       const { container: wsBox } = mountDom(createElement(
@@ -275,17 +257,8 @@ describe('Header / Footer / Hero / MotionDock / ComposerDock', () => {
           onRunPreDeliveryCheck,
           t: tZh,
         })),
-        createElement(ComposerStatusPill, statusPillProps({
-          sessionId: 's-workshop',
-          useSessions: (sel: (v: { projectionsBySession: Record<string, { values: Record<string, unknown> }> }) => unknown) =>
-            sel({ projectionsBySession: { 's-workshop': { values: { agentPreset: 'ceo' } } } }),
-          useAttentionItems: useHookFrom(obs),
-          openTab,
-          t: tZh,
-        })),
       ))
       expect(wsBox.querySelector('[data-company-motion-dock]')).toBeNull()
-      expect(wsBox.querySelector('[data-company-composer-dock]')).toBeNull()
     } finally {
       act(() => { releaseWorkshop() })
     }
@@ -338,40 +311,27 @@ describe('Header / Footer / Hero / MotionDock / ComposerDock', () => {
     const mergedObs = { getSnapshot: () => [{ kind: 'approval' as const }] }
 
     const { container } = mountDom(createElement(
-      Fragment,
-      null,
-      createElement(ComposerStatusPill, statusPillProps({
+      HeaderAttentionUtility,
+      headerProps({
         sessionId: 's-dyn',
         useSessions: useSessionsCompany,
         useAttentionItems: useHookFrom(mergedObs),
         openTab: vi.fn(),
         t: makeT(zh),
-      })),
-      createElement(HeaderAttentionUtility, headerProps({
-        sessionId: 's-dyn',
-        useSessions: useSessionsCompany,
-        useAttentionItems: useHookFrom(mergedObs),
-        openTab: vi.fn(),
-        t: makeT(zh),
-      })),
+      }),
     ))
 
-    expect(container.querySelector('[data-company-composer-dock]')).not.toBeNull()
+    expect(container.querySelector('[data-company-header-attention]')).not.toBeNull()
     expect(container.textContent).toContain('待办 1')
-    const pillBtn = container.querySelector('[data-company-composer-dock] button') as HTMLButtonElement | null
-    expect(pillBtn?.getAttribute('aria-label')).toContain('待办')
-    expect(pillBtn?.getAttribute('title')).toContain('CEO')
 
     let release: (() => void) | undefined
     act(() => {
       release = registerEmbeddedWorkshopSession(asSessionId('s-dyn'))
     })
-    expect(container.querySelector('[data-company-composer-dock]')).toBeNull()
     expect(container.querySelector('[data-company-header-attention]')).toBeNull()
     act(() => {
       release?.()
     })
-    expect(container.querySelector('[data-company-composer-dock]')).not.toBeNull()
     expect(container.querySelector('[data-company-header-attention]')).not.toBeNull()
 
     // 未注入 onRunPreDeliveryCheck 时，点交付前复核平滑回退打开阅卷档案，且零半截命令写入

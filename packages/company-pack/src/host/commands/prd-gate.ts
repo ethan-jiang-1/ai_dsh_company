@@ -31,6 +31,7 @@ import { formatDeliveryProblems, loadDeliveryRulesForMode } from './delivery-com
 import { buildReqCheckOptions, isCustomLayeredProductType, resolveProductTypeFromTexts, validateProductTypeLayers } from './req-command.ts'
 import { companyLogger, recordCompanySessionTrace, type PresentGateTrace } from '../logging/host-observability.ts'
 import { errorMessage } from '../../lib/shared/error-message.ts'
+import { attachHostToolGuard } from '../shared/tool-guard-attach.ts'
 
 /** 闸门只读这次调用的几件事（结构最小面，测试可直接构造）。 */
 export interface GateToolCall {
@@ -722,10 +723,6 @@ interface WorkingDirectorySyncLike {
   readonly get?: (session: unknown) => string
 }
 
-interface GuardToolsFace {
-  readonly guard?: (fn: (exec: unknown) => string | undefined) => () => void
-}
-
 interface GuardExecutionLike {
   readonly name: string
   readonly arguments: unknown
@@ -817,17 +814,5 @@ export function registerPrdGate(ctx: Context, overrides: Partial<PrdGateDeps> = 
     }
   }
 
-  const lookup = (ctx as { get?: (name: string) => unknown }).get
-  const tools = typeof lookup === 'function' ? lookup.call(ctx, 'tools') as GuardToolsFace | undefined : undefined
-  if (typeof tools?.guard === 'function') {
-    tools.guard(evaluatePrdGuard)
-    return
-  }
-
-  if (typeof (ctx as { on?: unknown }).on === 'function') {
-    ctx.on('tools/pre-execute', async (exec, next): Promise<PreToolDecision> => {
-      const reason = evaluatePrdGuard(exec)
-      return reason === undefined ? await next() : { kind: 'deny', reason }
-    })
-  }
+  attachHostToolGuard(ctx, evaluatePrdGuard)
 }

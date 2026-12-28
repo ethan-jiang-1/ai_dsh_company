@@ -21,15 +21,11 @@ import {
 } from './presented-ledger-legacy.ts'
 import { rawSessionHeaderCwd } from '../../lib/shared/session-header.ts'
 import { ledgerText, type LedgerLang } from './ledger-language.ts'
-import { readCompanyFile, companyFileProblem, writeCompanyAtomic } from '../run-bundle/company-root.ts'
+import { readCompanyFile, companyFileProblem } from '../run-bundle/company-root.ts'
 import { canonicalPath } from '../run-bundle/paths.ts'
-import { readCatalog } from './catalog-state.ts'
-import { writeFailureClause } from '../fs/write-failure.ts'
-import { errorMessage } from '../../lib/shared/error-message.ts'
 import {
   cloneOwnBoolMap,
   cloneOwnStringMap,
-  parsePresentedLedgerRecord,
   type PresentedLedger,
   type PresentedLedgerState,
 } from './presented-schema.ts'
@@ -38,22 +34,6 @@ export { cloneOwnBoolMap, cloneOwnStringMap, type PresentedLedger, type Presente
 /** Compute lowercase hex sha256 digest of a UTF-8 deliverable text. */
 export function sha256Text(text: string): string {
   return createHash('sha256').update(text, 'utf8').digest('hex')
-}
-
-export const PRESENTED_LEDGER_REL = RUN_BUNDLE_PATHS.presented
-export const presentedLedgerPath = (workspace: string): string => join(workspace, PRESENTED_LEDGER_REL)
-
-export function readPresentedLedger(workspace: string): PresentedLedgerState {
-  const path = presentedLedgerPath(workspace)
-  const read = readCompanyFile(workspace, RUN_BUNDLE_PATHS.presented)
-  if (read.kind === 'missing') return { status: 'missing', path }
-  if (read.kind === 'unsafe') return { status: 'corrupt', path, error: '账本路径不安全（symlink/目录/越界），拒绝读取' }
-  try {
-    const raw: unknown = JSON.parse(read.text)
-    return parsePresentedLedgerRecord(raw, path)
-  } catch (error) {
-    return { status: 'corrupt', path, error: errorMessage(error) }
-  }
 }
 
 export function emptyPresentedLedger(now: Date = new Date()): PresentedLedger {
@@ -81,10 +61,6 @@ export function presentedFinalDrift(ledger: PresentedLedger, rel: string, curren
   return actual === recorded
     ? { status: 'match', recorded, actual }
     : { status: 'drift', recorded, actual }
-}
-
-export function writePresentedLedger(companyHome: string, ledger: PresentedLedger): void {
-  writeCompanyAtomic(companyHome, RUN_BUNDLE_PATHS.presented, `${JSON.stringify(ledger, null, 2)}\n`)
 }
 
 function ownBool(map: Readonly<Record<string, boolean>> | undefined, key: string): boolean | undefined {
@@ -178,33 +154,6 @@ export interface LedgerBootstrap {
 }
 
 /**
- * 启动时准备账本：ok 直接用；missing 从旧索引迁移（保住 false），没有索引则给空账本并标记回扫；
- * corrupt/unsupported 保留原文件、不覆盖，交调用方告警。
- * @param companyHome - 公司盘根。
- */
-export function ensurePresentedLedger(companyHome: string, now: Date = new Date()): LedgerBootstrap {
-  const state = readPresentedLedger(companyHome)
-  if (state.status === 'ok') return { ledger: state.ledger, needsScan: false, migrated: false }
-  if (state.status === 'missing') {
-    const legacy = readCatalog(companyHome)
-    if (legacy !== null) {
-      const ledger = presentedFromLegacyCatalog(legacy)
-      writePresentedLedger(companyHome, ledger)
-      return { ledger, needsScan: true, migrated: true }
-    }
-    return { ledger: emptyPresentedLedger(now), needsScan: true, migrated: false }
-  }
-  return {
-    ledger: emptyPresentedLedger(now),
-    needsScan: false,
-    migrated: false,
-    warning: state.status === 'unsupported'
-      ? `presented 审计账本 schema ${String(state.schema)} 高于本包支持（${state.path}）；已保留原文件，presented 暂按未核处理`
-      : `presented 审计账本损坏（${state.path}：${state.error}）；已保留原文件，presented 暂按未核处理`,
-  }
-}
-
-/**
  * 从账本取一条：path 优先；false 只认精确 path 或目录级 veto；true 只按**目录域**延续。
  *
  * BUG-707：meta 里的自定义 slug 不是目录域，不能给「同 slug 的另一目录」盖 presented=true——
@@ -257,26 +206,6 @@ function presentedSlugOf(companyHome: string, rootRel: string, dirName: string):
     if (slug !== '') return slug
   }
   return slugFromDirName(dirName)
-}
-
-/** 记录一次 live present；损坏/未来账本不覆盖，返回 warning 给 host。 */
-export function recordPresented(
-  companyHome: string,
-  observation: PresentedObservation,
-  now: Date = new Date(),
-): { readonly ledger?: PresentedLedger; readonly warning?: string } {
-  const state = readPresentedLedger(companyHome)
-  if (state.status === 'corrupt' || state.status === 'unsupported') {
-    return {
-      warning: state.status === 'unsupported'
-        ? `presented 账本 schema ${String(state.schema)} 高于本包支持，本次 present 不写账本`
-        : `presented 账本损坏（${state.error}），本次 present 不写账本`,
-    }
-  }
-  const base = state.status === 'ok' ? state.ledger : ensurePresentedLedger(companyHome, now).ledger
-  const ledger = mergePresented(base, observation, now)
-  writePresentedLedger(companyHome, ledger)
-  return { ledger }
 }
 
 /**
@@ -415,42 +344,6 @@ export function applyAuditToLedger(
     next = { ...next, dirVeto: setOwnDictFlag(next.dirVeto, dirName, false) }
   }
   return next
-}
-
-/**
- * 人侧交付审计：把一条 final.md 的 presented 结论写进账本（true/false），再重生成索引。
- * 这是 `presented=false` 的第一入口；不再要求用户手改 JSON。
- * @param companyHome - 公司盘根。
- * @param rawPath - 工作区相对路径（也接受公司盘内绝对路径）。
- * @param presented - 审计结论。
- * @param now - 时钟（测试注入）。
- */
-export function setPresentedAudit(
-  companyHome: string,
-  rawPath: string,
-  presented: boolean,
-  now: Date = new Date(),
-): { readonly ledger?: PresentedLedger; readonly path?: string; readonly warning?: string } {
-  const resolved = auditRelPath(companyHome, rawPath)
-  if (resolved.rel === undefined) return { warning: resolved.warning ?? '审计路径不合法' }
-  const rel = resolved.rel
-  const targetProblem = auditTargetProblem(companyHome, rel)
-  if (targetProblem !== undefined) return { warning: targetProblem }
-  const state = readPresentedLedger(companyHome)
-  if (state.status === 'corrupt' || state.status === 'unsupported') {
-    return { warning: state.status === 'unsupported'
-      ? `presented 账本 schema ${String(state.schema)} 高于本包支持，未写`
-      : `presented 账本损坏（${state.error}），未写` }
-  }
-  const base = state.status === 'ok' ? state.ledger : ensurePresentedLedger(companyHome, now).ledger
-  const next = applyAuditToLedger(companyHome, base, rel, presented, now)
-  try {
-    writePresentedLedger(companyHome, next)
-  } catch (error) {
-    // BUG-651：不把 Node 原始消息（含主机绝对路径与临时文件名）拼进用户可见回执。
-    return { warning: `审计未写账本：${writeFailureClause(error, zh => zh)}` }
-  }
-  return { ledger: next, path: rel }
 }
 
 /**

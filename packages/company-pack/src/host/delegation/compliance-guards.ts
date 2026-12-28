@@ -34,7 +34,7 @@ import {
   isDeliverableFileSquat,
   isMutatingToolCall,
 } from '../fs/workspace-fence-rules.ts'
-import { injectEachAgent } from '../run-bundle/for-each-agent.ts'
+import { attachAgentToolGuard } from '../shared/tool-guard-attach.ts'
 
 const COMPANY_ROLE_SET = new Set(['ceo', 'cmo', 'vp-eng', 'vp-sales', 'coo', 'cfo'])
 
@@ -103,10 +103,6 @@ const ROLE_ALIASES: ReadonlyMap<string, string> = new Map(Object.entries({
   cfo: 'cfo',
   ceo: 'ceo',
 }))
-
-interface GuardTools {
-  guard(guard: (exec: ToolExecutionView) => string | undefined): () => void
-}
 
 /** Structural minimum consumed from `@deepseek-ai/dsh-tools` `ToolExecution`. */
 export interface ToolExecutionView {
@@ -816,9 +812,8 @@ export function registerComplianceGuards(ctx: Context, options: { readonly works
     preExistingAgents.clear()
   })
 
-  injectEachAgent<AgentLike>(ctx, ['tools'], (scope, agent) => {
-    const preset = composedPresetOf(scope) ?? composedPresetOf(agent.ctx)
-    if (!isCompanyScopedPreset(preset)) return
+  attachAgentToolGuard(ctx, (scope, agent, preset) => {
+    if (!isCompanyScopedPreset(preset)) return undefined
     const guardLog = companyLogger(ctx, 'compliance-guard')
     const isProducer = preset === 'quality-loop-producer'
     // 仅对新创建的 producer 预标运行态（热重载扫描到的既有驻留 idle producer 不预标，等 turn/start 再入集）。
@@ -843,11 +838,9 @@ export function registerComplianceGuards(ctx: Context, options: { readonly works
         sameStepProduceCallers.delete(agent)
       }
     })
-    const getTools = Reflect.get(scope, 'get') as ((name: string) => unknown) | undefined
-    const tools = typeof getTools === 'function' ? getTools.call(scope, 'tools') as GuardTools | undefined : undefined
-    if (tools?.guard === undefined) return
 
-    scope.effect(() => tools.guard((exec) => {
+    return (rawExec) => {
+      const exec = rawExec as ToolExecutionView
       try {
         const targetAgent = exec.agent ?? agent
         const livePreset = composedPresetOf(targetAgent.ctx) ?? composedPresetOf(scope) ?? preset
@@ -905,6 +898,6 @@ export function registerComplianceGuards(ctx: Context, options: { readonly works
         }
         return 'Compliance guard encountered an internal error and blocked this tool call (fail-closed); inspect host logs and retry.'
       }
-    }))
+    }
   })
 }

@@ -63,12 +63,6 @@
 .wk-deliverable-meta { flex: 1 0 100%; color: var(--dsw-alias-label-secondary); font-size: 12px; }
 .wk-deliverable-list .wk-row-summary { grid-area: summary; width: 100%; min-width: 0; }
 .wk-deliverable-open { grid-area: action; justify-self: end; align-self: start; }
-/* 用量 */
-.wk-usage-total { font-size: 20px; font-variant-numeric: tabular-nums; }
-.wk-usage-row { margin: 8px 0; max-width: 32rem; }
-.wk-usage-head { display: flex; justify-content: space-between; font-size: 12px; color: var(--dsw-alias-label-secondary); }
-.wk-bar { height: 6px; border-radius: 3px; background: var(--dsw-alias-bg-module-platform); overflow: hidden; margin-top: 4px; }
-.wk-bar-fill { height: 100%; background: var(--dsw-alias-state-business-primary); }
 /* DAG */
 /* 画布自适应栏宽（2026-09-28 两轮试用反馈）：缩放走**组件内联的 transform: scale()**
    （company-panels.tsx 按容器实测宽算系数，0.75 触底后内盒超宽由容器横向滚动接管）。

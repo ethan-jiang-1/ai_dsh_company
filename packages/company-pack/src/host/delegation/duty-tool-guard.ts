@@ -6,7 +6,6 @@
  * owner 会话仍按 vendor 默认语义。
  */
 import type { Context } from '@deepseek-ai/cordis'
-import type { PreToolDecision } from '@deepseek-ai/dsh-tools'
 import { isDutySessionId } from '../../lib/company/duty-session.ts'
 import {
   DUTY_ASK_TIMEOUT_MAX_SECONDS,
@@ -17,6 +16,7 @@ import {
 } from '../company-node/duty-tools.ts'
 import { companyWriteBlockReason, companyWriteBlockReasonEn } from '../run-bundle/write-gate.ts'
 import { targetWorkspaceWriteBlockReason } from '../run-bundle/bundle-manifest.ts'
+import { attachHostToolGuard } from '../shared/tool-guard-attach.ts'
 
 /** 值班咨询/等待上限（秒），与 `duty-tools.ts` 保持单一事实源。 */
 export const DUTY_ASK_USER_TIMEOUT_MAX_SECONDS = DUTY_ASK_TIMEOUT_MAX_SECONDS
@@ -39,10 +39,6 @@ interface DutyToolGuardExecution {
       readonly header?: { readonly id?: unknown; readonly cwd?: unknown }
     }
   }
-}
-
-interface GuardToolsFace {
-  guard?(fn: (exec: unknown) => string | undefined): () => void
 }
 
 /** 判一次调用；返回拒绝原因，`undefined` = 放行。纯函数，供接线与直测。 */
@@ -83,24 +79,6 @@ export function dutyToolDenyReason(
 /** 注册同步单调的 duty 工具守卫；`tools.guard` 缺席时退回 `tools/pre-execute`，经 `ctx.effect` 管理卸载。 */
 export function registerDutyToolGuard(ctx: Context, options: DutyToolGuardOptions = {}): void {
   const evaluate = (exec: unknown): string | undefined => dutyToolDenyReason(exec as DutyToolGuardExecution, options)
-  const lookup = (ctx as { get?: (name: string) => unknown }).get
-  const tools = typeof lookup === 'function' ? lookup.call(ctx, 'tools') as GuardToolsFace | undefined : undefined
-  const register = (dispose: unknown): void => {
-    if (typeof dispose !== 'function') return
-    // BUG-984：将 disposer 交给 ctx.effect 管理，避免 HMR 反复叠加守卫泄漏。
-    if (typeof (ctx as { effect?: unknown }).effect === 'function') {
-      ctx.effect(() => () => { (dispose as () => void)() })
-    }
-  }
-  if (typeof tools?.guard === 'function') {
-    register(tools.guard(evaluate))
-    return
-  }
-  if (typeof (ctx as { on?: unknown }).on === 'function') {
-    const dispose = ctx.on('tools/pre-execute', async (exec, next): Promise<PreToolDecision> => {
-      const reason = evaluate(exec)
-      return reason === undefined ? await next() : { kind: 'deny', reason }
-    })
-    register(dispose)
-  }
+  // BUG-984：disposer 经 attachHostToolGuard 交给 ctx.effect 管理，避免 HMR 反复叠加守卫泄漏。
+  attachHostToolGuard(ctx, evaluate)
 }

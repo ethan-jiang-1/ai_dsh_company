@@ -1,6 +1,5 @@
 .wk-ux-header-badge,
 .wk-ux-footer-action,
-.wk-composer-status,
 .wk-ux-action-wrap,
 .wk-doc-actions {
   display: inline-flex;
@@ -14,7 +13,6 @@
 }
 .wk-ux-header-badge button,
 .wk-ux-footer-action button,
-.wk-composer-status > *,
 .wk-ux-action-wrap button,
 .wk-doc-actions button {
   flex-shrink: 0;

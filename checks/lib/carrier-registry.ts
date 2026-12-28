@@ -94,14 +94,6 @@ export const CARRIERS: CarrierEntry[] = [
     coveredBy: 'company-root-safety',
   },
   {
-    id: 'presented.write',
-    module: 'packages/company-pack/src/host/ledger/presented-ledger.ts',
-    symbol: 'writePresentedLedger',
-    kind: 'writer',
-    companyRoot: true,
-    coveredBy: 'company-root-safety',
-  },
-  {
     id: 'startup.write',
     module: 'packages/company-pack/src/host/startup/startup-store.ts',
     symbol: 'writeStartupSettings',

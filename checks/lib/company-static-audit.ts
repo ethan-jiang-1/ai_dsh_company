@@ -354,8 +354,8 @@ export const HOST_CJK_RATCHET = new Map<string, number>([
   // 7（2026-11-24）：BUG-377 missing 账本沿用快照的告警句。
   ['packages/company-pack/src/host/ledger/governance-export.ts', 7],
   ['packages/company-pack/src/host/ledger/presented-domain.ts', 18],
-  // 22（2026-12-27）：收紧盈余（原 31，BUG-357 复审 dirSlugs 校验句 + BUG-383 dirVeto 注释/校验句）。
-  ['packages/company-pack/src/host/ledger/presented-ledger.ts', 22],
+  // 5（2026-12-28）：H2 移除旧 workspace 文件账本 7 个导出后收紧（原 22）。
+  ['packages/company-pack/src/host/ledger/presented-ledger.ts', 5],
   ['packages/company-pack/src/host/prompt/contracts.ts', 1],
   ['packages/company-pack/src/host/prompt/delegation-contracts.ts', 1],
   ['packages/company-pack/src/host/prompt/handbook.ts', 7],

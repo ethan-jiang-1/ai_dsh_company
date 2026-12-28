@@ -67,7 +67,6 @@
 | tests/checks/audit-scripts.test.ts | 7 | 422、1148、1169、1170、1176、1177、1178 |
 | tests/checks/round7-r8-ops.test.ts | 7 | 1126、1127、1129、1130、1132、1139、1144 |
 | tests/client/startup/startup-handlers.spec.ts | 7 | 297、314、394、451、864、1051、1240 |
-| tests/client/tabs/company-panels.spec.ts | 7 | 027、277、278、336、354、358、401 |
 | tests/client/ux/company-guide.spec.ts | 7 | 593、618、644、666、1106、1251、1256 |
 | tests/client/ux/inline-coaching-overlay.spec.ts | 7 | 628、670、673、691、692、829、1048 |
 | tests/host/commands/settings-command.spec.ts | 7 | 121、133、338、511、677、1051、1240 |
@@ -81,6 +80,7 @@
 | tests/tools/company-static-audit.spec.ts | 7 | 340、867、926、927、928、929、1175 |
 | tests/checks/deploy-scripts.test.ts | 6 | 806、830、847、865、1123、1125 |
 | tests/client/cultivation/cultivation-copy.spec.ts | 6 | 335、340、391、405、579、639 |
+| tests/client/tabs/company-panels.spec.ts | 6 | 027、277、278、336、354、358 |
 | tests/client/tabs/dag-panel.spec.ts | 6 | 337、395、397、418、585、1246 |
 | tests/client/ux/board-decision-card.spec.ts | 6 | 604、625、1201、1202、1237、1238 |
 | tests/client/ux/company-triggers-shortcuts.spec.ts | 6 | 399、414、486、556、602、618 |
@@ -704,7 +704,7 @@
 | 398 | 2026-11-15 | tests/client/tabs/deliverables-tab-states.spec.ts；tests/client/tabs/panel-frame.spec.ts；tests/client/ui/client-css.spec.ts；tests/client/ux/ambient-chrome.spec.ts；tests/client/ux/company-hq.spec.ts |
 | 399 | 2026-11-15 | tests/client/ux/company-hq.spec.ts；tests/client/ux/company-triggers-shortcuts.spec.ts；tests/client/ux/company-turn-tail.spec.ts |
 | 400 | 2026-11-15 | tests/client/cultivation/cultivation-board-actions.spec.ts；tests/client/cultivation/cultivation-context-picker.spec.ts；tests/client/cultivation/cultivation-data.spec.ts；tests/client/startup/command-scope-hint.spec.ts；tests/client/ux/ambient-chrome.spec.ts |
-| 401 | 2026-11-15 | tests/client/tabs/company-panels.spec.ts；tests/client/ux/signoff-card.spec.ts；tests/client/wiring/attention.spec.ts；tests/client/wiring/error-relay.spec.ts；tests/client/wiring/error-ring.spec.ts |
+| 401 | 2026-11-15 | tests/client/ux/signoff-card.spec.ts；tests/client/wiring/attention.spec.ts；tests/client/wiring/error-relay.spec.ts；tests/client/wiring/error-ring.spec.ts |
 | 402 | 2026-11-15 | tests/client/ui/client-css.spec.ts |
 | 403 | 2026-11-15 | tests/client/tabs/panel-frame.spec.ts；tests/client/ui/client-css.spec.ts；tests/client/ux/company-hq.spec.ts；tests/client/ux/company-hub-tabs.spec.ts；tests/client/wiring/instance-guard.spec.ts |
 | 404 | 2026-11-15 | tests/client/cultivation/cultivation-board-actions.spec.ts；tests/client/ux/ambient-chrome.spec.ts；tests/client/wiring/attention-source.spec.ts |

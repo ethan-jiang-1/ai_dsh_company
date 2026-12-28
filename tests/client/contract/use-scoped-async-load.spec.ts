@@ -172,5 +172,16 @@ describe('useScopedAsyncLoad', () => {
 
     await probe.rerender({ scopeKey: 's-off', enabled: false, load: loadAbort, onError })
     expect(probe.observed.at(-1)).toEqual({ status: 'ready', scopeKey: 's-off', data: 'fallback' })
+
+    // Re-enabling on the same scopeKey with keepDataOnRefresh: true must transition to loading, not stay on fallback.
+    const dReenable = deferred<string>()
+    const loadReenable = vi.fn(() => dReenable.promise)
+    await probe.rerender({ scopeKey: 's-off', enabled: true, keepDataOnRefresh: true, load: loadReenable, onError })
+    expect(probe.observed.at(-1)).toEqual({ status: 'loading', scopeKey: 's-off' })
+    await act(async () => {
+      dReenable.resolve('fresh-after-enable')
+      await dReenable.promise
+    })
+    expect(probe.observed.at(-1)).toEqual({ status: 'ready', scopeKey: 's-off', data: 'fresh-after-enable' })
   })
 })

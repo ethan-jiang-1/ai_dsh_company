@@ -26,9 +26,9 @@
   - `contract/` —— Layer 0：`company-data-plane`、`use-company-data`、`deliverables-index`、`workspace-text`、`session-source`、`company-session-adapters`、`float-geometry`、`hub-subview-store`、`tab-copy`、`cultivation-actions|data|context-data`、`startup-store`、`read-limits`、`team-tool-keys`、`context-wiring`、`company-slot-register`、`attention-registry`/`attention-history`、`workshop-sessions`、`scoped-store`、`global-style-mount`、`pane-role`、`dom-anchors`、`cx`、`RoleBadge`、`PanelFrame`、`tab-icons` 等共享契约与横切原语。
   - `wiring/` —— 运行期组合与副作用：`attention-observers`、`member-navigation`、`title-state`、`instance-guard`、`error-ring`、`sidebar-tree-keyboard`、`delegation-keys`、`dock-tab-strip-in-view`、`new-session-focus-return`、`session-archive-fallback`。
   - `ui/` —— 共用视觉件：`global.css`（全局宿主选择器 + `:root`）、`Brand`、`Brand.module.css`、`DelegationCard` / `TeamToolCard`、`delegation-cards.module.css`。
-  - `tabs/` —— 页签面：`company-tabs`、`company-panels`（看板/依赖图/在场/用量）、`company-hub-tabs`
+  - `tabs/` —— 页签面：`company-tabs`、`company-panels`（看板/依赖图）、`company-hub-tabs`
     （右栏 2 合一聚合页签 `OpsHubTab` 作战室 / `ArchiveHubTab` 档案室 + `CompanyTabMenuItems`）、
-    `company-tab-registration`（2 常驻页签目录 + `sidebar.right.tab.menu.item`）、`DeliverablesTab` / `LedgerTab` / `AttentionTab` / `DelegationFlowPanel` / `TasksPanel` / `live-matter-desk`。
+    `company-tab-registration`（2 常驻页签目录 + `sidebar.right.tab.menu.item`）、`DeliverablesTab` / `LedgerTab` / `AttentionTab` / `DelegationFlowPanel` / `live-matter-desk`。
   - `ux/` —— DSH 原生 L0/L1 高阶扩展：
     - `register-s1-ux`..`register-s4-ux`（四波槽装配）、`surface-purification`（Layer 0 四处 `priority: -1` 零 CSS 遮蔽）、`ambient-chrome`（推进态直接「交付前复核 / 阅卷档案 / 本案现场」菜单与顶栏按需待办角标；零半截斜杠命令注入）；
     - `board-decision-card`（闸门 A：`conversation.composer` `priority: -1` 董事会分歧拍板桌，100% 复用 `ctx.userQuestions` 且对普通提问/`plan-review` 零劫持）、`signoff-card`（闸门 B：`request_signoff` 红线标尺/高管立场/最小化/「退回并说明条件」先审计后预填）；

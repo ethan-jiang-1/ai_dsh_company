@@ -424,7 +424,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
   )
   const getSharedHistory = useCallback(() => sharedHistory?.getSnapshot() ?? EMPTY_SHARED_HISTORY, [sharedHistory])
   const sharedHistorySnap = useSyncExternalStore(subscribeSharedHistory, getSharedHistory, getSharedHistory)
-  const hasUncoveredWorkshopSession = useMemo(() => {
+  const hasUncoveredWorkshopSession = (() => {
     if (createdCultivationIdsRef.current.size === 0) return false
     const storedSet = new Set(readStoredWorkshopSessionIds())
     for (const id of createdCultivationIdsRef.current) {
@@ -435,8 +435,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
       if (!titled && !storedSet.has(id)) return true
     }
     return false
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- createdCount tracks newly created ref entries
-  }, [byId, primaryCwd, createdCount])
+  })()
   const isSharedHistoryCovering = (snap: SharedHistorySnapshot | undefined): boolean => (
     snap?.ready === true && typeof primaryCwd === 'string' && primaryCwd !== '' && snap.cwd === primaryCwd && !hasUncoveredWorkshopSession
   )

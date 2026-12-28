@@ -1202,4 +1202,91 @@ describe('交付闸门覆盖率补钉', () => {
       rmSync(ws, { recursive: true, force: true })
     }
   })
+
+  it('meta 围栏内占位符与空尖括号不误报；deliveryMode 标量语法错 → deny', () => {
+    const fencedMeta = gateToolCall(present('/w', P), {
+      ...goodCheck,
+      readFile: texts({ meta: 'slug: demo\nnote: <> <   >\n```\nto-fill <placeholder>\n```\n' }),
+    })
+    expect(fencedMeta).toBeUndefined()
+
+    const badDeliveryMode = gateToolCall(present('/w', P), {
+      ...goodCheck,
+      readFile: texts({ meta: 'slug: demo\ndeliveryMode: "unterminated\n' }),
+    })
+    expect(badDeliveryMode?.kind).toBe('deny')
+    if (badDeliveryMode?.kind === 'deny') expect(badDeliveryMode.reason).toContain('deliveryMode')
+  })
+
+  it('quality-loop 坏头、越界 artifact 路径、rebut/空说明处置，及前缀符号链接回退', async () => {
+    const { createHash } = await import('node:crypto')
+    const { listCompanyDraftsAt } = await import('../../../packages/company-pack/src/host/run-bundle/company-root.ts')
+    const ws = mkdtempSync(join(tmpdir(), 'prd-gate-edge-'))
+    try {
+      const deliv = join(ws, '.dsh-company/deliverables/m-edge')
+      const ql = join(deliv, 'quality-loop')
+      mkdirSync(join(deliv, 'drafts'), { recursive: true })
+      mkdirSync(ql, { recursive: true })
+      writeFileSync(join(deliv, 'meta.md'), 'slug: m-edge\nresult: accepted\n', 'utf8')
+      writeFileSync(join(deliv, 'final.md'), '# Final\n', 'utf8')
+      writeFileSync(join(deliv, 'drafts/prd.md'), '# PRD\n', 'utf8')
+
+      // 1. 缺 quality-loop 头 → invalid verdict header
+      writeFileSync(join(ql, 'verdict-r1.md'), '## Verdict: fail\nno header\n', 'utf8')
+      const badHeader = gateToolCall(present(ws, '.dsh-company/deliverables/m-edge/final.md'), {
+        check: validateProductDocs,
+        readFile: readCompanyFileAt,
+        listQualityLoop: listCompanyDraftsAt,
+      })
+      expect(badHeader?.kind).toBe('deny')
+      if (badHeader?.kind === 'deny') expect(badHeader.reason).toContain('invalid verdict header')
+
+      // 2. artifact 含越界相对段触发 resolveCompanySegments 抛错 → unsafe invalid
+      const body = '## Verdict: pass\n- F1 [RT-01][blocker] rebutted\n- F2 [RT-02][blocker] blank note\n'
+      const bodySha = createHash('sha256').update(body.replace(/\s+$/u, ''), 'utf8').digest('hex')
+      const artSha = createHash('sha256').update('# PRD\n', 'utf8').digest('hex')
+      writeFileSync(
+        join(ql, 'verdict-r1.md'),
+        `<!-- quality-loop: round=1 session=s1 preset=quality-loop-verifier depth=2 producer=p1 method=requirements-trace@1.0.0 artifact=../../../../etc/passwd body-sha256=${bodySha} artifact-sha256=${artSha} -->\n${body}`,
+        'utf8',
+      )
+      const invalidArtifact = gateToolCall(present(ws, '.dsh-company/deliverables/m-edge/final.md'), {
+        check: validateProductDocs,
+        readFile: readCompanyFileAt,
+        listQualityLoop: listCompanyDraftsAt,
+      })
+      expect(invalidArtifact?.kind).toBe('deny')
+      if (invalidArtifact?.kind === 'deny') expect(invalidArtifact.reason).toContain('is invalid')
+
+      // 3. rebut 带说明可解除 F1；fixed 空说明不得解除 F2
+      writeFileSync(
+        join(ql, 'verdict-r1.md'),
+        `<!-- quality-loop: round=1 session=s1 preset=quality-loop-verifier depth=2 producer=p1 method=requirements-trace@1.0.0 body-sha256=${bodySha} -->\n${body}`,
+        'utf8',
+      )
+      writeFileSync(join(ql, 'dispositions-r1.md'), '| F1 | rebut | out of scope |\n| F2 | fixed |   |\n', 'utf8')
+      const partial = gateToolCall(present(ws, '.dsh-company/deliverables/m-edge/final.md'), {
+        check: validateProductDocs,
+        readFile: readCompanyFileAt,
+        listQualityLoop: listCompanyDraftsAt,
+      })
+      expect(partial?.kind).toBe('deny')
+      if (partial?.kind === 'deny') {
+        expect(partial.reason).toContain('F2')
+        expect(partial.reason).not.toContain('F1')
+      }
+
+      // 4. 路径前缀含 symlink/.. 回退 → unsafe
+      mkdirSync(join(ws, 'real-dir'), { recursive: true })
+      symlinkSync(join(ws, 'real-dir'), join(ws, 'link-dir'))
+      const symPrefix = gateToolCall(
+        present(ws, `${ws}/link-dir/../.dsh-company/deliverables/m-edge/final.md`),
+        { check: validateProductDocs, readFile: readCompanyFileAt },
+      )
+      expect(symPrefix?.kind).toBe('deny')
+      if (symPrefix?.kind === 'deny') expect(symPrefix.reason).toContain('link-dir/..')
+    } finally {
+      rmSync(ws, { recursive: true, force: true })
+    }
+  })
 })

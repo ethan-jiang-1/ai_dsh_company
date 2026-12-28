@@ -1,5 +1,5 @@
 // 负例留证 2026-12-14：BUG-707 —— 恢复 slugs[metaSlug] 的 true 回退 ⇒ decoy 给 victim 盖章断言红。
-// 负例留证 2026-11-13：presented 写回 temp+rename 不捕获目录 ⇒ setPresentedAudit 抛 EISDIR（BUG-138）；safe 写 + 捕获即绿。
+// 负例留证 2026-11-13：presented 写回 temp+rename 不捕获目录 ⇒ 原 setPresentedAudit（现已迁至 auditLedger）抛 EISDIR（BUG-138）；safe 写 + 捕获即绿。
 // 负例留证 2026-11-18：deliverables 子目录 symlink 被静默跳过、warnings 为空（BUG-231）；加 symlink warning 后绿。
 // 负例留证 2026-11-18：`slug:` 空值被当已声明（entry.slug=''）（BUG-232）；回退目录名 + warning 后绿。
 // 负例留证 2026-11-18：meta/ledger chmod 000 直接抛 EACCES（BUG-238）；catch 成 warning 后绿。
@@ -17,6 +17,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSyn
 import { dirname, join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { afterEach, describe, expect, it } from 'vitest'
+import { Context } from '@deepseek-ai/cordis'
 import {
   auditRelPath,
   catalogPath,
@@ -28,11 +29,15 @@ import {
   presentedFromSessions,
   readCatalog,
   readCatalogState,
-  readPresentedLedger,
   regenerateCatalog,
   scanCatalogEntries,
-  setPresentedAudit,
 } from '../../../packages/company-pack/src/host/ledger/catalog.ts'
+import {
+  auditLedger,
+  createPresentedLedgerStore,
+  ledgerFilePath,
+  type PresentedLedgerStore,
+} from '../../../packages/company-pack/src/host/ledger/presented-domain.ts'
 import {
   ledgerSlugsFromText,
   parseMeta,
@@ -44,6 +49,18 @@ import { RUN_BUNDLE_PATHS } from '../../../packages/company-pack/src/lib/shared/
 import { makeTempDir } from '../../support/temp-env.ts'
 
 const roots: string[] = []
+const ctxDisposers: Array<() => Promise<void>> = []
+
+async function ledgerStoreFor(
+  workspaceRoot: string,
+  dshHome = makeTempDir('catalog-dsh-'),
+): Promise<{ store: PresentedLedgerStore; dshHome: string }> {
+  if (!roots.includes(dshHome)) roots.push(dshHome)
+  const ctx = new Context()
+  ctxDisposers.push(() => ctx.fiber.dispose())
+  const store = await createPresentedLedgerStore(ctx, dshHome, workspaceRoot)
+  return { store, dshHome }
+}
 /**
  * 与 {@link workspace} 相同，但**先把 kb 目录准备好**（BUG-651 用例要在它上面 chmod）。
  * @returns 临时公司根（已含 `.dsh-company/kb`）。
@@ -69,7 +86,8 @@ function deliverable(root: string, dir = `${RUN_BUNDLE_PATHS.deliverables}/2026-
   return path
 }
 
-afterEach(() => {
+afterEach(async () => {
+  while (ctxDisposers.length > 0) await ctxDisposers.pop()!()
   for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true })
 })
 
@@ -380,21 +398,24 @@ describe('host catalog', () => {
     expect(auditRelPath(canonWs, join(aliasParent, 'other', rel)).warning).toBeDefined()
   })
 
-  it('setPresentedAudit：true 同时写 path+slug；false 只认精确 path；账本可回读', () => {
+  it('auditLedger：true 同时写 path+slug；false 只认精确 path；账本可回读', async () => {
     const root = workspace()
     deliverable(root)
+    const { store, dshHome } = await ledgerStoreFor(root)
     const rel = `${RUN_BUNDLE_PATHS.deliverables}/2026-10-25-alpha/final.md`
-    const yes = setPresentedAudit(root, rel, true, new Date('2026-11-03T00:00:00Z'))
+    const yes = await auditLedger(root, store, rel, true, new Date('2026-11-03T00:00:00Z'))
     expect(yes.path).toBe(rel)
     expect(yes.ledger?.paths[rel]).toBe(true)
     expect(yes.ledger?.slugs.alpha).toBe(true)
-    const read = readPresentedLedger(root)
+    const read = store.read()
     expect(read.status).toBe('ok')
-    const no = setPresentedAudit(root, rel, false)
+    const no = await auditLedger(root, store, rel, false)
     expect(no.ledger?.paths[rel]).toBe(false)
     // 坏账本不被覆盖，返回可读 warning
-    writeFileSync(join(root, RUN_BUNDLE_PATHS.presented), '{not-json')
-    const bad = setPresentedAudit(root, rel, true)
+    const ledgerPath = ledgerFilePath(dshHome, root)
+    mkdirSync(dirname(ledgerPath), { recursive: true })
+    writeFileSync(ledgerPath, '{not-json')
+    const bad = await auditLedger(root, store, rel, true)
     expect(bad.warning).toContain('损坏')
   })
 
@@ -439,20 +460,22 @@ describe('坏形状：存在 ≠ 可读普通文件', () => {
     expect(result.catalog?.entries.length).toBe(1)
   })
 
-  it('审计不存在的 final.md → 可操作错误，账本不预写 slug', () => {
+  it('审计不存在的 final.md → 可操作错误，账本不预写 slug', async () => {
     const root = workspace()
+    const { store } = await ledgerStoreFor(root)
     const rel = `${RUN_BUNDLE_PATHS.deliverables}/nope/final.md`
-    const result = setPresentedAudit(root, rel, true)
+    const result = await auditLedger(root, store, rel, true)
     expect(result.ledger).toBeUndefined()
     expect(result.warning).toContain('不存在')
-    expect(readPresentedLedger(root).status).not.toBe('ok')
+    expect(store.read().status).not.toBe('ok')
   })
 
-  it('审计 final.md 是目录 → 拒绝（不是普通文件）', () => {
+  it('审计 final.md 是目录 → 拒绝（不是普通文件）', async () => {
     const root = workspace()
+    const { store } = await ledgerStoreFor(root)
     const dir = join(root, RUN_BUNDLE_PATHS.deliverables, '2026-10-25-dirfinal')
     mkdirSync(join(dir, 'final.md'), { recursive: true })
-    const result = setPresentedAudit(root, `${RUN_BUNDLE_PATHS.deliverables}/2026-10-25-dirfinal/final.md`, true)
+    const result = await auditLedger(root, store, `${RUN_BUNDLE_PATHS.deliverables}/2026-10-25-dirfinal/final.md`, true)
     expect(result.ledger).toBeUndefined()
     expect(result.warning).toContain('不是普通文件')
   })
@@ -510,30 +533,30 @@ describe('坏形状：存在 ≠ 可读普通文件', () => {
     rmSync(outside, { recursive: true, force: true })
   })
 
-  it('presented 账本 symlink → corrupt；审计 symlink final → 拒绝且不写账本', () => {
+  it('presented 账本损坏 → corrupt；审计 symlink final → 拒绝且不写账本', async () => {
     const root = workspace()
+    const { store, dshHome } = await ledgerStoreFor(root)
     const y = deliverable(root, `${RUN_BUNDLE_PATHS.deliverables}/2026-10-25-y`)
     const xDir = join(root, RUN_BUNDLE_PATHS.deliverables, '2026-10-25-x')
     mkdirSync(xDir, { recursive: true })
     symlinkSync(join(y, 'final.md'), join(xDir, 'final.md'))
-    const audit = setPresentedAudit(root, `${RUN_BUNDLE_PATHS.deliverables}/2026-10-25-x/final.md`, true)
+    const audit = await auditLedger(root, store, `${RUN_BUNDLE_PATHS.deliverables}/2026-10-25-x/final.md`, true)
     expect(audit.ledger).toBeUndefined()
     expect(audit.warning).toContain('symlink')
-    expect(readPresentedLedger(root).status).not.toBe('ok')
+    expect(store.read().status).not.toBe('ok')
 
-    const outside = mkdtempSync(join(tmpdir(), 'catalog-outside-ledger-'))
-    writeFileSync(join(outside, 'ledger.json'), JSON.stringify({ schema: 1, updatedAt: 'x', paths: { fake: true }, slugs: { fake: true } }))
-    mkdirSync(join(root, RUN_BUNDLE_PATHS.kb), { recursive: true })
-    symlinkSync(join(outside, 'ledger.json'), join(root, RUN_BUNDLE_PATHS.presented))
-    expect(readPresentedLedger(root).status).toBe('corrupt')
-    rmSync(outside, { recursive: true, force: true })
+    const ledgerPath = ledgerFilePath(dshHome, root)
+    mkdirSync(dirname(ledgerPath), { recursive: true })
+    writeFileSync(ledgerPath, '{corrupt')
+    expect(store.read().status).toBe('corrupt')
   })
 
-  it('presented 输出被目录占用 → 审计可读失败，不抛 EISDIR（BUG-138）', () => {
+  it('presented 输出被目录占用 → 审计可读失败，不抛 EISDIR（BUG-138）', async () => {
     const root = workspace()
+    const { store, dshHome } = await ledgerStoreFor(root)
     deliverable(root, `${RUN_BUNDLE_PATHS.deliverables}/2026-10-25-a`)
-    mkdirSync(join(root, RUN_BUNDLE_PATHS.presented), { recursive: true })
-    const result = setPresentedAudit(root, `${RUN_BUNDLE_PATHS.deliverables}/2026-10-25-a/final.md`, true)
+    mkdirSync(ledgerFilePath(dshHome, root), { recursive: true })
+    const result = await auditLedger(root, store, `${RUN_BUNDLE_PATHS.deliverables}/2026-10-25-a/final.md`, true)
     expect(result.ledger).toBeUndefined()
     expect(result.warning).toBeTruthy()
   })
@@ -610,24 +633,26 @@ describe('台账 slug 集合与权威解析同判据（BUG-362 复审）', () =>
 
 // 负例留证 2026-11-24：false 审计不写 slug ⇒ 归档后被旧 true 覆盖，本用例红。BUG-383
 describe('presented 结论反转随归档延续（BUG-383）', () => {
-  it('true → false → 归档：呈现 false，不是旧 true', () => {
+  it('true → false → 归档：呈现 false，不是旧 true', async () => {
     const root = workspace()
+    const { store } = await ledgerStoreFor(root)
     const dir = '2026-11-20-foo'
     const live = join(root, RUN_BUNDLE_PATHS.deliverables, dir, 'final.md')
     mkdirSync(join(root, RUN_BUNDLE_PATHS.deliverables, dir), { recursive: true })
     writeFileSync(join(root, RUN_BUNDLE_PATHS.deliverables, dir, 'meta.md'), 'slug: foo\nkickoff: 2026-11-20\ntype: decision\nresult: accepted\n')
     writeFileSync(live, 'body\n')
     const rel = `${RUN_BUNDLE_PATHS.deliverables}/${dir}/final.md`
-    expect(setPresentedAudit(root, rel, true).ledger).toBeDefined()
-    const after = setPresentedAudit(root, rel, false).ledger
+    expect((await auditLedger(root, store, rel, true)).ledger).toBeDefined()
+    const after = (await auditLedger(root, store, rel, false)).ledger
     expect(after).toBeDefined()
     expect((after as { dirVeto?: Record<string, boolean> }).dirVeto?.['2026-11-20-foo']).toBe(false)
     expect(presentedOf(after!, rel, 'foo')).toBe(false)
     expect(presentedOf(after!, `${RUN_BUNDLE_PATHS.archive}/${dir}/final.md`, 'foo')).toBe(false)
   })
 
-  it('两次 false 写入不互相覆盖；归档后各自保留否决', () => {
+  it('两次 false 写入不互相覆盖；归档后各自保留否决', async () => {
     const root = workspace()
+    const { store } = await ledgerStoreFor(root)
     const makeOne = (dir: string, slug: string): string => {
       const abs = join(root, RUN_BUNDLE_PATHS.deliverables, dir)
       mkdirSync(abs, { recursive: true })
@@ -637,8 +662,8 @@ describe('presented 结论反转随归档延续（BUG-383）', () => {
     }
     const a = makeOne('2026-11-20-a', 'a')
     const b = makeOne('2026-11-21-b', 'b')
-    setPresentedAudit(root, a, false)
-    const ledger = setPresentedAudit(root, b, false).ledger!
+    await auditLedger(root, store, a, false)
+    const ledger = (await auditLedger(root, store, b, false)).ledger!
     expect(presentedOf(ledger, `${RUN_BUNDLE_PATHS.archive}/2026-11-20-a/final.md`, 'a')).toBe(false)
     expect(presentedOf(ledger, `${RUN_BUNDLE_PATHS.archive}/2026-11-21-b/final.md`, 'b')).toBe(false)
   })
@@ -648,20 +673,23 @@ describe('presented 结论反转随归档延续（BUG-383）', () => {
 // kb 只读时回执是 `审计未写账本：EACCES: permission denied, open '<home>/…/deliverables-presented.json.<uuid>.tmp'`
 // （主机绝对路径 + 临时文件名）；改走共享 `writeFailureClause` 后只留 errno 码。
 describe('BUG-651：presented 账本写失败原因不含内部路径', () => {
-  it('BUG-651：kb 不可写时 warning 只给 errno 码，不泄漏路径与临时文件名', () => {
+  it('BUG-651：账本目录不可写时 warning 只给 errno 码，不泄漏路径与临时文件名', async () => {
     const root = workspaceKeepingKb()
     deliverable(root)
-    const kb = join(root, RUN_BUNDLE_PATHS.kb)
-    chmodSync(kb, 0o500)
+    const { store, dshHome } = await ledgerStoreFor(root)
+    const ledgerDir = dirname(ledgerFilePath(dshHome, root))
+    mkdirSync(ledgerDir, { recursive: true })
+    chmodSync(ledgerDir, 0o500)
     try {
-      const out = setPresentedAudit(root, `${RUN_BUNDLE_PATHS.deliverables}/2026-10-25-alpha/final.md`, true)
+      const out = await auditLedger(root, store, `${RUN_BUNDLE_PATHS.deliverables}/2026-10-25-alpha/final.md`, true)
       const warning = out.warning ?? ''
-      expect(warning).toContain('审计未写账本')
+      expect(warning).toContain('presented 账本文件写入失败')
       expect(warning).toContain('EACCES')
+      expect(warning).not.toContain(dshHome)
       expect(warning).not.toContain(root)
       expect(warning).not.toContain('.tmp')
     } finally {
-      chmodSync(kb, 0o755)
+      chmodSync(ledgerDir, 0o755)
     }
   })
 })
@@ -803,8 +831,9 @@ describe('人工否决与 slug 背书的目录域', () => {
 
 // 负例留证 2026-12-21：BUG-887 —— applyAuditToLedger 对 archive 的 presented=true 仍写 dirSlugs[完整目录名]，把同名 live 交付物点成 presented。
 describe('BUG-887：archive 审计不得反向点亮 live', () => {
-  it('BUG-887：audit archive final.md 不把同名 live 交付物标为 presented', () => {
+  it('BUG-887：audit archive final.md 不把同名 live 交付物标为 presented', async () => {
     const root = workspace()
+    const { store } = await ledgerStoreFor(root)
     try {
       const dir = '2026-12-20-deal'
       mkdirSync(join(root, '.dsh-company/deliverables', dir, 'drafts'), { recursive: true })
@@ -813,7 +842,7 @@ describe('BUG-887：archive 审计不得反向点亮 live', () => {
       writeFileSync(join(root, '.dsh-company/deliverables', dir, 'final.md'), '# live never presented\n')
       writeFileSync(join(root, '.dsh-company/deliverables-archive', dir, 'final.md'), '# archive\n')
       writeFileSync(join(root, '.dsh-company/deliverables-archive', dir, 'meta.md'), 'slug: deal\n')
-      const r = setPresentedAudit(root, `.dsh-company/deliverables-archive/${dir}/final.md`, true)
+      const r = await auditLedger(root, store, `.dsh-company/deliverables-archive/${dir}/final.md`, true)
       expect(r.ledger).toBeDefined()
       if (r.ledger === undefined) return
       expect(presentedOf(r.ledger, `.dsh-company/deliverables/${dir}/final.md`, 'deal')).not.toBe(true)
@@ -825,15 +854,16 @@ describe('BUG-887：archive 审计不得反向点亮 live', () => {
 
 // 负例留证 2026-12-21：BUG-897 —— archive 审计 true 被遗留 dirVeto 吞掉（精确 path=true 被目录 veto 压掉）。
 describe('BUG-897：archive 的 audit true 清同名 dirVeto', () => {
-  it('BUG-897：live false → archive true → presentedOf(archive) 为 true', () => {
+  it('BUG-897：live false → archive true → presentedOf(archive) 为 true', async () => {
     const root = workspace()
+    const { store } = await ledgerStoreFor(root)
     const dir = '2026-12-20-deal'
     deliverable(root, `${RUN_BUNDLE_PATHS.deliverables}/${dir}`)
     deliverable(root, `${RUN_BUNDLE_PATHS.archive}/${dir}`)
     const live = `${RUN_BUNDLE_PATHS.deliverables}/${dir}/final.md`
     const arch = `${RUN_BUNDLE_PATHS.archive}/${dir}/final.md`
-    setPresentedAudit(root, live, false)
-    const r2 = setPresentedAudit(root, arch, true)
+    await auditLedger(root, store, live, false)
+    const r2 = await auditLedger(root, store, arch, true)
     expect(r2.ledger).toBeDefined()
     expect(presentedOf(r2.ledger!, arch, 'alpha')).toBe(true)
   })
@@ -841,7 +871,7 @@ describe('BUG-897：archive 的 audit true 清同名 dirVeto', () => {
 
 // 负例留证 2026-12-22：BUG-996 —— 旧账本升级清 legacy slugs；veto 路径误写 dirSlugs；archive true 删共享 dirVeto 反转 BUG-887。
 describe('BUG-996：presented-ledger 兼容旧 slugs、不污染 dirSlugs 且保留 live dirVeto', () => {
-  it('BUG-996：旧 slugs 归档延续保持 true；已否决路径不置 dirSlugs=true；archive true 不反转 live veto', () => {
+  it('BUG-996：旧 slugs 归档延续保持 true；已否决路径不置 dirSlugs=true；archive true 不反转 live veto', async () => {
     const legacy = {
       schema: 1 as const,
       updatedAt: '2026-12-01T00:00:00.000Z',
@@ -858,14 +888,15 @@ describe('BUG-996：presented-ledger 兼容旧 slugs、不污染 dirSlugs 且保
     expect(merged.dirSlugs?.['2026-12-01-bad']).toBeUndefined()
 
     const root = workspace()
+    const { store } = await ledgerStoreFor(root)
     try {
       const dir = '2026-12-22-shared'
       deliverable(root, `${RUN_BUNDLE_PATHS.deliverables}/${dir}`)
       deliverable(root, `${RUN_BUNDLE_PATHS.archive}/${dir}`)
       const live = `${RUN_BUNDLE_PATHS.deliverables}/${dir}/final.md`
       const arch = `${RUN_BUNDLE_PATHS.archive}/${dir}/final.md`
-      setPresentedAudit(root, live, false)
-      const r2 = setPresentedAudit(root, arch, true)
+      await auditLedger(root, store, live, false)
+      const r2 = await auditLedger(root, store, arch, true)
       expect(presentedOf(r2.ledger!, arch, 'alpha')).toBe(true)
       expect(presentedOf(r2.ledger!, live, 'alpha')).toBe(false)
       expect(r2.ledger?.dirVeto?.[dir]).toBe(false)
@@ -923,5 +954,34 @@ describe('readCatalogState 复用权威 parseCatalog 校验全字段（W1-S1）'
       writeFileSync(catalogPath(root), JSON.stringify(payload), 'utf8')
       expect(readCatalogState(root).status, JSON.stringify(payload)).toBe('corrupt')
     }
+  })
+})
+
+describe('catalog 扫描与停写边界补钉', () => {
+  it('deliverables 根目录不可读降级 warning；meta.md 坏 YAML 标量报 scalar format problem；高版本 bundle 停写不备份旧损坏索引', () => {
+    const root = workspace()
+    const delivDir = join(root, RUN_BUNDLE_PATHS.deliverables)
+    mkdirSync(delivDir, { recursive: true })
+    const item = deliverable(root)
+    writeFileSync(join(item, 'meta.md'), 'slug: alpha\nkickoff: "2026-12-28\nresult: completed\n', 'utf8')
+
+    const scalarWarn = regenerateCatalog(root)
+    expect(scalarWarn.warnings.some(w => w.includes('scalar format problem'))).toBe(true)
+
+    chmodSync(delivDir, 0o000)
+    try {
+      const unreadable = scanCatalogEntries(root, emptyPresentedLedger())
+      expect(unreadable.warnings.some(w => w.includes('无法扫描'))).toBe(true)
+    } finally {
+      chmodSync(delivDir, 0o755)
+    }
+
+    // BUG-1030：v99 bundle 阻塞写盘时，即使旧索引损坏也不生成 .bak 备份
+    writeFileSync(join(root, '.dsh-company/bundle.json'), JSON.stringify({ v: 99, id: 'future' }))
+    writeFileSync(catalogPath(root), '{corrupt-v99')
+    const blocked = regenerateCatalog(root)
+    expect(blocked.written).toBe(false)
+    expect(blocked.catalog).toBeNull()
+    expect(existsSync(`${catalogPath(root)}.bak`)).toBe(false)
   })
 })

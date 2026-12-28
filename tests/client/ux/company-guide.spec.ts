@@ -14,6 +14,7 @@ import {
   selectRecentDeliverables,
   selectRecentDeliverablesWithMeta,
 } from '../../../packages/company-pack/src/client/ux/company-guide.tsx'
+import { registerEmbeddedWorkshopSession } from '../../../packages/company-pack/src/client/contract/workshop-sessions.ts'
 import companyGuideCss from '../../../packages/company-pack/src/client/ux/company-guide.module.css'
 import { assertEnglishUiClean } from '../../support/i18n-assertions.ts'
 
@@ -554,12 +555,226 @@ describe('B1-d · guide pending CTA 与待拍板计数（BUG-1251 / BUG-1256）'
 
       await act(async () => {
         root.render(createElement(CompanyGuideHub, guideProps([], {
-          readCatalog: vi.fn(async () => { throw new Error('catalog offline') }),
+          readCatalog: vi.fn(async () => ({ ok: false as const, reason: 'catalog offline' })),
         })))
         await Promise.resolve()
         await Promise.resolve()
       })
       expect(host.querySelector('[data-guide-deliverables-error]')).not.toBeNull()
+    } finally {
+      act(() => { root.unmount() })
+      host.remove()
+    }
+  })
+})
+
+describe('CompanyGuideHub edge branches', () => {
+  const iconStub = () => createElement('span', { 'data-stub-icon': '' })
+
+  const baseProps = (
+    over: Omit<
+      Partial<ComponentProps<typeof CompanyGuideHub>>,
+      'sessionId' | 'useSessions' | 'useTabInfo' | 'useGuideEntries' | 'useAttentionItems' | 'useIdentity'
+    > & {
+      readonly sessionId?: string | undefined
+      readonly useSessions?: (sel: (s: {
+        readonly byId?: Record<string, {
+          readonly id: string
+          readonly origin?: string
+          readonly parentId?: string
+          readonly projectionValues?: Record<string, unknown>
+        }>
+        readonly projectionsBySession?: Record<string, { readonly values?: Record<string, unknown> }>
+      }) => unknown) => unknown
+      readonly useTabInfo?: () => {
+        readonly tab: {
+          readonly id: string
+          readonly contentId: string
+          readonly actions: {
+            readonly openTab: (kind: string, opts?: { readonly replaceTab?: boolean }) => void
+            readonly openResource?: (addr: string, opts?: { readonly replaceTab?: boolean }) => void
+            readonly close?: () => void
+          }
+        }
+      }
+      readonly useGuideEntries?: (sel: (items: readonly SidebarRightGuideBox[]) => unknown) => unknown
+      readonly useAttentionItems?: (sel: (items: readonly { readonly kind: 'approval' | 'question' | 'escalation' | 'completion' }[]) => unknown) => unknown
+      readonly useIdentity?: (sel: (id: {
+        readonly company: string
+        readonly productName: string
+        readonly productType: string
+        readonly timeZone: string
+        readonly sample?: boolean
+      }) => unknown) => unknown
+    } = {},
+  ): ComponentProps<typeof CompanyGuideHub> => ({
+    sessionId: 's-edge-guide',
+    useSessions: ((sel: (s: { readonly projectionsBySession: Record<string, { readonly values: Record<string, unknown> }> }) => unknown) =>
+      sel({ projectionsBySession: { 's-edge-guide': { values: { agentPreset: 'ceo' } } } })),
+    useTabInfo: () => ({ tab: { id: 'guide-tab', contentId: 'guide', actions: { openTab: vi.fn() } } }),
+    useGuideEntries: sel => sel([]),
+    useAttentionItems: sel => sel([]),
+    useIdentity: sel => sel({ company: 'Dream Team', productName: '', productType: '', timeZone: 'Asia/Shanghai' }),
+    openSplit: vi.fn(),
+    t,
+    ...over,
+  } as ComponentProps<typeof CompanyGuideHub>)
+
+  it('sorts deliverables cleanly when kickoff is absent', () => {
+    const catalog = JSON.stringify({
+      schema: 1,
+      entries: [
+        { slug: 'no-kickoff-a', path: 'finals/a.md', summary: '' },
+        { slug: 'no-kickoff-b', path: 'finals/b.md', summary: 'b' },
+      ],
+    })
+    const res = selectRecentDeliverablesWithMeta(catalog)
+    expect(res.items).toHaveLength(2)
+    expect(res.badShape).toBe(false)
+  })
+
+  it('treats read-denied and unavailable catalog reads as empty rather than error', async () => {
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    try {
+      for (const reason of ['read-denied: missing', 'unavailable']) {
+        await act(async () => {
+          root.render(createElement(CompanyGuideHub, baseProps({
+            readCatalog: vi.fn(async () => ({ ok: false as const, reason })),
+          })))
+        })
+        await act(async () => { await Promise.resolve(); await Promise.resolve() })
+        expect(host.querySelector('[data-guide-deliverables-error]')).toBeNull()
+        expect(host.querySelector('[data-guide-deliverables]')).toBeNull()
+      }
+    } finally {
+      act(() => { root.unmount() })
+      host.remove()
+    }
+  })
+
+  it('switches live to neutral mode on workshop registration and opens upstream tool entry with icon', async () => {
+    const openTab = vi.fn()
+    const close = vi.fn()
+    const upstream: SidebarRightGuideBox = {
+      id: 'upstream-search',
+      providerId: '@deepseek-ai/search',
+      kind: 'search',
+      order: 5,
+      title: () => 'Search',
+      icon: iconStub,
+    }
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    const unregisterRef: { fn: (() => void) | null } = { fn: null }
+    try {
+      await act(async () => {
+        root.render(createElement(CompanyGuideHub, baseProps({
+          sessionId: 's-live-workshop',
+          useSessions: sel => sel({ projectionsBySession: { 's-live-workshop': { values: { agentPreset: 'ceo' } } } }),
+          useGuideEntries: sel => sel([upstream]),
+          useTabInfo: () => ({ tab: { id: 'guide-tab', contentId: 'guide', actions: { openTab, close } } }),
+        })))
+      })
+      expect(host.querySelector('[data-company-guide]')).not.toBeNull()
+      // Footer renders non-files upstream tool with icon
+      expect(host.querySelector('[data-guide-raw-files] [data-stub-icon]')).not.toBeNull()
+      expect(host.querySelector('[data-guide-raw-files]')?.textContent).toContain('Search')
+
+      await act(async () => {
+        unregisterRef.fn = registerEmbeddedWorkshopSession('s-live-workshop' as Parameters<typeof registerEmbeddedWorkshopSession>[0])
+      })
+      expect(host.querySelector('[data-company-guide-neutral]')).not.toBeNull()
+      expect(host.querySelector('[data-company-guide-neutral] [data-stub-icon]')).not.toBeNull()
+      const btn = host.querySelector('[data-company-guide-neutral] button') as HTMLButtonElement | null
+      expect(btn).not.toBeNull()
+      await act(async () => { btn!.click() })
+      expect(openTab).toHaveBeenCalledWith('search', { replaceTab: true })
+      expect(close).toHaveBeenCalledTimes(1)
+    } finally {
+      unregisterRef.fn?.()
+      act(() => { root.unmount() })
+      host.remove()
+    }
+  })
+
+  it('handles undefined sessionId, subagent inheriting root preset from byId, plural pending, day0 openHq, and openFinal/openEntry fallbacks', async () => {
+    const openTab = vi.fn()
+    const openFinal = vi.fn()
+    const openHq = vi.fn()
+    const catalogText = JSON.stringify({
+      schema: 1,
+      entries: [{ slug: 'alpha', path: 'finals/alpha.md', summary: '', presented: true, kickoff: '2026-12-01' }],
+    })
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    try {
+      // Undefined sessionId hits optionalGuide* and rootId undefined branches
+      await act(async () => {
+        root.render(createElement(CompanyGuideHub, baseProps({
+          sessionId: undefined,
+          useSessions: sel => sel({}),
+        })))
+      })
+      expect(host.querySelector('[data-company-guide]')).not.toBeNull()
+
+      // Subagent inherits root preset='standard' from byId without projectionsBySession
+      await act(async () => {
+        root.render(createElement(CompanyGuideHub, baseProps({
+          sessionId: 'child-std',
+          useSessions: sel => sel({
+            byId: {
+              'root-std': { id: 'root-std', projectionValues: { agentPreset: 'standard' } },
+              'child-std': { id: 'child-std', origin: 'subagent', parentId: 'root-std' },
+            },
+          }),
+          useGuideEntries: sel => sel([]),
+        })))
+      })
+      expect(host.innerHTML).toBe('')
+
+      // Plural pending count, sample company openHq, and deliverable click openFinal fallback
+      await act(async () => {
+        root.render(createElement(CompanyGuideHub, baseProps({
+          sessionId: 's-full',
+          useSessions: sel => sel({ projectionsBySession: { 's-full': { values: { agentPreset: 'ceo' } } } }),
+          useAttentionItems: sel => sel([{ kind: 'approval' }, { kind: 'question' }]),
+          useIdentity: sel => sel({ company: 'Sample', productName: '', productType: '', timeZone: 'UTC', sample: true }),
+          openHq,
+          openFinal,
+          useTabInfo: () => ({ tab: { id: 'guide-tab', contentId: 'guide', actions: { openTab } } }),
+          readCatalog: vi.fn(async () => ({ ok: true as const, text: catalogText, eof: true })),
+        })))
+      })
+      await act(async () => { await Promise.resolve(); await Promise.resolve() })
+      expect(host.querySelector('[data-guide-pending]')?.textContent).toContain(zh['guide.pendingTitle'])
+      const day0Btn = host.querySelector('[data-guide-day0] button') as HTMLButtonElement | null
+      expect(day0Btn).not.toBeNull()
+      await act(async () => { day0Btn!.click() })
+      expect(openHq).toHaveBeenCalledWith('strategy')
+
+      const row = host.querySelector('[data-guide-deliverables] button') as HTMLButtonElement | null
+      expect(row).not.toBeNull()
+      await act(async () => { row!.click() })
+      expect(openFinal).toHaveBeenCalledWith('s-full', 'finals/alpha.md')
+
+      // Without openResource or openFinal → falls back to openEntry('company-archive')
+      await act(async () => {
+        root.render(createElement(CompanyGuideHub, baseProps({
+          sessionId: 's-full',
+          useSessions: sel => sel({ projectionsBySession: { 's-full': { values: { agentPreset: 'ceo' } } } }),
+          useTabInfo: () => ({ tab: { id: 'guide-tab', contentId: 'guide', actions: { openTab } } }),
+          readCatalog: vi.fn(async () => ({ ok: true as const, text: catalogText, eof: true })),
+        })))
+      })
+      await act(async () => { await Promise.resolve(); await Promise.resolve() })
+      const row2 = host.querySelector('[data-guide-deliverables] button') as HTMLButtonElement | null
+      expect(row2).not.toBeNull()
+      await act(async () => { row2!.click() })
+      expect(openTab).toHaveBeenCalledWith('company-archive', { replaceTab: true })
     } finally {
       act(() => { root.unmount() })
       host.remove()

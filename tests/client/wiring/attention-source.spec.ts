@@ -1051,3 +1051,231 @@ describe('C1: createMergedAttentionObservable excludes workshop sessions', () =>
     }
   })
 })
+
+describe('attention-source edge branches', () => {
+  it('skips undefined byId entries and resolves subagent-only roots, excluded parents, orphans, and cycles', async () => {
+    const attention = createAttentionRegistry()
+    const runWith = async (
+      byId: SessionsSnapshotLike['byId'],
+      projectionsBySession?: SessionsSnapshotLike['projectionsBySession'],
+    ): Promise<readonly string[]> => {
+      const scanned: string[] = []
+      const pageHistory = vi.fn<SessionPageFace>(async (req) => {
+        const addr = req.address as { kind: string; sessionId?: string }
+        if (addr.kind === 'session' && addr.sessionId !== undefined) scanned.push(addr.sessionId)
+        if (req.throughSeq === Number.MAX_SAFE_INTEGER) return okPage([{ event: { seq: 1, time: 100 } }])
+        return okPage([])
+      })
+      const sessionsList = createStubSessionsList(
+        projectionsBySession === undefined ? { byId } : { byId, projectionsBySession },
+      )
+      const handle = createMergedAttentionObservable({ attention, sessionsList, pageHistory, refreshMs: 0 })
+      const off = handle.observable.subscribe(() => {})
+      try {
+        await vi.waitFor(() => { expect(handle.historyObservable.getSnapshot().ready).toBe(true) })
+        return scanned
+      } finally {
+        off()
+        handle.dispose()
+      }
+    }
+
+    // Lines 147-151: subagent retained in mainView whose root is a valid company session normalizes to rootId
+    const subMainScanned = await runWith({
+      ceo: {
+        id: 'ceo',
+        cwd: '/ws/a',
+        updatedAt: 10,
+        projectionValues: { agentPreset: 'ceo' },
+      },
+      'sub-of-ceo': {
+        id: 'sub-of-ceo',
+        origin: 'subagent',
+        parentId: 'ceo',
+        cwd: '/ws/a',
+        updatedAt: 20,
+        retainedBy: { mainView: 1 },
+      },
+    })
+    expect(subMainScanned).toContain('ceo')
+
+    // Lines 177-179: when only a subagent of a duty-prefixed company root survives pickBaseSessionId filter,
+    // the fallback loop normalizes it to the duty root
+    const dutySubScanned = await runWith({
+      'duty-root-1': {
+        id: 'duty-root-1',
+        cwd: '/ws/duty',
+        updatedAt: 10,
+        projectionValues: { agentPreset: 'ceo' },
+      },
+      'sub-of-duty': {
+        id: 'sub-of-duty',
+        origin: 'subagent',
+        parentId: 'duty-root-1',
+        cwd: '/ws/duty',
+        updatedAt: 20,
+      },
+    })
+    expect(dutySubScanned).toContain('duty-root-1')
+
+    // Line 421: refresh() after dispose() is a no-op
+    const disposedAttention = createAttentionRegistry()
+    const disposedPage = vi.fn<SessionPageFace>(async () => okPage([]))
+    const disposedHandle = createMergedAttentionObservable({
+      attention: disposedAttention,
+      sessionsList: createStubSessionsList({ byId: { ceo: { id: 'ceo', cwd: '/ws/a', updatedAt: 1 } } }),
+      pageHistory: disposedPage,
+      refreshMs: 0,
+    })
+    disposedHandle.dispose()
+    disposedHandle.refresh()
+    expect(disposedPage).not.toHaveBeenCalled()
+
+    // Line 120 (undefined entry skipped) + collectNonCompanySessionIds guards missing/excluded/orphan/cyclic subagents
+    const missingParentScanned = await runWith({
+      hole: undefined,
+      'sub-missing-parent': {
+        id: 'sub-missing-parent',
+        origin: 'subagent',
+        parentId: 'missing-root',
+        cwd: '/ws/a',
+        updatedAt: 1,
+        retainedBy: { mainView: 1 },
+      },
+    })
+    expect(missingParentScanned).toEqual([])
+
+    // Lines 147-155 (subagent with non-company excluded parent returns undefined) + 177-179 fallback loop
+    const excludedParentScanned = await runWith({
+      'std-root': {
+        id: 'std-root',
+        cwd: '/ws/a',
+        updatedAt: 1,
+        projectionValues: { agentPreset: 'standard' },
+      },
+      'sub-of-std': {
+        id: 'sub-of-std',
+        origin: 'subagent',
+        parentId: 'std-root',
+        cwd: '/ws/a',
+        updatedAt: 2,
+        retainedBy: { mainView: 1 },
+      },
+    })
+    expect(excludedParentScanned).toEqual([])
+
+    // Line 153 (orphan subagent with no parentId) falls through to line 177-179 loop
+    const orphanScanned = await runWith({
+      'sub-orphan': {
+        id: 'sub-orphan',
+        origin: 'subagent',
+        cwd: '/ws/a',
+        updatedAt: 1,
+        retainedBy: { mainView: 1 },
+      },
+      'sub-cycle-a': {
+        id: 'sub-cycle-a',
+        origin: 'subagent',
+        parentId: 'sub-cycle-b',
+        cwd: '/ws/a',
+        updatedAt: 2,
+      },
+      'sub-cycle-b': {
+        id: 'sub-cycle-b',
+        origin: 'subagent',
+        parentId: 'sub-cycle-a',
+        cwd: '/ws/a',
+        updatedAt: 3,
+      },
+    })
+    expect(orphanScanned).toEqual([])
+  })
+
+  it('ignores stale detach after a newer source attaches to createSwitchableAttentionObservable', () => {
+    const empty = { getSnapshot: () => [], subscribe: () => () => {} }
+    const s1 = { getSnapshot: () => [{ kind: 'approval' as const, jumpTo: 's1' }], subscribe: () => () => {} }
+    const s2 = { getSnapshot: () => [{ kind: 'question' as const, jumpTo: 's2' }], subscribe: () => () => {} }
+    const sw = createSwitchableAttentionObservable(empty)
+    const offA = sw.subscribe(() => {})
+    const offB = sw.subscribe(() => {})
+    const detach1 = sw.attach(s1)
+    const detach2 = sw.attach(s2)
+    detach1()
+    expect(sw.getSnapshot()).toEqual([{ kind: 'question', jumpTo: 's2' }])
+    offA()
+    detach2()
+    expect(sw.getSnapshot()).toEqual([])
+    offB()
+  })
+
+  it('keeps remote observation alive while either observable or historyObservable remains subscribed', async () => {
+    const attention = createAttentionRegistry()
+    const sessionsList = createStubSessionsList({
+      byId: { ceo: { id: 'ceo', cwd: '/ws/a', updatedAt: 10, retainedBy: { mainView: 1 } } },
+    })
+    const pageHistory = vi.fn<SessionPageFace>(async () => okPage([]))
+    const handle = createMergedAttentionObservable({ attention, sessionsList, pageHistory, refreshMs: 0 })
+    const offMain = handle.observable.subscribe(() => {})
+    const offHist = handle.historyObservable.subscribe(() => {})
+    try {
+      await vi.waitFor(() => { expect(handle.historyObservable.getSnapshot().ready).toBe(true) })
+      offMain()
+      offHist()
+      const offHist2 = handle.historyObservable.subscribe(() => {})
+      const offMain2 = handle.observable.subscribe(() => {})
+      offHist2()
+      offMain2()
+    } finally {
+      offMain()
+      offHist()
+      handle.dispose()
+    }
+  })
+
+  it('rescans on interval tick and visibilitychange when refreshMs > 0 and page is visible', async () => {
+    vi.useFakeTimers()
+    const origDesc = Object.getOwnPropertyDescriptor(document, 'visibilityState')
+    let visibility: DocumentVisibilityState = 'visible'
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => visibility })
+    const attention = createAttentionRegistry()
+    const sessionsList = createStubSessionsList({
+      byId: {
+        ceo: { id: 'ceo', cwd: '/ws/a', updatedAt: 10, retainedBy: { mainView: 1 } },
+      },
+    })
+    const pageHistory = vi.fn<SessionPageFace>(async (req) => {
+      if (req.throughSeq === Number.MAX_SAFE_INTEGER) return okPage([{ event: { seq: 1, time: 10 } }])
+      return okPage([])
+    })
+    const handle = createMergedAttentionObservable({ attention, sessionsList, pageHistory, refreshMs: 1000 })
+    const off = handle.observable.subscribe(() => {})
+    try {
+      await vi.advanceTimersByTimeAsync(0)
+      const afterInit = pageHistory.mock.calls.length
+      expect(afterInit).toBeGreaterThan(0)
+
+      // Hidden tab skips interval rescan and visibilitychange rescan
+      visibility = 'hidden'
+      document.dispatchEvent(new Event('visibilitychange'))
+      await vi.advanceTimersByTimeAsync(1000)
+      expect(pageHistory.mock.calls.length).toBe(afterInit)
+
+      // Visible interval tick triggers rescan
+      visibility = 'visible'
+      await vi.advanceTimersByTimeAsync(1000)
+      const afterTick = pageHistory.mock.calls.length
+      expect(afterTick).toBeGreaterThan(afterInit)
+
+      // Visible visibilitychange triggers rescan
+      document.dispatchEvent(new Event('visibilitychange'))
+      await vi.advanceTimersByTimeAsync(0)
+      expect(pageHistory.mock.calls.length).toBeGreaterThan(afterTick)
+    } finally {
+      off()
+      handle.dispose()
+      if (origDesc === undefined) Reflect.deleteProperty(document, 'visibilityState')
+      else Object.defineProperty(document, 'visibilityState', origDesc)
+      vi.useRealTimers()
+    }
+  })
+})

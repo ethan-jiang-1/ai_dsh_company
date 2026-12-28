@@ -23,7 +23,6 @@ import { describe, expect, it, vi } from 'vitest'
 import { readStartupOptionsState, readStartupSettingsState } from '../../../packages/company-pack/src/host/startup/startup-store.ts'
 import { readBundleManifestState } from '../../../packages/company-pack/src/host/run-bundle/bundle-manifest.ts'
 import { readCatalogState } from '../../../packages/company-pack/src/host/ledger/catalog-state.ts'
-import { readPresentedLedger } from '../../../packages/company-pack/src/host/ledger/presented-ledger.ts'
 
 // 观察精确目标路径的文件系统边界；非目标读及成功目标读都保留真实实现。
 const fileRead = vi.hoisted(() => ({
@@ -128,19 +127,9 @@ const STATE_READERS = [
     text: '{"schema":1,"entries":[{"path":"deliverables/alpha/final.md","slug":"alpha","presented":false}]}\n',
     expected: { status: 'ok', catalog: { schema: 1, entries: [{ path: 'deliverables/alpha/final.md', slug: 'alpha', presented: false }] } },
   },
-  {
-    id: 'presented ledger', rel: 'kb/deliverables-presented.json', run: readPresentedLedger,
-    missing: { status: 'missing' },
-    unsafe: { status: 'corrupt', error: '账本路径不安全（symlink/目录/越界），拒绝读取' },
-    corrupt: { status: 'corrupt' }, empty: { status: 'corrupt' },
-    badShape: { status: 'corrupt', error: 'paths: expected boolean map' },
-    badShapeText: '{"schema":1,"updatedAt":"2026-11-20T00:00:00.000Z","paths":{"deliverables/alpha/final.md":"false"},"slugs":{"beta":true}}\n',
-    text: '{"schema":1,"updatedAt":"2026-11-20T00:00:00.000Z","paths":{"deliverables/alpha/final.md":false},"slugs":{"beta":true}}\n',
-    expected: { status: 'ok', ledger: { schema: 1, updatedAt: '2026-11-20T00:00:00.000Z', paths: { 'deliverables/alpha/final.md': false }, slugs: { beta: true } } },
-  },
 ] as const
 
-describe('五个状态读取入口只消费一次目标文件文本', () => {
+describe('四个状态读取入口只消费一次目标文件文本', () => {
   for (const reader of STATE_READERS) {
     it.each(['valid', 'missing', 'directory', 'symlink', 'open-failure', 'changed-after-read', 'deleted-after-read', 'empty', 'bad-json', 'bad-shape'] as const)(`${reader.id}：%s，保留分类/首次文本，下一次可恢复`, (mode) => {
       const world = makeWorld('shape-state-read-')

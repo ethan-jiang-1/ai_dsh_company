@@ -24,6 +24,7 @@ import {
   useCultivationRecordSummaries,
   type CultivationFiles,
   type CultivationPanelData,
+  workspaceFileExists,
   workspaceLabelOf,
 } from '../../../packages/company-pack/src/client/contract/cultivation-data.ts'
 
@@ -1017,5 +1018,239 @@ describe('B3-b · journal 预览头与展示同取最新 3 篇（BUG-1227）', (
       await act(async () => { root.unmount() })
       container.remove()
     }
+  })
+})
+
+describe('cultivation-data edge branches', () => {
+  it('workspaceFileExists formats non-Error throws and suppresses warnings when aborted', async () => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const remote = {
+      workspaceFiles: {
+        list: async () => { throw 'raw-list-failure' },
+        read: async () => ({ ok: false as const }),
+      },
+    }
+    try {
+      const active = new AbortController()
+      expect(await workspaceFileExists(remote, id => id, sid('s1'), 'a/b.md', active.signal)).toBe(false)
+      expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('raw-list-failure'))
+
+      warnSpy.mockClear()
+      const aborted = new AbortController()
+      aborted.abort()
+      expect(await workspaceFileExists(remote, id => id, sid('s1'), 'a/b.md', aborted.signal)).toBe(false)
+      expect(warnSpy).not.toHaveBeenCalled()
+    } finally {
+      warnSpy.mockRestore()
+    }
+  })
+
+  it('makeCultivationFiles logs non-Error throw from list()', async () => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const remote = {
+      workspaceFiles: {
+        list: async () => { throw 'string-dir-error' },
+        read: async () => ({ ok: false as const }),
+      },
+    }
+    try {
+      const files = makeCultivationFiles(remote, id => id)
+      const res = await files.listRecords(sid('s1'), new AbortController().signal)
+      expect(res).toEqual({ ok: false, reason: 'dir-denied' })
+      expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('dir listing error'), 'string-dir-error')
+    } finally {
+      warnSpy.mockRestore()
+    }
+  })
+
+  it('useCultivationPanelData falls back to head when readJournalMore returns null, marks failed whole-record read broken, and deduplicates archived names', async () => {
+    const files: CultivationFiles = {
+      listJournal: async (_sid, role) => (role === 'ceo' ? ['2026-10-01-a.md'] : []),
+      readHead: async () => 'plain body without heading',
+      readJournalMore: async () => null,
+      listRecords: async () => ({ ok: true as const, names: ['dup.md'] }),
+      listArchivedRecords: async () => ({ ok: true as const, names: ['dup.md'] }),
+      readRecordHead: async () => 'not frontmatter',
+      readRecord: async () => ({ ok: false as const, reason: 'read-denied' }),
+    }
+    let data: CultivationPanelData | undefined
+    function Probe(): null {
+      data = useCultivationPanelData(files, sid('s-edge'))
+      return null
+    }
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    try {
+      await act(async () => { root.render(createElement(Probe)) })
+      await waitUntil(() => { expect(data?.records).toEqual([]) })
+      expect(data?.brokenRecords).toEqual(['dup.md'])
+      expect(data?.journalRows?.find(r => r.role === 'ceo')?.entries).toHaveLength(1)
+    } finally {
+      await act(async () => { root.unmount() })
+      container.remove()
+    }
+  })
+
+  it('useCultivationPanelData aborts cleanly while readJournalMore, whole-record fallback, or full readRecord is pending', async () => {
+    const runAbortAt = async (phase: 'journalMore' | 'recordFallback' | 'recordFull'): Promise<void> => {
+      let release!: () => void
+      const gate = new Promise<void>((resolve) => { release = resolve })
+      const validHead = '---\nkind: correction\ntargetRole: ceo\nproposerRole: ceo\nproposerKind: human\nsource: test\nexpectation: e\nstatus: open\n---\n\nbody\n'
+      const files: CultivationFiles = {
+        listJournal: async (_sid, role) => (phase === 'journalMore' && role === 'ceo' ? ['2026-10-01-a.md'] : []),
+        readHead: async () => 'no heading here',
+        readJournalMore: async () => {
+          if (phase === 'journalMore') await gate
+          return '# widened'
+        },
+        listRecords: async () => (phase === 'journalMore' ? { ok: true as const, names: [] } : { ok: true as const, names: ['r1.md'] }),
+        readRecordHead: async () => (phase === 'recordFallback' ? 'partial frontmatter' : validHead),
+        readRecord: async () => {
+          if (phase === 'recordFallback' || phase === 'recordFull') await gate
+          return { ok: true as const, eof: true, text: validHead }
+        },
+      }
+      function Probe(): null {
+        useCultivationPanelData(files, sid(`s-${phase}`))
+        return null
+      }
+      const container = document.createElement('div')
+      document.body.append(container)
+      const root = createRoot(container)
+      await act(async () => { root.render(createElement(Probe)) })
+      await flushMicrotasks(8)
+      await act(async () => { root.unmount() })
+      release()
+      await flushMicrotasks(4)
+      container.remove()
+    }
+    await runAbortAt('journalMore')
+    await runAbortAt('recordFallback')
+    await runAbortAt('recordFull')
+  })
+
+  it('useCultivationRecordSummaries handles thrown errors, AbortError-named throws, null heads, failed fallback reads, and unmount races', async () => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const mountSummaries = async (files: CultivationFiles) => {
+      let latest: ReturnType<typeof useCultivationRecordSummaries> | undefined
+      function Probe(): null {
+        latest = useCultivationRecordSummaries(files, sid('s-sum'))
+        return null
+      }
+      const container = document.createElement('div')
+      document.body.append(container)
+      const root = createRoot(container)
+      await act(async () => { root.render(createElement(Probe)) })
+      return {
+        get: () => latest,
+        unmount: async () => { await act(async () => { root.unmount() }); container.remove() },
+      }
+    }
+    try {
+      // Non-abort Error thrown by listRecords → warns + unreadable
+      const errView = await mountSummaries({
+        listJournal: async () => [],
+        readHead: async () => null,
+        readJournalMore: async () => null,
+        listRecords: async () => { throw new Error('summary-boom') },
+        readRecordHead: async () => null,
+        readRecord: async () => ({ ok: false as const, reason: 'x' }),
+      })
+      await waitUntil(() => { expect(errView.get()?.unreadable).toBe(true) })
+      expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('summary-boom'))
+      await errView.unmount()
+
+      // Non-Error string thrown → warns with String(error)
+      warnSpy.mockClear()
+      const strErrView = await mountSummaries({
+        listJournal: async () => [],
+        readHead: async () => null,
+        readJournalMore: async () => null,
+        listRecords: async () => { throw 'plain-failure' },
+        readRecordHead: async () => null,
+        readRecord: async () => ({ ok: false as const, reason: 'x' }),
+      })
+      await waitUntil(() => { expect(strErrView.get()?.unreadable).toBe(true) })
+      expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('plain-failure'))
+      await strErrView.unmount()
+
+      // AbortError-named rejection does not warn
+      warnSpy.mockClear()
+      const abortErr = Object.assign(new Error('aborted'), { name: 'AbortError' })
+      const abortNameView = await mountSummaries({
+        listJournal: async () => [],
+        readHead: async () => null,
+        readJournalMore: async () => null,
+        listRecords: async () => { throw abortErr },
+        readRecordHead: async () => null,
+        readRecord: async () => ({ ok: false as const, reason: 'x' }),
+      })
+      await waitUntil(() => { expect(abortNameView.get()?.unreadable).toBe(true) })
+      expect(warnSpy).not.toHaveBeenCalled()
+      await abortNameView.unmount()
+
+      // Null head + failed fallback whole-record read skip cleanly
+      const skipView = await mountSummaries({
+        listJournal: async () => [],
+        readHead: async () => null,
+        readJournalMore: async () => null,
+        listRecords: async () => ({ ok: true as const, names: ['null-head.md', 'bad-head.md'] }),
+        readRecordHead: async (_s, path) => (path.endsWith('null-head.md') ? null : 'unparseable'),
+        readRecord: async () => ({ ok: false as const, reason: 'denied' }),
+      })
+      await waitUntil(() => { expect(skipView.get()?.records).toEqual([]) })
+      await skipView.unmount()
+
+      // Unmount while listRecords/readRecordHead/readRecord are pending hits stale() guards
+      for (const stage of ['list', 'head', 'whole'] as const) {
+        let release!: () => void
+        const gate = new Promise<void>((resolve) => { release = resolve })
+        const pendingView = await mountSummaries({
+          listJournal: async () => [],
+          readHead: async () => null,
+          readJournalMore: async () => null,
+          listRecords: async () => {
+            if (stage === 'list') await gate
+            return { ok: true as const, names: ['a.md'] }
+          },
+          readRecordHead: async () => {
+            if (stage === 'head') await gate
+            return 'unparseable'
+          },
+          readRecord: async () => {
+            if (stage === 'whole') await gate
+            return { ok: false as const, reason: 'x' }
+          },
+        })
+        await flushMicrotasks(6)
+        await pendingView.unmount()
+        release()
+        await flushMicrotasks(4)
+      }
+    } finally {
+      warnSpy.mockRestore()
+    }
+  })
+
+  it('useCultivationFeedbackState stops updating after abort mid-stream', async () => {
+    let release!: () => void
+    const gate = new Promise<void>((resolve) => { release = resolve })
+    const stream = async function* () {
+      await gate
+      yield { kind: 'history' as const, events: [] }
+    }
+    function Probe(): null {
+      useCultivationFeedbackState(stream, sid('s-abort-fb'), true)
+      return null
+    }
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    await act(async () => { root.render(createElement(Probe)) })
+    await act(async () => { root.unmount() })
+    release()
+    await flushMicrotasks(4)
+    container.remove()
   })
 })

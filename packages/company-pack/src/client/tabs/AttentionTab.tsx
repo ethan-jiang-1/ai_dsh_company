@@ -14,7 +14,6 @@ import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { TabId } from '@deepseek-ai/dsh-client-ui-dockkit/client'
 import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { warnUnlessAbort } from '../../lib/shared/error-message.ts'
-import { isDutySessionId } from '../../lib/company/duty-session.ts'
 import { Button, Tag } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import {
   ASKS_CAP,
@@ -32,6 +31,7 @@ import {
   type LivePending,
 } from '../../lib/presence/attention.ts'
 import { shortSessionId } from '../../lib/shared/text.ts'
+import { isWorkshopSessionTitle, readStoredWorkshopSessionIds } from '../contract/workshop-sessions.ts'
 import { collectNonCompanySessionIds, expandArchivedSessionIds, sessionCwdOf, useArchivedSessionSet } from '../contract/workspace-text.ts'
 import { PanelFrame, type PanelFrameProps } from '../contract/PanelFrame.tsx'
 import { ATTENTION_KEYS, formatAttentionWhat } from '../contract/attention-format.ts'
@@ -39,7 +39,6 @@ import { ATTENTION_KEYS, formatAttentionWhat } from '../contract/attention-forma
 export { ATTENTION_KEYS, formatAttentionWhat }
 import {
   HISTORY_PAGE_MESSAGES,
-  attentionItemCwdOf,
   buildCatalogParentMap,
   buildPendingHistoryPlan,
   isAttentionItemInWorkspace,
@@ -134,8 +133,15 @@ export function AttentionTab(props: AttentionTabProps) {
   const archivedSet = useArchivedSessionSet(useWorkspaces)
   const leadId = props.leadOf(sessionId)
   const excludedSet = useMemo(() => {
-    // BUG-563：归档沿父链展开到子代理；BUG-558：宿主/lead 自身不得被自己的过滤隐身。
-    const combined = new Set(expandArchivedSessionIds(archivedSet, byId, projectionsBySession))
+    // BUG-563：归档与培养工坊沿父链展开到子代理；BUG-558：宿主/lead 自身不得被自己的过滤隐身。
+    const rootExcluded = new Set<string>(archivedSet)
+    for (const id of readStoredWorkshopSessionIds()) rootExcluded.add(id)
+    for (const [id, entry] of Object.entries(byId)) {
+      if (isWorkshopSessionTitle(entry.title) || isWorkshopSessionTitle(entry.displayTitle)) {
+        rootExcluded.add(id)
+      }
+    }
+    const combined = new Set(expandArchivedSessionIds(rootExcluded, byId, projectionsBySession))
     for (const id of collectNonCompanySessionIds(
       byId,
       projectionsBySession,
@@ -151,14 +157,15 @@ export function AttentionTab(props: AttentionTabProps) {
     [byId, projectionsBySession],
   )
   const scopedLive = useMemo(
-    // 冷启动尚未解析出宿主 cwd 时保留本会话活体条目；已知 cwd 时沿 byId/catalog 父链收口（缺席则回退 item.cwd，仍未知则 fail-closed）。
+    // 冷启动尚未解析出宿主 cwd 时保留本会话活体条目；已知 cwd 时与 items 共用同一 fail-closed 父链判据。
     () => (typeof hostCwd !== 'string'
       ? live
-      : live.filter((item) => {
-        if (isDutySessionId(item.sessionId)) return true
-        const resolved = attentionItemCwdOf({ byId, projectionsBySession }, { jumpTo: item.sessionId }, catalogParents) ?? item.cwd
-        return typeof resolved === 'string' && resolved === hostCwd
-      })),
+      : live.filter(item => isAttentionItemInWorkspace(
+        { byId, projectionsBySession },
+        { kind: item.kind, jumpTo: item.sessionId },
+        hostCwd,
+        catalogParents,
+      ))),
     [live, byId, projectionsBySession, hostCwd, catalogParents],
   )
 

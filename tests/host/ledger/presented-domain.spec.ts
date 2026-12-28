@@ -614,7 +614,7 @@ describe('presented-domain 边界与 presented-ledger-legacy 适配单测', () =
 // 负例留证 2026-12-25：slug: "alpha 坏引号时 presented 账本写入带引号键 "\"alpha" → BUG-1159 修复前红，修复后绿。
 describe('R8-F7 BUG-1159 presented ledger bad-quote slug fallback', () => {
   it('BUG-1159：坏引号 slug 的 presented 账本与路径索引不写带引号键，回落目录名 alpha', async () => {
-    const { recordPresented, readPresentedLedger, presentedFromEvent } =
+    const { presentedFromEvent } =
       await import('../../../packages/company-pack/src/host/ledger/presented-ledger.ts')
     const { RUN_BUNDLE_PATHS } = await import('../../../packages/company-pack/src/lib/shared/run-bundle-paths.ts')
     const dir = join(env.workspace, RUN_BUNDLE_PATHS.deliverables, 'alpha')
@@ -623,8 +623,9 @@ describe('R8-F7 BUG-1159 presented ledger bad-quote slug fallback', () => {
     writeFileSync(join(dir, 'final.md'), '# final\n', 'utf8')
     const fromEvent = presentedFromEvent({ data: { files: [{ path: join(dir, 'final.md') }] } }, env.workspace)
     expect([...fromEvent.slugs]).toEqual(['alpha'])
-    recordPresented(env.workspace, fromEvent, new Date('2026-12-25T00:00:00Z'))
-    const state = readPresentedLedger(env.workspace)
+    const store = await createPresentedLedgerStore(ctxWith(undefined).ctx, env.home, env.workspace)
+    await recordLedger(store, fromEvent, new Date('2026-12-25T00:00:00Z'))
+    const state = store.read()
     expect(state.status).toBe('ok')
     if (state.status !== 'ok') return
     expect(Object.keys(state.ledger.slugs)).toContain('alpha')
@@ -634,9 +635,9 @@ describe('R8-F7 BUG-1159 presented ledger bad-quote slug fallback', () => {
 })
 
 describe('presented-schema 单源解析：高版本 unsupported 与 __proto__ 零污染（W1-S1）', () => {
-  it('fileStore 与 readPresentedLedger 对 schema:2 均返回 unsupported，且 readPresentedLedger 对 __proto__ 保持 null 原型', async () => {
-    const { readPresentedLedger, presentedLedgerPath } =
-      await import('../../../packages/company-pack/src/host/ledger/presented-ledger.ts')
+  it('fileStore 与 parsePresentedLedgerRecord 对 schema:2 均返回 unsupported，且对 __proto__ 保持 null 原型', async () => {
+    const { parsePresentedLedgerRecord } =
+      await import('../../../packages/company-pack/src/host/ledger/presented-schema.ts')
     const v2 = JSON.stringify({
       schema: 2,
       workspace: env.workspace,
@@ -644,26 +645,27 @@ describe('presented-schema 单源解析：高版本 unsupported 与 __proto__ �
       paths: {},
       slugs: {},
     })
-    mkdirSync(join(env.workspace, RUN_BUNDLE_PATHS.kb), { recursive: true })
-    writeFileSync(presentedLedgerPath(env.workspace), v2, 'utf8')
-    expect(readPresentedLedger(env.workspace)).toMatchObject({ status: 'unsupported', schema: 2 })
+    expect(parsePresentedLedgerRecord(JSON.parse(v2), 'ledger.json')).toMatchObject({ status: 'unsupported', schema: 2 })
 
     const fallbackFile = ledgerFilePath(env.home, env.workspace)
     mkdirSync(dirname(fallbackFile), { recursive: true })
     writeFileSync(fallbackFile, v2, 'utf8')
-    const store = await createPresentedLedgerStore(new Context(), env.home, env.workspace)
+    const store = await createPresentedLedgerStore(ctxWith(undefined).ctx, env.home, env.workspace)
     expect(store.read()).toMatchObject({ status: 'unsupported', schema: 2 })
 
-    writeFileSync(
-      presentedLedgerPath(env.workspace),
-      '{"schema":1,"updatedAt":"2026-12-26T00:00:00.000Z","paths":{"__proto__":true},"slugs":{}}',
-      'utf8',
-    )
-    const protoState = readPresentedLedger(env.workspace)
+    const protoRaw = '{"schema":1,"updatedAt":"2026-12-26T00:00:00.000Z","paths":{"__proto__":true},"slugs":{}}'
+    writeFileSync(fallbackFile, protoRaw, 'utf8')
+    const protoState = store.read()
     expect(protoState.status).toBe('ok')
     if (protoState.status !== 'ok') return
     expect(Object.getPrototypeOf(protoState.ledger.paths)).toBeNull()
     expect(Object.hasOwn(protoState.ledger.paths, '__proto__')).toBe(true)
+
+    const parsedProto = parsePresentedLedgerRecord(JSON.parse(protoRaw), fallbackFile)
+    expect(parsedProto.status).toBe('ok')
+    if (parsedProto.status !== 'ok') return
+    expect(Object.getPrototypeOf(parsedProto.ledger.paths)).toBeNull()
+    expect(Object.hasOwn(parsedProto.ledger.paths, '__proto__')).toBe(true)
   })
 })
 
@@ -672,10 +674,10 @@ describe('W3-S1：presented-ledger 可选 finalSha256 绑定与向后兼容', ()
     const {
       presentedFromEvent,
       presentedFinalDrift,
-      readPresentedLedger,
-      presentedLedgerPath,
       sha256Text,
     } = await import('../../../packages/company-pack/src/host/ledger/presented-ledger.ts')
+    const { parsePresentedLedgerRecord } =
+      await import('../../../packages/company-pack/src/host/ledger/presented-schema.ts')
 
     const dir = join(env.workspace, RUN_BUNDLE_PATHS.deliverables, '2026-12-26-hash-deal')
     const rel = `${RUN_BUNDLE_PATHS.deliverables}/2026-12-26-hash-deal/final.md`
@@ -683,21 +685,23 @@ describe('W3-S1：presented-ledger 可选 finalSha256 绑定与向后兼容', ()
     writeFileSync(join(dir, 'final.md'), '# Original Final v1\n', 'utf8')
 
     // 1. 旧账本缺少 finalSha256 视为合法并返 untracked
+    const fallbackFile = ledgerFilePath(env.home, env.workspace)
     const legacyRaw = JSON.stringify({
       schema: 1,
+      workspace: env.workspace,
       updatedAt: '2026-12-25T00:00:00.000Z',
       paths: { [rel]: true },
       slugs: { 'hash-deal': true },
     })
-    mkdirSync(join(env.workspace, RUN_BUNDLE_PATHS.kb), { recursive: true })
-    writeFileSync(presentedLedgerPath(env.workspace), legacyRaw, 'utf8')
-    const legacyState = readPresentedLedger(env.workspace)
+    mkdirSync(dirname(fallbackFile), { recursive: true })
+    writeFileSync(fallbackFile, legacyRaw, 'utf8')
+    const store = await createPresentedLedgerStore(ctxWith(undefined).ctx, env.home, env.workspace)
+    const legacyState = store.read()
     expect(legacyState.status).toBe('ok')
     if (legacyState.status !== 'ok') return
     expect(presentedFinalDrift(legacyState.ledger, rel, '# Modified\n')).toEqual({ status: 'untracked' })
 
     // 2. 新呈交事件写入 finalSha256 并穿透 domain/file store，修改 final.md 后检出 drift
-    const store = await createPresentedLedgerStore(new Context(), env.home, env.workspace)
     const obs = presentedFromEvent({ data: { files: [{ path: join(dir, 'final.md') }] } }, env.workspace)
     expect(obs.finalSha256?.[rel]).toBe(sha256Text('# Original Final v1\n'))
     const recorded = await recordLedger(store, obs, new Date('2026-12-26T00:00:00.000Z'))
@@ -724,16 +728,19 @@ describe('W3-S1：presented-ledger 可选 finalSha256 绑定与向后兼容', ()
     expect(vetoed.ledger?.finalSha256).toBeUndefined()
 
     const protoHex = sha256Text('# proto\n')
-    writeFileSync(
-      presentedLedgerPath(env.workspace),
-      `{"schema":1,"updatedAt":"2026-12-26T00:00:00.000Z","paths":{},"slugs":{},"finalSha256":{"__proto__":"${protoHex}"}}`,
-      'utf8',
-    )
-    const protoHashState = readPresentedLedger(env.workspace)
+    const protoHashRaw = `{"schema":1,"updatedAt":"2026-12-26T00:00:00.000Z","paths":{},"slugs":{},"finalSha256":{"__proto__":"${protoHex}"}}`
+    writeFileSync(fallbackFile, protoHashRaw, 'utf8')
+    const protoHashState = store.read()
     expect(protoHashState.status).toBe('ok')
     if (protoHashState.status === 'ok') {
       expect(Object.getPrototypeOf(protoHashState.ledger.finalSha256)).toBeNull()
       expect(Object.hasOwn(protoHashState.ledger.finalSha256 ?? {}, '__proto__')).toBe(true)
+    }
+    const parsedProtoHash = parsePresentedLedgerRecord(JSON.parse(protoHashRaw), fallbackFile)
+    expect(parsedProtoHash.status).toBe('ok')
+    if (parsedProtoHash.status === 'ok') {
+      expect(Object.getPrototypeOf(parsedProtoHash.ledger.finalSha256)).toBeNull()
+      expect(Object.hasOwn(parsedProtoHash.ledger.finalSha256 ?? {}, '__proto__')).toBe(true)
     }
   })
 

@@ -30,7 +30,6 @@ import { writePendingRevoke } from '../../../packages/company-pack/src/host/cult
 import { writeVerdictFileAtomic } from '../../../packages/company-pack/src/host/commands/verdict-hash-tool.ts'
 import { regenerateCatalog } from '../../../packages/company-pack/src/host/ledger/catalog.ts'
 import { exportGovernance } from '../../../packages/company-pack/src/host/ledger/governance-export.ts'
-import { writePresentedLedger, type PresentedLedger } from '../../../packages/company-pack/src/host/ledger/presented-ledger.ts'
 import { writeStartupSettings } from '../../../packages/company-pack/src/host/startup/startup-store.ts'
 import { writeTextInside } from '../../../packages/company-pack/src/host/fs/safe-file.ts'
 import { applyBootstrap, planBootstrap } from '../../../packages/company-pack/src/host/run-bundle/bootstrap.ts'
@@ -67,9 +66,6 @@ afterAll(() => { rmSync(CONTENT, { recursive: true, force: true }) })
 const SETTINGS: StartupSettings = {
   v: 1, productType: null, deliveryMode: null, wiki: null, updatedAt: null,
 }
-const LEDGER: PresentedLedger = {
-  schema: 1, updatedAt: '2026-11-13T00:00:00.000Z', paths: {}, slugs: {},
-}
 
 interface Writer {
   readonly id: string
@@ -90,11 +86,6 @@ const WRITERS: readonly Writer[] = [
     id: 'catalog.regenerate',
     target: 'kb/deliverables-index.json',
     run: workspace => regenerateCatalog(workspace),
-  },
-  {
-    id: 'presented.write',
-    target: 'deliverables-presented.json',
-    run: (workspace) =>{  writePresentedLedger(workspace, LEDGER) },
   },
   {
     id: 'startup.write',

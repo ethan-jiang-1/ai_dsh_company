@@ -486,30 +486,39 @@ export function useCultivationRecordSummaries(
     const load = async (): Promise<void> => {
       const seq = ++loadSeq.current
       const stale = (): boolean => controller.signal.aborted || seq !== loadSeq.current
-      const { live, paths } = await loadRecordPaths(files, sessionId, controller.signal)
-      if (stale()) return
-      let nextRecords: readonly CultivationRecord[] | null = null
-      if (live.ok) {
-        const summaries: CultivationRecord[] = []
-        for (const { name, path } of [...paths].sort((a, b) => b.name.localeCompare(a.name))) {
-          const id = name.replace(/\.md$/, '')
-          const head = await files.readRecordHead(sessionId, path, controller.signal)
-          if (stale()) return
-          let summary = head === null ? null : parseRecord(id, head)
-          if (summary === null && head !== null) {
-            const whole = await files.readRecord(sessionId, path, controller.signal)
+      try {
+        const { live, paths } = await loadRecordPaths(files, sessionId, controller.signal)
+        if (stale()) return
+        let nextRecords: readonly CultivationRecord[] | null = null
+        if (live.ok) {
+          const summaries: CultivationRecord[] = []
+          for (const { name, path } of [...paths].sort((a, b) => b.name.localeCompare(a.name))) {
+            const id = name.replace(/\.md$/, '')
+            const head = await files.readRecordHead(sessionId, path, controller.signal)
             if (stale()) return
-            if (whole.ok) {
-              const parsed = parseRecord(id, whole.text)
-              if (parsed !== null) summary = { ...parsed, bodyTruncated: !whole.eof }
+            let summary = head === null ? null : parseRecord(id, head)
+            if (summary === null && head !== null) {
+              const whole = await files.readRecord(sessionId, path, controller.signal)
+              if (stale()) return
+              if (whole.ok) {
+                const parsed = parseRecord(id, whole.text)
+                if (parsed !== null) summary = { ...parsed, bodyTruncated: !whole.eof }
+              }
             }
+            if (summary !== null) summaries.push(summary)
           }
-          if (summary !== null) summaries.push(summary)
+          nextRecords = summaries
         }
-        nextRecords = summaries
+        if (stale()) return
+        setState({ syncedSessionId: sessionId, records: nextRecords })
+      } catch (error: unknown) {
+        if (stale()) return
+        const name: unknown = typeof error === 'object' && error !== null ? Reflect.get(error, 'name') : undefined
+        if (name !== 'AbortError') {
+          console.warn(`[company] cultivation record summaries load failed: ${error instanceof Error ? error.message : String(error)}`)
+        }
+        setState({ syncedSessionId: sessionId, records: null })
       }
-      if (stale()) return
-      setState({ syncedSessionId: sessionId, records: nextRecords })
     }
     void load()
     const wake = (): void => { if (!controller.signal.aborted) void load() }

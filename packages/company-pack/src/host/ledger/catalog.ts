@@ -31,16 +31,14 @@ import { ensureCompanyDir, writeCompanyAtomic } from '../run-bundle/company-root
 import { targetWorkspaceWriteBlockReason } from '../run-bundle/bundle-manifest.ts'
 import { companyWriteBlockReason } from '../run-bundle/write-gate.ts'
 import { canonicalPath } from '../run-bundle/paths.ts'
-import { emptyPresentedLedger, presentedOf, readPresentedLedger, type PresentedLedger } from './presented-ledger.ts'
+import { emptyPresentedLedger, presentedOf, type PresentedLedger } from './presented-ledger.ts'
 import { ledgerText, type LedgerLang } from './ledger-language.ts'
 import { errorMessage } from '../../lib/shared/error-message.ts'
 
 export { CATALOG_REL, catalogPath, readCatalog, readCatalogState, type CatalogReadState } from './catalog-state.ts'
-export { PRESENTED_LEDGER_REL, presentedLedgerPath } from './presented-ledger.ts'
 export {
-  auditRelPath, emptyPresentedLedger, ensurePresentedLedger, mergePresented, presentedFromEvent,
-  presentedFromLegacyCatalog, presentedFromSessions, presentedOf, readPresentedLedger,
-  recordPresented, setPresentedAudit, writePresentedLedger,
+  auditRelPath, emptyPresentedLedger, mergePresented, presentedFromEvent,
+  presentedFromLegacyCatalog, presentedFromSessions, presentedOf,
   type LedgerBootstrap, type PresentedLedger, type PresentedLedgerState, type PresentedObservation,
   type PresentedScanResult, type PresentedSessionQuery,
 } from './presented-ledger.ts'
@@ -191,7 +189,7 @@ export interface CatalogResult {
 /**
  * 重新生成目录。条目未变时不写（保持 `generatedAt` 与字节稳定）。
  * @param companyHome - 公司盘根。
- * @param presented - 审计账本；缺席时读盘（ok 才用，否则空账本）。
+ * @param presented - 审计账本；缺席时使用空账本。
  */
 export function regenerateCatalog(
   companyHome: string,
@@ -205,11 +203,7 @@ export function regenerateCatalog(
   if (companyWriteBlockReason() !== null || targetWorkspaceWriteBlockReason(companyHome) !== null) {
     return { written: false, catalog: null, path, warnings: [], badShapeCount: 0 }
   }
-  let ledger = presented
-  if (ledger === undefined) {
-    const state = readPresentedLedger(companyHome)
-    ledger = state.status === 'ok' ? state.ledger : emptyPresentedLedger()
-  }
+  const ledger = presented ?? emptyPresentedLedger()
   const previousState = readCatalogState(companyHome)
   const previous = previousState.status === 'ok' ? previousState.catalog : null
   const scanned = scanCatalogEntries(companyHome, ledger, lang)
