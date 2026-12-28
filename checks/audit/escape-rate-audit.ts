@@ -174,7 +174,7 @@ const ledger = computeEscapeRateLedger({
 const guards = bugGuards(ROOT)
 const graduationByBug = new Map<string, string[]>()
 for (const entry of validateGraduation(ROOT).valid) {
-  const id = entry.bug.replace(/^BUG-/, '')
+  const id = String(Number(entry.bug.replace(/^BUG-/, ''))).padStart(3, '0')
   const list = graduationByBug.get(id) ?? []
   list.push(entry.test)
   graduationByBug.set(id, list)

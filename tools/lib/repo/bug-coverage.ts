@@ -333,7 +333,12 @@ export function validateGraduation(root: string): GraduationValidation {
   const valid: BugGraduationEntry[] = []
   const guards = bugGuards(root)
   const titlesByFile = testTitleIndex(root)
-  const fixedIds = new Set(fixedBugs(root).map(bug => bug.id))
+  let fixedIds: Set<string>
+  try {
+    fixedIds = new Set(fixedBugs(root).map(bug => bug.id))
+  } catch (error) {
+    return { valid: [], problems: [`${BUG_GRADUATION_REL}：无法读取已修卡（${error instanceof Error ? error.message : String(error)}）`] }
+  }
   for (const entry of read.entries) {
     const m = /^BUG-(\d+)$/.exec(entry.bug)
     const num = m !== null ? Number(m[1]) : NaN

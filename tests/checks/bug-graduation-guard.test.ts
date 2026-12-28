@@ -81,3 +81,14 @@ describe('bug graduation ledger guard', () => {
     } finally { rmSync(root, { recursive: true, force: true }) }
   })
 })
+
+describe('bug graduation guard when tests/ is missing', () => {
+  it('tests/ 不存在时不抛异常，返回红问题', () => {
+    const root = mkdtempSync(join(tmpdir(), 'bug-graduation-notests-'))
+    try {
+      mkdirSync(join(root, 'checks/lib'), { recursive: true })
+      writeFileSync(join(root, 'checks/lib/bug-graduation.json'), JSON.stringify({ schemaVersion: 1, entries: [{ bug: 'BUG-1217', test: 'tests/demo/demo.spec.ts', testTitle: 't', kind: 'property', proof: 'p' }] }))
+      expect(guardProblems(root).join('\n')).toMatch(/tests\/ 不存在|guard-red-record/)
+    } finally { rmSync(root, { recursive: true, force: true }) }
+  })
+})
