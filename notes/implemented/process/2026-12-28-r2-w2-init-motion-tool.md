@@ -29,3 +29,5 @@ CEO 每场动议要手抄 `meta.md`、建 `drafts/ceo.md`；漏字段/错 produc
 
 - `tests/host/commands/init-motion-tool.spec.ts`：合法创建 meta/drafts；重复 slug → DUPLICATE_SLUG；未知 productType → 错误码且不落目录。
 - `pnpm verify`、`pnpm typecheck`、`pnpm lint` 全绿。
+
+相关：W2 [quality_loop method 盘面校验](2026-12-28-r2-w2-quality-loop-method-disk-check.md)。

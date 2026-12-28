@@ -1964,6 +1964,34 @@ describe('BUG-1008/1010：分隔符归一化防冒充与非角色名 ceo 子会�
     }, { hasActiveQualityLoopProducer: () => false })).toBeUndefined()
   })
 
+  it('W2：quality_loop method 盘面校验（存在 + side + 版本）', () => {
+    const contentDir = mkdtempSync(join(tmpdir(), 'ql-method-'))
+    try {
+      mkdirSync(join(contentDir, 'methods/quality-loop-producer/requirements-trace'), { recursive: true })
+      writeFileSync(
+        join(contentDir, 'methods/quality-loop-producer/requirements-trace/SKILL.md'),
+        '---\nname: requirements-trace\nmetadata:\n  method: requirements-trace\n  version: 1.0.0\n  side: producer\n---\n# x\n',
+      )
+      const deps = { contentDir }
+      expect(evaluateCompanyComplianceGuard('vp-eng', {
+        name: 'quality_loop_produce',
+        arguments: { name: 'prd-drafter', prompt: 'method: requirements-trace@1.0.0' },
+      }, deps)).toBeUndefined()
+      expect(evaluateCompanyComplianceGuard('vp-eng', {
+        name: 'quality_loop_produce',
+        arguments: { name: 'prd-drafter', prompt: 'method: missing-pack@1.0.0' },
+      }, deps)).toContain('not on disk')
+      expect(evaluateCompanyComplianceGuard('vp-eng', {
+        name: 'quality_loop_produce',
+        arguments: { name: 'prd-drafter', prompt: 'method: requirements-trace@9.9.9' },
+      }, deps)).toContain('does not match')
+      expect(evaluateCompanyComplianceGuard('vp-eng', {
+        name: 'quality_loop_verify',
+        arguments: { name: 'prd-verifier', prompt: 'method: requirements-trace@1.0.0' },
+      }, deps)).toContain('not on disk')
+    } finally { rmSync(contentDir, { recursive: true, force: true }) }
+  })
+
   it('W3-S2 活接线：模拟 agent/created 早于 resident.set 时 rootOf 抛错，同轮与在途 producer 仍拦截 verify，turn/end 与 dispose 后放行', async () => {
     const testWs = '/tmp/w3s2-live-ql'
     const host = new Context()
