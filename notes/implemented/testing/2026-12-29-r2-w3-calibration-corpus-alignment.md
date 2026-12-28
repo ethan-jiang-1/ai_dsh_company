@@ -32,3 +32,5 @@ Status: implemented
 
 - `checks/audit/verifier-calibration-audit.ts --self-test` → PASS（18 items / 9 good / 9 bad / promptAudits clean）。
 - `tests/tools/verifier-calibration.spec.ts` 全绿；`pnpm verify` 全绿。
+
+相关：W3 [verifier Layer 1 预检](2026-12-29-r2-w3-verifier-layer1-precheck.md)。
