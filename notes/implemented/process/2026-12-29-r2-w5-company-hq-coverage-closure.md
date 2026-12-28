@@ -30,3 +30,5 @@ coverage-ratchet 只剩 `client/ux/company-hq.tsx`（statements 398/430=92.55 �
 ## 验证
 
 - `coverage-ratchet` 复跑 PASS 并完成 `--update`；`pnpm verify` / lint / typecheck 全绿；full `pnpm test` 全绿。
+
+相关：W5 [safe-file-edges 并回主 spec](2026-12-29-r2-w5-safe-file-edges-merge.md)。

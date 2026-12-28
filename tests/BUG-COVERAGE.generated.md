@@ -75,6 +75,7 @@
 | tests/host/company-node/hub-pulse-sync.spec.ts | 7 | 783、784、786、787、790、862、1084 |
 | tests/host/cultivation/cultivation-context.spec.ts | 7 | 405、498、499、949、950、952、1007 |
 | tests/host/cultivation/revoke-journal.spec.ts | 7 | 033、800、886、919、947、948、951 |
+| tests/host/fs/safe-file.spec.ts | 7 | 664、666、836、945、964、1023、1024 |
 | tests/host/index/host-loader-composition.spec.ts | 7 | 444、466、471、474、508、509、706 |
 | tests/host/run-bundle/bundle-manifest.spec.ts | 7 | 148、255、256、279、1025、1026、1063 |
 | tests/host/workspace/session-company-root.spec.ts | 7 | 509、689、694、706、826、837、885 |
@@ -109,7 +110,6 @@
 | tests/client/wiring/company-context-wiring.spec.ts | 5 | 366、393、461、482、1107 |
 | tests/host/company-node/duty-shell.spec.ts | 5 | 823、916、933、973、1082 |
 | tests/host/delegation/duty-tool-guard.spec.ts | 5 | 756、808、854、984、1090 |
-| tests/host/fs/safe-file.spec.ts | 5 | 664、666、836、945、964 |
 | tests/lib/accounting/signoff.spec.ts | 5 | 367、626、998、1004、1203 |
 | tests/lib/company/duty-owner-answer.spec.ts | 5 | 823、838、972、1043、1069 |
 | tests/lib/docs/markdown-shape.property.spec.ts | 5 | 152、181、380、503、1073 |
@@ -201,7 +201,6 @@
 | tests/host/contract/tool-output-sanitizer.spec.ts | 2 | 1098、1158 |
 | tests/host/contract/tool-pipeline-testkit.spec.ts | 2 | 688、715 |
 | tests/host/cultivation/cultivation-maintenance.spec.ts | 2 | 378、379 |
-| tests/host/fs/safe-file-edges.spec.ts | 2 | 1023、1024 |
 | tests/host/index/apply-lifecycle.spec.ts | 2 | 803、809 |
 | tests/host/ledger/catalog-secondary-guards.spec.ts | 2 | 1030、1031 |
 | tests/host/logging/rotating-log.spec.ts | 2 | 1077、1161 |
@@ -1285,8 +1284,8 @@
 | 1020 | 2026-11-15 | tests/host/delegation/subagent-retry.spec.ts |
 | 1021 | 2026-11-15 | tests/host/delegation/workflow-runs.spec.ts |
 | 1022 | 2026-11-15 | tests/host/workspace/workspace-doors.spec.ts |
-| 1023 | 2026-11-15 | tests/host/fs/safe-file-edges.spec.ts |
-| 1024 | 2026-11-15 | tests/host/fs/safe-file-edges.spec.ts |
+| 1023 | 2026-11-15 | tests/host/fs/safe-file.spec.ts |
+| 1024 | 2026-11-15 | tests/host/fs/safe-file.spec.ts |
 | 1025 | 2026-11-15 | tests/host/run-bundle/bundle-manifest.spec.ts |
 | 1026 | 2026-11-15 | tests/host/run-bundle/bundle-manifest.spec.ts |
 | 1027 | 2026-11-15 | tests/host/run-bundle/runtime-guard.spec.ts |
