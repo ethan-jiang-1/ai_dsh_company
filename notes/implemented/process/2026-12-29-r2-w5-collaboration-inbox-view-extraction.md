@@ -30,3 +30,8 @@ Status: implemented
 ## 验证
 
 - `tests/lib/company/collaboration-inbox.spec.ts` + `first-shot-invariants.spec.ts` 26 绿；`tests/client/` 1305 绿；`pnpm dup` 0 clones；typecheck/lint/verify 全绿。
+
+## 附：W5 文档同步（同轮）
+
+- `docs/contracts/client-ui.md` 双语行从 `locales.ts` 更新为 `locales.zh.ts` / `locales.en.ts`（`locales.ts` 出口）——压字后 doc-budget 留白回到 ≥5%。
+- `packages/company-pack/src/README.md`：顶层装配行补 locales 出口说明；`ux/` 清单补 company-resources 的 4 个新拆模块与 company-hq 的 `company-hq-slots` / `hq-section-store`。
