@@ -91,5 +91,5 @@ R2-W1 本批只含 W1-A / W1-B / W1-C / W1-D 四片。原蓝图 R2-W1 中另外 
 - **R2-W1 已落地**（commit `c9cbf808` W1-A、`176941c2` W1-B、`5b8cd458` W1-C、`8e3af26b` W1-D，加盲审修复 `b59ddb9d`）：双轴盲审通过（W1-A 0/0；W1-B/C/D 修复后终审 BLOCKER=0）。W1-F..I / W1-A2 仍待设计。
 - **R2-W2 slice 1–4 已落地**：`validate_deliverable` 宿主工具 + `init_motion` 宿主工具 + `compliance-guards` quality_loop method 盘面校验（运行时 `$DSH_HOME/company/methods` 根）+ `cfo/coo/vp-sales` 三个 productized 方法及接线（method-contract gate 允许默认 productized）。dev-web 提示污染、技能瘦身、真模型活跑等 W2 其余未做。
 - **R2-W4 部分落地（活缺陷）**：workspace-fence 拒绝文案指实际目录；`/company-settings` 引号字面值 JSON 编码对称往返；`company-hq` 3 处 ABA 改单调 scope epoch；`parsePrdHeader` 复用 `parseHeader`（去一份双解析器）；`AttentionTab` 接 switchableHistory（覆盖时删 15s 轮询）。Command Codec、其余双解析器、脉冲/Hub schema 归一等 W4 其余未做。
-- **R2-W3 部分落地**：六道旗舰 CEO 行为题 `final.md` 加业务实质 `mustMatch` 断言（并更新 gold 文本/测试最小文本）；Layer 1 预检、校准集重建、Tier A 原子评测、人工抽验清单等 W3 其余未做。
+- **R2-W3 部分落地**：六道旗舰 CEO 行为题 `final.md` 加业务实质 `mustMatch` 断言（并更新 gold 文本/测试最小文本）+ 固定人工抽验清单（corpus README）；Layer 1 预检、校准集重建、Tier A 原子评测等 W3 其余未做。
 - **R2-W5 未开始**。
