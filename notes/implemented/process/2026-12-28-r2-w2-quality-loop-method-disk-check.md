@@ -12,7 +12,7 @@ Status: implemented
 
 ## 决定
 
-`evaluateCompanyComplianceGuard` 在 method 声明正则通过后，用 `qualityLoopMethodProblem` 查盘：`content/methods/quality-loop-{producer|verifier}/<pack>/SKILL.md` 必须存在，且 frontmatter 的 `method` / `version` / `side` 与声明逐字一致；不一致 → 0 token 直接 deny。`registerComplianceGuards` 新增 `contentDir` 选项（`src/index.ts` 传入），`ComplianceGuardDeps.contentDir` 缺省时跳过盘面校验（既有测试不打折）。
+`evaluateCompanyComplianceGuard` 在 method 声明正则通过后，用 `qualityLoopMethodProblem` 查盘：`<DSH_HOME>/company/methods/quality-loop-{producer|verifier}/<pack>/SKILL.md` 必须存在，且 frontmatter 的 `method` / `version` / `side` 与声明逐字一致；不一致 → 0 token 直接 deny。`registerComplianceGuards` 新增 `methodsDir` 选项（`src/index.ts` 传 `join(runtime.dshHome, 'company', 'methods')`，与 `methods:init` 播种的运行时方法层同根——content 只是 starter 源），`ComplianceGuardDeps.methodsDir` 缺省时跳过盘面校验（既有测试不打折）。
 
 ## 备选方案
 
@@ -22,7 +22,8 @@ Status: implemented
 ## 后果
 
 - **买到**：不存在的 method / 版本 / side 误配在工具调用前被拒；不再白跑 LLM。
-- **付出**：`contentDir` 变成守卫依赖；源码内 prompt 或方法重命名需同步。
+- **付出**：`methodsDir` 变成守卫依赖（运行时方法层，含人改的自定义 pack）；方法重命名需同步。
+- **更正（2026-12-28）**：初版误用 `contentDir`（starter 源）会拒绝只装在 `<DSH_HOME>/company/methods` 的自定义 pack；已改为运行时方法层根。
 - **未覆盖**：未做真模型活跑对账；不新增门禁。
 
 ## 验证

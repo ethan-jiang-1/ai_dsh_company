@@ -1967,12 +1967,12 @@ describe('BUG-1008/1010：分隔符归一化防冒充与非角色名 ceo 子会�
   it('W2：quality_loop method 盘面校验（存在 + side + 版本）', () => {
     const contentDir = mkdtempSync(join(tmpdir(), 'ql-method-'))
     try {
-      mkdirSync(join(contentDir, 'methods/quality-loop-producer/requirements-trace'), { recursive: true })
+      mkdirSync(join(contentDir, 'quality-loop-producer/requirements-trace'), { recursive: true })
       writeFileSync(
-        join(contentDir, 'methods/quality-loop-producer/requirements-trace/SKILL.md'),
+        join(contentDir, 'quality-loop-producer/requirements-trace/SKILL.md'),
         '---\nname: requirements-trace\nmetadata:\n  method: requirements-trace\n  version: 1.0.0\n  side: producer\n---\n# x\n',
       )
-      const deps = { contentDir }
+      const deps = { methodsDir: contentDir }
       expect(evaluateCompanyComplianceGuard('vp-eng', {
         name: 'quality_loop_produce',
         arguments: { name: 'prd-drafter', prompt: 'method: requirements-trace@1.0.0' },

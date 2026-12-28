@@ -272,7 +272,7 @@ export async function apply(ctx: Context, config: HostConfig = {}): Promise<void
   registerTeamSeatGuard(ctx)
   // Eval Wave 4 Slice 4A/4B：按角色依赖完整图裁剪零调用全局工具（tools.restrict），并将越权代笔/缺MRD/越编拉人红线下沉至 monotonic tools.guard()。
   registerRoleToolDiet(ctx)
-  registerComplianceGuards(ctx, { workspace, contentDir })
+  registerComplianceGuards(ctx, { workspace, methodsDir: join(runtime.dshHome, 'company', 'methods') })
   // 注册面/深度只从 SUBAGENT_RETRY_SURFACE 读（= 各 preset 通用 subagent 行的 maxDepth；
   // 模型 retrySurface() 同源，parity spec 钉着）；这里不再写第二份 preset 列表（BUG-045/049）。
   registerSubagentRetry(ctx, { surface: SUBAGENT_RETRY_SURFACE, language: { text: (zhText, enText) => language.text(zhText, enText) } })

@@ -174,8 +174,8 @@ interface WorkingDirectoryReader {
 export interface ComplianceGuardDeps {
   readonly readText?: (absPath: string) => string | undefined
   readonly fileExists?: (absPath: string) => boolean
-  /** 出厂 content 根：用于 quality_loop_produce/verify 的 method 盘面（存在 + 版本）校验。 */
-  readonly contentDir?: string
+  /** 运行态方法层根（<DSH_HOME>/company/methods）：用于 quality_loop method 盘面（存在 + 版本）校验。 */
+  readonly methodsDir?: string
   readonly agentName?: string
   readonly isChild?: boolean
   readonly cwd?: string
@@ -614,15 +614,15 @@ export function parseOrgRosterDirectReports(orgText: string | undefined): Readon
 function qualityLoopMethodProblem(
   toolName: string,
   promptText: string,
-  contentDir: string | undefined,
+  methodsDir: string | undefined,
 ): string | null {
   const declared = /method\s*[:=]\s*`?([\w.-]+)@([\w.+-]+)`?/iu.exec(promptText)
-  if (declared === null || contentDir === undefined) return null
+  if (declared === null || methodsDir === undefined) return null
   const pack = declared[1] ?? ''
   const version = declared[2] ?? ''
   const side = toolName === 'quality_loop_produce' ? 'producer' : 'verifier'
-  const skillPath = resolve(contentDir, 'methods', `quality-loop-${side}`, pack, 'SKILL.md')
-  const read = readFileInsideState(contentDir, skillPath)
+  const skillPath = resolve(methodsDir, `quality-loop-${side}`, pack, 'SKILL.md')
+  const read = readFileInsideState(methodsDir, skillPath)
   if (read.kind !== 'text') {
     return `Blocked "${toolName}": method pack "${pack}@${version}" is not on disk for the ${side} side; use a registered quality-loop method.`
   }
@@ -778,7 +778,7 @@ export function evaluateCompanyComplianceGuard(
       if (!QUALITY_LOOP_METHOD_DECL_RE.test(promptText)) {
         return `Blocked "${exec.name}": prompt must explicitly declare \`method: <pack>@<version>\` (e.g. \`method: requirements-trace@1.0.0\`).`
       }
-      const methodProblem = qualityLoopMethodProblem(exec.name, promptText, deps.contentDir)
+      const methodProblem = qualityLoopMethodProblem(exec.name, promptText, deps.methodsDir)
       if (methodProblem !== null) return methodProblem
       if (exec.name === 'quality_loop_verify' && deps.hasActiveQualityLoopProducer?.() === true) {
         return 'Blocked "quality_loop_verify": an active quality-loop producer is still running in this session tree. Wait for the producer turn to finish before launching verification.'
@@ -816,7 +816,7 @@ function resolveSessionTreeKey(
  * Registers via `scope.effect()` so agent/plugin disposal cleanly removes all guards.
  * @param ctx - Host plugin context.
  */
-export function registerComplianceGuards(ctx: Context, options: { readonly workspace?: string; readonly contentDir?: string } = {}): void {
+export function registerComplianceGuards(ctx: Context, options: { readonly workspace?: string; readonly methodsDir?: string } = {}): void {
   // 延迟求值 treeKey：agent/created 先于 SubagentRuntime.resident.set 触发，附着期只登记 Agent 引用，
   // 真正拦截 quality_loop_verify 时再对活跃 producer 惰性求 treeKey，避免提前 rootOf() 抛 UNAUTHORIZED。
   const busyProducers = new Set<AgentLike>()
@@ -896,7 +896,7 @@ export function registerComplianceGuards(ctx: Context, options: { readonly works
           ...(isChild ? { isChild } : {}),
           ...(liveCwd === undefined ? {} : { cwd: liveCwd }),
           ...(bootWorkspace === '' ? {} : { bootWorkspace }),
-          ...(options.contentDir === undefined ? {} : { contentDir: options.contentDir }),
+          ...(options.methodsDir === undefined ? {} : { methodsDir: options.methodsDir }),
           hasActiveQualityLoopProducer: () => {
             for (const caller of sameStepProduceCallers) {
               if (resolveSessionTreeKey(caller, ctx, guardLog) === treeKey) return true
