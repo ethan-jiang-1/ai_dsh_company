@@ -37,3 +37,5 @@ Status: implemented
 - MAJOR 未清：`coverage-ratchet` 17 项红（W1–W5 累积；`--update` 因红被拒）→ 记在 research ledger「已知债」。
 
 相关：W5 [locales 死键归零](2026-12-29-r2-w5-locale-dead-keys-removal.md)。
+
+相关：W5 [company-hq coverage 补齐](2026-12-29-r2-w5-company-hq-coverage-closure.md)。
