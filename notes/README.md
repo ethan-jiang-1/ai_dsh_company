@@ -115,6 +115,7 @@ Status: <状态>
 
 正文第一节是 `## 问题`：动机要能脱离方案独立成立（**新写**如此；迁移前的存量见下方「生效日与存量」）。
 之后按 lifecycle 取骨架；复现节只用这些规范名，真正的技术节（包拓扑、wire 契约、schema）可以在必需节之间自由组织。
+`proposed/` 提案须含 What 契约（[模板](../_backlog/issues/README.md)）。
 
 ```markdown
 # implemented/

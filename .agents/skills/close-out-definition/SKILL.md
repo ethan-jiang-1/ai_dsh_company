@@ -29,4 +29,4 @@ description: Use when finishing any non-trivial change before reporting it done,
 
 ## 指针
 
-去向 = [dev-loop §5](../../../docs/guides/dev-loop.md#5-记录与收尾) · 语义审 = [policy.md §P5](../../../docs/policy.md) · P-E-V = [pev-verification](../pev-verification/SKILL.md) · Note = [agent-note-definition](../agent-note-definition/SKILL.md) · 门禁 = [gate-change-definition](../gate-change-definition/SKILL.md) · 测试 = [test-asset-definition](../test-asset-definition/SKILL.md) · 评测 = [agent-eval-definition](../agent-eval-definition/SKILL.md) · 宪法 = [testing.md](../../../docs/testing.md)。
+去向 = [dev-loop §5](../../../docs/guides/dev-loop.md#5-记录与收尾) · 语义审 = [policy.md §P5](../../../docs/policy.md) · P-E-V = [pev-verification](../pev-verification/SKILL.md) · Note = [agent-note-definition](../agent-note-definition/SKILL.md) · 门禁 = [gate-change-definition](../gate-change-definition/SKILL.md) · 测试 = [test-asset-definition](../test-asset-definition/SKILL.md) · 评测 = [agent-eval-definition](../agent-eval-definition/SKILL.md) · 宪法 = [testing.md](../../../docs/testing.md) · 审查态准则 = [CODING_STANDARDS.md](../../../CODING_STANDARDS.md)。

@@ -20,6 +20,7 @@
 - 问题、用户结果、范围或验收尚未明确时，先在 `_backlog/issues/` 与其专属内部作业手册 `_backlog/methods/` 中推敲，短结论记在问题卡，长依据放 `_backlog/research/`（`_backlog/` 是上游沙盒，不构成 `docs/` 权威依赖，也不自动授权实施）。
 - 简单问题可简写；大问题先列粗粒度判断依赖，只细化本轮分支；能独立决定和关闭且结果/触发不同的事项才拆卡。
 - 申请默认向用户提出；结论未确认留 `等人拍板`；结论已确认但未受理记 `去向=用户（日期）` 可关；受理后落 `notes/proposed`（[合同](../notes/proposed/AGENTS.md)）、`notes/implemented` 或 `notes/rejected`。
+- 决定「做」的 issue / RFC 须写 `## What 契约` 五字段：`Current -> Desired`、失败路径 User Stories、Schema 与硬不变量、预约定公开 Seam + 1 行权衡、`Out of Scope`；缺项停在推敲，不进 `待落地`。
 
 **Plan Mode（本仓政策）**：feature 类任务默认先进入 Plan Mode 并用 `exit_plan_mode` 呈批，获批后按批准范围实施；用户已明确批准具体计划时不重复求批。明确授权的机械单步修正可直接做。需 Plan Mode 时用 `/plan` 进入；仅在模式中调用 `exit_plan_mode`。
 

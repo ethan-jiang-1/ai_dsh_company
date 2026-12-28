@@ -51,6 +51,8 @@
 
 ## 3. 设计四问（写第一行代码前必答）
 
+> 写第一行代码前先读根 [GLOSSARY.md](../../GLOSSARY.md)（领域词表）与 [CODING_STANDARDS.md](../../CODING_STANDARDS.md)（审查态判断准则）。
+
 **前置问题**：这次改动的事实是什么？唯一入口是谁？谁读它？哪条环境轴会坏？答案落在 RFC 的 `## 事实与载体` 或 Note 的 `## 决定`/`## 后果` 正文（点名唯一入口与读/写载体）；载体登记 = [carrier-registry](../../checks/lib/carrier-registry.ts)。
 
 | 问 | 判据 | 本 repo 落点 |

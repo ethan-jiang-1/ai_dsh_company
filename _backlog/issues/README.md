@@ -58,6 +58,16 @@ opened: YYYY-MM-DD
 - 读载体 / 写载体：
 - 环境坏法：根 / 叶 / 内容 / 生命周期 / 来源 里哪几条相关？
 
+## What 契约
+
+（决定「做」的卡必填：`Current -> Desired`、失败路径 User Stories、Schema 与硬不变量、预约定公开 Seam + 1 行权衡、`Out of Scope`；缺项停在推敲，不进 `待落地`。）
+
+- Current -> Desired：
+- 失败路径 User Stories：
+- Schema / 硬不变量：
+- 预约定公开 Seam（抓什么 / 漏什么 / 耗时）：
+- Out of Scope：
+
 ## 关闭条件
 
 ## 落地证据

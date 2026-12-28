@@ -31,3 +31,5 @@ Status: implemented
 - `tests/checks/gates-negative.test.ts`：空置 >20% 报 WARN 不红；`warn` 缺席时 FAIL；docs >95% headroom 仍 FAIL；超 cap / 单行墙 / 缺文件仍红。
 - `tests/checks/gate-mutation.test.ts`：删空置 WARN 分支 → slack 夹具的 WARN 静默消失。
 - 真树反证：临时把 `docs/guides/orient.md` 的 cap 抬到 20000 → `pnpm verify --only doc-budget` 出 WARN 且 exit 0；把分支换回 `fail` → exit 1 FAIL；还原 → PASS。
+
+相关：W1-B [What 契约接线](2026-12-28-r2-w1b-what-contract-wiring.md)。
