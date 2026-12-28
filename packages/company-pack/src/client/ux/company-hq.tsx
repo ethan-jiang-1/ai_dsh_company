@@ -6,7 +6,9 @@
  */
 import '../contract/session-source.ts'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { createSnapshotStore, type ObservableSnapshot, type SnapshotStore } from '@deepseek-ai/dsh-client-store'
+import type { ObservableSnapshot } from '@deepseek-ai/dsh-client-store'
+import type { HqFocusIntent, HqSection } from './hq-section-store.ts'
+export { createHqSectionStore, type HqFocusIntent, type HqFocusTarget, type HqSection, type HqSectionStore } from './hq-section-store.ts'
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type {
   InjectFace,
@@ -144,47 +146,6 @@ import { HqCultivationWorkshop } from './hq-workshop.tsx'
 
 export const COMPANY_HQ_PANEL_ID = 'dsh-company-pack/hq' as MainPanelId
 export const COMPANY_HQ_CULTIVATION_SLOT = 'company.hq.cultivation.conversation' as const
-
-export type HqSection = 'overview' | 'ledger' | 'strategy' | 'cultivation'
-export type HqFocusTarget = 'strategy-panel'
-
-export interface HqFocusIntent {
-  readonly target: HqFocusTarget
-  readonly nonce: number
-}
-
-declare module '@deepseek-ai/dsh-client-ui-slots/client' {
-  interface SlotMap {
-    'company.hq.cultivation.conversation': { kind: 'single'; scope: 'session' }
-  }
-}
-
-export interface HqSectionStore {
-  readonly store: SnapshotStore<HqSection>
-  readonly cultivationRole: SnapshotStore<RoleId | null>
-  readonly focusTarget: SnapshotStore<HqFocusIntent | null>
-  select(section: HqSection): void
-  selectCultivationRole(role: RoleId | null): void
-  requestFocus(target: HqFocusTarget): void
-  clearFocus(): void
-}
-
-/** 创建总部当前分区仓与培养查看角色仓。 */
-export function createHqSectionStore(): HqSectionStore {
-  const store = createSnapshotStore<HqSection>('overview')
-  const cultivationRole = createSnapshotStore<RoleId | null>(null)
-  const focusTarget = createSnapshotStore<HqFocusIntent | null>(null)
-  let focusNonce = 0
-  return {
-    store,
-    cultivationRole,
-    focusTarget,
-    select(section) { if (store.getSnapshot() !== section) store.set(section) },
-    selectCultivationRole(role) { if (cultivationRole.getSnapshot() !== role) cultivationRole.set(role) },
-    requestFocus(target) { focusNonce += 1; focusTarget.set({ target, nonce: focusNonce }) },
-    clearFocus() { if (focusTarget.getSnapshot() !== null) focusTarget.set(null) },
-  }
-}
 
 /** 左侧全局导航图标 (`sidebar.panellist`)。 */
 export function CompanyHqIcon({ size, active }: PropsRuntime<'sidebar.panellist'>): ReactNode {

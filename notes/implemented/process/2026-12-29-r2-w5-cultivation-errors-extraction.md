@@ -32,3 +32,5 @@ Status: implemented
 ## 验证
 
 - `tests/host/cultivation/` 全绿；`pnpm lint` / `pnpm dup`（0 clones）/ `pnpm verify` 全绿。
+
+相关：W5 [hq-section-store 抽出](2026-12-29-r2-w5-hq-section-store-extraction.md)。
