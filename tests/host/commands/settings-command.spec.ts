@@ -762,6 +762,7 @@ describe('settings-command coverage 补测（usage / pulse hub-failed）', () =>
     const root = workspace()
     const result = await def.handler({ rawInput: 'bogus', agent: { session: { header: { cwd: root } } } })
     expect(result.kind).toBe('error')
+    expect(result.text).toContain('用法：/company-settings')
   })
 
   it('pulse on：Hub 回 503 → hub-failed 回执点名 HTTP 503', async () => {

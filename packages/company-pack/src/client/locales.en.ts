@@ -204,7 +204,6 @@ export const en: Record<CompanyKey, string> = {
   'deliverables.totalPrefix': 'Total',
   'deliverables.totalSuffix': 'deliverables',
   'deliverables.totalSuffixOne': 'deliverable',
-  'deliverables.archive': 'Archived {count}',
   'deliverables.unledgered': 'Not in ledger {count}',
   'deliverables.presented': 'Published {count}',
   'deliverables.notPresented': 'Unpublished {count}',

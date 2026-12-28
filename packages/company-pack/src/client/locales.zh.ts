@@ -203,7 +203,6 @@ export const zh = {
   'deliverables.totalPrefix': '共',
   'deliverables.totalSuffix': '份成品',
   'deliverables.totalSuffixOne': '份成品',
-  'deliverables.archive': '归档 {count}',
   'deliverables.unledgered': '未入台账 {count}',
   'deliverables.presented': '已发布 {count}',
   'deliverables.notPresented': '未发布 {count}',

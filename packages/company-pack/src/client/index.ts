@@ -134,7 +134,6 @@ function workspacesListOf(ctx: unknown): {
   return ws?.list
 }
 
-
 export function apply(ctx: ClientContext): Promise<void> {
   // typed zh/en 字典：先注册再登记任何带 locale 的槽，避免首帧显示 key。
   ctx.effect(() => ctx.locale.register(COMPANY_NS, { zh, en }), 'company: dictionaries')

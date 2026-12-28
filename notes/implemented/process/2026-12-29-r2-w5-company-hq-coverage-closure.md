@@ -14,7 +14,7 @@ coverage-ratchet 只剩 `client/ux/company-hq.tsx`（statements 398/430=92.55 �
 
 - `tests/client/ux/company-hq.spec.ts`：加「composeIntent messageId（无 filePath）→ selectCultivationRole(viewerRole)」用例 → 命中 line 690 的 messageId 分支。
 - `tests/client/ux/company-hq-wave3-b.spec.ts`：在 S1 座位用例已创建 CMO 工坊会话后，先改 `cwd=/tmp/ws-other` 再改 `displayTitle=普通会话` 两次重渲染 → 命中 `hasUncoveredWorkshopSession` 的 cwd continue / untitled 分支；starter 冲突框先点 cancel（关闭、不调用覆盖）再重开点 overwrite → 命中 line 981 的 onCancel statement。
-- `coverage-ratchet --maxWorkers 3` 复跑 PASS（413 文件，豁免 4 条）；随即 `--update` 锁基线（含 W5 新文件与向上抬的 floors，files 414→ 新条目 413 文件）。
+- `coverage-ratchet --maxWorkers 3` 复跑 PASS（413 文件，豁免 4 条）；随即 `--update` 锁基线（含 W5 新文件与向上抬的 floors；baseline 395→413 文件（+18 新条目，0 降低））。
 
 ## 备选方案
 

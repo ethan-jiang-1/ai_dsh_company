@@ -55,7 +55,7 @@ describe('verifier Layer 1 precheck — 分支补全', () => {
   })
 
   it('SA-P05：IF 块读不懂形状（无缩进字段）→ 静默 continue；缺字段 → finding', () => {
-    expect(sa('- **`IF-X`**:\nnot indented\n') .length).toBeGreaterThan(0)
+    expect(sa('- **`IF-X`**:\nnot indented\n')).not.toContain('SA-P05')
     expect(sa('- **`IF-X`**:\n  - Direction: in\n')).toContain('SA-P05')
     expect(sa('  - something IF-001')).not.toContain('SA-P05')
   })
