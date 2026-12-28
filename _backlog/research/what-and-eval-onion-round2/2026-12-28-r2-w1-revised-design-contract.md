@@ -92,7 +92,7 @@ R2-W1 本批只含 W1-A / W1-B / W1-C / W1-D 四片。原蓝图 R2-W1 中另外 
 - **R2-W2 slice 1–4 已落地**：`validate_deliverable` 宿主工具 + `init_motion` 宿主工具 + `compliance-guards` quality_loop method 盘面校验（运行时 `$DSH_HOME/company/methods` 根）+ `cfo/coo/vp-sales` 三个 productized 方法及接线（method-contract gate 允许默认 productized）。dev-web 提示污染、技能瘦身、真模型活跑等 W2 其余未做。
 - **R2-W4 部分落地（活缺陷）**：workspace-fence 拒绝文案指实际目录；`/company-settings` 引号字面值 JSON 编码对称往返；`company-hq` 3 处 ABA 改单调 scope epoch；`parsePrdHeader` 复用 `parseHeader`（去一份双解析器）；`AttentionTab` 接 switchableHistory（覆盖时删 15s 轮询）；`src/lib/commands/company-settings-codec.ts` 对称 typed 编解码（host parse / client encode 单一实现）。其余 Command Codec、双解析器、脉冲/Hub schema 归一等 W4 其余未做。
 - **R2-W3 部分落地**：六道旗舰 CEO 行为题 `final.md` 加业务实质 `mustMatch` 断言（并更新 gold 文本/测试最小文本）+ 固定人工抽验清单（corpus README）；校准语料 6 个短坏稿重写为长复杂稿（单一缺陷）、坏稿 H1/标题零剧透 + 长度可分/标题剧透审计。Layer 1 预检函数已落地（verifier-layer1.ts，good 零 finding、5 个机制坏稿命中）；Tier A 原子评测、feedback 回流等 W3 其余未做。2026-12-29 加完语料后用 `--live --order-swap` 重校尝试：18/18 unverified、tokens=0（模型无回合，MISSING-READ）→ REJECT；不能当 verifier 质量证据。已查到根因：隔离 trial 的 session 里 turn/end error QUOTA 402「Insufficient Balance」——账户余额不足，不是代码回归。不宣称 qualified；按 W3 诚实退役：当前有效门 = Layer 1 预检 + 人工抽验清单；余额恢复后可重跑（报告在 runtime/reports/eval/2026-12-29-wave3-verifier-live.json）。
-- **R2-W5 部分落地**：client/index.ts 抽出 title-wiring（1063→947 行）；company-resources.tsx 抽 motion-resource-text（1686→1534 行）；locales.ts 拆 locales.zh.ts/en.ts（1743→33 行）；cultivation 错误文本原语抽 cultivation-errors.ts（1675→1609 行）；company-hq 抽 hq-section-store（1075→1032 行）；company-resources 抽 plumbing（1534→1370 行）+ refresh hook（1370→1283 行）。其余上帝文件/测试瘦身未做。
+- **R2-W5 部分落地**：client/index.ts 抽出 title-wiring（1063→947 行）；company-resources.tsx 抽 motion-resource-text（1686→1534 行）；locales.ts 拆 locales.zh.ts/en.ts（1743→33 行）；cultivation 错误文本原语抽 cultivation-errors.ts（1675→1609 行）；company-hq 抽 hq-section-store（1075→1032 行）；company-resources 抽 plumbing（1534→1370 行）+ refresh hook（1370→1283 行）+ role-profile-tab（1283→1123 行）。其余上帝文件/测试瘦身未做。
 
 ## 实施台账（2026-12-29 收口快照）
 
@@ -123,6 +123,7 @@ R2-W1 本批只含 W1-A / W1-B / W1-C / W1-D 四片。原蓝图 R2-W1 中另外 
 | W5-5 hq-section-store 抽出 | `5f172e8d` | 完成（company-hq 1075→1032 行）|
 | W5-6 company-resources plumbing 抽出 | `90aafaf5` | 完成（company-resources 1534→1370 行）|
 | W5-7 company-resource-refresh hook 抽出 | `8674db88` | 完成（company-resources 1370→1283 行）|
+| W5-8 role-profile-tab 抽出 | `8bc99567` | 完成（company-resources 1283→1123 行）|
 
 收口验证：`pnpm verify` exit 0（唯一预期 WARN = dist-freshness 发布产物落后）；`pnpm test` 5239 passed / 0 failed（459 files）；`source tools/dev/env.sh && pnpm smoke:surface` → 3 lane ALL PASS（client-load / preset / replay；需先 build:client）。`pnpm test:checks` 仅 `dev-instance-and-probe` 一条不绿——本轮定位：本机沙箱 `/bin/ps` 报 Operation not permitted（exit 126），`verifyPidIsDshInstance` 的 ps-EPERM 回退走 lsof 时判不出 `node -e … -- dsh web` 租约子进程 → 不发 SIGTERM → 断言红；同文件未改，非本次代码回归。
 
