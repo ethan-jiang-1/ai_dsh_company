@@ -224,3 +224,9 @@ intent: 回应用户“一定要非常有自信才动手”的挑战，区分一
 - 在临时 worktree 的 `tools/lib/repo/backlog-ledger.ts` 加 `priorBugRefsByBug` 到 daily/undated 桶允许键、`EscapeStatsBucketBase`、`ColdEscapeBugRecord.priorBugRefs`，并在 `parseStatsBucket` 校验形状、`expandBucketRecords` 透传。
 - 实跑 `parseBacklogEscapeStatsFile → buildPrunedColdBugsForStats → isFixBite`：带 `priorBugRefsByBug: {'BUG-1217': ['BUG-1185','BUG-1189']}` 的桶 → problems=0，cold record 带 `priorBugRefs`，isFixBite = 1；不带 → isFixBite = 0；非法 key `NOTBUG` → problems=1（`key 必须是 BUG-nnn`）。
 - 结论：schema 透传在真实 parser/expand 代码路径上跑通（worktree 原型；主树未改）。**G5 第五轮复审待做。**
+
+### P14 · Writer 侧 priorBugRefsByBug 往返原型（临时 worktree，未改主树）
+
+- 在临时 worktree 的 `tools/lib/repo/backlog-ledger.ts` 补 writer 侧：`PrunedFixedBugStatInput.priorBugRefs`、`MutableBucket.priorBugRefsByBug`、`seedBucketFromBase` / `addBugToBucket` / `finalizeBucket`、`renderBacklogEscapeStatsFile` 的 `canonicalDay` 保留该键。
+- 实跑 `rollEscapeStats → render → parse → buildPrunedColdBugsForStats → isFixBite`：rolled bucket 含 `priorBugRefsByBug`；rendered 含该键；parsed problems=0；cold[0].priorBugRefs = `["BUG-1185","BUG-1189"]`，isFixBite=1；用 prev 再 roll（seed 路径）仍保留 `priorBugRefsByBug`。
+- 结论：writer 侧传递与 save→read 往返跑通（worktree 原型；主树未改）。**G5 第六轮复审待做。**
