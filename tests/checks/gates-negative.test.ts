@@ -350,12 +350,15 @@ function runDocBudget(opts: {
   skillCap?: number
   checkActiveIndexes?: boolean
   activeIndexCap?: number
+  withWarn?: boolean
 }): string[] {
+  const { withWarn = true, ...ctx } = opts
   const msgs: string[] = []
   docBudget.run({
-    ...opts,
+    ...ctx,
     ok: (m: string) => msgs.push(`OK ${m}`),
     fail: (n: string, m: string) => msgs.push(`FAIL ${n}: ${m}`),
+    ...(withWarn ? { warn: (n: string, m: string) => msgs.push(`WARN ${n}: ${m}`) } : {}),
   })
   return msgs
 }
@@ -369,7 +372,13 @@ test('doc-budget：字节窗口 / 反向棘轮 / 单行墙 / 表格代码豁免 
     assert.ok(okMsgs.every(m => !m.startsWith('FAIL')))
 
     assertFail('doc-budget：字节超上限 → 红', runDocBudget({ root, budgets: [['docs/ok.md', 80]] }), '超上限')
-    assertFail('doc-budget：反向棘轮空置 >20% → 红', runDocBudget({ root, budgets: [['docs/ok.md', 200]] }), '空置 >20%')
+    const slackMsgs = runDocBudget({ root, budgets: [['docs/ok.md', 200]] })
+    assert.ok(
+      slackMsgs.some(m => m.startsWith('WARN doc-budget:') && m.includes('空置 >20%')) && slackMsgs.every(m => !m.startsWith('FAIL')),
+      `空置 >20% 应报非阻塞 WARN：${slackMsgs.join('\n')}`,
+    )
+    assertFail('doc-budget：warn 缺席时空置 >20% → 红（fail-closed）', runDocBudget({ root, budgets: [['docs/ok.md', 200]], withWarn: false }), '空置 >20%')
+    assertFail('doc-budget：docs >95% headroom 仍红', runDocBudget({ root, budgets: [['docs/ok.md', 88]] }), 'headroom <5%')
     assertFail('doc-budget：缺失文件报缺失不崩 → 红', runDocBudget({ root, budgets: [['docs/zz-missing.md', 100]] }), '不在盘上')
 
     writeFileSync(join(root, 'docs/wall.md'), `${'字'.repeat(360)}\n`)

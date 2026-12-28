@@ -34,7 +34,7 @@ Status: implemented
 
 ## 验证
 
-- `pnpm verify`（`doc-budget`）：`client-ui.md` 超过 5600B，或内容占用不足 80% 触发反向棘轮时红。
+- `pnpm verify`（`doc-budget`）：`client-ui.md` 超过 5600B 时红；空置 >20% 自 2026-12-28 起改非阻塞 WARN（见 [2026-12-28-r2-w1-doc-budget-slack-warn.md](2026-12-28-r2-w1-doc-budget-slack-warn.md)）。
 - `pnpm test`（`tests/repo/budget/bug-coverage.spec.ts`）：生成物与盘面不一致时红；生成器 `--write` 后绿。
 - `pnpm test:checks`（`tests/checks/adr-lookup-consistency.test.ts`）：删掉 `client-ui.md` 的核心 Note 入链时红。
 - `pnpm verify`（`notes-supersession`）：新 Note 无任何活区/Note 入链时红。

@@ -9,7 +9,7 @@ import type { GateContext } from './lib/worktree-files.ts'
 // `docs/AGENTS.md` 词数预算原意与禁 Paragraph walls 规范）。
 // 规则：
 //   ① 按 `Buffer.byteLength(text, 'utf8')` 计费（`DOC_BYTE_BUDGETS`），保留 DSH ≥5% headroom
-//      （`docs/` 适用，`docs/reference/` 豁免）与 >20% 反向棘轮（防上限长期悬空）；
+//      （`docs/` 适用，`docs/reference/` 豁免）；>20% 反向棘轮（防上限长期悬空）为**非阻塞 WARN**（warn 缺席仍 fail-closed）；
 //   ② `AGENTS.md` 与 `docs/**/*.md` 非代码块、非 GFM 表格的正文行不得超过 350 字符（按语义拆段/列表）；
 //   ③ `.agents/skills/*/SKILL.md` 单篇开发 skill 字节上限 ≤ `SKILL_BYTE_CAP`（8192B），防流程 skill 膨胀稀释上下文；
 //   ④ `_backlog/{issues,bugs,research}/README.md` 活跃三池索引只上不设下限（≤ `ACTIVE_INDEX_BYTE_CAP` = 16384B），
@@ -17,7 +17,7 @@ import type { GateContext } from './lib/worktree-files.ts'
 // ⚠ 注释里不复述当前字节数——实测值由每次跑出的 PASS 行给出。
 // 负例留证 2026-11-27（实地造红→还原→绿）：
 //   ① 临时调低 docs/guides/orient.md 字节上限 → `FAIL doc-budget: docs/guides/orient.md … 字节超上限 …`；还原 → 绿。
-//   ② 临时调高 docs/guides/orient.md 字节上限 >20% → `FAIL doc-budget: docs/guides/orient.md … 空置 >20%…`；还原 → 绿。
+//   ② 临时调高 docs/guides/orient.md 字节上限 >20% → 当时 `FAIL … 空置 >20%`（2026-12-28 起改 WARN）；还原 → 绿。
 //   ③ 临时在 docs/guides/orient.md 追加 380 字单行正文 → `FAIL doc-budget: docs/guides/orient.md:… 单行正文 380 字符超上限 350…`；还原 → 绿。
 // 负例留证 2026-12-07（实地造红→压缩→绿）：
 //   ④ 新增 `.agents/skills/*/SKILL.md` 8192B 上限后直跑 `pnpm verify` →
@@ -132,6 +132,7 @@ export function run({
   root,
   ok,
   fail,
+  warn,
   budgets = DOC_BYTE_BUDGETS,
   checkSkills = budgets === DOC_BYTE_BUDGETS,
   skillCap = SKILL_BYTE_CAP,
@@ -160,11 +161,10 @@ export function run({
     } else if (rel.startsWith('docs/') && !rel.startsWith('docs/reference/') && bytes > Math.floor(cap * (1 - HEADROOM_FLOOR))) {
       fail('doc-budget', `${rel} ${String(bytes)}/${String(cap)}B，headroom <5%（DSH 目标内留白；先搬/压，不提额）`)
     } else if (bytes < Math.ceil(cap * (1 - SLACK_FLOOR))) {
-      fail(
-        'doc-budget',
-        `${rel} ${String(bytes)}B 只占上限 ${String(cap)}B 的 ${String(Math.round((bytes / cap) * 100))}%`
-        + `（空置 >${String(Math.round(SLACK_FLOOR * 100))}%：按现行内容下调上限，或 Note 论证保留）`,
-      )
+      const detail = `${rel} ${String(bytes)}B 只占上限 ${String(cap)}B 的 ${String(Math.round((bytes / cap) * 100))}%`
+        + `（空置 >${String(Math.round(SLACK_FLOOR * 100))}%：按现行内容下调上限，或 Note 论证保留）`
+      if (warn === undefined) fail('doc-budget', detail)
+      else warn('doc-budget', detail)
     } else if (walls.length === 0) {
       ok(`doc-budget ${rel} (${String(bytes)}/${String(cap)}B)`)
     }

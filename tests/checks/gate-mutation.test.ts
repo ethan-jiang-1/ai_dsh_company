@@ -13,6 +13,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import assert from 'node:assert/strict'
 import { test } from 'vitest'
 import * as naming from '../../checks/gates/naming-contract.ts'
+import * as docBudget from '../../checks/gates/doc-budget.ts'
 import * as barePath from '../../checks/gates/bare-path.ts'
 import * as carrier from '../../checks/gates/company-root-carriers.ts'
 import * as fixEvidence from '../../checks/gates/fix-evidence.ts'
@@ -1061,6 +1062,24 @@ test('retired-path：删浅克隆 WARN 分支 → 浅克隆静默漏警', async 
       mutShallowWarn.cleanup()
     }
   } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('doc-budget：删空置 WARN 分支 → slack 夹具 WARN 静默消失', async () => {
+  const root = fixture({ 'docs/ok.md': `${'a'.repeat(85)}\n` })
+  const mutSlack = await mutant(
+    'doc-budget',
+    "      if (warn === undefined) fail('doc-budget', detail)\n      else warn('doc-budget', detail)",
+    '      void detail',
+  )
+  try {
+    const orig = invoke(docBudget, root, { budgets: [['docs/ok.md', 200]] })
+    assert.ok(orig.warns.some(w => w.includes('空置 >20%')), `期望空置 WARN：${orig.warns.join(' | ')}`)
+    const mutated = invoke(mutSlack.mod, root, { budgets: [['docs/ok.md', 200]] })
+    assert.deepEqual(mutated.warns, [], '阉割空置 WARN 分支后 WARN 静默消失')
+  } finally {
+    mutSlack.cleanup()
     rmSync(root, { recursive: true, force: true })
   }
 })
