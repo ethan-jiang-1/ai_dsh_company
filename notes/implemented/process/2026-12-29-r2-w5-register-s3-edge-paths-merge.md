@@ -28,3 +28,5 @@ W5 余项「补丁测试文件归零」：旧 register-s3-ux-edge-paths spec（�
 ## 验证
 
 - `tests/client/ux/company-hq.spec.ts` 16 绿；full `pnpm test`、verify、lint、typecheck 全绿。
+
+相关：W5 [workspace-fence-guard-edges 并回主 spec](2026-12-29-r2-w5-workspace-fence-guard-edges-merge.md)。

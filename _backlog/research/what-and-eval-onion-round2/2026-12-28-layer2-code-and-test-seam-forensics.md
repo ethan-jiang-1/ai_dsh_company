@@ -99,7 +99,7 @@ intent: 用 HEAD 9b4a674a 的精确统计、L0 全量 60 卡根因分桶与源�
 ## 四、测试面为什么仍被“叠层补丁”锁死（W2 之后）
 
 - **体量与扇出**：**488** 份 spec/test 共 **148,625 行**（含 support 共 **151,936 行**，为 `src/` 的 **2.1×**）。`tests/ -> src/` 直接 import 高达 **253 / 274（92.3%）** 个可执行源码模块 + 18/29 份 `.css`。322/488 份文件含 `BUG-nnn` 标记（1,828 个文件×BUG 条目）。
-- **合并未去耦**：W2 把 `company-hq-round3.spec.tsx` 并入 `tests/client/ux/company-hq.spec.ts`，造成 **7,094 行巨无霸**（77 `it` / 57 BUG / **862 `vi.fn/spyOn`** / **259 `[data-*]` 查询** / 53 段 `// 负例留证` / 29 条 `src/` import）。仍残留 **16+ 份** `*-edge-paths` / `*-edges` / `*-round*` / `*-regressions` 补丁文件（含 register-s3-ux-edge-paths（后已并回 `tests/client/ux/company-hq.spec.ts`）、`tests/host/fs/workspace-fence-guard-edges.spec.ts` 等）。
+- **合并未去耦**：W2 把 `company-hq-round3.spec.tsx` 并入 `tests/client/ux/company-hq.spec.ts`，造成 **7,094 行巨无霸**（77 `it` / 57 BUG / **862 `vi.fn/spyOn`** / **259 `[data-*]` 查询** / 53 段 `// 负例留证` / 29 条 `src/` import）。仍残留 **16+ 份** `*-edge-paths` / `*-edges` / `*-round*` / `*-regressions` 补丁文件（含 register-s3-ux-edge-paths、workspace-fence-guard-edges 等；两者的补丁文件后均已并回 `tests/client/ux/company-hq.spec.ts` / `tests/host/fs/workspace-fence.spec.ts`）。
 - **真实底座使用率低**：`tests/client/`（97 份）仅 **14** 份走 `SlotTestRuntime`（37 份手搭 `createRoot` + mock 壳）；`tests/host/`（124 份）仅 **65** 份走真 Cordis `Context`（48% 手搭假 `ctx`）。**0 份**使用 `fast-check`，而仓库内已有高杠杆正面标杆——`tests/client/contract/attention-parity.property.spec.ts`（323 行以 180–200 次随机差分守住 9 张 BUG）。
 
 ### 4 道从物理上惩罚 `Replace, don't layer` 的机械棘轮
