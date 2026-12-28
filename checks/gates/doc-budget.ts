@@ -31,6 +31,10 @@ import type { GateContext } from './lib/worktree-files.ts'
 //     notes/implemented/process/2026-12-17-zero-prompt-iron-law.md）并再压总纲至骨架 → 绿。
 //   ⑦ 2026-12-19（BUG-759）启动口令上移首个可注入面后 `FAIL doc-budget: AGENTS.md 8003B 超上限 7680B…`；
 //     提额到 8192B（论证住 notes/implemented/bug-fix/2026-12-19-startup-trigger-earliest-injectable.md）→ 绿。
+// 2026-12-28：仓根 `README.md` 移出 `DOC_BYTE_BUDGETS`——它是面向人类访客的 GitHub 产品门面而非
+//   Agent 上下文注入面，存在性与事实准确性由 `readme-manual-commands`、`release-ready`、
+//   `dev-product-parity`、`nav-count-claims`、`command-refs`、`md-links`、`bare-path` 共同守卫
+//   （决定住 notes/implemented/process/2026-12-28-public-readme-brand-and-budget-boundary.md）。
 export const SLACK_FLOOR = 0.2
 export const HEADROOM_FLOOR = 0.05
 export const MAX_PROSE_LINE_CHARS = 350
@@ -92,7 +96,6 @@ export const DOC_BYTE_BUDGETS: ReadonlyArray<readonly [string, number]> = [
   ['checks/AGENTS.md', 3712],
   ['checks/README.md', 7936],
   ['tests/README.md', 20864],
-  ['README.md', 7680],
   ['_backlog/README.md', 22016],
   ['notes/README.md', 16896],
   ['packages/company-pack/README.md', 21760],

@@ -489,17 +489,19 @@ describe('BUG-858：outbox 遇瞬态 408 保留通知', () => {
     const ws = mkdtempSync(join(tmpdir(), 'hub-outbox-858-'))
     try {
       mkdirSync(join(ws, '.dsh-company'), { recursive: true })
+      const baseNowMs = Date.parse('2026-12-21T00:01:00.000Z')
       enqueueHubNotice(ws, {
         dedupKey: 'notice-858', hubUrl: 'http://hub.local', to: 'ceo', threadKey: 't858', body: 'B',
         createdAt: '2026-12-21T00:00:00.000Z', attempts: 0,
       })
       expect(readHubNoticeOutbox(ws)).toHaveLength(1)
       await flushHubNoticeOutbox({
-        workspace: ws, hubUrl: 'http://hub.local', hubToken: 't', fetchImpl: async () => new Response('', { status: 408 }),
+        workspace: ws, hubUrl: 'http://hub.local', hubToken: 't', nowMs: baseNowMs,
+        fetchImpl: async () => new Response('', { status: 408 }),
       })
       expect(readHubNoticeOutbox(ws)).toHaveLength(1)
       await flushHubNoticeOutbox({
-        workspace: ws, hubUrl: 'http://hub.local', hubToken: 't', nowMs: Date.now() + 60_000,
+        workspace: ws, hubUrl: 'http://hub.local', hubToken: 't', nowMs: baseNowMs + 60_000,
         fetchImpl: async () => new Response(JSON.stringify({ ok: true, message: { id: 'notice-result' } }), { status: 200 }),
       })
       expect(readHubNoticeOutbox(ws)).toHaveLength(0)

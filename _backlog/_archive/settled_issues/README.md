@@ -1,11 +1,12 @@
 # settled_issues/ · 已有结论的问题（L0 热池）
 
-从 [`../../issues/`](../../issues/README.md) 迁入；结论与下游去向写在卡片顶部的 `> **结论/去向**` 块。本页独占本目录 L0 活卡索引（共 61 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- <stem>`。归档总枢见 [`../README.md`](../README.md)。
+从 [`../../issues/`](../../issues/README.md) 迁入；结论与下游去向写在卡片顶部的 `> **结论/去向**` 块。本页独占本目录 L0 活卡索引（共 62 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- <stem>`。归档总枢见 [`../README.md`](../README.md)。
 
 ## L0 热池清单（按日期倒序）
 
 | 日期 | 结论卡 | 状态 | 标题 |
 |---|---|---|---|
+| 2026-12-28 | [2026-12-28-public-readme-and-brand-showcase](2026-12-28-public-readme-and-brand-showcase.md) | 已结 | 推敲：对外发布级根部 README、品牌识别统一与开源门面重塑 |
 | 2026-12-27 | [2026-12-27-three-plane-prose-and-agent-control-hygiene](2026-12-27-three-plane-prose-and-agent-control-hygiene.md) | 已结 | 推敲：三面散文卫生、坏尺子修复与“先证有效再动手”治理落地 |
 | 2026-12-27 | [2026-12-27-delete-legacy-five-tabs](2026-12-27-delete-legacy-five-tabs.md) | 已结 | 推敲：删除两页签汇流后遗留的五只旧页签（C2） |
 | 2026-12-26 | [2026-12-26-pstack05-w4-maintenance-levers-and-skill-debloating](2026-12-26-pstack05-w4-maintenance-levers-and-skill-debloating.md) | 已结 | 推敲：维护面确定性脚本杠杆与开发 Skill 去官僚瘦身（P2 · `build-the-lever` / Skill 压薄 / 子代理 Kickoff 与自治前置） |
