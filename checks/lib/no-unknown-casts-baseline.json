@@ -12,9 +12,6 @@
   "packages/company-pack/src/client/ux/company-hq.tsx": {
     "d2de1fce74566ecf94ae314dddc192e097864b2431dea382bfb23532cf2b897e": 1
   },
-  "packages/company-pack/src/client/ux/company-resources.tsx": {
-    "aef593a44b2d6b4e8e06f2792ccb2a31664f488f91f28610eec388bada7f6997": 1
-  },
   "packages/company-pack/src/client/ux/company-turn-tail.tsx": {
     "a76bc8c707f76afb6f0c053ddfa70547479f155fa59b218f388173f7e37f6555": 1
   },
@@ -145,5 +142,8 @@
   },
   "tests/tools/deliverables-audit.spec.ts": {
     "32e3c8dfb58eceba4126c2e8a222ab50feb3c6b739aceaa13958b97276a43473": 1
+  },
+  "packages/company-pack/src/client/ux/company-resources-plumbing.tsx": {
+    "aef593a44b2d6b4e8e06f2792ccb2a31664f488f91f28610eec388bada7f6997": 1
   }
 }

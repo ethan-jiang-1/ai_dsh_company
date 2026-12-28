@@ -31,3 +31,5 @@ Status: implemented
 ## 验证
 
 - `tests/client/` 1305 全绿；`pnpm dup` 0 clones；typecheck/lint/verify 全绿（src-layering 无循环）。
+
+相关：W5 [motion-dossier-tab 抽出](2026-12-29-r2-w5-motion-dossier-tab-extraction.md)。

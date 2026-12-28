@@ -188,3 +188,25 @@ export interface CompanyRoleResourceData {
   readonly partialWarning?: string | null | undefined
   readonly partialWarnings?: readonly ResourceWarningToken[] | undefined
 }
+
+export interface CompanyMotionResourceData {
+  readonly sessionId: SessionId
+  readonly slug: string
+  readonly dir?: string | undefined
+  readonly kickoff: string
+  readonly type: string
+  readonly result: string
+  readonly summary: string
+  readonly finalPath: string | null
+  readonly finalPreview: string | null
+  /** BUG-1204：完整 final 全文（附卷溯源引用从全文抽，不受 240 行预览窗截断）。 */
+  readonly finalFull?: string | null | undefined
+  readonly drafts: readonly CompanyMotionDraftEntry[]
+  readonly presented: boolean | null
+  readonly ledgered: boolean
+  readonly archived?: boolean | undefined
+  readonly participants: string
+  readonly wallClock: string
+  readonly partialWarning?: string | null | undefined
+  readonly partialWarnings?: readonly ResourceWarningToken[] | undefined
+}

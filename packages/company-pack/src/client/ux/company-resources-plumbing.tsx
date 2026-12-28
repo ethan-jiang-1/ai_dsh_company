@@ -12,6 +12,7 @@ import { safeTypedArray } from '../../lib/shared/guards.ts'
 import { MOTION_FINAL_CITATIONS_READ_LIMIT } from '../contract/read-limits.ts'
 import type { WorkspaceTextRead } from '../contract/cultivation-data.ts'
 import type { ResourceSnapshot } from '@deepseek-ai/dsh-client-resources/client'
+import { isAbortError, warnUnlessAbort, warnUnlessMissingFile } from '../../lib/shared/error-message.ts'
 
 export type ResourceFailure = NonNullable<ResourceSnapshot<unknown>['failure']>
 import type { MotionCheckKind, MotionCheckOutcome, CompanyMotionDraftEntry, ResourceWarningToken } from '../contract/motion-resource-text.ts'
@@ -25,6 +26,35 @@ export function renderPartialWarning(
     return tokens.map(token => t(token.key, token.params)).join(' ')
   }
   return fallback != null && fallback !== '' ? fallback : null
+}
+
+export function warnUnexpectedResourceError(
+  scope: string,
+  signal: AbortSignal,
+  error: unknown,
+  allowMissing = false,
+): void {
+  if (isSignalAborted(signal) || isAbortError(error)) return
+  if (allowMissing) warnUnlessMissingFile(scope, error)
+  else warnUnlessAbort(scope, error)
+}
+
+export function clipBoardOf(nav: { readonly clipboard?: Clipboard }): Clipboard | undefined {
+  return nav.clipboard
+}
+
+export function isSignalAborted(signal: { readonly aborted: boolean }): boolean {
+  return signal.aborted
+}
+
+export function makeResourceFailure(message: string, companyKey?: CompanyKey): ResourceFailure {
+  return {
+    isDSHRemoteError: true,
+    name: 'RemoteError',
+    code: 'invalid_argument',
+    message,
+    details: companyKey === undefined ? undefined : { companyKey },
+  } as unknown as ResourceFailure
 }
 
 interface CompanyFailureDetails {
