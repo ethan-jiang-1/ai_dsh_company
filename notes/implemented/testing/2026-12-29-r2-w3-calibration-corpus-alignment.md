@@ -41,3 +41,4 @@ Status: implemented
 - 结果：`REJECT_FALLBACK_HUMAN_OR_CODE`，TPR 1.0 / TNR 0.0 / J 0 / 18/18 unverified，全部 `MISSING-READ`（artifact-read / method-skill），**tokens=0**、excerpt 空——这一轮模型没有产出任何回合，不能当作对 verifier 质量的结论证据。
 - 处置：不宣称 qualified；先查 provider/credential 路径再重跑；在此之前有效门 = Layer 1 确定性预检 + 固定人工抽验清单（不保留「LLM 自动把关」的合格名义）。
 - 报告落盘（gitignored）：`runtime/reports/eval/2026-12-29-wave3-verifier-live.json`。
+- 续试（同日）：`--live --limit 1 --wall 180` 单题重跑仍是 0 tokens / unverified（`2026-12-29-verifier-live-one.json`）→ 不是偶发抖动；`r5` 同题曾 17497 tokens。下一步须查隔离 trial 的 provider/凭证（`.credentials.yaml` 的 DEEPSEEK 值存在；凭据文件 mtime 在本次会话内被更新过）。
