@@ -30,3 +30,5 @@ Status: implemented
 - `tests/client/ux/hq-state-machine.spec.ts`：A→A 不变、A→B→A epoch 递增、旧 epoch 不再 current。
 - `tests/client/ux/company-hq.spec.ts`：既有 77 测试仍绿。
 - `pnpm verify` / `pnpm typecheck` 全绿。
+
+相关：W4 [prd header parser 去重](2026-12-28-r2-w4-prd-header-parser-dedupe.md)。

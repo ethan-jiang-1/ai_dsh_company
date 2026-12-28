@@ -13,7 +13,8 @@
  * 2026-11-14：文档结构行判据（平台归一化 + 围栏 + HTML 注释）移到 `markdown-shape.ts`，
  * 与 `/req check` 共用同一份——两个消费者对同一份文档不允许有两种结论（BUG-160/162）。
  */
-import { normalizeDocument, parseFrontmatterScalars, scanDocument, scanDocumentDetailed, splitTableRow } from './markdown-shape.ts'
+import { parseHeader } from './requirements-check.ts'
+import { normalizeDocument, scanDocument, scanDocumentDetailed, splitTableRow } from './markdown-shape.ts'
 import { coerceLegacyJsonLedgerPrd, type LegacyPrdMessages } from './prd-legacy-json-adapter.ts'
 import { errorMessage } from '../shared/error-message.ts'
 
@@ -97,17 +98,9 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 const asString = (value: unknown): string | undefined => (typeof value === 'string' && value.trim() !== '' ? value.trim() : undefined)
 const asArray = (value: unknown): unknown[] => (Array.isArray(value) ? value : [])
 
-/** 取 YAML 头（`---` 包起来的字段行）；缺失返回 null。入口先归一化平台差异并复用共享标量解析原语。 */
+/** 取 YAML 头（`---` 包起来的字段行）；缺失返回 null。与 requirements-check 共用同一解析器（W4 去重）。 */
 export function parsePrdHeader(text: string): { readonly layer?: string; readonly definition?: string } | null {
-  const parsed = parseFrontmatterScalars(normalizeDocument(text), { allowLooseKeys: true })
-  if (!parsed.present) return null
-  const layer = parsed.fields.get('layer')
-  const definition = parsed.fields.get('definition')
-  if (layer === undefined && definition === undefined) return null
-  return {
-    ...(layer !== undefined ? { layer } : {}),
-    ...(definition !== undefined ? { definition } : {}),
-  }
+  return parseHeader(text)
 }
 
 /**
