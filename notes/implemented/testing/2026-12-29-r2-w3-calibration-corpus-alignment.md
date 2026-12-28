@@ -42,3 +42,10 @@ Status: implemented
 - 处置：不宣称 qualified；先查 provider/credential 路径再重跑；在此之前有效门 = Layer 1 确定性预检 + 固定人工抽验清单（不保留「LLM 自动把关」的合格名义）。
 - 报告落盘（gitignored）：`runtime/reports/eval/2026-12-29-wave3-verifier-live.json`。
 - 续试（同日）：`--live --limit 1 --wall 180` 单题重跑仍是 0 tokens / unverified（`2026-12-29-verifier-live-one.json`）→ 不是偶发抖动；`r5` 同题曾 17497 tokens。下一步须查隔离 trial 的 provider/凭证（`.credentials.yaml` 的 DEEPSEEK 值存在；凭据文件 mtime 在本次会话内被更新过）。
+
+### zero-token 根因（2026-12-29，临时保留 trial 目录后解压 session.v4.jsonl.zstd 读到）
+
+- `turn/end` 的 `reason.kind = error`：`{"message":"Insufficient Balance (request_id: …)","code":"QUOTA","status":402}`。
+- 不是 verifier / 语料 / 代码回归——就是 DeepSeek 账户余额不足，模型调用 402，于是 0 tokens → unverified。
+- 处置：live 重校被配额阻断（停止条件）；**不宣称 `qualified: true`**，按 W3 的「诚实退役」：当前生效的门 = `verifier-layer1` 确定性预检 + 固定人工抽验清单；账户有余额后可重跑 `verifier-calibration-audit.ts --live --order-swap`。
+- 临时调试改动（KEEP_TRIAL）已还原、trial 目录已删。
