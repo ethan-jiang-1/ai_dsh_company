@@ -494,7 +494,7 @@ if (tabs.length === 0) {
   console.error('cdp-probe: 页签注册源解析为空（格式漂移？）——拒绝以空清单通过')
   process.exit(2)
 }
-// en 标题同源：`parseCompanyTabCatalog` 从 `locales.ts` 的 en 块派生 enTitle；缺 key 时整表为空
+// en 标题同源：`parseCompanyTabCatalog` 从 readCompanyTabCopy 读到的 en 字典块派生 enTitle；缺 key 时整表为空
 // 并在上面 exit 2（不静默落回中文）。此前手维护的 EN_TAB_TITLES 漏「策略」→ en 假红（2026-11-12）。
 if (PROBE_LANG === 'en') tabs = tabs.map(tab => ({ ...tab, title: tab.enTitle }))
 verdict.catalog = tabs.map(tab => tab.title)

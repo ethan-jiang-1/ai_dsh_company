@@ -12,7 +12,7 @@ Status: implemented
 
 ## 决定
 
-新建 `host/cultivation/cultivation-errors.ts`（74 行），搬走 4 个 helper + `CultivationText` 类型；cultivation.ts import + re-export 保持原导出名（tests 的 import 路径不变）。连带修正：
+新建 `host/cultivation/cultivation-errors.ts`（74 行），搬走 4 个 helper（新文件另定义了同形的 `CultivationText`；cultivation.ts 里那份仍在，为重复声明）；cultivation.ts import + re-export 保持原导出名（tests 的 import 路径不变）。连带修正：
 - `HOST_CJK_RATCHET`：cultivation.ts 222→216；新文件 6。
 - `packages/company-pack/package.json` files 加 `lib/types/host/cultivation/cultivation-errors.d.ts`（pack-files d.ts 闭包）。
 - `tests/host/cultivation/cultivation-command.spec.ts` 的 BUG-663 源码断言改读新文件。

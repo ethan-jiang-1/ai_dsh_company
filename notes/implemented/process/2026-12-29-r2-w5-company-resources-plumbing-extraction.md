@@ -12,11 +12,11 @@ Status: implemented
 
 ## 决定
 
-新建 `client/ux/company-resources-plumbing.tsx`（174 行），搬走上述内容；`company-resources.tsx` import + re-export（external import 仍稳）。同时把 `MotionCheckKind` / `MotionCheckOutcome` / `ResourceFailure` 类型挪进共享文件（`motion-resource-text.ts` / plumbing）——否则 plumbing → company-resources 的 type import 会成 client 循环（src-layering 实测红）；`makeResourceFailure` 留在 company-resources（它带 `as unknown as` 且该文件有既有 ratchet 额度，新文件 cap=0 会红）。公司资源组件 1534 → 1370 行（-164）。
+新建 `client/ux/company-resources-plumbing.tsx`（174 行），搬走上述内容；`company-resources.tsx` import + re-export（external import 仍稳）。同时把 `MotionCheckKind` / `MotionCheckOutcome` / `ResourceFailure` 类型挪进共享文件（`motion-resource-text.ts` / plumbing）——否则 plumbing → company-resources 的 type import 会成 client 循环（src-layering 实测红）；当时 `makeResourceFailure` 留在 company-resources（第 9 刀已随 `as unknown` 基线与元数据一起搬进 plumbing，以当时状态为准）。公司资源组件 1534 → 1370 行（-164）。
 
 ## 备选方案
 
-- **连 makeResourceFailure 一起搬**：新文件 `as unknown` ratchet 0 会红；留原处。
+- **连 makeResourceFailure 一起搬**：当时新文件 `as unknown` ratchet 0 会红，暂留原处（第 9 刀已随基线搬迁实现）。
 - **plumbing 继续从 company-resources 导类型**：循环；把类型下沉共享文件。
 
 ## 后果

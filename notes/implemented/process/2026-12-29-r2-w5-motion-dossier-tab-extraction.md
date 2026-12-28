@@ -12,7 +12,7 @@ Status: implemented
 
 ## 决定
 
-新建 `client/ux/motion-dossier-tab.tsx`（635 行）：搬 `MotionDossierInjected`、`MotionDossierTabProps`、`MOTION_CHECKS`、`UnifiedCheckItem`、`MotionDossierTab`、`makeResourceFailure`。伴生：
+新建 `client/ux/motion-dossier-tab.tsx`（635 行）：搬 `MotionDossierInjected`、`MotionDossierTabProps`、`MOTION_CHECKS`、`UnifiedCheckItem`、`MotionDossierTab`；`makeResourceFailure` 先随块进过本文件，后因共用需求移到 `company-resources-plumbing.tsx`。伴生：
 - 共用 helper（`warnUnexpectedResourceError` / `clipBoardOf` / `isSignalAborted` / `makeResourceFailure`）移入 `company-resources-plumbing.tsx` 并 export；`CompanyMotionResourceData` 类型移入 `motion-resource-text.ts`（company-resources re-export 给 tests）。
 - `makeResourceFailure` 的 `as unknown as` 基线随文件搬迁：`static-audit-baselines.json` 的 `srcAsUnknownAs` / `unknownCastExemptionMeta` / `ratchetExemptionMeta.srcAsUnknownAs` 从 company-resources 条目移到 plumbing；`no-unknown-casts-baseline.json` 同 hash 条目一同搬。
 - company-resources 1123 → 440 行；清理大量 unused import（`useCallback` 等 React/`Button`/CSS modules 都随组件走了）。

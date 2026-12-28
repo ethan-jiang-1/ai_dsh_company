@@ -28,3 +28,10 @@ Status: implemented
 ## 验证
 
 - 7 个 HQ spec 77 绿、`tests/client/` 1305 全绿；`pnpm dup` 0 clones；typecheck/lint/verify 全绿。
+
+## 双轴盲审（W5 全段 93e3bca8..HEAD）修复续记
+
+- BLOCKER 1：release sanitizer 的 .d.ts 清单（`files` / `keep` / `cleanTargets` 三处）未含 `cultivation-errors.d.ts` → 补上（`tools/lib/release/shipped-shape.ts`），`tests/repo/release/shipped-shape.spec.ts` 76 绿。
+- BLOCKER 2：HQ spec 拆分后 `tests/BUG-COVERAGE.generated.md` 未重生成 → `pnpm exec tsx tools/repo/bug-coverage.ts --write`；full `pnpm test` 5239 / 467 files 绿。
+- MINOR：`company-resources.tsx` 恢复 `MotionDossierInjected` / `MotionDossierTabProps` re-export；docs（src/README wiring 补 title-wiring、host/README 补 cultivation-errors、locale README、host-and-lib、probe 注释）同步；3 篇 W5 Note 的失真句已改。
+- MAJOR 未清：`coverage-ratchet` 17 项红（W1–W5 累积；`--update` 因红被拒）→ 记在 research ledger「已知债」。

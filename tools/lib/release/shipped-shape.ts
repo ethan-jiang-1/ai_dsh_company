@@ -621,6 +621,7 @@ export function sanitizePackage({ dir, shippedReadme }: { dir: string; shippedRe
     'lib/types/index.d.ts',
     'lib/types/client/index.d.ts',
     'lib/types/host/cultivation/cultivation.d.ts',
+    'lib/types/host/cultivation/cultivation-errors.d.ts',
     'lib/types/host/company-node/provider.d.ts',
     'lib/types/lib/company/collaboration-seats.d.ts',
     'presets/**',
@@ -648,6 +649,7 @@ export function sanitizePackage({ dir, shippedReadme }: { dir: string; shippedRe
     join(dir, 'lib/types/index.d.ts'),
     join(dir, 'lib/types/client/index.d.ts'),
     join(dir, 'lib/types/host/cultivation/cultivation.d.ts'),
+    join(dir, 'lib/types/host/cultivation/cultivation-errors.d.ts'),
     join(dir, 'lib/types/host/company-node/provider.d.ts'),
     join(dir, 'lib/types/lib/company/collaboration-seats.d.ts'),
   ])
@@ -668,6 +670,7 @@ export function sanitizePackage({ dir, shippedReadme }: { dir: string; shippedRe
     'lib/types/index.d.ts',
     'lib/types/client/index.d.ts',
     'lib/types/host/cultivation/cultivation.d.ts',
+    'lib/types/host/cultivation/cultivation-errors.d.ts',
     'lib/types/host/company-node/provider.d.ts',
     'lib/types/lib/company/collaboration-seats.d.ts',
   ]

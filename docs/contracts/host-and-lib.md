@@ -45,7 +45,7 @@ packages/company-pack/src/index.ts      ← 唯一 host 入口（只导出 apply
 | 域 | 管什么 |
 |---|---|
 | `presence/` | 在场状态、看板、依赖图、工卡状态推导、缺料（`pending-sources`）与工作区门投影 |
-| `cultivation/` | 培养记录解析、方法 slug 校验、上下文引用（`cultivation-context`）与汇总 |
+| `cultivation/` | 培养记录解析、方法 slug 校验、上下文引用 `cultivation-context`、错误原语 `cultivation-errors` |
 | `docs/` | MRD/PRD/StRS 标题与 JSON 台账解析、需求追溯与形状判据 |
 | `deliverables/` | 成品目录索引解析、地址编码（`sessionFileAddress`）与交付物路径规范 |
 | `delegation/` | 委派能力面（`SUBAGENT_RETRY_SURFACE`）、工具键映射与重试策略 |

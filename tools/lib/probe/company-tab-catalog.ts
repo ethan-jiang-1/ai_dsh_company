@@ -39,7 +39,7 @@ function labelsOf(text: string): Map<string, string> {
 /**
  * 解析页签注册目录（注册源 + 身份源 + 同一份字典）。
  *
- * 为什么 zh/en 都从 `locales.ts` 派生：cdp-probe 曾手维护 `EN_TAB_TITLES`，新增「策略」时漏映射，
+ * 为什么 zh/en 都从 locale 字典（readCompanyTabCopy）派生：cdp-probe 曾手维护 `EN_TAB_TITLES`，新增「策略」时漏映射，
  * `--lang en` 假红且第 10 页签无覆盖（2026-11-12）。现在缺任一语言的 label 就整体返回空——
  * 探针/门禁 fail-loud，而不是静默落回中文。
  * @returns 按注册源顺序；face 不在身份源 / 缺任一语言 label ⇒ []。
