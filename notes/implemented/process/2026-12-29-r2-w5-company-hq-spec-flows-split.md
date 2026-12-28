@@ -28,3 +28,5 @@ B3 拆出后 `tests/client/ux/company-hq.spec.ts` 仍 5,662 行：除了开头 `
 ## 验证
 
 - `tests/client/` 1305 全绿（HQ 四 spec 77 绿）；`pnpm dup` 0 clones；typecheck/lint/verify 全绿。
+
+相关：W5 [company-hq.spec Wave3 A/B/C 拆](2026-12-29-r2-w5-company-hq-wave3-split.md)。
