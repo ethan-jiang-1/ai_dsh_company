@@ -230,3 +230,9 @@ intent: 回应用户“一定要非常有自信才动手”的挑战，区分一
 - 在临时 worktree 的 `tools/lib/repo/backlog-ledger.ts` 补 writer 侧：`PrunedFixedBugStatInput.priorBugRefs`、`MutableBucket.priorBugRefsByBug`、`seedBucketFromBase` / `addBugToBucket` / `finalizeBucket`、`renderBacklogEscapeStatsFile` 的 `canonicalDay` 保留该键。
 - 实跑 `rollEscapeStats → render → parse → buildPrunedColdBugsForStats → isFixBite`：rolled bucket 含 `priorBugRefsByBug`；rendered 含该键；parsed problems=0；cold[0].priorBugRefs = `["BUG-1185","BUG-1189"]`，isFixBite=1；用 prev 再 roll（seed 路径）仍保留 `priorBugRefsByBug`。
 - 结论：writer 侧传递与 save→read 往返跑通（worktree 原型；主树未改）。**G5 第六轮复审待做。**
+
+## 11. G5 收口：双轴 BLOCKER=0（HEAD 301e5138）
+
+- **Spec+Interrogate 第六轮：BLOCKER=0**（第五轮 writer 侧 blocker 由 P14 修复；无新 blocker；advisories：stale round 文案、W1-D 加 `BugCardMeta → prunedFixedStats` 提取链回归）。
+- **Standards 第四轮：BLOCKER=0**（advisories：保留 P11–P14 脚本/transcript、单一读家、blueprint 措辞）。
+- **G1–G5 全绿** → 可以进入 R2-W1 实施（W1-A→W1-B→W1-C→W1-D）。

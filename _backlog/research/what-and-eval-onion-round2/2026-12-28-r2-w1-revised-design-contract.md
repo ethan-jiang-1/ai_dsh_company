@@ -6,7 +6,7 @@ intent: 按 G2/G3 与 G5 两轮双轴盲审（首轮 4/5 → 二轮 3/3）修订
 # R2-W1 修订设计合同 rev3（G4）
 
 > 前置：[confidence gate 自查](2026-12-28-confidence-gate-and-falsifier-audit.md) G1–G3 + §9 G5 两轮盲审。
-> rev3 响应二轮 Spec BLOCKER=3 / Standards BLOCKER=3；三轮后 Standards BLOCKER=0、Spec BLOCKER=2 → rev3.1 + P11/P12/P13 → **待 G5 第五轮复审确认**。
+> rev3 响应二轮 Spec BLOCKER=3 / Standards BLOCKER=3；三轮后 Standards BLOCKER=0、Spec BLOCKER=2 → rev3.1 + P11/P12/P13 → **G5 已通过（Spec 第六轮 + Standards 第四轮 BLOCKER=0，HEAD 301e5138）→ 可实施**。
 
 ## 0. 范围决定（回应 G5 Spec #1）
 
