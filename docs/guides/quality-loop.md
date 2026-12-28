@@ -26,6 +26,7 @@ mkdir -p "$DSH_HOME/company/methods/quality-loop-producer/<pack>" "$DSH_HOME/com
 ```
 
 - 生效：新会话；正文改动同会话下一轮可见；没进 `/cultivation` 名册。starter 不自动生效：不跑 `methods:init` 或任务书不点名 = fail-closed；别把方法写进 preset；参考形状 = `tests/fixtures/methods/dsh-home/company/methods/`。
+- 守卫：`compliance-guards` 查方法层同 side 的 `SKILL.md`（method/version/side），不符或不存在即 0 token 拒。
 
 ## 2. 发工（VP-Eng 会话里）
 
