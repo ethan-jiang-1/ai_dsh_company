@@ -28,3 +28,5 @@ Status: implemented
 ## 验证
 
 - `tests/client/ux/company-resources.spec.ts` + `tests/client/` 全绿；`pnpm dup` 0 clones；typecheck/lint/verify 全绿。
+
+相关：W5 [locale 字典拆分](2026-12-29-r2-w5-locale-dictionary-split.md)。

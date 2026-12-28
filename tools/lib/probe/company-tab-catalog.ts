@@ -1,3 +1,13 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+
+/** 读页签标题字典文本：locales.ts 出口 + locales.zh.ts / locales.en.ts（W5 拆字典后）。 */
+export function readCompanyTabCopy(repositoryRoot: string): string {
+  return ['locales.ts', 'locales.zh.ts', 'locales.en.ts']
+    .map(name => readFileSync(join(repositoryRoot, 'packages/company-pack/src/client', name), 'utf8'))
+    .join('\n')
+}
+
 // 从 client 页签注册面（company-tab-registration.ts）解析页签目录。
 //
 // 为什么：cdp-probe 原先手写 8 个页签，2026-10-19 新增「成品」后仍是 8/8 绿——

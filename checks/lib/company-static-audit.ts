@@ -213,6 +213,8 @@ export const R4_RATCHET_CAPS = Object.freeze({
 
 const CLIENT_DICT_FILES = new Set([
   'packages/company-pack/src/client/locales.ts',
+  'packages/company-pack/src/client/locales.zh.ts',
+  'packages/company-pack/src/client/locales.en.ts',
   'packages/company-pack/src/client/contract/cultivation-copy.ts',
   'packages/company-pack/src/client/contract/list-separator.ts',
 ])

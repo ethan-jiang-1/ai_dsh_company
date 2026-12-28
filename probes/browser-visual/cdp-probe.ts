@@ -34,7 +34,7 @@ import { repositoryRoot } from '../../tools/lib/core/repository-layout.ts'
 import { unknownText } from '../../tools/lib/core/window-contract.ts'
 import { attachCdpBrowser, launchCdpBrowser, type CdpBrowserHandle } from '../../tools/drivers/cdp-driver.ts'
 import { loadChromium } from '../../tools/drivers/playwright.ts'
-import { parseCompanyTabCatalog } from '../../tools/lib/probe/company-tab-catalog.ts'
+import { parseCompanyTabCatalog, readCompanyTabCopy } from '../../tools/lib/probe/company-tab-catalog.ts'
 import {
   buildContrastAuditScript,
   ONBOARDING_DIALOG_RE,
@@ -484,7 +484,7 @@ let tabs: ReturnType<typeof parseCompanyTabCatalog> = []
 try {
   const source = readFileSync(join(repositoryRoot, 'packages/company-pack/src/client/tabs/company-tab-registration.ts'), 'utf8')
   const identity = readFileSync(join(repositoryRoot, 'packages/company-pack/src/client/contract/tab-icons.tsx'), 'utf8')
-  const copy = readFileSync(join(repositoryRoot, 'packages/company-pack/src/client/locales.ts'), 'utf8')
+  const copy = readCompanyTabCopy(repositoryRoot)
   tabs = parseCompanyTabCatalog(source, identity, copy)
 } catch (error: unknown) {
   console.error(`cdp-probe: 读页签注册源失败：${error instanceof Error ? error.message : String(error)}`)

@@ -1,7 +1,7 @@
 // 状态：常驻（门禁模块，由 run-gates.ts 装配；跑法 = pnpm verify）
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
-import { parseCompanyTabCatalog } from '../../tools/lib/probe/company-tab-catalog.ts'
+import { parseCompanyTabCatalog, readCompanyTabCopy } from '../../tools/lib/probe/company-tab-catalog.ts'
 import { errorMessage } from '../../tools/lib/core/window-contract.ts'
 import { goldenProblems, refreshFlagProblems } from '../lib/ui-expected.ts'
 import type { GateContext } from './lib/worktree-files.ts'
@@ -34,7 +34,7 @@ export function run({ root, ok, fail }: GateContext): void {
   try {
     const source = readFileSync(join(root, 'packages/company-pack/src/client/tabs/company-tab-registration.ts'), 'utf8')
     const identity = readFileSync(join(root, 'packages/company-pack/src/client/contract/tab-icons.tsx'), 'utf8')
-    const copy = readFileSync(join(root, 'packages/company-pack/src/client/locales.ts'), 'utf8')
+    const copy = readCompanyTabCopy(root)
     catalog = parseCompanyTabCatalog(source, identity, copy).map(tab => tab.title)
   } catch (error) {
     fail('ui-expected-freshness', `读页签注册源失败：${errorMessage(error)}`)
