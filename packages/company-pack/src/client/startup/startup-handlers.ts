@@ -61,7 +61,7 @@ export function createStartupHandlers(deps: {
     } catch (cause) {
       return { ok: false, message: errorMessage(cause) }
     } finally {
-      if (timer !== undefined) clearTimeout(timer)
+      clearTimeout(timer)
     }
   }
 
