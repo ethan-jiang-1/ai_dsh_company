@@ -1,0 +1,76 @@
+---
+topic: 二轮蓝图动手前的 confidence gate 自查：证据分级、理由考古、待补证清单与已内化的长期教训
+intent: 回应用户“一定要非常有自信才动手”的挑战，区分一手复核事实、子代理报告与未验证解法假设，撤回抢跑卡片并冻结 goal 直至 gate 全绿
+---
+
+# 二轮蓝图动手前的 Confidence Gate 与 Falsifier 自查
+
+> 触发：2026-12-28 用户追问「你觉得很有自信往前推进吗？这个地方必须、一定要非常有自信，才动手」，并提醒「重要的、长期会获益的，一定要内化起来」。
+
+## 0. 结论：当前置信度不够，已停手
+
+- 诊断层（症状、投入倒挂、具体活缺陷）置信度高；
+- **落地方案层置信度不足**：R2-W1–W5 的若干拆改动作仍是未经原型与红测试检验的假设；其中至少一条（`SLACK_FLOOR`）经理由考古发现原规则有真实收益，裸删会倒退；
+- 已执行的纠正：① 暂停刚创建的 goal；② 删除 5 张抢跑写出的 `待落地` issue 卡（未提交、未进索引）；③ 零生产代码改动；④ 把教训内化进 [CODING_STANDARDS.md](../../../CODING_STANDARDS.md) 与 [_backlog/methods/requirements-synthesis.md](../../methods/requirements-synthesis.md)。
+
+## 1. 证据分级
+
+### A 级 · 本次已一手复核（文件/命令见行）
+
+| 事实 | 一手证据 |
+|---|---|
+| `doc-budget` 的 `SLACK_FLOOR = 0.2` 仍在并参与判红 | [checks/gates/doc-budget.ts](../../../checks/gates/doc-budget.ts) 第 38、160–167 行；实跑 `pnpm exec tsx -e ...` 复核 52 份文档中 39 份距有效红线 ≤300B、0 份跌破 80% |
+| `SLACK_FLOOR` 有真实来历：防止 cap 长期高于内容而诱导把决策索引抄回文档 | 提交 `b59f928c`；[2026-12-12-doc-budget-caps-and-handoff-green.md](../../../notes/implemented/process/2026-12-12-doc-budget-caps-and-handoff-green.md) 第 15、22 行 |
+| GC 后 `FixBites` 丢失：冷记录没有 `priorBugRefs` | [tools/lib/repo/escape-ledger.ts](../../../tools/lib/repo/escape-ledger.ts) 第 443 行（`isFixBite = priorBugRefs.length>0`）；[tools/lib/repo/backlog-ledger.ts](../../../tools/lib/repo/backlog-ledger.ts) 第 1244–1275 行（冷记录无 `priorBugRefs`） |
+| `notes:for` 按 tier + 文件名字母序排序后 `slice(0,12)`，日期前缀升序 ⇒ 最新 Note 最先被截 | [probes/analyze/notes-audit-probe.ts](../../../probes/analyze/notes-audit-probe.ts) 第 290、393 行 |
+| 需求校验器 ID 正则与校准集 ID 分裂 | [packages/company-pack/src/lib/docs/requirements-check.ts](../../../packages/company-pack/src/lib/docs/requirements-check.ts) 第 122、125 行（`ID_PATTERN` 只认 MR/REQ/IF/TC 前缀，退役前缀含 STR/SYR/IFR/VR/VP/V）对 [cal-good-01.md](../../../snapshots/corpora/quality-loop-verifier-calibration/items/cal-good-01.md) 第 3–5 行的 `PRD-2026-Q4` / `StRS-01` / `SyRS-01` / `PRD-REQ-01` |
+| `cal-bad-02` 标题自带剧透 | [cal-bad-02.md](../../../snapshots/corpora/quality-loop-verifier-calibration/items/cal-bad-02.md) 第 1 行 `(Conflicting Budget)` |
+| `cfo` / `coo` / `vp-sales` 在默认 `productized` 交付模式下明文 fail-closed | [cfo/agent.cordis.yml](../../../packages/company-pack/presets/cfo/agent.cordis.yml) 第 40 行、[coo/agent.cordis.yml](../../../packages/company-pack/presets/coo/agent.cordis.yml) 第 39 行、[vp-sales/agent.cordis.yml](../../../packages/company-pack/presets/vp-sales/agent.cordis.yml) 第 40 行 |
+
+### B 级 · 子代理深审给出、待我一手复核的数字（口径可能差）
+
+- `tests/ -> src/` 直接 import 253/274（92.3%）；`company-hq.spec.ts` 7,094 行；1,257 槽位守恒（1,204 已修 + 13 已结 + 2 待修 + 38 跳号）；活跃 `notes/implemented/` 71.2% 漂移；60.8% 管元工具；`_dist/安装手册.md` 125 次提交 / 20 次孤立提交；`_backlog/methods/` 66.9 KB。
+- 教训：同一句「39/52 距红线 ≤300B」第一次按 cap 直接算只得 19/52，按门禁真正的有效红线（docs 非 reference 的 95% 留白）才是 39/52。**口径必须与判据函数一致，否则数字是错的。**
+
+### C 级 · 未验证的解法假设（不得当已定方案开工）
+
+- `doc-budget` 去掉 `SLACK_FLOOR` 后的替代设计；
+- `link-debt` 退役与 `md-links` 等价的证明；
+- 「BUG 毕业账本 + 域/公开 Seam 级覆盖率下限」的数据形状与迁移演练；
+- `init_motion` / `validate_deliverable` 的契约与收益预测（步数 40→18、token 121k→45k、EN 0/3→3/3 都是目标，不是证据）；
+- Verifier Layer 1 的切分与 `requirements-check.ts` 复用方案；
+- `notes:for` 排序修复的具体排法。
+
+## 2. 与蓝图冲突的发现（必须先改方案）
+
+1. **`SLACK_FLOOR` 不能裸删。** 原 Note 的理由成立：cap 长期高于内容会诱导把决策索引抄回文档。可考虑的正向设计（尚未验证）：保留单向硬上界与 docs 5% headroom；把「空置」从 `FAIL` 改为 `WARN`/只读审计；或把「随同内容瘦身同 diff 下调 cap」写成审查态准则而不是机械红。选哪条必须先有原型与盲审。
+2. **抢跑记录**：曾按蓝图直接写出 5 张 `待落地` 卡并恢复 goal，属未过 gate 即进落地门；已撤回。按 [_backlog/methods/requirements-synthesis.md](../../methods/requirements-synthesis.md) 新增的 confidence gate，未过 gate 的卡只能停 `推敲中`。
+
+## 3. Confidence Gate（每波动手前必须全绿）
+
+| Gate | 要求 | 判据 |
+|---|---|---|
+| G1 数字复核 | 承重数字在 HEAD 上亲手复跑，命令与输出入档，口径与判据函数一致 | 无 B 级数字直接进方案 |
+| G2 理由考古 | 每个要放宽/删除的既有规则都找到原 Note/commit，写明它买来的收益与替代机制 | 找不到理由不得当“无理由” |
+| G3 先证伪 | 写下红测试 / 一次性原型 / 预注册预测并实跑 | 预测被证伪 → 改方案不改观测 |
+| G4 公开 Seam | 每项改动有公开 Seam、失败路径 User Story、Schema/硬不变量与 Out of Scope | 写不出就不升 `待落地` |
+| G5 独立盲审 | 并行双轴只读盲审 `Standards+Spec` | BLOCKER=0 才改生产代码 |
+
+**G1–G5 全绿之前，不改生产代码、不建 `待落地` 卡。**
+
+## 4. 下一步待验清单（按序）
+
+1. 复核 B 级数字（`tests→src` 直引、`company-hq.spec.ts` 行数、1,257 守恒、Note 漂移口径）。
+2. 理由考古：`link-debt`、`bug-coverage`、`guard-red-record`、`coverage-baseline`、`mirror.spec.ts`、`dist-manual` / `dist-freshness`。
+3. 一次性原型（住 `runtime/tmp/`，用完即删）：
+   - doc-budget 新替代规则在真实 52 份文档上的模拟；
+   - BUG 毕业账本 schema 对 7,094L spec 的旧 BUG 迁移演练；
+   - `init_motion` / `validate_deliverable` 的输入输出契约与既有纯函数对接；
+   - 用 `requirements-check` 真实跑一遍校准稿，看 Schema 分裂的具体报错。
+4. 预注册预测与独立双轴盲审；过了才回填蓝图、建 `待落地` 卡、恢复 goal。
+
+## 5. 已内化的长期教训
+
+- [CODING_STANDARDS.md](../../../CODING_STANDARDS.md) §7：拆旧规则先做理由考古；承重结论分证据级；先写下会证明自己错的观测再动手。
+- [_backlog/methods/requirements-synthesis.md](../../methods/requirements-synthesis.md)：`待落地` 前的 confidence gate（一手复核 / 理由考古 / 一次性原型 / 预注册预测）。
+- 本材料本身：研究页把「诊断」与「解法假设」分栏，不再混为一谈。

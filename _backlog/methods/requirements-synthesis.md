@@ -28,6 +28,15 @@ Present unresolved choices with evidence and supported recommendations. Agreemen
 
 **Done:** chosen approach and necessary steps are supported, or a precise fact/confirmation gap is recorded.
 
+## 2b. Confidence gate before implementation
+
+A conclusion that will become `待落地` or authorize production changes needs a confidence gate before implementation starts:
+
+- **Re-check load-bearing facts first-hand**: re-run the numbers and reproduce the claims; keep verified facts separate from reported numbers and from untested solution hypotheses. Use the same measurement definition as the owning predicate.
+- **Rationale archaeology for existing rules**: for every rule, gate or budget to relax or remove, find why it was bought (`git log -S`, its Note or implementation) and name what preserves that benefit. A missing rationale is not proof that none exists.
+- **Falsify first**: write the observation that would prove you wrong (a failing test, a throwaway prototype, a pre-registered prediction) and run it. If reality contradicts the plan, change the hypothesis, not the observation.
+- **No gate, no promotion**: an untested solution hypothesis stays `推敲中`; it cannot be written as `待落地` or start code changes until these checks pass and an independent read-only review has no blockers.
+
 ## 3. Record conclusion and prepare handoff
 
 Use [backlog closure criteria](../README.md). Answer whether to do it, when, in what order and what is excluded only to the detail needed for the conclusion. Record one of:
