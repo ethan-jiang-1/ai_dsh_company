@@ -6,6 +6,7 @@ import type { InjectFace, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/
 import type { RoleId } from '../../lib/shared/role-copy.ts'
 import type { Bounded } from '../../lib/shared/bounded.ts'
 import type { AttentionOpenTarget, SessionPageFace } from '../contract/attention-history.ts'
+import type { SharedHistorySnapshot } from '../contract/attention-source.ts'
 import type { AttentionRegistry } from '../contract/attention-registry.ts'
 import type { WorkspaceTextRead } from '../contract/cultivation-data.ts'
 import type { FloatRectLike } from '../contract/float-geometry.ts'
@@ -57,6 +58,7 @@ export interface OpsHubInjected extends HubCommonInjected, CompanyDataInjected, 
   readonly openDraft?: ((sessionId: SessionId, path: string) => void) | undefined
   readonly consumeOpsFocus?: (() => void) | undefined
   readonly pageHistory: SessionPageFace
+  readonly sharedHistory?: ObservableSnapshot<SharedHistorySnapshot> | undefined
 }
 
 export interface ArchiveHubInjected extends HubCommonInjected, Pick<

@@ -1,4 +1,5 @@
 /** 浏览器半：部署品牌（侧栏）+ 团队任务板（会话头部）+ 公司驾驶舱页签（右栏，R5b）。 */
+import type { ObservableSnapshot } from '@deepseek-ai/dsh-client-store'
 import { CATALOG_READ_LIMIT, LEDGER_READ_LIMIT } from './contract/read-limits.ts'
 import type { Context as ClientContext } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-client-locale/client'
@@ -322,7 +323,7 @@ export function apply(ctx: ClientContext): Promise<void> {
 
   registerCompanyTabsWiring(ctx, attention, hubStore, startupStore, deliverablesFocusStore, () => {
     s3.openHq('strategy', { focus: 'strategy-panel' })
-  }, leadComposerDeliveryScope, sharePageHistory)
+  }, leadComposerDeliveryScope, sharePageHistory, switchableHistory)
 
   const emptyWorkspacesList: WorkspacesListObservableLike = {
     getSnapshot: () => ({ archivedSessionIds: [] }),
@@ -605,6 +606,7 @@ function registerCompanyTabsWiring(
   openHqStrategy: () => void,
   leadComposerDeliveryScope: object,
   sharePageHistory: SessionPageCoalescer['wrap'],
+  sharedHistory: ObservableSnapshot<SharedHistorySnapshot>,
 ): void {
   ctx.inject(['sessions', 'uiWorkspace', 'remote.session', 'remote.workspaceFiles', 'remote.commands', 'slots', 'sidebarRight', 'sidebarRightTabs'], (scoped) => {
     const sessions = scoped.sessions
@@ -693,6 +695,7 @@ function registerCompanyTabsWiring(
     registerCompanyTabs(scoped, {
       attention,
       pageHistory: sharePageHistory(scoped.remote.session.page),
+      sharedHistory,
       leadOf,
       follow,
       floatTab,

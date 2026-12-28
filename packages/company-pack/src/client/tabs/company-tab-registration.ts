@@ -5,6 +5,7 @@ import type { TabId } from '@deepseek-ai/dsh-client-ui-dockkit/client'
 import type { WorkspaceTextRead } from '../contract/cultivation-data.ts'
 import type { AttentionRegistry } from '../contract/attention-registry.ts'
 import type { AttentionOpenTarget, SessionPageFace } from '../contract/attention-history.ts'
+import type { SharedHistorySnapshot } from '../contract/attention-source.ts'
 import type { FloatRectLike } from '../contract/float-geometry.ts'
 import { sessionFileAddress } from '../../lib/deliverables/deliverables-address.ts'
 import { companyMotionAddress } from '../contract/resource-addresses.ts'
@@ -41,6 +42,7 @@ export interface CompanyTabRegistrationData extends Pick<
   readonly readCatalog: (sessionId: SessionId, signal: AbortSignal) => Promise<WorkspaceTextRead>
   readonly t: CompanyT
   readonly pageHistory: SessionPageFace
+  readonly sharedHistory?: import('@deepseek-ai/dsh-client-store').ObservableSnapshot<SharedHistorySnapshot> | undefined
   readonly hubStore?: HubSubViewStore
   readonly openSplit?: (preset: 'ops' | 'review' | 'quiet') => void
   readonly deliverablesFocusStore?: DeliverablesFocusStore | undefined
@@ -90,6 +92,7 @@ const TAB_REGISTRATIONS = [
         consumeOpsFocus: () => { hubStore.consumeOpsFocus() },
         attention: data.attention,
         pageHistory: data.pageHistory,
+        ...(data.sharedHistory === undefined ? {} : { sharedHistory: data.sharedHistory }),
         leadOf: data.leadOf,
         openSession: (target: AttentionOpenTarget) => {
           scoped.uiWorkspace.openSession(target)

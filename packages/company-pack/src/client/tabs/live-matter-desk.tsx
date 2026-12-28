@@ -712,6 +712,7 @@ export function LiveMatterDesk(props: OpsHubTabProps & { readonly t: CompanyT })
             subscribePending={subscribePending}
             openSession={openSession}
             pageHistory={pageHistory}
+            {...(props.sharedHistory === undefined ? {} : { sharedHistory: props.sharedHistory })}
             compact
           />
         </section>

@@ -9,7 +9,7 @@
  * （durable title → 项目名 → 会话 id 的官方降级链），解析不到给 `会话 <短id>`。
  * 流断不致命但不静默（与在场页签同款 fail-loud：错误行内显示）。
  */
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { TabId } from '@deepseek-ai/dsh-client-ui-dockkit/client'
 import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
@@ -35,6 +35,7 @@ import { isWorkshopSessionTitle, readStoredWorkshopSessionIds } from '../contrac
 import { collectNonCompanySessionIds, expandArchivedSessionIds, sessionCwdOf, useArchivedSessionSet } from '../contract/workspace-text.ts'
 import { PanelFrame, type PanelFrameProps } from '../contract/PanelFrame.tsx'
 import { ATTENTION_KEYS, formatAttentionWhat } from '../contract/attention-format.ts'
+import { EMPTY_SHARED_HISTORY } from '../contract/attention-source.ts'
 
 export { ATTENTION_KEYS, formatAttentionWhat }
 import {
@@ -71,6 +72,8 @@ export interface AttentionTabInjected {
   readonly leadOf: (sessionId: SessionId) => SessionId
   /** 读别的会话的历史事件（跨会话重建的唯一通道；缺席 = 只覆盖本会话）。 */
   readonly pageHistory?: SessionPageFace | undefined
+  /** W4：全局 switchableHistory 快照（有覆盖时免 15s 轮询）。 */
+  readonly sharedHistory?: import('@deepseek-ai/dsh-client-store').ObservableSnapshot<import('../contract/attention-source.ts').SharedHistorySnapshot> | undefined
 }
 
 export type AttentionTabProps = PropsRuntime<'sidebar.right.pane.tab'> & AttentionTabInjected & {
@@ -120,8 +123,14 @@ const defaultAttentionT = defaultCompanyT
 const resolveAttentionT = (t: CompanyT | undefined): CompanyT => t ?? defaultAttentionT
 
 export function AttentionTab(props: AttentionTabProps) {
-  const { getPending, subscribePending, follow, pageHistory, sessionId, useWorkspaces } = props
+  const { getPending, subscribePending, follow, pageHistory, sessionId, useWorkspaces, sharedHistory } = props
   const t = resolveAttentionT(props.t)
+  const subscribeSharedHistory = useCallback(
+    (listener: () => void) => (sharedHistory === undefined ? () => {} : sharedHistory.subscribe(listener)),
+    [sharedHistory],
+  )
+  const getSharedHistory = useCallback(() => sharedHistory?.getSnapshot() ?? EMPTY_SHARED_HISTORY, [sharedHistory])
+  const sharedHistorySnap = useSyncExternalStore(subscribeSharedHistory, getSharedHistory, getSharedHistory)
   const [live, setLive] = useState<readonly LivePending[]>([])
   const [events, setEvents] = useState<readonly AttentionEventLike[]>([])
   const [eventsSeen, setEventsSeen] = useState(0)
@@ -230,8 +239,19 @@ export function AttentionTab(props: AttentionTabProps) {
     [byId, projectionsBySession, leadId, excludedSet],
   )
   const scanTargets = scanPlan.targets
-  const hist = history ?? EMPTY_PENDING_HISTORY
-  const historyLoading = history === null && scanTargets.length > 0 && pageHistory !== undefined
+  const useSharedHistory = sharedHistorySnap.ready
+    && typeof hostCwd === 'string' && hostCwd !== ''
+    && sharedHistorySnap.cwd === hostCwd
+  const hist: PendingAcrossSessions = useMemo(() => (useSharedHistory
+    ? {
+      items: sharedHistorySnap.items,
+      asksCapped: sharedHistorySnap.boundary.asksCapped,
+      scanned: Math.max(0, sharedHistorySnap.boundary.candidatesTotal - sharedHistorySnap.boundary.failed),
+      failed: sharedHistorySnap.boundary.failed,
+      window: sharedHistorySnap.boundary.window,
+    }
+    : history ?? EMPTY_PENDING_HISTORY), [useSharedHistory, sharedHistorySnap, history])
+  const historyLoading = !useSharedHistory && history === null && scanTargets.length > 0 && pageHistory !== undefined
   const subagentLabels = useMemo(
     () => subagentCatalogLabels(byId, projectionsBySession),
     [byId, projectionsBySession],
@@ -240,6 +260,7 @@ export function AttentionTab(props: AttentionTabProps) {
 
   useEffect(() => {
     loadSeqRef.current += 1
+    if (useSharedHistory) { setHistory(null); return }
     // BUG-624：切换工作区或扫描键变化立刻清空旧 boundaries，禁止旧盘失败/截断横幅贴到新盘。
     // BUG-1186：清成 null（在途）→ 读回来才落结果，中间不许说「暂无待你拍板」。
     setHistory(null)
@@ -278,7 +299,7 @@ export function AttentionTab(props: AttentionTabProps) {
       if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVisibilityChange)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- scanTargets key encodes id/revision/catalog; avoids refetch loops
-  }, [historyKey, pageHistory])
+  }, [historyKey, pageHistory, useSharedHistory])
 
   // BUG-1187：两种截断不同源——内存事件窗（MAX_EVENTS）与 follow 打开快照的消息窗（hasMore），
   // 不能拿「1000 条事件」的文案去描述一个 50 消息的快照。
@@ -290,7 +311,18 @@ export function AttentionTab(props: AttentionTabProps) {
   // BUG-1217：stream 条目的每类上限要带 capped 值进边界，不能静默 slice。
   const stream = useMemo(() => streamAttentionBounded(events, leadId, 'CEO'), [events, leadId])
   // **单一**边界对象（BUG-327/328/330）：一处算、一处渲染、一处决定空态。
-  const boundaries: AttentionBoundaries = useMemo(() => ({
+  const boundaries: AttentionBoundaries = useMemo(() => useSharedHistory ? ({
+    eventsTruncated,
+    snapshotTruncated,
+    loading: false,
+    candidates: { total: sharedHistorySnap.boundary.candidatesTotal, capped: sharedHistorySnap.boundary.candidatesCapped },
+    asksCapped: Math.max(ownAsks.capped, sharedHistorySnap.boundary.asksCapped),
+    window: sharedHistorySnap.boundary.window,
+    failed: sharedHistorySnap.boundary.failed,
+    streamError: streamError !== null,
+    streamCapped: stream.capped,
+    subagentsCapped: sharedHistorySnap.boundary.subagentsCapped ?? 0,
+  }) : ({
     eventsTruncated,
     snapshotTruncated,
     loading: historyLoading,
@@ -303,7 +335,10 @@ export function AttentionTab(props: AttentionTabProps) {
     streamError: streamError !== null,
     streamCapped: stream.capped,
     subagentsCapped: scanPlan.subagentsCapped,
-  }), [eventsTruncated, snapshotTruncated, historyLoading, scanPlan, ownAsks, hist, streamError, stream.capped])
+  }), [
+    useSharedHistory, sharedHistorySnap, eventsTruncated, snapshotTruncated, historyLoading,
+    scanPlan, ownAsks, hist, streamError, stream.capped,
+  ])
   const items = useMemo(() => {
     const snapshot = { byId, projectionsBySession }
     return mergeAttention(scopedLive, [...ownAsks.items, ...hist.items, ...stream.items])

@@ -29,3 +29,5 @@ Status: implemented
 
 - `tests/lib/docs/prd-check.spec.ts` + `tests/lib/docs/requirements-check.spec.ts`：头解析/空头/无头用例仍绿。
 - `pnpm verify` / `pnpm typecheck` / `pnpm lint` 全绿。
+
+相关：W4 [AttentionTab sharedHistory](2026-12-28-r2-w4-attention-tab-shared-history.md)。
