@@ -30,3 +30,5 @@ client 对会被 host 误读的值（`auto` / 首尾引号 / 首尾空白）统�
 - `tests/host/commands/settings-command.spec.ts`：JSON 编码字面值往返（含 `"auto"`/带空白/带引号）、裸值不变、坏 JSON 保留原串。
 - `tests/client/startup/startup-handlers.spec.ts`：`"auto"` 字面量按 JSON 编码发给 host。
 - `pnpm verify` / `pnpm typecheck` 全绿。
+
+相关：W4 [company-hq scope epoch ABA](2026-12-28-r2-w4-company-hq-scope-epoch-aba.md)。

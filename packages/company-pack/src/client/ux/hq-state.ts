@@ -423,3 +423,17 @@ export const STARTER_MOTIONS: ReadonlyArray<{
   { id: 'deadline', titleKey: 'hq.starter.deadline.title', descKey: 'hq.starter.deadline.desc', promptKey: 'hq.starter.deadline.prompt' },
   { id: 'signoff', titleKey: 'hq.starter.signoff.title', descKey: 'hq.starter.signoff.desc', promptKey: 'hq.starter.signoff.prompt' },
 ]
+
+/** 作用域代际（W4 ABA）：只比字符串相等时，A→B→A 回切会让旧请求被当成当前作用域。 */
+export interface ScopeEpoch {
+  readonly key: string
+  readonly epoch: number
+}
+
+export function beginScopeEpoch(previous: ScopeEpoch, key: string): ScopeEpoch {
+  return previous.key === key ? previous : { key, epoch: previous.epoch + 1 }
+}
+
+export function isCurrentScopeEpoch(current: ScopeEpoch, captured: ScopeEpoch): boolean {
+  return current.epoch === captured.epoch
+}

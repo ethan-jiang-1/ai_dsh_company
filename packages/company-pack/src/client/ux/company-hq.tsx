@@ -87,6 +87,9 @@ import { warnUnlessAbort } from '../../lib/shared/error-message.ts'
 import s from './company-hq.module.css'
 import uxSharedCss from './ux-shared.module.css'
 import {
+  beginScopeEpoch,
+  isCurrentScopeEpoch,
+  type ScopeEpoch,
   activeBucketBusyKey,
   beginHistoryScan,
   beginRevokeRule,
@@ -463,8 +466,8 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
   const mountedRef = useRef(true)
   const rulesBusyRef = useRef(false)
   const bucketBusyRef = useRef(false)
-  const activeScopeRef = useRef(charterScopeKey)
-  activeScopeRef.current = charterScopeKey
+  const scopeEpochRef = useRef<ScopeEpoch>({ key: charterScopeKey, epoch: 0 })
+  scopeEpochRef.current = beginScopeEpoch(scopeEpochRef.current, charterScopeKey)
   const rulesBusy = isRulesActionBusy(rulesAction)
   const bucketBusyKey = activeBucketBusyKey(bucketAction)
 
@@ -501,13 +504,13 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
     if (primaryId == null || rulesBusyRef.current || rulesBusy) return
     const draft = revokeLine(slug, roleId, t('meta.language') === 'en' ? 'en' : 'zh')
     if (!draft.ok) { setRulesFeedback(resolveDraftProblem(draft.problem, t('meta.language') === 'en' ? 'en' : 'zh')); return }
-    const capturedScope = charterScopeKey
+    const capturedEpoch = scopeEpochRef.current
     rulesBusyRef.current = true
     setRulesAction(beginRevokeRule(`${roleId}:${slug}`))
     setRulesFeedback(null)
     try {
       const outcome = await cultivationActions(primaryId).run(draft.line)
-      if (!mountedRef.current || activeScopeRef.current !== capturedScope) return
+      if (!mountedRef.current || !isCurrentScopeEpoch(scopeEpochRef.current, capturedEpoch)) return
       rulesBusyRef.current = false
       setRulesAction(resetActionState())
       if (outcome.ok) {
@@ -515,12 +518,12 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
         toastSource?.notify(t('coaching.undoneToast'), 'success')
       } else setRulesFeedback(outcome.text)
     } catch (error) {
-      if (!mountedRef.current || activeScopeRef.current !== capturedScope) return
+      if (!mountedRef.current || !isCurrentScopeEpoch(scopeEpochRef.current, capturedEpoch)) return
       rulesBusyRef.current = false
       setRulesAction(resetActionState())
       setRulesFeedback(error instanceof Error ? error.message : String(error))
     }
-  }, [charterScopeKey, cultivationActions, hqRulesData, primaryId, rulesBusy, t, toastSource])
+  }, [cultivationActions, hqRulesData, primaryId, rulesBusy, t, toastSource])
 
   const handleVerifyRule = useCallback(async (recordId: string, roleId: string, evidence: string): Promise<void> => {
     if (primaryId == null || rulesBusyRef.current || rulesBusy) return
@@ -528,13 +531,13 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
     if (trimmed === '') { setRulesFeedback(t('hq.rules.verifyEvidenceRequired')); return }
     const draft = verifyLine(recordId, 'pass', trimmed, roleId, t('meta.language') === 'en' ? 'en' : 'zh')
     if (!draft.ok) { setRulesFeedback(resolveDraftProblem(draft.problem, t('meta.language') === 'en' ? 'en' : 'zh')); return }
-    const capturedScope = charterScopeKey
+    const capturedEpoch = scopeEpochRef.current
     rulesBusyRef.current = true
     setRulesAction(cur => setVerifyBusy(cur, true))
     setRulesFeedback(null)
     try {
       const outcome = await cultivationActions(primaryId).run(draft.line)
-      if (!mountedRef.current || activeScopeRef.current !== capturedScope) return
+      if (!mountedRef.current || !isCurrentScopeEpoch(scopeEpochRef.current, capturedEpoch)) return
       rulesBusyRef.current = false
       if (outcome.ok) {
         setRulesAction(resetActionState())
@@ -545,12 +548,12 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
         setRulesFeedback(outcome.text)
       }
     } catch (error) {
-      if (!mountedRef.current || activeScopeRef.current !== capturedScope) return
+      if (!mountedRef.current || !isCurrentScopeEpoch(scopeEpochRef.current, capturedEpoch)) return
       rulesBusyRef.current = false
       setRulesAction(cur => setVerifyBusy(cur, false))
       setRulesFeedback(error instanceof Error ? error.message : String(error))
     }
-  }, [charterScopeKey, cultivationActions, hqRulesData, primaryId, rulesBusy, t, toastSource])
+  }, [cultivationActions, hqRulesData, primaryId, rulesBusy, t, toastSource])
 
   const prevPrimaryIdRef = useRef<SessionId | undefined>(primaryId)
   useEffect(() => {
@@ -649,25 +652,25 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
       return undefined
     }
     if (bucketBusyRef.current || bucketBusyKey !== null) return undefined
-    const capturedScope = charterScopeKey
+    const capturedEpoch = scopeEpochRef.current
     bucketBusyRef.current = true
     setBucketAction(cur => setBucketActionBusy(cur, key, true))
     setBucketFeedback(null)
     try {
       const outcome = await cultivationActions(targetSessionId).run(command)
-      return !mountedRef.current || activeScopeRef.current !== capturedScope ? undefined : outcome
+      return !mountedRef.current || !isCurrentScopeEpoch(scopeEpochRef.current, capturedEpoch) ? undefined : outcome
     } catch (error) {
-      if (mountedRef.current && activeScopeRef.current === capturedScope) {
+      if (mountedRef.current && isCurrentScopeEpoch(scopeEpochRef.current, capturedEpoch)) {
         setBucketFeedback(error instanceof Error ? error.message : String(error))
       }
       return undefined
     } finally {
-      if (mountedRef.current && activeScopeRef.current === capturedScope) {
+      if (mountedRef.current && isCurrentScopeEpoch(scopeEpochRef.current, capturedEpoch)) {
         bucketBusyRef.current = false
         setBucketAction(cur => setBucketActionBusy(cur, key, false))
       }
     }
-  }, [bucketBusyKey, charterScopeKey, cultivationActions, primaryId, selfSessionId, t, viewerSeats.mode])
+  }, [bucketBusyKey, cultivationActions, primaryId, selfSessionId, t, viewerSeats.mode])
 
   const handleDutyCorrect = useCallback(async (consultId: string): Promise<void> => {
     if (!primaryId || bucketBusyRef.current || bucketBusyKey !== null) return

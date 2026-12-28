@@ -8,6 +8,7 @@ import {
   beginBucketBusy,
   beginCorrectConsult,
   beginHistoryScan,
+  beginScopeEpoch,
   beginRejectSuggestion,
   beginRequestSignoff,
   beginRevokeRule,
@@ -20,6 +21,7 @@ import {
   finishHistoryScan,
   historyDataOf,
   initialHistoryScanState,
+  isCurrentScopeEpoch,
   isHistoryScanInFlight,
   isRulesActionBusy,
   resetActionState,
@@ -178,5 +180,19 @@ describe('HQ discriminated-union state machines', () => {
       data: { items: [], asksCapped: 0, scanned: 0, failed: 3, window: 'none' },
     })
     expect(isHistoryScanInFlight(failed, false, true)).toBe(false)
+  })
+})
+
+describe('scope epoch (W4 ABA)', () => {
+  it('A→B→A 回切后旧代际不再 current（单调递增）', () => {
+    let e = beginScopeEpoch({ key: 'A', epoch: 0 }, 'A')
+    expect(e.epoch).toBe(0)
+    const a0 = e
+    e = beginScopeEpoch(e, 'B')
+    expect(e.epoch).toBe(1)
+    e = beginScopeEpoch(e, 'A')
+    expect(e.epoch).toBe(2)
+    expect(isCurrentScopeEpoch(e, a0)).toBe(false)
+    expect(isCurrentScopeEpoch(e, e)).toBe(true)
   })
 })
