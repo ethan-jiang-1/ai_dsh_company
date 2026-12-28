@@ -135,6 +135,7 @@ R2-W1 本批只含 W1-A / W1-B / W1-C / W1-D 四片。原蓝图 R2-W1 中另外 
 | W5-16 wave3-b 切出 wave3-b2 | `a4a890eb` | 完成（2006→875 + 1149）|
 | W5-17 locales 运行时死键清理 | `5b18346f` | 完成（30 死键删：29 + deliverables.archive；zh/en 839→809；余 5 个仅测试引用）|
 | W5-19 safe-file-edges 并回主 spec | `4329d0fb` | 完成（补丁文件 6→5）|
+| W5-20 agent-note-edges 并回主 spec | `3894c625` | 完成（补丁文件 5→4；ci 白名单同步）|
 
 收口验证：`pnpm verify` exit 0（唯一预期 WARN = dist-freshness 发布产物落后）；`pnpm test` 5239 passed / 0 failed（467 files）；`source tools/dev/env.sh && pnpm smoke:surface` → 3 lane ALL PASS（client-load / preset / replay；需先 build:client）。`pnpm test:checks` 仅 `dev-instance-and-probe` 一条不绿——本轮定位：本机沙箱 `/bin/ps` 报 Operation not permitted（exit 126），`verifyPidIsDshInstance` 的 ps-EPERM 回退走 lsof 时判不出 `node -e … -- dsh web` 租约子进程 → 不发 SIGTERM → 断言红；同文件未改，非本次代码回归。
 
