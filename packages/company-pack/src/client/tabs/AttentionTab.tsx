@@ -32,23 +32,23 @@ import {
   type LivePending,
 } from '../../lib/presence/attention.ts'
 import { shortSessionId } from '../../lib/shared/text.ts'
-import { collectNonCompanySessionIds, expandArchivedSessionIds, filterLivePendingByWorkspace, readCompanyPulse, readSessionProjectionValues, sessionCwdOf, useArchivedSessionSet } from '../contract/workspace-text.ts'
+import { collectNonCompanySessionIds, expandArchivedSessionIds, sessionCwdOf, useArchivedSessionSet } from '../contract/workspace-text.ts'
 import { PanelFrame, type PanelFrameProps } from '../contract/PanelFrame.tsx'
 import { ATTENTION_KEYS, formatAttentionWhat } from '../contract/attention-format.ts'
 
 export { ATTENTION_KEYS, formatAttentionWhat }
 import {
   HISTORY_PAGE_MESSAGES,
-  historyCandidates,
+  attentionItemCwdOf,
+  buildCatalogParentMap,
+  buildPendingHistoryPlan,
+  isAttentionItemInWorkspace,
   readPendingAcrossSessions,
   resolveAttentionOpenTarget,
   subagentCatalogLabels,
-  subagentHistoryTargetsBounded,
   type AttentionOpenTarget,
-  type HistoryTarget,
   type PendingAcrossSessions,
   type SessionPageFace,
-  historyTargetKey,
 } from '../contract/attention-history.ts'
 import type { FloatRectLike } from '../contract/float-geometry.ts'
 import type { CompanyDataInjected } from '../contract/use-company-data.ts'
@@ -146,11 +146,20 @@ export function AttentionTab(props: AttentionTabProps) {
   }, [byId, projectionsBySession, archivedSet, sessionId, leadId])
   // BUG-563：待办按宿主工作区收口（历史候选本就在同工作区扫描，这里拦跨盘活体条目）。
   const hostCwd = useMemo(() => sessionCwdOf(byId, String(leadId)), [byId, leadId])
+  const catalogParents = useMemo(
+    () => buildCatalogParentMap({ byId, projectionsBySession }),
+    [byId, projectionsBySession],
+  )
   const scopedLive = useMemo(
-    // 冷启动尚未解析出宿主 cwd 时保留本会话活体条目（页签边界文案已明说只覆盖本会话），
-    // 已知 cwd 时才做跨盘收口；HQ 总览则在工作区未知时 fail-closed。
-    () => filterLivePendingByWorkspace(live, byId, hostCwd, { failClosedOnUnknown: false }),
-    [live, byId, hostCwd],
+    // 冷启动尚未解析出宿主 cwd 时保留本会话活体条目；已知 cwd 时沿 byId/catalog 父链收口（缺席则回退 item.cwd，仍未知则 fail-closed）。
+    () => (typeof hostCwd !== 'string'
+      ? live
+      : live.filter((item) => {
+        if (isDutySessionId(item.sessionId)) return true
+        const resolved = attentionItemCwdOf({ byId, projectionsBySession }, { jumpTo: item.sessionId }, catalogParents) ?? item.cwd
+        return typeof resolved === 'string' && resolved === hostCwd
+      })),
+    [live, byId, projectionsBySession, hostCwd, catalogParents],
   )
 
   // 挂起项：有 subscribePending 时走事件推送（0 轮询）；缺席（旧测试桩）降级为仅可见态 2s 快照。
@@ -202,23 +211,17 @@ export function AttentionTab(props: AttentionTabProps) {
   // BUG-1186：null = 该 historyKey 的历史扫描还没回来（在途），不得落「暂无待你拍板」全清空态。
   const [history, setHistory] = useState<PendingAcrossSessions | null>(null)
   const loadSeqRef = useRef(0)
-  // 候选挑选走纯函数（fail-closed，BUG-323）；主视图为 subagent 时先归一到 leadId（BUG-535），再纳同工作区子代理（BUG-450）。
-  const candidates = useMemo(
-    () => historyCandidates(byId, leadId, HISTORY_SCAN_CAP, excludedSet),
-    [byId, leadId, excludedSet],
+  // 候选挑选走纯函数（fail-closed，BUG-323）；主视图为 subagent 时先归一到 leadId（BUG-535），再纳同工作区子代理（BUG-450/C1）。
+  const scanPlan = useMemo(
+    () => buildPendingHistoryPlan({
+      byId,
+      projectionsBySession,
+      baseId: String(leadId),
+      cap: HISTORY_SCAN_CAP,
+      excludedIds: excludedSet,
+    }),
+    [byId, projectionsBySession, leadId, excludedSet],
   )
-  const scanPlan = useMemo<{ readonly targets: readonly HistoryTarget[]; readonly subagentsCapped: number }>(() => {
-    // BUG-1184：当前 lead 自己的 page 也是扫描目标——follow 打开快照只有最近 50 条消息，
-    // 窗口外的旧 pending 只能靠 session/page 历史读回来（共享 attention 源早已如此）。
-    // 工作区未就绪（candidates.ok=false）时只扫 lead 自己与它的子代理（fail-closed：不扫兄弟会话）；
-    // lead 自身属于本会话，不存在跨盘越界，共享 attention 源在 unknown 时也仍扫 base。
-    const baseIds = byId[leadId]?.blank === true ? [] : [String(leadId)]
-    const roots = [...new Set([...baseIds, ...(candidates.ok ? candidates.items : [])])]
-      .filter(id => !excludedSet.has(id))
-    // BUG-1249：子代理目标同样要有总上限，截掉的个数进边界；否则超大 catalog 树可拉起无界的 page 调用。
-    const subTargets = subagentHistoryTargetsBounded(byId, projectionsBySession, roots, excludedSet, HISTORY_SCAN_CAP)
-    return { targets: [...roots, ...subTargets.items], subagentsCapped: subTargets.capped }
-  }, [candidates, byId, projectionsBySession, leadId, excludedSet])
   const scanTargets = scanPlan.targets
   const hist = history ?? EMPTY_PENDING_HISTORY
   const historyLoading = history === null && scanTargets.length > 0 && pageHistory !== undefined
@@ -226,15 +229,7 @@ export function AttentionTab(props: AttentionTabProps) {
     () => subagentCatalogLabels(byId, projectionsBySession),
     [byId, projectionsBySession],
   )
-  const historyKey = scanTargets
-    .map((target) => {
-      const id = typeof target === 'string' ? target : target.id
-      const values = readSessionProjectionValues({ byId, projectionsBySession }, id)
-      const pulse = readCompanyPulse(values)?.revision ?? 0
-      return `${historyTargetKey(target)}@${String(pulse)}`
-    })
-    .sort()
-    .join('\n')
+  const historyKey = scanPlan.pulseKey
 
   useEffect(() => {
     loadSeqRef.current += 1
@@ -292,7 +287,7 @@ export function AttentionTab(props: AttentionTabProps) {
     eventsTruncated,
     snapshotTruncated,
     loading: historyLoading,
-    candidates: candidates.ok ? { total: candidates.total, capped: candidates.capped } : null,
+    candidates: scanPlan.workspaceUnknown ? null : { total: scanPlan.candidatesTotal, capped: scanPlan.candidatesCapped },
     // BUG-1184 盲审：lead 现在同时被 follow 事件与 pageHistory 覆盖 → 同一批截断会被两个源各报一次。
     // 取 max 而非相加（hist 覆盖 lead + 其它候选，覆盖不小于 ownAsks），避免双计。
     asksCapped: Math.max(ownAsks.capped, hist.asksCapped),
@@ -301,17 +296,13 @@ export function AttentionTab(props: AttentionTabProps) {
     streamError: streamError !== null,
     streamCapped: stream.capped,
     subagentsCapped: scanPlan.subagentsCapped,
-  }), [eventsTruncated, snapshotTruncated, historyLoading, candidates, ownAsks, hist, streamError, stream.capped, scanPlan.subagentsCapped])
-  const items = useMemo(
-    () => mergeAttention(scopedLive, [...ownAsks.items, ...hist.items, ...stream.items])
+  }), [eventsTruncated, snapshotTruncated, historyLoading, scanPlan, ownAsks, hist, streamError, stream.capped])
+  const items = useMemo(() => {
+    const snapshot = { byId, projectionsBySession }
+    return mergeAttention(scopedLive, [...ownAsks.items, ...hist.items, ...stream.items])
       .filter(item => !excludedSet.has(item.jumpTo))
-      .filter((item) => {
-        if (item.kind === 'completion' || isDutySessionId(item.jumpTo) || typeof hostCwd !== 'string') return true
-        const itemCwd = sessionCwdOf(byId, item.jumpTo)
-        return typeof itemCwd !== 'string' || itemCwd === hostCwd
-      }),
-    [scopedLive, ownAsks, stream.items, hist, excludedSet, hostCwd, byId],
-  )
+      .filter(item => isAttentionItemInWorkspace(snapshot, item, hostCwd, catalogParents))
+  }, [scopedLive, ownAsks, stream.items, hist, excludedSet, hostCwd, byId, projectionsBySession, catalogParents])
   const waiting = items.filter(item => item.kind !== 'completion')
   const completions = items.filter(item => item.kind === 'completion')
 

@@ -20,13 +20,16 @@ import { blockCompanyWrites, unblockCompanyWrites } from '../../../packages/comp
 import { regenerateCatalog } from '../../../packages/company-pack/src/host/ledger/catalog.ts'
 import {
   auditLedger,
+  auditLedgerAndSync,
   createPresentedLedgerOpener,
   createPresentedLedgerStore,
   ensureLedger,
+  ensureLedgerAndSync,
   ledgerFilePath,
   ledgerKey,
   presentedDomain,
   recordLedger,
+  recordLedgerAndSync,
   type PresentedLedgerStore,
 } from '../../../packages/company-pack/src/host/ledger/presented-domain.ts'
 import { RUN_BUNDLE_PATHS } from '../../../packages/company-pack/src/lib/shared/run-bundle-paths.ts'
@@ -732,5 +735,82 @@ describe('W3-S1：presented-ledger 可选 finalSha256 绑定与向后兼容', ()
       expect(Object.getPrototypeOf(protoHashState.ledger.finalSha256)).toBeNull()
       expect(Object.hasOwn(protoHashState.ledger.finalSha256 ?? {}, '__proto__')).toBe(true)
     }
+  })
+
+  it('H3: *AndSync serializes ledger write + derived sync and isolates failures', async () => {
+    const domain = fakeDomain()
+    const store = await domainStoreWith({ open: async () => domain.handle })
+    const dirA = '2026-12-28-h3-a'
+    const dirB = '2026-12-28-h3-b'
+    const relA = `${RUN_BUNDLE_PATHS.deliverables}/${dirA}/final.md`
+    const relB = `${RUN_BUNDLE_PATHS.deliverables}/${dirB}/final.md`
+    mkdirSync(join(env.workspace, RUN_BUNDLE_PATHS.deliverables, dirA), { recursive: true })
+    mkdirSync(join(env.workspace, RUN_BUNDLE_PATHS.deliverables, dirB), { recursive: true })
+    writeFileSync(join(env.workspace, relA), '# h3 a\n')
+    writeFileSync(join(env.workspace, relB), '# h3 b\n')
+
+    const boot = await ensureLedgerAndSync(store, ledger => Object.keys(ledger.ledger.paths).length)
+    expect(boot.bootstrap.needsScan).toBe(true)
+    expect(boot.synced).toBe(0)
+
+    // Interleaved recordLedgerAndSync (paused inside onCommitted) + auditLedgerAndSync must never overlap.
+    const order: string[] = []
+    let releaseFirst!: () => void
+    const firstGate = new Promise<void>((resolve) => { releaseFirst = resolve })
+    let notifyFirstEntered!: () => void
+    const firstEntered = new Promise<void>((resolve) => { notifyFirstEntered = resolve })
+
+    const p1 = recordLedgerAndSync(store, { paths: [relA] }, async (ledger) => {
+      order.push('sync-a:start')
+      notifyFirstEntered()
+      await firstGate
+      expect(ledger.paths[relA]).toBe(true)
+      expect(ledger.paths[relB]).toBeUndefined()
+      order.push('sync-a:end')
+      return 'synced-a'
+    })
+    await firstEntered
+    const p2 = auditLedgerAndSync(env.workspace, store, relB, true, (ledger, auditedPath) => {
+      order.push(`sync-b:${auditedPath}`)
+      expect(ledger.paths[relA]).toBe(true)
+      expect(ledger.paths[relB]).toBe(true)
+      return 'synced-b'
+    })
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(order).toEqual(['sync-a:start'])
+    releaseFirst()
+    const [r1, r2] = await Promise.all([p1, p2])
+    expect(order).toEqual(['sync-a:start', 'sync-a:end', `sync-b:${relB}`])
+    expect(r1.synced).toBe('synced-a')
+    expect(r2.synced).toBe('synced-b')
+
+    // Throwing onCommitted rejects caller without poisoning subsequent queued operations.
+    await expect(
+      recordLedgerAndSync(store, { paths: [relA] }, () => { throw new Error('catalog boom') }),
+    ).rejects.toThrow('catalog boom')
+    const afterThrow = await recordLedgerAndSync(store, { paths: [relA] }, () => 'recovered')
+    expect(afterThrow.synced).toBe('recovered')
+
+    // Invalid audit path / corrupt ledger skip onCommitted.
+    const invalidSpy = vi.fn(() => 'should-not-run')
+    const invalidRes = await auditLedgerAndSync(env.workspace, store, 'notes/not-final.md', true, invalidSpy)
+    expect(invalidRes.warning).toBeDefined()
+    expect(invalidRes.synced).toBeUndefined()
+    expect(invalidSpy).not.toHaveBeenCalled()
+
+    const corruptStore: PresentedLedgerStore = {
+      kind: 'file',
+      workspace: env.workspace,
+      read: () => ({ status: 'corrupt', path: 'ledger.json', error: 'bad json' }),
+      write: async ledger => ({ ledger }),
+      close: () => {},
+    }
+    const corruptRecordSpy = vi.fn(() => 'nope')
+    const corruptAuditSpy = vi.fn(() => 'nope')
+    expect((await recordLedgerAndSync(corruptStore, { paths: [relA] }, corruptRecordSpy)).warning).toBeDefined()
+    expect((await auditLedgerAndSync(env.workspace, corruptStore, relB, true, corruptAuditSpy)).warning).toBeDefined()
+    expect(corruptRecordSpy).not.toHaveBeenCalled()
+    expect(corruptAuditSpy).not.toHaveBeenCalled()
   })
 })

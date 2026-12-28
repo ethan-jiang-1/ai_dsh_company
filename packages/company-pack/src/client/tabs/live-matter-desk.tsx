@@ -19,7 +19,7 @@ import type { PresenceRow } from '../../lib/presence/presence.ts'
 import { isFailureTerminal } from '../../lib/presence/presence-status.ts'
 import { normalizeSeatRoleId } from '../../lib/presence/session-events.ts'
 import { boundedFromCount, emptyBounded } from '../../lib/shared/bounded.ts'
-import { errorMessage, isAbortError } from '../../lib/shared/error-message.ts'
+import { errorMessage, isAbortError, warnUnlessAbort } from '../../lib/shared/error-message.ts'
 import { isRoleId, type RoleId } from '../../lib/shared/role-copy.ts'
 import { RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
 import {
@@ -30,6 +30,7 @@ import {
   type SessionProjectionSnapshotLike,
 } from '../contract/workspace-text.ts'
 import { MAX_ACTIVITY, useCompanyData } from '../contract/use-company-data.ts'
+import { useScopedAsyncLoad } from '../contract/use-scoped-async-load.ts'
 import type { CompanyT } from '../locales.ts'
 import { presenceRoleText, roleText } from '../roles.ts'
 import { ROLE_MARK } from '../contract/RoleBadge.tsx'
@@ -48,6 +49,16 @@ import s from './live-matter-desk.module.css'
 import tabsCss from './tabs.module.css'
 
 export type { LiveDraftEntry }
+
+const EMPTY_LIVE_DRAFT_DATA: {
+  readonly drafts: readonly LiveDraftEntry[]
+  readonly capped: number
+  readonly ceoDraftText: string | null
+} = {
+  drafts: [],
+  capped: 0,
+  ceoDraftText: null,
+}
 
 export interface LiveExecutiveSeat {
   readonly id: string
@@ -532,56 +543,44 @@ export function LiveMatterDesk(props: OpsHubTabProps & { readonly t: CompanyT })
   const activeCount = Math.max(seats.length > 0 ? runningSeatCount : reconciled.activeCount, pulseActive)
   const activeSince = activeCount > 0 ? pulse?.activeSince : undefined
 
-  const [draftState, setDraftState] = useState<{
-    readonly sessionId: SessionId
+  const pulseRev = pulse?.revision ?? 0
+  const loadDrafts = useCallback(async (signal: AbortSignal): Promise<{
     readonly drafts: readonly LiveDraftEntry[]
     readonly capped: number
     readonly ceoDraftText: string | null
-  }>(() => ({ sessionId: props.sessionId, drafts: [], capped: 0, ceoDraftText: null }))
-  const pulseRev = pulse?.revision ?? 0
-  useEffect(() => {
-    if (listDrafts === undefined) {
-      setDraftState({ sessionId: props.sessionId, drafts: [], capped: 0, ceoDraftText: null })
-      return
+  }> => {
+    if (listDrafts === undefined) return EMPTY_LIVE_DRAFT_DATA
+    const draftList = await listDrafts(props.sessionId, signal)
+    const items = draftList.items
+    const ceoDraft = items.find(entry => entry.fileName.toLowerCase() === 'ceo.md')
+    let ceoText: string | null = null
+    if (ceoDraft !== undefined && readDraftText !== undefined) {
+      ceoText = await readDraftText(props.sessionId, ceoDraft.path, signal)
+        .catch((error: unknown) => {
+          // intentional-fallback: optional pending-sources scan
+          if (!signal.aborted && !isAbortError(error)) {
+            console.warn(`[company] pending-sources ceo.md read failed: ${errorMessage(error)}`)
+          }
+          return null
+        })
     }
-    const controller = new AbortController()
-    void (async () => {
-      try {
-        const draftList = await listDrafts(props.sessionId, controller.signal)
-        if (controller.signal.aborted) return
-        const items = draftList.items
-        const ceoDraft = items.find(entry => entry.fileName.toLowerCase() === 'ceo.md')
-        let ceoText: string | null = null
-        if (ceoDraft !== undefined && readDraftText !== undefined) {
-          ceoText = await readDraftText(props.sessionId, ceoDraft.path, controller.signal)
-            .catch((error: unknown) => {
-              // intentional-fallback: optional pending-sources scan
-              if (!controller.signal.aborted && !isAbortError(error)) {
-                console.warn(`[company] pending-sources ceo.md read failed: ${errorMessage(error)}`)
-              }
-              return null
-            })
-        }
-        const signalAborted: { readonly aborted: boolean } = controller.signal
-        if (!signalAborted.aborted) {
-          setDraftState({ sessionId: props.sessionId, drafts: items, capped: draftList.capped, ceoDraftText: ceoText })
-        }
-      } catch (error: unknown) {
-        // intentional-fallback: 草稿目录尚不存在或暂不可读时不报错阻塞本案现场。
-        if (!controller.signal.aborted && !isAbortError(error)) {
-          console.warn(`[company] draft state scan failed: ${errorMessage(error)}`)
-        }
-        if (!controller.signal.aborted) {
-          setDraftState({ sessionId: props.sessionId, drafts: [], capped: 0, ceoDraftText: null })
-        }
-      }
-    })()
-    return () => { controller.abort() }
-  }, [listDrafts, readDraftText, props.sessionId, pulseRev])
-  const sameSessionDrafts = draftState.sessionId === props.sessionId
-  const drafts = sameSessionDrafts ? draftState.drafts : []
-  const draftsCapped = sameSessionDrafts ? draftState.capped : 0
-  const ceoDraftText = sameSessionDrafts ? draftState.ceoDraftText : null
+    return { drafts: items, capped: draftList.capped, ceoDraftText: ceoText }
+  }, [listDrafts, readDraftText, props.sessionId])
+  const draftLoad = useScopedAsyncLoad({
+    scopeKey: String(props.sessionId),
+    enabled: listDrafts !== undefined,
+    fallbackData: EMPTY_LIVE_DRAFT_DATA,
+    refreshKey: pulseRev,
+    keepDataOnRefresh: true,
+    load: loadDrafts,
+    onError: (error) => { warnUnlessAbort('company:ops draft-scan', error) },
+  })
+  const draftsLoading = draftLoad.status === 'loading'
+  const draftsError = draftLoad.status === 'error'
+  const draftData = draftLoad.status === 'ready' ? draftLoad.data : EMPTY_LIVE_DRAFT_DATA
+  const drafts = draftData.drafts
+  const draftsCapped = draftData.capped
+  const ceoDraftText = draftData.ceoDraftText
 
   const getPending = useCallback(() => attention.list(), [attention])
   const subscribePending = useCallback((listener: () => void) => attention.subscribe(listener), [attention])
@@ -829,7 +828,15 @@ export function LiveMatterDesk(props: OpsHubTabProps & { readonly t: CompanyT })
               </span>
             ) : null}
           </div>
-          {drafts.length === 0 ? (
+          {draftsLoading ? (
+            <div data-ops-drafts-loading="">
+              <StateNote text={t('ops.draftsLoading')} />
+            </div>
+          ) : draftsError ? (
+            <div className={cx(primitivesCss['wk-error'])} role="alert" data-ops-drafts-error="">
+              {t('ops.draftsError')}
+            </div>
+          ) : drafts.length === 0 ? (
             <StateNote text={t('ops.draftsEmpty')} />
           ) : (
             <div className={cx(s['wk-ops-draft-list'])} role="list" aria-label={t('ops.sectionDrafts')}>

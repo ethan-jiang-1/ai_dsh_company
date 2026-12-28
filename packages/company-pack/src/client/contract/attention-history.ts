@@ -12,8 +12,9 @@
 import type { SessionAddress, SessionPage, SessionPageRequest } from '@deepseek-ai/dsh-api-session-controller/types'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { boundedFromCount, takeBounded, type Bounded } from '../../lib/shared/bounded.ts'
+import { isDutySessionId } from '../../lib/company/duty-session.ts'
 import { type AttentionEventLike, type AttentionItem, pendingAsks } from '../../lib/presence/attention.ts'
-import { isSubagentEntry } from './workspace-text.ts'
+import { isSubagentEntry, readCompanyPulse, readSessionProjectionValues, type ProjectionBag } from './workspace-text.ts'
 import { parentSessionIdOf } from '../../lib/shared/session-lineage.ts'
 
 /** 一页历史的最大条数（只给重建用：多取一点，避免把 asked 切在页外）。 */
@@ -344,7 +345,7 @@ export interface CandidateSession {
  * @returns 不扫的原因，或候选列表与边界。
  */
 export function historyCandidates(
-  byId: Readonly<Record<string, CandidateSession>>,
+  byId: Readonly<Record<string, CandidateSession | undefined>>,
   currentSessionId: string,
   cap: number,
   excludeIds?: ReadonlySet<string>,
@@ -353,7 +354,8 @@ export function historyCandidates(
   // cwd 未解析（会话刚建/清单还没加载）⇒ 不扫：宁可少扫，不可越界。
   if (currentCwd === undefined || currentCwd === '') return { ok: false, reason: 'workspace-unknown' }
   const sameWorkspace = Object.values(byId)
-    .filter(summary => summary.id !== currentSessionId
+    .filter((summary): summary is CandidateSession => summary !== undefined
+      && summary.id !== currentSessionId
       && !excludeIds?.has(summary.id)
       && summary.blank !== true
       && summary.origin !== 'subagent'
@@ -392,6 +394,139 @@ export function historyTargetKey(target: HistoryTarget): string {
 /** 多个目标的稳定身份键（排序后换行连接；与 historyTargetKey 同判据，避免仅因重排触发重扫）。 */
 export function historyTargetsKey(targets: readonly HistoryTarget[]): string {
   return targets.map(historyTargetKey).sort().join('\n')
+}
+
+export interface PendingHistoryPlan {
+  readonly ids: readonly string[]
+  readonly targets: readonly HistoryTarget[]
+  readonly idsKey: string
+  readonly pulseKey: string
+  readonly workspaceUnknown: boolean
+  readonly candidatesTotal: number
+  readonly candidatesCapped: number
+  readonly subagentsCapped: number
+}
+
+/**
+ * 统一的跨会话待办扫描计划构造器（C1）：
+ * 供 sharedHistory、HQ 本地回退扫描与 AttentionTab 共用同一空白根剔除、子代理限流与完整身份+pulse 失效键。
+ */
+export function buildPendingHistoryPlan(options: {
+  readonly byId: Readonly<Record<string, CandidateSession | undefined>>
+  readonly projectionsBySession?: SubagentProjectionMap | undefined
+  readonly baseId: string | undefined
+  readonly cap: number
+  readonly excludedIds: ReadonlySet<string>
+}): PendingHistoryPlan {
+  const { byId, projectionsBySession, baseId, cap, excludedIds } = options
+  if (baseId === undefined) {
+    return {
+      ids: [],
+      targets: [],
+      idsKey: '',
+      pulseKey: '',
+      workspaceUnknown: false,
+      candidatesTotal: 0,
+      candidatesCapped: 0,
+      subagentsCapped: 0,
+    }
+  }
+  const candidates = historyCandidates(byId, baseId, cap, excludedIds)
+  const baseIds = byId[baseId]?.blank === true || excludedIds.has(baseId) ? [] : [baseId]
+  const ids = [...new Set([...baseIds, ...(candidates.ok ? candidates.items : [])])]
+    .filter(id => !excludedIds.has(id))
+  const subTargets = subagentHistoryTargetsBounded(byId, projectionsBySession, ids, excludedIds, cap)
+  const targets: HistoryTarget[] = [...ids, ...subTargets.items]
+  const pulseKey = targets
+    .map((target) => {
+      const id = typeof target === 'string' ? target : target.id
+      const values = readSessionProjectionValues(
+        projectionsBySession === undefined ? { byId } : { byId, projectionsBySession },
+        id,
+      )
+      return `${historyTargetKey(target)}@${String(readCompanyPulse(values)?.revision ?? 0)}`
+    })
+    .sort()
+    .join('\n')
+  return {
+    ids,
+    targets,
+    idsKey: historyTargetsKey(targets),
+    pulseKey,
+    workspaceUnknown: !candidates.ok,
+    candidatesTotal: candidates.ok ? candidates.total : 0,
+    candidatesCapped: candidates.ok ? candidates.capped : 0,
+    subagentsCapped: subTargets.capped,
+  }
+}
+
+/** 沿 byId / catalog 父链找 cwd 的深度上限（subagentHistoryTargets 同款 6 层；留余量）。 */
+const MAX_ATTENTION_CWD_DEPTH = 8
+
+export interface AttentionWorkspaceSnapshot {
+  readonly byId: Readonly<Record<string, (CandidateSession & {
+    readonly projectionValues?: ProjectionBag
+  }) | undefined>>
+  readonly projectionsBySession?: SubagentProjectionMap | undefined
+}
+
+/** catalog 里声明的 childId → parentId（catalog-only 子会话没有 byId 行，只能靠它找父）。 */
+export function buildCatalogParentMap(snapshot: AttentionWorkspaceSnapshot): ReadonlyMap<string, string> {
+  const parents = new Map<string, string>()
+  const inspect = (parentId: string, catalogRaw: unknown): void => {
+    if (!Array.isArray(catalogRaw)) return
+    for (const rawEntry of catalogRaw) {
+      if (rawEntry === null || typeof rawEntry !== 'object') continue
+      const id = (rawEntry as { readonly id?: unknown }).id
+      if (typeof id === 'string' && id !== '' && !parents.has(id)) parents.set(id, parentId)
+    }
+  }
+  for (const [parentId, proj] of Object.entries(snapshot.projectionsBySession ?? {})) {
+    inspect(parentId, proj?.values?.subagentCatalog)
+  }
+  for (const [parentId, summary] of Object.entries(snapshot.byId)) {
+    inspect(parentId, summary?.projectionValues?.subagentCatalog)
+  }
+  return parents
+}
+
+/**
+ * 待办条目的工作区 cwd：byId 行 → targetSession 声明的父会话 → catalog 父链（catalog-only 中间层）→ 根。
+ * BUG-1196 盲审：一跳父会话不够——child1 若也只住 catalog（无 byId 行），grandchild 的 cwd 仍要能解析。
+ */
+export function attentionItemCwdOf(
+  snapshot: AttentionWorkspaceSnapshot,
+  item: Pick<AttentionItem, 'jumpTo' | 'targetSession'>,
+  catalogParents?: ReadonlyMap<string, string>,
+): string | undefined {
+  const parents = catalogParents ?? buildCatalogParentMap(snapshot)
+  const visited = new Set<string>()
+  let current: string | undefined = item.jumpTo
+  let firstHop = true
+  while (current !== undefined && current !== '' && !visited.has(current) && visited.size < MAX_ATTENTION_CWD_DEPTH) {
+    visited.add(current)
+    const entry: (CandidateSession & {
+      readonly projectionValues?: ProjectionBag
+    }) | undefined = snapshot.byId[current]
+    if (typeof entry?.cwd === 'string' && entry.cwd !== '') return entry.cwd
+    const fromTarget = firstHop ? item.targetSession?.parentSessionId : undefined
+    firstHop = false
+    current = fromTarget ?? (entry === undefined ? undefined : parentSessionIdOf(entry)) ?? parents.get(current)
+  }
+  return undefined
+}
+
+/** 统一的工作区待办归属判据（fail-closed：未知 cwd 不放行，catalog-only 子代理沿父链继承）。 */
+export function isAttentionItemInWorkspace(
+  snapshot: AttentionWorkspaceSnapshot,
+  item: Pick<AttentionItem, 'kind' | 'jumpTo' | 'targetSession'>,
+  workspaceCwd: string | undefined,
+  catalogParents?: ReadonlyMap<string, string>,
+): boolean {
+  if (typeof workspaceCwd !== 'string') return true
+  if (item.kind === 'completion' || isDutySessionId(item.jumpTo)) return true
+  const itemCwd = attentionItemCwdOf(snapshot, item, catalogParents)
+  return typeof itemCwd === 'string' && itemCwd === workspaceCwd
 }
 
 export interface SubagentHistoryTarget {

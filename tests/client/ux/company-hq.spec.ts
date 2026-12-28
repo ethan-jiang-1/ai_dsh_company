@@ -6298,4 +6298,139 @@ describe('B3 · HQ 跨 scope 状态、错误态与席位路由（BUG-1189/1198/1
       host.remove()
     }
   })
+
+  it('C1: blank primary session is not scanned and stored/titled workshop sessions keep sharedHistory active', async () => {
+    const storageKey = 'dsh-company-hq-cultivation:lead-a:cfo'
+    localStorage.setItem(storageKey, 'ws-stored')
+    const emptyBoundary = { candidatesCapped: 0, candidatesTotal: 0, asksCapped: 0, failed: 0, window: 'none' as const }
+    const hqStore = createHqSectionStore()
+    hqStore.select('overview')
+    const pageHistory = vi.fn(async () => ({ ok: true as const, value: { records: [], hasMore: false } }))
+    const sharedSnap: SharedHistorySnapshot = { cwd: '/ws/a', ready: true, items: [], boundary: emptyBoundary }
+    const sharedHistory: {
+      getSnapshot: () => SharedHistorySnapshot
+      subscribe: (fn: () => void) => () => void
+    } = {
+      getSnapshot: () => sharedSnap,
+      subscribe: () => () => {},
+    }
+    const sessionsState = {
+      byId: {
+        'lead-a': { id: 'lead-a' as SessionId, origin: 'human', cwd: '/ws/a', updatedAt: 100, blank: true, retainedBy: { mainView: 1 } },
+        'ws-stored': { id: 'ws-stored' as SessionId, origin: 'human', cwd: '/ws/a', updatedAt: 90 },
+      },
+      projectionsBySession: { 'lead-a': { values: { agentPreset: 'ceo' } } },
+    }
+    const render = (sh: typeof sharedHistory | undefined) => createElement(CompanyHqPage, hqPageProps({
+      t: makeT(zh),
+      useHqSection: <S>(sel: (v: HqSection) => S) => sel(hqStore.store.getSnapshot()),
+      useAttentionItems: <S>(sel: (v: readonly unknown[]) => S) => sel([]),
+      selectSection: (next: HqSection) => { hqStore.select(next) },
+      returnToChat: vi.fn(),
+      openSession: vi.fn(),
+      useSessions: <S>(sel: (v: typeof sessionsState) => S) => sel(sessionsState),
+      sessions: { retain: vi.fn(), create: vi.fn() },
+      cultivationFiles: emptyCultivationFiles(),
+      cultivationActions: () => ({ run: vi.fn(async () => ({ ok: true as const, text: 'ok' })) }),
+      followEvents: async function* () {},
+      readLedger: vi.fn(async () => ({ ok: true as const, text: '' })),
+      readCatalog: vi.fn(async () => ({ ok: true as const, text: '' })),
+      contextSources: vi.fn(emptyContextSources),
+      openContext: vi.fn(async () => ({ ok: true as const })),
+      openFinal: vi.fn(),
+      pageHistory,
+      ...(sh === undefined ? {} : { sharedHistory: sh }),
+      startupStore: createStartupStore(),
+      loadStartup: vi.fn(async () => {}),
+      saveStartup: vi.fn(async () => ({ ok: true as const })),
+      resetStartup: vi.fn(async () => ({ ok: true as const })),
+      renderSlot: () => null,
+      SessionProvider: passthroughSessionProvider,
+    }))
+    const { host, root } = await mountHq(render(sharedHistory))
+    try {
+      expect(pageHistory).not.toHaveBeenCalled()
+      await act(async () => { root.render(render(undefined)); await Promise.resolve() })
+      expect(pageHistory).not.toHaveBeenCalled()
+    } finally {
+      await act(async () => { root.unmount() })
+      host.remove()
+      localStorage.removeItem(storageKey)
+    }
+  })
+
+  it('W1B loading states: four-buckets and rules library distinguish loading/unreadable from empty', async () => {
+    let resolveInbox!: (v: { ok: true; eof: true; text: string }) => void
+    const inboxPromise = new Promise<{ ok: true; eof: true; text: string }>((resolve) => { resolveInbox = resolve })
+    let resolveRules!: (v: { ok: true; names: string[] } | { ok: false; reason: 'missing' | 'unreadable' }) => void
+    const rulesPromise = new Promise<{ ok: true; names: string[] } | { ok: false; reason: 'missing' | 'unreadable' }>((resolve) => {
+      resolveRules = resolve
+    })
+    const viewerSeatsStore = makeMultiNodeViewer()
+    const hqStore = createHqSectionStore()
+    hqStore.select('overview')
+    const s = { id: 's-load' as SessionId, cwd: '/ws', blank: false, projectionValues: { agentPreset: 'ceo' } }
+    const render = (listRecordsFn: () => Promise<{ ok: true; names: string[] } | { ok: false; reason: 'missing' | 'unreadable' }>) =>
+      createElement(CompanyHqPage, hqPageProps({
+        t: makeT(zh),
+        useHqSection: <S>(sel: (v: HqSection) => S) => sel(hqStore.store.getSnapshot()),
+        useAttentionItems: <S>(sel: (v: readonly unknown[]) => S) => sel([]),
+        selectSection: (next: HqSection) => { hqStore.select(next) },
+        returnToChat: vi.fn(),
+        openSession: vi.fn(),
+        useSessions: <S>(sel: (v: { byId: Record<string, unknown>; projectionsBySession: Record<string, unknown> }) => S) =>
+          sel({ byId: { 's-load': s }, projectionsBySession: {} }),
+        sessions: { retain: vi.fn(), create: vi.fn() },
+        cultivationFiles: {
+          ...emptyCultivationFiles(),
+          listRecords: vi.fn(listRecordsFn),
+        },
+        cultivationActions: () => ({ run: vi.fn(async () => ({ ok: true as const, text: 'ok' })) }),
+        followEvents: async function* () {},
+        readLedger: vi.fn(async () => ({ ok: true as const, eof: true, text: '' })),
+        readCatalog: vi.fn(async () => ({ ok: true as const, eof: true, text: '' })),
+        readWorkspaceFile: vi.fn(async (_sid: SessionId, path: string) => {
+          if (path === '.dsh-company/collaboration-inbox.json') return await inboxPromise
+          return { ok: false as const, reason: 'read-denied: missing' }
+        }),
+        contextSources: vi.fn(emptyContextSources),
+        openContext: vi.fn(async () => ({ ok: true as const })),
+        openFinal: vi.fn(),
+        viewerSeatsStore,
+        startupStore: createStartupStore(),
+        loadStartup: vi.fn(async () => {}),
+        saveStartup: vi.fn(async () => ({ ok: true as const })),
+        resetStartup: vi.fn(async () => ({ ok: true as const })),
+        renderSlot: () => null,
+        SessionProvider: passthroughSessionProvider,
+      }))
+    const { host, root } = await mountHq(render(() => rulesPromise))
+    try {
+      expect(host.querySelector('[data-hq-four-buckets-loading]')).not.toBeNull()
+      expect(host.textContent).not.toContain(zh['hq.fourBuckets.bucket1Empty'])
+      await act(async () => {
+        resolveInbox({ ok: true, eof: true, text: EMPTY_INBOX })
+        await Promise.resolve()
+        await Promise.resolve()
+      })
+      expect(host.querySelector('[data-hq-four-buckets-loading]')).toBeNull()
+      expect(host.textContent).toContain(zh['hq.fourBuckets.bucket1Empty'])
+
+      hqStore.select('strategy')
+      await act(async () => { root.render(render(() => rulesPromise)); await Promise.resolve() })
+      expect(host.querySelector('[data-hq-rules-loading]')).not.toBeNull()
+      expect(host.textContent).not.toContain(zh['hq.rules.empty'])
+      await act(async () => {
+        resolveRules({ ok: false, reason: 'unreadable' })
+        await Promise.resolve()
+        await Promise.resolve()
+      })
+      expect(host.querySelector('[data-hq-rules-loading]')).toBeNull()
+      expect(host.querySelector('[data-hq-rules-unreadable]')).not.toBeNull()
+      expect(host.textContent).not.toContain(zh['hq.rules.empty'])
+    } finally {
+      await act(async () => { root.unmount() })
+      host.remove()
+    }
+  })
 })

@@ -11,6 +11,7 @@ import { zh, type CompanyKey } from '../../../packages/company-pack/src/client/l
 import { ArchiveHubTab, CompanyTabMenuItems, OpsHubTab } from '../../../packages/company-pack/src/client/tabs/company-hub-tabs.tsx'
 import liveMatterCss from '../../../packages/company-pack/src/client/tabs/live-matter-desk.module.css'
 import { cancelPendingLeadDelivery, listRecentMotionDraftsBounded, mergeExecutiveSeats, prefillPromptToMain, relayMentionToMain } from '../../../packages/company-pack/src/client/tabs/live-matter-desk.tsx'
+import type { LiveDraftList } from '../../../packages/company-pack/src/client/tabs/hub-types.ts'
 import { createHubSubViewStore, type HubSubViewState } from '../../../packages/company-pack/src/client/contract/hub-subview-store.ts'
 import { createAttentionRegistry } from '../../../packages/company-pack/src/client/contract/attention-registry.ts'
 import { RUN_BUNDLE_PATHS } from '../../../packages/company-pack/src/lib/shared/run-bundle-paths.ts'
@@ -1290,6 +1291,49 @@ describe('B5 · 本案现场状态汇总与草稿边界', () => {
       })
       expect(host.querySelectorAll('[data-ops-draft]')).toHaveLength(8)
       expect(host.querySelector('[data-ops-drafts-capped]')?.textContent).toContain('还有 1 份草稿未显示')
+    } finally {
+      act(() => { root.unmount() }); host.remove()
+    }
+  })
+
+  it('W1B loading state: OpsHubTab distinguishes drafts loading and read errors from empty', async () => {
+    let resolveDrafts!: (v: LiveDraftList) => void
+    const deferredDrafts = new Promise<LiveDraftList>((resolve) => { resolveDrafts = resolve })
+    const rt = baseRuntime()
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    const useSessionsOk = (sel: (s: unknown) => unknown) => sel({
+      byId: {
+        's-load-draft': { id: 's-load-draft', cwd: '/ws', updatedAt: 1, running: false, blank: false, projectionValues: { agentPreset: 'ceo' } },
+      },
+      projectionsBySession: {},
+    })
+    const listDeferred = vi.fn(() => deferredDrafts)
+    const listFail = vi.fn(async () => { throw new Error('draft dir down') })
+    try {
+      await act(async () => {
+        root.render(createElement(OpsHubTab, opsProps(rt, { sessionId: 's-load-draft', useSessions: useSessionsOk, listDrafts: listDeferred })))
+        await Promise.resolve()
+      })
+      expect(host.querySelector('[data-ops-drafts-loading]')).not.toBeNull()
+      expect(host.textContent).not.toContain('高管产出过程草稿后将实时出现在这里')
+
+      await act(async () => {
+        resolveDrafts({ items: [], total: 0, capped: 0, truncated: false })
+        await Promise.resolve()
+        await Promise.resolve()
+      })
+      expect(host.querySelector('[data-ops-drafts-loading]')).toBeNull()
+      expect(host.textContent).toContain('高管产出过程草稿后将实时出现在这里')
+
+      await act(async () => {
+        root.render(createElement(OpsHubTab, opsProps(rt, { sessionId: 's-load-draft', useSessions: useSessionsOk, listDrafts: listFail })))
+        await Promise.resolve()
+        await Promise.resolve()
+      })
+      expect(host.querySelector('[data-ops-drafts-error]')).not.toBeNull()
+      expect(host.textContent).not.toContain('高管产出过程草稿后将实时出现在这里')
     } finally {
       act(() => { root.unmount() }); host.remove()
     }

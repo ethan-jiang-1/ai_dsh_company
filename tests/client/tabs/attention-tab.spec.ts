@@ -1105,4 +1105,27 @@ describe('B1-b · 流式与子代理扫描上限边界（BUG-1217 / BUG-1249）'
     expect(host.querySelector('[data-attention-subagents-capped]')?.textContent).toBe(expected)
     expect(pageHistory.mock.calls.length).toBeLessThanOrEqual(21)
   })
+
+  it('C1 Drift 3: fails closed on unknown jumpTo session while keeping catalog-only subagents', async () => {
+    const useSessions = makeSessionsHook([
+      makeSessionSummary({
+        id: 'session-lead',
+        cwd: '/ws',
+        updatedAt: 9,
+        projectionValues: {
+          agentPreset: 'ceo',
+          subagentCatalog: [{ id: asSessionId('kid-cat'), createdAt: 1, mode: 'continuable' as const, label: 'CFO' }],
+        },
+      }),
+    ])
+    const live: readonly LivePending[] = [
+      { kind: 'approval', sessionId: 'ghost-unknown', id: 'apr-ghost', what: 'Unknown ghost approval', since: 1 },
+      { kind: 'approval', sessionId: 'kid-cat', id: 'apr-cat', what: 'Catalog child approval', since: 2 },
+    ]
+    const host = await mount(createElement(AttentionTab, props({ getPending: () => live, useSessions })))
+    await waitUntil(() => {
+      expect(host.textContent).toContain('Catalog child approval')
+    })
+    expect(host.textContent).not.toContain('Unknown ghost approval')
+  })
 })

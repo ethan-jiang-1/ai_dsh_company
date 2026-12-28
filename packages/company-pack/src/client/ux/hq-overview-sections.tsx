@@ -127,6 +127,7 @@ export function HqFourBucketsCard({
   t,
   bucketFeedback,
   inboxProblem,
+  collaborationLoading = false,
   historyNotices,
   fourBuckets,
   collaborationPulse,
@@ -151,6 +152,7 @@ export function HqFourBucketsCard({
   readonly t: CompanyT
   readonly bucketFeedback: string | null
   readonly inboxProblem: 'truncated' | 'unreadable' | 'malformed' | null
+  readonly collaborationLoading?: boolean | undefined
   readonly historyNotices: ReactNode
   readonly fourBuckets: ReturnType<typeof deriveFourBuckets>
   readonly collaborationPulse: CollaborationPulseSnapshot
@@ -184,7 +186,9 @@ export function HqFourBucketsCard({
         </p>
       ) : null}
       {historyNotices}
-      {inboxProblem === null ? (
+      {inboxProblem === null && collaborationLoading ? (
+        <div className={cx(s['wk-hq-empty'])} data-hq-four-buckets-loading="">{t('hq.fourBuckets.loading')}</div>
+      ) : inboxProblem === null ? (
         <>
           <div data-hq-bucket="pending-questions">
             <div className={cx(primitivesCss['wk-meta'])}>{t('hq.fourBuckets.bucket1')}</div>

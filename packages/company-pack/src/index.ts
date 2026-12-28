@@ -69,9 +69,9 @@ import { registerDelegationTerminal } from './host/delegation/delegation-termina
 import { registerCompanySessionPulse } from './host/delegation/company-session-pulse.ts'
 import {
   createPresentedLedgerOpener,
-  ensureLedger,
+  ensureLedgerAndSync,
   type PresentedLedgerStore,
-  recordLedger,
+  recordLedgerAndSync,
 } from './host/ledger/presented-domain.ts'
 import { isDangerousRoot } from './host/workspace/dangerous-roots.ts'
 import { registerClientDiagnostics } from './host/commands/client-diagnostics.ts'
@@ -349,9 +349,10 @@ export async function apply(ctx: Context, config: HostConfig = {}): Promise<void
       if (ledgerForWorkspace !== undefined) {
         try {
           const store = await ledgerForWorkspace(cwd)
-          const boot = await ensureLedger(store)
-          if (boot.warning !== undefined) logHost(ctx, 'warn', `company-pack: ${boot.warning}`)
-          ensureSecondaryWorkspaceCatalog(ctx.logger, cwd, workspace, boot.ledger)
+          await ensureLedgerAndSync(store, (boot) => {
+            if (boot.warning !== undefined) logHost(ctx, 'warn', `company-pack: ${boot.warning}`)
+            ensureSecondaryWorkspaceCatalog(ctx.logger, cwd, workspace, boot.ledger)
+          })
         } catch (error) {
           logHost(ctx, 'warn', `company-pack: workspace ${cwd} secondary catalog skipped (${errorMessage(error)})`)
         }
@@ -432,15 +433,16 @@ export async function apply(ctx: Context, config: HostConfig = {}): Promise<void
       if (observed.paths.size === 0 && observed.slugs.size === 0) return
       void ledgerForWorkspace(targetWorkspace).then(async (store) => {
         if (companyWriteBlockReason() !== null || targetWorkspaceWriteBlockReason(targetWorkspace, import.meta.url) !== null) return
-        const recorded = await recordLedger(store, observed)
+        const recorded = await recordLedgerAndSync(store, observed, (ledger) => {
+          if (companyWriteBlockReason() !== null) return
+          const regenerated = regenerateCatalog(targetWorkspace, ledger)
+          for (const warning of regenerated.warnings) logHost(ctx, 'warn', `company-pack：present 投影跳过坏形状：${warning}`)
+          exportNow(store, targetWorkspace)
+        })
         if (recorded.ledger === undefined) {
           logHost(ctx, 'warn', `company-pack 成品目录 present 投影未写账本（${recorded.warning ?? '未知原因'}）`)
           return
         }
-        if (companyWriteBlockReason() !== null) return
-        const regenerated = regenerateCatalog(targetWorkspace, recorded.ledger)
-        for (const warning of regenerated.warnings) logHost(ctx, 'warn', `company-pack：present 投影跳过坏形状：${warning}`)
-        exportNow(store, targetWorkspace)
       }).catch((error: unknown) => {
         logHost(ctx, 'warn', `company-pack 成品目录 present 投影跳过（不影响运行）：${errorMessage(error)}`)
       })
@@ -585,26 +587,30 @@ async function initializeCatalog(
     logHost(ctx, 'warn', `company-pack：成品目录 ${catalogState.status === 'unsupported' ? `schema ${String(catalogState.schema)} 高于本包支持` : `损坏（${catalogState.error}）`}；`
       + '已按盘上 meta/final 重建派生索引（presented 以审计账本为准）')
   }
-  const bootstrap = await ensureLedger(store)
-  if (bootstrap.warning !== undefined) logHost(ctx, 'warn', `company-pack：${bootstrap.warning}`)
-  const result = regenerateCatalog(workspace, bootstrap.ledger)
-  for (const warning of result.warnings) logHost(ctx, 'warn', `company-pack：成品目录跳过坏形状：${warning}`)
-  if (result.written) logHost(ctx, 'info', `company-pack：成品目录已生成（${result.path}）`)
-  exportNow(store)
+  const { bootstrap } = await ensureLedgerAndSync(store, (boot) => {
+    if (boot.warning !== undefined) logHost(ctx, 'warn', `company-pack：${boot.warning}`)
+    const result = regenerateCatalog(workspace, boot.ledger)
+    for (const warning of result.warnings) logHost(ctx, 'warn', `company-pack：成品目录跳过坏形状：${warning}`)
+    if (result.written) logHost(ctx, 'info', `company-pack：成品目录已生成（${result.path}）`)
+    exportNow(store)
+    return result
+  })
   if (!bootstrap.needsScan) return
   const scan = async (query: PresentedSessionQuery): Promise<void> => {
     try {
       const observed = await presentedFromSessions(query, workspace, AbortSignal.timeout(30_000))
-      const recorded = await recordLedger(store, observed)
+      const recorded = await recordLedgerAndSync(store, observed, (ledger) => {
+        const regenerated = regenerateCatalog(workspace, ledger)
+        for (const warning of regenerated.warnings) logHost(ctx, 'warn', `company-pack：presented 回扫跳过坏形状：${warning}`)
+        exportNow(store)
+        if (regenerated.written) {
+          logHost(ctx, 'info', `company-pack：presented 回扫完成（扫 ${String(observed.scanned)} 会话 / 失败 ${String(observed.failed)}）`)
+        }
+        return regenerated
+      })
       if (recorded.ledger === undefined) {
         logHost(ctx, 'warn', `company-pack：presented 回扫结果未写账本（${recorded.warning ?? '未知原因'}）`)
         return
-      }
-      const regenerated = regenerateCatalog(workspace, recorded.ledger)
-      for (const warning of regenerated.warnings) logHost(ctx, 'warn', `company-pack：presented 回扫跳过坏形状：${warning}`)
-      exportNow(store)
-      if (regenerated.written) {
-        logHost(ctx, 'info', `company-pack：presented 回扫完成（扫 ${String(observed.scanned)} 会话 / 失败 ${String(observed.failed)}）`)
       }
     } catch (error) {
       logHost(ctx, 'warn', `company-pack：presented 回扫跳过（不影响运行）：${errorMessage(error)}`)

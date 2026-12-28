@@ -1004,3 +1004,50 @@ describe('BUG-1196 盲审：嵌套 catalog-only 父链', () => {
     })).toBeUndefined()
   })
 })
+
+describe('C1: createMergedAttentionObservable excludes workshop sessions', () => {
+  it('excludes titled and localStorage-stored workshop sessions plus their children', async () => {
+    const attention = createAttentionRegistry()
+    const storageKey = 'dsh-company-hq-cultivation:ceo:cfo'
+    localStorage.setItem(storageKey, 'ws-stored')
+    const byId = {
+      ceo: { id: 'ceo', cwd: '/ws/company', updatedAt: 20, retainedBy: { mainView: 1 }, projectionValues: { agentPreset: 'ceo' } },
+      'ws-titled': {
+        id: 'ws-titled',
+        cwd: '/ws/company',
+        updatedAt: 19,
+        displayTitle: '[Workshop] CFO',
+        projectionValues: { agentPreset: 'cfo' },
+      },
+      'ws-stored': { id: 'ws-stored', cwd: '/ws/company', updatedAt: 18, projectionValues: { agentPreset: 'cfo' } },
+      'ws-child': { id: 'ws-child', cwd: '/ws/company', origin: 'subagent', parentId: 'ws-stored', updatedAt: 17 },
+    }
+    const sessionsList = { getSnapshot: () => ({ byId }), subscribe: () => () => {} }
+    const scannedIds: string[] = []
+    const pageHistory = vi.fn<SessionPageFace>(async (req) => {
+      const addr = req.address as { kind: string; sessionId?: string }
+      if (addr.kind === 'session' && addr.sessionId !== undefined) scannedIds.push(addr.sessionId)
+      if (req.throughSeq === Number.MAX_SAFE_INTEGER) return okPage([{ event: { seq: 1, time: 100 } }])
+      return okPage([])
+    })
+    attention.begin({ kind: 'approval', sessionId: 'ws-titled', id: 'apr-ws-titled', what: 'titled', since: 10 })
+    attention.begin({ kind: 'approval', sessionId: 'ws-stored', id: 'apr-ws-stored', what: 'stored', since: 11 })
+    attention.begin({ kind: 'approval', sessionId: 'ws-child', id: 'apr-ws-child', what: 'child', since: 12 })
+    attention.begin({ kind: 'approval', sessionId: 'ceo', id: 'apr-ceo', what: 'keep', since: 13 })
+
+    const handle = createMergedAttentionObservable({ attention, sessionsList, pageHistory, refreshMs: 0 })
+    const off = handle.observable.subscribe(() => {})
+    try {
+      await vi.waitFor(() => { expect(handle.historyObservable.getSnapshot().ready).toBe(true) })
+      expect(handle.observable.getSnapshot().map(item => item.id)).toEqual(['apr-ceo'])
+      expect(scannedIds).toContain('ceo')
+      expect(scannedIds).not.toContain('ws-titled')
+      expect(scannedIds).not.toContain('ws-stored')
+      expect(scannedIds).not.toContain('ws-child')
+    } finally {
+      off()
+      handle.dispose()
+      localStorage.removeItem(storageKey)
+    }
+  })
+})

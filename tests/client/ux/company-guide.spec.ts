@@ -530,4 +530,39 @@ describe('B1-d · guide pending CTA 与待拍板计数（BUG-1251 / BUG-1256）'
       host.remove()
     }
   })
+
+  it('W1B loading state: shows deliverables loading while in flight, hides empty on resolve, and surfaces read error', async () => {
+    let resolveCatalog!: (v: { ok: true; text: string; eof: true }) => void
+    const deferredCatalog = new Promise<{ ok: true; text: string; eof: true }>((resolve) => { resolveCatalog = resolve })
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    try {
+      await act(async () => {
+        root.render(createElement(CompanyGuideHub, guideProps([], { readCatalog: vi.fn(() => deferredCatalog) })))
+        await Promise.resolve()
+      })
+      expect(host.querySelector('[data-guide-deliverables-loading]')).not.toBeNull()
+
+      await act(async () => {
+        resolveCatalog({ ok: true, text: '', eof: true })
+        await Promise.resolve()
+        await Promise.resolve()
+      })
+      expect(host.querySelector('[data-guide-deliverables-loading]')).toBeNull()
+      expect(host.querySelector('[data-guide-deliverables]')).toBeNull()
+
+      await act(async () => {
+        root.render(createElement(CompanyGuideHub, guideProps([], {
+          readCatalog: vi.fn(async () => { throw new Error('catalog offline') }),
+        })))
+        await Promise.resolve()
+        await Promise.resolve()
+      })
+      expect(host.querySelector('[data-guide-deliverables-error]')).not.toBeNull()
+    } finally {
+      act(() => { root.unmount() })
+      host.remove()
+    }
+  })
 })

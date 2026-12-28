@@ -28,7 +28,7 @@ import { updateCollaborationInbox } from '../company-node/collaboration-inbox-st
 import { postHubNoticeDurably } from '../company-node/hub-duty.ts'
 import type { CompanyHubFetch } from '../company-node/provider.ts'
 import type { CompanyLanguageState } from '../language/company-language.ts'
-import { auditLedger, type PresentedLedgerStore } from '../ledger/presented-domain.ts'
+import { auditLedger, auditLedgerAndSync, type PresentedLedgerStore } from '../ledger/presented-domain.ts'
 import { regenerateCatalog } from '../ledger/catalog.ts'
 import type { ExportLedgerSource } from '../ledger/governance-export.ts'
 import { companyWriteBlockReason, companyWriteBlockReasonEn } from '../run-bundle/write-gate.ts'
@@ -304,11 +304,38 @@ export function registerDeliverablesCommand(ctx: Context, options: DeliverablesC
       const store = await storePromise
       // BUG-552：把当前公司语言下达到账本/索引层，错误与告警不再吐硬编码中文。
       const lang = options.language?.current() ?? 'zh'
-      const result = await audit(targetWorkspace, store, parsed.path, parsed.value, new Date(), lang)
+      const useAtomicSync = options.audit === undefined || options.audit === auditLedger
+      let result: Awaited<ReturnType<typeof auditLedger>>
+      let outcome: { readonly writeError: string | undefined; readonly skipped: number }
+      if (useAtomicSync) {
+        const synced = await auditLedgerAndSync(
+          targetWorkspace,
+          store,
+          parsed.path,
+          parsed.value,
+          (ledger) => {
+            const nextOutcome = regenerationOutcome(regenerate(targetWorkspace, ledger, lang))
+            if (nextOutcome.writeError === undefined) options.exportNow(store, targetWorkspace)
+            return nextOutcome
+          },
+          new Date(),
+          lang,
+        )
+        result = synced
+        outcome = synced.synced ?? { writeError: undefined, skipped: 0 }
+      } else {
+        result = await audit(targetWorkspace, store, parsed.path, parsed.value, new Date(), lang)
+        outcome = result.ledger === undefined
+          ? { writeError: undefined, skipped: 0 }
+          : regenerationOutcome(regenerate(targetWorkspace, result.ledger, lang))
+        if (result.ledger !== undefined && outcome.writeError === undefined) {
+          options.exportNow(store, targetWorkspace)
+        }
+      }
       if (result.ledger === undefined) {
         return { kind: 'error' as const, text: result.warning ?? text('审计写入失败', 'The audit write failed') }
       }
-      const { writeError: writeFailure, skipped } = regenerationOutcome(regenerate(targetWorkspace, result.ledger, lang))
+      const { writeError: writeFailure, skipped } = outcome
       // 结构化 writeError 是唯一写败判据（不再用中文正则辨认）；`written === false` 且无 writeError = 内容未变。
       if (writeFailure !== undefined) {
         return {
@@ -319,7 +346,6 @@ export function registerDeliverablesCommand(ctx: Context, options: DeliverablesC
           ),
         }
       }
-      options.exportNow(store, targetWorkspace)
       return {
         kind: 'success' as const,
         text: text(

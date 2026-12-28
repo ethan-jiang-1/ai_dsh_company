@@ -4,7 +4,7 @@
  *   以及底部低调次级链「浏览工作区原始文件」（不再把 `.dsh-company/` 原始文件怼在首屏）。
  * - 非公司 `standard` 会话与内嵌培养工坊：完全屏蔽公司文案/入口，仅渲染上游原生工具。
  */
-import { useEffect, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import type { ObservableSnapshot } from '@deepseek-ai/dsh-client-store'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { Button, Tag } from '@deepseek-ai/dsh-client-ui-primitives/client'
@@ -28,6 +28,8 @@ import {
 import type { COMPANY_NS } from '../locales.ts'
 import type { HqSection } from './company-hq.tsx'
 import type { SplitPresetId } from './company-triggers-shortcuts.ts'
+import { warnUnlessAbort } from '../../lib/shared/error-message.ts'
+import { useScopedAsyncLoad } from '../contract/use-scoped-async-load.ts'
 import { isEmbeddedWorkshopSession, subscribeEmbeddedWorkshopSessions } from '../contract/workshop-sessions.ts'
 import { cx } from '../contract/cx.ts'
 import primitivesCss from '../contract/primitives.module.css'
@@ -58,6 +60,14 @@ export interface RecentDeliverablesSelection {
   readonly items: readonly DeliverablesCatalogEntry[]
   readonly skipped: number
   readonly badShape: boolean
+}
+
+const EMPTY_GUIDE_DELIVERABLES: {
+  readonly selection: RecentDeliverablesSelection
+  readonly truncated: boolean
+} = {
+  selection: { items: [], skipped: 0, badShape: false },
+  truncated: false,
 }
 
 /** 从成品索引文本提取最多 3 份近期终稿（已发布优先，严格弱序；保留 skipped 与 badShape 防静默）。 */
@@ -200,49 +210,44 @@ function CompanyGuideBody({
   // 与 `workspace-text.isNonCompanyPreset` 同一判据（BUG-644：此前内联复制，改一处漏一处）。
   const isNonCompanySession = isNonCompanyPreset(presetRaw)
 
-  const [deliverablesState, setDeliverablesState] = useState<{
-    readonly sessionId: string | undefined
-    readonly selection: RecentDeliverablesSelection
-    readonly truncated: boolean
-  }>({ sessionId, selection: { items: [], skipped: 0, badShape: false }, truncated: false })
   const pulseRevision = pulse?.revision ?? 0
   const presentedCount = pulse?.presentedCount ?? 0
-
-  useEffect(() => {
-    if (embedded || isNonCompanySession || typeof readCatalog !== 'function' || typeof sessionId !== 'string') {
-      setDeliverablesState({ sessionId, selection: { items: [], skipped: 0, badShape: false }, truncated: false })
-      return
+  const loadDeliverables = useCallback(async (signal: AbortSignal): Promise<{
+    readonly selection: RecentDeliverablesSelection
+    readonly truncated: boolean
+  }> => {
+    if (typeof readCatalog !== 'function' || typeof sessionId !== 'string') return EMPTY_GUIDE_DELIVERABLES
+    const res = await readCatalog(sessionId, signal)
+    if (res.ok && !res.eof) {
+      return { selection: { items: [], skipped: 0, badShape: false }, truncated: true }
     }
-    const controller = new AbortController()
-    void (async () => {
-      try {
-        const res = await readCatalog(sessionId, controller.signal)
-        if (controller.signal.aborted) return
-        if (res.ok && !res.eof) {
-          setDeliverablesState({ sessionId, selection: { items: [], skipped: 0, badShape: false }, truncated: true })
-          return
-        }
-        setDeliverablesState({
-          sessionId,
-          selection: res.ok ? selectRecentDeliverablesWithMeta(res.text, 3) : { items: [], skipped: 0, badShape: false },
-          truncated: false,
-        })
-      } catch (error: unknown) {
-        // intentional-fallback: 空态终稿预览不可读时静默留空，不阻塞右栏入口。
-        if (!controller.signal.aborted) {
-          const name: unknown = typeof error === 'object' && error !== null ? Reflect.get(error, 'name') : undefined
-          if (name !== 'AbortError') console.warn(`[company] guide deliverables scan failed: ${String(error)}`)
-          setDeliverablesState({ sessionId, selection: { items: [], skipped: 0, badShape: false }, truncated: false })
-        }
-      }
-    })()
-    return () => { controller.abort() }
-  }, [embedded, isNonCompanySession, readCatalog, sessionId, pulseRevision, presentedCount])
-  const sameSessionCatalog = deliverablesState.sessionId === sessionId
-  const recentDeliverables = sameSessionCatalog ? deliverablesState.selection.items : []
-  const skippedDeliverables = sameSessionCatalog ? deliverablesState.selection.skipped : 0
-  const badShapeDeliverables = sameSessionCatalog && deliverablesState.selection.badShape
-  const truncatedDeliverables = sameSessionCatalog && deliverablesState.truncated
+    return {
+      selection: res.ok ? selectRecentDeliverablesWithMeta(res.text, 3) : { items: [], skipped: 0, badShape: false },
+      truncated: false,
+    }
+  }, [readCatalog, sessionId])
+  const deliverablesLoad = useScopedAsyncLoad({
+    scopeKey: String(sessionId ?? ''),
+    enabled: !embedded && !isNonCompanySession && typeof readCatalog === 'function' && typeof sessionId === 'string',
+    fallbackData: EMPTY_GUIDE_DELIVERABLES,
+    refreshKey: `${String(pulseRevision)}:${String(presentedCount)}`,
+    keepDataOnRefresh: true,
+    load: loadDeliverables,
+    onError: (error) => { warnUnlessAbort('company:guide deliverables-scan', error) },
+  })
+  const deliverablesLoading = deliverablesLoad.status === 'loading'
+  const deliverablesError = deliverablesLoad.status === 'error'
+  const deliverablesData = deliverablesLoad.status === 'ready' ? deliverablesLoad.data : EMPTY_GUIDE_DELIVERABLES
+  const recentDeliverables = deliverablesData.selection.items
+  const skippedDeliverables = deliverablesData.selection.skipped
+  const badShapeDeliverables = deliverablesData.selection.badShape
+  const truncatedDeliverables = deliverablesData.truncated
+  const showDeliverablesSection = deliverablesLoading
+    || deliverablesError
+    || recentDeliverables.length > 0
+    || skippedDeliverables > 0
+    || truncatedDeliverables
+    || badShapeDeliverables
 
   const { company, upstream } = partitionGuideEntries(entries)
 
@@ -350,9 +355,19 @@ function CompanyGuideBody({
         </div>
       </div>
 
-      {recentDeliverables.length > 0 || skippedDeliverables > 0 || truncatedDeliverables || badShapeDeliverables ? (
+      {showDeliverablesSection ? (
         <div className={cx(s['wk-guide-section'])} data-guide-deliverables="">
           <div className={cx(s['wk-guide-section-title'])}>{t('guide.recentDeliverables')}</div>
+          {deliverablesLoading ? (
+            <div className={cx(primitivesCss['wk-meta'])} data-guide-deliverables-loading="">
+              {t('guide.deliverablesLoading')}
+            </div>
+          ) : null}
+          {deliverablesError ? (
+            <div className={cx(primitivesCss['wk-error'])} role="alert" data-guide-deliverables-error="">
+              {t('guide.deliverablesError')}
+            </div>
+          ) : null}
           {badShapeDeliverables ? (
             <div className={cx(primitivesCss['wk-meta'])} data-guide-deliverables-bad-shape="">
               {t('deliverables.badShape')}

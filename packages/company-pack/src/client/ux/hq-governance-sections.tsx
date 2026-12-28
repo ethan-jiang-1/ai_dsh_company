@@ -190,6 +190,8 @@ export function HqRulesLibraryCard({
   setRulesFeedback,
   openRuleProposalsCount,
   filteredRules,
+  rulesLoading = false,
+  rulesUnreadable = false,
   rulesBusy,
   isRulesBusyRef,
   revokingSlug,
@@ -209,6 +211,8 @@ export function HqRulesLibraryCard({
   readonly setRulesFeedback: Dispatch<SetStateAction<string | null>>
   readonly openRuleProposalsCount: number
   readonly filteredRules: readonly HqRuleRecordRow[]
+  readonly rulesLoading?: boolean | undefined
+  readonly rulesUnreadable?: boolean | undefined
   readonly rulesBusy: boolean
   readonly isRulesBusyRef: () => boolean
   readonly revokingSlug: string | null
@@ -268,7 +272,13 @@ export function HqRulesLibraryCard({
           {t('hq.rules.pendingCount', { count: openRuleProposalsCount })}
         </div>
       ) : null}
-      {filteredRules.length === 0 ? (
+      {rulesLoading ? (
+        <div className={cx(s['wk-hq-empty'])} data-hq-rules-loading="">{t('hq.rules.loading')}</div>
+      ) : rulesUnreadable ? (
+        <p className={cx(uxSharedCss['wk-signoff-error'])} role="alert" data-hq-rules-unreadable="">
+          {t('hq.rules.unreadable')}
+        </p>
+      ) : filteredRules.length === 0 ? (
         <div className={cx(s['wk-hq-empty'])}>{t('hq.rules.empty')}</div>
       ) : (
         <div className={cx(s['wk-hq-list'])}>

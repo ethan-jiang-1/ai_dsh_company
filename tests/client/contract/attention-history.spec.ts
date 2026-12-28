@@ -11,9 +11,11 @@ import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { asSessionId } from '../../support/typed-client-fixtures.ts'
 import {
   HISTORY_PAGE_MESSAGES,
+  buildPendingHistoryPlan,
   createCoalescedSessionPageFace,
   createSessionPageCoalescer,
   historyCandidates,
+  isAttentionItemInWorkspace,
   readPendingAcrossSessions,
   readSessionEvents,
   subagentHistoryTargetsBounded,
@@ -793,5 +795,85 @@ describe('historyTargetsKey 与默认固定游标缓存 TTL（seeded-rpc-budget�
     } finally {
       Date.now = origNow
     }
+  })
+})
+
+describe('C1: buildPendingHistoryPlan & isAttentionItemInWorkspace', () => {
+  it('excludes blank base sessions, encodes subagent target identity in pulseKey, and reports workspaceUnknown', () => {
+    const emptyPlan = buildPendingHistoryPlan({ byId: {}, baseId: undefined, cap: 10, excludedIds: new Set() })
+    expect(emptyPlan.targets).toEqual([])
+
+    const blankPlan = buildPendingHistoryPlan({
+      byId: {
+        blankRoot: { id: 'blankRoot', cwd: '/ws/a', blank: true, updatedAt: 10 },
+        peer: { id: 'peer', cwd: '/ws/a', updatedAt: 9 },
+      },
+      baseId: 'blankRoot',
+      cap: 10,
+      excludedIds: new Set(),
+    })
+    expect(blankPlan.ids).toEqual(['peer'])
+    expect(blankPlan.workspaceUnknown).toBe(false)
+
+    const unknownPlan = buildPendingHistoryPlan({
+      byId: { noCwd: { id: 'noCwd', updatedAt: 5 } },
+      baseId: 'noCwd',
+      cap: 10,
+      excludedIds: new Set(),
+    })
+    expect(unknownPlan.workspaceUnknown).toBe(true)
+    expect(unknownPlan.ids).toEqual(['noCwd'])
+
+    const planV1 = buildPendingHistoryPlan({
+      byId: {
+        lead: {
+          id: 'lead',
+          cwd: '/ws/a',
+          projectionValues: {
+            companySessionPulse: { revision: 2 },
+            subagentCatalog: [{ id: 'kid', mode: 'one-shot', label: 'Draft' }],
+          },
+        },
+      },
+      baseId: 'lead',
+      cap: 10,
+      excludedIds: new Set(),
+    })
+    const planV2 = buildPendingHistoryPlan({
+      byId: {
+        lead: {
+          id: 'lead',
+          cwd: '/ws/a',
+          projectionValues: {
+            companySessionPulse: { revision: 2 },
+            subagentCatalog: [{ id: 'kid', mode: 'continuable', label: 'VP' }],
+          },
+        },
+      },
+      baseId: 'lead',
+      cap: 10,
+      excludedIds: new Set(),
+    })
+    expect(planV1.pulseKey).not.toBe(planV2.pulseKey)
+  })
+
+  it('keeps catalog-only subagents in workspace and fails closed for unknown sessions', () => {
+    const snapshot = {
+      byId: {
+        lead: {
+          id: 'lead',
+          cwd: '/ws/a',
+          projectionValues: { subagentCatalog: [{ id: 'kid-a', mode: 'continuable' }] },
+        },
+        other: { id: 'other', cwd: '/ws/b' },
+      },
+      projectionsBySession: {},
+    }
+    expect(isAttentionItemInWorkspace(snapshot, { kind: 'approval', jumpTo: 'kid-a' }, '/ws/a')).toBe(true)
+    expect(isAttentionItemInWorkspace(snapshot, { kind: 'approval', jumpTo: 'ghost' }, '/ws/a')).toBe(false)
+    expect(isAttentionItemInWorkspace(snapshot, { kind: 'approval', jumpTo: 'other' }, '/ws/a')).toBe(false)
+    expect(isAttentionItemInWorkspace(snapshot, { kind: 'completion', jumpTo: 'ghost' }, '/ws/a')).toBe(true)
+    expect(isAttentionItemInWorkspace(snapshot, { kind: 'approval', jumpTo: 'duty-1' }, '/ws/a')).toBe(true)
+    expect(isAttentionItemInWorkspace(snapshot, { kind: 'approval', jumpTo: 'ghost' }, undefined)).toBe(true)
   })
 })

@@ -32,16 +32,18 @@ import type { StartupField } from '../../lib/startup/startup-settings.ts'
 import { isRoleId, type RoleId } from '../../lib/shared/role-copy.ts'
 import { isValidDeliverableSlug } from '../../lib/accounting/signoff.ts'
 import {
-  historyCandidates,
-  historyTargetsKey,
+  buildPendingHistoryPlan,
   readPendingAcrossSessions,
-  subagentHistoryTargetsBounded,
   type AttentionOpenTarget,
-  type HistoryTarget,
   type SessionPageFace,
 } from '../contract/attention-history.ts'
 import { EMPTY_SHARED_HISTORY, type SharedHistorySnapshot } from '../contract/attention-source.ts'
-import { clearHiddenWorkshopSidebarRows, syncHiddenWorkshopSidebarRows } from '../contract/workshop-sessions.ts'
+import {
+  clearHiddenWorkshopSidebarRows,
+  isWorkshopSessionTitle,
+  readStoredWorkshopSessionIds,
+  syncHiddenWorkshopSidebarRows,
+} from '../contract/workshop-sessions.ts'
 import {
   adoptLine,
   dutyCorrectLine,
@@ -67,12 +69,9 @@ import {
   expandArchivedSessionIds,
   filterLivePendingByWorkspace,
   pickSelfSeatSession,
-  readCompanyPulse,
-  readSessionProjectionValues,
   resolveRootSessionId,
   useArchivedSessionSet,
   type ProjectionBag,
-  type SessionProjectionSnapshotLike,
 } from '../contract/workspace-text.ts'
 import { roleText } from '../roles.ts'
 import { type SaveResult } from '../contract/startup-types.ts'
@@ -404,6 +403,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
     collaborationPulse,
     pulseTruncated,
     inboxProblem,
+    collaborationLoading,
   } = useHqCollaborationData({
     mode: viewerSeats.mode,
     primaryId,
@@ -424,8 +424,21 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
   )
   const getSharedHistory = useCallback(() => sharedHistory?.getSnapshot() ?? EMPTY_SHARED_HISTORY, [sharedHistory])
   const sharedHistorySnap = useSyncExternalStore(subscribeSharedHistory, getSharedHistory, getSharedHistory)
+  const hasUncoveredWorkshopSession = useMemo(() => {
+    if (createdCultivationIdsRef.current.size === 0) return false
+    const storedSet = new Set(readStoredWorkshopSessionIds())
+    for (const id of createdCultivationIdsRef.current) {
+      const entry = byId[id as SessionId]
+      if (entry === undefined) continue
+      if (primaryCwd !== undefined && entry.cwd !== undefined && entry.cwd !== primaryCwd) continue
+      const titled = isWorkshopSessionTitle(entry.title) || isWorkshopSessionTitle(entry.displayTitle)
+      if (!titled && !storedSet.has(id)) return true
+    }
+    return false
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- createdCount tracks newly created ref entries
+  }, [byId, primaryCwd, createdCount])
   const isSharedHistoryCovering = (snap: SharedHistorySnapshot | undefined): boolean => (
-    snap?.ready === true && typeof primaryCwd === 'string' && primaryCwd !== '' && snap.cwd === primaryCwd && knownCultivationIds.size === 0
+    snap?.ready === true && typeof primaryCwd === 'string' && primaryCwd !== '' && snap.cwd === primaryCwd && !hasUncoveredWorkshopSession
   )
   const useSharedHistory = isSharedHistoryCovering(sharedHistorySnap)
   const selfSessionId = useMemo(() => {
@@ -562,31 +575,13 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
     return ids
   }, [byId, projectionsBySession, expandedArchivedSet, knownCultivationIds])
 
-  const historyScan = useMemo(() => {
-    if (primaryId === undefined) {
-      return { targets: [] as readonly HistoryTarget[], idsKey: '', pulseKey: '', total: 0, capped: 0, subagentsCapped: 0, workspaceUnknown: false }
-    }
-    const candidates = historyCandidates(byId, primaryId, HQ_HISTORY_SCAN_CAP, excludedSessionIds)
-    const ids = [...new Set(candidates.ok ? [primaryId, ...candidates.items] : [primaryId])].filter(id => !excludedSessionIds.has(id))
-    const subTargets = subagentHistoryTargetsBounded(byId, projectionsBySession, ids, excludedSessionIds, HQ_HISTORY_SCAN_CAP)
-    const targets: HistoryTarget[] = [...ids, ...subTargets.items]
-    const pulseSig = targets.map((target) => {
-      const id = typeof target === 'string' ? target : target.id
-      const pulse = readCompanyPulse(
-        readSessionProjectionValues({ byId, projectionsBySession: projectionsOpt } as SessionProjectionSnapshotLike, id),
-      )
-      return `${id}:${String(pulse?.revision ?? 0)}`
-    }).sort().join('\n')
-    return {
-      targets,
-      idsKey: historyTargetsKey(targets),
-      pulseKey: pulseSig,
-      total: candidates.ok ? candidates.total : 0,
-      capped: candidates.ok ? candidates.capped : 0,
-      subagentsCapped: subTargets.capped,
-      workspaceUnknown: !candidates.ok,
-    }
-  }, [byId, primaryId, projectionsBySession, projectionsOpt, excludedSessionIds])
+  const historyScan = useMemo(() => buildPendingHistoryPlan({
+    byId,
+    projectionsBySession: projectionsOpt,
+    baseId: primaryId,
+    cap: HQ_HISTORY_SCAN_CAP,
+    excludedIds: excludedSessionIds,
+  }), [byId, primaryId, projectionsOpt, excludedSessionIds])
 
   useEffect(() => {
     if (useSharedHistory || isSharedHistoryCovering(sharedHistory?.getSnapshot())) {
@@ -605,15 +600,15 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
       })
     return () => { controller.abort() }
   // eslint-disable-next-line react-hooks/exhaustive-deps -- targets identity is encoded in historyScan.idsKey
-  }, [historyScan.idsKey, historyScan.pulseKey, pageHistory, useSharedHistory, sharedHistory, primaryCwd, knownCultivationIds.size])
+  }, [historyScan.idsKey, historyScan.pulseKey, pageHistory, useSharedHistory, sharedHistory, primaryCwd, hasUncoveredWorkshopSession])
 
   const historyData = historyDataOf(historyScanState)
   const effectiveHistoryItems = useSharedHistory ? sharedHistorySnap.items : historyData.items
   const effectiveHistoryBoundary = useSharedHistory
     ? sharedHistorySnap.boundary
     : {
-      candidatesCapped: historyScan.capped,
-      candidatesTotal: historyScan.total,
+      candidatesCapped: historyScan.candidatesCapped,
+      candidatesTotal: historyScan.candidatesTotal,
       asksCapped: historyData.asksCapped,
       failed: historyData.failed,
       window: historyData.window,
@@ -821,6 +816,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                             t={t}
                             bucketFeedback={bucketFeedback}
                             inboxProblem={inboxProblem}
+                            collaborationLoading={collaborationLoading}
                             historyNotices={historyNotices}
                             fourBuckets={fourBuckets}
                             collaborationPulse={collaborationPulse}
@@ -966,6 +962,8 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                         setRulesFeedback={setRulesFeedback}
                         openRuleProposalsCount={rulesSummary.openRuleProposalsCount}
                         filteredRules={filteredRules}
+                        rulesLoading={hqRulesData.loading}
+                        rulesUnreadable={hqRulesData.unreadable}
                         rulesBusy={rulesBusy}
                         isRulesBusyRef={() => rulesBusyRef.current}
                         revokingSlug={rulesAction.kind === 'revoking' ? rulesAction.slug : null}

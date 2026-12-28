@@ -9,24 +9,26 @@ import { errorMessage, isAbortError } from '../../lib/shared/error-message.ts'
 import { mergeAttention, type AttentionItem } from '../../lib/presence/attention.ts'
 import { isDutySessionId } from '../../lib/company/duty-session.ts'
 import {
-  historyCandidates,
+  attentionItemCwdOf,
+  buildCatalogParentMap,
+  buildPendingHistoryPlan,
+  isAttentionItemInWorkspace,
   readPendingAcrossSessions,
-  subagentHistoryTargetsBounded,
   type CandidateSession,
   type HistoryTarget,
   type SessionPageFace,
-  historyTargetKey,
 } from './attention-history.ts'
+import { isWorkshopSessionTitle, readStoredWorkshopSessionIds } from './workshop-sessions.ts'
 import {
   collectNonCompanySessionIds,
   expandArchivedSessionIds,
   isSubagentEntry,
   parentSessionIdOf,
-  readCompanyPulse,
-  readSessionProjectionValues,
   sessionCwdOf,
 } from './workspace-text.ts'
 import type { AttentionRegistry } from './attention-registry.ts'
+
+export { attentionItemCwdOf }
 
 /** 跨会话历史重建最多扫描的兄弟会话数。 */
 const DEFAULT_HISTORY_CAP = 20
@@ -37,6 +39,8 @@ const DEFAULT_REFRESH_MS = 15_000
 /** 客户端 `sessions.list` 的最小只读面。 */
 export interface SessionsSnapshotLike {
   readonly byId: Readonly<Record<string, (CandidateSession & {
+    readonly title?: unknown
+    readonly displayTitle?: unknown
     readonly retainedBy?: { readonly mainView?: number }
     readonly projectionValues?: Readonly<Record<string, unknown>>
   }) | undefined>>
@@ -105,13 +109,21 @@ export interface MergedAttentionHandle {
   readonly dispose: () => void
 }
 
-/** 合并已归档会话 ID 与显式非公司 preset（如 `standard`）会话 ID，供基准选型、历史扫描与结果过滤共用。 */
+/** 合并已归档会话 ID、HQ 培养工坊会话 ID 与显式非公司 preset（如 `standard`）会话 ID，供基准选型、历史扫描与结果过滤共用。 */
 function collectExcludedSessionIds(
   snapshot: SessionsSnapshotLike,
   archivedIds: ReadonlySet<string>,
 ): ReadonlySet<string> {
-  // BUG-563/621：归档只记父会话 id，仅真实子代理沿父链一起退出公司视图。
-  const expandedArchived = expandArchivedSessionIds(archivedIds, snapshot.byId, snapshot.projectionsBySession)
+  const rootExcluded = new Set<string>(archivedIds)
+  for (const id of readStoredWorkshopSessionIds()) rootExcluded.add(id)
+  for (const [id, entry] of Object.entries(snapshot.byId)) {
+    if (entry === undefined) continue
+    if (isWorkshopSessionTitle(entry.title) || isWorkshopSessionTitle(entry.displayTitle)) {
+      rootExcluded.add(id)
+    }
+  }
+  // BUG-563/621：归档/工坊父会话仅让真实子代理沿父链一起退出公司视图。
+  const expandedArchived = expandArchivedSessionIds(rootExcluded, snapshot.byId, snapshot.projectionsBySession)
   const nonCompany = collectNonCompanySessionIds(snapshot.byId, snapshot.projectionsBySession)
   if (nonCompany.size === 0) return expandedArchived
   const excluded = new Set<string>(expandedArchived)
@@ -187,51 +199,28 @@ function scanPlanFromSnapshot(
   const excludedSig = [...excludedIds].sort().join(',')
   const baseId = pickBaseSessionId(snapshot.byId, excludedIds, snapshot.projectionsBySession)
   if (baseId === undefined) return { ids: [], targets: [], key: `#excl:${excludedSig}`, excludedSig, baseCwd: undefined, candidatesCapped: 0, candidatesTotal: 0, subagentsCapped: 0 }
-  const candidates = historyCandidates(snapshot.byId as Readonly<Record<string, CandidateSession>>, baseId, cap, excludedIds)
-  const baseIds = snapshot.byId[baseId]?.blank === true ? [] : [baseId]
-  const ids = !candidates.ok ? baseIds : [...new Set([...baseIds, ...candidates.items])]
-  const subTargets = subagentHistoryTargetsBounded(
-    snapshot.byId,
-    snapshot.projectionsBySession,
-    ids,
-    excludedIds,
+  const plan = buildPendingHistoryPlan({
+    byId: snapshot.byId,
+    projectionsBySession: snapshot.projectionsBySession,
+    baseId,
     cap,
-  )
-  const targets: HistoryTarget[] = [...ids, ...subTargets.items]
+    excludedIds,
+  })
   // BUG-938：base 会话的 cwd 也是过滤输入（cwd 未知时放行全部 live attention）——必须进失效键，
   // 否则 cwd 从 undefined 变已知时候选集不变 → key 相同 → 早退 → 跨工作区项继续留在角标。
   const rawBaseCwd = sessionCwdOf(snapshot.byId, baseId)
   const baseCwd = rawBaseCwd ?? ''
-  // 将每个候选会话（含子代理）的 Host `companySessionPulse.revision` 与排除集签名编入失效键（W4 / BUG-438 / BUG-450 / BUG-455）。
-  const key = `${targets
-    .map((target) => {
-      const id = typeof target === 'string' ? target : target.id
-      const values = readSessionProjectionValues(snapshot, id)
-      return `${historyTargetKey(target)}@${String(readCompanyPulse(values)?.revision ?? 0)}`
-    })
-    .sort()
-    .join('\n')}\n#excl:${excludedSig}\n#cwd:${JSON.stringify(baseCwd)}`
-  if (!candidates.ok) {
-    return {
-      ids,
-      targets,
-      key,
-      excludedSig,
-      baseCwd: rawBaseCwd,
-      candidatesCapped: 0,
-      candidatesTotal: 0,
-      subagentsCapped: subTargets.capped,
-    }
-  }
+  // 将每个候选会话（含子代理完整地址）的 Host `companySessionPulse.revision` 与排除集签名编入失效键（W4 / BUG-438 / BUG-450 / BUG-455）。
+  const key = `${plan.pulseKey}\n#excl:${excludedSig}\n#cwd:${JSON.stringify(baseCwd)}`
   return {
-    ids,
-    targets,
+    ids: plan.ids,
+    targets: plan.targets,
     key,
     excludedSig,
     baseCwd: rawBaseCwd,
-    candidatesCapped: candidates.capped,
-    candidatesTotal: candidates.total,
-    subagentsCapped: subTargets.capped,
+    candidatesCapped: plan.candidatesCapped,
+    candidatesTotal: plan.candidatesTotal,
+    subagentsCapped: plan.subagentsCapped,
   }
 }
 
@@ -296,57 +285,6 @@ export function createSwitchableAttentionObservable(
   return createSwitchableObservable(fallback)
 }
 
-/** 沿 byId / catalog 父链找 cwd 的深度上限（subagentHistoryTargets 同款 6 层；留余量）。 */
-const MAX_ATTENTION_CWD_DEPTH = 8
-
-/** catalog 里声明的 childId → parentId（catalog-only 子会话没有 byId 行，只能靠它找父）。 */
-function buildCatalogParentMap(snapshot: SessionsSnapshotLike): ReadonlyMap<string, string> {
-  const parents = new Map<string, string>()
-  const inspect = (parentId: string, catalogRaw: unknown): void => {
-    if (!Array.isArray(catalogRaw)) return
-    for (const rawEntry of catalogRaw) {
-      if (rawEntry === null || typeof rawEntry !== 'object') continue
-      const id = (rawEntry as { readonly id?: unknown }).id
-      if (typeof id === 'string' && id !== '' && !parents.has(id)) parents.set(id, parentId)
-    }
-  }
-  for (const [parentId, proj] of Object.entries(snapshot.projectionsBySession ?? {})) {
-    inspect(parentId, proj?.values?.subagentCatalog)
-  }
-  for (const [parentId, summary] of Object.entries(snapshot.byId)) {
-    inspect(parentId, summary?.projectionValues?.subagentCatalog)
-  }
-  return parents
-}
-
-/**
- * 待办条目的工作区 cwd：byId 行 → targetSession 声明的父会话 → catalog 父链（catalog-only 中间层）→ 根。
- * BUG-1196 盲审：一跳父会话不够——child1 若也只住 catalog（无 byId 行），grandchild 的 cwd 仍要能解析。
- * @param snapshot - 会话快照（byId + projections）。
- * @param item - 待办条目（jumpTo + 可选结构化 targetSession）。
- * @param catalogParents - 可选的已构建 catalog 父表（批量调用时复用）。
- * @returns cwd；链断或成环时 undefined（调用方仍 fail-closed）。
- */
-export function attentionItemCwdOf(
-  snapshot: Pick<SessionsSnapshotLike, 'byId' | 'projectionsBySession'>,
-  item: Pick<AttentionItem, 'jumpTo' | 'targetSession'>,
-  catalogParents?: ReadonlyMap<string, string>,
-): string | undefined {
-  const parents = catalogParents ?? buildCatalogParentMap(snapshot)
-  const visited = new Set<string>()
-  let current: string | undefined = item.jumpTo
-  let firstHop = true
-  while (current !== undefined && current !== '' && !visited.has(current) && visited.size < MAX_ATTENTION_CWD_DEPTH) {
-    visited.add(current)
-    const entry: SessionsSnapshotLike['byId'][string] = snapshot.byId[current]
-    if (typeof entry?.cwd === 'string' && entry.cwd !== '') return entry.cwd
-    const fromTarget = firstHop ? item.targetSession?.parentSessionId : undefined
-    firstHop = false
-    current = fromTarget ?? (entry === undefined ? undefined : parentSessionIdOf(entry)) ?? parents.get(current)
-  }
-  return undefined
-}
-
 /** 创建合并活体与跨会话历史重建的注意力可观察对象。 */
 export function createMergedAttentionObservable(options: MergedAttentionSourceOptions): MergedAttentionHandle {
   const { attention, sessionsList, workspacesList, pageHistory } = options
@@ -376,12 +314,7 @@ export function createMergedAttentionObservable(options: MergedAttentionSourceOp
     const catalogParents = buildCatalogParentMap(snapshot)
     return mergeAttention(attention.snapshot(), historical).filter((item) => {
       if (item.kind === 'completion' || excludedIds.has(item.jumpTo)) return false
-      if (typeof baseCwd !== 'string') return true
-      if (isDutySessionId(item.jumpTo)) return true
-      // BUG-1196：catalog-only 子会话没有 byId 行——沿 targetSession + catalog 父链解析 cwd；
-      // 仍解析不到才按 BUG-1147 fail-closed（与 AttentionTab 的 fail-open 不同，这里必须保守）。
-      const itemCwd = attentionItemCwdOf(snapshot, item, catalogParents)
-      return typeof itemCwd === 'string' && itemCwd === baseCwd
+      return isAttentionItemInWorkspace(snapshot, item, baseCwd, catalogParents)
     })
   }
   let cached: readonly AttentionItem[] = computeMerged(readArchivedSet())

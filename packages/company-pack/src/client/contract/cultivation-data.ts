@@ -454,6 +454,8 @@ async function loadRecordPaths(
 
 export interface CultivationRecordSummariesData {
   readonly records: readonly CultivationRecord[] | null
+  readonly loading: boolean
+  readonly unreadable: boolean
   readonly refresh: () => void
 }
 
@@ -520,6 +522,8 @@ export function useCultivationRecordSummaries(
 
   return {
     records: enabled && state.syncedSessionId === sessionId ? state.records : null,
+    loading: enabled && state.syncedSessionId !== sessionId,
+    unreadable: enabled && state.syncedSessionId === sessionId && state.records === null,
     refresh,
   }
 }

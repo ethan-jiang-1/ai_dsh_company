@@ -294,6 +294,53 @@ async function ensureLedgerUnlocked(
   }
 }
 
+async function recordLedgerUnlocked(
+  store: PresentedLedgerStore,
+  observation: PresentedObservation,
+  now: Date = new Date(),
+): Promise<{ readonly ledger?: PresentedLedger; readonly warning?: string }> {
+  const state = store.read()
+  if (state.status === 'corrupt' || state.status === 'unsupported') {
+    return { warning: `presented 账本损坏（${'error' in state ? state.error : '未知'}），本次 present 不写账本` }
+  }
+  const base = state.status === 'ok' ? state.ledger : (await ensureLedgerUnlocked(store, now)).ledger
+  const ledger = mergePresented(base, observation, now)
+  const written = await store.write(ledger)
+  return written.ledger === undefined ? { warning: written.warning ?? 'presented 账本写入失败' } : { ledger }
+}
+
+async function auditLedgerUnlocked(
+  workspace: string,
+  store: PresentedLedgerStore,
+  rel: string,
+  presented: boolean,
+  now: Date = new Date(),
+  lang: LedgerLang = 'zh',
+): Promise<{ readonly ledger?: PresentedLedger; readonly path?: string; readonly warning?: string }> {
+  const state = store.read()
+  if (state.status === 'corrupt' || state.status === 'unsupported') {
+    const problem = 'error' in state ? state.error : ledgerText(lang, '未知', 'unknown')
+    // BUG-552：读取层的 state.error 是中文诊断串；en 面用语言中立的分类，不把中文拼进英文回执。
+    const neutral = state.status === 'corrupt' ? 'corrupt record' : 'unsupported schema'
+    return {
+      warning: ledgerText(
+        lang,
+        `presented 账本损坏（${problem}），未写`,
+        `The presented ledger is unreadable (${neutral}); nothing was written`,
+      ),
+    }
+  }
+  const base = state.status === 'ok' ? state.ledger : (await ensureLedgerUnlocked(store, now)).ledger
+  const next = applyAuditToLedger(workspace, base, rel, presented, now)
+  const written = await store.write(next)
+  if (written.ledger !== undefined) return { ledger: next, path: rel }
+  return {
+    warning: lang === 'en'
+      ? (written.warningEn ?? 'Writing the presented ledger failed')
+      : (written.warning ?? 'presented 账本写入失败'),
+  }
+}
+
 /**
  * 启动时准备账本：现有值优先；缺时给空账本并标记回扫。坏/更高 schema 保留原文件。
  * @param store - 账本 store。
@@ -306,22 +353,55 @@ export function ensureLedger(
   return serializeStore(store, () => ensureLedgerUnlocked(store, now))
 }
 
+/** 在同一 store 串行临界区内完成 ensure 与派生索引/导出同步，避免并发写错序覆盖。 */
+export function ensureLedgerAndSync<T>(
+  store: PresentedLedgerStore,
+  onCommitted: (bootstrap: LedgerBootstrap) => T | Promise<T>,
+  now: Date = new Date(),
+): Promise<{ readonly bootstrap: LedgerBootstrap; readonly synced: T }> {
+  return serializeStore(store, async () => {
+    const bootstrap = await ensureLedgerUnlocked(store, now)
+    const synced = await onCommitted(bootstrap)
+    return { bootstrap, synced }
+  })
+}
+
 /** 记录一次 live present；坏账本不覆盖。 */
 export function recordLedger(
   store: PresentedLedgerStore,
   observation: PresentedObservation,
   now: Date = new Date(),
 ): Promise<{ readonly ledger?: PresentedLedger; readonly warning?: string }> {
+  return serializeStore(store, () => recordLedgerUnlocked(store, observation, now))
+}
+
+/** 在同一 store 串行临界区内完成 record 与派生索引/导出同步；账本未写入时跳过 onCommitted。 */
+export function recordLedgerAndSync<T>(
+  store: PresentedLedgerStore,
+  observation: PresentedObservation,
+  onCommitted: (ledger: PresentedLedger) => T | Promise<T>,
+  now: Date = new Date(),
+): Promise<{ readonly ledger?: PresentedLedger; readonly warning?: string; readonly synced?: T }> {
   return serializeStore(store, async () => {
-    const state = store.read()
-    if (state.status === 'corrupt' || state.status === 'unsupported') {
-      return { warning: `presented 账本损坏（${'error' in state ? state.error : '未知'}），本次 present 不写账本` }
-    }
-    const base = state.status === 'ok' ? state.ledger : (await ensureLedgerUnlocked(store, now)).ledger
-    const ledger = mergePresented(base, observation, now)
-    const written = await store.write(ledger)
-    return written.ledger === undefined ? { warning: written.warning ?? 'presented 账本写入失败' } : { ledger }
+    const recorded = await recordLedgerUnlocked(store, observation, now)
+    if (recorded.ledger === undefined) return recorded
+    const synced = await onCommitted(recorded.ledger)
+    return { ...recorded, synced }
   })
+}
+
+function resolveAuditRel(
+  workspace: string,
+  rawPath: string,
+  lang: LedgerLang,
+): { readonly rel: string } | { readonly warning: string } {
+  const resolved = auditRelPath(workspace, rawPath, lang)
+  if (resolved.rel === undefined) {
+    return { warning: resolved.warning ?? ledgerText(lang, '审计路径不合法', 'Invalid audit path') }
+  }
+  const targetProblem = auditTargetProblem(workspace, resolved.rel, lang)
+  if (targetProblem !== undefined) return { warning: targetProblem }
+  return { rel: resolved.rel }
 }
 
 /** 人侧交付审计：写 true/false；路径校验只认 `.dsh-company/deliverables/<dir>/final.md`。 */
@@ -333,35 +413,27 @@ export async function auditLedger(
   now: Date = new Date(),
   lang: LedgerLang = 'zh',
 ): Promise<{ readonly ledger?: PresentedLedger; readonly path?: string; readonly warning?: string }> {
-  const resolved = auditRelPath(workspace, rawPath, lang)
-  if (resolved.rel === undefined) {
-    return { warning: resolved.warning ?? ledgerText(lang, '审计路径不合法', 'Invalid audit path') }
-  }
-  const rel = resolved.rel
-  const targetProblem = auditTargetProblem(workspace, rel, lang)
-  if (targetProblem !== undefined) return { warning: targetProblem }
+  const resolved = resolveAuditRel(workspace, rawPath, lang)
+  if ('warning' in resolved) return resolved
+  return await serializeStore(store, () => auditLedgerUnlocked(workspace, store, resolved.rel, presented, now, lang))
+}
+
+/** 在同一 store 串行临界区内完成 audit 与派生索引/导出同步；校验失败或账本未写入时跳过 onCommitted。 */
+export async function auditLedgerAndSync<T>(
+  workspace: string,
+  store: PresentedLedgerStore,
+  rawPath: string,
+  presented: boolean,
+  onCommitted: (ledger: PresentedLedger, path: string) => T | Promise<T>,
+  now: Date = new Date(),
+  lang: LedgerLang = 'zh',
+): Promise<{ readonly ledger?: PresentedLedger; readonly path?: string; readonly warning?: string; readonly synced?: T }> {
+  const resolved = resolveAuditRel(workspace, rawPath, lang)
+  if ('warning' in resolved) return resolved
   return await serializeStore(store, async () => {
-    const state = store.read()
-    if (state.status === 'corrupt' || state.status === 'unsupported') {
-      const problem = 'error' in state ? state.error : ledgerText(lang, '未知', 'unknown')
-      // BUG-552：读取层的 state.error 是中文诊断串；en 面用语言中立的分类，不把中文拼进英文回执。
-      const neutral = state.status === 'corrupt' ? 'corrupt record' : 'unsupported schema'
-      return {
-        warning: ledgerText(
-          lang,
-          `presented 账本损坏（${problem}），未写`,
-          `The presented ledger is unreadable (${neutral}); nothing was written`,
-        ),
-      }
-    }
-    const base = state.status === 'ok' ? state.ledger : (await ensureLedgerUnlocked(store, now)).ledger
-    const next = applyAuditToLedger(workspace, base, rel, presented, now)
-    const written = await store.write(next)
-    if (written.ledger !== undefined) return { ledger: next, path: rel }
-    return {
-      warning: lang === 'en'
-        ? (written.warningEn ?? 'Writing the presented ledger failed')
-        : (written.warning ?? 'presented 账本写入失败'),
-    }
+    const result = await auditLedgerUnlocked(workspace, store, resolved.rel, presented, now, lang)
+    if (result.ledger === undefined) return result
+    const synced = await onCommitted(result.ledger, result.path ?? resolved.rel)
+    return { ...result, synced }
   })
 }
