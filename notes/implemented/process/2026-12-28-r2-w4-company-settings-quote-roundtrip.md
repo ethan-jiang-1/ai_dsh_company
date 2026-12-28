@@ -32,3 +32,5 @@ client 对会被 host 误读的值（`auto` / 首尾引号 / 首尾空白）统�
 - `pnpm verify` / `pnpm typecheck` 全绿。
 
 相关：W4 [company-hq scope epoch ABA](2026-12-28-r2-w4-company-hq-scope-epoch-aba.md)。
+
+相关：W4 [company-settings typed codec](2026-12-28-r2-w4-company-settings-codec.md)。

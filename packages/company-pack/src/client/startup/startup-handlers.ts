@@ -1,6 +1,7 @@
 /**
  * 启动策略的 client 读写动作工厂（tabs 与 Wave S3 全局总部共用，零重复）。
  */
+import { encodeSettingsCommand } from '../../lib/commands/company-settings-codec.ts'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import {
   STARTUP_OPTIONS_READ_LIMIT,
@@ -69,15 +70,12 @@ export function createStartupHandlers(deps: {
     if (value !== null && /[\r\n\u0000]/.test(value)) {
       return Promise.resolve({ ok: false, message: 'invalid control character in value' })
     }
-    // BUG-1240：字面值 "auto" 用双引号与清空哨兵区分（host 解析后保留成真的目录名）。
-    // 2026-12-28：会被 host 误读的值（auto / 双引号包住 / 带首尾空白）一律走 JSON 字符串编码。
-    const needsQuotes = value !== null && (value === 'auto' || value !== value.trim() || value.startsWith('"') || value.endsWith('"'))
-    const encoded = value === null ? 'auto' : needsQuotes ? JSON.stringify(value) : value
-    return runSettingsCommand(sessionId, `/company-settings set ${field} ${encoded}`)
+    // W4：client 不再手拼引号/ack 哨兵，统一走公司设置参数的 typed 编解码器（与 host 同一份）。
+    return runSettingsCommand(sessionId, `/company-settings ${encodeSettingsCommand({ kind: 'set', field, value })}`)
   }
 
   const resetStartup = (sessionId: SessionId): Promise<SaveResult> =>
-    runSettingsCommand(sessionId, '/company-settings reset')
+    runSettingsCommand(sessionId, `/company-settings ${encodeSettingsCommand({ kind: 'reset' })}`)
 
   return { loadStartup, saveStartup, resetStartup }
 }

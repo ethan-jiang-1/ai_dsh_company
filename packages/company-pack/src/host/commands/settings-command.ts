@@ -14,11 +14,9 @@ import { registerLocalizedCommand } from './localized-command.ts'
 import { resolveStartupWorkspace } from '../startup/startup-workspace.ts'
 import {
   clearStartupSettings,
-  isStartupField,
   parseStartupSettings,
   STARTUP_FIELDS,
   type StartupAgentLike,
-  type StartupField,
   type StartupSettings,
 } from '../../lib/startup/startup-settings.ts'
 import {
@@ -41,54 +39,13 @@ import {
 import { setCompanyPulseOptIn } from '../company-node/hub-pulse-sync.ts'
 import type { CompanyHubFetch } from '../company-node/provider.ts'
 
-export type ParsedSettingsCommand =
-  | { readonly kind: 'show' }
-  | { readonly kind: 'reset' }
-  | { readonly kind: 'pulse'; readonly enabled: boolean }
-  | { readonly kind: 'set'; readonly field: StartupField; readonly value: string | null }
-  // 解析器只给**结构化错误码**；文案在 handler 里按当前语言取（zh/en 都可变）。
-  | { readonly kind: 'error'; readonly code: 'usage' | 'unknown-field' | 'pulse-usage'; readonly field?: string }
+import { decodeSettingsCommand, type ParsedSettingsCommand } from '../../lib/commands/company-settings-codec.ts'
 
-/**
- * 解析子命令。
- * @param rawInput - 斜杠后的原始输入。
- * @returns 归一化动作；非法输入给用法错误。
- */
+export type { ParsedSettingsCommand }
+
+/** 解析子命令（W4：逻辑已搬进 lib/commands/company-settings-codec.ts；此名保留给既有调用/测试）。 */
 export function parseSettingsCommand(rawInput: string): ParsedSettingsCommand {
-  const trimmed = rawInput.trim()
-  if (trimmed === '') return { kind: 'show' }
-  const head = trimmed.split(/\s+/, 1).join('')
-  if (head === 'show') return trimmed === 'show' ? { kind: 'show' } : { kind: 'error', code: 'usage' }
-  if (head === 'reset') return trimmed === 'reset' ? { kind: 'reset' } : { kind: 'error', code: 'usage' }
-  if (head === 'pulse') {
-    const rest = trimmed.slice(head.length).trim()
-    if (rest === 'on') return { kind: 'pulse', enabled: true }
-    if (rest === 'off') return { kind: 'pulse', enabled: false }
-    return { kind: 'error', code: 'pulse-usage' }
-  }
-  if (head !== 'set') return { kind: 'error', code: 'usage' }
-  // `set wiki` 的值是**原始剩余字符串**（wiki 可以带连续空格）；不要 split 后再 join 折叠（BUG-084）。
-  const rest = trimmed.slice(head.length).trim()
-  const matched = /^(\S+)\s+([\s\S]+)$/.exec(rest)
-  if (matched === null) return { kind: 'error', code: 'usage' }
-  const field = matched.slice(1, 2).join('')
-  if (!isStartupField(field)) {
-    return { kind: 'error', code: 'unknown-field', field }
-  }
-  const raw = matched.slice(2, 3).join('').trim()
-  // BUG-1051：宿主侧同样拒绝 \r/\n/\0 控制字符穿透 startup.json。
-  if (/[\r\n\u0000]/.test(raw)) return { kind: 'error', code: 'usage' }
-  // BUG-1240：双引号包住的 auto 是字面目录名（不是清空哨兵）——client 对字面 auto 会发 \"auto\"。
-  // 2026-12-28：引号值改为 JSON 字符串编码（对称往返；字面 '"auto"' 不再被剥成 'auto'）。
-  let value: string | null
-  if (raw === 'auto') value = null
-  else if (raw.length >= 2 && raw.startsWith('"') && raw.endsWith('"')) {
-    try {
-      const parsed: unknown = JSON.parse(raw)
-      value = typeof parsed === 'string' ? parsed : raw
-    } catch { value = raw }
-  } else value = raw
-  return { kind: 'set', field, value }
+  return decodeSettingsCommand(rawInput)
 }
 
 export interface SettingsCommandOptions {
