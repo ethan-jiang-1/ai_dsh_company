@@ -341,7 +341,8 @@ export const HOST_CJK_RATCHET = new Map<string, number>([
   // 214（2026-11-24）：BUG-351 采纳前自检新增一条成对错误句（zh+en）。
   // 218（2026-12-09）：BUG-647 写入失败 errno 归一 + BUG-648 撤回失败原因归一，各补一条成对提示（zh+en）。
   // 222（2026-12-22）：BUG-935 corrupt verificationHistory 成对报错（zh+en）。
-  ['packages/company-pack/src/host/cultivation/cultivation.ts', 222],
+  ['packages/company-pack/src/host/cultivation/cultivation.ts', 216],
+  ['packages/company-pack/src/host/cultivation/cultivation-errors.ts', 6],
   // 4（2026-12-09）：BUG-647/648/650 的写入失败归一（errno 码 + 建议）下沉到 host/fs 共享（zh+en 成对）。
   ['packages/company-pack/src/host/fs/write-failure.ts', 4],
   // 2026-12-19：Part 2（2B-1..2B-4）多节点人侧命令成对回执统一集中（zh+en，en 零中文单测强守）。

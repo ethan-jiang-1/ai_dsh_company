@@ -57,7 +57,8 @@
     "icon.svg",
     "cordis.patch.yml",
     "content/**",
-    "LICENSE"
+    "LICENSE",
+    "lib/types/host/cultivation/cultivation-errors.d.ts"
   ],
   "publishConfig": {
     "access": "public"

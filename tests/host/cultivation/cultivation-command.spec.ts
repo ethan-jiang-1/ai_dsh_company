@@ -1089,7 +1089,7 @@ describe('BUG-662：records 不可达时 check/revoke 的守卫分支', () => {
 // 行为面由上面的 BUG-662 用例（records 被同名文件占坑 → 回执不含 workspace 路径）钉住。
 describe('BUG-663：不安全路径回执不含主机前缀', () => {
   it('BUG-663：边界两处 typed error 文案都经 redactHostPaths，且函数把已知前缀收敛成相对位置', () => {
-    const source = readFileSync('packages/company-pack/src/host/cultivation/cultivation.ts', 'utf8')
+    const source = readFileSync('packages/company-pack/src/host/cultivation/cultivation-errors.ts', 'utf8')
     expect(source).toContain('${redactHostPaths(error.message)}')
     expect(source).toContain('${redactHostPaths(error.messageEn)}')
     expect(source).not.toContain('（文件/symlink）：${error.message}')

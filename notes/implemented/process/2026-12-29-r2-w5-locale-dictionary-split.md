@@ -30,3 +30,5 @@ Status: implemented
 ## 验证
 
 - `tests/client/i18n/`（locales.spec 等）+ `tests/ui/company-tab-catalog.spec.ts` 全绿；`tests/client/` 1305 绿；`pnpm dup` 0 clones；`pnpm verify` 全绿。
+
+相关：W5 [cultivation-errors 抽出](2026-12-29-r2-w5-cultivation-errors-extraction.md)。
