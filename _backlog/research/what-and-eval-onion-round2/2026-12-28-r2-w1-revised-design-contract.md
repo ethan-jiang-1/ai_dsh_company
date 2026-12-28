@@ -115,7 +115,8 @@ R2-W1 本批只含 W1-A / W1-B / W1-C / W1-D 四片。原蓝图 R2-W1 中另外 
 | W3-3 校准语料长度对齐 + 零剧透审计 | `36519fb7` + `e2705779` + `90f25412` | 完成 |
 | W3-4 verifier Layer 1 确定性预检 | `a7ac12e8` + `7976c9d9` | 完成 |
 | W4-3 pnpm dup 归零（sharedHistory hook / title scanner） | `937b18f1` | 完成 |
+| 验收：smoke:surface 三 lane（client-load / preset / replay）| `326e45e7` + `90645ef9` | 全绿（重录 replay fixture + seal + client build）|
 
-收口验证：`pnpm verify` exit 0（唯一预期 WARN = dist-freshness 发布产物落后）；`pnpm test` 5239 passed / 0 failed（459 files）。`pnpm test:checks` 仅 `dev-instance-and-probe` 一条不绿——本轮定位：本机沙箱 `/bin/ps` 报 Operation not permitted（exit 126），`verifyPidIsDshInstance` 的 ps-EPERM 回退走 lsof 时判不出 `node -e … -- dsh web` 租约子进程 → 不发 SIGTERM → 断言红；同文件未改，非本次代码回归。
+收口验证：`pnpm verify` exit 0（唯一预期 WARN = dist-freshness 发布产物落后）；`pnpm test` 5239 passed / 0 failed（459 files）；`source tools/dev/env.sh && pnpm smoke:surface` → 3 lane ALL PASS（client-load / preset / replay；需先 build:client）。`pnpm test:checks` 仅 `dev-instance-and-probe` 一条不绿——本轮定位：本机沙箱 `/bin/ps` 报 Operation not permitted（exit 126），`verifyPidIsDshInstance` 的 ps-EPERM 回退走 lsof 时判不出 `node -e … -- dsh web` 租约子进程 → 不发 SIGTERM → 断言红；同文件未改，非本次代码回归。
 
 未做：W2 dev-web prompt 污染、技能瘦身 + 真模型非劣效活跑；W3 Tier A 原子评测、feedback 回流、live 重校、统一 ID Schema；W4 Command Codec 其余命令、余下 schema 归一；W5 全部；W1-F..I / W1-A2。
