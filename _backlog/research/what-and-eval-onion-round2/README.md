@@ -43,6 +43,7 @@ opened: 2026-12-28
 | [2026-12-28-layer2-product-agent-and-eval-paradigm.md](2026-12-28-layer2-product-agent-and-eval-paradigm.md) | 高管 T0/Skill 负载全景、W2 活跑“31 步派发 + EN 0/3 超时 + 砍词反涨 +36%”取证、Layer 1 缺失工具清单、Verifier 零下沉真相与评测“形式合规幻觉” | 2026-12-28 |
 | [2026-12-28-fundamental-turnaround-round2-and-goal-plan.md](2026-12-28-fundamental-turnaround-round2-and-goal-plan.md) | W0A–W2 vs R2-W1–W5 零重复对照、按 Behavioral What 书写的五波路线、8 项北极星退出度量、5 题 Frontier 决策与 `/goal` Objective 蓝本 | 2026-12-28 |
 | [2026-12-28-confidence-gate-and-falsifier-audit.md](2026-12-28-confidence-gate-and-falsifier-audit.md) | 用户追问后的 confidence gate 自查：A/B/C 证据分级、`SLACK_FLOOR` 理由考古冲突、G1–G5 动手门与待验清单 | 2026-12-28 |
+| [2026-12-28-r2-w1-revised-design-contract.md](2026-12-28-r2-w1-revised-design-contract.md) | G4 草稿：R2-W1 按 G2/G3 修正后的分片设计（单向 doc-budget、What 锁接线、BUG 毕业账本、notes:for、escape-ledger） | 2026-12-28 |
 
 ## 证据边界
 

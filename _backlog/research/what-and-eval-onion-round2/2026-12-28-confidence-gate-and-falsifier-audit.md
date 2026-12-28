@@ -147,4 +147,10 @@ intent: 回应用户“一定要非常有自信才动手”的挑战，区分一
 - 基线 `tests/support/bug-coverage-baseline.json` 仍是 2026-11-14 的 `covered: 76 / total: 181`（只升不降门禁早已被 1,099 远超）。
 - 推论：毕业账本要能同时数「标题具名守卫」与「graduation 记录」，并保留「新修 BUG 必须有可追溯承接」的守卫；schema 草案（下一轮）：`{bug, test, kind, proof, redRecord}`，`test` 必须存在且含对应 `BUG-nnn` 锚点。
 
-**G3 仍未做**：P4 `init_motion` / `validate_deliverable` 契约原型；G4 公开 Seam / 失败路径 / Schema / Out of Scope 补全；G5 独立双轴盲审。**G1–G5 未全绿，不改生产代码。**
+### P4 · `validate_deliverable` 可直接复用 `gateToolCall`（同一条 `present` 判据）
+
+- `gateToolCall({name:'present', arguments:{files:[{path:...}]}, cwd:ws}, deps)` 接真实 `readCompanyFileAt` / `validateProductDocs` / `checkRequirements` / `listCompanyDraftsAt` / contentDir，在临时 fixture 上实跑：**6.8 ms** 返回 deny（缺层/悬空/未覆盖等逐条 reason）；删掉 `meta.md` 后 **1.1 ms** 返回 `交付前校验未过…meta.md 缺失`。
+- 结论：`validate_deliverable` 不是新判据，而是把既有 `gateToolCall` 以只读工具暴露给模型（同一 deps、同一条 `present` 判据）；不需要造第二套校验。结构化错误码/字段级 JSON 仍需设计（当前 reason 是字符串）。
+- 预注册预测：工具上线后 `present` 的 deny 率下降、`retryMasked` 下降；若 deny 率不降，说明模型没调用工具（非判据问题）。
+
+**G3 仍未做**：P5 `init_motion` 契约原型（无现成 motion scaffold 函数，需新写）；`link-debt` 并入 `md-links` 的等价证明；`dist-manual` 解耦设计；`coverage-baseline` 域级地板设计；G4 修订设计合同；G5 独立双轴盲审。**G1–G5 未全绿，不改生产代码。**
