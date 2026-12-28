@@ -29,3 +29,5 @@ Status: implemented
 ## 验证
 
 - `tests/client/`（含 company-client-lifecycle-and-surface 的 registerTitle 用例）全绿；`pnpm dup` 0 clones；`pnpm typecheck` / `pnpm lint` / `pnpm verify` 全绿。
+
+相关：W5 [motion-resource-text 抽出](2026-12-29-r2-w5-motion-resource-text-extraction.md)。
