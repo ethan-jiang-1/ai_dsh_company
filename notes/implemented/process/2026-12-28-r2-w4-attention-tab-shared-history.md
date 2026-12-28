@@ -30,3 +30,5 @@ Status: implemented
 - `tests/client/tabs/attention-tab.spec.ts`：sharedHistory 覆盖时共享条目上屏且 `pageHistory` 未被调用。
 - `tests/client/tabs/company-tab-registration.spec.ts`：既有 66 测试绿。
 - `pnpm verify` / `pnpm lint` / `pnpm typecheck` 全绿。
+
+相关：W4 [dup zero 共享 hook/scanner](2026-12-29-r2-w4-dup-zero-shared-hooks-and-title-scanner.md)。

@@ -5,7 +5,7 @@
  *    彻底淘汰手写聊天气泡、`<textarea>` 与全局输入框 CSS 隐藏 hack。
  */
 import '../contract/session-source.ts'
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createSnapshotStore, type ObservableSnapshot, type SnapshotStore } from '@deepseek-ai/dsh-client-store'
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type {
@@ -37,7 +37,8 @@ import {
   type AttentionOpenTarget,
   type SessionPageFace,
 } from '../contract/attention-history.ts'
-import { EMPTY_SHARED_HISTORY, type SharedHistorySnapshot } from '../contract/attention-source.ts'
+import type { SharedHistorySnapshot } from '../contract/attention-source.ts'
+import { useSharedHistorySnapshot } from '../contract/shared-history.ts'
 import {
   clearHiddenWorkshopSidebarRows,
   isWorkshopSessionTitle,
@@ -421,12 +422,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
   const charterView = charterForScope(charterState, charterScopeKey)
 
   const [historyScanState, setHistoryScanState] = useState<HqHistoryScanState>(() => initialHistoryScanState(pageHistory !== undefined))
-  const subscribeSharedHistory = useCallback(
-    (listener: () => void) => (sharedHistory === undefined ? () => {} : sharedHistory.subscribe(listener)),
-    [sharedHistory],
-  )
-  const getSharedHistory = useCallback(() => sharedHistory?.getSnapshot() ?? EMPTY_SHARED_HISTORY, [sharedHistory])
-  const sharedHistorySnap = useSyncExternalStore(subscribeSharedHistory, getSharedHistory, getSharedHistory)
+  const sharedHistorySnap = useSharedHistorySnapshot(sharedHistory)
   const hasUncoveredWorkshopSession = (() => {
     if (createdCultivationIdsRef.current.size === 0) return false
     const storedSet = new Set(readStoredWorkshopSessionIds())

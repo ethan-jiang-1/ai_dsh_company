@@ -9,7 +9,7 @@
  * （durable title → 项目名 → 会话 id 的官方降级链），解析不到给 `会话 <短id>`。
  * 流断不致命但不静默（与在场页签同款 fail-loud：错误行内显示）。
  */
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { TabId } from '@deepseek-ai/dsh-client-ui-dockkit/client'
 import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
@@ -35,7 +35,7 @@ import { isWorkshopSessionTitle, readStoredWorkshopSessionIds } from '../contrac
 import { collectNonCompanySessionIds, expandArchivedSessionIds, sessionCwdOf, useArchivedSessionSet } from '../contract/workspace-text.ts'
 import { PanelFrame, type PanelFrameProps } from '../contract/PanelFrame.tsx'
 import { ATTENTION_KEYS, formatAttentionWhat } from '../contract/attention-format.ts'
-import { EMPTY_SHARED_HISTORY } from '../contract/attention-source.ts'
+import { useSharedHistorySnapshot } from '../contract/shared-history.ts'
 
 export { ATTENTION_KEYS, formatAttentionWhat }
 import {
@@ -125,12 +125,7 @@ const resolveAttentionT = (t: CompanyT | undefined): CompanyT => t ?? defaultAtt
 export function AttentionTab(props: AttentionTabProps) {
   const { getPending, subscribePending, follow, pageHistory, sessionId, useWorkspaces, sharedHistory } = props
   const t = resolveAttentionT(props.t)
-  const subscribeSharedHistory = useCallback(
-    (listener: () => void) => (sharedHistory === undefined ? () => {} : sharedHistory.subscribe(listener)),
-    [sharedHistory],
-  )
-  const getSharedHistory = useCallback(() => sharedHistory?.getSnapshot() ?? EMPTY_SHARED_HISTORY, [sharedHistory])
-  const sharedHistorySnap = useSyncExternalStore(subscribeSharedHistory, getSharedHistory, getSharedHistory)
+  const sharedHistorySnap = useSharedHistorySnapshot(sharedHistory)
   const [live, setLive] = useState<readonly LivePending[]>([])
   const [events, setEvents] = useState<readonly AttentionEventLike[]>([])
   const [eventsSeen, setEventsSeen] = useState(0)

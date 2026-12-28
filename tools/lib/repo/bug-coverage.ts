@@ -211,6 +211,24 @@ function firstArgumentTitle(text: string, openIndex: number): string {
  */
 export function bugGuards(root: string): Map<string, string[]> {
   const byId = new Map<string, Set<string>>()
+  for (const { file, title } of iterateTestTitles(root)) {
+    for (const idMatch of title.matchAll(/BUG-(\d{3,})(?!\d)/g)) {
+      const id = String(Number(idMatch[1])).padStart(3, '0')
+      let files = byId.get(id)
+      if (files === undefined) {
+        files = new Set<string>()
+        byId.set(id, files)
+      }
+      files.add(file)
+    }
+  }
+  const guards = new Map<string, string[]>()
+  for (const [id, files] of byId) guards.set(id, [...files].sort())
+  return guards
+}
+
+/** 逐条产出 `it/test/describe` 的 (相对路径, 标题)：括号配平 + `.each` 链（bugGuards / testTitleIndex 共用）。 */
+function* iterateTestTitles(root: string): Generator<{ readonly file: string; readonly title: string }> {
   for (const path of testFiles(root)) {
     const rel = relative(root, path)
     const text = readFileSync(path, 'utf8')
@@ -222,7 +240,6 @@ export function bugGuards(root: string): Map<string, string[]> {
         for (let match = callRe.exec(line); match !== null; match = callRe.exec(line)) {
           if (insideStringLiteral(line.slice(0, match.index))) continue
           let cursor = lineStart + match.index + match[0].length
-          // 跳过可嵌套的 .each(...) 链（括号配平）
           let ok = true
           for (;;) {
             const rest = text.slice(cursor)
@@ -237,26 +254,12 @@ export function bugGuards(root: string): Map<string, string[]> {
           const paren = /^\s*\(/.exec(text.slice(cursor))
           if (paren === null) continue
           const open = cursor + paren[0].length - 1
-          const title = firstArgumentTitle(text, open)
-          for (const idMatch of title.matchAll(/BUG-(\d{3,})(?!\d)/g)) {
-            const id = String(Number(idMatch[1])).padStart(3, '0')
-            let files = byId.get(id)
-            if (files === undefined) {
-              files = new Set<string>()
-              byId.set(id, files)
-            }
-            files.add(rel)
-          }
+          yield { file: rel, title: firstArgumentTitle(text, open) }
         }
       }
       lineStart += line.length + 1
     }
   }
-  const guards = new Map<string, string[]>()
-  for (const [id, files] of byId) {
-    guards.set(id, [...files].sort())
-  }
-  return guards
 }
 
 export interface BugGraduationEntry {
@@ -385,39 +388,10 @@ export function validateGraduation(root: string): GraduationValidation {
 /** 所有 it/test/describe 的标题（相对路径 → 标题集合）；复用 bugGuards 的括号配平解析。 */
 export function testTitleIndex(root: string): Map<string, Set<string>> {
   const out = new Map<string, Set<string>>()
-  for (const path of testFiles(root)) {
-    const rel = relative(root, path)
-    const text = readFileSync(path, 'utf8')
-    const lines = text.split('\n')
-    let lineStart = 0
-    for (const line of lines) {
-      if (!/^\s*(?:\/\/|\*)/.test(line)) {
-        const callRe = /\b(?:it|test|describe)\b/g
-        for (let match = callRe.exec(line); match !== null; match = callRe.exec(line)) {
-          if (insideStringLiteral(line.slice(0, match.index))) continue
-          let cursor = lineStart + match.index + match[0].length
-          let ok = true
-          for (;;) {
-            const rest = text.slice(cursor)
-            const each = /^\s*\.each\s*\(/.exec(rest)
-            if (each === null) break
-            const open = cursor + each[0].length - 1
-            const close = matchingParen(text, open)
-            if (close === -1) { ok = false; break }
-            cursor = close + 1
-          }
-          if (!ok) continue
-          const paren = /^\s*\(/.exec(text.slice(cursor))
-          if (paren === null) continue
-          const open = cursor + paren[0].length - 1
-          const title = firstArgumentTitle(text, open)
-          const set = out.get(rel) ?? new Set<string>()
-          set.add(title)
-          out.set(rel, set)
-        }
-      }
-      lineStart += line.length + 1
-    }
+  for (const { file, title } of iterateTestTitles(root)) {
+    const set = out.get(file) ?? new Set<string>()
+    set.add(title)
+    out.set(file, set)
   }
   return out
 }
