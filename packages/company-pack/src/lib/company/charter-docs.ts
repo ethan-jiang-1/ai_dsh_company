@@ -2,6 +2,7 @@ import { parseFrontmatterScalars, scanDocumentDetailed } from '../docs/markdown-
 import { yamlScalar, yamlScalarOrProblem } from '../docs/yaml-scalar.ts'
 import { isDutySessionId } from './duty-session.ts'
 import { parentSessionIdOf } from '../shared/session-lineage.ts'
+import { boundedFromCount, emptyBounded, type Bounded } from '../shared/bounded.ts'
 
 /**
  * V6.5 Slice 4：公司底牌（`.dsh-company/kb/company.md`）、签字红线（`.dsh-company/kb/policy-lines.md`）
@@ -26,10 +27,7 @@ export interface PolicyLineSummary {
   readonly detail: string
 }
 
-export interface PolicyLinesParseResult {
-  readonly items: readonly PolicyLineSummary[]
-  readonly truncated: boolean
-}
+export type PolicyLinesParseResult = Bounded<PolicyLineSummary>
 
 export interface CrossWorkspacePendingSummary {
   readonly otherWorkspaces: number
@@ -160,9 +158,9 @@ export function parseCompanyCharter(markdown: string | null | undefined): Compan
  * 动态提取 `.dsh-company/kb/policy-lines.md` 的一级签字与预算红线条目并诚实回报是否触发上限截断。
  */
 export function parsePolicyLinesWithMeta(markdown: string | null | undefined): PolicyLinesParseResult {
-  if (typeof markdown !== 'string' || markdown.trim() === '') return { items: [], truncated: false }
+  if (typeof markdown !== 'string' || markdown.trim() === '') return emptyBounded()
   const items: PolicyLineSummary[] = []
-  let truncated = false
+  let total = 0
   const scan = scanDocumentDetailed(markdown)
   for (const entry of scan.lines) {
     if (!entry.structural) continue
@@ -182,23 +180,13 @@ export function parsePolicyLinesWithMeta(markdown: string | null | undefined): P
     const hasOuterColon = new RegExp(`^\\s*[:${FULLWIDTH_COLON}]`).test(betweenRaw)
     if (!hasInnerColon && !hasOuterColon) continue
     if (label !== '' && detail !== '') {
-      if (items.length >= MAX_POLICY_LINES) {
-        truncated = true
-        break
+      total += 1
+      if (items.length < MAX_POLICY_LINES) {
+        items.push({ label, detail })
       }
-      items.push({ label, detail })
     }
   }
-  return { items, truncated }
-}
-
-/**
- * 动态提取 `.dsh-company/kb/policy-lines.md` 的一级签字与预算红线条目（零硬编码数值）。
- * 跳过 blockquote 注释与二级缩进说明行，仅取当前盘上真实写出的红线。
- */
-export function parsePolicyLines(markdown: string | null | undefined): readonly PolicyLineSummary[] {
-  const { items } = parsePolicyLinesWithMeta(markdown)
-  return items
+  return boundedFromCount(items, total)
 }
 
 export interface PendingSessionSummaryLike {

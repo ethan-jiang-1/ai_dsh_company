@@ -1109,7 +1109,7 @@ describe('Wave W2 company resource URIs & views', () => {
       'ASSIGN｜T1｜vp-sales｜大客户竞品报价原文｜deps: none｜status: pending-sources｜assumption: 暂按公开目录价',
     ].join('\n')
 
-    const citations = extractDraftCitations(finalMd, drafts)
+    const citations = extractDraftCitations(finalMd, drafts).items
     expect(citations.map(c => ({ name: c.draftName, section: c.section }))).toEqual([
       { name: 'cfo.md', section: '毛利底线' },
       { name: 'vp-sales.md', section: undefined },
@@ -1253,7 +1253,7 @@ describe('Wave W2 company resource URIs & views', () => {
     const backtickCitations = extractDraftCitations(
       '详见 `drafts/cfo.md#毛利底线`、drafts/vp-sales.md#客户诉求：另见 my-cfo.md。',
       drafts,
-    )
+    ).items
     expect(backtickCitations.map(c => ({ draft: c.draftName, section: c.section }))).toEqual([
       { draft: 'cfo.md', section: '毛利底线' },
       { draft: 'vp-sales.md', section: '客户诉求' },
@@ -1489,7 +1489,7 @@ describe('Wave W2 company resource URIs & views', () => {
     }, id => id)
     const sig = new AbortController().signal
     expect(await readers.readFilePreview('s-1' as SessionId, 'final.md', sig)).toBe('# Full\n引用')
-    expect(await readers.readFinalFull!('s-1' as SessionId, 'final.md', sig)).toEqual({ text: '# Full\n引用', eof: true })
+    expect(await readers.readFinalFull!('s-1' as SessionId, 'final.md', sig)).toEqual({ ok: true, text: '# Full\n引用', eof: true })
     expect(limits[1]).toBeGreaterThan(240)
 
     const slug = '2026-12-27-daughter'
@@ -1740,7 +1740,7 @@ describe('Wave W2 company resource URIs & views', () => {
   it('BUG-1222：citation section 在全角「！」「？」处停止，不吞后文', () => {
     const drafts = [{ name: 'cfo.md', path: 'drafts/cfo.md' }]
     for (const stop of ['！', '？']) {
-      const citations = extractDraftCitations(`见 drafts/cfo.md#毛利底线${stop}后文`, drafts)
+      const citations = extractDraftCitations(`见 drafts/cfo.md#毛利底线${stop}后文`, drafts).items
       expect(citations[0]?.section).toBe('毛利底线')
     }
   })
@@ -1767,7 +1767,7 @@ describe('Wave W2 company resource URIs & views', () => {
       readCatalog: async () => ({ ok: true, eof: true, text: catalogJson }),
       readLedger: async () => ({ ok: true, eof: true, text: '| slug | 日期 | 类型 | 参与 | 墙钟 | 成品 | 一句话结论 |\n|---|---|---|---|---|---|---|\n' }),
       readFilePreview: async () => 'preview',
-      readFinalFull: async () => ({ text: 'full', eof: false }),
+      readFinalFull: async () => ({ ok: true, text: 'full', eof: false }),
       listDrafts: async () => [],
       currentSessionId: () => 's-1' as SessionId,
       openFinal: vi.fn(),
@@ -1888,6 +1888,93 @@ describe('Wave W2 company resource URIs & views', () => {
       expect(warnings.some(msg => msg.includes('company:role ledger') && msg.includes('ledger rpc down'))).toBe(true)
     } finally {
       console.warn = origWarn
+      await mounted.harness.dispose()
+    }
+  })
+
+  it('W1A：extractDraftCitations 与 loadRoleFrame 超 8 条时诚实回报 truncated/total', async () => {
+    const drafts = Array.from({ length: 10 }, (_, i) => ({ name: `d${String(i)}.md`, path: `drafts/d${String(i)}.md` }))
+    const md = drafts.map(d => `见 ${d.path}`).join('，')
+    const bounded = extractDraftCitations(md, drafts)
+    expect(bounded.items).toHaveLength(8)
+    expect(bounded.total).toBe(10)
+    expect(bounded.capped).toBe(2)
+    expect(bounded.truncated).toBe(true)
+
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    const slug = '2026-12-28-citations-cap'
+    const address = companyMotionAddress('s-1' as SessionId, slug)
+    const snapshot = {
+      status: 'live' as const,
+      value: {
+        sessionId: 's-1' as SessionId,
+        slug,
+        dir: slug,
+        kickoff: '2026-12-28',
+        type: 'decision',
+        result: 'completed',
+        summary: '引用截断验证',
+        finalPath: `${RUN_BUNDLE_PATHS.deliverables}/${slug}/final.md`,
+        finalPreview: md,
+        finalFull: md,
+        drafts,
+        presented: true,
+        ledgered: true,
+        participants: 'ceo',
+        wallClock: '1m',
+        partialWarning: null,
+      },
+      failure: undefined,
+    }
+    try {
+      await act(async () => {
+        root.render(motionEl({
+          sessionId: asSessionId('s-1'),
+          useTabInfo: () => makeSidebarTabInfo(address, { tabId: 'tab-cap' }),
+          useResource: () => snapshot,
+          openFinal: vi.fn(),
+          openCultivation: vi.fn(),
+          t: makeT(zh),
+        }))
+      })
+      expect(host.querySelectorAll('[data-motion-citation]')).toHaveLength(8)
+      expect(host.querySelector('[data-motion-citations-truncated]')?.textContent).toContain('10')
+    } finally {
+      act(() => { root.unmount() })
+      host.remove()
+    }
+
+    const ledgerRows = Array.from({ length: 10 }, (_, i) =>
+      `| m-${String(i)} | 2026-12-${String(i + 10).padStart(2, '0')} | decision | ceo | 1m | final.md | sum ${String(i)} |`)
+    const ledgerText = [
+      '| slug | 日期 | 类型 | 参与 | 墙钟 | 成品 | 一句话结论 |',
+      '|---|---|---|---|---|---|---|',
+      ...ledgerRows,
+    ].join('\n')
+    const mounted = await mountCompanyResources({
+      readCatalog: async () => ({ ok: true, eof: true, text: '' }),
+      readLedger: async () => ({ ok: true, eof: true, text: ledgerText }),
+      readFilePreview: async () => null,
+      listDrafts: async () => [],
+      currentSessionId: () => 's-1' as SessionId,
+      openFinal: vi.fn(),
+      openCultivation: vi.fn(),
+      startRoleSession: vi.fn(),
+    })
+    try {
+      const frames: unknown[] = []
+      for await (const frame of mounted.providers.get(COMPANY_ROLE_PROTOCOL)!.open(
+        companyRoleAddress('ceo'), { signal: new AbortController().signal },
+      )) frames.push(frame)
+      const val = (frames[0] as {
+        value: { recentMotions: unknown[]; partialWarnings?: Array<{ key: string }>; partialWarning?: string }
+      }).value
+      expect(val.recentMotions).toHaveLength(8)
+      expect(val.partialWarnings?.some(w => w.key === 'resource.role.recentTruncated')).toBe(true)
+      expect(val.partialWarning).toContain('10')
+    } finally {
       await mounted.harness.dispose()
     }
   })

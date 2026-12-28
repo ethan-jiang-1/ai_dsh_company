@@ -16,15 +16,18 @@ import { buildDelegationTree } from '../../lib/delegation/delegation-tree.ts'
 import { asOptional } from '../../lib/shared/guards.ts'
 import { collectPendingSources } from '../../lib/presence/pending-sources.ts'
 import type { PresenceRow } from '../../lib/presence/presence.ts'
+import { isFailureTerminal } from '../../lib/presence/presence-status.ts'
 import { normalizeSeatRoleId } from '../../lib/presence/session-events.ts'
+import { boundedFromCount, emptyBounded } from '../../lib/shared/bounded.ts'
 import { errorMessage, isAbortError } from '../../lib/shared/error-message.ts'
 import { isRoleId, type RoleId } from '../../lib/shared/role-copy.ts'
 import { RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
 import {
-  mergeSessionProjectionValues,
   readCompanyPulse,
+  readSessionProjectionValues,
   type CompanySessionPulseSeatSnapshot,
   type ProjectionBag,
+  type SessionProjectionSnapshotLike,
 } from '../contract/workspace-text.ts'
 import { MAX_ACTIVITY, useCompanyData } from '../contract/use-company-data.ts'
 import type { CompanyT } from '../locales.ts'
@@ -84,7 +87,7 @@ export async function listRecentMotionDraftsBounded(
 ): Promise<LiveDraftList> {
   const leadId = leadOf(sessionId)
   const rootRes = await workspaceFiles.list(leadId, RUN_BUNDLE_PATHS.deliverables, signal)
-  if (!rootRes.ok || signal.aborted) return { items: [], total: 0, remaining: 0 }
+  if (!rootRes.ok || signal.aborted) return emptyBounded<LiveDraftEntry>()
   const dirNames = (rootRes.value.entries ?? [])
     .filter(entry => entry.type === 'directory')
     .map(entry => entry.name)
@@ -123,17 +126,7 @@ export async function listRecentMotionDraftsBounded(
       }
     }
   }
-  return { items: drafts, total, remaining: Math.max(0, total - drafts.length) }
-}
-
-/** 兼容入口：只要 8 条 items（旧调用/测试）。带边界的结果请用 {@link listRecentMotionDraftsBounded}。 */
-export async function listRecentMotionDrafts(
-  workspaceFiles: LiveDraftsWorkspaceFilesFace,
-  leadOf: (sessionId: SessionId) => SessionId,
-  sessionId: SessionId,
-  signal: AbortSignal,
-): Promise<readonly LiveDraftEntry[]> {
-  return (await listRecentMotionDraftsBounded(workspaceFiles, leadOf, sessionId, signal)).items
+  return boundedFromCount(drafts, total)
 }
 
 export interface MainComposerControlLike {
@@ -305,8 +298,6 @@ function normalizeSeatMode(mode: string | null | undefined): 'continuable' | 'on
   return 'unknown'
 }
 
-const FAILURE_TERMINALS = new Set(['failed', 'interrupted', 'aborted', 'lost', 'max-tokens', 'refusal'])
-
 function authoritativeTreeSeatStatus(
   node: { readonly status?: 'running' | 'inactive' | 'unknown'; readonly terminal?: string; readonly missing?: boolean } | undefined,
 ): 'running' | 'done' | 'failed' | 'unknown' | undefined {
@@ -315,7 +306,7 @@ function authoritativeTreeSeatStatus(
   // BUG-1185：只有明确成功终态 completed 才算 done；terminal=unavailable（缺终态）与未知终态一律 unknown，
   // 不得把「没读到终态」当「已完成」。
   if (node.terminal === 'completed') return 'done'
-  if (node.terminal !== undefined && FAILURE_TERMINALS.has(node.terminal)) return 'failed'
+  if (isFailureTerminal(node.terminal)) return 'failed'
   return 'unknown'
 }
 
@@ -502,9 +493,7 @@ export function LiveMatterDesk(props: OpsHubTabProps & { readonly t: CompanyT })
   const projectionsBySession = props.useSessions(state => state.projectionsBySession) as Readonly<
     Record<string, { readonly values?: ProjectionBag } | undefined>
   > | undefined
-  const liveValues = projectionsBySession?.[leadSessionId]?.values
-  const summaryValues = byId?.[leadSessionId]?.projectionValues
-  const values = mergeSessionProjectionValues(liveValues, summaryValues)
+  const values = readSessionProjectionValues({ byId, projectionsBySession } as SessionProjectionSnapshotLike, leadSessionId)
   const pulse = readCompanyPulse(values)
   const tree = useMemo(
     () => buildDelegationTree(
@@ -546,13 +535,13 @@ export function LiveMatterDesk(props: OpsHubTabProps & { readonly t: CompanyT })
   const [draftState, setDraftState] = useState<{
     readonly sessionId: SessionId
     readonly drafts: readonly LiveDraftEntry[]
-    readonly total: number
+    readonly capped: number
     readonly ceoDraftText: string | null
-  }>(() => ({ sessionId: props.sessionId, drafts: [], total: 0, ceoDraftText: null }))
+  }>(() => ({ sessionId: props.sessionId, drafts: [], capped: 0, ceoDraftText: null }))
   const pulseRev = pulse?.revision ?? 0
   useEffect(() => {
     if (listDrafts === undefined) {
-      setDraftState({ sessionId: props.sessionId, drafts: [], total: 0, ceoDraftText: null })
+      setDraftState({ sessionId: props.sessionId, drafts: [], capped: 0, ceoDraftText: null })
       return
     }
     const controller = new AbortController()
@@ -575,7 +564,7 @@ export function LiveMatterDesk(props: OpsHubTabProps & { readonly t: CompanyT })
         }
         const signalAborted: { readonly aborted: boolean } = controller.signal
         if (!signalAborted.aborted) {
-          setDraftState({ sessionId: props.sessionId, drafts: items, total: draftList.total, ceoDraftText: ceoText })
+          setDraftState({ sessionId: props.sessionId, drafts: items, capped: draftList.capped, ceoDraftText: ceoText })
         }
       } catch (error: unknown) {
         // intentional-fallback: 草稿目录尚不存在或暂不可读时不报错阻塞本案现场。
@@ -583,7 +572,7 @@ export function LiveMatterDesk(props: OpsHubTabProps & { readonly t: CompanyT })
           console.warn(`[company] draft state scan failed: ${errorMessage(error)}`)
         }
         if (!controller.signal.aborted) {
-          setDraftState({ sessionId: props.sessionId, drafts: [], total: 0, ceoDraftText: null })
+          setDraftState({ sessionId: props.sessionId, drafts: [], capped: 0, ceoDraftText: null })
         }
       }
     })()
@@ -591,7 +580,7 @@ export function LiveMatterDesk(props: OpsHubTabProps & { readonly t: CompanyT })
   }, [listDrafts, readDraftText, props.sessionId, pulseRev])
   const sameSessionDrafts = draftState.sessionId === props.sessionId
   const drafts = sameSessionDrafts ? draftState.drafts : []
-  const draftsCapped = sameSessionDrafts ? Math.max(0, draftState.total - drafts.length) : 0
+  const draftsCapped = sameSessionDrafts ? draftState.capped : 0
   const ceoDraftText = sameSessionDrafts ? draftState.ceoDraftText : null
 
   const getPending = useCallback(() => attention.list(), [attention])

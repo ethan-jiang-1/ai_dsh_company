@@ -17,7 +17,7 @@ import {
   pendingDecisionCount,
   pendingQuestions,
   questionListOf,
-  streamAttention,
+  streamAttentionBounded,
   type AttentionEventLike,
   type LivePending,
 } from '../../../packages/company-pack/src/lib/presence/attention.ts'
@@ -53,28 +53,28 @@ const toolCallEvent = (name: string, argumentsJson: string | undefined, time = 1
 
 describe('streamAttention · 升级待处理', () => {
   it('只折带 canonical 升级标记的消息，摘要去掉标记', () => {
-    const items = streamAttention([
+    const items = streamAttentionBounded([
       messageEvent('vp-eng', `${ESCALATION_MARK}现场支持谁顶？`),
       messageEvent('vp-sales', '客户没有异议'),
-    ], 'lead-1', 'CEO')
+    ], 'lead-1', 'CEO').items
     expect(items).toHaveLength(1)
     expect(items[0]).toMatchObject({ kind: 'escalation', who: 'vp-eng', what: '现场支持谁顶？', jumpTo: 'lead-1' })
   })
 
   it('canonical 升级标记是 [NEEDS-CLARIFICATION]，字面量可直接折', () => {
     expect(ESCALATION_MARK).toBe('[NEEDS-CLARIFICATION]')
-    const items = streamAttention([
+    const items = streamAttentionBounded([
       messageEvent('vp-eng', '[NEEDS-CLARIFICATION]现场支持谁顶？'),
-    ], 'lead-1', 'CEO')
+    ], 'lead-1', 'CEO').items
     expect(items).toHaveLength(1)
     expect(items[0]).toMatchObject({ kind: 'escalation', what: '现场支持谁顶？' })
   })
 
   it('多行消息取首行；空升级消息给 escalation-empty token', () => {
-    const items = streamAttention([
+    const items = streamAttentionBounded([
       messageEvent('coo', `${ESCALATION_MARK}并行池已满\n要不要挪项目？`),
       messageEvent('cfo', ESCALATION_MARK),
-    ], 'lead-1', 'CEO')
+    ], 'lead-1', 'CEO').items
     expect(items[0]!.what).toBe('并行池已满')
     expect(items[1]!.whatToken).toEqual({ kind: 'escalation-empty' })
     expect(formatAttentionWhat(items[1]!, zhT)).toBe('（空）')
@@ -84,7 +84,7 @@ describe('streamAttention · 升级待处理', () => {
   it('超过上限只留最近 STREAM_ITEM_CAP 条', () => {
     const events = Array.from({ length: STREAM_ITEM_CAP + 3 }, (_, i) =>
       messageEvent('vp-eng', `${ESCALATION_MARK}问题 ${i}`, i + 1))
-    const items = streamAttention(events, 'lead-1', 'CEO')
+    const items = streamAttentionBounded(events, 'lead-1', 'CEO').items
     expect(items).toHaveLength(STREAM_ITEM_CAP)
     expect(items.at(-1)!.what).toBe(`问题 ${STREAM_ITEM_CAP + 2}`)
   })
@@ -92,11 +92,11 @@ describe('streamAttention · 升级待处理', () => {
 
 describe('streamAttention · 完成通知', () => {
   it('只折 present 工具调用；参数解析出 title token', () => {
-    const items = streamAttention([
+    const items = streamAttentionBounded([
       toolCallEvent('skill', '{"name":"chairing"}', 900),
       toolCallEvent(PRESENT_TOOL_NAME, '{"title":"支持 SLA 承诺页","slug":"support-sla-page"}', 1_000),
       { ...toolCallEvent(PRESENT_TOOL_NAME, '{"title":"已编排 Seq 交付"}', 1_100), seq: 11 },
-    ], 'lead-1', 'CEO')
+    ], 'lead-1', 'CEO').items
     expect(items).toHaveLength(2)
     expect(items[0]).toMatchObject({ kind: 'completion', who: 'CEO', whatToken: { kind: 'completion', label: '支持 SLA 承诺页' }, jumpTo: 'lead-1' })
     expect(items[1]).toMatchObject({ kind: 'completion', eventKey: 11, whatToken: { kind: 'completion', label: '已编排 Seq 交付' } })
@@ -105,11 +105,11 @@ describe('streamAttention · 完成通知', () => {
   })
 
   it('参数缺失 / 非法 JSON / 无已知字段都给 completion fallback token', () => {
-    const items = streamAttention([
+    const items = streamAttentionBounded([
       toolCallEvent(PRESENT_TOOL_NAME, undefined, 1),
       toolCallEvent(PRESENT_TOOL_NAME, '{oops', 2),
       toolCallEvent(PRESENT_TOOL_NAME, '{"other":1}', 3),
-    ], 'lead-1', 'CEO')
+    ], 'lead-1', 'CEO').items
     expect(items.map(item => item.whatToken)).toEqual([
       { kind: 'completion', label: null },
       { kind: 'completion', label: null },
@@ -602,7 +602,7 @@ describe('attention 事件身份（BUG-359）', () => {
   })
 
   it('同毫秒两条不同升级（seq 不同）都保留且 key 不同', () => {
-    const items = streamAttention([escalation(1, 'first'), escalation(2, 'second')], 'lead-1', 'CEO')
+    const items = streamAttentionBounded([escalation(1, 'first'), escalation(2, 'second')], 'lead-1', 'CEO').items
     expect(items).toHaveLength(2)
     const merged = mergeAttention([], items)
     expect(merged).toHaveLength(2)
@@ -610,7 +610,7 @@ describe('attention 事件身份（BUG-359）', () => {
   })
 
   it('同一条事件在 live/历史两源出现仍只显示一条（回归 BUG-325）', () => {
-    const items = streamAttention([escalation(7, 'dup')], 'lead-1', 'CEO')
+    const items = streamAttentionBounded([escalation(7, 'dup')], 'lead-1', 'CEO').items
     const historyApproval = { kind: 'approval' as const, who: 's1', what: '预算', id: 'a1', time: 1_700_000_000_000, jumpTo: 's1' }
     const liveApproval = { kind: 'approval' as const, sessionId: 's1', what: '预算', id: 'a1', since: 1_700_000_000_000 }
     // live 与历史各一份同 id 审批 → 一条
@@ -736,19 +736,19 @@ describe('R8-F9 BUG-1145 question content key after summary fold', () => {
 
 describe('presentLabel 与 buildApprovalCopy 边界分支补测', () => {
   it('present files[] 非法元素、纯斜杠路径、description 与空白 description 兜底', () => {
-    const slashOnly = streamAttention([
+    const slashOnly = streamAttentionBounded([
       toolCallEvent(PRESENT_TOOL_NAME, JSON.stringify({ files: [null, { path: '///' }] }), 1),
-    ], 'lead-1', 'CEO')
+    ], 'lead-1', 'CEO').items
     expect(slashOnly[0]?.whatToken).toEqual({ kind: 'completion', label: '///' })
 
-    const withDesc = streamAttention([
+    const withDesc = streamAttentionBounded([
       toolCallEvent(PRESENT_TOOL_NAME, JSON.stringify({ files: [{ path: '', description: '季度简报' }] }), 2),
-    ], 'lead-1', 'CEO')
+    ], 'lead-1', 'CEO').items
     expect(withDesc[0]?.whatToken).toEqual({ kind: 'completion', label: '季度简报' })
 
-    const blankDesc = streamAttention([
+    const blankDesc = streamAttentionBounded([
       toolCallEvent(PRESENT_TOOL_NAME, JSON.stringify({ files: [{ path: '', description: '   ' }] }), 3),
-    ], 'lead-1', 'CEO')
+    ], 'lead-1', 'CEO').items
     expect(blankDesc[0]?.whatToken).toEqual({ kind: 'completion', label: null })
   })
 
@@ -779,9 +779,9 @@ describe('presentLabel 与 buildApprovalCopy 边界分支补测', () => {
     ])).toBe(3)
     expect(pendingDecisionCount([])).toBe(0)
 
-    const noDesc = streamAttention([
+    const noDesc = streamAttentionBounded([
       toolCallEvent(PRESENT_TOOL_NAME, JSON.stringify({ files: [{ path: '' }] }), 4),
-    ], 'lead-1', 'CEO')
+    ], 'lead-1', 'CEO').items
     expect(noDesc[0]?.whatToken).toEqual({ kind: 'completion', label: null })
 
     expect(approvalFromPayload({

@@ -6,7 +6,7 @@
  * 为什么补：台账/成品/身份条三个用户可见面都靠这台状态机；此前 0 用例。
  * 一个“永远 loading”、null 被吞成空白、卸载后仍 setState 的回归，954 例全绿。
  */
-import { act, createElement } from 'react'
+import { act, createElement, useSyncExternalStore } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { asSessionId } from '../../support/dsh-contract-fixtures.ts'
@@ -20,6 +20,7 @@ import {
   pickSelfSeatSession,
   safeCompanyWorkspaceId,
   useLeadCompanySessionPulse,
+  useSessionProjectionValues,
   useWorkspaceText,
   type WorkspaceTextLoader,
 } from '../../../packages/company-pack/src/client/contract/workspace-text.ts'
@@ -526,5 +527,60 @@ describe('readCompanyPulse 边界强校验（W1-S1）', () => {
     expect(readCompanyPulse({ presentedCount: 1.5 })).toBeUndefined()
     expect(readCompanyPulse({ companySessionPulse: { revision: 2, presentedCount: 1, seats: [{ id: 's1', status: 'running', mode: 'continuable' }] } }))
       .toEqual({ revision: 2, presentedCount: 1, seats: [{ id: 's1', status: 'running', mode: 'continuable' }] })
+  })
+})
+
+describe('useSessionProjectionValues · W1A 稳定选择与合并', () => {
+  it('合并 live 与 summary 投影，支持订阅更新与 sessionId 切换，并在 useSessions 缺失时安全返回 undefined', async () => {
+    const sidA = asSessionId('proj-a')
+    const sidB = asSessionId('proj-b')
+    let state: {
+      projectionsBySession: Record<string, { values: Record<string, unknown> }>
+      byId: Record<string, { projectionValues: Record<string, unknown> }>
+    } = {
+      projectionsBySession: { [sidA]: { values: { agentPreset: 'ceo', extra: undefined } } },
+      byId: {
+        [sidA]: { projectionValues: { extra: 'from-summary', companySessionPulse: { revision: 3 } } },
+        [sidB]: { projectionValues: { agentPreset: 'cfo', companySessionPulse: { revision: 9 } } },
+      },
+    }
+    const listeners = new Set<() => void>()
+    const subscribe = (cb: () => void) => { listeners.add(cb); return () => { listeners.delete(cb) } }
+    const getSnapshot = () => state
+    const useSessions = <S>(sel: (s: typeof state) => S): S => useSyncExternalStore(subscribe, () => sel(getSnapshot()))
+
+    const snapshots: Array<unknown> = []
+    function HookProbe({ sessionsHook, sessionId }: { readonly sessionsHook: unknown; readonly sessionId: SessionId }) {
+      const merged = useSessionProjectionValues(sessionsHook, sessionId)
+      snapshots.push(merged)
+      return createElement('span', { 'data-merged': '' }, JSON.stringify(merged ?? null))
+    }
+    const host = await mount(createElement(HookProbe, { sessionsHook: useSessions, sessionId: sidA }))
+    expect(host.textContent).toBe(JSON.stringify({ agentPreset: 'ceo', extra: 'from-summary', companySessionPulse: { revision: 3 } }))
+    await act(async () => { mounted?.render(createElement(HookProbe, { sessionsHook: useSessions, sessionId: sidA })) })
+    expect(snapshots[0]).toBe(snapshots[1])
+
+    await act(async () => {
+      state = {
+        ...state,
+        projectionsBySession: { [sidA]: { values: { agentPreset: 'ceo', extra: 'from-live' } } },
+      }
+      for (const listener of listeners) listener()
+    })
+    expect(host.textContent).toBe(JSON.stringify({ agentPreset: 'ceo', extra: 'from-live', companySessionPulse: { revision: 3 } }))
+
+    await act(async () => { mounted?.render(createElement(HookProbe, { sessionsHook: useSessions, sessionId: sidB })) })
+    expect(host.textContent).toBe(JSON.stringify({ agentPreset: 'cfo', companySessionPulse: { revision: 9 } }))
+
+    const emptyHost = await mount(createElement(HookProbe, { sessionsHook: undefined, sessionId: sidA }))
+    expect(emptyHost.textContent).toBe('null')
+
+    function UndefinedSessionProbe() {
+      const merged = useSessionProjectionValues(useSessions, undefined)
+      return createElement('span', { 'data-undef': '' }, JSON.stringify(merged ?? null))
+    }
+    const undefHost = await mount(createElement(UndefinedSessionProbe))
+    expect(undefHost.textContent).toBe('null')
+    expect(useLeadCompanySessionPulse(undefined, undefined, (sel: (s: unknown) => unknown) => sel(state))).toBeUndefined()
   })
 })

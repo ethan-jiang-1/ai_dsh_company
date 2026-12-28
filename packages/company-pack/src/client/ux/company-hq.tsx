@@ -66,12 +66,13 @@ import {
   collectNonCompanySessionIds,
   expandArchivedSessionIds,
   filterLivePendingByWorkspace,
-  mergeSessionProjectionValues,
   pickSelfSeatSession,
   readCompanyPulse,
+  readSessionProjectionValues,
   resolveRootSessionId,
   useArchivedSessionSet,
   type ProjectionBag,
+  type SessionProjectionSnapshotLike,
 } from '../contract/workspace-text.ts'
 import { roleText } from '../roles.ts'
 import { type SaveResult } from '../contract/startup-types.ts'
@@ -395,7 +396,15 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
 
   const charterScopeKey = `${String(primaryId ?? '')}::${primaryCwd ?? ''}`
   const [interfaceRefreshTick, setInterfaceRefreshTick] = useState(0)
-  const { interfaceCards, truncatedInterfaces, collaborationInbox, collaborationPulse, inboxProblem } = useHqCollaborationData({
+  const {
+    interfaceCards,
+    truncatedInterfaces,
+    cappedInterfaceTitles,
+    collaborationInbox,
+    collaborationPulse,
+    pulseTruncated,
+    inboxProblem,
+  } = useHqCollaborationData({
     mode: viewerSeats.mode,
     primaryId,
     charterScopeKey,
@@ -558,12 +567,14 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
       return { targets: [] as readonly HistoryTarget[], idsKey: '', pulseKey: '', total: 0, capped: 0, subagentsCapped: 0, workspaceUnknown: false }
     }
     const candidates = historyCandidates(byId, primaryId, HQ_HISTORY_SCAN_CAP, excludedSessionIds)
-    const ids = [...new Set(candidates.ok ? [primaryId, ...candidates.ids] : [primaryId])].filter(id => !excludedSessionIds.has(id))
+    const ids = [...new Set(candidates.ok ? [primaryId, ...candidates.items] : [primaryId])].filter(id => !excludedSessionIds.has(id))
     const subTargets = subagentHistoryTargetsBounded(byId, projectionsBySession, ids, excludedSessionIds, HQ_HISTORY_SCAN_CAP)
-    const targets: HistoryTarget[] = [...ids, ...subTargets.targets]
+    const targets: HistoryTarget[] = [...ids, ...subTargets.items]
     const pulseSig = targets.map((target) => {
       const id = typeof target === 'string' ? target : target.id
-      const pulse = readCompanyPulse(mergeSessionProjectionValues(projectionsOpt?.[id]?.values, byId[id as SessionId]?.projectionValues))
+      const pulse = readCompanyPulse(
+        readSessionProjectionValues({ byId, projectionsBySession: projectionsOpt } as SessionProjectionSnapshotLike, id),
+      )
       return `${id}:${String(pulse?.revision ?? 0)}`
     }).sort().join('\n')
     return {
@@ -813,6 +824,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                             historyNotices={historyNotices}
                             fourBuckets={fourBuckets}
                             collaborationPulse={collaborationPulse}
+                            pulseTruncated={pulseTruncated}
                             primaryId={primaryId}
                             bucketBusyKey={bucketBusyKey}
                             isBucketBusyRef={() => bucketBusyRef.current}
@@ -990,6 +1002,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                         fourBuckets={fourBuckets}
                         interfaceCards={interfaceCards}
                         truncatedInterfaces={truncatedInterfaces}
+                        cappedInterfaceTitles={cappedInterfaceTitles}
                         primaryId={primaryId}
                         primarySessionId={primarySession?.id}
                         primaryWorkspaceId={primaryWorkspaceId}

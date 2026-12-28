@@ -16,7 +16,7 @@ import {
   historyCandidates,
   readPendingAcrossSessions,
   readSessionEvents,
-  subagentHistoryTargets,
+  subagentHistoryTargetsBounded,
   type SessionPageFace,
 } from '../../../packages/company-pack/src/client/contract/attention-history.ts'
 
@@ -158,7 +158,7 @@ describe('historyCandidates：fail-closed 与候选边界（BUG-323/318）', () 
   it('cwd 已解析 ⇒ 只取同工作区、排除自己与 subagent', () => {
     const picked = historyCandidates(sessions, 'current', 20)
     expect(picked.ok).toBe(true)
-    if (picked.ok) expect([...picked.ids].sort()).toEqual(['same1', 'same2'])
+    if (picked.ok) expect([...picked.items].sort()).toEqual(['same1', 'same2'])
   })
 
   it('duty- 前缀会话跨 cwd 仍是候选（供 owner 私有工作区发现值班待答）', () => {
@@ -167,7 +167,7 @@ describe('historyCandidates：fail-closed 与候选边界（BUG-323/318）', () 
       duty1: { id: 'duty-abc-g1', cwd: '/ws/duty', updatedAt: 10 },
     }, 'current', 20)
     expect(picked.ok).toBe(true)
-    if (picked.ok) expect(picked.ids).toContain('duty-abc-g1')
+    if (picked.ok) expect(picked.items).toContain('duty-abc-g1')
   })
 
   it('当前会话 cwd 缺失 ⇒ 不扫（不是「都匹配」）', () => {
@@ -184,9 +184,10 @@ describe('historyCandidates：fail-closed 与候选边界（BUG-323/318）', () 
     const picked = historyCandidates(many, 'current', 2)
     expect(picked.ok).toBe(true)
     if (picked.ok) {
-      expect(picked.ids).toHaveLength(2)
+      expect(picked.items).toHaveLength(2)
       expect(picked.total).toBe(5)
       expect(picked.capped).toBe(3)
+      expect(picked.truncated).toBe(true)
     }
   })
 })
@@ -201,7 +202,7 @@ describe('historyCandidates：形状边角', () => {
       child: { id: 'child', cwd: '/ws', origin: 'subagent' },
     }, 'current', 10)
     expect(picked.ok).toBe(true)
-    if (picked.ok) expect(picked.ids).toEqual(['b', 'a'])
+    if (picked.ok) expect(picked.items).toEqual(['b', 'a'])
   })
 })
 
@@ -218,7 +219,7 @@ describe('historyCandidates：排序两侧都可能缺 updatedAt', () => {
       x: { id: 'x', cwd: '/ws' },
       y: { id: 'y', cwd: '/ws' },
     }, 'current', 10)
-    expect(picked.ok && picked.ids.length).toBe(2)
+    expect(picked.ok && picked.items.length).toBe(2)
   })
 })
 
@@ -245,11 +246,11 @@ describe('cursorFromError：错误对象没有 message 时按「探不到游标�
       blankOne: { id: 'blankOne', cwd: '/ws/a', updatedAt: 9, blank: true },
       warmOne: { id: 'warmOne', cwd: '/ws/a', updatedAt: 8, blank: false },
     }, 'current', 20)
-    expect(picked).toEqual({ ok: true, ids: ['warmOne'], total: 1, capped: 0 })
+    expect(picked).toEqual({ ok: true, items: ['warmOne'], total: 1, capped: 0, truncated: false })
   })
 
-  it('BUG-450：subagentHistoryTargets 为子会话构造 { kind: "subagent" } 地址并可重建未决 ask_user_question', async () => {
-    const targets = subagentHistoryTargets(
+  it('BUG-450：subagentHistoryTargetsBounded 为子会话构造 { kind: "subagent" } 地址并可重建未决 ask_user_question', async () => {
+    const targets = subagentHistoryTargetsBounded(
       {
         ceo: { id: 'ceo', cwd: '/ws/a', updatedAt: 10 },
         otherRoot: { id: 'otherRoot', cwd: '/ws/b', updatedAt: 10 },
@@ -270,7 +271,7 @@ describe('cursorFromError：错误对象没有 message 时按「探不到游标�
         },
       },
       ['ceo'],
-    )
+    ).items
     expect(targets).toEqual([
       {
         id: 'child-q-1',
@@ -324,15 +325,15 @@ describe('cursorFromError：错误对象没有 message 时按「探不到游标�
 
   // 负例留证 2026-12-04：BUG-473 —— subagentHistoryTargets 回退路径只读不存在的 parentSessionId ⇒ 客户端仅有真实 parentId 时漏掉所有未进 catalog 的子代理，红；
   // 改为 parentId 优先后绿。
-  it('BUG-473：subagentHistoryTargets 在 subagentCatalog 缺失时识别客户端真实 parentId 字段', () => {
-    const targets = subagentHistoryTargets(
+  it('BUG-473：subagentHistoryTargetsBounded 在 subagentCatalog 缺失时识别客户端真实 parentId 字段', () => {
+    const targets = subagentHistoryTargetsBounded(
       {
         ceo: { id: 'ceo', cwd: '/ws/a', updatedAt: 10 },
         'child-by-parentId': { id: 'child-by-parentId', origin: 'subagent', parentId: 'ceo' },
       },
       undefined,
       ['ceo'],
-    )
+    ).items
     expect(targets).toEqual([
       {
         id: 'child-by-parentId',
@@ -415,8 +416,8 @@ describe('cursorFromError：错误对象没有 message 时按「探不到游标�
   })
 
   // 负例留证 2026-12-07：BUG-624 —— subagentHistoryTargets 只做 1 跳父集扫描 ⇒ depth-2 孙子代理永远漏扫、停批假零红；改成有界防环 BFS 展开至 depth-2+ 后绿。BUG-624
-  it('BUG-624：subagentHistoryTargets 经有界防环 BFS 发现 depth-2 孙子代理（catalog 与 byId 双路径）', () => {
-    const targets = subagentHistoryTargets(
+  it('BUG-624：subagentHistoryTargetsBounded 经有界防环 BFS 发现 depth-2 孙子代理（catalog 与 byId 双路径）', () => {
+    const targets = subagentHistoryTargetsBounded(
       {
         lead: {
           id: 'lead',
@@ -434,7 +435,7 @@ describe('cursorFromError：错误对象没有 message 时按「探不到游标�
       },
       undefined,
       ['lead'],
-    )
+    ).items
     expect(targets.map(t => t.id)).toContain('vp-eng')
     expect(targets.find(t => t.id === 'grand-cat')?.address).toEqual({
       kind: 'subagent',
@@ -725,10 +726,10 @@ describe('R8-F9 BUG-1146 history invalidation key includes subagent address', ()
       },
       kid: { id: 'kid', origin: 'subagent', parentSessionId: 'root' },
     })
-    const cold = subagentHistoryTargets(mk('unknown'), {}, ['root'], new Set<string>())
-    const live = subagentHistoryTargets(mk('continuable', 'CFO'), {}, ['root'], new Set<string>())
+    const cold = subagentHistoryTargetsBounded(mk('unknown'), {}, ['root'], new Set<string>()).items
+    const live = subagentHistoryTargetsBounded(mk('continuable', 'CFO'), {}, ['root'], new Set<string>()).items
     expect(keyOf(cold)).not.toBe(keyOf(live))
-    const relabel = subagentHistoryTargets(mk('continuable', 'CFO-2'), {}, ['root'], new Set<string>())
+    const relabel = subagentHistoryTargetsBounded(mk('continuable', 'CFO-2'), {}, ['root'], new Set<string>()).items
     expect(keyOf(relabel)).not.toBe(keyOf(live))
   })
 })

@@ -8,9 +8,9 @@ import { useEffect, type ReactNode } from 'react'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { InjectFace, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
-import { overriddenEntries, startupRows } from '../../lib/startup/startup-settings.ts'
+import { overriddenEntries } from '../../lib/startup/startup-settings.ts'
 import { isRoleId } from '../../lib/shared/role-copy.ts'
-import { deriveCompanySessionStage, mergeSessionProjectionValues, type ProjectionBag } from '../contract/workspace-text.ts'
+import { deriveCompanySessionStage, useSessionProjectionValues } from '../contract/workspace-text.ts'
 import type { CompanyKey, CompanyT } from '../locales.ts'
 import { useIsEmbeddedWorkshop } from '../contract/workshop-sessions.ts'
 import { formatStartupOptionLabel, useStartupFace } from './StrategyPanel.tsx'
@@ -32,27 +32,6 @@ export type StrategyButtonProps =
   & { readonly t: CompanyT }
   & Partial<Pick<PropsRuntime<'conversation.input.left'>, 'useSessions'>>
 
-function emptyStrategySessions<S>(sel: (state: {
-  readonly projectionsBySession?: Record<string, { readonly values?: ProjectionBag } | undefined>
-  readonly byId?: Readonly<Record<string, { readonly projectionValues?: ProjectionBag } | undefined>>
-}) => S): S {
-  return sel({ projectionsBySession: {} })
-}
-
-function liveProjectionFrom(
-  state: { readonly projectionsBySession?: Readonly<Record<string, { readonly values?: ProjectionBag } | undefined>> },
-  sessionId: SessionId,
-): ProjectionBag | undefined {
-  return state.projectionsBySession?.[sessionId]?.values
-}
-
-function summaryProjectionFrom(
-  state: { readonly byId?: Readonly<Record<string, { readonly projectionValues?: ProjectionBag } | undefined>> },
-  sessionId: SessionId,
-): ProjectionBag | undefined {
-  return state.byId?.[sessionId]?.projectionValues
-}
-
 /** 字段 → 文案 key（tooltip 列出生效值时用字段名，不只给裸值）。 */
 const FIELD_KEY: Readonly<Record<'productType' | 'deliveryMode' | 'wiki', CompanyKey>> = {
   productType: 'strategy.field.productType',
@@ -68,12 +47,7 @@ export function strategySummary(values: readonly string[]): string {
 export function StrategyButton(props: StrategyButtonProps): ReactNode {
   const { sessionId, load, useSessions } = props
   const embedded = useIsEmbeddedWorkshop(sessionId)
-  const readSessions = typeof useSessions === 'function'
-    ? useSessions
-    : (emptyStrategySessions as unknown as NonNullable<StrategyButtonProps['useSessions']>)
-  const liveValues = readSessions(s => liveProjectionFrom(s, sessionId))
-  const summaryValues = readSessions(s => summaryProjectionFrom(s, sessionId))
-  const values = mergeSessionProjectionValues(liveValues, summaryValues)
+  const values = useSessionProjectionValues(useSessions, sessionId)
   const preset = values?.agentPreset
   const isCompanyRole = typeof preset === 'string' && isRoleId(preset)
   const stage = deriveCompanySessionStage(values)
@@ -88,12 +62,10 @@ export function StrategyButton(props: StrategyButtonProps): ReactNode {
 
   if (embedded || !isCompanyRole) return null
 
-  const rows = startupRows(face.settings, face.options)
-  const valuesText = rows
-    .filter(row => !row.isAuto)
-    .map(row => (row.field === 'wiki' ? (row.value ?? '') : formatStartupOptionLabel(row.value ?? '', props.t)))
   const overrides = overriddenEntries(face.settings)
   if (!face.loaded || (overrides.length === 0 && stage === 'normal')) return null
+  const valuesText = overrides
+    .map(([field, value]) => (field === 'wiki' ? value : formatStartupOptionLabel(value, props.t)))
 
   const label = overrides.length === 0
     ? props.t('strategy.button.auto')

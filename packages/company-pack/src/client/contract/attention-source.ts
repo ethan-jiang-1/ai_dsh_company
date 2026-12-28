@@ -21,9 +21,9 @@ import {
   collectNonCompanySessionIds,
   expandArchivedSessionIds,
   isSubagentEntry,
-  mergeSessionProjectionValues,
   parentSessionIdOf,
   readCompanyPulse,
+  readSessionProjectionValues,
   sessionCwdOf,
 } from './workspace-text.ts'
 import type { AttentionRegistry } from './attention-registry.ts'
@@ -189,7 +189,7 @@ function scanPlanFromSnapshot(
   if (baseId === undefined) return { ids: [], targets: [], key: `#excl:${excludedSig}`, excludedSig, baseCwd: undefined, candidatesCapped: 0, candidatesTotal: 0, subagentsCapped: 0 }
   const candidates = historyCandidates(snapshot.byId as Readonly<Record<string, CandidateSession>>, baseId, cap, excludedIds)
   const baseIds = snapshot.byId[baseId]?.blank === true ? [] : [baseId]
-  const ids = !candidates.ok ? baseIds : [...new Set([...baseIds, ...candidates.ids])]
+  const ids = !candidates.ok ? baseIds : [...new Set([...baseIds, ...candidates.items])]
   const subTargets = subagentHistoryTargetsBounded(
     snapshot.byId,
     snapshot.projectionsBySession,
@@ -197,7 +197,7 @@ function scanPlanFromSnapshot(
     excludedIds,
     cap,
   )
-  const targets: HistoryTarget[] = [...ids, ...subTargets.targets]
+  const targets: HistoryTarget[] = [...ids, ...subTargets.items]
   // BUG-938：base 会话的 cwd 也是过滤输入（cwd 未知时放行全部 live attention）——必须进失效键，
   // 否则 cwd 从 undefined 变已知时候选集不变 → key 相同 → 早退 → 跨工作区项继续留在角标。
   const rawBaseCwd = sessionCwdOf(snapshot.byId, baseId)
@@ -206,7 +206,7 @@ function scanPlanFromSnapshot(
   const key = `${targets
     .map((target) => {
       const id = typeof target === 'string' ? target : target.id
-      const values = mergeSessionProjectionValues(snapshot.projectionsBySession?.[id]?.values, snapshot.byId[id]?.projectionValues)
+      const values = readSessionProjectionValues(snapshot, id)
       return `${historyTargetKey(target)}@${String(readCompanyPulse(values)?.revision ?? 0)}`
     })
     .sort()

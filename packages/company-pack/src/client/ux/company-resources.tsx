@@ -30,6 +30,7 @@ function warnUnexpectedResourceError(
   if (allowMissing) warnUnlessMissingFile(scope, error)
   else warnUnlessAbort(scope, error)
 }
+import { emptyBounded, takeBounded, type Bounded } from '../../lib/shared/bounded.ts'
 import { safeTypedArray } from '../../lib/shared/guards.ts'
 import { RUN_BUNDLE_DIR_RE, RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
 import { parseMotionLedger } from '../../lib/accounting/ledger.ts'
@@ -138,12 +139,6 @@ export interface CompanyMotionResourceData {
   readonly partialWarnings?: readonly ResourceWarningToken[] | undefined
 }
 
-/** BUG-1223：final 全文读的结果态——text 与 eof 一起回来（eof=false 必须变成可见告警）。 */
-export interface MotionFinalFullRead {
-  readonly text: string
-  readonly eof: boolean
-}
-
 export interface CompanyRoleRecentMotion {
   readonly slug: string
   readonly date: string
@@ -211,12 +206,14 @@ export interface MotionDraftCitation {
   readonly label: string
 }
 
+const MAX_DRAFT_CITATIONS = 8
+
 /** 从终稿预览提取指向本案高管草稿的溯源引用（如 `drafts/cfo.md#毛利测算` 或 `mrd.md`）。 */
 export function extractDraftCitations(
   markdown: string | null | undefined,
   drafts: readonly CompanyMotionDraftEntry[],
-): readonly MotionDraftCitation[] {
-  if (typeof markdown !== 'string' || markdown.trim() === '' || drafts.length === 0) return []
+): Bounded<MotionDraftCitation> {
+  if (typeof markdown !== 'string' || markdown.trim() === '' || drafts.length === 0) return emptyBounded()
   const found: MotionDraftCitation[] = []
   const seen = new Set<string>()
   // BUG-1222：全角「！」「？」也是 section 的终止符；缺了会把后文一并吞成 section。
@@ -256,10 +253,9 @@ export function extractDraftCitations(
         ...(hasSection ? { section } : {}),
         label: hasSection ? `${draft.name} \u00a7 ${section}` : draft.name,
       })
-      if (found.length >= 8) return found
     }
   }
-  return found
+  return takeBounded(found, MAX_DRAFT_CITATIONS)
 }
 
 /** 在高管草稿 Markdown 中按引用节名定位最相关的核对摘录（找不到时回退首段实质正文）。 */
@@ -363,6 +359,76 @@ function pickFreshSnap<T>(
     : baseSnap
 }
 
+/** Shared refreshable-snapshot hook for company resource tabs (preserves BUG-990 live-snap precedence). */
+function useRefreshableResource<T>({
+  address,
+  baseSnap,
+  reloadResource,
+  tabActions,
+  warnScope,
+  onAddressChange,
+  onBeforeRefresh,
+}: {
+  readonly address: string
+  readonly baseSnap: ResourceSnapshot<T>
+  readonly reloadResource?: ((address: string, signal: AbortSignal) => Promise<ResourceSnapshot<T>>) | undefined
+  readonly tabActions: Parameters<typeof bindTabCommandsEffect>[0]
+  readonly warnScope: string
+  readonly onAddressChange?: (() => void) | undefined
+  readonly onBeforeRefresh?: (() => void) | undefined
+}): {
+  readonly snap: ResourceSnapshot<T>
+  readonly refreshTick: number
+  readonly mountedRef: { readonly current: boolean }
+} {
+  const baseKey = useMemo(() => JSON.stringify(baseSnap), [baseSnap])
+  const [refreshedSnap, setRefreshedSnap] = useState<{
+    readonly address: string
+    readonly snap: ResourceSnapshot<T>
+    readonly baseKey: string
+  } | null>(null)
+  const [refreshTick, setRefreshTick] = useState(0)
+  const mountedRef = useRef(true)
+  const refreshAbortRef = useRef<AbortController | null>(null)
+  const onAddressChangeRef = useRef(onAddressChange)
+  const onBeforeRefreshRef = useRef(onBeforeRefresh)
+  onAddressChangeRef.current = onAddressChange
+  onBeforeRefreshRef.current = onBeforeRefresh
+  useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+      refreshAbortRef.current?.abort()
+    }
+  }, [])
+  useEffect(() => {
+    refreshAbortRef.current?.abort()
+    refreshAbortRef.current = null
+    setRefreshedSnap(null)
+    onAddressChangeRef.current?.()
+  }, [address])
+  const handleRefresh = useCallback(() => {
+    refreshAbortRef.current?.abort()
+    refreshAbortRef.current = null
+    onBeforeRefreshRef.current?.()
+    setRefreshTick(v => v + 1)
+    if (typeof reloadResource !== 'function') return
+    const controller = new AbortController()
+    refreshAbortRef.current = controller
+    void reloadResource(address, controller.signal)
+      .then((nextSnap) => {
+        if (controller.signal.aborted || !mountedRef.current) return
+        setRefreshedSnap({ address, snap: nextSnap, baseKey })
+      })
+      .catch((error: unknown) => {
+        // intentional-fallback: manual refresh failure preserves last live resource snapshot.
+        warnUnlessAbort(warnScope, error)
+      })
+  }, [address, reloadResource, baseKey, warnScope])
+  useEffect(() => bindTabCommandsEffect(tabActions, handleRefresh), [tabActions, handleRefresh])
+  return { snap: pickFreshSnap(refreshedSnap, address, baseKey, baseSnap), refreshTick, mountedRef }
+}
+
 /** 动议卷宗右栏页签体（V6.5 Slice 3：置顶一分钟摘要、数字溯源切稿高亮、一键复制/修订/合一复核、缺料恢复与折叠技术元信息）。 */
 export function MotionDossierTab({
   useTabInfo,
@@ -379,13 +445,6 @@ export function MotionDossierTab({
   const info = useTabInfo()
   const address = info.tab.contentId
   const baseSnap = useResource<'company-motion'>(address)
-  const baseKey = useMemo(() => JSON.stringify(baseSnap), [baseSnap])
-  const [refreshedSnap, setRefreshedSnap] = useState<{
-    readonly address: string
-    readonly snap: ResourceSnapshot<CompanyMotionResourceData>
-    readonly baseKey: string
-  } | null>(null)
-  const [refreshTick, setRefreshTick] = useState(0)
   const labels = useMemo(() => companyMarkdownLabels(t), [t])
   const [runningCheck, setRunningCheck] = useState<MotionCheckKind | 'all' | null>(null)
   const [checkState, setCheckState] = useState<{ readonly kind: MotionCheckKind; readonly outcome: MotionCheckOutcome } | null>(null)
@@ -396,30 +455,20 @@ export function MotionDossierTab({
   const [activeCitation, setActiveCitation] = useState<MotionDraftCitation | null>(null)
   const [copyFeedback, setCopyFeedback] = useState<'idle' | 'copied' | 'failed'>('idle')
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const refreshAbortRef = useRef<AbortController | null>(null)
   const draftCacheRef = useRef<Readonly<Record<string, string | null>>>({})
   const failedDraftPathsRef = useRef<Set<string>>(new Set())
   const runSeqRef = useRef(0)
-  const mountedRef = useRef(true)
-  useEffect(() => {
-    mountedRef.current = true
-    return () => {
-      mountedRef.current = false
-      refreshAbortRef.current?.abort()
-      if (copyTimerRef.current !== null) clearTimeout(copyTimerRef.current)
-    }
+  useEffect(() => () => {
+    if (copyTimerRef.current !== null) clearTimeout(copyTimerRef.current)
   }, [])
-  useEffect(() => {
+  const resetMotionLocalState = useCallback(() => {
     runSeqRef.current += 1
-    refreshAbortRef.current?.abort()
-    refreshAbortRef.current = null
     if (copyTimerRef.current !== null) {
       clearTimeout(copyTimerRef.current)
       copyTimerRef.current = null
     }
     draftCacheRef.current = {}
     failedDraftPathsRef.current.clear()
-    setRefreshedSnap(null)
     setRunningCheck(null)
     setCheckState(null)
     setUnifiedChecks(null)
@@ -428,33 +477,22 @@ export function MotionDossierTab({
     setLoadingDraftPath(null)
     setActiveCitation(null)
     setCopyFeedback('idle')
-  }, [address])
-
-  const handleRefresh = useCallback(() => {
-    refreshAbortRef.current?.abort()
-    const controller = new AbortController()
-    refreshAbortRef.current = controller
+  }, [])
+  const clearDraftCacheForRefresh = useCallback(() => {
     draftCacheRef.current = {}
     failedDraftPathsRef.current.clear()
     setDraftCache({})
     setLoadingDraftPath(null)
-    setRefreshTick(v => v + 1)
-    if (typeof reloadResource === 'function') {
-      void reloadResource(address, controller.signal)
-        .then((nextSnap) => {
-          if (controller.signal.aborted || !mountedRef.current) return
-          setRefreshedSnap({ address, snap: nextSnap, baseKey })
-        })
-        .catch((error: unknown) => {
-          // intentional-fallback: manual refresh failure preserves last live dossier snapshot.
-          warnUnlessAbort('company:motion-refresh', error)
-        })
-    }
-  }, [address, reloadResource, baseKey])
-
-  useEffect(() => bindTabCommandsEffect(info.tab.actions, handleRefresh), [info.tab.actions, handleRefresh])
-
-  const snap = pickFreshSnap(refreshedSnap, address, baseKey, baseSnap)
+  }, [])
+  const { snap, refreshTick, mountedRef } = useRefreshableResource({
+    address,
+    baseSnap,
+    reloadResource,
+    tabActions: info.tab.actions,
+    warnScope: 'company:motion-refresh',
+    onAddressChange: resetMotionLocalState,
+    onBeforeRefresh: clearDraftCacheForRefresh,
+  })
   const data = snap.status === 'failed' || snap.status === 'loading' || snap.status === 'none'
     ? undefined
     : snap.value
@@ -466,10 +504,15 @@ export function MotionDossierTab({
     [data],
   )
   const ceoDraftCachedText = ceoDraftEntry === undefined ? undefined : draftCache[ceoDraftEntry.path]
-  const citations = useMemo(
-    () => (data === undefined ? [] : extractDraftCitations(data.finalFull ?? data.finalPreview, data.drafts)),
+  const citationsResult = useMemo(
+    () => (
+      data === undefined
+        ? emptyBounded<MotionDraftCitation>()
+        : extractDraftCitations(data.finalFull ?? data.finalPreview, data.drafts)
+    ),
     [data],
   )
+  const citations = citationsResult.items
   const pendingSources = useMemo(
     () => (data === undefined ? [] : collectPendingSources({
       result: data.result,
@@ -505,7 +548,7 @@ export function MotionDossierTab({
         }
       })
     return () => { controller.abort() }
-  }, [ceoDraftEntry, activeDocPath, data, readDraftPreview, refreshTick])
+  }, [ceoDraftEntry, activeDocPath, data, readDraftPreview, refreshTick, mountedRef])
 
   useEffect(() => {
     if (data == null || activeDocPath === null || typeof readDraftPreview !== 'function') {
@@ -539,7 +582,7 @@ export function MotionDossierTab({
         if (!controller.signal.aborted && mountedRef.current) setLoadingDraftPath(null)
       })
     return () => { controller.abort() }
-  }, [activeDocPath, data, readDraftPreview, refreshTick])
+  }, [activeDocPath, data, readDraftPreview, refreshTick, mountedRef])
 
   if (snap.status === 'loading' || snap.status === 'none') {
     return (
@@ -831,6 +874,11 @@ export function MotionDossierTab({
               </Button>
             ))}
           </div>
+          {citationsResult.truncated ? (
+            <div className={cx(primitivesCss['wk-meta'])} data-motion-citations-truncated="">
+              {t('resource.motion.citationsTruncated', { shown: citations.length, total: citationsResult.total })}
+            </div>
+          ) : null}
         </section>
       ) : null}
 
@@ -1001,43 +1049,13 @@ export function RoleProfileTab({
   const info = useTabInfo()
   const address = info.tab.contentId
   const baseSnap = useResource<'company-role'>(address)
-  const baseKey = useMemo(() => JSON.stringify(baseSnap), [baseSnap])
-  const [refreshedSnap, setRefreshedSnap] = useState<{
-    readonly address: string
-    readonly snap: ResourceSnapshot<CompanyRoleResourceData>
-    readonly baseKey: string
-  } | null>(null)
-  const mountedRef = useRef(true)
-  const refreshAbortRef = useRef<AbortController | null>(null)
-  useEffect(() => {
-    mountedRef.current = true
-    return () => {
-      mountedRef.current = false
-      refreshAbortRef.current?.abort()
-    }
-  }, [])
-  useEffect(() => {
-    refreshAbortRef.current?.abort()
-    refreshAbortRef.current = null
-    setRefreshedSnap(null)
-  }, [address])
-  const handleRefresh = useCallback(() => {
-    if (typeof reloadResource !== 'function') return
-    refreshAbortRef.current?.abort()
-    const controller = new AbortController()
-    refreshAbortRef.current = controller
-    void reloadResource(address, controller.signal)
-      .then((nextSnap) => {
-        if (controller.signal.aborted || !mountedRef.current) return
-        setRefreshedSnap({ address, snap: nextSnap, baseKey })
-      })
-      .catch((error: unknown) => {
-        // intentional-fallback: manual refresh failure preserves last live role snapshot.
-        warnUnlessAbort('company:role-refresh', error)
-      })
-  }, [address, reloadResource, baseKey])
-  useEffect(() => bindTabCommandsEffect(info.tab.actions, handleRefresh), [info.tab.actions, handleRefresh])
-  const snap = pickFreshSnap(refreshedSnap, address, baseKey, baseSnap)
+  const { snap } = useRefreshableResource({
+    address,
+    baseSnap,
+    reloadResource,
+    tabActions: info.tab.actions,
+    warnScope: 'company:role-refresh',
+  })
   const target = parseCompanyRoleTarget(address)
   const roleId = snap.value?.roleId ?? target?.roleId ?? null
   // BUG-547：按 provider 真正读台账的会话打开动议，而不是右栏宿主会话（跨盘/standard 时会找不到）。
@@ -1178,8 +1196,8 @@ export interface CompanyResourcesDeps {
   readonly readCatalog: (sessionId: SessionId, signal: AbortSignal) => Promise<WorkspaceTextRead>
   readonly readLedger: (sessionId: SessionId, signal: AbortSignal) => Promise<WorkspaceTextRead>
   readonly readFilePreview: (sessionId: SessionId, path: string, signal: AbortSignal) => Promise<string | null>
-  /** BUG-1204：完整 final 读面（可选；缺席时引用退回 preview，旧调用方兼容）。 */
-  readonly readFinalFull?: ((sessionId: SessionId, path: string, signal: AbortSignal) => Promise<MotionFinalFullRead | null>) | undefined
+  /** BUG-1204：完整 final 读面（可选；缺席时引用退回 preview，复用 WorkspaceTextRead）。 */
+  readonly readFinalFull?: ((sessionId: SessionId, path: string, signal: AbortSignal) => Promise<WorkspaceTextRead>) | undefined
   readonly listDrafts: (sessionId: SessionId, dirPath: string, signal: AbortSignal) => Promise<readonly CompanyMotionDraftEntry[]>
   readonly currentSessionId: () => SessionId | undefined
   readonly openFinal: (sessionId: SessionId, path: string) => void
@@ -1225,11 +1243,11 @@ export function makeMotionResourceReaders(
     // BUG-1204：附卷溯源引用需要完整 final，不能从 240 行预览里抽（后文引用会被静默丢掉）。
     readFinalFull: async (sessionId, path, signal) => {
       const res = await workspaceFiles.read(leadOf(sessionId), path, { limit: MOTION_FINAL_CITATIONS_READ_LIMIT }, signal)
-      if (!res.ok) return null
+      if (!res.ok) return { ok: false, reason: 'read-failed' }
       const text: string | undefined = res.value.text
-      if (typeof text !== 'string') return null
+      if (typeof text !== 'string') return { ok: false, reason: 'read-failed' }
       // 显式消费 eof（边界纪律）：截断时仍以已读前缀抽引用，同时把 eof 带回给 loadMotionFrame 告警。
-      return { text, eof: res.value.eof !== false }
+      return { ok: true, text, eof: res.value.eof !== false }
     },
     listDrafts: async (sessionId, dirPath, signal) => {
       const res = await workspaceFiles.list(leadOf(sessionId), dirPath, signal)
@@ -1454,8 +1472,11 @@ export function registerCompanyResources(ctx: ClientContext, deps: CompanyResour
             warnUnexpectedResourceError(`company:motion final full (${finalPath})`, signal, error, true)
             return null
           })
-      const finalFull = finalFullRead?.text ?? null
-      if (finalFullRead !== null && !finalFullRead.eof) {
+      if (finalFullRead !== null && !finalFullRead.ok && !isSignalAborted(signal)) {
+        warnUnlessAbort(`company:motion final full (${finalPath ?? ''})`, new Error(finalFullRead.reason))
+      }
+      const finalFull = finalFullRead !== null && finalFullRead.ok ? finalFullRead.text : null
+      if (finalFullRead !== null && finalFullRead.ok && !finalFullRead.eof) {
         warningTokens.push({ key: 'motion.finalTruncated', params: { limit: MOTION_FINAL_CITATIONS_READ_LIMIT } })
       }
       if (isSignalAborted(signal)) {
@@ -1535,8 +1556,8 @@ export function registerCompanyResources(ctx: ClientContext, deps: CompanyResour
               addToken(loc.full)
               for (const part of loc.label.split('·')) addToken(part)
             }
-            recentMotions = parsed.headerOk
-              ? parsed.rows
+            if (parsed.headerOk) {
+              const matchingRows = parsed.rows
                 .filter((row) => {
                   const compact = row.roles.replace(/[-_\s]/g, '').toLowerCase()
                   // BUG-1206：全员五人 = 六人扩编前的历史五人集（CEO+VP-Eng+VP-Sales+COO+CFO），不含 CMO；
@@ -1565,9 +1586,17 @@ export function registerCompanyResources(ctx: ClientContext, deps: CompanyResour
                   if (!leftDated) return 0
                   return right.date.localeCompare(left.date)
                 })
-                .slice(0, 8)
-                .map(row => ({ slug: row.slug, date: row.date, summary: row.summary }))
-              : []
+              const boundedMotions = takeBounded(matchingRows, 8)
+              if (boundedMotions.truncated) {
+                warningTokens.push({
+                  key: 'resource.role.recentTruncated',
+                  params: { shown: boundedMotions.items.length, total: boundedMotions.total },
+                })
+              }
+              recentMotions = boundedMotions.items.map(row => ({ slug: row.slug, date: row.date, summary: row.summary }))
+            } else {
+              recentMotions = []
+            }
           }
         }
       }

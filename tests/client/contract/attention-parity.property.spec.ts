@@ -67,7 +67,7 @@ describe('attention 有界管线充要性质（BUG-304/305/318/320/323/327/328/3
       let truncatedAny = false
       let totalAsksCapped = 0
       const pageBySession = new Map<string, { fail: boolean; hasMore: boolean; count: number; asks: number }>()
-      const ids = cand.ok ? cand.ids : []
+      const ids = cand.ok ? cand.items : []
       for (const id of ids) {
         const fail = rng() < 0.15
         const exactPageCase = t % 10 === 0 && id === ids[0]

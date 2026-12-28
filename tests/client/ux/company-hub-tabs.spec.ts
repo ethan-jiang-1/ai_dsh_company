@@ -10,7 +10,7 @@ import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { zh, type CompanyKey } from '../../../packages/company-pack/src/client/locales.ts'
 import { ArchiveHubTab, CompanyTabMenuItems, OpsHubTab } from '../../../packages/company-pack/src/client/tabs/company-hub-tabs.tsx'
 import liveMatterCss from '../../../packages/company-pack/src/client/tabs/live-matter-desk.module.css'
-import { cancelPendingLeadDelivery, listRecentMotionDrafts, listRecentMotionDraftsBounded, mergeExecutiveSeats, prefillPromptToMain, relayMentionToMain } from '../../../packages/company-pack/src/client/tabs/live-matter-desk.tsx'
+import { cancelPendingLeadDelivery, listRecentMotionDraftsBounded, mergeExecutiveSeats, prefillPromptToMain, relayMentionToMain } from '../../../packages/company-pack/src/client/tabs/live-matter-desk.tsx'
 import { createHubSubViewStore, type HubSubViewState } from '../../../packages/company-pack/src/client/contract/hub-subview-store.ts'
 import { createAttentionRegistry } from '../../../packages/company-pack/src/client/contract/attention-registry.ts'
 import { RUN_BUNDLE_PATHS } from '../../../packages/company-pack/src/lib/shared/run-bundle-paths.ts'
@@ -411,12 +411,12 @@ describe('Wave W1 cohesive 2-hub tabs & tab menu actions', () => {
     }
     const leadSid = 's-lead-1' as SessionId
     const childSid = 's-child-1' as SessionId
-    const drafts = await listRecentMotionDrafts(
+    const drafts = (await listRecentMotionDraftsBounded(
       workspaceFiles,
       sid => sid,
       leadSid,
       new AbortController().signal,
-    )
+    )).items
     expect(listCalls).toEqual([
       RUN_BUNDLE_PATHS.deliverables,
       `${RUN_BUNDLE_PATHS.deliverables}/2026-12-06-v6.5-launch/drafts`,
@@ -928,13 +928,13 @@ describe('BUG-863：日期动议草稿不被无日期目录饿死', () => {
         return { ok: true as const, value: { entries: [] } }
       }),
     }
-    const drafts = await listRecentMotionDrafts(workspaceFiles, sid => sid, 's-lead' as SessionId, new AbortController().signal)
+    const drafts = (await listRecentMotionDraftsBounded(workspaceFiles, sid => sid, 's-lead' as SessionId, new AbortController().signal)).items
     expect(drafts.some(draft => draft.slug === '2026-12-20-active')).toBe(true)
   })
 
-  it('listRecentMotionDrafts 处理根失败/异常子目录与预中止；relayMentionToMain / prefillPromptToMain 覆盖延迟重试与耗尽清理', async () => {
+  it('listRecentMotionDraftsBounded 处理根失败/异常子目录与预中止；relayMentionToMain / prefillPromptToMain 覆盖延迟重试与耗尽清理', async () => {
     const failRoot = { list: vi.fn(async () => ({ ok: false as const })) }
-    expect(await listRecentMotionDrafts(failRoot, s => s, 's-1' as SessionId, new AbortController().signal)).toEqual([])
+    expect((await listRecentMotionDraftsBounded(failRoot, s => s, 's-1' as SessionId, new AbortController().signal)).items).toEqual([])
 
     const preAborted = new AbortController()
     preAborted.abort()
@@ -946,6 +946,7 @@ describe('BUG-863：日期动议草稿不被无日期目录饿死', () => {
             value: {
               entries: [
                 { name: '2026-12-22-throws', type: 'directory' as const },
+                { name: '2026-12-22-not-ok', type: 'directory' as const },
                 { name: '2026-12-21-ok', type: 'directory' as const },
                 { name: 'no-date-b', type: 'directory' as const },
                 { name: 'no-date-a', type: 'directory' as const },
@@ -954,12 +955,33 @@ describe('BUG-863：日期动议草稿不被无日期目录饿死', () => {
           }
         }
         if (path.includes('throws')) throw new Error('missing drafts')
+        if (path.includes('not-ok')) return { ok: false as const }
         return { ok: true as const, value: { entries: [{ name: 'a.md', type: 'file' as const }] } }
       }),
     }
-    expect(await listRecentMotionDrafts(okRoot, s => s, 's-1' as SessionId, preAborted.signal)).toEqual([])
-    const got = await listRecentMotionDrafts(okRoot, s => s, 's-1' as SessionId, new AbortController().signal)
+    expect((await listRecentMotionDraftsBounded(okRoot, s => s, 's-1' as SessionId, preAborted.signal)).items).toEqual([])
+    const got = (await listRecentMotionDraftsBounded(okRoot, s => s, 's-1' as SessionId, new AbortController().signal)).items
     expect(got.map(d => d.slug)).toEqual(['2026-12-21-ok', 'no-date-b', 'no-date-a'])
+
+    const midLoop = new AbortController()
+    const abortMidLoop = {
+      list: vi.fn(async (_sid: string, path: string) => {
+        if (path === RUN_BUNDLE_PATHS.deliverables) {
+          return {
+            ok: true as const,
+            value: {
+              entries: [
+                { name: '2026-12-25-a', type: 'directory' as const },
+                { name: '2026-12-24-b', type: 'directory' as const },
+              ],
+            },
+          }
+        }
+        midLoop.abort()
+        return { ok: true as const, value: { entries: [{ name: 'a.md', type: 'file' as const }] } }
+      }),
+    }
+    expect((await listRecentMotionDraftsBounded(abortMidLoop, s => s, 's-1' as SessionId, midLoop.signal)).items).toEqual([])
 
     vi.useFakeTimers()
     try {
@@ -1245,7 +1267,8 @@ describe('B5 · 本案现场状态汇总与草稿边界', () => {
     const result = await listRecentMotionDraftsBounded(workspaceFiles, sid => sid, 's-lead' as SessionId, new AbortController().signal)
     expect(result.items).toHaveLength(8)
     expect(result.total).toBe(9)
-    expect(result.remaining).toBe(1)
+    expect(result.capped).toBe(1)
+    expect(result.truncated).toBe(true)
 
     const rt = baseRuntime()
     const host = document.createElement('div')

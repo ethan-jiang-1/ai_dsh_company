@@ -266,6 +266,49 @@ describe('V6.5 Slice 2 HuddleRibbon (conversation.input.dock)', () => {
     expect(formatElapsedTimer(1_000, 66_000)).toBe('1:05')
   })
 
+  it('W1A：reconcilePulseDelegations 回落 subagentTiming 且 createRightSidebarExpandedObservable 捕获 isExpanded 抛错', () => {
+    const failed = reconcilePulseDelegations(
+      { revision: 1, pendingSignoffs: 0, activeDelegations: 0, delegationCount: 1, signoffCount: 0, presentedCount: 0, seats: [] },
+      {
+        lead: { running: false },
+        kidFail: {
+          parentId: 'lead',
+          origin: 'subagent',
+          running: false,
+          projectionValues: { subagentTiming: { lastTurnCompleted: false } },
+        },
+        kidOk: {
+          parentId: 'lead',
+          origin: 'subagent',
+          running: false,
+          projectionValues: { subagentTiming: { lastTurnCompleted: true } },
+        },
+      },
+      'lead',
+    )
+    expect(failed).toEqual({ activeCount: 0, failedCount: 1 })
+
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    try {
+      const handle = createRightSidebarExpandedObservable(
+        { isExpanded: () => { throw new Error('unmounted') } },
+        document,
+      )
+      expect(handle.observable.getSnapshot()).toBe(false)
+      expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('sidebarRight.isExpanded failed'))
+      handle.dispose()
+      const nullDocHandle = createRightSidebarExpandedObservable({}, null)
+      expect(nullDocHandle.observable.getSnapshot()).toBe(false)
+      const unsubA = nullDocHandle.observable.subscribe(() => {})
+      const unsubB = nullDocHandle.observable.subscribe(() => {})
+      unsubA()
+      unsubB()
+      nullDocHandle.dispose()
+    } finally {
+      warnSpy.mockRestore()
+    }
+  })
+
   // 负例留证 2026-12-07：BUG-583 —— HuddleRibbon 未结合 byId 子会话真实 running/terminal 校核过期 pulse.activeDelegations/activeSince ⇒
   // 历史已中断子会话仍永续显示「1 位高管推进中」与狂飙计时器；本用例红；校核 byId 后转为阻塞警示并停表（全完成则隐身）即绿。
   it('BUG-583：byId 子会话已 interrupted 或 completed 时不再信任过期 pulse.activeDelegations 与计时器', async () => {

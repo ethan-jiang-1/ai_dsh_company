@@ -16,9 +16,8 @@ import { isRoleId } from '../../lib/shared/role-copy.ts'
 import { resolveSessionDisplayRole } from '../../lib/delegation/delegation-tree.ts'
 import {
   deriveCompanySessionStage,
-  mergeSessionProjectionValues,
   readCompanyPulse,
-  type ProjectionBag,
+  useSessionProjectionValues,
 } from '../contract/workspace-text.ts'
 import type { COMPANY_NS } from '../locales.ts'
 import { formatElapsedTimer, reconcilePulseDelegations } from '../contract/huddle-helpers.ts'
@@ -159,21 +158,13 @@ export function HuddleRibbon({
 }: HuddleRibbonProps): ReactNode {
   const embedded = useEmbeddedFlag(sessionId)
   const rightExpanded = useRightSidebarExpanded(expanded => expanded)
-  const liveValues = useSessions((s) => {
-    const bag = s as { readonly projectionsBySession?: Readonly<Record<string, { readonly values?: ProjectionBag } | undefined>> }
-    return bag.projectionsBySession?.[sessionId]?.values
-  })
   const projectionsBySession = useSessions(s => s.projectionsBySession)
-  const summaryValues = useSessions((s) => {
-    const bag = s as { readonly byId?: Readonly<Record<string, { readonly projectionValues?: ProjectionBag } | undefined>> }
-    return bag.byId?.[sessionId]?.projectionValues
-  })
   const byId = useSessions(s => s.byId)
   const isBlank = useSessions((s) => {
     const bag = s as { readonly byId?: Readonly<Record<string, { readonly blank?: boolean } | undefined>> }
     return bag.byId?.[sessionId]?.blank === true
   })
-  const values = mergeSessionProjectionValues(liveValues, summaryValues)
+  const values = useSessionProjectionValues(useSessions, sessionId)
   const presetRaw = resolveSessionDisplayRole(String(sessionId), { byId, projectionsBySession }) ?? values?.agentPreset
   const isCompany = typeof presetRaw === 'string' && isRoleId(presetRaw)
   useEffect(() => {

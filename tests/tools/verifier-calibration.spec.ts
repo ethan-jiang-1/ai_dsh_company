@@ -169,6 +169,9 @@ describe('BUG-850：verifier 文本判决冲突/非顶层 fail-closed', () => {
       '## Verdict: pass — actually fail',
       '## Verdict: pass\n## 结论: passing',
       '## Verdict: pass\n## 裁决：不予通过',
+      '## Verdict: fail (passed)\n',
+      '## 结论：部分通过\n',
+      '## Verdict: undecided\n',
     ]) {
       expect(parseVerifierVerdictText(ambiguous), ambiguous).toBe('unverified')
     }

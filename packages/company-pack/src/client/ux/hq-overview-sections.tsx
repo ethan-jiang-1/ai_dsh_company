@@ -130,6 +130,7 @@ export function HqFourBucketsCard({
   historyNotices,
   fourBuckets,
   collaborationPulse,
+  pulseTruncated = false,
   primaryId,
   bucketBusyKey,
   isBucketBusyRef,
@@ -153,6 +154,7 @@ export function HqFourBucketsCard({
   readonly historyNotices: ReactNode
   readonly fourBuckets: ReturnType<typeof deriveFourBuckets>
   readonly collaborationPulse: CollaborationPulseSnapshot
+  readonly pulseTruncated?: boolean | undefined
   readonly primaryId: SessionId | undefined
   readonly bucketBusyKey: string | null
   readonly isBucketBusyRef: () => boolean
@@ -475,13 +477,18 @@ export function HqFourBucketsCard({
           <Button
             size="sm"
             variant="outline"
-            disabled={bucketBusyKey !== null || primaryId === undefined}
+            disabled={bucketBusyKey !== null || primaryId === undefined || pulseTruncated}
             data-hq-pulse-toggle=""
             onClick={() => { void onTogglePulse(!collaborationPulse.enabled) }}
           >
             {collaborationPulse.enabled ? t('hq.pulse.optOut') : t('hq.pulse.optIn')}
           </Button>
         </div>
+        {pulseTruncated ? (
+          <p className={cx(uxSharedCss['wk-signoff-error'])} role="status" data-hq-pulse-truncated="">
+            {t('hq.pulse.truncated')}
+          </p>
+        ) : null}
         {collaborationPulse.enabled ? (
           <div data-hq-company-pulse="">
             <div className={cx(primitivesCss['wk-meta'], uxSharedCss['wk-tabular'])}>

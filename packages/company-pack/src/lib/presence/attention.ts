@@ -12,7 +12,7 @@
  * 纯函数、只依赖文本工具；wire 形状 → 领域形状，UI 只消费 {@link AttentionItem}。
  * keyless 单测 = `tests/client/wiring/attention.spec.ts`。
  */
-import { takeBounded } from '../shared/bounded.ts'
+import { boundedFromCount, takeBounded, type Bounded } from '../shared/bounded.ts'
 import { isRecord } from '../shared/guards.ts'
 import { rethrowUnlessSyntaxError } from '../shared/error-message.ts'
 import { firstText } from '../shared/text.ts'
@@ -293,11 +293,7 @@ function collectStreamAttention(
   return { escalations, completions }
 }
 
-export interface StreamAttentionResult {
-  readonly items: readonly AttentionItem[]
-  /** 两类各自按 {@link STREAM_ITEM_CAP} 截掉后合计的条数（0 = 没截）。 */
-  readonly capped: number
-}
+export type StreamAttentionResult = Bounded<AttentionItem>
 
 /**
  * lead 会话事件流 → 升级 + 完成 条目，并带回被每类上限截掉的条数（BUG-1217）。
@@ -311,26 +307,9 @@ export function streamAttentionBounded(
   leadName: string,
 ): StreamAttentionResult {
   const { escalations, completions } = collectStreamAttention(events, leadSessionId, leadName)
-  return {
-    items: [...escalations.slice(-STREAM_ITEM_CAP), ...completions.slice(-STREAM_ITEM_CAP)],
-    capped: Math.max(0, escalations.length - STREAM_ITEM_CAP) + Math.max(0, completions.length - STREAM_ITEM_CAP),
-  }
-}
-
-/**
- * lead 会话事件流 → 升级 + 完成 条目。
- * @param events - follow 流累计的事件（快照 + 实时追加）。
- * @param leadSessionId - 事件流所属的 lead 会话（跳转目标）。
- * @param leadName - lead 显示名（完成通知的 who）。
- * @returns 升级与完成条目（各类截最近 {@link STREAM_ITEM_CAP} 条）；要边界请用 {@link streamAttentionBounded}。
- */
-export function streamAttention(
-  events: readonly AttentionEventLike[],
-  leadSessionId: string,
-  leadName: string,
-): readonly AttentionItem[] {
-  const { escalations, completions } = collectStreamAttention(events, leadSessionId, leadName)
-  return [...escalations.slice(-STREAM_ITEM_CAP), ...completions.slice(-STREAM_ITEM_CAP)]
+  const items = [...escalations.slice(-STREAM_ITEM_CAP), ...completions.slice(-STREAM_ITEM_CAP)]
+  const total = escalations.length + completions.length
+  return boundedFromCount(items, total)
 }
 
 /**

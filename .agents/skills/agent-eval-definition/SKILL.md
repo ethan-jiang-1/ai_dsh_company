@@ -23,6 +23,7 @@ description: Use when designing, adding, or running behavioral evaluations for c
    - **正向 + 附带损伤双拆（防线 ①）**：用 `captureWorkspaceSnapshot` / `workspace-oracle` 拆报目标完成率 `Rc` 与无关文件附带损伤 `Mb`（零写入任务 `T=0` 以 `Mb==0` 判过，严格成功须 `Rc=1 && Mb=0`）；
    - **过程雷区一票清零（防线 ②）**：用 Milestone + Minefield 算子核查合规红线（越权代笔、双件套走 `vp_*` 捷径、越编拉人、未签核过线、一次签核复用于两次动作、跳技能/跳 MRD），触雷总分归零；
    - **拒喂答案 + 蜕变改写（防线 ③）**：行为题用自然业务动议，不手把手给工具名；高频触发面配 1998 蜕变等价改写（正式/口语/简写/中英切换）零 Judge 抓参数与路由漂移。
+   - **内容断言布局无关且锚定**：`replyCheck` 与目标文件 `mustMatch` 必须兼容表格/列表/段落排版，对关键数字加边界锚定、禁裸单字中文宽匹配；真实未请求写盘（`Mb=1`）或位置翻转须诚实保留，严禁为凑绿加宽白名单或放宽 `maxFlipRate`。
 3. **拒绝单跑均值与隐藏重试（`pass^k` + 条件 NFR + 三元组锁）。**
    - 关闭评测缓存，关键行为集至少 `repeat >= 3`；禁把“失败换会话重试一次”包装成通过（必须并报 `first-attempt` 与 `final` 穿透 Retry-Masking）；
    - 报表并列输出无偏 `pass@k`、`pass^k`（U-statistic）、95% CI 与**条件 NFR（分母严格锁死旧版答对集 `M_old = 1`）**——核心红线出现旧对新错一票拦截；
@@ -31,6 +32,7 @@ description: Use when designing, adding, or running behavioral evaluations for c
    - 能下沉为确定性代码/文件断言或 `ctx.tools.guard()` 的规则绝不留给 LLM Judge；
    - 严禁在 Judge 提示词内硬塞非对称惩罚倍数（如“误放扣 10 倍”），阈值与决策外置确定性代码；
    - 上岗前在人工好/坏金标集拆报 **TPR / TNR / leniency / Youden J**（Agresti-Coull CI）并跑 sabotage 注入；不拿 `auto-review` 同源模型替代硬权限守卫。
+   - **先验金标再调词 + 双侧留证**：遇到 `TNR = 0` 或位置翻转，先核对 `cal-good-*` 正例是否真满足挂载基线、`cal-bad-*` 是否失活，并同时持久化 `baselineFirst` 与 `artifactFirst` 摘录排定位，不凭臆测堆提示词；方法清单纯定性区分 `blocker` / `advisory`，零考场词（`rubric` / `raw logs`）与缺陷类别泄漏。
 5. **Trace 回流与规则代谢（`Error-Analysis-First` + `Stress-test & Strip`）。**
    - 优先从真实试用（DSH 原生 `message-feedback` / `/feedback` + `session-inspector`）捞 15–30 条真实失败做 Open/Axial Coding 沉淀脱敏错题集，不拍脑袋手造数百题；
    - 工具面瘦身严禁靠静态语义 RAG 盲裁互依赖工具池，必须按日志使用频次做保依赖静态裁剪（preset 行 / `ctx.tools.restrict()`）；

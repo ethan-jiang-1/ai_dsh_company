@@ -11,6 +11,7 @@
 import { useState } from 'react'
 import { StateDot, Tag, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { DelegationNode, DelegationTree } from '../../lib/delegation/delegation-tree.ts'
+import { isFailureTerminal } from '../../lib/presence/presence-status.ts'
 import { roleText } from '../roles.ts'
 import { StateNote } from './company-panels.tsx'
 import { defaultCompanyT, type CompanyT } from '../locales.ts'
@@ -48,12 +49,10 @@ function modeLabel(mode: string, t: CompanyT): string {
   return mode
 }
 
-const FAILURE_TERMINALS = new Set(['failed', 'interrupted', 'aborted', 'max-tokens', 'refusal', 'lost'])
-
 export function delegationFlowStateOf(node: DelegationNode): 'ongoing' | 'idle' | 'warning' {
   if (node.missing || node.status === 'unknown') return 'warning'
   // BUG-1246：terminal 失败/中断的节点没有 running 也绝不是 idle——状态点给 warning。
-  if (FAILURE_TERMINALS.has(node.terminal)) return 'warning'
+  if (isFailureTerminal(node.terminal)) return 'warning'
   return node.status === 'running' ? 'ongoing' : 'idle'
 }
 

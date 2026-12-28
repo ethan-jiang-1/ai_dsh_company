@@ -10,7 +10,9 @@ import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import {
   parseCompanyCharter,
   parsePolicyLinesWithMeta,
+  type PolicyLineSummary,
 } from '../../lib/company/charter-docs.ts'
+import { emptyBounded } from '../../lib/shared/bounded.ts'
 import { parseRoleInterfaceCard, type RoleInterfaceCard } from '../../lib/company/role-interface-card.ts'
 import {
   EMPTY_COLLABORATION_INBOX,
@@ -67,14 +69,18 @@ export function useHqCollaborationData({
 }): {
   readonly interfaceCards: Readonly<Partial<Record<RoleId, RoleInterfaceCard>>>
   readonly truncatedInterfaces: readonly RoleId[]
+  readonly cappedInterfaceTitles: Readonly<Partial<Record<RoleId, number>>>
   readonly collaborationInbox: CollaborationInboxSnapshot
   readonly collaborationPulse: CollaborationPulseSnapshot
+  readonly pulseTruncated: boolean
   readonly inboxProblem: HqInboxProblem
 } {
   const [interfaceCards, setInterfaceCards] = useState<Readonly<Partial<Record<RoleId, RoleInterfaceCard>>>>({})
   const [truncatedInterfaces, setTruncatedInterfaces] = useState<readonly RoleId[]>([])
+  const [cappedInterfaceTitles, setCappedInterfaceTitles] = useState<Readonly<Partial<Record<RoleId, number>>>>({})
   const [collaborationInbox, setCollaborationInbox] = useState<CollaborationInboxSnapshot>(EMPTY_COLLABORATION_INBOX)
   const [collaborationPulse, setCollaborationPulse] = useState<CollaborationPulseSnapshot>(EMPTY_COLLABORATION_PULSE)
+  const [pulseTruncated, setPulseTruncated] = useState(false)
   const [inboxProblem, setInboxProblem] = useState<HqInboxProblem>(null)
   const inboxScopeRef = useRef<string | null>(null)
 
@@ -101,8 +107,10 @@ export function useHqCollaborationData({
       inboxScopeRef.current = charterScopeKey
       setInterfaceCards({})
       setTruncatedInterfaces([])
+      setCappedInterfaceTitles({})
       setCollaborationInbox(EMPTY_COLLABORATION_INBOX)
       setCollaborationPulse(EMPTY_COLLABORATION_PULSE)
+      setPulseTruncated(false)
       setInboxProblem(null)
       return
     }
@@ -110,8 +118,10 @@ export function useHqCollaborationData({
       inboxScopeRef.current = charterScopeKey
       setInterfaceCards({})
       setTruncatedInterfaces([])
+      setCappedInterfaceTitles({})
       setCollaborationInbox(EMPTY_COLLABORATION_INBOX)
       setCollaborationPulse(EMPTY_COLLABORATION_PULSE)
+      setPulseTruncated(false)
       setInboxProblem(null)
     }
     const controller = new AbortController()
@@ -124,7 +134,7 @@ export function useHqCollaborationData({
               return { ok: false as const, reason: 'read-failed' }
             })
           const card = res.ok ? parseRoleInterfaceCard(res.text) : null
-          return [roleId, card, res.ok && !res.eof] as const
+          return [roleId, card, res.ok && !res.eof, card?.publicTitlesCapped ?? 0] as const
         }),
       ),
       readWorkspaceFile(primaryId, RUN_BUNDLE_PATHS.collaborationInbox, COLLABORATION_INBOX_READ_LIMIT, controller.signal)
@@ -141,12 +151,15 @@ export function useHqCollaborationData({
       if (controller.signal.aborted) return
       const next: Partial<Record<RoleId, RoleInterfaceCard>> = {}
       const nextTruncated: RoleId[] = []
-      for (const [roleId, card, truncated] of entries) {
+      const nextCapped: Partial<Record<RoleId, number>> = {}
+      for (const [roleId, card, truncated, titlesCapped] of entries) {
         if (card !== null) next[roleId] = card
         if (card !== null && truncated) nextTruncated.push(roleId)
+        if (card !== null && titlesCapped > 0) nextCapped[roleId] = titlesCapped
       }
       setInterfaceCards(next)
       setTruncatedInterfaces(nextTruncated)
+      setCappedInterfaceTitles(nextCapped)
       if (inboxRes.ok && inboxRes.eof) {
         const parsedInbox = parseCollaborationInboxResult(inboxRes.text)
         if (parsedInbox.ok) {
@@ -181,11 +194,20 @@ export function useHqCollaborationData({
         setInboxProblem('unreadable')
       }
       setCollaborationPulse(pulseRes.ok && pulseRes.eof ? parseCollaborationPulse(pulseRes.text) : EMPTY_COLLABORATION_PULSE)
+      setPulseTruncated(pulseRes.ok && !pulseRes.eof)
     })
     return () => { controller.abort() }
   }, [charterScopeKey, mode, primaryId, readWorkspaceFile, refreshTick, workspaceFileExists])
 
-  return { interfaceCards, truncatedInterfaces, collaborationInbox, collaborationPulse, inboxProblem }
+  return {
+    interfaceCards,
+    truncatedInterfaces,
+    cappedInterfaceTitles,
+    collaborationInbox,
+    collaborationPulse,
+    pulseTruncated,
+    inboxProblem,
+  }
 }
 
 export function useHqCharterData({
@@ -251,7 +273,7 @@ export function useHqCharterData({
         : Promise.resolve({ ok: false as const, reason: 'unavailable' }),
     ]).then(([companyRes, policyRes]) => {
       if (controller.signal.aborted) return
-      const parsedPolicy = policyRes.ok ? parsePolicyLinesWithMeta(policyRes.text) : { items: [], truncated: false }
+      const parsedPolicy = policyRes.ok ? parsePolicyLinesWithMeta(policyRes.text) : emptyBounded<PolicyLineSummary>()
       setCharterState({
         kind: 'ready',
         scopeKey: charterScopeKey,

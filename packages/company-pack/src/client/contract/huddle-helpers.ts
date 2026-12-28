@@ -1,4 +1,5 @@
 /** 会审计时格式化与 `companySessionPulse` 多子席位校准纯函数（丝带与本案现场共用）。 */
+import { isFailureTerminal } from '../../lib/presence/presence-status.ts'
 import {
   isSubagentEntry,
   mergeSessionProjectionValues,
@@ -24,8 +25,6 @@ export interface ReconcileChildSummaryLike {
   readonly projectionValues?: ProjectionBag | undefined
 }
 
-const FAILURE_TURN_ENDS = new Set(['error', 'failed', 'interrupted', 'aborted', 'lost', 'max-tokens', 'refusal'])
-
 function seatStatusFromByIdChild(
   child: ReconcileChildSummaryLike,
   liveValues?: ProjectionBag,
@@ -35,7 +34,7 @@ function seatStatusFromByIdChild(
   const terminal = merged?.companyDelegationTerminal as { readonly lastTurnEnd?: unknown } | undefined
   const lastTurnEnd = terminal?.lastTurnEnd
   if (typeof lastTurnEnd === 'string' && lastTurnEnd !== '') {
-    return FAILURE_TURN_ENDS.has(lastTurnEnd) ? 'failed' : 'done'
+    return isFailureTerminal(lastTurnEnd) ? 'failed' : 'done'
   }
   const timing = merged?.subagentTiming as { readonly lastTurnCompleted?: unknown } | undefined
   if (typeof timing?.lastTurnCompleted === 'boolean') {
@@ -59,8 +58,7 @@ export function reconcilePulseDelegations(
   const parentLastTurnEnd = pulse?.lastTurnEnd
   const parentEndedInFailure = parentSummary !== undefined
     && parentSummary.running !== true
-    && typeof parentLastTurnEnd === 'string'
-    && FAILURE_TURN_ENDS.has(parentLastTurnEnd)
+    && isFailureTerminal(parentLastTurnEnd)
 
   const pulseSeats = pulse?.seats ?? []
   if (pulseSeats.length > 0) {

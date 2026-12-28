@@ -3,7 +3,6 @@
 import { describe, expect, it } from 'vitest'
 import {
   hasBoundary,
-  streamAttention,
   streamAttentionBounded,
   type AttentionBoundaries,
   type AttentionEventLike,
@@ -26,8 +25,9 @@ describe('B1-b · streamAttention 每类上限带 capped 边界（BUG-1217）', 
     const events = Array.from({ length: 6 }, (_, i) => escalationEvent(i))
     const bounded = streamAttentionBounded(events, 'lead-a', 'CEO')
     expect(bounded.items).toHaveLength(5)
+    expect(bounded.total).toBe(6)
     expect(bounded.capped).toBe(1)
-    expect(streamAttention(events, 'lead-a', 'CEO')).toHaveLength(5)
+    expect(bounded.truncated).toBe(true)
 
     const boundaries: AttentionBoundaries = {
       eventsTruncated: false,

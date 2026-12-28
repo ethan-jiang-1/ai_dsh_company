@@ -893,6 +893,33 @@ describe('StrategyButton', () => {
       }))
     })
     expect(host.querySelector(`button.${strategyButtonCss['wk-strategy-button']}`)).toBeNull()
+
+    const wikiStore = createStartupStore({
+      loaded: true,
+      settings: { ...EMPTY_STARTUP_SETTINGS, wiki: '/custom/wiki' },
+      options: { ...EMPTY_STARTUP_OPTIONS, productTypes: ['business-software'], deliveryModes: ['productized'] },
+    })
+    const wikiHost = document.createElement('div')
+    document.body.append(wikiHost)
+    const wikiRoot = createRoot(wikiHost)
+    try {
+      act(() => {
+        wikiRoot.render(createElement(StrategyButton, {
+          sessionId: sid,
+          store: wikiStore,
+          load: async () => {},
+          open: () => {},
+          useSessions: sel => sel(sessState as StrategySessionsState),
+          t: tZh,
+        }))
+      })
+      const btn = wikiHost.querySelector('button')
+      expect(btn?.textContent).toContain('/custom/wiki')
+      expect(btn?.getAttribute('title')).toContain('/custom/wiki')
+    } finally {
+      act(() => { wikiRoot.unmount() })
+      wikiHost.remove()
+    }
   })
 
   it('BUG-628：全量 content/product-types、delivery-modes 与隐式 productized 在 zh/en 下均有非裸枚举本地化文案', () => {

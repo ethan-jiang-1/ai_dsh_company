@@ -119,13 +119,28 @@ export function readCompanyPulse(value: unknown): CompanySessionPulseSnapshot | 
   return parseCompanySessionPulse(value)
 }
 
-const EMPTY_PULSE_SESSIONS_STATE: {
-  readonly projectionsBySession?: Readonly<Record<string, { readonly values?: { readonly companySessionPulse?: unknown } } | undefined>>
-  readonly byId?: Readonly<Record<string, { readonly projectionValues?: { readonly companySessionPulse?: unknown } } | undefined>>
-} = {}
+const EMPTY_PROJECTION_SESSIONS_STATE: SessionProjectionSnapshotLike = {}
 
-function noopPulseSessionsHook(selector: (state: typeof EMPTY_PULSE_SESSIONS_STATE) => unknown): unknown {
-  return selector(EMPTY_PULSE_SESSIONS_STATE)
+function noopProjectionSessionsHook(
+  selector: (state: SessionProjectionSnapshotLike) => ProjectionBag | undefined,
+): ProjectionBag | undefined {
+  return selector(EMPTY_PROJECTION_SESSIONS_STATE)
+}
+
+/**
+ * Subscribe to a session's merged projection values (live overrides undefined-free summary) with stable selectors.
+ * Precondition: `useSessions` must stay consistently defined or undefined for the lifetime of the mounted component.
+ */
+export function useSessionProjectionValues(
+  useSessions: unknown,
+  sessionId: SessionId | undefined,
+): ProjectionBag | undefined {
+  const hook = typeof useSessions === 'function'
+    ? (useSessions as (selector: (state: SessionProjectionSnapshotLike) => ProjectionBag | undefined) => ProjectionBag | undefined)
+    : noopProjectionSessionsHook
+  const live = hook(state => (sessionId === undefined ? undefined : state.projectionsBySession?.[sessionId]?.values))
+  const summary = hook(state => (sessionId === undefined ? undefined : state.byId?.[sessionId]?.projectionValues))
+  return useMemo(() => mergeSessionProjectionValues(live, summary), [live, summary])
 }
 
 /** 通过槽位的 `useProjection` hook 订阅本会话 Host `companySessionPulse` 投影（缺席时返回 undefined）。 */
@@ -144,16 +159,13 @@ export function useLeadCompanySessionPulse(
   const leadId = sessionId === undefined ? undefined : (leadOf === undefined ? sessionId : leadOf(sessionId))
   const ownPulse = useCompanySessionPulse(useProjection)
   const hook = typeof useSessions === 'function'
-    ? (useSessions as (selector: (state: typeof EMPTY_PULSE_SESSIONS_STATE) => unknown) => unknown)
-    : noopPulseSessionsHook
-  const leadValues = hook((state) => {
-    if (leadId === undefined) return undefined
-    const live = state.projectionsBySession?.[leadId]?.values
-    // BUG-898：live 投影只带部分键时仍要 merge summary——不能因为 live 存在就丢掉 companySessionPulse。
-    const summary = state.byId?.[leadId]?.projectionValues
-    return mergeSessionProjectionValues(live, summary)
-  })
-  return readCompanyPulse(leadValues) ?? ownPulse
+    ? (useSessions as (selector: (state: SessionProjectionSnapshotLike) => ProjectionBag | undefined) => ProjectionBag | undefined)
+    : noopProjectionSessionsHook
+  const live = hook(state => (leadId === undefined ? undefined : state.projectionsBySession?.[leadId]?.values))
+  // BUG-898：live 投影只带部分键时仍要 merge summary——不能因为 live 存在就丢掉 companySessionPulse。
+  // Intentional non-useMemo merge (raw-ref selectors stay allocation-free): BUG-898 calls this helper directly outside React.
+  const summary = hook(state => (leadId === undefined ? undefined : state.byId?.[leadId]?.projectionValues))
+  return readCompanyPulse(mergeSessionProjectionValues(live, summary)) ?? ownPulse
 }
 
 export interface WorkspaceTextOptions {

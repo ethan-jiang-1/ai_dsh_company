@@ -11,7 +11,7 @@
  */
 import type { SessionAddress, SessionPage, SessionPageRequest } from '@deepseek-ai/dsh-api-session-controller/types'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import { takeBounded } from '../../lib/shared/bounded.ts'
+import { boundedFromCount, takeBounded, type Bounded } from '../../lib/shared/bounded.ts'
 import { type AttentionEventLike, type AttentionItem, pendingAsks } from '../../lib/presence/attention.ts'
 import { isSubagentEntry } from './workspace-text.ts'
 import { parentSessionIdOf } from '../../lib/shared/session-lineage.ts'
@@ -317,7 +317,7 @@ export async function readPendingAcrossSessions(
 /** 候选会话的挑选结果（BUG-318/323）：要么明确「这一轮不扫」，要么给出扫哪些 + 被截掉多少。 */
 export type HistoryCandidates =
   | { readonly ok: false; readonly reason: 'workspace-unknown' }
-  | { readonly ok: true; readonly ids: readonly string[]; readonly total: number; readonly capped: number }
+  | ({ readonly ok: true } & Bounded<string>)
 
 /** 候选会话的最小形状（`sessions.list` 的 byId 值）。 */
 export interface CandidateSession {
@@ -362,9 +362,10 @@ export function historyCandidates(
   const bounded = takeBounded(sameWorkspace, cap)
   return {
     ok: true,
-    ids: bounded.items.map(summary => summary.id),
+    items: bounded.items.map(summary => summary.id),
     total: bounded.total,
     capped: bounded.capped,
+    truncated: bounded.truncated,
   }
 }
 
@@ -401,11 +402,7 @@ export interface SubagentHistoryTarget {
 
 const MAX_SUBAGENT_DEPTH = 6
 
-export interface SubagentHistoryTargetsResult {
-  readonly targets: readonly SubagentHistoryTarget[]
-  readonly total: number
-  readonly capped: number
-}
+export type SubagentHistoryTargetsResult = Bounded<SubagentHistoryTarget>
 
 type SubagentProjectionMap = Readonly<Record<string, { readonly values?: Readonly<Record<string, unknown>> } | undefined>>
 
@@ -420,7 +417,11 @@ export function subagentHistoryTargetsBounded(
   excludeIds?: ReadonlySet<string>,
   cap: number = Number.POSITIVE_INFINITY,
 ): SubagentHistoryTargetsResult {
-  const limit = Number.isFinite(cap) ? Math.max(0, Math.floor(cap)) : Number.POSITIVE_INFINITY
+  const limit = Number.isNaN(cap)
+    ? 0
+    : cap === Number.POSITIVE_INFINITY
+      ? Number.POSITIVE_INFINITY
+      : Math.max(0, Math.floor(cap))
   const out: SubagentHistoryTarget[] = []
   const seen = new Set<string>()
   const visitedParents = new Set<string>()
@@ -489,17 +490,7 @@ export function subagentHistoryTargetsBounded(
       })
     }
   }
-  return { targets: out, total, capped: total - out.length }
-}
-
-/** 无总上限的历史兼容入口（既有调用/单测）；新调用方请用 {@link subagentHistoryTargetsBounded} 拿边界。 */
-export function subagentHistoryTargets(
-  byId: Readonly<Record<string, CandidateSession | undefined>>,
-  projectionsBySession: SubagentProjectionMap | undefined,
-  parentIds: readonly string[],
-  excludeIds?: ReadonlySet<string>,
-): readonly SubagentHistoryTarget[] {
-  return subagentHistoryTargetsBounded(byId, projectionsBySession, parentIds, excludeIds).targets
+  return boundedFromCount(out, total)
 }
 
 /** 收集 `subagentCatalog` 中声明的 childId → 可读 label，供待办面板展示无 `byId` 行的子会话名称。 */

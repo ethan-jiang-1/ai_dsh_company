@@ -2,7 +2,6 @@
 import { describe, expect, it } from 'vitest'
 import {
   parseCompanyCharter,
-  parsePolicyLines,
   parsePolicyLinesWithMeta,
   summarizeCrossWorkspacePending,
 } from '../../../packages/company-pack/src/lib/company/charter-docs.ts'
@@ -61,12 +60,12 @@ describe('charter-docs · 公司底牌、红线摘要与跨工作区未决计数
       '```',
       '- **Parallel cap**: **6** active projects maximum.',
     ].join('\n')
-    expect(parsePolicyLines(doc)).toEqual([
+    expect(parsePolicyLinesWithMeta(doc).items).toEqual([
       { label: 'Margin guardrail', detail: 'project margin below 34% requires CFO + CEO sign-off.' },
       { label: 'Discount guardrail', detail: 'discount deeper than 12% requires dual approval.' },
       { label: 'Parallel cap', detail: '6 active projects maximum.' },
     ])
-    expect(parsePolicyLines(null)).toEqual([])
+    expect(parsePolicyLinesWithMeta(null)).toEqual({ items: [], total: 0, capped: 0, truncated: false })
   })
 
   it('跨工作区未决计数严格排除当前工作区、完成回执与已归档/排除会话（不串账）', () => {
@@ -142,6 +141,9 @@ describe('charter-docs · 公司底牌、红线摘要与跨工作区未决计数
     ].join('\n')
     const parsed = parsePolicyLinesWithMeta(policyBullets)
     expect(parsed.truncated).toBe(true)
+    expect(parsed.items).toHaveLength(24)
+    expect(parsed.total).toBe(28)
+    expect(parsed.capped).toBe(4)
     expect(parsed.items[0]).toEqual({ label: '毛利线', detail: '低于 34% 须双签' })
     expect(parsed.items[1]).toEqual({ label: 'Discount cap', detail: 'over 12% needs CFO' })
     expect(parsed.items.some(item => item.label === '纯加粗段落')).toBe(false)
@@ -194,5 +196,11 @@ describe('charter-docs · 公司底牌、红线摘要与跨工作区未决计数
       isSample: false,
     })
     expect(parseCompanyCharter('---\ncompany: Broken Corp\nbody\n')).toBeNull()
+    expect(parseCompanyCharter('公司名: "unclosed\n')).toBeNull()
+    expect(summarizeCrossWorkspacePending(
+      [{ kind: 'approval', sessionId: 'cyc-a' }],
+      { 'cyc-a': { parentId: 'cyc-b' }, 'cyc-b': { parentId: 'cyc-a' } },
+      '/ws/alpha',
+    )).toEqual({ otherWorkspaces: 0, pendingCount: 0 })
   })
 })

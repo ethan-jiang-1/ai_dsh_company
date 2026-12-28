@@ -34,3 +34,21 @@ export function takeBounded<T>(
   const capped = total - items.length
   return { items, total, capped, truncated: capped > 0 }
 }
+
+/** Construct an empty bounded result with zero truncation. */
+export function emptyBounded<T>(): Bounded<T> {
+  return { items: [], total: 0, capped: 0, truncated: false }
+}
+
+/**
+ * Wrap an already-capped item slice with its total observed count (`total >= items.length`).
+ * Non-finite totals fall back to `items.length`.
+ */
+export function boundedFromCount<T>(
+  items: readonly T[],
+  total: number,
+): Bounded<T> {
+  const safeTotal = Number.isFinite(total) ? Math.max(items.length, Math.floor(total)) : items.length
+  const capped = Math.max(0, safeTotal - items.length)
+  return { items, total: safeTotal, capped, truncated: capped > 0 }
+}

@@ -171,6 +171,21 @@ describe('Eval Wave 2 Slice 2B/2C: behavior eval cases, preflight & report assem
       },
     }] as unknown as typeof BEHAVIOR_EVAL_CASES
     expect(computeCasesDatasetSha(mutatedRegex)).not.toBe(baseSha)
+
+    const withContentRules = (forbidPattern: string): Parameters<typeof computeCasesDatasetSha>[0] => [{
+      case_id: 'content-hash-case',
+      preset: 'worker',
+      prompt: 'hi',
+      workspaceSpec: {
+        targets: [{ id: 'out', path: 'out.md', contentForbidMatch: [{ rawPattern: forbidPattern, flags: 'i' }] }],
+      },
+      replyCheck: {
+        minChars: 10,
+        mustMatch: [{ rawPattern: 'ok', flags: 'i' }],
+        forbidMatch: [{ rawPattern: 'bad', flags: 'i' }],
+      },
+    }]
+    expect(computeCasesDatasetSha(withContentRules('secret'))).not.toBe(computeCasesDatasetSha(withContentRules('secret-2')))
     expect(() => runDatasetPreflightChecks([{ case_id: 'unknown-fixture' }] as unknown as typeof BEHAVIOR_EVAL_CASES)).toThrow(RangeError)
   })
 
@@ -242,6 +257,30 @@ describe('Eval Wave 2 Slice 2B/2C: behavior eval cases, preflight & report assem
       mode: 'mock',
       baselineReport: { trials: [] },
     })).toThrow(/Invalid baseline report/)
+
+    const replyCase = BEHAVIOR_EVAL_CASES.find(c => c.replyCheck !== undefined)!
+    expect(() => runDatasetPreflightChecks([{
+      ...replyCase,
+      goldFixture: { ...replyCase.goldFixture, goldFinalText: '' },
+    }])).toThrow(/reply=\[/)
+
+    const strippedCases = Object.fromEntries(
+      Object.entries(baseline.summary.cases).map(([id, entry]) => [
+        id,
+        Object.fromEntries(Object.entries(entry).filter(([k]) => k !== 'totalTokens' && k !== 'avgSteps')),
+      ]),
+    )
+    const missingMetricsBaseReport = buildBehaviorEvalReport({
+      behaviorCases: cases,
+      trials: makeTrials(1).map((tr, idx) => idx === 0 ? { ...tr, outcome: 0 as const, trialError: 'timeout' } : tr),
+      preflight,
+      triplet,
+      repeat: 3,
+      mode: 'mock',
+      baselineReport: { ...baseline, summary: { ...baseline.summary, cases: strippedCases } },
+    })
+    expect(missingMetricsBaseReport.comparison?.efficiencyDelta.baselineAvgSteps).toBe(0)
+    expect(missingMetricsBaseReport.comparison?.efficiencyDelta.baselineTotalTokens).toBe(0)
   })
 })
 

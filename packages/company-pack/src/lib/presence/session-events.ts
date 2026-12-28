@@ -9,6 +9,8 @@
  *   的 `source.kind === 'subagent-settled'` + `source.senderSessionId` + `source.stopReason`。
  */
 
+import { isFailureTerminal } from './presence-status.ts'
+
 /**
  * 全部真实挂载的委派派发工具（`companySessionPulse` 与 `companyTurnSummary` 唯一事实源，零幽灵工具名）。
  */
@@ -236,7 +238,7 @@ export function subagentSettledIsFailure(data: SessionEventDataLike | null | und
   const source = data?.source ?? data?.message?.source
   if (source?.kind !== 'subagent-settled') return false
   const reason = source.stopReason ?? source.outcome
-  if (reason === 'error' || reason === 'failed' || reason === 'aborted' || reason === 'refusal' || reason === 'max-tokens') {
+  if (isFailureTerminal(reason)) {
     return true
   }
   const summary = typeof source.summary === 'string' ? source.summary : ''

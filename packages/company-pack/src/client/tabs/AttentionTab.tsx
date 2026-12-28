@@ -32,7 +32,7 @@ import {
   type LivePending,
 } from '../../lib/presence/attention.ts'
 import { shortSessionId } from '../../lib/shared/text.ts'
-import { collectNonCompanySessionIds, expandArchivedSessionIds, filterLivePendingByWorkspace, mergeSessionProjectionValues, readCompanyPulse, sessionCwdOf, useArchivedSessionSet } from '../contract/workspace-text.ts'
+import { collectNonCompanySessionIds, expandArchivedSessionIds, filterLivePendingByWorkspace, readCompanyPulse, readSessionProjectionValues, sessionCwdOf, useArchivedSessionSet } from '../contract/workspace-text.ts'
 import { PanelFrame, type PanelFrameProps } from '../contract/PanelFrame.tsx'
 import { ATTENTION_KEYS, formatAttentionWhat } from '../contract/attention-format.ts'
 
@@ -213,11 +213,11 @@ export function AttentionTab(props: AttentionTabProps) {
     // 工作区未就绪（candidates.ok=false）时只扫 lead 自己与它的子代理（fail-closed：不扫兄弟会话）；
     // lead 自身属于本会话，不存在跨盘越界，共享 attention 源在 unknown 时也仍扫 base。
     const baseIds = byId[leadId]?.blank === true ? [] : [String(leadId)]
-    const roots = [...new Set([...baseIds, ...(candidates.ok ? candidates.ids : [])])]
+    const roots = [...new Set([...baseIds, ...(candidates.ok ? candidates.items : [])])]
       .filter(id => !excludedSet.has(id))
     // BUG-1249：子代理目标同样要有总上限，截掉的个数进边界；否则超大 catalog 树可拉起无界的 page 调用。
     const subTargets = subagentHistoryTargetsBounded(byId, projectionsBySession, roots, excludedSet, HISTORY_SCAN_CAP)
-    return { targets: [...roots, ...subTargets.targets], subagentsCapped: subTargets.capped }
+    return { targets: [...roots, ...subTargets.items], subagentsCapped: subTargets.capped }
   }, [candidates, byId, projectionsBySession, leadId, excludedSet])
   const scanTargets = scanPlan.targets
   const hist = history ?? EMPTY_PENDING_HISTORY
@@ -229,15 +229,7 @@ export function AttentionTab(props: AttentionTabProps) {
   const historyKey = scanTargets
     .map((target) => {
       const id = typeof target === 'string' ? target : target.id
-      const entry = byId[id as SessionId] as { readonly projectionValues?: Readonly<Record<string, unknown>> } | undefined
-      const projMap = projectionsBySession as Readonly<
-        Record<string, { readonly values?: Readonly<Record<string, unknown>> } | undefined>
-      > | undefined
-      const projBag = projMap?.[id]
-      const values = mergeSessionProjectionValues(
-        projBag?.values,
-        entry?.projectionValues,
-      )
+      const values = readSessionProjectionValues({ byId, projectionsBySession }, id)
       const pulse = readCompanyPulse(values)?.revision ?? 0
       return `${historyTargetKey(target)}@${String(pulse)}`
     })

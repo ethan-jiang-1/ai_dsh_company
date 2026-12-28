@@ -900,6 +900,10 @@ export const zh = {
   'hq.fourBuckets.outbound.rejected': '建议已拒绝',
   'hq.execSuggestRule': '提建议',
   'resource.motion.techMetaSummary': '技术元信息与分项检核',
+  'resource.role.recentTruncated': '仅显示最近 {shown} 场参与动议（共 {total} 场）。',
+  'resource.motion.citationsTruncated': '仅列出前 {shown} 处草稿引用（共 {total} 处）。',
+  'hq.pulse.truncated': '公司脉搏文件过大已截断，暂未显示统计；请检查 .dsh-company/collaboration-pulse.json。',
+  'hq.interface.titlesCapped': '公开标题已达上限，另有 {count} 条未在此名片展开。',
 } as const
 
 /** 本命名空间的 key 联合。 */
@@ -1795,6 +1799,10 @@ export const en: Record<CompanyKey, string> = {
   'hq.fourBuckets.outbound.rejected': 'Suggestion rejected',
   'hq.execSuggestRule': 'Suggest rule',
   'resource.motion.techMetaSummary': 'Technical metadata & granular checks',
+  'resource.role.recentTruncated': 'Showing the {shown} most recent motions (out of {total}).',
+  'resource.motion.citationsTruncated': 'Showing the first {shown} draft citations (out of {total}).',
+  'hq.pulse.truncated': 'The company pulse file was truncated and stats are hidden for now. Check .dsh-company/collaboration-pulse.json.',
+  'hq.interface.titlesCapped': 'Public title limit reached; {count} additional title(s) are not listed on this card.',
 }
 
 declare module '@deepseek-ai/dsh-client-ui-slots/client' {

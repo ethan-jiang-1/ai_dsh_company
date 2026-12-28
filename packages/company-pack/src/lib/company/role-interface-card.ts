@@ -6,11 +6,13 @@
 import type { CultivationRecord } from '../cultivation/cultivation-record.ts'
 import { splitFrontmatter } from '../docs/markdown-shape.ts'
 import { isRoleId, type RoleId } from '../shared/role-copy.ts'
+import { takeBounded } from '../shared/bounded.ts'
 
 export interface RoleInterfaceCard {
   readonly role: RoleId
   readonly adoptedRules: number
   readonly publicTitles: readonly string[]
+  readonly publicTitlesCapped?: number
 }
 
 const MAX_PUBLIC_TITLES = 100
@@ -28,31 +30,39 @@ export function deriveRoleInterfaceCardFromRecords(
   const active = records.filter(
     record => record.status === 'adopted' && record.targetRole === role && record.revokedAt === undefined,
   )
-  const publicTitles: string[] = []
+  const allTitles: string[] = []
   for (const record of active) {
     if (record.publicTitle !== true) continue
     const title = singleLine(record.expectation)
     if (title === '') continue
-    publicTitles.push(title)
-    if (publicTitles.length >= MAX_PUBLIC_TITLES) break
+    allTitles.push(title)
   }
+  const bounded = takeBounded(allTitles, MAX_PUBLIC_TITLES)
   return {
     role,
     adoptedRules: active.length,
-    publicTitles,
+    publicTitles: bounded.items,
+    ...(bounded.truncated ? { publicTitlesCapped: bounded.capped } : {}),
   }
 }
 
 /** Render a deterministic ASCII-structured Markdown document for `kb/<role>/interface.md`. */
 export function renderRoleInterfaceCard(card: RoleInterfaceCard): string {
-  const titles = card.publicTitles
+  const cleanTitles = card.publicTitles
     .map(singleLine)
     .filter(title => title !== '')
-    .slice(0, MAX_PUBLIC_TITLES)
+  const bounded = takeBounded(cleanTitles, MAX_PUBLIC_TITLES)
+  const titles = bounded.items
+  const rawPriorCapped = card.publicTitlesCapped
+  const priorCapped = rawPriorCapped !== undefined && Number.isFinite(rawPriorCapped)
+    ? Math.max(0, Math.floor(rawPriorCapped))
+    : 0
+  const totalCapped = priorCapped + bounded.capped
   const lines = [
     '---',
     `role: ${card.role}`,
     `adoptedRules: ${String(Math.max(0, Math.floor(card.adoptedRules)))}`,
+    ...(totalCapped > 0 ? [`publicTitlesCapped: ${String(Math.floor(totalCapped))}`] : []),
     '---',
     '',
     `# Role interface card: ${card.role}`,
@@ -90,8 +100,17 @@ export function parseRoleInterfaceCard(raw: string | null | undefined): RoleInte
   const adoptedRules = Number(countRaw)
   if (!Number.isSafeInteger(adoptedRules) || adoptedRules < 0) return null
 
+  const cappedRaw = fields.get('publicTitlesCapped')
+  let frontmatterCapped = 0
+  if (cappedRaw !== undefined) {
+    if (!/^\d+$/.test(cappedRaw)) return null
+    const parsedCapped = Number(cappedRaw)
+    if (!Number.isSafeInteger(parsedCapped) || parsedCapped < 0) return null
+    frontmatterCapped = parsedCapped
+  }
+
   const body = split.body
-  const publicTitles: string[] = []
+  const allTitles: string[] = []
   let inTitles = false
   for (const rawLine of body.split(/\r?\n/)) {
     const trimmed = rawLine.trim()
@@ -106,9 +125,15 @@ export function parseRoleInterfaceCard(raw: string | null | undefined): RoleInte
     if (!inTitles) continue
     if (trimmed.startsWith(TITLE_ITEM_PREFIX)) {
       const title = singleLine(trimmed.slice(TITLE_ITEM_PREFIX.length))
-      if (title !== '') publicTitles.push(title)
-      if (publicTitles.length >= MAX_PUBLIC_TITLES) break
+      if (title !== '') allTitles.push(title)
     }
   }
-  return { role, adoptedRules, publicTitles }
+  const bounded = takeBounded(allTitles, MAX_PUBLIC_TITLES)
+  const totalCapped = Math.max(frontmatterCapped, bounded.capped)
+  return {
+    role,
+    adoptedRules,
+    publicTitles: bounded.items,
+    ...(totalCapped > 0 ? { publicTitlesCapped: totalCapped } : {}),
+  }
 }

@@ -374,6 +374,7 @@ export function HqExecutiveWallSection({
   fourBuckets,
   interfaceCards,
   truncatedInterfaces,
+  cappedInterfaceTitles = {},
   primaryId,
   primarySessionId,
   primaryWorkspaceId,
@@ -399,6 +400,7 @@ export function HqExecutiveWallSection({
   readonly fourBuckets: ReturnType<typeof deriveFourBuckets>
   readonly interfaceCards: Readonly<Partial<Record<RoleId, RoleInterfaceCard>>>
   readonly truncatedInterfaces: readonly RoleId[]
+  readonly cappedInterfaceTitles?: Readonly<Partial<Record<RoleId, number>>> | undefined
   readonly primaryId: SessionId | undefined
   readonly primarySessionId: SessionId | undefined
   readonly primaryWorkspaceId: string | undefined
@@ -487,6 +489,11 @@ export function HqExecutiveWallSection({
                   {truncatedInterfaces.includes(roleId) ? (
                     <div className={cx(primitivesCss['wk-meta'])} data-hq-interface-truncated={roleId}>
                       {t('hq.interface.truncated', { limit: INTERFACE_CARD_READ_LIMIT })}
+                    </div>
+                  ) : null}
+                  {(cappedInterfaceTitles[roleId] ?? 0) > 0 ? (
+                    <div className={cx(primitivesCss['wk-meta'])} data-hq-interface-titles-capped={roleId}>
+                      {t('hq.interface.titlesCapped', { count: cappedInterfaceTitles[roleId] ?? 0 })}
                     </div>
                   ) : null}
                   {interfaceCards[roleId].publicTitles.length > 0 ? (

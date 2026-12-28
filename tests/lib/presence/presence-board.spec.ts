@@ -19,6 +19,7 @@ import {
   activityFromEvents,
   diffActivity,
   displayNameFor,
+  isFailureTerminal,
   memberNames,
   presenceFromEvents,
   presenceStatusFromPhase,
@@ -662,6 +663,11 @@ describe('BUG-1034/1036：原型键隔离（session-events / presence）', () =>
     expect(se.backgroundWorkflowResult({ message: { content: [{ type: 'text', text: 'workflow started in the background as job j1' }] } })).toEqual({ background: true })
     expect(se.backgroundWorkflowResult({ message: { content: [{ type: 'text', text: 'ok' }] } })).toBeNull()
     expect(se.subagentSettledIsFailure({ source: { kind: 'subagent-settled', stopReason: 'aborted' } })).toBe(true)
+    expect(se.subagentSettledIsFailure({ source: { kind: 'subagent-settled', stopReason: 'interrupted' } })).toBe(true)
+    expect(se.subagentSettledIsFailure({ source: { kind: 'subagent-settled', stopReason: 'lost' } })).toBe(true)
+    expect(se.subagentSettledIsFailure({ message: { source: { kind: 'subagent-settled', outcome: 'failed' } } })).toBe(true)
+    expect(se.subagentSettledChildId({ message: { source: { kind: 'subagent-settled', senderSessionId: 'kid-msg' } } })).toBe('kid-msg')
+    expect(se.subagentSettledChildId({ source: { kind: 'other' } })).toBe('')
     expect(se.subagentSettledIsFailure({ source: { kind: 'subagent-settled', summary: 'Task timed out waiting' } })).toBe(true)
     expect(se.subagentSettledIsFailure({ source: { kind: 'other' } })).toBe(false)
     expect(se.normalizeSeatRoleId('team/vp-eng:review')).toBe('vp-eng')
@@ -671,5 +677,31 @@ describe('BUG-1034/1036：原型键隔离（session-events / presence）', () =>
     expect(se.extractDelegationCallMeta('spawn_teammate', { arguments: JSON.stringify({ name: 'cfo', description: 'audit' }) })).toMatchObject({ roleId: 'cfo', label: 'audit', mode: 'continuable' })
     expect(se.extractDelegationCallMeta('subagent', { arguments: '{bad' })).toEqual({ mode: 'unknown' })
     expect(se.extractDelegationCallMeta('subagent', { arguments: { preset: 'coo', title: 'ops' } })).toMatchObject({ roleId: 'coo', label: 'ops', mode: 'unknown' })
+  })
+
+  it('W1A：synthesizeTeamViewFromCatalog 与 isFailureTerminal 统一识别 interrupted 与 max-tokens 为失败态', () => {
+    for (const term of ['error', 'failed', 'interrupted', 'aborted', 'lost', 'max-tokens', 'refusal']) {
+      expect(isFailureTerminal(term), `expected failure terminal: ${term}`).toBe(true)
+    }
+    expect(isFailureTerminal('completed')).toBe(false)
+    expect(isFailureTerminal(undefined)).toBe(false)
+
+    const team = synthesizeTeamViewFromCatalog({
+      leadId: 'lead-1',
+      team: { enabled: true, tasks: [] },
+      catalog: [
+        { id: 'kid-int', name: 'cfo', mode: 'continuable' },
+        { id: 'kid-max', name: 'cmo', mode: 'continuable' },
+        { id: 'kid-ok', name: 'coo', mode: 'continuable' },
+      ],
+      byId: {
+        'kid-int': { running: false, projectionValues: { companyDelegationTerminal: { lastTurnEnd: 'interrupted' } } },
+        'kid-max': { running: false, projectionValues: { companyDelegationTerminal: { lastTurnEnd: 'max-tokens' } } },
+        'kid-ok': { running: false, projectionValues: { companyDelegationTerminal: { lastTurnEnd: 'completed' } } },
+      },
+    })
+    expect(team?.members?.find(m => m.id === 'kid-int')?.phase).toBe('failed')
+    expect(team?.members?.find(m => m.id === 'kid-max')?.phase).toBe('failed')
+    expect(team?.members?.find(m => m.id === 'kid-ok')?.phase).toBe('active')
   })
 })

@@ -20,6 +20,21 @@ import { ROLE_CANONICAL, ROLE_IDS } from '../shared/role-copy.ts'
 
 export type PresenceStatus = 'running' | 'idle' | 'inactive' | 'provisioning' | 'failed' | 'unknown'
 
+/** Authoritative failure turn-end terminals shared across lib/client delegation and presence views. */
+const FAILURE_TURN_ENDS: ReadonlySet<string> = new Set([
+  'error',
+  'failed',
+  'interrupted',
+  'aborted',
+  'lost',
+  'max-tokens',
+  'refusal',
+])
+
+export function isFailureTerminal(value: unknown): boolean {
+  return typeof value === 'string' && FAILURE_TURN_ENDS.has(value)
+}
+
 export const STATUS_LABEL: Record<PresenceStatus, string> = {
   running: '执行中',
   idle: '待命',

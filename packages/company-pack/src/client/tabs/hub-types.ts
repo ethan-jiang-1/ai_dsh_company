@@ -4,6 +4,7 @@ import type { ObservableSnapshot } from '@deepseek-ai/dsh-client-store'
 import type { TabId } from '@deepseek-ai/dsh-client-ui-dockkit/client'
 import type { InjectFace, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { RoleId } from '../../lib/shared/role-copy.ts'
+import type { Bounded } from '../../lib/shared/bounded.ts'
 import type { AttentionOpenTarget, SessionPageFace } from '../contract/attention-history.ts'
 import type { AttentionRegistry } from '../contract/attention-registry.ts'
 import type { WorkspaceTextRead } from '../contract/cultivation-data.ts'
@@ -19,12 +20,8 @@ export interface LiveDraftEntry {
   readonly fileName: string
 }
 
-/** BUG-1248：过程草稿列表的边界结果（items 封顶 8；total/capped 不静默）。 */
-export interface LiveDraftList {
-  readonly items: readonly LiveDraftEntry[]
-  readonly total: number
-  readonly remaining: number
-}
+/** BUG-1248：过程草稿列表的边界结果（复用共享 Bounded<T>，items 封顶 8，capped/truncated 不静默）。 */
+export type LiveDraftList = Bounded<LiveDraftEntry>
 
 /** 成员点击与旁路深链的公共注入契约（OpsHub 使用）。 */
 export interface PresenceMemberActionProps {

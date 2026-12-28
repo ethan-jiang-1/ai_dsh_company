@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { createAttentionRegistry } from '../../../packages/company-pack/src/client/contract/attention-registry.ts'
 import { createMergedAttentionObservable } from '../../../packages/company-pack/src/client/contract/attention-source.ts'
 import {
-  streamAttention,
+  streamAttentionBounded,
   type AttentionEventLike,
 } from '../../../packages/company-pack/src/lib/presence/attention.ts'
 import type { SessionPageFace } from '../../../packages/company-pack/src/client/contract/attention-history.ts'
@@ -68,7 +68,7 @@ describe('B1-b · presentLabel 读 vendor files[].path（BUG-1216）', () => {
         arguments: JSON.stringify({ files: [{ path: '/ws/.dsh-company/deliverables/x/final.md' }] }),
       },
     }
-    const items = streamAttention([event], 'lead-1', 'CEO')
+    const items = streamAttentionBounded([event], 'lead-1', 'CEO').items
     expect(items).toHaveLength(1)
     expect(items[0]).toMatchObject({
       kind: 'completion',
@@ -85,13 +85,13 @@ describe('B1-b · presentLabel 读 vendor files[].path（BUG-1216）', () => {
       seq: 1,
       data: { name: 'present', arguments: JSON.stringify({ title: 'Audit Brief' }) },
     }
-    expect(streamAttention([legacy], 'lead-1', 'CEO')[0]?.whatToken).toEqual({ kind: 'completion', label: 'Audit Brief' })
+    expect(streamAttentionBounded([legacy], 'lead-1', 'CEO').items[0]?.whatToken).toEqual({ kind: 'completion', label: 'Audit Brief' })
     const described: AttentionEventLike = {
       type: 'tool/call',
       time: 2,
       seq: 2,
       data: { name: 'present', arguments: JSON.stringify({ files: [{ description: 'Founder note' }] }) },
     }
-    expect(streamAttention([described], 'lead-1', 'CEO')[0]?.whatToken).toEqual({ kind: 'completion', label: 'Founder note' })
+    expect(streamAttentionBounded([described], 'lead-1', 'CEO').items[0]?.whatToken).toEqual({ kind: 'completion', label: 'Founder note' })
   })
 })

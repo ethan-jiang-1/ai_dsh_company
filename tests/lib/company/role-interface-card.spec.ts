@@ -100,4 +100,26 @@ describe('role-interface-card (2B-1)', () => {
       publicTitles: ['Line one Line two Line three'],
     })
   })
+
+  it('preserves publicTitlesCapped across derive, render, and parse when exceeding 100 public titles', () => {
+    const records: CultivationRecord[] = Array.from({ length: 105 }, (_, i) =>
+      rec({ id: `r-${String(i)}`, expectation: `Rule ${String(i)}`, publicTitle: true }))
+    const derived = deriveRoleInterfaceCardFromRecords('cfo', records)
+    expect(derived.publicTitles).toHaveLength(100)
+    expect(derived.publicTitlesCapped).toBe(5)
+    expect(derived.adoptedRules).toBe(105)
+
+    const rendered = renderRoleInterfaceCard(derived)
+    expect(rendered).toContain('publicTitlesCapped: 5')
+    expect(parseRoleInterfaceCard(rendered)).toEqual(derived)
+
+    expect(parseRoleInterfaceCard('---\nrole: cfo\nadoptedRules: 105\npublicTitlesCapped: -1\n---\n')).toBeNull()
+    expect(parseRoleInterfaceCard('---\nrole: cfo\nadoptedRules: 105\npublicTitlesCapped: abc\n---\n')).toBeNull()
+    const titles105 = Array.from({ length: 105 }, (_, i) => `Title ${String(i)}`)
+    for (const badPrior of [Number.NaN, Number.POSITIVE_INFINITY]) {
+      const sanitized = renderRoleInterfaceCard({ role: 'cfo', adoptedRules: 105, publicTitles: titles105, publicTitlesCapped: badPrior })
+      expect(sanitized).toContain('publicTitlesCapped: 5')
+      expect(parseRoleInterfaceCard(sanitized)?.publicTitlesCapped).toBe(5)
+    }
+  })
 })

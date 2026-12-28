@@ -19,10 +19,9 @@ import { ROLE_COPY, type RoleId } from '../../lib/shared/role-copy.ts'
 import {
   countLiveTeamTasks,
   deriveCompanySessionStage,
-  mergeSessionProjectionValues,
   readCompanyPulse,
   useArchivedSessionSet,
-  type ProjectionBag,
+  useSessionProjectionValues,
 } from '../contract/workspace-text.ts'
 import { COMPANY_NS } from '../locales.ts'
 import { registerCompanySlot, type CompanySlotRegistryLike } from '../contract/company-slot-register.ts'
@@ -72,19 +71,6 @@ function collectSessionSubtree(
   return family
 }
 
-function useSessionChromeProjection(
-  sessionId: SessionId,
-  useSessions: SessionRowPulseHoverProps['useSessions'],
-) {
-  const liveValues = useSessions(s => (s as {
-    readonly projectionsBySession?: Readonly<Record<string, { readonly values?: ProjectionBag } | undefined>>
-  }).projectionsBySession?.[sessionId]?.values)
-  const summaryValues = useSessions(s => (s as {
-    readonly byId?: Readonly<Record<string, { readonly projectionValues?: ProjectionBag } | undefined>>
-  }).byId?.[sessionId]?.projectionValues)
-  return mergeSessionProjectionValues(liveValues, summaryValues)
-}
-
 /** 左侧会话悬停卡中的组织脉搏段（非公司、已归档与普通 CEO 纯对话静默返回 null，交还原生悬停卡）。 */
 export function SessionRowPulseHover({
   sessionId,
@@ -95,7 +81,7 @@ export function SessionRowPulseHover({
 }: SessionRowPulseHoverProps): ReactNode {
   const archivedSet = useArchivedSessionSet(useWorkspaces)
   const isArchived = archivedSet.has(String(sessionId))
-  const values = useSessionChromeProjection(sessionId, useSessions)
+  const values = useSessionProjectionValues(useSessions, sessionId)
   const presetRaw = values?.agentPreset
   const byId = useSessions(s => (s as unknown as {
     readonly byId?: Readonly<Record<string, { readonly parentId?: SessionId } | undefined>>
@@ -182,7 +168,7 @@ export function SessionRowHqMenuItem({
 }: SessionRowHqMenuItemProps): ReactNode {
   const [, setOpen] = useMenuOpenState()
   const isArchived = useArchivedSessionSet(useWorkspaces).has(String(sessionId))
-  const values = useSessionChromeProjection(sessionId, useSessions)
+  const values = useSessionProjectionValues(useSessions, sessionId)
   const isRunning = useSessions(s => (s as unknown as {
     readonly byId?: Readonly<Record<string, { readonly running?: boolean } | undefined>>
   }).byId?.[sessionId]?.running === true)

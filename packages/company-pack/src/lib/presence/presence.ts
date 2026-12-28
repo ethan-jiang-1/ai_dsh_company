@@ -11,6 +11,7 @@ import {
   PRESET_DISPLAY_NAMES,
   STATUS_LABEL,
   displayNameFor,
+  isFailureTerminal,
   presenceStatusFromPhase,
   statusLabelFor,
   taskOwnerDisplayName,
@@ -25,6 +26,7 @@ export {
   PRESET_DISPLAY_NAMES,
   STATUS_LABEL,
   displayNameFor,
+  isFailureTerminal,
   presenceStatusFromPhase,
   statusLabelFor,
   taskOwnerDisplayName,
@@ -203,7 +205,7 @@ export function synthesizeTeamViewFromCatalog(input: {
       ?? summary?.projectionValues?.companyDelegationTerminal?.lastTurnEnd
     const phase = summary?.running === true
       ? 'running'
-      : (terminal === 'error' || terminal === 'failed' || terminal === 'aborted' || terminal === 'lost' || terminal === 'refusal')
+      : isFailureTerminal(terminal)
         ? 'failed'
         : 'active'
     const catalogRole = rawName !== undefined && !AUTO_AGENT_NAME_RE.test(rawName)

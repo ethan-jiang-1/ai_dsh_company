@@ -6220,4 +6220,82 @@ describe('B3 · HQ 跨 scope 状态、错误态与席位路由（BUG-1189/1198/1
       host.remove()
     }
   })
+
+  it('W1A：collaboration-pulse.json 截断（eof=false）渲染 [data-hq-pulse-truncated]；publicTitlesCapped>0 触发 interface 截断提示', async () => {
+    const hqStore = createHqSectionStore()
+    hqStore.select('overview')
+    const viewerSeatsStore = makeMultiNodeViewer()
+    const cappedInterfaceMd = [
+      '---',
+      'role: cfo',
+      'adoptedRules: 105',
+      'publicTitlesCapped: 5',
+      '---',
+      '',
+      '# Role interface card: cfo',
+      '',
+      '## Public titles',
+      '',
+      '- Rule 1',
+    ].join('\n')
+    let pulseEof = false
+    const s = { id: 's-cfo' as SessionId, cwd: '/ws', blank: false, projectionValues: { agentPreset: 'cfo' } }
+    const render = () => createElement(CompanyHqPage, hqPageProps({
+      t: makeT(zh),
+      useHqSection: <S>(sel: (v: HqSection) => S) => sel(hqStore.store.getSnapshot()),
+      useAttentionItems: <S>(sel: (v: readonly unknown[]) => S) => sel([]),
+      selectSection: (next: HqSection) => { hqStore.select(next) },
+      returnToChat: vi.fn(),
+      openSession: vi.fn(),
+      useSessions: <S>(sel: (v: { byId: Record<string, unknown>; projectionsBySession: Record<string, unknown> }) => S) =>
+        sel({ byId: { 's-cfo': s }, projectionsBySession: {} }),
+      sessions: { retain: vi.fn(), create: vi.fn() },
+      cultivationFiles: emptyCultivationFiles(),
+      cultivationActions: () => ({ run: vi.fn(async () => ({ ok: true as const, text: 'ok' })) }),
+      followEvents: async function* () {},
+      readLedger: vi.fn(async () => ({ ok: true as const, eof: true, text: '' })),
+      readCatalog: vi.fn(async () => ({ ok: true as const, eof: true, text: '' })),
+      readWorkspaceFile: vi.fn(async (_sid: SessionId, path: string) => {
+        if (path === '.dsh-company/collaboration-pulse.json') {
+          return { ok: true as const, eof: pulseEof, text: JSON.stringify({ enabled: true, finalDocs: 2, seats: [] }) }
+        }
+        if (path === '.dsh-company/kb/cfo/interface.md') {
+          return { ok: true as const, eof: true, text: cappedInterfaceMd }
+        }
+        if (path === '.dsh-company/collaboration-inbox.json') {
+          return { ok: true as const, eof: true, text: EMPTY_INBOX }
+        }
+        return { ok: false as const, reason: 'missing' }
+      }),
+      contextSources: vi.fn(emptyContextSources),
+      openContext: vi.fn(async () => ({ ok: true as const })),
+      openFinal: vi.fn(),
+      viewerSeatsStore,
+      startupStore: createStartupStore(),
+      loadStartup: vi.fn(async () => {}),
+      saveStartup: vi.fn(async () => ({ ok: true as const })),
+      resetStartup: vi.fn(async () => ({ ok: true as const })),
+      renderSlot: () => null,
+      SessionProvider: passthroughSessionProvider,
+    }))
+    const { host, root } = await mountHq(render())
+    try {
+      expect(host.querySelector('[data-hq-pulse-truncated]')).not.toBeNull()
+      expect(host.querySelector<HTMLButtonElement>('[data-hq-pulse-toggle]')?.disabled).toBe(true)
+      hqStore.select('cultivation')
+      await act(async () => { root.render(render()); await Promise.resolve() })
+      expect(host.querySelector('[data-hq-interface-truncated="cfo"]')).toBeNull()
+      expect(host.querySelector('[data-hq-interface-titles-capped="cfo"]')?.textContent).toContain('5')
+
+      hqStore.select('overview')
+      pulseEof = true
+      await act(async () => { root.render(render()); window.dispatchEvent(new Event('focus')) })
+      await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)) })
+      expect(host.querySelector('[data-hq-pulse-truncated]')).toBeNull()
+      expect(host.querySelector<HTMLButtonElement>('[data-hq-pulse-toggle]')?.disabled).toBe(false)
+    } finally {
+      await act(async () => { root.unmount() })
+      host.remove()
+    }
+  })
 })

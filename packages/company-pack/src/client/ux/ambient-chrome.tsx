@@ -17,8 +17,7 @@ import { pendingDecisionCount, type AttentionItem } from '../../lib/presence/att
 import { ROLE_COPY, type RoleId } from '../../lib/shared/role-copy.ts'
 import {
   deriveCompanySessionStage,
-  mergeSessionProjectionValues,
-  type ProjectionBag,
+  useSessionProjectionValues,
   type SessionProjectionSnapshotLike,
 } from '../contract/workspace-text.ts'
 import type { COMPANY_NS } from '../locales.ts'
@@ -138,13 +137,7 @@ export function MotionCommandDock({
   const [open, setOpen] = useState(false)
   useEffect(() => { setOpen(false) }, [sessionId])
   const embedded = useIsEmbeddedWorkshop(sessionId)
-  const liveValues = useSessions(s => (s as {
-    readonly projectionsBySession?: Readonly<{ [id: string]: { readonly values?: ProjectionBag } | undefined }>
-  }).projectionsBySession?.[sessionId]?.values)
-  const summaryValues = useSessions(s => (s as {
-    readonly byId?: Readonly<{ [id: string]: { readonly projectionValues?: ProjectionBag } | undefined }>
-  }).byId?.[sessionId]?.projectionValues)
-  const values = mergeSessionProjectionValues(liveValues, summaryValues)
+  const values = useSessionProjectionValues(useSessions, sessionId)
   const presetRaw = values?.agentPreset
   const isBlank = useSessions(s =>
     (s.byId as Record<string, { readonly blank?: boolean } | undefined> | undefined)?.[sessionId]?.blank === true)
