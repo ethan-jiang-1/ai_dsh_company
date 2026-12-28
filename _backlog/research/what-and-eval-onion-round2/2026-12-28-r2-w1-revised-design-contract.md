@@ -93,3 +93,25 @@ R2-W1 本批只含 W1-A / W1-B / W1-C / W1-D 四片。原蓝图 R2-W1 中另外 
 - **R2-W4 部分落地（活缺陷）**：workspace-fence 拒绝文案指实际目录；`/company-settings` 引号字面值 JSON 编码对称往返；`company-hq` 3 处 ABA 改单调 scope epoch；`parsePrdHeader` 复用 `parseHeader`（去一份双解析器）；`AttentionTab` 接 switchableHistory（覆盖时删 15s 轮询）。Command Codec、其余双解析器、脉冲/Hub schema 归一等 W4 其余未做。
 - **R2-W3 部分落地**：六道旗舰 CEO 行为题 `final.md` 加业务实质 `mustMatch` 断言（并更新 gold 文本/测试最小文本）+ 固定人工抽验清单（corpus README）；Layer 1 预检、校准集重建、Tier A 原子评测等 W3 其余未做。
 - **R2-W5 未开始**。
+
+## 实施台账（2026-12-29 收口快照）
+
+| 片 | 关键 commit | 状态 |
+|---|---|---|
+| G1–G5 confidence gate | `18e62dfc` → `0615aa43` → `40096604` → `ff8e5e4c` → `1f77fffd` → `ed69bd0f` → `2628f064` → `011c1dff` → `5fb5e465` → `301e5138` → `84514b8c` | 通过（Spec 第 6 轮 / Standards 第 4 轮 BLOCKER=0） |
+| W1-A doc-budget slack WARN | `c9cbf808` | 完成 |
+| W1-B What 契约接线 | `176941c2` + `d2d5f763` | 完成 |
+| W1-C BUG 毕业账本 | `5b8cd458` + `164d96f4` | 完成 |
+| W1-D notes:for + priorBugRefsByBug | `8e3af26b` + `b59ddb9d` | 完成 |
+| W2-1 validate_deliverable | `46d33293` + `76f21b83` | 完成 |
+| W2-2 init_motion | `16808895` | 完成 |
+| W2-3 compliance-guards method 盘面 | `c76061ab` + `cf82784b` + `0a6344a8` | 完成 |
+| W2-4 productized 三方法 | `aeec086a` + `4dbfc9dd` | 完成 |
+| W3-1 旗舰 CEO 内容断言 | `679c4b26` | 完成 |
+| W3-2 人工抽验清单 | `bdad1433` | 完成 |
+| W4 活缺陷 | `a038385a`（fence 文案）· `b5d8f479`（settings 引号）· `a1dfa35c`（ABA epoch）· `713d4050`（parser 去重）· `bac26ea4`（AttentionTab sharedHistory） | 完成 |
+| 测试/登记收尾 | `78e14503` | 完成 |
+
+收口验证：`pnpm verify` exit 0（唯一预期 WARN = dist-freshness 发布产物落后）；`pnpm test` 5234 passed / 0 failed（459 files）。`pnpm test:checks` 仅既存环境 flake `dev-instance-and-probe`（SIGTERM 输出时序）不绿。
+
+未做：W2 dev-web prompt 污染、技能瘦身 + 真模型非劣效活跑；W3 Layer 1 预检、校准集重建、Tier A 原子评测、feedback 回流；W4 Command Codec、余下 schema 归一；W5 全部；W1-F..I / W1-A2。
