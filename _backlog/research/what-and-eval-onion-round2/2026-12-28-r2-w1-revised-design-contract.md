@@ -115,6 +115,6 @@ R2-W1 本批只含 W1-A / W1-B / W1-C / W1-D 四片。原蓝图 R2-W1 中另外 
 | W3-3 校准语料长度对齐 + 零剧透审计 | `36519fb7` + `e2705779` + `90f25412` | 完成 |
 | W3-4 verifier Layer 1 确定性预检 | `a7ac12e8` + `7976c9d9` | 完成 |
 
-收口验证：`pnpm verify` exit 0（唯一预期 WARN = dist-freshness 发布产物落后）；`pnpm test` 5239 passed / 0 failed（459 files）。`pnpm test:checks` 仅既存环境 flake `dev-instance-and-probe`（SIGTERM 输出时序）不绿。
+收口验证：`pnpm verify` exit 0（唯一预期 WARN = dist-freshness 发布产物落后）；`pnpm test` 5239 passed / 0 failed（459 files）。`pnpm test:checks` 仅 `dev-instance-and-probe` 一条不绿——本轮定位：本机沙箱 `/bin/ps` 报 Operation not permitted（exit 126），`verifyPidIsDshInstance` 的 ps-EPERM 回退走 lsof 时判不出 `node -e … -- dsh web` 租约子进程 → 不发 SIGTERM → 断言红；同文件未改，非本次代码回归。
 
 未做：W2 dev-web prompt 污染、技能瘦身 + 真模型非劣效活跑；W3 Tier A 原子评测、feedback 回流、live 重校、统一 ID Schema；W4 Command Codec 其余命令、余下 schema 归一；W5 全部；W1-F..I / W1-A2。
