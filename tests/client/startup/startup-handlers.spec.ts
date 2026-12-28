@@ -45,6 +45,8 @@ describe('createStartupHandlers', () => {
     // BUG-1240：字面值 auto 要引号化，不能与清空哨兵混。
     await expect(handlers.saveStartup('s-1' as SessionId, 'wiki', 'auto')).resolves.toEqual({ ok: true })
     expect(execute).toHaveBeenCalledWith('s-1', '/company-settings set wiki "auto"', [])
+    await expect(handlers.saveStartup('s-1' as SessionId, 'wiki', '"auto"')).resolves.toEqual({ ok: true })
+    expect(execute).toHaveBeenCalledWith('s-1', `/company-settings set wiki ${JSON.stringify('"auto"')}`, [])
 
     await expect(handlers.resetStartup('s-1' as SessionId)).resolves.toEqual({ ok: false, message: 'forbidden' })
   })

@@ -70,7 +70,9 @@ export function createStartupHandlers(deps: {
       return Promise.resolve({ ok: false, message: 'invalid control character in value' })
     }
     // BUG-1240：字面值 "auto" 用双引号与清空哨兵区分（host 解析后保留成真的目录名）。
-    const encoded = value === null ? 'auto' : value === 'auto' ? '"auto"' : value
+    // 2026-12-28：会被 host 误读的值（auto / 双引号包住 / 带首尾空白）一律走 JSON 字符串编码。
+    const needsQuotes = value !== null && (value === 'auto' || value !== value.trim() || value.startsWith('"') || value.endsWith('"'))
+    const encoded = value === null ? 'auto' : needsQuotes ? JSON.stringify(value) : value
     return runSettingsCommand(sessionId, `/company-settings set ${field} ${encoded}`)
   }
 

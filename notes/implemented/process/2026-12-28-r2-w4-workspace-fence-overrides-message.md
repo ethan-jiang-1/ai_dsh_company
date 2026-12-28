@@ -29,3 +29,5 @@ Status: implemented
 
 - `tests/host/fs/workspace-fence-rules.spec.ts`：records 拒绝文案含 `host-owned` 且不含 overrides；signoffs 拒绝文案不含 overrides；overrides 仍 human-owned。
 - `pnpm verify` / `pnpm typecheck` 全绿。
+
+相关：W4 [company-settings 引号往返](2026-12-28-r2-w4-company-settings-quote-roundtrip.md)。

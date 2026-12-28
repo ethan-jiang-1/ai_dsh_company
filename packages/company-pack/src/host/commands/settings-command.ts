@@ -79,8 +79,15 @@ export function parseSettingsCommand(rawInput: string): ParsedSettingsCommand {
   // BUG-1051：宿主侧同样拒绝 \r/\n/\0 控制字符穿透 startup.json。
   if (/[\r\n\u0000]/.test(raw)) return { kind: 'error', code: 'usage' }
   // BUG-1240：双引号包住的 auto 是字面目录名（不是清空哨兵）——client 对字面 auto 会发 \"auto\"。
-  const quoted = raw.length >= 2 && raw.startsWith('"') && raw.endsWith('"') ? raw.slice(1, -1) : null
-  const value = quoted !== null ? quoted : raw === 'auto' ? null : raw
+  // 2026-12-28：引号值改为 JSON 字符串编码（对称往返；字面 '"auto"' 不再被剥成 'auto'）。
+  let value: string | null
+  if (raw === 'auto') value = null
+  else if (raw.length >= 2 && raw.startsWith('"') && raw.endsWith('"')) {
+    try {
+      const parsed: unknown = JSON.parse(raw)
+      value = typeof parsed === 'string' ? parsed : raw
+    } catch { value = raw }
+  } else value = raw
   return { kind: 'set', field, value }
 }
 

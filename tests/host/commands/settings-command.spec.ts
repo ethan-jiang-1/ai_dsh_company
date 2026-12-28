@@ -92,6 +92,14 @@ describe('parseSettingsCommand', () => {
     expect(parseSettingsCommand('set wiki auto')).toEqual({ kind: 'set', field: 'wiki', value: null })
   })
 
+  it('2026-12-28：引号字面值走 JSON 编码往返（字面 "auto" 不再被剥成 auto）', () => {
+    for (const value of ['"auto"', 'auto', ' a ', 'a"b', 'x"']) {
+      expect(parseSettingsCommand(`set wiki ${JSON.stringify(value)}`)).toEqual({ kind: 'set', field: 'wiki', value })
+    }
+    expect(parseSettingsCommand('set wiki plain')).toEqual({ kind: 'set', field: 'wiki', value: 'plain' })
+    expect(parseSettingsCommand('set wiki "not json')).toEqual({ kind: 'set', field: 'wiki', value: '"not json' })
+  })
+
   it('wiki 允许空格路径，且连续空格不被折叠（值取原始剩余串）', () => {
     expect(parseSettingsCommand('set wiki /data/my wiki/index'))
       .toEqual({ kind: 'set', field: 'wiki', value: '/data/my wiki/index' })
