@@ -204,3 +204,17 @@ intent: 回应用户“一定要非常有自信才动手”的挑战，区分一
 - **Spec：BLOCKER=2** — W1-C/W1-D 的 G3 仍缺「positive graduation 真跑过 guard-red-record / coverageReport」与「已执行的 FixBites 持久化结果」；新 blocker：`guard-red-record` 的 `claims` 只数标题守卫，graduation-only 时仍会 `claims===0` 误红（rev3.1 已补并集计数）。
 - **Standards：BLOCKER=0** — 前两轮 blocker 全部 FIXED。非阻塞提醒：`ColdEscapeBugRecord` 缺 `priorBugRefs` 字段（rev3.1 已补）、blueprint 写「4 项」而合同列 5 项、blueprint 仍写「取消 SLACK_FLOOR / 恢复合理留白」（rev3.1 已改口径）。
 - **下一步**：做 positive graduation 原型（临时 fixture 跑 `guard-red-record` 与 `coverageReport`）与 executed FixBites 模拟，再复审。
+
+### P11 · graduation 正向原型（临时 worktree，未改主树）
+
+- 用 `git worktree add --detach runtime/tmp/w1c-proto HEAD` 建临时工作树；在 worktree 的 `tools/lib/repo/bug-coverage.ts` 加 `readGraduation` / `testTitleIndex` 并把 graduation 并入 `coverageReport`；`checks/gates/guard-red-record.ts` 读 graduation 校验并把有效 entry 并入 `claims`。
+- 临时 fixture：tests/demo/demo.spec.ts 有 `it('covers history bound')` + `// 负例留证 2026-12-28：… BUG-1217 …`；tests/support/bug-graduation.json 一条 entry；_backlog/_archive/fixed_bugs/BUG-1217-demo.md status 已修。
+- 实跑结果：positive → `OK guard-red-record ×1 条守卫声明`，`coverageReport total 1 covered 1`（covered id 1217，guards = tests/demo/demo.spec.ts）；no-red-record / wrong-title / dual-channel → 全部 FAIL。
+- 结论：graduation-only 正向路径、机械校验、union claims 与 coverage 计数均跑通（worktree 原型；主树未改）。
+
+### P12 · FixBites 持久化已执行模拟
+
+- 当前 cold 1,146 → fixBites 0；L0 42 张有 `priorBugRefs`；按 `priorBugRefsByBug` 持久化模拟 GC 后 fixBites = **42**（无持久化 = 0）。
+- 结论：schema 设计能把 42 个 FixBites 保留下来。
+
+**G5 第四轮复审待做**：Spec 上轮 BLOCKER=2（正向 graduation 原型、executed FixBites）已由 P11/P12 补；Standards 上轮 BLOCKER=0。**G1–G5 未全绿，不改生产代码。**
