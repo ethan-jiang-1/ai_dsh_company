@@ -31,3 +31,5 @@ Status: implemented
 ## 验证
 
 - `tests/client/` 1305 全绿（含 company-hq.spec.ts + company-hq-round3.spec.ts 77 绿）；`pnpm dup` 0 clones；`pnpm verify` / lint / typecheck 全绿。
+
+相关：W5 [company-hq.spec 拆 B3](2026-12-29-r2-w5-company-hq-spec-b3-split.md)。
