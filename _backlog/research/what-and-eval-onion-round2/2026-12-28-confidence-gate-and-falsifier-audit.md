@@ -113,6 +113,7 @@ intent: 回应用户“一定要非常有自信才动手”的挑战，区分一
 | 规则 | 原收益（一手出处） | 裸删/放宽的后果 | 需要的承接设计（尚未定稿） |
 |---|---|---|---|
 | `doc-budget` `SLACK_FLOOR = 0.2` | 2026-12-12 Note：cap 长期高于内容会诱导把决策索引抄回文档，要求 cap 随内容下调 | 文档瘦身到 80% 以下会被判红；裸删则 cap 可长期悬空 | 单向硬上界 + docs 5% headroom 保留；空置改 `WARN`/只读审计；或「同 diff 下调 cap」进审查准则。需原型 |
+| `doc-budget` `HEADROOM_FLOOR = 0.05` | commit `abb02d1e`（2026-11-10）：DSH 目标内留 ≥5% headroom（docs 非 reference 适用）；「顶格=饱和信号，处置是搬/压，不是提额」 | 删掉 → 文档顶到 100% cap 仍绿，饱和信号消失 | **保留 FAIL**（rev2/3）；39 份紧绷文档的「放宽留白」拆 W1-A2（需 cap 提额论证） |
 | `link-debt` gate | 2026-11-03 立：`md-links` 对 `snapshots/`、`runtime/`、`company-workspace/` 证据路径与冻结层直接跳过（见 `tools/lib/core/markdown-links.ts` 第 229–231、322–323 行），44 条死链曾看不见；本门把 moved/live 计数棘轮化 | `md-links` 不覆盖证据路径 → 新死链漏检 | **不能当重复门禁退役**；若为降门禁数，须把 moved 规则并入 `md-links` 并证等价 |
 | `tests/repo/budget/bug-coverage.spec.ts` + baseline | 2026-11-14：181 张已修卡哪些没有具名守卫；「具名守卫只升不降 + 新修 BUG 必须带 `BUG-nnn` 标题」 | 无具名锚点后深 Seam 承接无从自动核对 | 显式「毕业账本」：新修 BUG 须有 `BUG-nnn` 标题 **或** 指向真实深 Seam/属性测试的可机械解析 graduation 记录 |
 | `guard-red-record` gate | 2026-10-09 立：标题声称守卫 `BUG-nnn` 就必须带 `// 负例留证` 红配方（曾抓到 36 个 spec 无一处负例） | 没红配方的「守卫」可能永不能红 | 与上条同一毕业账本：graduation 记录须含可复跑红配方或指向已有红测试；不能只删门禁 |
@@ -174,6 +175,14 @@ intent: 回应用户“一定要非常有自信才动手”的挑战，区分一
 - 以 `tests/client/contract/attention-parity.property.spec.ts` 的一个标题为例：文件存在 true、标题存在 true、`// 负例留证 … BUG-1217` false、已有标题守卫 true → graduation 无效（双通道 + 无负例留证）。
 - 结论：判据可复用现有 parser 与正则；rev2 合同规定 `testTitle` 精确匹配 + 文件内负例留证 + 悬空检查 + 双通道红。
 
+### P9 · `notes:for` 按 gitCommitTime 降序模拟
+
+- `--for src/host --json` 17 hits，每篇 `git log -1 --format=%ct` 降序（tie-break file 名）→ 首条 = 2026-12-27；top 12 含最新 Note。当前顺序首条 = 2026-11-01。
+
+### P10 · FixBites 持久化数据模拟
+
+- 42 张 L0 卡 `priorBugRefs` 非空；若 `escape-stats.json` 桶加 `priorBugRefsByBug` 并由 `expandBucketRecords` 透传，则 cold 记录 `isFixBite = priorBugRefs.length>0` 可保持 true（1,146 条当前为 0）。
+
 ## 9. G5 独立双轴盲审（round 4）
 
 两路 fresh-context 只读子代理（Spec+Interrogate / Standards）对 `ff8e5e4c` 的合同与审计盲审：
@@ -182,3 +191,10 @@ intent: 回应用户“一定要非常有自信才动手”的挑战，区分一
 - **Standards：BLOCKER=5** — ① HEADROOM_FLOOR 无考古；② 毕业账本不复制 guard-red-record 防作弊；③ W1-C 无单一机械覆盖谓词、旧文档口径未同步；④ W1-D 无 G3/G4；⑤ 验收缺 gate-change-definition 完成面（同 diff Note、真树红→绿、gate-mutation、`pnpm verify && pnpm test:checks && pnpm test tests/repo/`）。
 - **Advisories**：gates-negative 仍断言空置红；「1,099 covered 不回退」基线仍是 76；W1-B 的 Note 骨架唯一家是 `notes/README.md`；`docs/policy.md` 不得链 `_backlog/`；docs/AGENTS 只剩 61B；审计状态文本自相矛盾；mtime 排序不确定；coverageReport 非毫秒级；术语「预约定 Seam」；README 仍引 G1 不复现数字与已失效的 Class 13 错桶断言；P4 计时不可复现。
 - **处置（rev2 合同）**：只删 `SLACK_FLOOR`、保留 `HEADROOM_FLOOR` FAIL；4 项蓝图未覆盖项显式拆出 W1-F..I；毕业账本改为机械判据（testTitle 精确匹配 + 文件内 `// 负例留证` + 悬空检查 + 双通道红）；W1-D 补 P6/P7 与 G4；验收补 gate-change-definition 完成面；README 数字与 Class 13 断言修正。**待重跑 G5 盲审确认 BLOCKER=0。**
+
+## 10. G5 第二轮复审（rev2 后）
+
+- **Spec：BLOCKER=3** — scope 与 HEADROOM 已修；仍开：W1-C/W1-D 的 G3 原型不足（P6/P7 只是现状测量，P8 只测了无效例）；W1-C/W1-D 的 G4 仍不完整（缺 gate owner / escape-stats schema / 可判基线）；**N1：SLACK_FLOOR 裸删无承接**。
+- **Standards：BLOCKER=3** — gate-change-definition 完成面仍缺（`gate-mutation.test.ts` 未提；W1-C 缺 verify/test:checks）；N1 同；N2：`docs/AGENTS.md:33` 同步句在 rev2 丢了。
+- **rev3 响应**：SLACK_FLOOR → 非阻塞 WARN（warn 缺席则 fail-closed）+ docs/AGENTS.md 同步；W1-C 增机械 owner（guard-red-record 读 graduation）+ gate-mutation + 实测基线；W1-D 确定 `priorBugRefsByBug` schema 与失败路径 + P9 原型；修 stale 文本（W1-A2、第 40 行、W1-F..I）。
+- **待第三轮 G5 复审确认 BLOCKER=0。**

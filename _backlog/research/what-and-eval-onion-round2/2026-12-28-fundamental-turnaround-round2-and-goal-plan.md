@@ -24,7 +24,7 @@ intent: 在零重复一轮 W0A–W2 的前提下，按 Behavioral What 契约给
 - **Schema / 硬不变量**：严格遵守 `notes/rejected/` 三条过程护栏（不建中心 Note `INDEX.md`、不删 `src/` `BUG-NNN` 注释、不加第 59 门、不往 `pre-push` 塞变异）。`link-debt.ts` 退役须证明 `md-links.ts` 覆盖等价。
 - **预约定 Seam（1 行权衡）**：`checks/gates/doc-budget.ts` + `checks/lib/backlog-liveness.ts` + `tools/lib/repo/escape-ledger.ts` + `tools/lib/repo/bug-coverage.ts`（抓门禁规则回退与假绿；不证文档语义质量；keyless 秒级）。
 - **Out of Scope**：零改动 `packages/company-pack/` 运行时与 `vendor/dsh/`。
-- **验收标准**：`pnpm verify`（门禁数 `< 58` 且 `doc-budget` 无 `SLACK_FLOOR`）、`pnpm test:checks` 与 `escape-ledger` 单测全绿；`_backlog/issues/README.md` 与 `notes/proposed/AGENTS.md` 含 4 项 Behavioral What 必填节；`CODING_STANDARDS.md` 与 `GLOSSARY.md` 接入 `close-out-definition`、`dev-loop.md` 与需求模板；`_backlog/methods/requirements-elicitation.md:39` 不再反驳 `GLOSSARY.md`。
+- **验收标准（rev3，以 [修订设计合同 rev2/3](2026-12-28-r2-w1-revised-design-contract.md) 为准）**：`pnpm verify && pnpm test:checks && pnpm test tests/repo/` 与对应单测全绿；`doc-budget` 的 `SLACK_FLOOR` 改非阻塞 WARN（`HEADROOM_FLOOR` 保留 FAIL）；`_backlog/issues/README.md` 与 `notes/README.md` 含 4 项 Behavioral What 必填节；`CODING_STANDARDS.md` 与 `GLOSSARY.md` 接入 `close-out-definition`、`dev-loop.md` 与需求模板；`_backlog/methods/requirements-elicitation.md:40` 不再反驳 `GLOSSARY.md`。
 - **rev2 范围（G5 后）**：本波拆为 W1-A..D（本批）+ W1-F..I（待设计：`_dist/安装手册.md` 解耦、`coverage-baseline` 域级地板、门禁数 `< 58`、Note 清扫）。`gate count < 58` 与 Note 净减不再属本批验收；`HEADROOM_FLOOR` 保留。见 [修订设计合同 rev2](2026-12-28-r2-w1-revised-design-contract.md)。
 
 ### R2-W2 · 产品智能体地基重构：确定性工具化 + 拆掉虚假仪式（keyless + 人工在场活跑）
