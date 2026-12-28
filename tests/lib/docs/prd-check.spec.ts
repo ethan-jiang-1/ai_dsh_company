@@ -754,3 +754,22 @@ describe('F4 blind-review blockers hardening', () => {
     expect(splitFrontmatter(crMix).present).toBe(scanDocumentDetailed(crMix).frontmatterEndOffset !== undefined)
   })
 })
+
+describe('prd-check：coverage 补测（MRD 错误路径）', () => {
+  it('opportunities 为空 → 明确报错', () => {
+    const res = validateProductDocs('```json\n{"mrd":{"opportunities":[]}}\n```', '')
+    expect(res.ok).toBe(false)
+    expect(res.errors.join('\n')).toContain('MRD opportunities 不能为空')
+  })
+
+  it('opportunity 字段缺失/非法 + evidence 非数组 → 逐条报错不崩', () => {
+    const mrd = '```json\n' + JSON.stringify({ mrd: { opportunities: [{ id: 'MR-1', evidence: 'not-array' }, 42, { id: 'MR-002', title: 't', segment: 's', pain: 'p', recommendation: 'go', evidence: [42] }] } }) + '\n```'
+    const res = validateProductDocs(mrd, '')
+    expect(res.ok).toBe(false)
+    const joined = res.errors.join('\n')
+    expect(joined).toContain('.id 必须是 MR-###')
+    expect(joined).toContain('.title 缺失')
+    expect(joined).toContain('.evidence 必须是数组')
+    expect(joined).toContain('不是对象')
+  })
+})

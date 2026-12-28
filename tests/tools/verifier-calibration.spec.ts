@@ -16,12 +16,14 @@ import {
   evaluateVerifierCalibration,
   findCalibrationDefectCategoryLeaks,
   findCalibrationLabelOrExamLeaks,
+  loadMethodCheckIds,
   loadVerifierCalibrationCorpus,
   neutralArtifactPathForMethod,
   parseVerifierVerdictText,
   validateVerifierCalibrationCorpus,
   VERIFIER_CALIBRATION_BASELINE_FILES,
   VERIFIER_CALIBRATION_CORPUS_REL,
+  VERIFIER_METHODS_REL,
 } from '../../tools/lib/eval/verifier-calibration.ts'
 
 describe('Eval Wave 3 Slice 3C: quality-loop-verifier meta-eval calibration & Youden J gate', () => {
@@ -514,5 +516,32 @@ describe('verifier calibration 补测：fail-closed 边界', () => {
     writeFileSync(join(dir, 'manifest.json'), '{}')
     const empty = loadVerifierCalibrationCorpus(root)
     expect(empty.items).toEqual([])
+  })
+})
+
+describe('W3 审计分支补全：loadMethodCheckIds 与 validate 泄漏/剧透路径', () => {
+  it('loadMethodCheckIds：缺目录 → {}；非目录项跳过；缺 SKILL.md 的包跳过；正常包读表', () => {
+    const root = mkdtempSync(join(tmpdir(), 'verifier-methods-'))
+    try {
+      expect(loadMethodCheckIds(root)).toEqual({})
+      const methodsDir = join(root, VERIFIER_METHODS_REL)
+      mkdirSync(join(methodsDir, 'pack-a'), { recursive: true })
+      mkdirSync(join(methodsDir, 'pack-empty'), { recursive: true })
+      writeFileSync(join(methodsDir, 'not-a-dir.txt'), 'x')
+      writeFileSync(join(methodsDir, 'pack-a', 'SKILL.md'), '| SA-P01 | x |\n| VV-P02 | y |\n')
+      expect(loadMethodCheckIds(root)).toEqual({ 'pack-a': ['SA-P01', 'VV-P02'] })
+    } finally { rmSync(root, { recursive: true, force: true }) }
+  })
+
+  it('validate：model-visible surface 的 label/category 泄漏与坏稿 H1 剧透都报错', () => {
+    const v = validateVerifierCalibrationCorpus({
+      items: [
+        { id: 'label-leak', title: 'some title', expectedVerdict: 'fail', defectCategory: 'hidden-unresolved-risk', content: '# some title\nbody text', rationale: 'SA-P01', methodPack: 'cal-bad-01@1.0.0' },
+        { id: 'cat-leak', title: 'another', expectedVerdict: 'fail', defectCategory: 'hidden-unresolved-risk', content: '# missing requirement\nbody text', rationale: 'SA-P01', methodPack: 'overreach-pack@1.0.0' },
+      ],
+    }, { methodCheckIds: { 'cal-bad-01': ['SA-P01'], 'overreach-pack': ['SA-P01'] } })
+    expect(v.errors.some(e => e.includes('surface leaks label/exam wording'))).toBe(true)
+    expect(v.errors.some(e => e.includes('surface leaks defect-category wording'))).toBe(true)
+    expect(v.errors.some(e => e.includes('spoils the defect'))).toBe(true)
   })
 })
