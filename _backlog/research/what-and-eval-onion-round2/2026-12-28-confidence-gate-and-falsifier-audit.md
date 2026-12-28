@@ -74,3 +74,34 @@ intent: 回应用户“一定要非常有自信才动手”的挑战，区分一
 - [CODING_STANDARDS.md](../../../CODING_STANDARDS.md) §7：拆旧规则先做理由考古；承重结论分证据级；先写下会证明自己错的观测再动手。
 - [_backlog/methods/requirements-synthesis.md](../../methods/requirements-synthesis.md)：`待落地` 前的 confidence gate（一手复核 / 理由考古 / 一次性原型 / 预注册预测）。
 - 本材料本身：研究页把「诊断」与「解法假设」分栏，不再混为一谈。
+
+## 6. G1 一手复核结果（2026-12-28 round 1）
+
+方法：在 HEAD `90688582` 上直接跑只读命令/Node 脚本，不采信转述。逐项对原报告数字做判定：✅ 一致、⚠️ 口径需修正、❌ 不复现。
+
+| # | 原断言 | 复核口径 | 实测 | 判定 |
+|---|---|---|---|---|
+| 1 | `tests → src` 直接 import 253/274（92.3%） | Node 扫 488 个 spec/test 的静态相对 import 落到 `packages/company-pack/src` 的 `.ts/.tsx`（不含 `.d.ts`） | 253/274 = 92.3% | ✅ |
+| 2 | 488 份 spec/test | `find tests` 的 `*.spec.ts(x)` + `*.test.ts` | 456 spec + 32 test = 488 | ✅ |
+| 3 | `company-hq.spec.ts` 7,094 行 | `wc -l` | 7,093 | ⚠️ 差 1 行（计数口径） |
+| 4 | 1,257 槽位守恒 | ledger.json + L0 卡 + suspended | 1,204 已修（1,146+58）+ 13 已结（11+2）+ 2 待修 + 38 跳号 = 1,257 | ✅ |
+| 5 | 30d 80.28 bugs/100 commits | `pnpm audit:escape --window-days 30` | 790 / 985 = 80.20（本轮新 commit 使非 merge 分母 +1；原 984 → 80.28） | ✅ |
+| 6 | 71.2% Note 漂移 | `pnpm notes:drift` | 178 篇（有 `Owns` 的 250 篇） | ✅ |
+| 7 | 250 篇活跃 Note | `find notes/implemented -name '*.md'` 去掉 AGENTS.md | 251 文件 − 1 AGENTS = 250 | ✅ |
+| 8 | 60.8% 管元工具 | 自算 `Owns:` 目标前缀（去 AGENTS.md 后） | 96 prod / 149 其他 / 4 unknown / 1 none | ⚠️ 与原 98/152 有 ±2 分类口径差 |
+| 9 | `_dist/安装手册.md` 125 次 / 20 次 solo | `git log` + `git show --name-only` 行数去空白比对 | 125 / 20 | ✅ |
+| 10 | `_backlog/methods/` 66.9 KB | `wc -c` | 68,056 B（本轮内化 +1,115 B 后） | ⚠️ 基线时 66,941 B 可信 |
+| 11 | 39/52 距红线 ≤300B | tsx 读 `DOC_BYTE_BUDGETS` 与有效 floor（docs 非 reference cap×0.95） | 39/52；0 份低于 80% | ✅ |
+| 12 | 6/9 `cal-bad-*` 4–7 行 202–309B | `wc -l/-c` | 6/9 | ✅ |
+| 13 | `cal-bad-02/03` 标题剧透 | head | 确认 `(Conflicting Budget)` / `(Commercial Overreach)` | ✅ |
+| 14 | 3/10 write cases target-level 内容断言；CEO 旗舰 0/6 | Node 统计 `workspaceSpec.targets` 的 `mustMatch`/`forbidMatch` | 3 个；CEO 10 题仅 1 个（`ceo-cross-func-conflict-preserve`）；4 个核心旗舰（two-piece×2、no-ghostwriting×2）零内容断言 | ⚠️「6 道旗舰」无定义，改用可复现表述 |
+| 15 | SlotTestRuntime 14/97 | `rg -l` | tests/client 内 12/97；repo-wide 14 文件（含 support、failure-classes.md） | ⚠️ 原报告是 repo-wide |
+| 16 | fast-check 0 | `rg -l` | 0 | ✅ |
+| 17 | Markdown 语料 8.74 MB / 1,001 份 | `git ls-files -z '*.md'` | 1,222 文件 / 9,041,893 B = 8.62 MiB | ❌ 不复现 |
+| 18 | 治理 TS 81,399 LOC | `find checks tools probes` 的 ts/tsx/mjs/js | 82,014 | ⚠️ 差 615（口径未对齐） |
+| 19 | 测试 LOC 148,625 | `wc -l` 456 spec | 135,401 spec + 12,736 test = 148,137 | ⚠️ 口径差 |
+| 20 | src 70,939 LOC / 274 modules | `wc` / Node | 70,939 / 274 | ✅ |
+
+**G1 结论**：核心承重数字（1,257 守恒、92.3% 直引、71.2% 漂移、30d 逃逸率、39/52 有效红线、校准坏稿 6/9、`_dist` 125/20）已一手复现；5 项需改口径，1 项（Markdown 语料 8.74 MB / 1,001）不复现、不得再作为承重数字引用。
+
+**仍未做（下一轮）**：G2 理由考古（`link-debt`、`bug-coverage`、`guard-red-record`、`coverage-baseline`、`mirror.spec.ts`、`dist-manual`/`dist-freshness`）；G3 原型/红测试/预注册预测；G4 Seam 契约；G5 盲审。
