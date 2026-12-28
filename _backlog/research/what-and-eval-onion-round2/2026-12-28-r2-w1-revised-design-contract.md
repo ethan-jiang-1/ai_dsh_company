@@ -84,3 +84,10 @@ R2-W1 本批只含 W1-A / W1-B / W1-C / W1-D 四片。原蓝图 R2-W1 中另外 
 - W1-A/B/C/D 的公开 Seam、失败路径、Schema/硬不变量、Out of Scope 已补齐（rev3）。
 - W1-F..I 与 W1-A2 已显式拆出待设计（见 §0）。
 - G5 复核：首轮 Spec BLOCKER=4 / Standards BLOCKER=5 → rev2 后 Spec 3 / Standards 3 → rev3 后 Standards 0 / Spec 2 → rev3.1 + P11/P12/P13 后**待第五轮复审**。
+
+## 实施进度（2026-12-28）
+
+- **G1–G5 通过**：Spec 第 6 轮 / Standards 第 4 轮 BLOCKER=0。
+- **R2-W1 已落地**（commit `c9cbf808` W1-A、`176941c2` W1-B、`5b8cd458` W1-C、`8e3af26b` W1-D，加盲审修复 `b59ddb9d`）：双轴盲审通过（W1-A 0/0；W1-B/C/D 修复后终审 BLOCKER=0）。W1-F..I / W1-A2 仍待设计。
+- **R2-W2 slice 1 已落地**：`validate_deliverable` 宿主工具（复用 gateToolCall）+ 测试 + Note。`init_motion`、method 盘面守卫、产品化方法补齐、技能瘦身等 W2 其余未做。
+- **R2-W3 / W4 / W5 未开始**。
