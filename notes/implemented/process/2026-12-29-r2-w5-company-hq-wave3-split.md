@@ -32,3 +32,5 @@ Status: implemented
 ## 验证
 
 - 6 个 HQ spec 77 绿、`tests/client/` 1305 全绿；`pnpm dup` 0 clones；typecheck/lint/verify 全绿。
+
+相关：W5 [wave3-b2 拆出](2026-12-29-r2-w5-company-hq-wave3-b2-split.md)。
