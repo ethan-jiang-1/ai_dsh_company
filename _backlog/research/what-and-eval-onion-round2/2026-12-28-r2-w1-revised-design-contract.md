@@ -54,7 +54,7 @@ R2-W1 本批只含 W1-A / W1-B / W1-C / W1-D 四片。原蓝图 R2-W1 中另外 
   ```
   （`redRecord` 字段取消——红配方继续由文件内 `// 负例留证 YYYY-MM-DD：… BUG-nnn …` 提供。）
 - **机械判据（全部必须同时成立）**：
-  1. `test` 是 `tests/` 下真实存在的测试文件；`testTitle` 与该文件某个 `it/test/describe` 标题逐字相等（复用 `bugGuards` 的括号配平解析器抽 title 列表，新增导出 `testTitles`）。
+  1. `test` 是 `tests/` 下真实存在的测试文件；`testTitle` 与该文件某个 `it/test/describe` 标题逐字相等（复用 `bugGuards` 的括号配平解析器抽 title 列表，新增导出 `testTitleIndex`）。
   2. 该文件含匹配 `guard-red-record` 同款正则的 `// 负例留证 YYYY-MM-DD：…BUG-nnn…`（`checks/gates/guard-red-record.ts:51-57`）。
   3. `bug` 能解析到已修卡或 ledger（同 guard-red-record 的悬空检查）。
   4. `kind` ∈ 封闭枚举；`proof` 非空；同一 BUG 不得同时出现在标题守卫与 graduation（双通道 → 红）。

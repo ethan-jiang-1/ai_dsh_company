@@ -13,7 +13,7 @@ Status: implemented
 ## 决定
 
 1. 新增 `checks/lib/bug-graduation.json`（`{schemaVersion:1, entries:[{bug, test, testTitle, kind, proof}]}`）作为毕业账本。
-2. `tools/lib/repo/bug-coverage.ts` 新增 `readGraduation` / `testTitleIndex`（单一读家）；`coverageReport` 把通过校验的 graduation entry 并入 `covered`（`guards` 合并 test 路径）；`renderCoverage` 口径句更新。
+2. `tools/lib/repo/bug-coverage.ts` 新增 `readGraduation` / `testTitleIndex` / `validateGraduation` / `redRecordPattern`（单一读家与单一谓词）；`coverageReport` 只用 `validateGraduation(root).valid` 的 entry 并入 `covered`（`guards` 合并 test 路径）；`renderCoverage` 口径句更新。
 3. `checks/gates/guard-red-record.ts` 读账本并对每条按机械判据校验：`test` 是 `tests/` 下真实测试文件、`testTitle` 与文件内 `it/test/describe` 标题逐字相等、同文件含同款 `// 负例留证 YYYY-MM-DD：… BUG-nnn …`、BUG 能解析到已修卡/ledger、`kind ∈ {property, deep-seam, architecture}`、`proof` 非空、双通道（标题守卫 + graduation）→ 红。`claims` 计数改为标题守卫 ∪ 有效 graduation（graduation-only 不因 `claims===0` 误红）。
 4. `tests/support/bug-coverage-baseline.json` 的 `covered` 基线同 diff 改为实测值（`1099`），`total` 改 `1204`，`reason` 文案同步；`tests/BUG-COVERAGE.generated.md` 用 `--write` 刷新；`tests/failure-classes.md` 与 `.agents/skills/test-asset-definition/SKILL.md` 的旧表述同步。
 5. 账本住 `checks/lib/` 而非原拟 `tests/support/`：`face-boundaries` 禁止非 tests 源引用 `tests/support/` 字面量。
@@ -35,6 +35,7 @@ Status: implemented
 - `tests/repo/budget/bug-graduation.spec.ts`：graduation 正向覆盖、`readGraduation` 缺文件/非法 JSON、`testTitleIndex`。
 - `tests/checks/bug-graduation-guard.test.ts`：graduation-only 正向 guard 绿；缺负例留证 / 错 testTitle / 双通道 / 非法 kind / 空 proof 红。
 - `tests/checks/gate-mutation.test.ts`：删 graduation kind 校验 → 非法 kind 夹具漏过。
+- 真树红→绿：临时在 `checks/lib/bug-graduation.json` 加一条 testTitle 不存在的 entry（BUG-007）→ `pnpm verify --only guard-red-record` FAIL `bug-graduation.json：BUG-007 testTitle 不存在于 tests/client/ux/company-hq.spec.ts`；还原 → PASS（见 `checks/gates/guard-red-record.ts` 头注 2026-12-28 负例留证）。
 - `tests/repo/budget/bug-coverage.spec.ts`：`tests/BUG-COVERAGE.generated.md` 与盘面一致、baseline 不回退。
 
-相关：W1-D [notes:for 与 FixBites](2026-12-28-r2-w1d-notes-for-and-fixbites.md)。
+相关：W1-D [notes:for 排序](2026-12-28-r2-w1d-notes-for-recency.md) · [FixBites 持久化](2026-12-28-r2-w1d-fixbites-persistence.md)。

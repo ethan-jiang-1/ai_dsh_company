@@ -2,7 +2,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { bugIntervalsContain, derivePrunedIds, readBacklogArchiveLedger } from '../../tools/lib/repo/backlog-ledger.ts'
-import { bugGuards, readGraduation, testTitleIndex } from '../../tools/lib/repo/bug-coverage.ts'
+import { bugGuards, validateGraduation } from '../../tools/lib/repo/bug-coverage.ts'
 import type { GateContext } from './lib/worktree-files.ts'
 
 // ── 守卫负例门禁（guard-red-record，2026-10-09 立）──────────────────────────────
@@ -16,12 +16,18 @@ import type { GateContext } from './lib/worktree-files.ts'
 //   ① **守卫声明** = 某个 `describe('…')` / `it('…')` 的**标题里带 `BUG-nnn`**。
 //   ② **事故必须可解析**：`BUG-nnn` 必须能对到 `_backlog/_archive/fixed_bugs/BUG-nnn-*.md` 真卡或 L1 `ledger.json` 已剪枝区间。
 //   ③ **每个声明必须有对应的负例留证行**：文件里存在 `// 负例留证 YYYY-MM-DD：…BUG-nnn…`。
+//   ④ **graduation 等价通道**：`checks/lib/bug-graduation.json` entry 须通过 `validateGraduation`：
+//      真 test 文件 / testTitle 逐字 / 同款负例留证 / 事故可解析 / kind ∈ {property,deep-seam,architecture} /
+//      proof 非空 / 不与标题守卫双通道。
 // 负例留证 2026-10-09（实地造红→还原→绿）：
 //   ① 新增一个 `describe('…（BUG-006）', …)` 但文件里没有对应留证行 → 红；
 //   ② 把某条留证的 BUG 编号改错（BUG-004 → BUG-009，卡不存在）→ 红（悬空编号）；
 //   ③ 把留证行整行删掉 → 红。还原 → 全绿（见 archived/2026-10-09-guard-red-record.md）。
 // 负例留证 2026-12-13（三层物理代谢）：冷账 `ledger.json` 覆盖的 `BUG-nnn` 不再判悬空；悬空 `BUG-9999` 或坏账本仍红（`tests/checks/backlog-metabolism.test.ts`）。
 // 负例留证 2026-12-20（4 位编号边界）：`BUG-1000` 留证不再误满足 `BUG-100` 声明，卡索引与声明均按数值匹配加 `(?!\d)` 边界（`tests/checks/backlog-metabolism.test.ts`）。
+// 负例留证 2026-12-28（W1-C graduation）：临时在 checks/lib/bug-graduation.json 加一条 testTitle 不存在的 entry（BUG-007）
+//   → `pnpm verify --only guard-red-record` FAIL `bug-graduation.json：BUG-007 testTitle 不存在于 ...`；还原 → PASS。
+//   tests/checks/bug-graduation-guard.test.ts 钉正向 + 8 类负向。
 export function run({ root, ok, fail }: GateContext): void {
   const fixedBugsDir = join(root, '_backlog/_archive/fixed_bugs')
   const fixedBugNums = new Set<number>()
@@ -57,52 +63,9 @@ export function run({ root, ok, fail }: GateContext): void {
       }
     }
   }
-  const graduation = readGraduation(root)
+  const graduation = validateGraduation(root)
   for (const problem of graduation.problems) problems.push(problem)
-  const titlesByFile = testTitleIndex(root)
-  let graduated = 0
-  for (const entry of graduation.entries) {
-    const bug = typeof entry?.bug === 'string' ? entry.bug : ''
-    const test = typeof entry?.test === 'string' ? entry.test : ''
-    const testTitle = typeof entry?.testTitle === 'string' ? entry.testTitle : ''
-    const kind = typeof entry?.kind === 'string' ? entry.kind : ''
-    const proof = typeof entry?.proof === 'string' ? entry.proof : ''
-    const m = /^BUG-(\d+)$/.exec(bug)
-    const num = m !== null ? Number(m[1]) : NaN
-    if (!Number.isInteger(num) || !bugCardExists(num)) {
-      problems.push(`bug-graduation.json：${bug || '(空 bug)'} 悬空（不在 fixed_bugs 也不在 ledger）`)
-      continue
-    }
-    if (!['property', 'deep-seam', 'architecture'].includes(kind)) {
-      problems.push(`bug-graduation.json：${bug} kind 非法（${kind || '(空)'}）`)
-      continue
-    }
-    if (proof.trim() === '') { problems.push(`bug-graduation.json：${bug} proof 为空`); continue }
-    if (!test.startsWith('tests/') || test.includes('..')) {
-      problems.push(`bug-graduation.json：${bug} test 必须在 tests/ 下（${test || '(空)'}）`)
-      continue
-    }
-    const id = String(num).padStart(3, '0')
-    if ((guards.get(id) ?? []).length > 0) {
-      problems.push(`bug-graduation.json：${bug} 双通道（标题守卫 + graduation 同时存在）`)
-      continue
-    }
-    const titles = titlesByFile.get(test)
-    if (titles === undefined || !titles.has(testTitle)) {
-      problems.push(`bug-graduation.json：${bug} testTitle 不存在于 ${test}`)
-      continue
-    }
-    const text = readFileSync(join(root, test), 'utf8')
-    const record = new RegExp(
-      `^\\s*//\\s*负例留证\\s+\\d{4}-\\d{2}-\\d{2}：(?:[^\\n]*\\n(?:\\s*//[^\\n]*\\n)*\\s*//)?[^\\n]*${bug}(?!\\d)`,
-      'm',
-    )
-    if (!record.test(text)) {
-      problems.push(`bug-graduation.json：${bug} 的 ${test} 缺同款 // 负例留证 行`)
-      continue
-    }
-    graduated += 1
-  }
+  const graduated = graduation.valid.length
   claims += graduated
   if (claims === 0 && problems.length === 0) {
     fail('guard-red-record', '未发现任何带 BUG-nnn 的具名守卫声明（0 守卫不得假绿）')

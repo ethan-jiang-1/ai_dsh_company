@@ -46,7 +46,7 @@
 4. **单向归因**：单跑才绿 = spec 自身缺陷；测试自负资源 teardown。
 5. **掩盖黑名单**：禁 sleep、盲扩超时、retry、整文件串行、弱化断言；retry 仅真模型档（`retry: 0` 由 `skip-budget.spec` 守卫）。诊断走 `flake-audit.ts`，不建 `.skip` quarantine。
 6. **防假绿与反向断言 fail-closed**：命令链 `set -o pipefail`；自跳过不是成本信号（新增 skip 须配「预期 N 个真跑」守卫，全跳 = 假绿）。凡断言某禁用子集为 `0`（反向/缺席守卫），前置必须断言被扫全集 `> 0`，杜绝空列表真空假绿。
-7. **prove-it-red、默认根与共享层升格**：守卫须制造回归看红、还原看绿留证。标题带 `BUG-nnn` 的用例须对到真事故卡 + 同文件带 `// 负例留证 日期：…`（`guard-red-record` 强制）。安全/围栏 spec 禁全量注入替换默认解析器，至少保留一条走真实默认生产路径的集成用例。凡根因在横切共享语义或同模块二次复发，须先收口唯一原语并交付独立真值差分（如 `mdast`）或等价类矩阵。
+7. **prove-it-red、默认根与共享层升格**：守卫须制造回归看红、还原看绿留证。`BUG-nnn` 标题或 graduation 记录须对真事故卡 + 同文件 `// 负例留证 日期：…`（`guard-red-record` 强制）。安全/围栏 spec 禁全量注入替换默认解析器，至少保留一条走真实默认生产路径的集成用例。凡根因在横切共享语义或同模块二次复发，须先收口唯一原语并交付独立真值差分（如 `mdast`）或等价类矩阵。
 8. **红/场景先行**：机制面改动 = 实现前那个测试已存在且红（红→绿）；行为/UX 面 = 场景先立（Given/When/Then + 判据点名）；口头担忧第二次提起 → 立卡或明确否决，不留复发性话题。
 9. **判据读什么，写死**：探针/审计的判据只读类型化字段（agent 正文只认 `content[].type==='text'`、路径只认 `file_path`、行为只认事件 `type`），不对整段 `data`/`arguments` 做正则；结论必须有收口凭据（`turn/end`），超时 = 无结论、不得判绿；判据要能拿同一份事件流离线复判（`--log`/`--evidence`）。
 10. **DSH 底座优先与插件双红线**：按 [failure-classes.md](../tests/failure-classes.md) 武器梯队选最低真底座，不手写假壳或留慢 E2E；组件测可见行为、不锁类名/内部 hook；凡注册必证 `dispose()` 与局部重载零残留（HMR-safety）；执行单 = [test-asset-definition](../.agents/skills/test-asset-definition/SKILL.md)。

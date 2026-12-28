@@ -1085,7 +1085,7 @@ test('doc-budget：删空置 WARN 分支 → slack 夹具 WARN 静默消失', as
   }
 })
 
-test('guard-red-record：删 graduation kind 校验 → 非法 kind 夹具漏过', async () => {
+test('guard-red-record：删 graduation 校验调用 → 非法 kind 夹具不再命中 kind 判据', async () => {
   const root = fixture({
     'tests/demo/demo.spec.ts': "// 负例留证 2026-12-28：… BUG-1217 …\nit('covers history bound', () => {})\n",
     'checks/lib/bug-graduation.json': JSON.stringify({
@@ -1094,16 +1094,16 @@ test('guard-red-record：删 graduation kind 校验 → 非法 kind 夹具漏过
     }),
     '_backlog/_archive/fixed_bugs/BUG-1217-demo.md': '---\nstatus: 已修\nopened: 2026-12-28\n---\n\n# demo\n',
   })
-  const mutKind = await mutant(
+  const mutCall = await mutant(
     'guard-red-record',
-    "if (!['property', 'deep-seam', 'architecture'].includes(kind)) {",
-    'if (false) {',
+    'const graduation = validateGraduation(root)',
+    'const graduation = { valid: [], problems: [] } as const',
   )
   try {
     assert.match(invoke(guardRedRecord, root).problems.join(), /kind 非法/)
-    assert.deepEqual(invoke(mutKind.mod, root).problems, [])
+    assert.doesNotMatch(invoke(mutCall.mod, root).problems.join(), /kind 非法/)
   } finally {
-    mutKind.cleanup()
+    mutCall.cleanup()
     rmSync(root, { recursive: true, force: true })
   }
 })

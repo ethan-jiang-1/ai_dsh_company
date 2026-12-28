@@ -369,6 +369,40 @@ test('notes:for 档内按最近 commit 时间降序（最新排前；同时间�
       'notes/implemented/feature/2026-12-20-z-new.md',
       'notes/implemented/feature/2026-11-01-a-old.md',
     ])
+    const textRes = runProbe(['--root', root, '--for', 'packages/app/index.ts'], root)
+    assert.equal(textRes.status, 0, textRes.stderr)
+    const firstBullet = textRes.stdout.split('\n').find(line => line.includes('· ['))
+    assert.ok(firstBullet?.includes('2026-12-20-z-new.md'), `文本模式首条应为最新：${String(firstBullet)}`)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('notes:for 同 commit 时间按文件路径 tie-break', () => {
+  const root = mkdtempSync(join(tmpdir(), 'notes-for-tiebreak-'))
+  try {
+    const note = (name: string): string =>
+      `# Agent Note: ${name}\n\nStatus: implemented\n\n> Owns: \`docs/contracts/demo.md\`\n`
+      + '> Pin: 无 — 测试\n> Supersedes: 无\n\n## 问题\n\n提到 `packages/app/index.ts`\n'
+    write(root, 'packages/app/index.ts', 'export const x = 1\n')
+    write(root, 'notes/implemented/feature/2026-12-20-z-new.md', note('z new'))
+    write(root, 'notes/implemented/feature/2026-12-20-a-new.md', note('a new'))
+    const git = (args: readonly string[]) => spawnSync('git', ['-C', root, ...args], {
+      encoding: 'utf8',
+      env: { ...process.env, GIT_AUTHOR_DATE: '2026-12-20T00:00:00Z', GIT_COMMITTER_DATE: '2026-12-20T00:00:00Z' },
+    })
+    assert.equal(git(['init']).status, 0)
+    assert.equal(git(['config', 'user.email', 'test@example.com']).status, 0)
+    assert.equal(git(['config', 'user.name', 'Test']).status, 0)
+    assert.equal(git(['add', '.']).status, 0)
+    assert.equal(git(['commit', '-m', 'same-time']).status, 0)
+    const res = runProbe(['--root', root, '--for', 'packages/app/index.ts', '--json'], root)
+    assert.equal(res.status, 0, res.stderr)
+    const hits = JSON.parse(res.stdout) as NotesForHit[]
+    assert.deepEqual(hits.map(h => h.file), [
+      'notes/implemented/feature/2026-12-20-a-new.md',
+      'notes/implemented/feature/2026-12-20-z-new.md',
+    ])
   } finally {
     rmSync(root, { recursive: true, force: true })
   }

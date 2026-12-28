@@ -4,9 +4,10 @@
  * 为什么：census 数「资产有多少」，guard-red-record 查「声称守卫 BUG 的 spec 有没有红配方」，
  * 但没有人回答「181 张已修卡里，哪些根本没有具名守卫」。没有这张账，资产杠杆只能靠感觉。
  *
- * 口径（保守下界）：只在 `tests/` 下的 `*.spec.ts(x)` / `tests/checks/*.test.ts` 的
- * `it/test/describe` 行里找 `BUG-<nnn>`。标题没写 BUG 的守卫不计入；所以「无守卫」是
- * **候选缺口**，不是「一定没测」。报告只做账，不自动判红。
+ * 口径（保守下界）：`tests/` 下 `*.spec.ts(x)` / `tests/checks/*.test.ts` 的 `it/test/describe`
+ * 标题里找 `BUG-<nnn>`，或 `checks/lib/bug-graduation.json` 里通过 validateGraduation 校验的
+ * graduation 记录。两者都没有的守卫不计入；所以「无守卫」是**候选缺口**，不是「一定没测」。
+ * 报告只做账，不自动判红（guard-red-record 才判红）。
  */
 import { closeSync, existsSync, openSync, readdirSync, readFileSync, readSync } from 'node:fs'
 import { join, relative } from 'node:path'
@@ -268,7 +269,7 @@ export interface BugGraduationEntry {
 
 export const BUG_GRADUATION_REL = 'checks/lib/bug-graduation.json'
 
-/** 读毕业账本（原始形状；判据在 checks/gates/guard-red-record.ts）。 */
+/** 读毕业账本并校验条目形状；语义判据见 validateGraduation（coverageReport 与 guard-red-record 共用）。 */
 export function readGraduation(root: string): { entries: readonly BugGraduationEntry[]; problems: string[] } {
   const path = join(root, BUG_GRADUATION_REL)
   if (!existsSync(path)) return { entries: [], problems: [] }
@@ -283,7 +284,97 @@ export function readGraduation(root: string): { entries: readonly BugGraduationE
     return { entries: [], problems: [`${BUG_GRADUATION_REL} 缺 entries 数组`] }
   }
   if (record.schemaVersion !== 1) return { entries: [], problems: [`${BUG_GRADUATION_REL} schemaVersion 须为 1`] }
-  return { entries: record.entries as BugGraduationEntry[], problems: [] }
+  const entries: BugGraduationEntry[] = []
+  const problems: string[] = []
+  for (const rawEntry of record.entries as unknown[]) {
+    if (rawEntry === null || typeof rawEntry !== 'object' || Array.isArray(rawEntry)) {
+      problems.push(`${BUG_GRADUATION_REL}：entry 必须是对象`)
+      continue
+    }
+    const rec = rawEntry as Record<string, unknown>
+    const fields = ['bug', 'test', 'testTitle', 'kind', 'proof'] as const
+    const bad = fields.filter(key => typeof rec[key] !== 'string')
+    if (bad.length > 0) {
+      problems.push(`${BUG_GRADUATION_REL}：entry 缺字符串字段 ${bad.join(', ')}`)
+      continue
+    }
+    entries.push({
+      bug: rec.bug as string,
+      test: rec.test as string,
+      testTitle: rec.testTitle as string,
+      kind: rec.kind as string,
+      proof: rec.proof as string,
+    })
+  }
+  return { entries, problems }
+}
+
+export function redRecordPattern(label: string): RegExp {
+  return new RegExp(
+    `^\\s*//\\s*负例留证\\s+\\d{4}-\\d{2}-\\d{2}：(?:[^\\n]*\\n(?:\\s*//[^\\n]*\\n)*\\s*//)?[^\\n]*${label}(?!\\d)`,
+    'm',
+  )
+}
+
+export interface GraduationValidation {
+  readonly valid: readonly BugGraduationEntry[]
+  readonly problems: readonly string[]
+}
+
+/** 单一机械覆盖谓词：graduation entry 必须通过全部判据才计入 covered（coverageReport 与 guard-red-record 共用）。 */
+export function validateGraduation(root: string): GraduationValidation {
+  const read = readGraduation(root)
+  if (read.problems.length > 0) return { valid: [], problems: read.problems }
+  if (read.entries.length === 0) return { valid: [], problems: [] }
+  if (!existsSync(join(root, 'tests'))) {
+    return { valid: [], problems: [`${BUG_GRADUATION_REL}：tests/ 不存在，graduation 无法校验`] }
+  }
+  const problems: string[] = []
+  const valid: BugGraduationEntry[] = []
+  const guards = bugGuards(root)
+  const titlesByFile = testTitleIndex(root)
+  const fixedIds = new Set(fixedBugs(root).map(bug => bug.id))
+  for (const entry of read.entries) {
+    const m = /^BUG-(\d+)$/.exec(entry.bug)
+    const num = m !== null ? Number(m[1]) : NaN
+    if (!Number.isInteger(num)) {
+      problems.push(`bug-graduation.json：${entry.bug} 不是合法 BUG 号`)
+      continue
+    }
+    const id = String(num).padStart(3, '0')
+    if (!fixedIds.has(id)) {
+      problems.push(`bug-graduation.json：${entry.bug} 悬空（不在已修卡也不在 ledger）`)
+      continue
+    }
+    if (!['property', 'deep-seam', 'architecture'].includes(entry.kind)) {
+      problems.push(`bug-graduation.json：${entry.bug} kind 非法（${entry.kind}）`)
+      continue
+    }
+    if (entry.proof.trim() === '') {
+      problems.push(`bug-graduation.json：${entry.bug} proof 为空`)
+      continue
+    }
+    if (!entry.test.startsWith('tests/') || entry.test.includes('..')) {
+      problems.push(`bug-graduation.json：${entry.bug} test 必须在 tests/ 下（${entry.test}）`)
+      continue
+    }
+    if ((guards.get(id) ?? []).length > 0) {
+      problems.push(`bug-graduation.json：${entry.bug} 双通道（标题守卫 + graduation 同时存在）`)
+      continue
+    }
+    const titles = titlesByFile.get(entry.test)
+    if (titles === undefined || !titles.has(entry.testTitle)) {
+      problems.push(`bug-graduation.json：${entry.bug} testTitle 不存在于 ${entry.test}`)
+      continue
+    }
+    const text = readFileSync(join(root, entry.test), 'utf8')
+    if (!redRecordPattern(entry.bug).test(text)) {
+      problems.push(`bug-graduation.json：${entry.bug} 的 ${entry.test} 缺同款 // 负例留证 行`)
+      continue
+    }
+    valid.push(entry)
+  }
+  return { valid, problems }
 }
 
 /** 所有 it/test/describe 的标题（相对路径 → 标题集合）；复用 bugGuards 的括号配平解析。 */
@@ -331,7 +422,7 @@ export function coverageReport(root: string): BugCoverageModel {
   const bugs = fixedBugs(root)
   const guards = bugGuards(root)
   const gradByBug = new Map<string, string[]>()
-  for (const entry of readGraduation(root).entries) {
+  for (const entry of validateGraduation(root).valid) {
     const m = /^BUG-(\d+)$/.exec(entry.bug)
     if (m === null) continue
     const id = String(Number(m[1])).padStart(3, '0')

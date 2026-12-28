@@ -15,7 +15,7 @@ import {
   loadBugRecords,
   loadTypeEscapeInventory,
 } from '../../tools/lib/repo/escape-ledger.ts'
-import { bugGuards } from '../../tools/lib/repo/bug-coverage.ts'
+import { bugGuards, validateGraduation } from '../../tools/lib/repo/bug-coverage.ts'
 import { parseFrontmatter } from '../../tools/lib/core/repo-markdown.ts'
 
 const args = process.argv.slice(2)
@@ -168,11 +168,21 @@ const ledger = computeEscapeRateLedger({
 })
 
 // 具名守卫率（2026-12-09 A4，FAQ 32 借鉴）：窗口内新修的缺陷里，有多少张有可机械解析的具名守卫。
-// 口径 = `it/test/describe` 标题里的 `BUG-nnn`（保守下界；无具名守卫是候选缺口，不等于零测试）。
+// 口径 = `it/test/describe` 标题里的 `BUG-nnn` 或通过 validateGraduation 的 graduation 记录（保守下界；无具名守卫是候选缺口，不等于零测试）。
 // 这一行只做账、不判红：它给「防线投入是否跟上事故」一个带分母的读数，替代"零拦截资产"这种
 // 无法归因的指标（资产—事故不是一一对应，强算会造出假结论）。
 const guards = bugGuards(ROOT)
-const guardSites = (bugId: string): string[] => guards.get(bugId.replace(/^BUG-/, '')) ?? []
+const graduationByBug = new Map<string, string[]>()
+for (const entry of validateGraduation(ROOT).valid) {
+  const id = entry.bug.replace(/^BUG-/, '')
+  const list = graduationByBug.get(id) ?? []
+  list.push(entry.test)
+  graduationByBug.set(id, list)
+}
+const guardSites = (bugId: string): string[] => {
+  const id = bugId.replace(/^BUG-/, '')
+  return [...(guards.get(id) ?? []), ...(graduationByBug.get(id) ?? [])]
+}
 // 只算真已修卡（上面的 filter 已排除撤回卡）；窗口口径 = 开卡日期（`opened`）。
 const windowFixed = bugs.filter(bug => bug.pool === 'fixed' && typeof bug.date === 'string' && bug.date >= sinceDate)
 const windowGuarded = windowFixed.filter(bug => guardSites(bug.bugId).length > 0)
@@ -189,7 +199,7 @@ else {
   console.log(
     `guard-coverage: 窗口 ${String(windowDays)} 天内按开卡日期计的真已修 ${String(windowFixed.length)} 张，具名守卫 ${String(windowGuarded.length)} 张`
     + `（${windowFixed.length === 0 ? '—' : (guardCoverage.rate ?? 0).toFixed(2)}）；承接窗口事故的守卫资产 ${String(guardAssets.size)} 个`
-    + '——口径 = it/test/describe 标题里的 BUG-nnn（保守下界）',
+    + '——口径 = it/test/describe 标题里的 BUG-nnn 或 graduation 记录（保守下界）',
   )
   console.log(
     'audit-semantics: numerator counts cards by opened date (discovery rate, mixing newly introduced defects and hunted latent backlog); '

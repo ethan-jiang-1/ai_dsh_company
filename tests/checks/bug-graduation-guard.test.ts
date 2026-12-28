@@ -10,6 +10,8 @@ interface FixtureOptions {
   readonly entryTitle?: string
   readonly kind?: string
   readonly proof?: string
+  readonly bug?: string
+  readonly test?: string
 }
 
 function fixture(opts: FixtureOptions = {}): string {
@@ -25,8 +27,8 @@ function fixture(opts: FixtureOptions = {}): string {
   writeFileSync(join(root, 'checks/lib/bug-graduation.json'), JSON.stringify({
     schemaVersion: 1,
     entries: [{
-      bug: 'BUG-1217',
-      test: 'tests/demo/demo.spec.ts',
+      bug: opts.bug ?? 'BUG-1217',
+      test: opts.test ?? 'tests/demo/demo.spec.ts',
       testTitle: opts.entryTitle ?? title,
       kind: opts.kind ?? 'property',
       proof: opts.proof ?? 'property test covers the bound',
@@ -50,19 +52,32 @@ describe('bug graduation ledger guard', () => {
     } finally { rmSync(root, { recursive: true, force: true }) }
   })
 
-  it('负向：缺负例留证 / 错 testTitle / 双通道 / 非法 kind / 空 proof → guard-red-record 红', () => {
-    const cases: Array<[string, FixtureOptions]> = [
-      ['no red record', { comment: false }],
-      ['wrong title', { entryTitle: 'not the title' }],
-      ['dual channel', { title: 'BUG-1217 covers history bound' }],
-      ['bad kind', { kind: 'vibes' }],
-      ['empty proof', { proof: '   ' }],
+  it('负向：每类非法 graduation 各自命中具体判据', () => {
+    const cases: Array<[string, FixtureOptions, RegExp]> = [
+      ['no red record', { comment: false }, /缺同款 \/\/ 负例留证 行/],
+      ['wrong title', { entryTitle: 'not the title' }, /testTitle 不存在于/],
+      ['dual channel', { title: 'BUG-1217 covers history bound' }, /双通道/],
+      ['bad kind', { kind: 'vibes' }, /kind 非法/],
+      ['empty proof', { proof: '   ' }, /proof 为空/],
+      ['missing test file', { test: 'tests/demo/missing.spec.ts' }, /testTitle 不存在于/],
+      ['dangling bug', { bug: 'BUG-9999' }, /悬空/],
+      ['test outside tests/', { test: 'checks/demo.spec.ts' }, /test 必须在 tests\/ 下/],
     ]
-    for (const [label, opts] of cases) {
+    for (const [label, opts, expected] of cases) {
       const root = fixture(opts)
       try {
-        expect(guardProblems(root).join('\n'), label).toMatch(/guard-red-record/)
+        expect(guardProblems(root).join('\n'), label).toMatch(expected)
       } finally { rmSync(root, { recursive: true, force: true }) }
     }
+  })
+
+  it('负向：畸形账本（null entry / schemaVersion 错）→ 红且不崩', () => {
+    const root = fixture()
+    try {
+      writeFileSync(join(root, 'checks/lib/bug-graduation.json'), JSON.stringify({ schemaVersion: 1, entries: [null] }))
+      expect(guardProblems(root).join('\n')).toMatch(/entry 必须是对象/)
+      writeFileSync(join(root, 'checks/lib/bug-graduation.json'), JSON.stringify({ schemaVersion: 2, entries: [] }))
+      expect(guardProblems(root).join('\n')).toMatch(/schemaVersion 须为 1/)
+    } finally { rmSync(root, { recursive: true, force: true }) }
   })
 })

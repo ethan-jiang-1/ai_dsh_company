@@ -450,8 +450,8 @@ function parseStatsBucket(
     else {
       const out: Record<string, string[]> = {}
       for (const [key, val] of Object.entries(raw)) {
-        if (!/^BUG-\d+$/.test(key)) { problems.push(`${scope}.priorBugRefsByBug.${key}: key 必须是 BUG-nnn`); continue }
-        if (!Array.isArray(val) || val.some(v => typeof v !== 'string' || !/^BUG-\d+$/.test(v))) {
+        if (!/^BUG-\d{3,}$/.test(key)) { problems.push(`${scope}.priorBugRefsByBug.${key}: key 必须是 BUG-nnn`); continue }
+        if (!Array.isArray(val) || val.some(v => typeof v !== 'string' || !/^BUG-\d{3,}$/.test(v))) {
           problems.push(`${scope}.priorBugRefsByBug.${key}: 必须为 BUG-nnn 字符串数组`); continue
         }
         out[key] = val as string[]
