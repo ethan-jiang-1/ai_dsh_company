@@ -34,3 +34,10 @@ Status: implemented
 - `tests/tools/verifier-calibration.spec.ts` 全绿；`pnpm verify` 全绿。
 
 相关：W3 [verifier Layer 1 预检](2026-12-29-r2-w3-verifier-layer1-precheck.md)。
+
+## 续记 2026-12-29：新语料后的 live 校准尝试（未取得模型回合）
+
+- 命令：`source tools/dev/env.sh && tsx checks/audit/verifier-calibration-audit.ts --live --order-swap --concurrency 3 --wall 720 --out runtime/reports/eval/2026-12-29-wave3-verifier-live.json`
+- 结果：`REJECT_FALLBACK_HUMAN_OR_CODE`，TPR 1.0 / TNR 0.0 / J 0 / 18/18 unverified，全部 `MISSING-READ`（artifact-read / method-skill），**tokens=0**、excerpt 空——这一轮模型没有产出任何回合，不能当作对 verifier 质量的结论证据。
+- 处置：不宣称 qualified；先查 provider/credential 路径再重跑；在此之前有效门 = Layer 1 确定性预检 + 固定人工抽验清单（不保留「LLM 自动把关」的合格名义）。
+- 报告落盘（gitignored）：`runtime/reports/eval/2026-12-29-wave3-verifier-live.json`。
