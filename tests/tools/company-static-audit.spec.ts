@@ -2006,6 +2006,198 @@ describe('BUG-1175 unknown-cast baseline exemption metadata governance', () => {
       rmSync(tmpDir, { recursive: true, force: true })
     }
   })
+
+  function makePruneMetaFixture(): {
+    tmpDir: string
+    castBaseRel: string
+    staticBaseRel: string
+    keptFingerprint: string
+    put: (rel: string, content: string) => void
+    readMetaKeys: () => string[]
+    readCastKeys: () => string[]
+  } {
+    const tmpDir = mkdtempSync(join(tmpdir(), 'r8-cast-prune-meta-'))
+    const put = (rel: string, content: string): void => {
+      const abs = join(tmpDir, rel)
+      mkdirSync(dirname(abs), { recursive: true })
+      writeFileSync(abs, content, 'utf8')
+    }
+    put('tests/clean.spec.ts', 'export const ok = true\n')
+    put('packages/company-pack/src/kept.ts', 'export const kept = (1) as unknown\n')
+    const [keptCast] = scanUnknownCasts(tmpDir)
+    expect(keptCast).toBeDefined()
+    const keptFingerprint = keptCast?.fingerprint ?? ''
+    const castBaseRel = 'checks/lib/no-unknown-casts-baseline.json'
+    const staticBaseRel = 'checks/lib/static-audit-baselines.json'
+    put(castBaseRel, `${JSON.stringify({
+      'packages/company-pack/src/kept.ts': { [keptFingerprint]: 1 },
+      'packages/company-pack/src/removed.ts': { ['b'.repeat(64)]: 1 },
+    }, null, 2)}\n`)
+    put(staticBaseRel, `${JSON.stringify({
+      srcAsUnknownAs: {},
+      srcRecordUnknown: {},
+      testAsNever: {},
+      testAsUnknownAs: {},
+      hostDirectFsAllowlist: [],
+      frozenHeaderReadAllowlist: [],
+      clientRawSlotRegisterAllowlist: [],
+      unknownCastExemptionMeta: {
+        'packages/company-pack/src/kept.ts': { reason: '存活指纹豁免', approver: 'maintainer', expiresAt: '2027-06-30' },
+        'packages/company-pack/src/removed.ts': { reason: '待删陈旧豁免', approver: 'maintainer', expiresAt: '2027-06-30' },
+      },
+    }, null, 2)}\n`)
+    const readMetaKeys = (): string[] => Object.keys(
+      (JSON.parse(readFileSync(join(tmpDir, staticBaseRel), 'utf8')) as {
+        unknownCastExemptionMeta: Record<string, { reason: string; approver: string; expiresAt: string }>
+      }).unknownCastExemptionMeta,
+    )
+    const readCastKeys = (): string[] => Object.keys(
+      JSON.parse(readFileSync(join(tmpDir, castBaseRel), 'utf8')) as Record<string, Record<string, number>>,
+    )
+    return { tmpDir, castBaseRel, staticBaseRel, keptFingerprint, put, readMetaKeys, readCastKeys }
+  }
+
+  it('未开 prune 时报 stale cast 与孤立 unknownCastExemptionMeta，且有新增 cast 时拒绝清理', () => {
+    const fx = makePruneMetaFixture()
+    try {
+      const before = runStaticAudit(fx.tmpDir, {
+        programs: [],
+        checkUnknownCasts: true,
+        unknownCastsBaselinePath: fx.castBaseRel,
+        baselinesPath: fx.staticBaseRel,
+        r4Caps: {},
+        today: '2026-12-28',
+      })
+      expect(before.violations.some(v => v.rule === 'R3:no-unknown-casts-stale')).toBe(true)
+
+      fx.put('packages/company-pack/src/added.ts', 'export const extra = (2) as unknown\n')
+      const blocked = runStaticAudit(fx.tmpDir, {
+        programs: [],
+        checkUnknownCasts: true,
+        pruneUnknownCasts: true,
+        unknownCastsBaselinePath: fx.castBaseRel,
+        baselinesPath: fx.staticBaseRel,
+        r4Caps: {},
+        today: '2026-12-28',
+      })
+      expect(blocked.violations.some(v => v.rule === 'R3:no-unknown-casts')).toBe(true)
+      expect(fx.readMetaKeys()).toHaveLength(2)
+    } finally {
+      rmSync(fx.tmpDir, { recursive: true, force: true })
+    }
+  })
+
+  it('pruneUnknownCasts 同步清理指纹与元数据陈旧键，覆盖孤立元数据与过期存活校验', () => {
+    const fx = makePruneMetaFixture()
+    try {
+      const pruned = runStaticAudit(fx.tmpDir, {
+        programs: [],
+        checkUnknownCasts: true,
+        pruneUnknownCasts: true,
+        unknownCastsBaselinePath: fx.castBaseRel,
+        baselinesPath: fx.staticBaseRel,
+        r4Caps: {},
+        today: '2026-12-28',
+      })
+      expect(pruned.violations).toEqual([])
+      expect(fx.readCastKeys()).toEqual(['packages/company-pack/src/kept.ts'])
+      expect(fx.readMetaKeys()).toEqual(['packages/company-pack/src/kept.ts'])
+
+      // stale.length === 0 但仅元数据陈旧
+      fx.put(fx.staticBaseRel, `${JSON.stringify({
+        srcAsUnknownAs: {},
+        srcRecordUnknown: {},
+        testAsNever: {},
+        testAsUnknownAs: {},
+        hostDirectFsAllowlist: [],
+        frozenHeaderReadAllowlist: [],
+        clientRawSlotRegisterAllowlist: [],
+        unknownCastExemptionMeta: {
+          'packages/company-pack/src/kept.ts': { reason: '存活指纹豁免', approver: 'maintainer', expiresAt: '2027-06-30' },
+          'packages/company-pack/src/orphan.ts': { reason: '仅元数据陈旧', approver: 'maintainer', expiresAt: '2027-06-30' },
+        },
+      }, null, 2)}\n`)
+      const orphanWarn = runStaticAudit(fx.tmpDir, {
+        programs: [],
+        checkUnknownCasts: true,
+        unknownCastsBaselinePath: fx.castBaseRel,
+        baselinesPath: fx.staticBaseRel,
+        r4Caps: {},
+        today: '2026-12-28',
+      })
+      expect(orphanWarn.violations.some(v => v.rule === 'R3:no-unknown-casts-meta' && v.message.includes('--prune'))).toBe(true)
+      const orphanPruned = runStaticAudit(fx.tmpDir, {
+        programs: [],
+        checkUnknownCasts: true,
+        pruneUnknownCasts: true,
+        unknownCastsBaselinePath: fx.castBaseRel,
+        baselinesPath: fx.staticBaseRel,
+        r4Caps: {},
+        today: '2026-12-28',
+      })
+      expect(orphanPruned.violations).toEqual([])
+      expect(fx.readMetaKeys()).toEqual(['packages/company-pack/src/kept.ts'])
+
+      // 存活文件过期元数据即便开 prune 也照常阻断
+      fx.put(fx.staticBaseRel, `${JSON.stringify({
+        srcAsUnknownAs: {},
+        srcRecordUnknown: {},
+        testAsNever: {},
+        testAsUnknownAs: {},
+        hostDirectFsAllowlist: [],
+        frozenHeaderReadAllowlist: [],
+        clientRawSlotRegisterAllowlist: [],
+        unknownCastExemptionMeta: {
+          'packages/company-pack/src/kept.ts': { reason: '过期存活豁免', approver: 'maintainer', expiresAt: '2026-01-01' },
+        },
+      }, null, 2)}\n`)
+      const stillExpired = runStaticAudit(fx.tmpDir, {
+        programs: [],
+        checkUnknownCasts: true,
+        pruneUnknownCasts: true,
+        unknownCastsBaselinePath: fx.castBaseRel,
+        baselinesPath: fx.staticBaseRel,
+        r4Caps: {},
+        today: '2026-12-28',
+      })
+      expect(stillExpired.violations.some(v => v.rule === 'R3:no-unknown-casts-meta' && v.message.includes('过期'))).toBe(true)
+    } finally {
+      rmSync(fx.tmpDir, { recursive: true, force: true })
+    }
+  })
+
+  it('传入内存态 options.baselines 且未指定 baselinesPath 时，pruneUnknownCasts 绝不覆写实仓 DEFAULT_BASELINES_PATH', () => {
+    const fx = makePruneMetaFixture()
+    const realBaselinesPath = join(ROOT, 'checks/lib/static-audit-baselines.json')
+    const realBefore = readFileSync(realBaselinesPath, 'utf8')
+    try {
+      const result = runStaticAudit(fx.tmpDir, {
+        programs: [],
+        checkUnknownCasts: true,
+        pruneUnknownCasts: true,
+        unknownCastsBaselinePath: fx.castBaseRel,
+        baselines: {
+          srcAsUnknownAs: {},
+          srcRecordUnknown: {},
+          testAsNever: {},
+          testAsUnknownAs: {},
+          hostDirectFsAllowlist: [],
+          frozenHeaderReadAllowlist: {},
+          clientRawSlotRegisterAllowlist: {},
+          unknownCastExemptionMeta: {
+            'packages/company-pack/src/kept.ts': { reason: '内存态存活豁免', approver: 'maintainer', expiresAt: '2027-06-30' },
+            'packages/company-pack/src/synthetic-orphan.ts': { reason: '内存态孤立豁免', approver: 'maintainer', expiresAt: '2027-06-30' },
+          },
+        },
+        r4Caps: {},
+        today: '2026-12-28',
+      })
+      expect(readFileSync(realBaselinesPath, 'utf8')).toBe(realBefore)
+      expect(result.violations.some(v => v.rule === 'R3:no-unknown-casts-meta' && v.file === 'packages/company-pack/src/synthetic-orphan.ts')).toBe(true)
+    } finally {
+      rmSync(fx.tmpDir, { recursive: true, force: true })
+    }
+  })
 })
 
 type RatchetMetaMap = Record<string, Record<string, { reason: string; approver: string; expiresAt: string }>>

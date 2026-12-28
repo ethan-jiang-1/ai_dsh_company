@@ -299,7 +299,9 @@ export function compareCoverage(
     // 2026-11-17 盲审 S1：`git mv old new` + `--drop old` 会让新键按 80/70 重新起算。
     // 同名新键出现时，删除不再被接受——改名必须走 --rename（地板随键迁移）。
     const baseName = path.slice(path.lastIndexOf('/') + 1)
-    const sameName = Object.keys(current).find(candidate => candidate !== path && candidate.slice(candidate.lastIndexOf('/') + 1) === baseName)
+    const sameName = Object.keys(current).find(
+      candidate => candidate !== path && !Object.hasOwn(baseFiles, candidate) && candidate.slice(candidate.lastIndexOf('/') + 1) === baseName,
+    )
     if (sameName !== undefined) {
       violations.push({ kind: 'invalid-drop', path, detail: `--drop ${path}：当前统计里有同名新键 ${sameName}——疑似改名，请用 --rename ${path}=${sameName}（地板迁移，不许按新文件重新起算）` })
     }

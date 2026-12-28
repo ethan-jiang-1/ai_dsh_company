@@ -162,7 +162,7 @@ describe('资产 lane 注册表（空间完备）', () => {
     // 全集由 checks/gates/surface-coverage.ts 用 git ls-files 判；这里守它依赖的代表路径不退登记
     //（第二轮实证：19 条 tracked 路径 unseen 时，样本判据仍绿）。
     const trackedSamples = [
-      '.gitignore', '_dist/安装手册.md', 'market-index.staged.json', 'LICENSE',
+      '.gitignore', '_dist/安装手册.md', 'market-index.staged.json', 'LICENSE', 'CODING_STANDARDS.md', 'GLOSSARY.md',
       'packages/company-pack/LICENSE', 'packages/company-pack/icon.svg', 'packages/company-pack/package.json',
       'packages/company-pack/locale/en.json', 'packages/company-pack/locale/zh.json',
       'packages/company-pack/scripts/prepack-check.mjs', 'packages/company-pack/tsconfig.json',

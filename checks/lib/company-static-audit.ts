@@ -2742,12 +2742,16 @@ export function runStaticAudit(root: string, options: StaticAuditOptions = {}): 
   }
 
   if (options.checkUnknownCasts ?? fullRepoMode) {
+    const canPruneMetaFile = options.unknownCastExemptionMeta === undefined
+      && options.baselines === undefined
+      && (options.programs === undefined || options.baselinesPath !== undefined)
     checkUnknownCastRatchet(root, violations, {
       baselinePath: options.unknownCastsBaselinePath ?? UNKNOWN_CASTS_BASELINE_REL,
       prune: options.pruneUnknownCasts === true,
       unknownCastMeta: options.unknownCastExemptionMeta !== undefined
         ? options.unknownCastExemptionMeta
         : baselines?.unknownCastExemptionMeta,
+      baselinesPath: canPruneMetaFile ? resolvedBaselinesPath : undefined,
       today: options.today,
     })
   }
@@ -2904,13 +2908,33 @@ function readUnknownCastBaseline(baselinePath: string): Record<string, Record<st
   return baseline
 }
 
+function omitKeys<T>(record: Record<string, T>, excluded: ReadonlySet<string>): Record<string, T> {
+  const out: Record<string, T> = {}
+  for (const [key, value] of Object.entries(record)) {
+    if (!excluded.has(key)) out[key] = value
+  }
+  return out
+}
+
+function pruneUnknownCastMetaFile(
+  baselinesPath: string,
+  staleMetaKeys: ReadonlySet<string>,
+): boolean {
+  const raw: unknown = JSON.parse(readFileSync(baselinesPath, 'utf8'))
+  if (!isPlainObject(raw) || !isPlainObject(raw.unknownCastExemptionMeta)) return false
+  raw.unknownCastExemptionMeta = omitKeys(raw.unknownCastExemptionMeta, staleMetaKeys)
+  writeFileSync(baselinesPath, `${JSON.stringify(raw, null, 2)}\n`, 'utf8')
+  return true
+}
+
 function checkUnknownCastRatchet(
   root: string,
   violations: StaticAuditViolation[],
-  { baselinePath, prune = false, unknownCastMeta, today }: {
+  { baselinePath, prune = false, unknownCastMeta, baselinesPath, today }: {
     baselinePath: string
     prune?: boolean
     unknownCastMeta?: Record<string, ExemptionGovernanceRecord> | undefined
+    baselinesPath?: string | undefined
     today?: string | undefined
   },
 ): void {
@@ -2952,28 +2976,38 @@ function checkUnknownCastRatchet(
       if (count > 0) stale.push({ file, fingerprint })
     }
   }
+  const canPrune = prune && added === 0
+  let effectiveBaseline = baseline
   if (stale.length > 0) {
-    if (prune && added === 0) {
+    if (canPrune) {
       writeFileSync(absBaseline, `${JSON.stringify(current, null, 2)}\n`)
-      return
-    }
-    for (const entry of stale) {
-      violations.push({
-        rule: 'R3:no-unknown-casts-stale',
-        file: entry.file,
-        line: 1,
-        col: 1,
-        message: `Retired unknown cast entry (${entry.fingerprint}) — run \`tsx checks/audit/company-static-audit.ts --prune\``,
-      })
+      effectiveBaseline = current
+    } else {
+      for (const entry of stale) {
+        violations.push({
+          rule: 'R3:no-unknown-casts-stale',
+          file: entry.file,
+          line: 1,
+          col: 1,
+          message: `Retired unknown cast entry (${entry.fingerprint}) — run \`tsx checks/audit/company-static-audit.ts --prune\``,
+        })
+      }
     }
   }
   // BUG-1175：no-unknown-casts 的逐文件指纹豁免与 allowlist 同属豁免——必须带未过期 reason/approver/expiresAt 并双向对齐。
   if (unknownCastMeta !== undefined) {
-    const metaMap = unknownCastMeta
-    const baselineFiles = Object.keys(baseline).sort()
-    const metaKeys = Object.keys(metaMap).sort()
+    let effectiveMeta = unknownCastMeta
+    const staleMetaKeys = Object.keys(unknownCastMeta).filter(key => !Object.hasOwn(effectiveBaseline, key))
+    if (canPrune && staleMetaKeys.length > 0 && baselinesPath !== undefined && existsSync(baselinesPath)) {
+      const staleSet = new Set(staleMetaKeys)
+      if (pruneUnknownCastMetaFile(baselinesPath, staleSet)) {
+        effectiveMeta = omitKeys(unknownCastMeta, staleSet)
+      }
+    }
+    const baselineFiles = Object.keys(effectiveBaseline).sort()
+    const metaKeys = Object.keys(effectiveMeta).sort()
     for (const file of baselineFiles) {
-      if (!Object.hasOwn(metaMap, file)) {
+      if (!Object.hasOwn(effectiveMeta, file)) {
         violations.push({
           rule: 'R3:no-unknown-casts-meta',
           file,
@@ -2983,18 +3017,18 @@ function checkUnknownCastRatchet(
         })
         continue
       }
-      for (const msg of validateExemptionRecord(`no-unknown-casts ${file}`, metaMap[file], today)) {
+      for (const msg of validateExemptionRecord(`no-unknown-casts ${file}`, effectiveMeta[file], today)) {
         violations.push({ rule: 'R3:no-unknown-casts-meta', file, line: 1, col: 1, message: msg })
       }
     }
     for (const key of metaKeys) {
-      if (!Object.hasOwn(baseline, key)) {
+      if (!Object.hasOwn(effectiveBaseline, key)) {
         violations.push({
           rule: 'R3:no-unknown-casts-meta',
           file: key,
           line: 1,
           col: 1,
-          message: '陈旧 unknownCastExemptionMeta 条目（基线中已无该文件；--prune 只清指纹基线不改元数据，请手动删除对应元数据键）',
+          message: '陈旧 unknownCastExemptionMeta 条目（基线中已无该文件；运行 `tsx checks/audit/company-static-audit.ts --prune` 同步清理）',
         })
       }
     }

@@ -39,7 +39,7 @@ import { repositoryRoot as ROOT } from '../../../tools/lib/core/repository-layou
 
 // 只认仓库相对字面量：`tests/` 前面是路径分隔符或标识符字符时，它是别的树里的 `…/tests/x.spec.ts`
 // （BUG-425 收口时实测：Note 里指 vendor 的 `…/plugin-manager/tests/tools.spec.ts` 曾被截成 `tests/tools.spec.ts` 判死不存）。
-const TEST_PATH = /(?<![/\w.])tests\/[A-Za-z0-9_./-]+\.spec\.ts/g
+const TEST_PATH = /(?<![/\w.])tests\/[A-Za-z0-9_./-]+\.spec\.tsx?(?![\w]|\.\w)/g
 
 /** 源码面后缀：收口为纯 `.ts` / `.tsx`（含原 markdown-shape-core）。 */
 const SOURCE_SUFFIXES = ['.ts', '.tsx']

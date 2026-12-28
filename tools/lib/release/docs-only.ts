@@ -16,6 +16,8 @@ export const DOCS_ONLY_PATTERNS = [
   /^README\.md$/,
   /^AGENTS\.md$/,
   /^CLAUDE\.md$/,
+  /^CODING_STANDARDS\.md$/,
+  /^GLOSSARY\.md$/,
 ]
 
 /**

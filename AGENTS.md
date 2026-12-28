@@ -10,7 +10,8 @@
 
 ## 开工最小路径（feature 先 Plan Mode，见 [policy §P1](docs/policy.md)）
 
-1. **地图**：[架构总纲](docs/architecture.md) · [文档入口](docs/README.md) · [源码 handoff](docs/guides/repo-handoff.md) · [文档规范](docs/AGENTS.md)（one home per fact）。
+1. **地图与词表**：[架构总纲](docs/architecture.md) · [文档入口](docs/README.md) · [源码 handoff](docs/guides/repo-handoff.md) · [文档规范](docs/AGENTS.md) · [GLOSSARY.md](GLOSSARY.md) · [CODING_STANDARDS.md](CODING_STANDARDS.md)（审查态读）。
+   - 通用工程走全局技能（`grilling`/`codebase-design`/`tdd`/`diagnosing-bugs`/`code-review`/`retro`/`writing-for-agents`），`.agents/skills/` 只留 DSH 专属定义。
 2. **owner 合同**：角色 = [presets.md](./docs/contracts/presets.md)；host/Web = [src/README](packages/company-pack/src/README.md)；文档 = [docs/AGENTS.md](docs/AGENTS.md)；新增/搬内容 = [content-charter](./docs/contracts/content-charter.md)；机制/组合 = [profile.md](./docs/contracts/profile.md)。
    - **改前查决策理由（ADR 两步）**：① 读受影响域合同的核心 `implemented/` 与全部 `rejected/`，改文件跑 `pnpm notes:for <path>`；② 默认 `rg` 搜活跃 `notes/` 并扫 `notes/rejected/` 树（`.rgignore` 屏蔽 `/notes/archived/`，考古显式查）。
 3. **验证与任务源**：最窄验证 = [tests/README.md](tests/README.md)；任务源仅用户点名 / 已批 `notes/proposed/` / 缺陷 `修复就绪`（[policy §P1-B](docs/policy.md#p1-b-缺陷材料性与修复自授权边界唯一定义家)）；判据 = [_backlog 章程](_backlog/README.md)。
@@ -58,9 +59,8 @@ source tools/dev/env.sh && tsx checks/lanes/preset.entry.ts  # preset 真挂载�
 
 ## 纪律与 vendor 铁律
 
-- **研发纪律**（沿 `vendor/dsh/AGENTS.md`）：执行链/语义审 = [dev-loop](docs/guides/dev-loop.md) + [policy](docs/policy.md)；非平凡变更同 diff 带 Note（[notes/README.md](notes/README.md)）；不自造轮子，不变量进 `checks/gates/`（封顶见 [policy §P2](docs/policy.md)）并带红→绿反证；文档字节预算 = [docs/AGENTS.md](docs/AGENTS.md)。
-- **vendor 铁律**（[policy §P0](docs/policy.md#p0-绝对铁律严禁改动-vendordsh) 最高宪章）：**`vendor/dsh/` 受控内容绝对零字节改动**（严禁为图方便或绕限制修改、打补丁或自造提交）。
-  任何调整**只能由人类下达确定性、显性化指令触发**，且**唯一手段是经 `tools/repo/sync-dsh.ts` 与上游 RC/正式版 tag 同步**（[release.md](./docs/contracts/release.md)；Agent 禁主动提议或发起升 pin）。由 `.githooks/pre-commit`、`pnpm verify`（`vendor-pin`/`vendor-clean`/`vendor-charter`）与 `.githooks/pre-push` 强制；⚠ 禁 `git clean -x`。
+- **研发纪律**（沿 `vendor/dsh/AGENTS.md`）：执行链/语义审 = [dev-loop](docs/guides/dev-loop.md) + [policy](docs/policy.md)；非平凡变更同 diff 带 Note（[notes/README.md](notes/README.md)）；不变量进既有门禁（封顶见 [policy §P2](docs/policy.md)）并带红→绿反证。
+- **vendor 铁律**（[policy §P0](docs/policy.md#p0-绝对铁律严禁改动-vendordsh)）：**`vendor/dsh/` 受控内容零字节改动**，仅人类显性指令经 `tools/repo/sync-dsh.ts` 同步上游 tag（[release.md](./docs/contracts/release.md)；Agent 禁主动提议升 pin）。由 `pre-commit` / `pnpm verify`（`vendor-pin` 等）/ `pre-push` 强守；⚠ 禁 `git clean -x`。
 
 ## vendor 簿记
 

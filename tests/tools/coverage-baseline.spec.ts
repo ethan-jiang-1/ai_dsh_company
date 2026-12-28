@@ -139,6 +139,17 @@ describe('改名 / 删除：地板必须显式迁移或删除（BUG-203）', () 
     const bypass = compareCoverage({ 'pkg/new-home/moved.ts': { statements: 85, branches: 75 } }, moved, { drops: ['pkg/old-home/moved.ts'] })
     expect(bypass.violations.map(v => v.kind)).toContain('invalid-drop')
     expect(bypass.violations.some(v => v.detail.includes('--rename'))).toBe(true)
+    // 无关的存量同名文件（已在 baseFiles 中）不得误阻合法 --drop。
+    const withUnrelatedSameName = {
+      files: {
+        'pkg/old-home/moved.ts': { statements: 100, branches: 100 },
+        'pkg/other/moved.ts': { statements: 95, branches: 90 },
+      },
+      exemptions: [],
+    }
+    const legitDrop = compareCoverage({ 'pkg/other/moved.ts': { statements: 95, branches: 90 } }, withUnrelatedSameName, { drops: ['pkg/old-home/moved.ts'] })
+    expect(legitDrop.violations).toEqual([])
+    expect(legitDrop.notes.some(note => note.includes('已显式删除'))).toBe(true)
   })
 
   it('变好只发 note（不判红），nextBaseline 保留有效豁免', () => {

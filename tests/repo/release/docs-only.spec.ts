@@ -34,8 +34,9 @@ describe('name-status -z 解析（BUG-281）', () => {
 })
 
 describe('docs-only 判据（BUG-280）', () => {
-  it('docs/notes/_backlog 与根三件是 docs-only；空 diff 不是', () => {
-    expect(docsOnlyOutputProblem('M\0docs/a.md\0M\0notes/b.md\0M\0_backlog/bugs/x.md\0M\0README.md\0')).toBeUndefined()
+  it('docs/notes/_backlog 与根五件是 docs-only；空 diff 不是', () => {
+    expect(docsOnlyOutputProblem('M\0docs/a.md\0M\0notes/b.md\0M\0_backlog/bugs/x.md\0M\0README.md\0M\0CODING_STANDARDS.md\0M\0GLOSSARY.md\0')).toBeUndefined()
+    expect(docsOnlyOutputProblem('M\0CODING_STANDARDS.md\0M\0GLOSSARY.md\0', { patterns: CI_DOCS_ONLY_PATTERNS })).toBeUndefined()
     expect(docsOnlyOutputProblem('')).toMatch(/没有文件变化/)
   })
 

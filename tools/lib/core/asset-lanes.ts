@@ -409,7 +409,7 @@ export const SURFACE_RULES: SurfaceRule[] = [
   {
     // 退役前缀（2026-11-30 启动配置并入 tools/）：这条 glob 留着只为分类**删除旧路径**的改动面，
     // 否则删旧目录里的 README 这类无配对重命名的删除会落「未分类」被 pre-push fail-closed 拦住。
-    globs: ['docs/**', 'notes/**', '_backlog/**', 'AGENTS.md', 'README.md', 'LICENSE', 'tests/README.md', 'packages/company-pack/README.md', 'packages/company-pack/AGENTS.md', '.agents/**', 'tools/dev/overlays/**', 'run/**', 'snapshots/README.md', 'CHANGELOG.md', 'runtime/README.md', 'packages/company-pack/src/README.md'],
+    globs: ['docs/**', 'notes/**', '_backlog/**', 'AGENTS.md', 'README.md', 'LICENSE', 'CODING_STANDARDS.md', 'GLOSSARY.md', 'tests/README.md', 'packages/company-pack/README.md', 'packages/company-pack/AGENTS.md', '.agents/**', 'tools/dev/overlays/**', 'run/**', 'snapshots/README.md', 'CHANGELOG.md', 'runtime/README.md', 'packages/company-pack/src/README.md'],
     coveredBy: ['verify'],
     why: '文档/指针/技能/运行配置/快照 = 结构门禁 verify 的射程（docs-only 快速路径不跑 tsc/vitest）',
   },

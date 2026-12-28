@@ -76,13 +76,11 @@
 
 **三条规矩**：① 遵循 DSH 研发流程；② 自主解决问题——先探索成熟 DSH 插件与现成载体（探索按 research 生命周期落盘）；③ REVIEW 分级——自主审先行，阶段收口以四件套拉人。
 
-**语义审（验收权分立）**：凡**问题卡归档、门禁增改、跨模块收口、P0/多卡修复批与高危四面合入前**，禁自查顶替 `审查：agent`（`backlog-liveness` 拦 `opened ≥ 2026-12-24`），须派无历史只读子代理**实跑破壁（`interrogate`）**：仅许 `runtime/tmp/` 临时复现（零改仓），仅认命令+输出（`no verified findings` 合法，零废话，守 §P3）。输入 = **`git diff` + 四判据**：
-- ① **授权/验收**：是否缩水成骨架，或把未完验收塞 `## 后果` 销账？
-- ② **合同文档**：docs 只写 now，是否同 diff 更新？
-- ③ **证据一致**：检查能证承诺性质（[testing.md §1](./testing.md)）？注释承诺的过滤真做了？
-- ④ **Note 完整**：决定、备选、后果（含缺口）、验证指针齐吗？
+**语义审（验收权分立）**：凡**问题卡归档、门禁增改、跨模块收口、P0/多卡批与高危四面合入前**，禁自查顶替 `审查：agent`（`backlog-liveness` 拦 `opened ≥ 2026-12-24`），须并行派两路无历史只读子代理盲审、分开呈报不重排（卡状态行记 `Standards+Spec`，禁写 `|`/`｜`）：
+- **Spec + Interrogate 轴**：实跑破壁（仅 `runtime/tmp/`，仅认命令+输出，`no verified findings` 合法，守 §P3），核四判据：① **授权/验收**是否缩水或塞 `## 后果` 销账；② **合同文档** now 同 diff 更新；③ **证据一致**（[testing.md §1](./testing.md)）；④ **Note 完整**。
+- **Standards 轴**：对照 [CODING_STANDARDS.md](../CODING_STANDARDS.md) 与全局 `code-review` 12 坏味道（跳过工具已查项）。
 
-blocker 未清零禁归档。**运行态模拟盲验（P-E-V）**：重型模拟与 headless 运行须由 Planner 定合同与一次性 Nonce、Executor 留痕退出、独立 Validator 只凭事实与日志反推（[pev-verification](../.agents/skills/pev-verification/SKILL.md) · [Note](../notes/implemented/process/2026-12-26-pev-blind-trace-verification.md)）。**归位**：换公司/产品要改代码 = 错层（[宪章](./contracts/content-charter.md)）。
+任一轴 blocker 未清零禁归档。**P-E-V**：重型模拟走 Planner/Executor/独立 Validator（[pev-verification](../.agents/skills/pev-verification/SKILL.md)）。**归位**：换公司要改代码 = 错层（[宪章](./contracts/content-charter.md)）。
 
 **拉人三问**：① 机器全绿；② 仅剩人判品味/心智/授权；③ 四件套备好。
 
@@ -116,6 +114,8 @@ blocker 未清零禁归档。**运行态模拟盲验（P-E-V）**：重型模拟
 | 重型模拟走 P-E-V 盲验 | `policy.md` §P5 | `tools/sim/pev-audit.ts` 查转录/清单；无口头拦闸 | 2027-06-30 · maintainer |
 | 自动化启动前写明墙钟/轮次/输出量三上限 | `policy.md` §P3 | 无全局机械强制器；靠脚本/任务前置声明与复审抽查 | 2027-06-30 · maintainer |
 
-[决定 Note](../notes/implemented/process/2026-12-25-gate-verdict-and-exemption-governance.md) · [维护杠杆与去官僚 Note](../notes/implemented/process/2026-12-26-maintenance-levers-and-skill-anti-bureaucracy.md) ·
-[三面治理与单源尺子 Note](../notes/implemented/process/2026-12-27-three-plane-rulers-single-source-and-hygiene.md) ·
-[拒机械剥号/影子预算/盲禁 void/辩论充证明 Note](../notes/rejected/process/2026-12-27-mechanical-comment-stripping-shadow-budgets-and-debate-proof.md)。
+[决定](../notes/implemented/process/2026-12-25-gate-verdict-and-exemption-governance.md) ·
+[杠杆](../notes/implemented/process/2026-12-26-maintenance-levers-and-skill-anti-bureaucracy.md) ·
+[三面](../notes/implemented/process/2026-12-27-three-plane-rulers-single-source-and-hygiene.md) ·
+[双轴与松绑](../notes/implemented/process/2026-12-28-what-and-eval-two-axis-review-and-replace-unblock.md) ·
+[否决](../notes/rejected/process/2026-12-27-mechanical-comment-stripping-shadow-budgets-and-debate-proof.md)。
