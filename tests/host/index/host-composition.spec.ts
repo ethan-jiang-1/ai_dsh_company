@@ -70,11 +70,11 @@ function mount(): { ctx: Context; tools: Map<string, unknown>; commands: Map<str
 const wait = (): Promise<void> => new Promise((resolve) => { setImmediate(resolve) })
 
 describe('Host 真实组合：注册面、dispose 与无会话守卫（R3-11）', () => {
-  it('全局注册面固定：四个工具 + 七个生产命令（/company-diagnostics 默认注册）', async () => {
+  it('全局注册面固定：六个工具 + 七个生产命令（/company-diagnostics 默认注册）', async () => {
     const { ctx, tools, commands } = mount()
     void ctx.plugin({ inject: ['tools', 'approval', 'commands'], apply: (scoped: Context) => apply(scoped, {}) })
     await wait()
-    expect([...tools.keys()].sort()).toEqual(['cultivation_propose', 'quality_loop_verdict_hash', 'request_signoff', 'workspace_doors'])
+    expect([...tools.keys()].sort()).toEqual(['cultivation_propose', 'init_motion', 'quality_loop_verdict_hash', 'request_signoff', 'validate_deliverable', 'workspace_doors'])
     expect([...commands.keys()].sort()).toEqual(['company-diagnostics', 'company-settings', 'cultivation', 'deliverables', 'delivery', 'prd', 'req'])
     await ctx.fiber.dispose()
   })
@@ -144,7 +144,7 @@ describe('Host 真实组合：注册面、dispose 与无会话守卫（R3-11）'
     const { ctx, tools, commands } = mount()
     void ctx.plugin({ inject: ['tools', 'approval', 'commands'], apply: (scoped: Context) => apply(scoped, {}) })
     await wait()
-    expect(tools.size).toBe(4)
+    expect(tools.size).toBe(6)
     await ctx.fiber.dispose()
     expect(tools.size).toBe(0)
     expect(commands.size).toBe(0)
@@ -225,7 +225,7 @@ describe('Host 真实组合：注册面、dispose 与无会话守卫（R3-11）'
       const { ctx, tools } = mount()
       void ctx.plugin({ inject: ['tools', 'approval', 'commands'], apply: (scoped: Context) => apply(scoped, {}) })
       await wait()
-      expect(tools.size).toBe(4)
+      expect(tools.size).toBe(6)
       expect(existsSync(join(env.home, '.dsh-company'))).toBe(false)
       await ctx.fiber.dispose()
     } finally {

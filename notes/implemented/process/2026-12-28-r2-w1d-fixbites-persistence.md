@@ -30,4 +30,4 @@ Status: implemented
 ## 验证
 
 - `tests/tools/backlog-ledger.spec.ts`：`rollEscapeStats → render → parse → buildPrunedColdBugsForStats → priorBugRefs` 往返、seed 再 roll 保留、非法 key 报 problem。
-- `tests/tools/backlog-gc-prior-refs.spec.ts`：`planBacklogGc` 输出 40 条 `priorBugRefsByBug`；冷记录带 `priorBugRefs` 且 `isFixBite` 为真；不含 `已结` 卡。
+- `tests/checks/backlog-gc-prior-refs.test.ts`：`planBacklogGc` 输出 40 条 `priorBugRefsByBug`；冷记录带 `priorBugRefs` 且 `isFixBite` 为真；不含 `已结` 卡。
