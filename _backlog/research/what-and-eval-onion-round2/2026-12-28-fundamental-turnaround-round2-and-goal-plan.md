@@ -20,11 +20,12 @@ intent: 在零重复一轮 W0A–W2 的前提下，按 Behavioral What 契约给
 ### R2-W1 · 松开反深化枷锁与治理减负（纯 keyless）
 
 - **Current → Desired**：`doc-budget` 双向死廊与 4 道测试棘轮阻碍删减与深化，`_dist/安装手册.md` 制造噪音提交，左端 What 锁与 `CODING_STANDARDS.md`/`GLOSSARY.md` 未接线 → 改为单向合理预算（无 `SLACK_FLOOR` 惩罚）、手册与易变本地构建解耦、左端 What 锁进真模板、引入 `BUG-nnn` 毕业承接机制并改域/Seam 级覆盖率下限、清扫漂移波次日志 Note、改良 `notes:for` 排序、修复 `escape-ledger` 遥测并退役零收益门禁使总数 **`< 58`**。
-- **失败路径 User Stories**：① 精简过期文档至 75% 容量不得触发验证红灯；② 跨午夜或仅改文档不得产生 `_dist/安装手册.md` 孤立提交；③ 用 1 条属性/状态机测试承接 10 个历史 `BUG-nnn` 时，门禁允许退役旧微测且保留可追溯锚点；④ 查目录级 `notes:for` 不得按字母顺序隐藏最新 Note；⑤ `backlog:gc` 后历史 `FixBites` 不归零、确定性宿主代码不再误入 Class 13。
+- **失败路径 User Stories**：① 精简过期文档至 75% 容量不得触发验证红灯；② 跨午夜或仅改文档不得产生 `_dist/安装手册.md` 孤立提交；③ 用 1 条属性/状态机测试承接 10 个历史 `BUG-nnn` 时，门禁允许退役旧微测且保留可追溯锚点；④ 查目录级 `notes:for` 不得按字母顺序隐藏最新 Note；⑤ `backlog:gc` 后历史 `FixBites` 不归零。
 - **Schema / 硬不变量**：严格遵守 `notes/rejected/` 三条过程护栏（不建中心 Note `INDEX.md`、不删 `src/` `BUG-NNN` 注释、不加第 59 门、不往 `pre-push` 塞变异）。`link-debt.ts` 退役须证明 `md-links.ts` 覆盖等价。
 - **预约定 Seam（1 行权衡）**：`checks/gates/doc-budget.ts` + `checks/lib/backlog-liveness.ts` + `tools/lib/repo/escape-ledger.ts` + `tools/lib/repo/bug-coverage.ts`（抓门禁规则回退与假绿；不证文档语义质量；keyless 秒级）。
 - **Out of Scope**：零改动 `packages/company-pack/` 运行时与 `vendor/dsh/`。
 - **验收标准**：`pnpm verify`（门禁数 `< 58` 且 `doc-budget` 无 `SLACK_FLOOR`）、`pnpm test:checks` 与 `escape-ledger` 单测全绿；`_backlog/issues/README.md` 与 `notes/proposed/AGENTS.md` 含 4 项 Behavioral What 必填节；`CODING_STANDARDS.md` 与 `GLOSSARY.md` 接入 `close-out-definition`、`dev-loop.md` 与需求模板；`_backlog/methods/requirements-elicitation.md:39` 不再反驳 `GLOSSARY.md`。
+- **rev2 范围（G5 后）**：本波拆为 W1-A..D（本批）+ W1-F..I（待设计：`_dist/安装手册.md` 解耦、`coverage-baseline` 域级地板、门禁数 `< 58`、Note 清扫）。`gate count < 58` 与 Note 净减不再属本批验收；`HEADROOM_FLOOR` 保留。见 [修订设计合同 rev2](2026-12-28-r2-w1-revised-design-contract.md)。
 
 ### R2-W2 · 产品智能体地基重构：确定性工具化 + 拆掉虚假仪式（keyless + 人工在场活跑）
 

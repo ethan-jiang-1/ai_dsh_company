@@ -104,7 +104,7 @@ intent: 回应用户“一定要非常有自信才动手”的挑战，区分一
 
 **G1 结论**：核心承重数字（1,257 守恒、92.3% 直引、71.2% 漂移、30d 逃逸率、39/52 有效红线、校准坏稿 6/9、`_dist` 125/20）已一手复现；5 项需改口径，1 项（Markdown 语料 8.74 MB / 1,001）不复现、不得再作为承重数字引用。
 
-**仍未做（下一轮）**：G2 理由考古（`link-debt`、`bug-coverage`、`guard-red-record`、`coverage-baseline`、`mirror.spec.ts`、`dist-manual`/`dist-freshness`）；G3 原型/红测试/预注册预测；G4 Seam 契约；G5 盲审。
+**进度**：G1 见 §6；G2 见 §7；G3 见 §8；G4 见 [R2-W1 修订设计合同 rev2](2026-12-28-r2-w1-revised-design-contract.md)；G5 见 §9（首轮 BLOCKER=4/5，rev2 修复后待复审）。
 
 ## 7. G2 理由考古（2026-12-28 round 1）
 
@@ -153,4 +153,32 @@ intent: 回应用户“一定要非常有自信才动手”的挑战，区分一
 - 结论：`validate_deliverable` 不是新判据，而是把既有 `gateToolCall` 以只读工具暴露给模型（同一 deps、同一条 `present` 判据）；不需要造第二套校验。结构化错误码/字段级 JSON 仍需设计（当前 reason 是字符串）。
 - 预注册预测：工具上线后 `present` 的 deny 率下降、`retryMasked` 下降；若 deny 率不降，说明模型没调用工具（非判据问题）。
 
-**G3 仍未做**：P5 `init_motion` 契约原型（无现成 motion scaffold 函数，需新写）；`link-debt` 并入 `md-links` 的等价证明；`dist-manual` 解耦设计；`coverage-baseline` 域级地板设计；G4 修订设计合同；G5 独立双轴盲审。**G1–G5 未全绿，不改生产代码。**
+### P5 · `init_motion` 输入契约原型（可复用既有校验器）
+
+- 现有 `isValidDeliverableSlug`（`packages/company-pack/src/lib/accounting/signoff.ts:275`）+ content 目录枚举（`product-types` = business-software / hardware-software；`delivery-modes` = project-services / managed-service + 默认 `productized`）+ 各产品类型 `check-rules.json` 的 `layers` 白名单。
+- 原型 `planInit(input)` 实跑 6 例：合法 → `{ok:true, files:['meta.md','drafts/ceo.md']}`；`Bad Slug` → `INVALID_SLUG`；未知 productType → `UNKNOWN_PRODUCT_TYPE`；未知 deliveryMode → `UNKNOWN_DELIVERY_MODE`；business-software 里写 `SyRS` → `LAYER_NOT_IN_TYPE:SyRS`；hardware-software 允许 `SyRS`。
+- 结论：`init_motion` 的输入校验可全部复用既有校验器；剩余设计是「失败时不落半成品目录」（先全量校验再写）与写路径复用 `companyWriteBlockReason` / 工作区围栏。
+
+### P6 · `notes:for` 排序实测
+
+- `pnpm notes:for src/host`：**17 篇**、只显示前 12 条（`slice(0,12)`）；显示首条是 2026-11-01，**最新 2026-12-27 的 Note 被隐藏**。`--json` 同序（tier + 文件名升序）。
+- 预注册预测：改按 `gitCommitTime` 降序后，前 12 条包含 2026-12-27；同时间按文件名 tie-break；`--json` 同序。
+
+### P7 · `escape-ledger` FixBites 丢失实测
+
+- L0 `fixed_bugs/` 中 **42** 张卡 `extractPriorBugRefs` 非空；`buildPrunedColdBugsForStats` 生成的 **1,146** 条 cold 记录 **0** 条带 `priorBugRefs` → GC 后 FixBites 丢失。
+- 预注册预测：`escape-stats.json` 持久化 `priorBugRefs` 后，冷账仍可复算 FixBites。
+
+### P8 · 毕业账本机械验证原型
+
+- 以 `tests/client/contract/attention-parity.property.spec.ts` 的一个标题为例：文件存在 true、标题存在 true、`// 负例留证 … BUG-1217` false、已有标题守卫 true → graduation 无效（双通道 + 无负例留证）。
+- 结论：判据可复用现有 parser 与正则；rev2 合同规定 `testTitle` 精确匹配 + 文件内负例留证 + 悬空检查 + 双通道红。
+
+## 9. G5 独立双轴盲审（round 4）
+
+两路 fresh-context 只读子代理（Spec+Interrogate / Standards）对 `ff8e5e4c` 的合同与审计盲审：
+
+- **Spec+Interrogate：BLOCKER=4** — ① R2-W1 合同比蓝图窄，4 项未分派；② W1-C/W1-D 仍是无 G3 原型的 C 级假设；③ W1-A 无理由考古地放宽 HEADROOM_FLOOR；④ W1-C/W1-D G4 不完整、判据不可证伪。
+- **Standards：BLOCKER=5** — ① HEADROOM_FLOOR 无考古；② 毕业账本不复制 guard-red-record 防作弊；③ W1-C 无单一机械覆盖谓词、旧文档口径未同步；④ W1-D 无 G3/G4；⑤ 验收缺 gate-change-definition 完成面（同 diff Note、真树红→绿、gate-mutation、`pnpm verify && pnpm test:checks && pnpm test tests/repo/`）。
+- **Advisories**：gates-negative 仍断言空置红；「1,099 covered 不回退」基线仍是 76；W1-B 的 Note 骨架唯一家是 `notes/README.md`；`docs/policy.md` 不得链 `_backlog/`；docs/AGENTS 只剩 61B；审计状态文本自相矛盾；mtime 排序不确定；coverageReport 非毫秒级；术语「预约定 Seam」；README 仍引 G1 不复现数字与已失效的 Class 13 错桶断言；P4 计时不可复现。
+- **处置（rev2 合同）**：只删 `SLACK_FLOOR`、保留 `HEADROOM_FLOOR` FAIL；4 项蓝图未覆盖项显式拆出 W1-F..I；毕业账本改为机械判据（testTitle 精确匹配 + 文件内 `// 负例留证` + 悬空检查 + 双通道红）；W1-D 补 P6/P7 与 G4；验收补 gate-change-definition 完成面；README 数字与 Class 13 断言修正。**待重跑 G5 盲审确认 BLOCKER=0。**
