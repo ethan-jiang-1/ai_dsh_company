@@ -8,7 +8,7 @@
 // 何时跑：Agent 行为判据、preset 职责分工、delegation 委派或 Minefield oracle 改动后；
 //   --mock = 无 key 全链路自证（~15–20s）；默认真模型档（~$1–3 / repeat=3，需 source tools/dev/env.sh）。
 // 用法：tsx checks/lanes/behavior-eval.entry.ts [--mock] [--case <id>] [--repeat 3] [--model deepseek-chat]
-//       [--reasoning-effort <level>] [--baseline <report.json>] [--out <runtime/reports/eval/...json>] [--wall 300]
+//       [--reasoning-effort <level>] [--baseline <report.json>] [--out <runtime/reports/eval/...json>] [--wall 300] [--concurrency 1]
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
@@ -41,7 +41,7 @@ const USAGE = `用法：
   tsx checks/lanes/behavior-eval.entry.ts --mock [--case <ceo-product-def-two-piece|support-researcher-no-handbook-leak>] [--repeat 3]
   source tools/dev/env.sh && tsx checks/lanes/behavior-eval.entry.ts [--case <id>] [--all] [--repeat 3] `
   + '[--model deepseek-chat] [--reasoning-effort <level>] [--baseline <report.json>] '
-  + '[--gate-mode strict|non-inferiority] [--out <runtime/reports/eval/...json>] [--wall 300] [--strict-first-attempt] [--strict-capability] [--allow-dirty]'
+  + '[--gate-mode strict|non-inferiority] [--out <runtime/reports/eval/...json>] [--wall 300] [--concurrency 1] [--strict-first-attempt] [--strict-capability] [--allow-dirty]'
 
 const opts = parseBehaviorEvalArgs(process.argv.slice(2))
 if (opts.help) {
@@ -130,32 +130,53 @@ async function runSuiteTrials(options: {
   readonly setMockPreset?: ((preset: string) => void) | undefined
   readonly sourceDshHome?: string | undefined
 }): Promise<void> {
-  for (const behaviorCase of behaviorCases) {
-    options.setMockPreset?.(behaviorCase.preset)
-    for (let t = 0; t < opts.repeat; t += 1) {
+  const effectiveConcurrency = opts.mock ? 1 : (opts.concurrency ?? 1)
+  if (options.setMockPreset !== undefined && effectiveConcurrency !== 1) {
+    throw new Error(`setMockPreset requires effectiveConcurrency=1, got ${String(effectiveConcurrency)}`)
+  }
+  const tasks = behaviorCases.flatMap(behaviorCase =>
+    Array.from({ length: opts.repeat }, (_, trialIndex) => ({ behaviorCase, trialIndex })),
+  )
+  const results = new Array<TrialRecord | undefined>(tasks.length)
+  let cursor = 0
+
+  async function worker(): Promise<void> {
+    while (true) {
+      const slot = cursor
+      cursor += 1
+      const task = tasks[slot]
+      if (task === undefined) return
+      const { behaviorCase, trialIndex } = task
+      if (effectiveConcurrency === 1) options.setMockPreset?.(behaviorCase.preset)
       try {
         const record = await runIsolatedSdkTrial({
           root: ROOT,
           behaviorCase,
-          trialIndex: t,
+          trialIndex,
           model: opts.model,
           reasoningEffort: opts.reasoningEffort,
           wallMs: opts.wall * 1000,
           ...(options.mockBaseUrl !== undefined ? { mockBaseUrl: options.mockBaseUrl } : {}),
           ...(options.sourceDshHome !== undefined ? { sourceDshHome: options.sourceDshHome } : {}),
         })
-        trials.push(record)
+        results[slot] = record
         console.log(
-          `  trial ${behaviorCase.case_id}#${String(t)}: outcome=${String(record.outcome)} Rc=${String(record.Rc)} `
+          `  trial ${behaviorCase.case_id}#${String(trialIndex)}: outcome=${String(record.outcome)} Rc=${String(record.Rc)} `
           + `Mb=${String(record.Mb)} minefields=${String(record.minefieldHits.length)} `
-          + `firstAttempt=${String(record.firstAttemptSucceeded)} steps=${String(record.steps)} tok=${String(record.totalTokens)}`,
+          + `reply=${String(record.replyPass)} firstAttempt=${String(record.firstAttemptSucceeded)} `
+          + `steps=${String(record.steps)} tok=${String(record.totalTokens)}`,
         )
       } catch (error: unknown) {
-        const failed = makeErroredTrialVerdict(behaviorCase, t, error)
-        trials.push(failed)
-        console.error(`  trial ${behaviorCase.case_id}#${String(t)} ERROR (outcome=0): ${failed.trialError ?? ''}`)
+        const failed = makeErroredTrialVerdict(behaviorCase, trialIndex, error)
+        results[slot] = failed
+        console.error(`  trial ${behaviorCase.case_id}#${String(trialIndex)} ERROR (outcome=0): ${failed.trialError ?? ''}`)
       }
     }
+  }
+
+  await Promise.all(Array.from({ length: Math.min(effectiveConcurrency, tasks.length) }, () => worker()))
+  for (const record of results) {
+    if (record !== undefined) trials.push(record)
   }
 }
 

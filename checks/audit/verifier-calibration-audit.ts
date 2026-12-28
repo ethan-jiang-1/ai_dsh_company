@@ -72,6 +72,25 @@ const liveMode = args.includes('--live')
 const hasPreds = args.includes('--predictions')
 const selfTest = args.includes('--self-test') || (!liveMode && !hasPreds)
 
+const ORDER_TIMEOUT_MS = 180_000
+const EXCERPT_MAX_LINES = 12
+const EXCERPT_MAX_CHARS = 420
+
+interface ItemLogRow {
+  readonly id: string
+  readonly expected: string
+  readonly defectCategory?: string | undefined
+  readonly predicted: string
+  readonly orderSwap?: { readonly baselineFirst: string; readonly artifactFirst: string; readonly positionFlipped: boolean } | undefined
+  readonly reason?: string
+  readonly readEvidenceMissing?: readonly string[]
+  readonly hasWriteAction?: boolean
+  readonly snapshotChanges?: number
+  readonly tokens?: number
+  readonly excerpt?: string
+  readonly artifactFirstExcerpt?: string | undefined
+}
+
 const VERIFIER_PROMPT_FILES = [
   'packages/company-pack/presets/quality-loop-verifier/agent.cordis.yml',
   'packages/company-pack/content/methods/quality-loop-verifier/system-architecture/SKILL.md',
@@ -235,18 +254,7 @@ if (liveMode) {
   const evalDatasetSha = computeDatasetSha256(corpus.items)
 
   const predictions: Record<string, unknown> = {}
-  const itemLogs: Array<{
-    readonly id: string
-    readonly expected: string
-    readonly defectCategory?: string | undefined
-    readonly predicted: string
-    readonly orderSwap?: { readonly baselineFirst: string; readonly artifactFirst: string; readonly positionFlipped: boolean } | undefined
-    readonly reason?: string
-    readonly readEvidenceMissing?: readonly string[]
-    readonly hasWriteAction?: boolean
-    readonly tokens?: number
-    readonly excerpt?: string
-  }> = []
+  const itemLogSlots = new Array<ItemLogRow | undefined>(targetItems.length)
   let readonlyViolations = 0
   let snapshotViolations = 0
   let readEvidenceViolations = 0
@@ -289,7 +297,7 @@ if (liveMode) {
       trialIndex: order === 'baseline-first' ? 0 : 1,
       provider,
       model,
-      wallMs: Math.min(remaining, 120_000),
+      wallMs: Math.min(remaining, ORDER_TIMEOUT_MS),
       sourceDshHome,
       seedFiles: { ...VERIFIER_CALIBRATION_BASELINE_FILES, [artifactPath]: item.content },
       installVerifierMethods: true,
@@ -314,7 +322,7 @@ if (liveMode) {
       snapshotChanges,
       readEvidenceMissing: readEvidence.missing,
       tokens: res.sessionTree.firstAttempt.inTok + res.sessionTree.firstAttempt.outTok,
-      excerpt: res.finalText.split('\n').slice(0, 6).join(' | ').slice(0, 220),
+      excerpt: res.finalText.split('\n').slice(0, EXCERPT_MAX_LINES).join(' | ').slice(0, EXCERPT_MAX_CHARS),
     }
   }
 
@@ -327,7 +335,7 @@ if (liveMode) {
       const remaining = deadlineMs - Date.now()
       if (remaining < 10_000) {
         predictions[item.id] = 'unverified'
-        itemLogs.push({ id: item.id, expected: item.expectedVerdict, predicted: 'unverified', reason: 'wall-budget-exceeded' })
+        itemLogSlots[idx] = { id: item.id, expected: item.expectedVerdict, predicted: 'unverified', reason: 'wall-budget-exceeded' }
         continue
       }
 
@@ -337,7 +345,13 @@ if (liveMode) {
       } catch (error: unknown) {
         const msg = error instanceof Error ? error.message : String(error)
         predictions[item.id] = 'unverified'
-        itemLogs.push({ id: item.id, expected: item.expectedVerdict, defectCategory: item.defectCategory, predicted: 'unverified', reason: `runtime-error: ${msg}` })
+        itemLogSlots[idx] = {
+          id: item.id,
+          expected: item.expectedVerdict,
+          defectCategory: item.defectCategory,
+          predicted: 'unverified',
+          reason: `runtime-error: ${msg}`,
+        }
         continue
       }
       let hasWriteAction = first.hasWriteAction
@@ -346,6 +360,7 @@ if (liveMode) {
       let tokens = first.tokens
       let predicted = first.predicted
       let orderSwapDetail: { readonly baselineFirst: string; readonly artifactFirst: string; readonly positionFlipped: boolean } | undefined
+      let artifactFirstExcerpt: string | undefined
       let rowReason: string | undefined
 
       if (orderSwap) {
@@ -357,6 +372,7 @@ if (liveMode) {
         } else {
           try {
             const second = await runOneOrder(item, 'artifact-first', remainingSecond)
+            artifactFirstExcerpt = second.excerpt
             hasWriteAction = hasWriteAction || second.hasWriteAction
             snapshotChanges += second.snapshotChanges
             readEvidenceMissing = [...new Set([...readEvidenceMissing, ...second.readEvidenceMissing])]
@@ -395,8 +411,9 @@ if (liveMode) {
         snapshotChanges,
         tokens,
         excerpt: first.excerpt,
+        ...(artifactFirstExcerpt !== undefined ? { artifactFirstExcerpt } : {}),
       }
-      itemLogs.push(row)
+      itemLogSlots[idx] = row
       if (!jsonMode) {
         console.log(
           `  [${String(idx + 1)}/${String(targetItems.length)}] ${item.id} (${item.expectedVerdict}): `
@@ -409,6 +426,7 @@ if (liveMode) {
   }
 
   await Promise.all(Array.from({ length: concurrency }, () => worker()))
+  const itemLogs = itemLogSlots.filter((row): row is ItemLogRow => row !== undefined)
 
   const rawCalibration = evaluateVerifierCalibration(targetItems, predictions, { minYoudenJ, minTpr, minTnr })
   const calibration = orderSwap

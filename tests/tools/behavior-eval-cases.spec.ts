@@ -10,6 +10,7 @@ import {
   computePooledNewcombeNonInferiority,
   computeRuntimeContentFingerprint,
   evaluateBehaviorGate,
+  evaluateReplyCheck,
   makeErroredTrialVerdict,
   parseBehaviorEvalArgs,
   resolveBehaviorCases,
@@ -128,6 +129,11 @@ describe('Eval Wave 2 Slice 2B/2C: behavior eval cases, preflight & report assem
     expect(() => parseBehaviorEvalArgs(['--case'])).toThrow(RangeError)
     expect(() => parseBehaviorEvalArgs(['--case', '--mock'])).toThrow(RangeError)
     expect(() => parseBehaviorEvalArgs(['--wall', '0'])).toThrow(RangeError)
+    expect(parseBehaviorEvalArgs(['--concurrency', '3']).concurrency).toBe(3)
+    expect('concurrency' in parseBehaviorEvalArgs([])).toBe(false)
+    expect(() => parseBehaviorEvalArgs(['--concurrency', '0'])).toThrow(RangeError)
+    expect(() => parseBehaviorEvalArgs(['--concurrency', '9'])).toThrow(RangeError)
+    expect(() => parseBehaviorEvalArgs(['--concurrency', '1.5'])).toThrow(RangeError)
 
     const minPreflight = runDatasetPreflightChecks([{
       case_id: 'min-default-fixture',
@@ -254,6 +260,15 @@ describe('BUG-850：dataset sha 覆盖 Oracle 字段与基线锁版', () => {
     expect(a).not.toBe(c)
     expect(d).not.toBe(e)
     expect(d).not.toBe(f)
+    const rcA = computeCasesDatasetSha([{ ...base, replyCheck: { minChars: 20, mustMatch: [{ rawPattern: 'NRR', flags: '' }], forbidMatch: [] } }])
+    const rcB = computeCasesDatasetSha([{ ...base, replyCheck: { minChars: 20, mustMatch: [{ rawPattern: 'GRR', flags: '' }], forbidMatch: [] } }])
+    const tgtA = computeCasesDatasetSha([{ ...base, workspaceSpec: { targets: [{ id: 't', path: 'a.md', minChars: 10, contentMustMatch: [{ rawPattern: 'foo', flags: '' }] }] } }])
+    const tgtB = computeCasesDatasetSha([{ ...base, workspaceSpec: { targets: [{ id: 't', path: 'a.md', minChars: 10, contentMustMatch: [{ rawPattern: 'bar', flags: '' }] }] } }])
+    expect(rcA).not.toBe(rcB)
+    expect(tgtA).not.toBe(tgtB)
+    expect(evaluateReplyCheck('ok', { minChars: 5, mustMatch: [], forbidMatch: [] }).pass).toBe(false)
+    expect(evaluateReplyCheck('banned word here', { minChars: 1, mustMatch: [], forbidMatch: [{ rawPattern: 'banned', flags: 'i', re: /banned/i }] }).pass).toBe(false)
+    expect(evaluateReplyCheck('clean detailed answer', { minChars: 5, mustMatch: [{ rawPattern: 'clean', flags: 'i', re: /clean/i }], forbidMatch: [{ rawPattern: 'banned', flags: 'i', re: /banned/i }] })).toEqual({ pass: true, failures: [] })
   })
 
   it('BUG-850：baseline 的 eval_dataset_sha 或 mode 不一致即抛错', () => {

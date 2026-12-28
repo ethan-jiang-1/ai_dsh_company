@@ -6,8 +6,8 @@ opened: 2026-12-28
 # `06-what-and-eval-not-how` 消化与根本改观研究：从重 HOW 官僚转向深 Seam 与真 Eval
 
 > 问题：消化 `mattpocock-skills/_for_coding_agents/06-what-and-eval-not-how/` 与全局 Matt Pocock 全套 Skills，诊断为什么本仓已有 58 门 + 470 Spec 仍漏出 1,204 张缺陷且唯一 LLM Judge 活跑 `Youden J = 0.0000`，并给出减法优先的根本改观蓝图
-> 消费者：用户 2026-12-28 委托（Wave 0A 实施中；Wave 0B/1/2 按序推进）
-> 产出的卡：—
+> 消费者：[W1 Client/Host Seam 深化](../../issues/2026-12-28-what-and-eval-w1-client-host-seam-deepening.md) · [W2 叠层测试合并与实证减负](../../issues/2026-12-28-what-and-eval-w2-evidence-gated-diet-and-spec-consolidation.md)
+> 产出的卡：[W0A（已结）](../../_archive/settled_issues/2026-12-28-what-and-eval-w0a-two-axis-review-and-replace-unblock.md) · [W0B（已结）](../../_archive/settled_issues/2026-12-28-what-and-eval-w0b-verifier-rehab-and-eval-upgrades.md) · [W1](../../issues/2026-12-28-what-and-eval-w1-client-host-seam-deepening.md) · [W2](../../issues/2026-12-28-what-and-eval-w2-evidence-gated-diet-and-spec-consolidation.md)
 > 结论：经二轮 4 路 HEAD `bcc8b1be` 一手源码深审完成 6 项重大勘误——`Youden J=0` 主因是 9/9 `cal-good-*` 夹具真实违约与 `blocker/advisory` 分级缺位，417k tok 主因是按需 Skills（107.2 KB）而非 `agent.cordis.yml` 注释，`Bounded<T>` 已存在但被 6 旁路绕过 R1，`C1` / `presence.ts` 终态 / `H3` 竞态仍有活缺陷，阻挡 `Replace, don't layer` 的真缺陷仅 3 处工具点；按 Wave 0A（本波治理底座换挡 + 3 工具修复）→ Wave 0B（Verifier 救治 + Eval 4 手术）→ Wave 1（Seam 深化）→ Wave 2（实证减负）推进。
 
 ## 核心判断摘要

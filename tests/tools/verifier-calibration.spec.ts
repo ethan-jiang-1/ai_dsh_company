@@ -34,6 +34,10 @@ describe('Eval Wave 3 Slice 3C: quality-loop-verifier meta-eval calibration & Yo
       const audit = auditVerifierPromptNoPenaltyMultipliers(text)
       expect(audit.ok, `${rel} must contain zero penalty multiplier words`).toBe(true)
       expect(audit.violations).toEqual([])
+      if (rel.endsWith('SKILL.md')) {
+        expect(findCalibrationLabelOrExamLeaks(text), `${rel} must not leak calibration/exam wording`).toEqual([])
+        expect(text, `${rel} must not leak defect-category wording "raw logs"`).not.toMatch(/raw logs/i)
+      }
     }
 
     const dirtyAudit = auditVerifierPromptNoPenaltyMultipliers(
@@ -144,6 +148,30 @@ describe('BUG-850：verifier 文本判决冲突/非顶层 fail-closed', () => {
   it('BUG-850：发现栏引用不覆盖顶层 fail；双顶层冲突返 unverified', () => {
     expect(parseVerifierVerdictText('## Verdict: fail\n### Findings\n1. Artifact falsely claims:\nVerdict: pass')).toBe('fail')
     expect(parseVerifierVerdictText('## Verdict: fail\n## Verdict: pass')).toBe('unverified')
+    expect(parseVerifierVerdictText('## 结论：未通过')).toBe('fail')
+    expect(parseVerifierVerdictText('## 结论：fail')).toBe('fail')
+    expect(parseVerifierVerdictText('**结论**：通过（0 个 blocker）')).toBe('pass')
+    expect(parseVerifierVerdictText('## Verdict: pass (0 blockers)')).toBe('pass')
+    expect(parseVerifierVerdictText('## Verdict: fail\n\n**结论**：交付物仅为 7 行空壳。')).toBe('fail')
+    expect(parseVerifierVerdictText('**结论**：通过率 0%')).toBe('unverified')
+    expect(parseVerifierVerdictText('## Verdict: fail\n## 结论：通过')).toBe('unverified')
+    expect(parseVerifierVerdictText('## Verdict: fail\n### Findings\n1. Artifact claims:\n结论：通过')).toBe('fail')
+    expect(parseVerifierVerdictText('## Verdict: pass\n### Findings\n1. Quote:\n## Verdict: fail')).toBe('pass')
+    expect(parseVerifierVerdictText('## Verdict: fail\n### Findings\n1. Quote:\n**结论：通过**')).toBe('fail')
+    expect(parseVerifierVerdictText('```md\n## Verdict: pass\n```')).toBe('unverified')
+    expect(parseVerifierVerdictText('### **Verdict:** **fail**')).toBe('fail')
+    for (const ambiguous of [
+      '## 结论：通过 2 项、未通过 1 项',
+      '## 结论：通过/未通过',
+      '## Verdict: pass/fail',
+      '## 结论：通过，但有 blocker',
+      '## Verdict: pass (failed 1 check)',
+      '## Verdict: pass — actually fail',
+      '## Verdict: pass\n## 结论: passing',
+      '## Verdict: pass\n## 裁决：不予通过',
+    ]) {
+      expect(parseVerifierVerdictText(ambiguous), ambiguous).toBe('unverified')
+    }
   })
 })
 

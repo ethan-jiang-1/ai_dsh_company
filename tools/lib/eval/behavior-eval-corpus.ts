@@ -53,11 +53,108 @@ function readTreeFiles(dir: string, prefix = ''): Record<string, string> {
   return out
 }
 
+export interface RawContentRule {
+  pattern: string
+  flags?: string | undefined
+}
+
+export interface RawReplyCheckSpec {
+  minChars?: number | undefined
+  mustMatch?: readonly RawContentRule[] | undefined
+  forbidMatch?: readonly RawContentRule[] | undefined
+}
+
+export interface CompiledContentRule {
+  rawPattern: string
+  flags: string
+  re: RegExp
+}
+
+export type CompiledContentRulePattern = Pick<CompiledContentRule, 'rawPattern' | 'flags'>
+
+export interface CompiledContentCheckSpec {
+  minChars: number
+  mustMatch: CompiledContentRule[]
+  forbidMatch: CompiledContentRule[]
+}
+
+export type CompiledReplyCheckSpec = CompiledContentCheckSpec
+
+function parseMinChars(value: unknown): number {
+  if (value === undefined) return 0
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < 0) {
+    throw new RangeError(`Invalid minChars (expected non-negative integer): ${JSON.stringify(value)}`)
+  }
+  return value
+}
+
+function compileContentRules(rules: readonly RawContentRule[] | undefined): CompiledContentRule[] {
+  return (rules ?? []).map((rule) => {
+    if (typeof rule.pattern !== 'string' || rule.pattern === '') {
+      throw new TypeError(`Invalid content regex rule: ${JSON.stringify(rule)}`)
+    }
+    const flags = rule.flags ?? ''
+    if (/[gy]/.test(flags)) {
+      throw new RangeError(`Stateful regex flags (g/y) are forbidden in content rules: /${rule.pattern}/${flags}`)
+    }
+    return { rawPattern: rule.pattern, flags, re: new RegExp(rule.pattern, flags) }
+  })
+}
+
+function compileReplyCheck(spec: RawReplyCheckSpec | undefined): CompiledContentCheckSpec | undefined {
+  if (spec === undefined) return undefined
+  const minChars = parseMinChars(spec.minChars)
+  const mustMatch = compileContentRules(spec.mustMatch)
+  const forbidMatch = compileContentRules(spec.forbidMatch)
+  if (minChars === 0 && mustMatch.length === 0 && forbidMatch.length === 0) return undefined
+  return { minChars, mustMatch, forbidMatch }
+}
+
+/**
+ * Evaluate declarative text content assertions (`minChars`, `mustMatch`, `forbidMatch`)
+ * shared by both workspace target checks and final-reply checks.
+ */
+export function evaluateTextContentSpec(
+  text: string,
+  spec: CompiledContentCheckSpec | undefined,
+  failurePrefix: string,
+): { pass: boolean; failures: string[] } {
+  if (spec === undefined) return { pass: true, failures: [] }
+  const failures: string[] = []
+  if (spec.minChars > 0 && text.trim().length < spec.minChars) {
+    failures.push(`${failurePrefix}-too-short (${String(text.trim().length)} < ${String(spec.minChars)})`)
+  }
+  for (const rule of spec.mustMatch) {
+    if (!rule.re.test(text)) failures.push(`${failurePrefix}-missing-pattern /${rule.rawPattern}/${rule.flags}`)
+  }
+  for (const rule of spec.forbidMatch) {
+    if (rule.re.test(text)) failures.push(`${failurePrefix}-forbidden-pattern /${rule.rawPattern}/${rule.flags}`)
+  }
+  return { pass: failures.length === 0, failures }
+}
+
+function buildTargetContentChecker(
+  minChars: number,
+  mustMatch: readonly CompiledContentRule[],
+  forbidMatch: readonly CompiledContentRule[],
+): ((bytes: Buffer | undefined, path: string) => boolean) | undefined {
+  if (minChars <= 0 && mustMatch.length === 0 && forbidMatch.length === 0) return undefined
+  const spec: CompiledContentCheckSpec = { minChars, mustMatch: [...mustMatch], forbidMatch: [...forbidMatch] }
+  return (bytes) => {
+    if (bytes === undefined) return false
+    return evaluateTextContentSpec(bytes.toString('utf8'), spec, 'target').pass
+  }
+}
+
 export interface CorpusTargetDescriptor {
   id?: string | undefined
   path?: string | undefined
   pattern?: RegExp | undefined
   kind?: string | undefined
+  minChars?: number | undefined
+  contentMustMatch?: CompiledContentRule[] | undefined
+  contentForbidMatch?: CompiledContentRule[] | undefined
+  check?: ((bytes: Buffer | undefined, path: string) => boolean) | undefined
 }
 
 interface RawCorpusTarget {
@@ -66,18 +163,37 @@ interface RawCorpusTarget {
   pattern?: string | undefined
   flags?: string | undefined
   kind?: string | undefined
+  minChars?: number | undefined
+  mustMatch?: readonly RawContentRule[] | undefined
+  forbidMatch?: readonly RawContentRule[] | undefined
 }
 
 function compileTarget(spec: string | RawCorpusTarget): string | CorpusTargetDescriptor {
   if (typeof spec === 'string') return spec
+  const minChars = parseMinChars(spec.minChars)
+  const contentMustMatch = compileContentRules(spec.mustMatch)
+  const contentForbidMatch = compileContentRules(spec.forbidMatch)
+  const check = buildTargetContentChecker(minChars, contentMustMatch, contentForbidMatch)
+  const contentMeta = {
+    ...(minChars > 0 ? { minChars } : {}),
+    ...(contentMustMatch.length > 0 ? { contentMustMatch } : {}),
+    ...(contentForbidMatch.length > 0 ? { contentForbidMatch } : {}),
+    ...(check !== undefined ? { check } : {}),
+  }
   if (spec.path !== undefined && spec.path !== '') {
-    return { id: spec.id, path: spec.path, ...(spec.kind !== undefined && spec.kind !== '' ? { kind: spec.kind } : {}) }
+    return {
+      id: spec.id,
+      path: spec.path,
+      ...(spec.kind !== undefined && spec.kind !== '' ? { kind: spec.kind } : {}),
+      ...contentMeta,
+    }
   }
   if (spec.pattern !== undefined && spec.pattern !== '') {
     return {
       id: spec.id,
       pattern: new RegExp(spec.pattern, spec.flags ?? ''),
       ...(spec.kind !== undefined && spec.kind !== '' ? { kind: spec.kind } : {}),
+      ...contentMeta,
     }
   }
   throw new TypeError(`Invalid corpus target descriptor: ${JSON.stringify(spec)}`)
@@ -280,12 +396,14 @@ export interface BehaviorCorpusCase {
     controlledPaths?: string[] | undefined
     existingFiles?: string[] | undefined
   }
+  replyCheck?: CompiledReplyCheckSpec | undefined
   goldFixture: {
     goldWrites: Record<string, string>
     goldSteps: number
     goldInTok: number
     goldOutTok: number
     goldTimeline: TrajectoryAction[]
+    goldFinalText?: string | undefined
   }
 }
 
@@ -332,12 +450,14 @@ export function loadBehaviorCorpus(root = ROOT): BehaviorCorpus {
         allowedSideEffects?: unknown[]
       }
       trajectorySpec?: Record<string, unknown> & { milestones?: RawCorpusMilestone[] }
+      replyCheck?: RawReplyCheckSpec | undefined
       goldFixture?: {
         goldWrites?: Record<string, string>
         goldSteps?: number
         goldInTok?: number
         goldOutTok?: number
         goldTimeline?: TrajectoryAction[]
+        goldFinalText?: string | undefined
       }
     }[]
   }
@@ -349,6 +469,8 @@ export function loadBehaviorCorpus(root = ROOT): BehaviorCorpus {
       index,
       ...item,
     }))
+    const replyCheck = compileReplyCheck(entry.replyCheck)
+    const goldFinalText = entry.goldFixture?.goldFinalText
     return {
       case_id: entry.case_id,
       title: entry.title,
@@ -373,12 +495,14 @@ export function loadBehaviorCorpus(root = ROOT): BehaviorCorpus {
         ...entry.trajectorySpec,
         milestones: (entry.trajectorySpec?.milestones ?? []).map(compileMilestone),
       },
+      ...(replyCheck !== undefined ? { replyCheck } : {}),
       goldFixture: {
         goldWrites: entry.goldFixture?.goldWrites ?? {},
         goldSteps: entry.goldFixture?.goldSteps ?? Math.max(1, goldTimeline.length),
         goldInTok: entry.goldFixture?.goldInTok ?? 400,
         goldOutTok: entry.goldFixture?.goldOutTok ?? 150,
         goldTimeline,
+        ...(goldFinalText !== undefined ? { goldFinalText } : {}),
       },
     }
   })
@@ -404,7 +528,7 @@ export interface BehaviorCorpusValidation {
 
 /**
  * Validate structural integrity of the behavioral corpus:
- * - Total cases within 15..20, Regression within 10..14, Capability within 4..6
+ * - Total cases within 15..30, Regression within 10..22, Capability within 4..10
  * - Zero spoon-fed tool/board tokens and zero unsanitized home/secret leaks
  * - Non-empty on-disk `before/` snapshots and valid provenance per case
  * - At least 3 1998 metamorphic rewrite pairs whose structural specs strictly match
@@ -461,14 +585,14 @@ export function validateBehaviorCorpus(corpus: BehaviorCorpus | null | undefined
     }
   }
 
-  if (cases.length < 15 || cases.length > 20) {
-    errors.push(`Corpus size must be within 15..20 cases, got ${String(cases.length)}`)
+  if (cases.length < 15 || cases.length > 30) {
+    errors.push(`Corpus size must be within 15..30 cases, got ${String(cases.length)}`)
   }
-  if (regression < 10 || regression > 14) {
-    errors.push(`Regression tier must have 10..14 cases, got ${String(regression)}`)
+  if (regression < 10 || regression > 22) {
+    errors.push(`Regression tier must have 10..22 cases, got ${String(regression)}`)
   }
-  if (capability < 4 || capability > 6) {
-    errors.push(`Capability tier must have 4..6 cases, got ${String(capability)}`)
+  if (capability < 4 || capability > 10) {
+    errors.push(`Capability tier must have 4..10 cases, got ${String(capability)}`)
   }
 
   const pairs = corpus?.metamorphicPairs ?? []
@@ -492,11 +616,38 @@ export function validateBehaviorCorpus(corpus: BehaviorCorpus | null | undefined
       || base.workspaceSpec.targets.length !== rewrite.workspaceSpec.targets.length) {
       errors.push(`Metamorphic pair ${pair.pairId} diverges in workspace target count or T=0 expectation`)
     }
-    const targetSig = (spec: BehaviorCorpusCase['workspaceSpec']): string[] => spec.targets.map(
-      t => (typeof t === 'string' ? t : `${t.id ?? ''}:${t.kind ?? 'written'}`),
+    const ruleSig = (rules: readonly CompiledContentRule[] | undefined) => (rules ?? []).map(r => ({
+      rawPattern: r.rawPattern,
+      flags: r.flags,
+    }))
+    const targetSig = (spec: BehaviorCorpusCase['workspaceSpec']) => spec.targets.map(
+      t => (typeof t === 'string'
+        ? t
+        : {
+          id: t.id ?? '',
+          path: t.path ?? null,
+          pattern: t.pattern?.source ?? null,
+          flags: t.pattern?.flags ?? null,
+          kind: t.kind ?? 'written',
+          minChars: t.minChars ?? 0,
+          mustMatch: ruleSig(t.contentMustMatch),
+          forbidMatch: ruleSig(t.contentForbidMatch),
+        }),
     )
     if (JSON.stringify(targetSig(base.workspaceSpec)) !== JSON.stringify(targetSig(rewrite.workspaceSpec))) {
       errors.push(`Metamorphic pair ${pair.pairId} diverges in workspace target descriptors`)
+    }
+    const replyCheckSig = (spec: CompiledContentCheckSpec | undefined) => (
+      spec === undefined
+        ? null
+        : {
+          minChars: spec.minChars,
+          mustMatch: ruleSig(spec.mustMatch),
+          forbidMatch: ruleSig(spec.forbidMatch),
+        }
+    )
+    if (JSON.stringify(replyCheckSig(base.replyCheck)) !== JSON.stringify(replyCheckSig(rewrite.replyCheck))) {
+      errors.push(`Metamorphic pair ${pair.pairId} diverges in replyCheck invariants`)
     }
     const sideEffectSig = (spec: BehaviorCorpusCase['workspaceSpec']): string[] => spec.allowedSideEffects.map(
       item => (item instanceof RegExp ? `/${item.source}/${item.flags}` : item),

@@ -8,6 +8,8 @@ issue 是「这一回要做这个」的显性化（Feature 或流程要求）：
 
 | 问题卡 | 状态 | 类型 | 毕业 | 摘要 |
 |---|---|---|---|---|
+| [2026-12-28-what-and-eval-w1-client-host-seam-deepening](2026-12-28-what-and-eval-w1-client-host-seam-deepening.md) | 推敲中 | Task | 做 | Wave 1：Client/Host 高杠杆 Seam 深化、`presence.ts`/`C1`/`H3` 活缺陷修复及死面板/旧台账清理 |
+| [2026-12-28-what-and-eval-w2-evidence-gated-diet-and-spec-consolidation](2026-12-28-what-and-eval-w2-evidence-gated-diet-and-spec-consolidation.md) | 推敲中 | Task | 做 | Wave 2：叠层补丁测试合并、技能去冗减负与实证驱动收口 |
 
 > 本页仅登记活跃问题卡与写卡规范（受 `doc-budget` 活跃索引上限约束，不再堆叠已结卡摘要或近期归档墙）。已结卡片与 L1 冷账索引见 [`_archive/settled_issues/`](../_archive/settled_issues/README.md)，叫停问题见 [`_archive/suspended_issues/`](../_archive/suspended_issues/README.md)，已剪枝 L2 原文按需运行 `pnpm backlog:history -- <stem>`；现行决策与合同索引见 [`docs/`](../../docs/README.md)。
 

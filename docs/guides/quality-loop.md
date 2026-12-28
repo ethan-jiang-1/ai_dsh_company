@@ -80,3 +80,4 @@ tsx checks/audit/quality-loop-audit.ts --deliverable <交付目录>          # �
 - **不是运行时 veto**：验证者写不了盘是能力面（缺 `write`/`edit`/`bash`），审计是**事后检测**——父代理理论上仍能改盘，改了就红。
 - **不解决同源盲区**：独立性层级 = 上下文独立复核（同模异上下文），对外签字仍归人（`review-protocol.md`）。
 - **动态证据靠产出者跑**：验证者没有 bash，跑不了测试；原始输出由 `quality_loop_produce` 交、`quality_loop_verify` 评，拿不到就标"未验证"。
+- **盲校准与评估护栏**：验证侧方法技能的定性严重度分界、18 份金标语料基线对齐及行为评估底座升级详见[校准与评估升级 Note](../../notes/implemented/testing/2026-12-28-verifier-calibration-rehabilitation-and-eval-upgrades.md)。

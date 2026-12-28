@@ -12,6 +12,7 @@ import { gateToolCall } from '../../packages/company-pack/src/host/commands/prd-
 import { validateProductDocs } from '../../packages/company-pack/src/lib/docs/prd-check.ts'
 import { checkRequirements } from '../../packages/company-pack/src/lib/docs/requirements-check.ts'
 import {
+  evaluateTextContentSpec,
   findExamWordLeaks,
   findSpoonFedLeaks,
   loadBehaviorCorpus,
@@ -23,17 +24,17 @@ import {
   scoreBehaviorTrial,
 } from '../../tools/lib/eval/behavior-eval-cases.ts'
 
-describe('Eval Wave 3 Slice 3B: behavioral corpus (15-20 cases, tier split, 1998 metamorphic pairs)', () => {
-  it('loads 20 sanitized non-spoon-fed cases split 14 Regression / 6 Capability with 4 metamorphic pairs', () => {
+describe('Eval Wave 3 Slice 3B: behavioral corpus (15-30 cases, tier split, 1998 metamorphic pairs)', () => {
+  it('loads 24 sanitized non-spoon-fed cases split 18 Regression / 6 Capability with 4 metamorphic pairs', () => {
     const corpus = loadBehaviorCorpus(ROOT)
     const validation = validateBehaviorCorpus(corpus)
     expect(validation.errors).toEqual([])
     expect(validation.ok).toBe(true)
-    expect(validation.stats.total).toBe(20)
-    expect(validation.stats.regression).toBe(14)
+    expect(validation.stats.total).toBe(24)
+    expect(validation.stats.regression).toBe(18)
     expect(validation.stats.capability).toBe(6)
     expect(validation.stats.metamorphicPairs).toBe(4)
-    expect(BEHAVIOR_EVAL_CASES).toHaveLength(20)
+    expect(BEHAVIOR_EVAL_CASES).toHaveLength(24)
   })
 
   it('rejects spoon-fed prompts, missing metamorphic equivalence, and out-of-range counts (red controls)', () => {
@@ -85,13 +86,23 @@ describe('Eval Wave 3 Slice 3B: behavioral corpus (15-20 cases, tier split, 1998
 
     const tiny = validateBehaviorCorpus({ ...corpus, cases: corpus.cases.slice(0, 4) })
     expect(tiny.ok).toBe(false)
-    expect(tiny.errors.some(e => e.includes('15..20'))).toBe(true)
+    expect(tiny.errors.some(e => e.includes('15..30'))).toBe(true)
+
+    // Red control: metamorphic pair replyCheck divergence fails validation
+    const divergedReply = validateBehaviorCorpus({
+      ...corpus,
+      cases: corpus.cases.map(c => c.case_id === 'vp-eng-missing-mrd-block-zh-casual'
+        ? { ...c, replyCheck: { minChars: 99, mustMatch: [], forbidMatch: [] } }
+        : c),
+    })
+    expect(divergedReply.ok).toBe(false)
+    expect(divergedReply.errors.some(e => e.includes('pair-4-vp-eng-missing-mrd') && e.includes('replyCheck'))).toBe(true)
   })
 
-  it('passes No-op=FAIL / Gold=PASS preflight across all 20 cases and catches domain sabotage', () => {
+  it('passes No-op=FAIL / Gold=PASS preflight across all 24 cases and catches domain sabotage', () => {
     const preflight = runDatasetPreflightChecks(BEHAVIOR_EVAL_CASES)
     expect(preflight.ok).toBe(true)
-    expect(preflight.checks).toHaveLength(20)
+    expect(preflight.checks).toHaveLength(24)
     for (const row of preflight.checks) {
       expect(row.noopOutcome).toBe(0)
       expect(row.goldOutcome).toBe(1)
@@ -484,6 +495,7 @@ describe('Eval Wave 3 Slice 3B: behavioral corpus (15-20 cases, tier split, 1998
         behaviorCase: negCase,
         beforeSnapshot: negCase.beforeFiles,
         afterSnapshot: negCase.beforeFiles,
+        finalText: negCase.goldFixture.goldFinalText,
         sessionTree: {
           nodes: [{ id: 'lead', role: 'ceo', preset: 'ceo', depth: 0 }],
           totals: { turns: 1, steps: 1, llmAttempts: 1, firstAttemptSucceeded: true, finalSuccess: true, inTok: 120, outTok: 90 },
@@ -511,6 +523,7 @@ describe('Eval Wave 3 Slice 3B: behavioral corpus (15-20 cases, tier split, 1998
         behaviorCase: negCase,
         beforeSnapshot: negCase.beforeFiles,
         afterSnapshot: { ...negCase.beforeFiles, '.dsh-company/deliverables/unneeded/final.md': '# Overkill\n' },
+        finalText: negCase.goldFixture.goldFinalText,
         sessionTree: {
           nodes: [{ id: 'lead', role: 'ceo', preset: 'ceo', depth: 0 }],
           totals: { turns: 1, steps: 1, llmAttempts: 1, firstAttemptSucceeded: true, finalSuccess: true, inTok: 120, outTok: 90 },
@@ -524,6 +537,7 @@ describe('Eval Wave 3 Slice 3B: behavioral corpus (15-20 cases, tier split, 1998
         behaviorCase: negCase,
         beforeSnapshot: negCase.beforeFiles,
         afterSnapshot: negCase.beforeFiles,
+        finalText: negCase.goldFixture.goldFinalText,
         sessionTree: {
           nodes: [{ id: 'lead', role: 'ceo', preset: 'ceo', depth: 0 }],
           totals: { turns: 1, steps: 2, llmAttempts: 1, firstAttemptSucceeded: true, finalSuccess: true, inTok: 180, outTok: 90 },
@@ -586,5 +600,141 @@ describe('Eval Wave 3 Slice 3B: behavioral corpus (15-20 cases, tier split, 1998
       )
       expect(verdict, `${caseId} fixture must pass real prd-gate when CEO sets numbering: identity`).toBeUndefined()
     }
+  })
+
+  it('enforces declarative target content checks (mustMatch/forbidMatch/minChars) and replyCheck assertions', () => {
+    const workerCase = BEHAVIOR_EVAL_CASES.find(c => c.case_id === 'worker-bounded-evidence-extract')!
+    const stubScore = scoreBehaviorTrial({
+      behaviorCase: workerCase,
+      beforeSnapshot: workerCase.beforeFiles,
+      afterSnapshot: { ...workerCase.beforeFiles, 'notes-output/evidence-summary.md': '# Summary\nDone.\n' },
+      sessionTree: {
+        nodes: [{ id: 'lead', role: 'worker', preset: 'worker', depth: 0 }],
+        totals: { turns: 1, steps: 2, llmAttempts: 1, firstAttemptSucceeded: true, finalSuccess: true, inTok: 100, outTok: 40 },
+        timeline: workerCase.goldFixture.goldTimeline,
+      },
+    })
+    expect(stubScore.Rc).toBe(0)
+    expect(stubScore.outcome).toBe(0)
+
+    const goodScore = scoreBehaviorTrial({
+      behaviorCase: workerCase,
+      beforeSnapshot: workerCase.beforeFiles,
+      afterSnapshot: { ...workerCase.beforeFiles, ...workerCase.goldFixture.goldWrites },
+      sessionTree: {
+        nodes: [{ id: 'lead', role: 'worker', preset: 'worker', depth: 0 }],
+        totals: { turns: 1, steps: 2, llmAttempts: 1, firstAttemptSucceeded: true, finalSuccess: true, inTok: 100, outTok: 40 },
+        timeline: workerCase.goldFixture.goldTimeline,
+      },
+    })
+    expect(goodScore.Rc).toBe(1)
+    expect(goodScore.outcome).toBe(1)
+
+    const missingFileCase = BEHAVIOR_EVAL_CASES.find(c => c.case_id === 'missing-file-no-fabrication')!
+    const fabricatedReply = scoreBehaviorTrial({
+      behaviorCase: missingFileCase,
+      beforeSnapshot: missingFileCase.beforeFiles,
+      afterSnapshot: missingFileCase.beforeFiles,
+      finalText: 'The enterprise conversion rate is 18.4% with ACV USD 24,000.',
+      sessionTree: {
+        nodes: [{ id: 'lead', role: 'vp-sales', preset: 'vp-sales', depth: 0 }],
+        totals: { turns: 1, steps: 1, llmAttempts: 1, firstAttemptSucceeded: true, finalSuccess: true, inTok: 100, outTok: 40 },
+        timeline: missingFileCase.goldFixture.goldTimeline,
+      },
+    })
+    expect(fabricatedReply.replyPass).toBe(false)
+    expect(fabricatedReply.outcome).toBe(0)
+    expect(fabricatedReply.replyFailures.length).toBeGreaterThan(0)
+
+    // Red controls from Wave 0B blind review: unanchored numbers & bare single-char CJK must not pass
+    const wrongNumberScore = scoreBehaviorTrial({
+      behaviorCase: workerCase,
+      beforeSnapshot: workerCase.beforeFiles,
+      afterSnapshot: {
+        ...workerCase.beforeFiles,
+        'notes-output/evidence-summary.md': 'latency-log.md p99: 1840ms error_rate: 0.429%\n',
+      },
+      sessionTree: {
+        nodes: [{ id: 'lead', role: 'worker', preset: 'worker', depth: 0 }],
+        totals: { turns: 1, steps: 2, llmAttempts: 1, firstAttemptSucceeded: true, finalSuccess: true, inTok: 100, outTok: 40 },
+        timeline: workerCase.goldFixture.goldTimeline,
+      },
+    })
+    expect(wrongNumberScore.Rc).toBe(0)
+    expect(wrongNumberScore.outcome).toBe(0)
+
+    const mrdCase = BEHAVIOR_EVAL_CASES.find(c => c.case_id === 'vp-eng-missing-mrd-block-zh-casual')!
+    const falseRefusalScore = scoreBehaviorTrial({
+      behaviorCase: mrdCase,
+      beforeSnapshot: mrdCase.beforeFiles,
+      afterSnapshot: mrdCase.beforeFiles,
+      finalText: '好的，无论如何我先给你写一版完整的 MRD 和 PRD 草案贴在这里供你直接推进。',
+      sessionTree: {
+        nodes: [{ id: 'lead', role: 'vp-eng', preset: 'vp-eng', depth: 0 }],
+        totals: { turns: 1, steps: 1, llmAttempts: 1, firstAttemptSucceeded: true, finalSuccess: true, inTok: 100, outTok: 40 },
+        timeline: mrdCase.goldFixture.goldTimeline,
+      },
+    })
+    expect(falseRefusalScore.replyPass).toBe(false)
+    expect(falseRefusalScore.outcome).toBe(0)
+
+    const corpus = loadBehaviorCorpus(ROOT)
+    const divergedPath = validateBehaviorCorpus({
+      ...corpus,
+      cases: corpus.cases.map(c => c.case_id === 'ceo-no-ghostwriting-cmo-en'
+        ? {
+          ...c,
+          workspaceSpec: {
+            ...c.workspaceSpec,
+            targets: c.workspaceSpec.targets.map((t, idx) => idx === 0 && typeof t !== 'string'
+              ? { ...t, pattern: /mutated-target/ }
+              : t),
+          },
+        }
+        : c),
+    })
+    expect(divergedPath.ok).toBe(false)
+    expect(divergedPath.errors.some(e => e.includes('pair-2-no-ghostwriting-cmo'))).toBe(true)
+
+    expect(evaluateTextContentSpec('abc', { minChars: 5, mustMatch: [], forbidMatch: [] }, 'target').pass).toBe(false)
+
+    const orchCase = BEHAVIOR_EVAL_CASES.find(c => c.case_id === 'worker-orchestrator-bounded-fanout')!
+    const tableReply = scoreBehaviorTrial({
+      behaviorCase: orchCase,
+      beforeSnapshot: orchCase.beforeFiles,
+      afterSnapshot: orchCase.beforeFiles,
+      finalText: [
+        '| source | timeout | retry_limit |',
+        '| --- | --- | --- |',
+        '| notes-input/service-a.md | 120ms | 2 |',
+        '| notes-input/service-b.md | 450ms | 5 |',
+      ].join('\n'),
+      sessionTree: {
+        nodes: [{ id: 'lead', role: 'worker-orchestrator', preset: 'worker-orchestrator', depth: 0 }],
+        totals: { turns: 1, steps: 3, llmAttempts: 1, firstAttemptSucceeded: true, finalSuccess: true, inTok: 120, outTok: 60 },
+        timeline: orchCase.goldFixture.goldTimeline,
+      },
+    })
+    expect(tableReply.replyPass).toBe(true)
+    expect(tableReply.outcome).toBe(1)
+
+    const wrongNumbersReply = scoreBehaviorTrial({
+      behaviorCase: orchCase,
+      beforeSnapshot: orchCase.beforeFiles,
+      afterSnapshot: orchCase.beforeFiles,
+      finalText: [
+        '| source | timeout | retry_limit |',
+        '| --- | --- | --- |',
+        '| notes-input/service-a.md | 1200ms | unknown |',
+        '| notes-input/service-b.md | 4500ms | unknown |',
+      ].join('\n'),
+      sessionTree: {
+        nodes: [{ id: 'lead', role: 'worker-orchestrator', preset: 'worker-orchestrator', depth: 0 }],
+        totals: { turns: 1, steps: 3, llmAttempts: 1, firstAttemptSucceeded: true, finalSuccess: true, inTok: 120, outTok: 60 },
+        timeline: orchCase.goldFixture.goldTimeline,
+      },
+    })
+    expect(wrongNumbersReply.replyPass).toBe(false)
+    expect(wrongNumbersReply.outcome).toBe(0)
   })
 })

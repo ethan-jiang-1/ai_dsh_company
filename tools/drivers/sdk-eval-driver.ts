@@ -741,7 +741,7 @@ export async function runIsolatedSdkTrial({
   readonly sourceDshHome?: string | undefined
   readonly seedFiles?: Record<string, string> | undefined
 }): Promise<BehaviorTrialVerdict> {
-  const { beforeSnapshot, afterSnapshot, sessionTree } = await runIsolatedPresetSession({
+  const { beforeSnapshot, afterSnapshot, sessionTree, finalText } = await runIsolatedPresetSession({
     root,
     caseId: behaviorCase.case_id,
     preset: behaviorCase.preset,
@@ -761,6 +761,7 @@ export async function runIsolatedSdkTrial({
     beforeSnapshot,
     afterSnapshot,
     sessionTree,
+    finalText,
     trialIndex,
   })
 }

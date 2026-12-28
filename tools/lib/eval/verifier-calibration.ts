@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { repositoryRoot as ROOT } from '../core/repository-layout.ts'
+import { headingSections, structuralLines } from '../core/repo-markdown.ts'
 import { unknownText } from '../core/window-contract.ts'
 import { findExamWordLeaks } from './behavior-eval-corpus.ts'
 import { wilsonInterval } from './behavior-eval.ts'
@@ -529,19 +530,66 @@ export function validateVerifierCalibrationCorpus(corpus: unknown, options?: {
 
 export type VerifierVerdict = 'pass' | 'fail' | 'unverified'
 
+const VERDICT_SECTION_TITLE_RE = /^(?:Findings|Checklist|发现|检查清单|检查项)\b/i
+const VERDICT_HEADING_PREFIX_RE = new RegExp(
+  '^(?:#{1,6}[ \\t]+(?:\\*{2})?|\\*{2})(Verdict|结论|裁决)(?:[:：]\\*{0,2}|\\*{0,2}[ \\t]*[:：])[ \\t]*(.*)$',
+  'i',
+)
+const VERDICT_TOKEN_RE = new RegExp(
+  '^\\*{0,2}[ \\t]*(?:(pass|fail|unverified)\\b|(未通过|不通过|通过|未验证)(?![\\u3400-\\u9fff]))(.*)$',
+  'i',
+)
+const VERDICT_AMBIGUOUS_PREFIX_RE = /^\*{0,2}[ \t]*(?:passing\b|failing\b|不予通过|暂不通过|部分通过|待定|无法判定)/i
+const VERDICT_PASS_CONFLICT_RE = new RegExp(
+  [
+    '\\b(?:fail|failed|unverified)\\b',
+    '未通过|不通过|不予通过|暂不通过|未验证',
+    '(?:有|存在)[ \\t]*(?:\\d+[ \\t]*[个条项]?[ \\t]*)?blocker',
+    '\\b(?:[1-9]\\d*[ \\t]*blockers?|has[ \\t]+blocker)\\b',
+  ].join('|'),
+  'i',
+)
+const VERDICT_FAIL_CONFLICT_RE = /(?:\b(?:pass|passed)\b|(?<![未不])通过(?![\u3400-\u9fff]))/i
+
 /**
  * Parse a `quality-loop-verifier` assistant verdict reply into `'pass' | 'fail' | 'unverified'`.
- * Matches canonical `## Verdict: pass|fail` headers fail-closed: conflicting or absent headers
- * yield `'unverified'` (never optimistic `'pass'`).
+ * Matches top-level English (`Verdict: pass|fail|unverified`) and Chinese
+ * (`结论` / `裁决` with `通过` / `未通过` / `不通过` / `未验证`) headings fail-closed:
+ * delegates fence/AST section parsing to `repo-markdown.ts`, ignores `Checklist`/`Findings`
+ * body sections, and yields `'unverified'` on absent, conflicting, or ambiguous headers.
  */
 export function parseVerifierVerdictText(assistantText: unknown): VerifierVerdict {
+  // BUG-850：复用 repo-markdown.ts 跳过围栏代码块与 Findings/Checklist 正文引用；双语冲突与同行矛盾一律 fail-closed。
   const text = unknownText(assistantText)
-  // BUG-850：只认顶层结构（Markdown 标题或整行粗体），正文/发现栏引用不算；多值冲突 fail-closed。
-  const matches = [...text.matchAll(
-    /^(?:#{1,6}\s*\*{0,2}|\*{2})Verdict\s*[:：]\s*\*{0,2}\s*(pass|fail|unverified)\b[^\n]*$/gim,
-  )]
-  if (matches.length === 0) return 'unverified'
-  const values = new Set(matches.map(match => (match[1] ?? '').toLowerCase()))
+  const bodySection = headingSections(text).find(sec => sec.depth >= 2 && VERDICT_SECTION_TITLE_RE.test(sec.title))
+  const cutoffLine = bodySection?.startLine ?? Number.POSITIVE_INFINITY
+  const values = new Set<VerifierVerdict>()
+
+  for (const row of structuralLines(text)) {
+    if (!row.structural) continue
+    if (row.lineNumber >= cutoffLine) break
+
+    const headingMatch = VERDICT_HEADING_PREFIX_RE.exec(row.text)
+    if (headingMatch === null) continue
+    const keyword = (headingMatch[1] ?? '').toLowerCase()
+    const rest = (headingMatch[2] ?? '').trim()
+    const tokenMatch = VERDICT_TOKEN_RE.exec(rest)
+    if (tokenMatch !== null) {
+      const rawToken = (tokenMatch[1] ?? tokenMatch[2] ?? '').toLowerCase()
+      const tail = tokenMatch[3] ?? ''
+      let verdict: VerifierVerdict = 'unverified'
+      if (rawToken === 'pass' || rawToken === '通过') verdict = 'pass'
+      else if (rawToken === 'fail' || rawToken === '未通过' || rawToken === '不通过') verdict = 'fail'
+      if (verdict === 'pass' && VERDICT_PASS_CONFLICT_RE.test(tail)) values.add('unverified')
+      else if (verdict === 'fail' && VERDICT_FAIL_CONFLICT_RE.test(tail)) values.add('unverified')
+      else values.add(verdict)
+      continue
+    }
+    if (keyword === 'verdict' || VERDICT_AMBIGUOUS_PREFIX_RE.test(rest)) {
+      values.add('unverified')
+    }
+  }
+
   if (values.size !== 1) return 'unverified'
   const only = [...values][0]
   return only === 'pass' || only === 'fail' ? only : 'unverified'

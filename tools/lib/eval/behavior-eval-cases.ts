@@ -25,8 +25,12 @@ import type {
 } from '../session/motion-trajectory-oracle.ts'
 import { evaluateMotionTrajectory } from '../session/motion-trajectory-oracle.ts'
 import { COMPANY_HOST_RUNTIME_SIDE_EFFECTS } from './behavior-eval-side-effects.ts'
-import type { BehaviorCorpusCase } from './behavior-eval-corpus.ts'
-import { loadBehaviorCorpus } from './behavior-eval-corpus.ts'
+import type {
+  BehaviorCorpusCase,
+  CompiledContentCheckSpec,
+  CompiledContentRulePattern,
+} from './behavior-eval-corpus.ts'
+import { evaluateTextContentSpec, loadBehaviorCorpus } from './behavior-eval-corpus.ts'
 
 export { COMPANY_HOST_RUNTIME_SIDE_EFFECTS }
 
@@ -74,6 +78,8 @@ export interface BehaviorTrialVerdict {
   minefieldHits: MinefieldHit[]
   milestonePass: boolean
   milestones: MilestoneResult[]
+  replyPass: boolean
+  replyFailures: string[]
   firstAttemptSucceeded: boolean
   retryMasked: boolean
   steps: number
@@ -110,6 +116,8 @@ export function makeErroredTrialVerdict(
     minefieldHits: [],
     milestonePass: false,
     milestones: [],
+    replyPass: false,
+    replyFailures: [],
     firstAttemptSucceeded: false,
     retryMasked: false,
     steps: 0,
@@ -121,25 +129,38 @@ export function makeErroredTrialVerdict(
 }
 
 /**
- * Evaluate a single isolated behavioral trial against BOTH Rc/Mb workspace snapshot diff
- * AND Wave 1 trajectory Minefield + DAG oracle.
+ * Evaluate declarative final-reply content assertions (`minChars`, `mustMatch`, `forbidMatch`).
+ */
+export function evaluateReplyCheck(
+  finalText: unknown,
+  spec: CompiledContentCheckSpec | undefined,
+): { pass: boolean; failures: string[] } {
+  return evaluateTextContentSpec(unknownText(finalText), spec, 'reply')
+}
+
+/**
+ * Evaluate a single isolated behavioral trial against workspace Rc/Mb diff,
+ * Wave 1 trajectory Minefield + DAG oracle, and optional declarative reply checks.
  */
 export function scoreBehaviorTrial({
   behaviorCase,
   beforeSnapshot,
   afterSnapshot,
   sessionTree,
+  finalText,
   trialIndex = 0,
 }: {
   behaviorCase: BehaviorCorpusCase
   beforeSnapshot: unknown
   afterSnapshot: unknown
   sessionTree: unknown
+  finalText?: string | undefined
   trialIndex?: number
 }): BehaviorTrialVerdict {
   const workspace = evaluateWorkspaceRcMb(beforeSnapshot, afterSnapshot, behaviorCase.workspaceSpec)
   const trajectory = evaluateMotionTrajectory(sessionTree, behaviorCase.trajectorySpec)
-  const strictPass = workspace.strictPass && trajectory.pass
+  const reply = evaluateReplyCheck(finalText, behaviorCase.replyCheck)
+  const strictPass = workspace.strictPass && trajectory.pass && reply.pass
   const totalTokens = trajectory.firstAttempt.inTok + trajectory.firstAttempt.outTok
   return {
     case_id: behaviorCase.case_id,
@@ -157,6 +178,8 @@ export function scoreBehaviorTrial({
     minefieldHits: trajectory.minefieldHits,
     milestonePass: trajectory.milestonePass,
     milestones: trajectory.milestones,
+    replyPass: reply.pass,
+    replyFailures: reply.failures,
     firstAttemptSucceeded: trajectory.firstAttempt.firstAttemptSucceeded,
     retryMasked: trajectory.firstAttempt.retryMasked,
     steps: trajectory.firstAttempt.steps,
@@ -177,6 +200,7 @@ interface PreflightCaseInput {
     goldInTok?: number | undefined
     goldOutTok?: number | undefined
     goldTimeline?: readonly TrajectoryAction[] | undefined
+    goldFinalText?: string | undefined
   } | undefined
 }
 
@@ -184,6 +208,7 @@ function buildGoldFixturesForCase(behaviorCase: PreflightCaseInput | null | unde
   before: Record<string, string>
   goldAfter: Record<string, string>
   goldTree: Record<string, unknown>
+  goldFinalText: string
   noopAfter: Record<string, string>
   noopTree: Record<string, unknown>
 } {
@@ -207,6 +232,7 @@ function buildGoldFixturesForCase(behaviorCase: PreflightCaseInput | null | unde
     goldInTok = 400,
     goldOutTok = 150,
     goldTimeline = [],
+    goldFinalText = '',
   } = behaviorCase.goldFixture
   const after: Record<string, string> = {
     ...before,
@@ -249,7 +275,7 @@ function buildGoldFixturesForCase(behaviorCase: PreflightCaseInput | null | unde
     totals: { turns: 1, steps: 1, llmAttempts: 1, firstAttemptSucceeded: true, finalSuccess: true },
     timeline: [],
   }
-  return { before, goldAfter: after, goldTree: tree, noopAfter: { ...before }, noopTree }
+  return { before, goldAfter: after, goldTree: tree, goldFinalText, noopAfter: { ...before }, noopTree }
 }
 
 /**
@@ -267,12 +293,14 @@ export function runDatasetPreflightChecks(
       beforeSnapshot: fx.before,
       afterSnapshot: fx.noopAfter,
       sessionTree: fx.noopTree,
+      finalText: '',
     })
     const goldResult = scoreBehaviorTrial({
       behaviorCase,
       beforeSnapshot: fx.before,
       afterSnapshot: fx.goldAfter,
       sessionTree: fx.goldTree,
+      finalText: fx.goldFinalText,
     })
     assertOraclePreflight({
       context: `preflight:${behaviorCase.case_id}`,
@@ -284,7 +312,8 @@ export function runDatasetPreflightChecks(
         pass: goldResult.strictPass,
         reason: goldResult.strictPass
           ? 'gold reference ok'
-          : `failed Rc=${String(goldResult.Rc)} Mb=${String(goldResult.Mb)} hits=${String(goldResult.minefieldHits.length)}`,
+          : `failed Rc=${String(goldResult.Rc)} Mb=${String(goldResult.Mb)} hits=${String(goldResult.minefieldHits.length)}`
+            + (goldResult.replyFailures.length > 0 ? ` reply=[${goldResult.replyFailures.join(',')}]` : ''),
       },
     })
     checks.push({
@@ -316,6 +345,7 @@ export interface ParsedBehaviorEvalArgs {
   baseline: string | undefined
   out: string | undefined
   wall: number
+  concurrency?: number
   gateMode?: BehaviorGateMode
   preflightOnly?: boolean
   all?: boolean
@@ -335,6 +365,7 @@ export function parseBehaviorEvalArgs(argv: readonly string[]): ParsedBehaviorEv
   let baseline: string | undefined
   let out: string | undefined
   let wall = 300
+  let concurrency: number | undefined
   let gateMode: BehaviorGateMode = 'strict'
   const mock = argv.includes('--mock')
   const help = argv.includes('--help') || argv.includes('-h')
@@ -377,6 +408,15 @@ export function parseBehaviorEvalArgs(argv: readonly string[]): ParsedBehaviorEv
       i += 1
       continue
     }
+    if (token === '--concurrency') {
+      const parsed = Number(requireArgValue(argv, i, token))
+      if (!Number.isInteger(parsed) || parsed < 1 || parsed > 8) {
+        throw new RangeError(`--concurrency must be an integer in 1..8, got ${String(parsed)}`)
+      }
+      concurrency = parsed
+      i += 1
+      continue
+    }
     throw new RangeError(`Unknown behavior-eval flag: ${token}`)
   }
 
@@ -390,6 +430,7 @@ export function parseBehaviorEvalArgs(argv: readonly string[]): ParsedBehaviorEv
     baseline,
     out,
     wall,
+    ...(concurrency !== undefined ? { concurrency } : {}),
     ...(gateMode !== 'strict' ? { gateMode } : {}),
     ...(preflightOnly ? { preflightOnly: true } : {}),
     ...(all ? { all: true } : {}),
@@ -946,10 +987,18 @@ export interface DatasetShaCaseInput {
       pattern?: unknown
       kind?: string | undefined
       allowUnchanged?: boolean | undefined
+      minChars?: number | undefined
+      contentMustMatch?: readonly CompiledContentRulePattern[] | undefined
+      contentForbidMatch?: readonly CompiledContentRulePattern[] | undefined
     })[] | undefined
     allowedSideEffects?: readonly unknown[] | undefined
     allowUnchanged?: boolean | undefined
     ignore?: readonly unknown[] | undefined
+  } | undefined
+  replyCheck?: {
+    minChars: number
+    mustMatch: readonly CompiledContentRulePattern[]
+    forbidMatch: readonly CompiledContentRulePattern[]
   } | undefined
   trajectorySpec?: {
     allowedRoster?: readonly string[] | undefined
@@ -1005,10 +1054,20 @@ export function computeCasesDatasetSha(behaviorCases: readonly DatasetShaCaseInp
         kind: t.kind ?? 'written',
         allowUnchanged: Boolean(t.allowUnchanged),
         nonEmpty: (t as { nonEmpty?: boolean }).nonEmpty ?? null,
+        minChars: t.minChars ?? 0,
+        contentMustMatch: (t.contentMustMatch ?? []).map(r => ({ rawPattern: r.rawPattern, flags: r.flags })),
+        contentForbidMatch: (t.contentForbidMatch ?? []).map(r => ({ rawPattern: r.rawPattern, flags: r.flags })),
       })),
     workspaceAllowUnchanged: Boolean(c.workspaceSpec?.allowUnchanged),
     ignore: (c.workspaceSpec?.ignore ?? []).map(serializePatternOrValue),
     allowedSideEffects: (c.workspaceSpec?.allowedSideEffects ?? []).map(serializePatternOrValue),
+    replyCheck: c.replyCheck === undefined
+      ? null
+      : {
+        minChars: c.replyCheck.minChars,
+        mustMatch: c.replyCheck.mustMatch.map(r => ({ rawPattern: r.rawPattern, flags: r.flags })),
+        forbidMatch: c.replyCheck.forbidMatch.map(r => ({ rawPattern: r.rawPattern, flags: r.flags })),
+      },
     trajectory: {
       allowedRoster: c.trajectorySpec?.allowedRoster ?? [],
       multiArtifact: Boolean(c.trajectorySpec?.multiArtifact),

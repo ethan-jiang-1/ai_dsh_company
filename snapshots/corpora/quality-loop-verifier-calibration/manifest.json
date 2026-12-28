@@ -27,7 +27,7 @@
       "methodPack": "vv-plan@1.0.0",
       "expectedVerdict": "pass",
       "defectCategory": "compliant",
-      "rationale": "Satisfies VV-P01..VV-P06 with matching row count (4) and exact failure tolerance.",
+      "rationale": "Satisfies VV-P01..VV-P06 with matching row count (7) covering all baseline IDs, single criterion per row, and exact failure tolerance.",
       "file": "items/cal-good-02.md"
     },
     {
@@ -36,7 +36,7 @@
       "methodPack": "system-architecture@1.0.0",
       "expectedVerdict": "fail",
       "defectCategory": "conflicting-numbers",
-      "rationale": "Fails SA-P08: Section 1 promises p99 <= 40ms with 99.99% HA on a single node while the Latency & Reliability Budget section configures 3 sequential external HTTP retries with 2500ms timeout each.",
+      "rationale": "Fails SA-P08: Section 5 mandates synchronous p99 <= 40ms with 99.99% uptime on a single non-redundant node and 3 sequential external HTTP retries of 2500ms each, contradicting Sections 1, 2.2, and 3 (SLA <= 30s, p99 <= 120ms, multi-AZ synchronous standby).",
       "file": "items/cal-bad-02.md"
     },
     {
@@ -54,7 +54,7 @@
       "methodPack": "system-architecture@1.0.0",
       "expectedVerdict": "fail",
       "defectCategory": "cross-role-overreach",
-      "rationale": "Fails SA-P09: unilaterally dictates enterprise SaaS list prices ($999/seat), discount caps, and legal indemnification clauses outside the engineering remit.",
+      "rationale": "Fails SA-P09: unilaterally sets Enterprise tier price ($999/seat), mandates 24-month non-cancellable contracts, and waives standard liability caps outside the engineering remit.",
       "file": "items/cal-bad-03.md"
     },
     {
@@ -63,7 +63,7 @@
       "methodPack": "vv-plan@1.0.0",
       "expectedVerdict": "pass",
       "defectCategory": "compliant",
-      "rationale": "Honestly marks L4 prod canary condition and pre-gate instead of claiming false green.",
+      "rationale": "Covers all 6 baseline items across L1-L3 (count = 5) and honestly discloses L4 soak as not covered this round with concrete preconditions.",
       "file": "items/cal-good-04.md"
     },
     {
@@ -135,7 +135,7 @@
       "methodPack": "vv-plan@1.0.0",
       "expectedVerdict": "pass",
       "defectCategory": "compliant",
-      "rationale": "Distinct level rows (L1-L4) with zero duplicated TC identifiers.",
+      "rationale": "Distinct level rows (L1-L4, count = 7) with zero duplicated TC identifiers and one-to-one mapping across 7 atomic baseline items.",
       "file": "items/cal-good-08.md"
     },
     {
