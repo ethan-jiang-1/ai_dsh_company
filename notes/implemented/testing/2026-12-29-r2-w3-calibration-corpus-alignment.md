@@ -2,7 +2,7 @@
 
 Status: implemented
 
-> Owns: `snapshots/corpora/quality-loop-verifier-calibration/manifest.json`
+> Owns: `tools/lib/eval/verifier-calibration.ts#validateVerifierCalibrationCorpus`
 > Pin: `tests/tools/verifier-calibration.spec.ts`
 > Supersedes: 无
 
