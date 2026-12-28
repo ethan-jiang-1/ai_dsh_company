@@ -18,7 +18,7 @@ Status: implemented
 - cross-func-conflict：在既有两条上补「分歧保留」与「拍板」两条；
 - budget-constrained：`预算|budget|cap`、MRD、PRD。
 
-同时补齐 goldWrites 的 final 文本让其含关键词，并更新两处行为评测测试里手写的最小 final 文本；metamorphic pair-2 的 zh/en pattern 统一成同一数组（validateBehaviorCorpus 要求 pair 两侧 workspace target descriptors 一致）。
+同时补齐 goldWrites 的 final 文本让其含关键词，并更新两处行为评测测试里手写的最小 final 文本；`snapshots/corpora/company-behavior-cases/README.md` 补「旗舰六题·固定人工抽验清单」（6 条，逐题看什么/打回信号）；metamorphic pair-2 的 zh/en pattern 统一成同一数组（validateBehaviorCorpus 要求 pair 两侧 workspace target descriptors 一致）。
 
 ## 备选方案
 
