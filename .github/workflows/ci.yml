@@ -100,7 +100,7 @@ jobs:
           if [ "$checks_status" -ne 0 ]; then exit "$checks_status"; fi
           if [ "$flake_status" -ne 0 ]; then exit "$flake_status"; fi
           rm -f runtime/reports/test/checks-vitest.json
-          npx vitest run tests/repo/docs tests/repo/budget/bug-coverage.spec.ts tests/repo/budget/test-census.spec.ts tests/repo/release/setup-invocation.spec.ts tests/repo/release/uninstall-parity.spec.ts tests/repo/structure/runtime-layout.spec.ts tests/repo/structure/prune-policy.spec.ts tests/tools/agent-note-edges.spec.ts tests/tools/agent-note-tree.spec.ts tests/tools/backlog-liveness.spec.ts tests/tools/bug-coverage-fixed-bugs.spec.ts tests/tools/note-archive.spec.ts tests/tools/notes-audit.spec.ts
+          npx vitest run tests/repo/docs tests/repo/budget/bug-coverage.spec.ts tests/repo/budget/test-census.spec.ts tests/repo/release/setup-invocation.spec.ts tests/repo/release/uninstall-parity.spec.ts tests/repo/structure/runtime-layout.spec.ts tests/repo/structure/prune-policy.spec.ts tests/tools/agent-note-tree.spec.ts tests/tools/backlog-liveness.spec.ts tests/tools/bug-coverage-fixed-bugs.spec.ts tests/tools/note-archive.spec.ts tests/tools/notes-audit.spec.ts
       - name: Initialize dev company bundle
         if: steps.surface.outputs.docs_only != 'true'
         run: pnpm bundle:init

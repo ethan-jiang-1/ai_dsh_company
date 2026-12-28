@@ -32,3 +32,5 @@ W5 余项「16+ 补丁测试文件归零」：还能数到 6 个 `*-edge-paths` 
 ## 验证
 
 - `tests/host/fs/safe-file.spec.ts` 全绿；lint/verify 全绿。
+
+相关：W5 [agent-note-edges 并回主 spec](2026-12-29-r2-w5-agent-note-edges-merge.md)。
