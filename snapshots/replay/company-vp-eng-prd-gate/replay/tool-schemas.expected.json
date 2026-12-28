@@ -189,6 +189,53 @@
       }
     },
     {
+      "name": "init_motion",
+      "description": "Create a motion deliverable directory with a valid meta.md and drafts/ceo.md skeleton. Validates slug/type/productType/deliveryMode; no directory is written on invalid input.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string",
+            "description": "lowercase-hyphen slug (without date prefix)."
+          },
+          "type": {
+            "type": "string",
+            "description": "motion type.",
+            "enum": [
+              "decision",
+              "production",
+              "diagnostic",
+              "qa"
+            ]
+          },
+          "productType": {
+            "type": "string",
+            "description": "product type id (directory under content/product-types)."
+          },
+          "deliveryMode": {
+            "type": "string",
+            "description": "productized (default) | project-services | managed-service."
+          },
+          "layers": {
+            "type": "array",
+            "description": "optional layers declared this round.",
+            "items": {
+              "type": "string"
+            }
+          },
+          "kickoff": {
+            "type": "string",
+            "description": "optional YYYY-MM-DD; defaults to today (Asia/Shanghai)."
+          }
+        },
+        "required": [
+          "slug",
+          "type",
+          "productType"
+        ]
+      }
+    },
+    {
       "name": "job_kill",
       "description": "Request cancellation of a running background job.",
       "parameters": {
@@ -923,6 +970,22 @@
         },
         "required": [
           "todos"
+        ]
+      }
+    },
+    {
+      "name": "validate_deliverable",
+      "description": "Read-only pre-flight for `present`: runs the same meta/PRD/requirements/delivery checks and returns the exact deny reasons. Call before presenting a deliverable; it never writes.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "Path to the deliverable final.md (workspace-relative or absolute)."
+          }
+        },
+        "required": [
+          "path"
         ]
       }
     },
