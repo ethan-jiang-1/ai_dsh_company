@@ -49,10 +49,15 @@ import {
   parseCompanyRoleAddress,
   parseCompanyRoleTarget,
 } from '../contract/resource-addresses.ts'
-import { COMPANY_NS, type CompanyKey, type CompanyT } from '../locales.ts'
+import { COMPANY_NS, type CompanyKey } from '../locales.ts'
 import { roleText } from '../roles.ts'
 import { registerCompanySlotEntry, type CompanySlotRegistryLike } from '../contract/company-slot-register.ts'
 import { cx } from '../contract/cx.ts'
+import { RoleProfileTab, type RoleProfileInjected } from './role-profile-tab.tsx'
+export { RoleProfileTab, type RoleProfileTabProps, type RoleProfileInjected } from './role-profile-tab.tsx'
+import { renderPartialWarning } from './company-resources-plumbing.tsx'
+import type { ResourceWarningToken, CompanyRoleRecentMotion, CompanyRoleResourceData } from '../contract/motion-resource-text.ts'
+export type { ResourceWarningToken, CompanyRoleRecentMotion, CompanyRoleResourceData } from '../contract/motion-resource-text.ts'
 import { useRefreshableResource } from './company-resource-refresh.ts'
 import { MotionTabTitle, RoleTabTitle, translateResourceFailure, type CompanyResourcesDeps, type ResourceFailure } from './company-resources-plumbing.tsx'
 export { translateResourceFailure, makeMotionResourceReaders, makeMotionCheckRunner, type CompanyResourcesDeps, type MotionResourceWorkspaceFiles, type MotionCheckCommandsRemote } from './company-resources-plumbing.tsx'
@@ -86,24 +91,6 @@ export {
   parseCompanyRoleTarget,
 }
 
-/** 资源页签的结构化部分降级告警令牌（渲染期按当前语言翻译，避免热切语言后滞留旧语）。 */
-export interface ResourceWarningToken {
-  readonly key: CompanyKey
-  readonly params?: Readonly<Record<string, string | number>> | undefined
-}
-
-function renderPartialWarning(
-  tokens: readonly ResourceWarningToken[] | undefined,
-  fallback: string | null | undefined,
-  t: CompanyT,
-): string | null {
-  if (tokens !== undefined && tokens.length > 0) {
-    return tokens.map(token => t(token.key, token.params)).join(' ')
-  }
-  return fallback != null && fallback !== '' ? fallback : null
-}
-
-
 function clipBoardOf(nav: { readonly clipboard?: Clipboard }): Clipboard | undefined {
   return nav.clipboard
 }
@@ -134,20 +121,7 @@ export interface CompanyMotionResourceData {
   readonly partialWarnings?: readonly ResourceWarningToken[] | undefined
 }
 
-export interface CompanyRoleRecentMotion {
-  readonly slug: string
-  readonly date: string
-  readonly summary: string
-}
 
-export interface CompanyRoleResourceData {
-  readonly roleId: RoleId
-  /** 本资源实际读台账所用的会话；档案页据此打开同盘动议（BUG-547）。 */
-  readonly sessionId?: SessionId | undefined
-  readonly recentMotions: readonly CompanyRoleRecentMotion[]
-  readonly partialWarning?: string | null | undefined
-  readonly partialWarnings?: readonly ResourceWarningToken[] | undefined
-}
 
 declare module '@deepseek-ai/dsh-client-ui-slots/client' {
   interface ResourceProtocolMap {
@@ -777,140 +751,6 @@ export function MotionDossierTab({
     </div>
   )
 }
-
-export interface RoleProfileInjected {
-  readonly startRoleSession: (roleId: RoleId, sessionId?: SessionId) => void
-  readonly openCultivation: (roleId?: RoleId) => void
-  readonly openMotion: (sessionId: SessionId, slug: string) => void
-  readonly reloadResource?: ((address: string, signal: AbortSignal) => Promise<ResourceSnapshot<CompanyRoleResourceData>>) | undefined
-}
-
-export type RoleProfileTabProps =
-  PropsRuntime<'sidebar.right.pane.tab'>
-  & PropsLocale<typeof COMPANY_NS>
-  & InjectFace<RoleProfileInjected>
-
-function roleCharterKey(roleId: RoleId): CompanyKey {
-  return `roleProfile.${roleId}.charter`
-}
-
-function roleRedlineKey(roleId: RoleId): CompanyKey {
-  return `roleProfile.${roleId}.redline`
-}
-
-/** 高管档案右栏页签体：职责宪章、红线边界、近期参与动议与一键发起会话/培养。 */
-export function RoleProfileTab({
-  sessionId,
-  useTabInfo,
-  useResource,
-  startRoleSession,
-  openCultivation,
-  openMotion,
-  reloadResource,
-  t,
-}: RoleProfileTabProps): ReactNode {
-  const info = useTabInfo()
-  const address = info.tab.contentId
-  const baseSnap = useResource<'company-role'>(address)
-  const { snap } = useRefreshableResource({
-    address,
-    baseSnap,
-    reloadResource,
-    tabActions: info.tab.actions,
-    warnScope: 'company:role-refresh',
-  })
-  const target = parseCompanyRoleTarget(address)
-  const roleId = snap.value?.roleId ?? target?.roleId ?? null
-  // BUG-547：按 provider 真正读台账的会话打开动议，而不是右栏宿主会话（跨盘/standard 时会找不到）。
-  const scopedSessionId = snap.value?.sessionId ?? target?.sessionId ?? sessionId
-
-  if (roleId === null) {
-    return (
-      <div className={cx(s['wk-resource-pane'])} data-company-resource="role">
-        <div className={cx(primitivesCss['wk-error'])}>{t('resource.role.notFound')}</div>
-      </div>
-    )
-  }
-
-  const isLoading = snap.status === 'loading' && snap.value === undefined
-  const roleFailure = snap.status === 'failed'
-    ? translateResourceFailure(snap.failure, t, 'resource.role.notFound')
-    : null
-  const recentMotions = snap.value?.recentMotions ?? []
-  const rolePartialWarning = renderPartialWarning(snap.value?.partialWarnings, snap.value?.partialWarning, t)
-  return (
-    <div className={cx(s['wk-resource-pane'])} data-company-resource="role" data-role={roleId}>
-      <header className={cx(s['wk-resource-header'])}>
-        <div className={cx(s['wk-resource-title-row'])}>
-          <span className={cx(uxSharedCss['wk-role-avatar'])} data-role={roleId}>{roleText(roleId, 'short', t)}</span>
-          <div>
-            <h3 className={cx(s['wk-resource-title'])}>{roleText(roleId, 'label', t)}</h3>
-            <div className={cx(primitivesCss['wk-meta'])}>{roleText(roleId, 'full', t)}</div>
-          </div>
-        </div>
-        {roleFailure !== null ? <div className={cx(primitivesCss['wk-error'])} role="status">{roleFailure}</div> : null}
-        <div className={cx(uxSharedCss['wk-resource-actions'])}>
-          <Button
-            size="sm"
-            variant="primary"
-            data-role-start-session=""
-            onClick={() => { startRoleSession(roleId, scopedSessionId) }}
-          >
-            {t('resource.role.startSession')}
-          </Button>
-          <Button
-            size="sm"
-            variant="outline"
-            data-role-cultivate=""
-            onClick={() => { openCultivation(roleId) }}
-          >
-            {t('resource.role.cultivate')}
-          </Button>
-        </div>
-      </header>
-
-      <section className={cx(s['wk-resource-section'])}>
-        <div className={cx(primitivesCss['wk-section-title'])}>{t('resource.role.charterHeading')}</div>
-        <p className={cx(uxSharedCss['wk-resource-summary'])}>{t(roleCharterKey(roleId))}</p>
-      </section>
-
-      <section className={cx(s['wk-resource-section'])}>
-        <div className={cx(primitivesCss['wk-section-title'])}>{t('resource.role.redlineHeading')}</div>
-        <p className={cx(uxSharedCss['wk-resource-summary'])}>{t(roleRedlineKey(roleId))}</p>
-      </section>
-
-      <section className={cx(s['wk-resource-section'])}>
-        <div className={cx(primitivesCss['wk-section-title'])}>{t('resource.role.recentHeading')}</div>
-        {rolePartialWarning !== null ? (
-          <div className={cx(primitivesCss['wk-error'])} role="status">{rolePartialWarning}</div>
-        ) : null}
-        {isLoading ? (
-          <div className={cx(primitivesCss['wk-meta'], primitivesCss['wk-loading'])}>{t('resource.role.loading')}</div>
-        ) : recentMotions.length === 0 ? (
-          <div className={cx(primitivesCss['wk-meta'], primitivesCss['wk-empty'])}>{t('resource.role.recentEmpty')}</div>
-        ) : (
-          <div className={cx(primitivesCss['wk-list'], s['wk-role-motions'])}>
-            {recentMotions.map(item => (
-              <button
-                key={item.slug}
-                type="button"
-                className={cx(primitivesCss['wk-row-button'], s['wk-role-motion-row'])}
-                onClick={() => { openMotion(scopedSessionId, item.slug) }}
-              >
-                <span className={cx(s['wk-role-motion-head'])}>
-                  <span className={cx(s['wk-role-motion-slug'])}>{item.slug}</span>
-                  <span className={cx(primitivesCss['wk-meta'], s['wk-role-motion-meta'])}>{item.date}</span>
-                </span>
-                <span className={cx(primitivesCss['wk-row-task'])}>{ledgerInline(item.summary)}</span>
-              </button>
-            ))}
-          </div>
-        )}
-      </section>
-    </div>
-  )
-}
-
 
 /** 注册 `company-motion://` 与 `company-role://` 自定义协议及其按需右栏资源页签。 */
 export function registerCompanyResources(ctx: ClientContext, deps: CompanyResourcesDeps): void {

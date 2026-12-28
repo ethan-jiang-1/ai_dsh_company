@@ -14,7 +14,18 @@ import type { WorkspaceTextRead } from '../contract/cultivation-data.ts'
 import type { ResourceSnapshot } from '@deepseek-ai/dsh-client-resources/client'
 
 export type ResourceFailure = NonNullable<ResourceSnapshot<unknown>['failure']>
-import type { MotionCheckKind, MotionCheckOutcome, CompanyMotionDraftEntry } from '../contract/motion-resource-text.ts'
+import type { MotionCheckKind, MotionCheckOutcome, CompanyMotionDraftEntry, ResourceWarningToken } from '../contract/motion-resource-text.ts'
+
+export function renderPartialWarning(
+  tokens: readonly ResourceWarningToken[] | undefined,
+  fallback: string | null | undefined,
+  t: CompanyT,
+): string | null {
+  if (tokens !== undefined && tokens.length > 0) {
+    return tokens.map(token => t(token.key, token.params)).join(' ')
+  }
+  return fallback != null && fallback !== '' ? fallback : null
+}
 
 interface CompanyFailureDetails {
   readonly companyKey?: CompanyKey

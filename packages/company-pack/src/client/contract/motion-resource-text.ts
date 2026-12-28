@@ -1,6 +1,9 @@
 /** 动议卷宗纯文本 helper（W5 从 client/ux/company-resources.tsx 抽出；行为不变）。 */
 import { emptyBounded, takeBounded, type Bounded } from '../../lib/shared/bounded.ts'
 import { RUN_BUNDLE_DIR_RE } from '../../lib/shared/run-bundle-paths.ts'
+import type { RoleId } from '../../lib/shared/role-copy.ts'
+import type { SessionId } from '@deepseek-ai/dsh-session/types'
+import type { CompanyKey } from '../locales.ts'
 
 export interface CompanyMotionDraftEntry {
   readonly name: string
@@ -163,4 +166,25 @@ export type MotionCheckKind = 'req' | 'prd' | 'delivery'
 export interface MotionCheckOutcome {
   readonly ok: boolean
   readonly text: string
+}
+
+/** 资源页签的结构化部分降级告警令牌（渲染期按当前语言翻译，避免热切语言后滞留旧语）。 */
+export interface ResourceWarningToken {
+  readonly key: CompanyKey
+  readonly params?: Readonly<Record<string, string | number>> | undefined
+}
+
+export interface CompanyRoleRecentMotion {
+  readonly slug: string
+  readonly date: string
+  readonly summary: string
+}
+
+export interface CompanyRoleResourceData {
+  readonly roleId: RoleId
+  /** 本资源实际读台账所用的会话；档案页据此打开同盘动议（BUG-547）。 */
+  readonly sessionId?: SessionId | undefined
+  readonly recentMotions: readonly CompanyRoleRecentMotion[]
+  readonly partialWarning?: string | null | undefined
+  readonly partialWarnings?: readonly ResourceWarningToken[] | undefined
 }
