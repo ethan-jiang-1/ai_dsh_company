@@ -389,8 +389,12 @@ export function hostOwnedWorkspaceWrite(anchorRoot: string, target: string): str
       return `"${normalized}" is host-owned: the host or the human operator writes it. Company roles must not modify it from a tool call.`
     }
   }
-  if (HOST_OWNED_WRITE_DIRS.some(dir => lower === dir || lower.startsWith(`${dir}/`) || lower.includes(`/${dir}/`) || lower.endsWith(`/${dir}`))) {
-    return `"${normalized}" is human-owned (.dsh-company/overrides/ is written by the human operator). Company roles must not modify overrides.`
+  const ownedDir = HOST_OWNED_WRITE_DIRS.find(dir => lower === dir || lower.startsWith(`${dir}/`) || lower.includes(`/${dir}/`) || lower.endsWith(`/${dir}`))
+  if (ownedDir !== undefined) {
+    if (ownedDir === RUN_BUNDLE_PATHS.overrides.toLowerCase()) {
+      return `"${normalized}" is human-owned (.dsh-company/overrides/ is written by the human operator). Company roles must not modify overrides.`
+    }
+    return `"${normalized}" is host-owned: ${ownedDir}/ is maintained by the host. Company roles must not modify it.`
   }
   // BUG-997 / BUG-999：遍历全部段对齐的 deliverables/ 出现位置，既防祖先遮蔽也防末尾诱饵遮蔽外层受保护段。
   for (const parts of collectDeliverableSegments(normalized)) {

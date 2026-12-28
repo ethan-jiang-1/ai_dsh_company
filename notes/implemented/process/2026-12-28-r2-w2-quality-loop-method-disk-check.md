@@ -29,3 +29,5 @@ Status: implemented
 
 - `tests/host/delegation/compliance-guards.spec.ts`：合法 producer method 放行；不存在的 pack / 版本错 / side 错 → deny（`not on disk` / `does not match`）。
 - `pnpm verify` / `pnpm typecheck` / `pnpm lint` 全绿。
+
+相关：W4 [workspace fence 拒绝文案](2026-12-28-r2-w4-workspace-fence-overrides-message.md)。

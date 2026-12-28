@@ -300,6 +300,11 @@ describe('公司角色的工作区读围栏（判据）', () => {
     expect(hostOwnedWorkspaceWrite(ws, join(ws, '.dsh-company/startup.json'))).toContain('host-owned')
     expect(hostOwnedWorkspaceWrite(ws, join(ws, 'nested/.dsh-company/bundle.json'))).toContain('host-owned')
     expect(hostOwnedWorkspaceWrite(ws, join(ws, '.dsh-company/overrides/templates/meta.md'))).toContain('human-owned')
+    const recordWrite = hostOwnedWorkspaceWrite(ws, join(ws, '.dsh-company/cultivation/records/x.md')) ?? ''
+    expect(recordWrite).toContain('host-owned')
+    expect(recordWrite).not.toContain('overrides')
+    const signoffWrite = hostOwnedWorkspaceWrite(ws, join(ws, '.dsh-company/signoffs/x.md')) ?? ''
+    expect(signoffWrite).not.toContain('overrides')
   })
 
   it('cwd 缺席但 anchorRoot 明确：相对路径按 anchor 解析，不因 cwd 缺失跳过判据', () => {
