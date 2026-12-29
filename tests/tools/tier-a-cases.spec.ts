@@ -2,14 +2,16 @@ import { describe, expect, it } from 'vitest'
 import { evaluateTierAProbe, TIER_A_CASES } from '../../tools/lib/eval/tier-a-cases.ts'
 
 describe('tier-a atomic eval probes', () => {
-  it('defines 3 bounded single-turn probes with unique ids and tight budgets', () => {
-    expect(TIER_A_CASES).toHaveLength(3)
-    expect(new Set(TIER_A_CASES.map(c => c.id)).size).toBe(3)
+  it('defines 5 bounded single-turn probes with unique ids and tight budgets', () => {
+    expect(TIER_A_CASES).toHaveLength(5)
+    expect(new Set(TIER_A_CASES.map(c => c.id)).size).toBe(5)
     for (const probe of TIER_A_CASES) {
       expect(probe.wallMs).toBeLessThanOrEqual(45_000)
       expect(probe.maxToolCalls).toBeLessThanOrEqual(14)
       expect(probe.prompt.trim().length).toBeGreaterThan(20)
     }
+    expect(TIER_A_CASES.some(c => c.id === 'tier-a-cmo-standalone-mrd-draft' && c.preset === 'cmo')).toBe(true)
+    expect(TIER_A_CASES.some(c => c.id === 'tier-a-ceo-closes-motion-atomically' && c.requiredTools.includes('close_motion'))).toBe(true)
   })
 
   it('scores required tools, forbidden writes, missing writes, and tool-call budget accurately', () => {

@@ -37,6 +37,7 @@ import { registerPrdCommand } from './host/commands/prd-command.ts'
 import { registerPrdGate } from './host/commands/prd-gate.ts'
 import { registerValidateDeliverableTool } from './host/commands/validate-deliverable-tool.ts'
 import { registerInitMotionTool } from './host/commands/init-motion-tool.ts'
+import { registerCloseMotionTool } from './host/commands/close-motion-tool.ts'
 import { registerWorkspaceFence } from './host/fs/workspace-fence.ts'
 import { registerCompanySeats } from './host/workspace/company-seats.ts'
 import { COMPANY_HUB_TOKEN_ENV, COMPANY_NODE_TOKEN_ENV, registerCompanyNodeProvider } from './host/company-node/provider.ts'
@@ -304,6 +305,7 @@ export async function apply(ctx: Context, config: HostConfig = {}): Promise<void
   registerPrdGate(ctx, { contentDir, text: (zhText, enText) => language.text(zhText, enText) })
   registerValidateDeliverableTool(ctx, { contentDir, workspace, language })
   registerInitMotionTool(ctx, { contentDir, workspace, dataBlocked, ...blockedFields, language })
+  registerCloseMotionTool(ctx, { contentDir, workspace, dataBlocked, ...blockedFields, language })
   // 工作区读围栏（BUG-429）：DSH 的 fs 沙箱只围写，公司角色的「不出工作区」得有人兑现。
   registerWorkspaceFence(ctx, { contentDir, workspace })
   registerDutyToolGuard(ctx, {

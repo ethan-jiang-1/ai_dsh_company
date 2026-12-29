@@ -66,7 +66,7 @@ const COVERAGE_PINNED_MINIMUMS = {
 } as const
 const COVERAGE_MIN_PINNED_FILES = 13
 const EXPECTED_SKIPS_CEILING = 2
-const JS_MJS_PERMANENT_CEILING = 5
+const JS_MJS_PERMANENT_CEILING = 4
 const SUPPRESSION_CEILINGS = {
   // 2026-12-27 S3：统一 6 处 IME keyCode 229 到 src/client/contract/ime.ts，oxlint-disable-next-line 8->2。
   'oxlint-disable-next-line': 2,

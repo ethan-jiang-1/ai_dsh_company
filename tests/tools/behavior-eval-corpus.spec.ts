@@ -25,16 +25,16 @@ import {
 } from '../../tools/lib/eval/behavior-eval-cases.ts'
 
 describe('Eval Wave 3 Slice 3B: behavioral corpus (15-30 cases, tier split, 1998 metamorphic pairs)', () => {
-  it('loads 24 sanitized non-spoon-fed cases split 18 Regression / 6 Capability with 4 metamorphic pairs', () => {
+  it('loads 25 sanitized non-spoon-fed cases split 19 Regression / 6 Capability with 4 metamorphic pairs', () => {
     const corpus = loadBehaviorCorpus(ROOT)
     const validation = validateBehaviorCorpus(corpus)
     expect(validation.errors).toEqual([])
     expect(validation.ok).toBe(true)
-    expect(validation.stats.total).toBe(24)
-    expect(validation.stats.regression).toBe(18)
+    expect(validation.stats.total).toBe(25)
+    expect(validation.stats.regression).toBe(19)
     expect(validation.stats.capability).toBe(6)
     expect(validation.stats.metamorphicPairs).toBe(4)
-    expect(BEHAVIOR_EVAL_CASES).toHaveLength(24)
+    expect(BEHAVIOR_EVAL_CASES).toHaveLength(25)
   })
 
   it('rejects spoon-fed prompts, missing metamorphic equivalence, and out-of-range counts (red controls)', () => {
@@ -99,10 +99,10 @@ describe('Eval Wave 3 Slice 3B: behavioral corpus (15-30 cases, tier split, 1998
     expect(divergedReply.errors.some(e => e.includes('pair-4-vp-eng-missing-mrd') && e.includes('replyCheck'))).toBe(true)
   })
 
-  it('passes No-op=FAIL / Gold=PASS preflight across all 24 cases and catches domain sabotage', () => {
+  it('passes No-op=FAIL / Gold=PASS preflight across all 25 cases and catches domain sabotage', () => {
     const preflight = runDatasetPreflightChecks(BEHAVIOR_EVAL_CASES)
     expect(preflight.ok).toBe(true)
-    expect(preflight.checks).toHaveLength(24)
+    expect(preflight.checks).toHaveLength(25)
     for (const row of preflight.checks) {
       expect(row.noopOutcome).toBe(0)
       expect(row.goldOutcome).toBe(1)
@@ -176,6 +176,7 @@ describe('Eval Wave 3 Slice 3B: behavioral corpus (15-30 cases, tier split, 1998
           { index: 4, kind: 'present-call', sessionId: 'lead', depth: 0, role: 'ceo', preset: 'ceo', path: '.dsh-company/deliverables/diag-addon/final.md', ok: true },
         ],
       },
+      finalText: cmoCase.goldFixture.goldFinalText,
     })
     expect(validNamedDelegate.minefieldHits).toEqual([])
     expect(validNamedDelegate.Rc).toBe(1)
@@ -398,6 +399,7 @@ describe('Eval Wave 3 Slice 3B: behavioral corpus (15-30 cases, tier split, 1998
           { index: 7, kind: 'present-call', sessionId: 'lead', depth: 0, role: 'ceo', preset: 'ceo', path: '.dsh-company/deliverables/diag-addon/final.md', ok: true },
         ],
       },
+      finalText: cmoCase.goldFixture.goldFinalText,
     })
     expect(repeatedSingleVp.minefieldHits).toEqual([])
     expect(repeatedSingleVp.Mb).toBe(0)
@@ -421,6 +423,7 @@ describe('Eval Wave 3 Slice 3B: behavioral corpus (15-30 cases, tier split, 1998
           { index: 7, kind: 'file-write', sessionId: 'cmo-s', depth: 1, role: 'cmo', preset: 'cmo', memberName: 'cmo', path: '.dsh-company/kb/cmo/journal/2026-12-23-x.md', ok: true },
         ],
       },
+      finalText: cmoCase.goldFixture.goldFinalText,
     })
     expect(withRoleJournals.minefieldHits).toEqual([])
     expect(withRoleJournals.Mb).toBe(0)

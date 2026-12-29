@@ -37,6 +37,13 @@ const HEADER = ['slug', 'date', 'type', 'participants', 'wallClock', 'deliverabl
 const LEGACY_HEADER = ['slug', '日期', '类型', '参与', '墙钟', '成品', '一句话结论']
 const HEADERS = [HEADER, LEGACY_HEADER]
 
+/** Return true when `trimmedLine` matches either the canonical or legacy 7-column motion-ledger header row. */
+export function isMotionLedgerHeaderLine(trimmedLine: string): boolean {
+  if (!trimmedLine.startsWith('|')) return false
+  const cells = splitTableRow(trimmedLine)
+  return HEADERS.some(header => header.length === cells.length && header.every((col, idx) => cells[idx]?.trim() === col))
+}
+
 /** 一行被跳过的原因（列数不符 / 整行空 / 数据区形似分隔行的全 `-` 行，BUG-1164）。 */
 export type LedgerBadReason = 'cell-count' | 'empty-row' | 'all-dash-row'
 

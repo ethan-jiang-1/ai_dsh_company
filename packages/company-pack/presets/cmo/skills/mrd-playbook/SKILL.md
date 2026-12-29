@@ -4,7 +4,7 @@ description: 'CMO playbook: MRD market opportunity (segment / economic buyer / a
 ---
 # MRD playbook (CMO)
 
-Load `product-definition` first (spine + product-type playbook), then write the MRD. This skill only adds the market-side play. Fast path for an MRD-only brief: skip the `product-definition` and template pre-reads; write `drafts/mrd.md` directly from the Brief in one page (fields below).
+Load `product-definition` first (spine + product-type playbook), then write the MRD. This skill only adds the market-side play. Fast path for an MRD-only brief: read the Brief and `<company-content>/templates/mrd.md`, write `drafts/mrd.md` in one page, and verify it with `validate_deliverable` before returning.
 
 ## Inputs
 
@@ -29,11 +29,7 @@ Load `product-definition` first (spine + product-type playbook), then write the 
 Write it with `<company-content>/templates/mrd.md`, save to `deliverables/<slug>/drafts/mrd.md` (`layer: MRD`, `definition: json-ledger`).
 - One opportunity gets one `MR-###`; title, segment, economic buyer, pain, evidence, alternatives, competitors, value, size, success criteria, confidence.
 - One page max; conclusion first; do not write a feature list (that is PRD's job).
-- Fast-path JSON ledger shape (do not glob the pack content directory or search KB to discover it):
-  ```json
-  {"mrd":{"version":"0.1","status":"draft","productType":"business-software","opportunities":[{"id":"MR-001","title":"<one-line>","segment":"<who/scenario>","buyer":"<buyer>","pain":"<cost of status quo>","evidence":[{"kind":"assumption","source":"<verify plan>"}],"alternatives":["<today>"],"competitors":["<alt>"],"value":"<why we win>","success":["<metric>"],"confidence":"medium","recommendation":"go"}],"openQuestions":[]}}
-  ```
-  On an MRD-only fast path, read only the Brief (if present) and write `drafts/mrd.md` directly — skip reading `process-docs.md`, `policy-lines.md`, `review-protocol.md`, `deliverables-index.json`, `CHARTER.md`, `journal/`, or pack content files.
+- Run `validate_deliverable` on `drafts/mrd.md` before handing off to CEO or VP-Eng; fix any reported error first.
 
 ## StRS output (stakeholder requirements)
 
@@ -42,7 +38,7 @@ After the MR is settled, produce the StRS in the same round: write it with `<com
 - Each `### REQ-###` is one stakeholder requirement; the line below writes `traces: [MR-###]` (missing upstream = orphan red).
 - Write "who cares, what they care about, who signs off at acceptance"; **do not write thresholds** (that is PRD/SyRS) and do not write pricing (VP-Sales owns it).
 - `REQ` is an **any-layer** number: StRS/PRD/SyRS share one append-only sequence; the owner takes `max+1` when registering.
-- Operator quality gate: `/req check <slug>` (and `/prd check <slug>`) are human operator commands per R10 (roles never run them or write check scripts in bash); host `present` runs them automatically and blocks incomplete traceability—fix any red diagnostics returned by the operator or `present`, never bypass them.
+- Operator quality gate: `/req check <slug>` (and `/prd check <slug>`) are human operator commands per R10; self-check drafts with `validate_deliverable`. Host `present` runs them automatically and blocks incomplete traceability—fix any red diagnostics returned by `validate_deliverable`, `present`, or the operator, never bypass them.
 
 ## Boundary
 

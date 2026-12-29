@@ -4,7 +4,7 @@
 // 验的人有没有写盘），不是会话读取问题。判据住这里 ⇒ keyless spec 能直接喂合成输入把每条红配方
 // 跑出来（tests/…/quality-loop.spec.ts），驱动脚本只负责"把盘上的东西读成输入"。
 // 质量环判据的解析口径在本文件（头行字段除外——那是 pack `verdict-hash.ts` 的孪生，见下）；
-// 流程口径的唯一家 = `presets/_shared/skills/quality-loop/SKILL.md`
+// 流程口径的唯一家 = `presets/_shared/quality-loop/skills/quality-loop/SKILL.md`
 // （改判据形状 = 两边同 diff 改，spec 会拦漂移）。
 //
 // 头行字段解析（BUG-682 / BUG-705）：不跑 `/body-sha256=\S+/`（那会吞掉闭合 `-->`，也拒空占位），
@@ -398,7 +398,7 @@ export function auditQualityLoop(input: QualityLoopAuditInput): QualityLoopAudit
       add('body-modified',
         `${where}：正文 sha256=${bodyHash.slice(0, 12)}… ≠ 头里 ${String(header.bodySha256).slice(0, 12)}…`
         + '（裁决被改过，或头算错了；若用 `tail -n +2 | shasum` 算过，尾随换行会让它差一位——'
-        + '用无 shell 工具 `quality_loop_verdict_hash` 或 `verdict-hash.mjs --fix` 重算）')
+        + '用无 shell 工具 `quality_loop_verdict_hash` 重算）')
     }
     if (header.artifactSha256 !== undefined && typeof round.artifactText === 'string') {
       const actualArtifactHash = verdictArtifactHash(round.artifactText)

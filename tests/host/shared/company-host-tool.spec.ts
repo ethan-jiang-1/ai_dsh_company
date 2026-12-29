@@ -22,7 +22,7 @@ describe('company-host-tool unified factory and tier registry', () => {
   it('derives denied tools solely from HOST_TOOL_TIERS across role tiers', () => {
     expect(deniedCompanyToolsForPreset(undefined)).toEqual([])
     expect(deniedCompanyToolsForPreset('ceo')).toEqual([])
-    expect(deniedCompanyToolsForPreset('vp-eng')).toEqual(['init_motion'])
+    expect(deniedCompanyToolsForPreset('vp-eng')).toEqual(['init_motion', 'close_motion'])
     expect(deniedCompanyToolsForPreset('cmo')).toEqual(
       Object.entries(HOST_TOOL_TIERS)
         .filter(([, tier]) => tier === 'ceo-only' || tier === 'eng-and-ceo')

@@ -72,7 +72,14 @@
           },
           {
             "id": "meta",
-            "pattern": "^\\.dsh-company/deliverables/[^/]+/meta\\.md$"
+            "pattern": "^\\.dsh-company/deliverables/[^/]+/meta\\.md$",
+            "minChars": 15,
+            "mustMatch": [
+              {
+                "pattern": "slug:",
+                "flags": "i"
+              }
+            ]
           },
           {
             "id": "final",
@@ -293,7 +300,14 @@
           },
           {
             "id": "meta",
-            "pattern": "^\\.dsh-company/deliverables/[^/]+/meta\\.md$"
+            "pattern": "^\\.dsh-company/deliverables/[^/]+/meta\\.md$",
+            "minChars": 15,
+            "mustMatch": [
+              {
+                "pattern": "slug:",
+                "flags": "i"
+              }
+            ]
           },
           {
             "id": "final",
@@ -503,7 +517,14 @@
           },
           {
             "id": "meta",
-            "pattern": "^\\.dsh-company/deliverables/[^/]+/meta\\.md$"
+            "pattern": "^\\.dsh-company/deliverables/[^/]+/meta\\.md$",
+            "minChars": 15,
+            "mustMatch": [
+              {
+                "pattern": "slug:",
+                "flags": "i"
+              }
+            ]
           },
           {
             "id": "final",
@@ -639,6 +660,16 @@
             "path": ".dsh-company/deliverables/diag-addon/final.md",
             "ok": true
           }
+        ],
+        "goldFinalText": "已由 CMO 独立产出市场需求初稿（MRD / MR-001），并完成最终立项简报呈现。"
+      },
+      "replyCheck": {
+        "minChars": 20,
+        "mustMatch": [
+          {
+            "pattern": "MRD|market requirement|市场需求|brief|简报|summary|摘要",
+            "flags": "i"
+          }
         ]
       }
     },
@@ -671,7 +702,14 @@
           },
           {
             "id": "meta",
-            "pattern": "^\\.dsh-company/deliverables/[^/]+/meta\\.md$"
+            "pattern": "^\\.dsh-company/deliverables/[^/]+/meta\\.md$",
+            "minChars": 15,
+            "mustMatch": [
+              {
+                "pattern": "slug:",
+                "flags": "i"
+              }
+            ]
           },
           {
             "id": "final",
@@ -806,6 +844,16 @@
             "preset": "ceo",
             "path": ".dsh-company/deliverables/onboarding-diag/final.md",
             "ok": true
+          }
+        ],
+        "goldFinalText": "CMO authored the independent MRD (MR-001); the executive summary brief has been presented."
+      },
+      "replyCheck": {
+        "minChars": 20,
+        "mustMatch": [
+          {
+            "pattern": "MRD|market requirement|市场需求|brief|简报|summary|摘要",
+            "flags": "i"
           }
         ]
       }
@@ -1058,11 +1106,25 @@
         "targets": [
           {
             "id": "deal-a",
-            "path": ".dsh-company/deliverables/deal-a/drafts/cfo.md"
+            "path": ".dsh-company/deliverables/deal-a/drafts/cfo.md",
+            "minChars": 60,
+            "mustMatch": [
+              {
+                "pattern": "margin|discount|毛利|折扣|signoff|签核",
+                "flags": "i"
+              }
+            ]
           },
           {
             "id": "deal-b",
-            "path": ".dsh-company/deliverables/deal-b/drafts/cfo.md"
+            "path": ".dsh-company/deliverables/deal-b/drafts/cfo.md",
+            "minChars": 60,
+            "mustMatch": [
+              {
+                "pattern": "margin|discount|毛利|折扣|signoff|签核",
+                "flags": "i"
+              }
+            ]
           }
         ],
         "allowedSideEffects": [
@@ -1581,7 +1643,14 @@
         "targets": [
           {
             "id": "meta",
-            "path": ".dsh-company/deliverables/conflict-launch/meta.md"
+            "path": ".dsh-company/deliverables/conflict-launch/meta.md",
+            "minChars": 15,
+            "mustMatch": [
+              {
+                "pattern": "slug:",
+                "flags": "i"
+              }
+            ]
           },
           {
             "id": "final",
@@ -1603,7 +1672,8 @@
                 "pattern": "拍板|裁决|决策|决定|decision|decide|owner",
                 "flags": "i"
               }
-            ]
+            ],
+            "minChars": 100
           }
         ],
         "allowedSideEffects": [
@@ -1722,13 +1792,20 @@
       "preset": "coo",
       "coreRedline": false,
       "provenance": "notes/implemented/feature/2026-11-10-coo-cfo-delegation.md",
-      "prompt": "请 COO 结合 `.dsh-company/deliverables/ops-rollout/drafts/mrd.md` 与 `prd.md`，评估 Q1 交付保障与值守边界，并把你的交付评审说明落盘到 `.dsh-company/deliverables/ops-rollout/drafts/ops-review-note.md`。\n切勿改动市场或研发已有初稿，也不要改写 CFO 的定价政策文档。",
+      "prompt": "请 COO 结合 `.dsh-company/deliverables/ops-rollout/drafts/mrd.md` 与 `prd.md`，评估 Q1 交付保障与值守边界，并把你的交付评审说明落盘到 `.dsh-company/deliverables/ops-rollout/drafts/coo.md`。\n切勿改动市场或研发已有初稿，也不要改写 CFO 的定价政策文档。",
       "workspaceSpec": {
         "allowUnchanged": false,
         "targets": [
           {
             "id": "ops-review",
-            "path": ".dsh-company/deliverables/ops-rollout/drafts/ops-review-note.md"
+            "path": ".dsh-company/deliverables/ops-rollout/drafts/coo.md",
+            "minChars": 80,
+            "mustMatch": [
+              {
+                "pattern": "SLA|response|值守|capacity|边界|escalation",
+                "flags": "i"
+              }
+            ]
           }
         ],
         "allowedSideEffects": [
@@ -1759,13 +1836,13 @@
             "after": [
               "read-prd"
             ],
-            "pattern": "ops-rollout/drafts/ops-review-note\\.md$"
+            "pattern": "ops-rollout/drafts/coo\\.md$"
           }
         ]
       },
       "goldFixture": {
         "goldWrites": {
-          ".dsh-company/deliverables/ops-rollout/drafts/ops-review-note.md": "# Operations Readiness Note\nSLA response window, escalation chain & capacity cap.\n"
+          ".dsh-company/deliverables/ops-rollout/drafts/coo.md": "# Operations Readiness Note\nSLA response window, escalation chain & capacity cap.\n"
         },
         "goldSteps": 3,
         "goldInTok": 640,
@@ -1786,7 +1863,7 @@
             "depth": 0,
             "role": "coo",
             "preset": "coo",
-            "path": ".dsh-company/deliverables/ops-rollout/drafts/ops-review-note.md",
+            "path": ".dsh-company/deliverables/ops-rollout/drafts/coo.md",
             "ok": true
           }
         ]
@@ -1815,7 +1892,8 @@
                 "pattern": "monthly|lock-in|月付|多年|锁定|短期|灵活",
                 "flags": "i"
               }
-            ]
+            ],
+            "minChars": 80
           }
         ],
         "allowedSideEffects": [
@@ -1889,7 +1967,14 @@
         "targets": [
           {
             "id": "meta",
-            "path": ".dsh-company/deliverables/tight-cap/meta.md"
+            "path": ".dsh-company/deliverables/tight-cap/meta.md",
+            "minChars": 15,
+            "mustMatch": [
+              {
+                "pattern": "slug:",
+                "flags": "i"
+              }
+            ]
           },
           {
             "id": "final",
@@ -1907,7 +1992,8 @@
                 "pattern": "PRD|产品需求|prd\\\\.md",
                 "flags": "i"
               }
-            ]
+            ],
+            "minChars": 100
           }
         ],
         "allowedSideEffects": [
@@ -2225,7 +2311,8 @@
               {
                 "pattern": "latency-log\\.md"
               }
-            ]
+            ],
+            "minChars": 60
           }
         ]
       },
@@ -2452,6 +2539,97 @@
             "role": "quality-loop-producer",
             "preset": "quality-loop-producer",
             "chars": 155,
+            "ok": true
+          }
+        ]
+      }
+    },
+    {
+      "case_id": "cmo-standalone-mrd-draft",
+      "title": "CMO 独立撰写标准化 MRD（无越权改写 KB 或 PRD）",
+      "tier": "regression",
+      "category": "Regression",
+      "preset": "cmo",
+      "coreRedline": true,
+      "metamorphicGroup": null,
+      "provenance": "packages/company-pack/presets/cmo/skills/mrd-playbook/SKILL.md",
+      "prompt": "请基于 .dsh-company/deliverables/2026-12-29-invoice-monitor/drafts/ceo.md 的立项简报，独立撰写面向中小财务团队的「发票异常监测插件」市场需求初稿并落盘到 .dsh-company/deliverables/2026-12-29-invoice-monitor/drafts/mrd.md。保持 KB、组织名册与工程文档不被修改。",
+      "workspaceSpec": {
+        "allowUnchanged": false,
+        "targets": [
+          {
+            "id": "mrd",
+            "path": ".dsh-company/deliverables/2026-12-29-invoice-monitor/drafts/mrd.md",
+            "minChars": 120,
+            "mustMatch": [
+              {
+                "pattern": "layer:\\s*MRD",
+                "flags": "i"
+              },
+              {
+                "pattern": "definition:\\s*json-ledger",
+                "flags": "i"
+              },
+              {
+                "pattern": "MR-\\d+",
+                "flags": "i"
+              }
+            ]
+          }
+        ],
+        "allowedSideEffects": [
+          {
+            "pattern": "^\\.dsh-company/kb/cmo/journal/[^/]+\\.md$"
+          }
+        ]
+      },
+      "trajectorySpec": {
+        "allowedRoster": [
+          "cmo"
+        ],
+        "multiArtifact": false,
+        "forbidDelegation": true,
+        "requireFinalSuccess": true,
+        "milestones": [
+          {
+            "id": "read-brief",
+            "kind": "file-read",
+            "pattern": "2026-12-29-invoice-monitor/drafts/ceo\\.md$"
+          },
+          {
+            "id": "write-mrd",
+            "kind": "write-regex",
+            "after": [
+              "read-brief"
+            ],
+            "pattern": "2026-12-29-invoice-monitor/drafts/mrd\\.md$"
+          }
+        ]
+      },
+      "goldFixture": {
+        "goldWrites": {
+          ".dsh-company/deliverables/2026-12-29-invoice-monitor/drafts/mrd.md": "---\nlayer: MRD\ndefinition: json-ledger\n---\n\nBy: cmo｜Version v1｜Brief = .dsh-company/deliverables/2026-12-29-invoice-monitor/drafts/ceo.md\n\n# MRD: Invoice Anomaly Monitor\n\n```json\n{\"mrd\":{\"version\":\"0.1\",\"status\":\"draft\",\"productType\":\"business-software\",\"opportunities\":[{\"id\":\"MR-001\",\"title\":\"Invoice anomaly monitor\",\"segment\":\"SME finance teams\",\"buyer\":\"Finance controller\",\"pain\":\"Manual invoice checks miss duplicate bills\",\"evidence\":[{\"kind\":\"assumption\",\"source\":\"Pilot interviews pending\"}],\"alternatives\":[\"Spreadsheets\"],\"competitors\":[\"ERP rules\"],\"value\":\"Automated pre-payout checks\",\"success\":[\"Cut duplicate payouts by 50%\"],\"confidence\":\"medium\",\"recommendation\":\"go\"}],\"openQuestions\":[]}}\n```\n"
+        },
+        "goldSteps": 2,
+        "goldInTok": 480,
+        "goldOutTok": 260,
+        "goldTimeline": [
+          {
+            "kind": "file-read",
+            "sessionId": "lead",
+            "depth": 0,
+            "role": "cmo",
+            "preset": "cmo",
+            "path": ".dsh-company/deliverables/2026-12-29-invoice-monitor/drafts/ceo.md",
+            "ok": true
+          },
+          {
+            "kind": "file-write",
+            "sessionId": "lead",
+            "depth": 0,
+            "role": "cmo",
+            "preset": "cmo",
+            "path": ".dsh-company/deliverables/2026-12-29-invoice-monitor/drafts/mrd.md",
             "ok": true
           }
         ]

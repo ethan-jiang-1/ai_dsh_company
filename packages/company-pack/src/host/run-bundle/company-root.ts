@@ -490,3 +490,35 @@ export function writeCompanyAtomicAt(companyHome: string, rel: string, text: str
   assertCompanyWritesAllowed()
   writeAtomicAtRoot(ensureCompanyRootAt(companyHome, { create: true }), rel, text, false, deps)
 }
+
+/**
+ * Move a plain non-symlink live deliverable directory from `deliverables/<dirName>`
+ * into `deliverables-archive/<dirName>` without following symlinks or overwriting existing archives.
+ */
+export function archiveDeliverableDir(workspace: string, dirName: string, lang: CompanyRootLang = 'zh'): string {
+  assertCompanyWritesAllowed(lang)
+  if (dirName === '' || dirName === '.' || dirName === '..' || dirName.includes('/') || dirName.includes('\\') || dirName.includes('\0')) {
+    const msg = `Invalid deliverable directory name: ${dirName}`
+    throw unsafePath(msg, msg, lang)
+  }
+  const root = ensureCompanyRoot(workspace, { create: false, lang })
+  const srcSegments = verifyCompanySubpathAt(root, `deliverables/${dirName}`, lang)
+  const src = join(root, ...srcSegments)
+  const srcInfo = lstatOrNull(src)
+  if (srcInfo === null) {
+    const msg = `Deliverable directory not found: ${dirName}`
+    throw unsafePath(msg, msg, lang)
+  }
+  if (srcInfo.isSymbolicLink() || !srcInfo.isDirectory()) {
+    const msg = `Deliverable path is not a plain directory: ${dirName}`
+    throw unsafePath(msg, msg, lang)
+  }
+  const archiveRoot = ensureCompanyDir(workspace, 'deliverables-archive', { create: true, lang })
+  const dest = join(archiveRoot, dirName)
+  if (lstatOrNull(dest) !== null) {
+    const msg = `Archive destination already exists: deliverables-archive/${dirName}`
+    throw unsafePath(msg, msg, lang)
+  }
+  renameHostPath(src, dest)
+  return `deliverables-archive/${dirName}`
+}

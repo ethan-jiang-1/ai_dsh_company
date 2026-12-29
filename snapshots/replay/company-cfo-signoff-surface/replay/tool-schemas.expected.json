@@ -189,53 +189,6 @@
       }
     },
     {
-      "name": "init_motion",
-      "description": "Create a motion deliverable directory with a valid meta.md and drafts/ceo.md skeleton. Validates slug/type/productType/deliveryMode; no directory is written on invalid input.",
-      "parameters": {
-        "type": "object",
-        "properties": {
-          "slug": {
-            "type": "string",
-            "description": "lowercase-hyphen slug (without date prefix)."
-          },
-          "type": {
-            "type": "string",
-            "description": "motion type.",
-            "enum": [
-              "decision",
-              "production",
-              "diagnostic",
-              "qa"
-            ]
-          },
-          "productType": {
-            "type": "string",
-            "description": "product type id (directory under content/product-types)."
-          },
-          "deliveryMode": {
-            "type": "string",
-            "description": "productized (default) | project-services | managed-service."
-          },
-          "layers": {
-            "type": "array",
-            "description": "optional layers declared this round.",
-            "items": {
-              "type": "string"
-            }
-          },
-          "kickoff": {
-            "type": "string",
-            "description": "optional YYYY-MM-DD; defaults to today (Asia/Shanghai)."
-          }
-        },
-        "required": [
-          "slug",
-          "type",
-          "productType"
-        ]
-      }
-    },
-    {
       "name": "list_agents",
       "description": "List your entire subagent tree: the root agent and all reachable continuable descendants, including yourself. Shared capacity reports running/limit; do not spawn more agents when capacity is limited. Rows carry names, descriptions, and status. A descendant's name is its path from the root, such as reviewer/checker. You can message any other agent in the subagent tree. running means it is working; inactive means no turn is executing; it does not indicate task completion, success, or failure. corrupt, unsupported, or unavailable means this row's own descendants could not be read; the row itself is still a member you can message. While you remain active, you will be notified when a direct child finishes; there is no need to keep checking its status. Use send_message to continue the conversation.",
       "parameters": {
@@ -836,7 +789,7 @@
     },
     {
       "name": "validate_deliverable",
-      "description": "Read-only pre-flight for `present`: runs the same meta/PRD/requirements/delivery checks and returns the exact deny reasons. Call before presenting a deliverable; it never writes.",
+      "description": "Read-only pre-flight for `present`: runs the same meta/PRD/requirements/delivery checks and returns the exact deny reasons with next fix steps. Call before presenting a deliverable; it never writes.",
       "parameters": {
         "type": "object",
         "properties": {

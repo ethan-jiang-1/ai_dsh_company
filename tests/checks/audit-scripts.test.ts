@@ -239,7 +239,7 @@ test('Eval Wave 3 CLI：feedback-trace-export / behavior-eval --preflight-only /
     // 2. behavior-eval.entry.ts --preflight-only across 24 behavioral cases
     const preflightRes = runScript('checks/lanes/behavior-eval.entry.ts', ['--preflight-only'])
     assert.equal(preflightRes.code, 0, preflightRes.stdout + preflightRes.stderr)
-    assert.match(preflightRes.stdout, /preflight PASS: 24 case\(s\) verified/)
+    assert.match(preflightRes.stdout, /preflight PASS: 25 case\(s\) verified/)
     assert.match(preflightRes.stdout, /behavior-eval: PREFLIGHT PASS/)
 
     // 3. verifier-calibration-audit.ts --self-test & --predictions

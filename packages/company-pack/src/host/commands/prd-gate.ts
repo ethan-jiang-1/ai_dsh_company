@@ -758,6 +758,23 @@ function resolveGateCwdSync(ctx: Context, exec: GuardExecutionLike): string | un
   return readFrom(exec.agent?.ctx) ?? readFrom(ctx) ?? headerCwd
 }
 
+/** Build real production `PrdGateDeps` shared by `validate_deliverable`, `close_motion`, and `registerPrdGate`. */
+export function buildRealPrdGateDeps(options: {
+  readonly contentDir?: string | undefined
+  readonly text?: ((zh: string, en: string) => string) | undefined
+  readonly readFile?: ((companyHome: string, rel: string) => CompanyFileRead) | undefined
+} = {}): PrdGateDeps {
+  return {
+    check: validateProductDocs,
+    readFile: options.readFile ?? readCompanyFileAt,
+    checkReq: checkRequirements,
+    listDrafts: listCompanyDraftsAt,
+    listQualityLoop: listCompanyDraftsAt,
+    ...(options.text === undefined ? {} : { text: options.text }),
+    ...(options.contentDir === undefined ? {} : { contentDir: options.contentDir }),
+  }
+}
+
 /** 注册交付闸门（优先同步单调 `ctx.tools.guard()`；自身异常一律 fail-closed 并脱敏提示）。 */
 export function registerPrdGate(ctx: Context, overrides: Partial<PrdGateDeps> = {}): void {
   const usesRealReader = overrides.readFile === undefined || overrides.readFile === readCompanyFileAt

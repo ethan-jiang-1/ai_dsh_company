@@ -2,7 +2,7 @@
 #
 # 为什么是独立 preset（卡 2026-11-10-producer-verifier-quality-loop）：E（工程）与 V（验证）在同一上下文
 #   里会互相干扰（锚定、共享盲区、自我评分）；而"怎么做"（方法）换公司就要变，不能写进 persona。
-#   于是四槽拆开——身份/工具面在本文件（短、不含方法名）；流程在 `_shared/skills/quality-loop`；
+#   于是四槽拆开——身份/工具面在本文件（短、不含方法名）；流程在 `_shared/quality-loop/skills/quality-loop`；
 #   方法住角色方法层 `<DSH_HOME>/company/methods/quality-loop-producer/<pack>/`（任务书点名 `<pack>@<version>`，缺了 fail-closed）；
 #   强制范围与升级线在公司层（`content/company/review-protocol.md`）。
 # 能力是"缺行"表达的：没有 subagent/team/workflow/control/ask-user/present/agent-instructions
@@ -42,7 +42,7 @@
                 # baseUrl = profile 目录，与 host config.cultivationRoot 同一前缀（构造上对齐）。
                 - !!js "process.getBuiltinModule('node:url').fileURLToPath(new URL('../../company/methods/quality-loop-producer/', baseUrl))"
                 # 通用流程层：质量环 skill（两侧共享一份，流程不写进 persona）。
-                - !!js "process.getBuiltinModule('node:url').fileURLToPath(new URL('node_modules/dsh-company-pack/presets/_shared/skills/', baseUrl))"
+                - !!js "process.getBuiltinModule('node:url').fileURLToPath(new URL('node_modules/dsh-company-pack/presets/_shared/quality-loop/skills/', baseUrl))"
           - id: tool-skill
             name: '@deepseek-ai/dsh-tool-skill'
 

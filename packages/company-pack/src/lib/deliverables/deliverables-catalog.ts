@@ -7,7 +7,9 @@
  * - `ledgered` = slug 能在 kb/motion-ledger.md 找到。
  */
 import { z } from 'zod'
-import { parseMotionLedger } from '../accounting/ledger.ts'
+import { isMotionLedgerHeaderLine, parseMotionLedger } from '../accounting/ledger.ts'
+
+export { isMotionLedgerHeaderLine }
 import { scanDocumentDetailed } from '../docs/markdown-shape.ts'
 import { isCalendarDate } from '../docs/prd-check.ts'
 import { yamlScalarOrProblem } from '../docs/yaml-scalar.ts'

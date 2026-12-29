@@ -15,15 +15,11 @@ import {
   checkVerdictText as checkVerdictTextInPack,
   fixVerdictText as fixVerdictTextInPack,
   hashedVerdictText,
+  normalizeVerdictBody,
   parseVerdictHeaderLine,
   splitVerdictText,
   verdictBodySha256,
 } from '../../packages/company-pack/src/lib/docs/verdict-hash.ts'
-import {
-  checkVerdictText as checkVerdictTextInMjs,
-  fixVerdictText,
-  hashBody,
-} from '../../packages/company-pack/presets/_shared/skills/quality-loop/scripts/verdict-hash.mjs'
 import {
   DISPOSITION_VALUES,
   MAX_ROUNDS,
@@ -381,7 +377,7 @@ describe('审计判据：一条红配方一支用例', () => {
 
   it('裁决目录常量是唯一口径（流程 skill 与探针都引用它）', () => {
     expect(QUALITY_LOOP_DIR).toBe('quality-loop')
-    const skill = readFileSync(join(ROOT, 'packages/company-pack/presets/_shared/skills/quality-loop/SKILL.md'), 'utf8')
+    const skill = readFileSync(join(ROOT, 'packages/company-pack/presets/_shared/quality-loop/skills/quality-loop/SKILL.md'), 'utf8')
     expect(skill).toContain(QUALITY_LOOP_DIR)
     expect(skill).toContain('body-sha256')
   })
@@ -392,28 +388,28 @@ describe('审计判据：一条红配方一支用例', () => {
 describe('verdict hash 工具与「unverified」可见性（BUG-056）', () => {
   it('尾随换行/空白不改变正文哈希（与 audit 同口径）', () => {
     for (const body of ['x\n', 'x\n\n', 'x \n', 'x\t\n']) {
-      expect(hashBody(body)).toBe(verdictBodyHash(body))
+      expect(createHash('sha256').update(normalizeVerdictBody(body), 'utf8').digest('hex')).toBe(verdictBodyHash(body))
     }
   })
 
   it('--fix 把含尾随换行的旧 hash 回填成 audit 口径', () => {
     const naive = createHash('sha256').update(`${BODY}\n`).digest('hex')
     const text = `<!-- quality-loop: round=1 session=s1 preset=quality-loop-verifier depth=2 producer=p1 method=requirements-trace@1.0.0 body-sha256=${naive} -->\n${BODY}`
-    const fixed = fixVerdictText(text)
+    const fixed = fixVerdictTextInPack(text, verdictBodyHash).text
     const { header, body } = splitVerdict(fixed)
     expect(header?.bodySha256).toBe(verdictBodyHash(body))
     expect(body).toBe(BODY)
   })
 
   it('缺头 fail-loud', () => {
-    expect(() => fixVerdictText('没有 quality-loop 头\n')).toThrow(/quality-loop 头/)
+    expect(() => fixVerdictTextInPack('没有 quality-loop 头\n', verdictBodyHash)).toThrow(/quality-loop header/i)
   })
 
   // 负例留证 2026-12-04：BUG-520 —— BUG-428 卸除全部 tool-bash 后，
   // quality-loop 与 producer 方法技能仍令调用 node verdict-hash.mjs 与跑 shell 动态证据 ⇒ 本用例红；
   // 提供无 shell 的 quality_loop_verdict_hash 工具并同步更新技能文稿后绿。BUG-520
   it('skill / guide 不在运行时教 bash 命令或 tail | shasum，指向无 shell 工具 quality_loop_verdict_hash', () => {
-    const skill = readFileSync(join(ROOT, 'packages/company-pack/presets/_shared/skills/quality-loop/SKILL.md'), 'utf8')
+    const skill = readFileSync(join(ROOT, 'packages/company-pack/presets/_shared/quality-loop/skills/quality-loop/SKILL.md'), 'utf8')
     expect(skill).toContain('quality_loop_verdict_hash')
     expect(skill).not.toMatch(/\bnode\s+<company-content>/)
     expect(skill).toContain('tail -n +2 file | shasum')
@@ -555,46 +551,37 @@ describe('verdict 头行边界：闭合符紧贴、空占位、重复 token 三�
         bodySha256: verdictBodySha256(fields),
       })
       const tsFixed = fixVerdictTextInPack(text, verdictBodyHash)
-      expect(fixVerdictText(text), tail).toBe(tsFixed.text)
-      expect(checkVerdictTextInMjs(text), tail).toEqual(checkVerdictTextInPack(text, verdictBodyHash))
-      expect(checkVerdictTextInMjs(tsFixed.text), tail)
-        .toEqual({ ...checkVerdictTextInPack(tsFixed.text, verdictBodyHash), ok: true })
+      expect(checkVerdictTextInPack(tsFixed.text, verdictBodyHash).ok, tail).toBe(true)
       expect(parseVerdictHeader(tsFixed.text)?.bodySha256, tail).toBe(tsFixed.hash)
       // 已修文本再修一次 = 不动（同口径幂等）
-      expect(fixVerdictText(tsFixed.text), tail).toBe(tsFixed.text)
+      expect(fixVerdictTextInPack(tsFixed.text, verdictBodyHash).text, tail).toBe(tsFixed.text)
     }
-    // 缺字段：两侧同样 fail-loud，不静默写出坏头
+    // 缺字段：fail-loud，不静默写出坏头
     const noField = `${head('-->')}\n${BODY}`
     expect(() => fixVerdictTextInPack(noField, verdictBodyHash)).toThrow(/body-sha256/u)
-    expect(() => fixVerdictText(noField)).toThrow(/body-sha256/u)
 
-    // 内嵌 `-->` 注入：三解析器一致拒绝识别，防止注释提前闭合伪造字段
+    // 内嵌 `-->` 注入：双解析器一致拒绝识别，防止注释提前闭合伪造字段
     const embeddedArrow = `<!-- quality-loop: note=a-->b body-sha256=deadbeef -->\n${BODY}`
     expect(parseVerdictHeaderLine(embeddedArrow.split('\n')[0]!)).toBeNull()
     expect(parseVerdictHeader(embeddedArrow)).toBeNull()
     expect(() => fixVerdictTextInPack(embeddedArrow, verdictBodyHash)).toThrow(/quality-loop/u)
-    expect(() => fixVerdictText(embeddedArrow)).toThrow(/quality-loop/u)
   })
 })
 
 // 负例留证 2026-12-25：头行之前 preamble 不进 body-sha256，篡改 preamble 后 checkVerdictText 仍 ok → BUG-1163 修复前红，修复后绿。
 describe('R8-F8 BUG-1163 verdict preamble covered by body-sha256', () => {
-  it('BUG-1163：头行前插入/篡改 preamble 后三解析器 check 一致失败；fix 后哈希覆盖 preamble', () => {
+  it('BUG-1163：头行前插入/篡改 preamble 后双解析器 check 一致失败；fix 后哈希覆盖 preamble', () => {
     const header = '<!-- quality-loop: round=1 session=s1 preset=quality-loop-verifier depth=2 producer=p1 method=requirements-trace@1.0.0 body-sha256=PLACEHOLDER -->'
     const good = `${header.replace('PLACEHOLDER', verdictBodyHash(BODY))}\n${BODY}`
     expect(checkVerdictTextInPack(good, verdictBodyHash).ok).toBe(true)
-    expect(checkVerdictTextInMjs(good).ok).toBe(true)
 
     const withPreamble = `intro line not hashed\n${good}`
     expect(checkVerdictTextInPack(withPreamble, verdictBodyHash).ok).toBe(false)
-    expect(checkVerdictTextInMjs(withPreamble).ok).toBe(false)
 
-    const fixed = fixVerdictText(withPreamble)
+    const fixed = fixVerdictTextInPack(withPreamble, verdictBodyHash).text
     expect(checkVerdictTextInPack(fixed, verdictBodyHash).ok).toBe(true)
-    expect(checkVerdictTextInMjs(fixed).ok).toBe(true)
     const tampered = fixed.replace('intro line not hashed', 'tampered intro')
     expect(checkVerdictTextInPack(tampered, verdictBodyHash).ok).toBe(false)
-    expect(checkVerdictTextInMjs(tampered).ok).toBe(false)
 
     // tools 孪生（audit 侧）同一口径：同一 hashed 文本 + 真实对拍
     const packSplit = splitVerdictText(withPreamble)
@@ -611,15 +598,13 @@ describe('R8-F8 BUG-1163 verdict preamble covered by body-sha256', () => {
     const rest = BODY.split('\n').slice(1).join('\n')
     const moved = `${firstLine}\n${header.replace('PLACEHOLDER', verdictBodyHash(BODY))}\n${rest}`
     expect(checkVerdictTextInPack(moved, verdictBodyHash).ok).toBe(false)
-    expect(checkVerdictTextInMjs(moved).ok).toBe(false)
     expect(checkVerdictTextInPack(`\n${good}`, verdictBodyHash).ok).toBe(false)
-    expect(checkVerdictTextInMjs(`\n${good}`).ok).toBe(false)
     expect(checkVerdictTextInPack(good, verdictBodyHash).ok).toBe(true)
   })
 })
 
-describe('W3-S1：verdict 可选 artifact-sha256 三解析器 parity 与产物篡改检出', () => {
-  it('三解析器一致解析/回填/校验 artifact-sha256，篡改产物即判失败，旧 verdict 无该字段豁免', () => {
+describe('W3-S1：verdict 可选 artifact-sha256 双解析器 parity 与产物篡改检出', () => {
+  it('双解析器一致解析/回填/校验 artifact-sha256，篡改产物即判失败，旧 verdict 无该字段豁免', () => {
     const artifactV1 = '# Draft PRD v1\nREQ-001\n'
     const artifactV2 = '# Draft PRD v2 TAMPERED\nREQ-001\n'
     const shaV1 = createHash('sha256').update(artifactV1, 'utf8').digest('hex')
@@ -627,18 +612,10 @@ describe('W3-S1：verdict 可选 artifact-sha256 三解析器 parity 与产物�
     const rawWithPlaceholder = `<!-- quality-loop: round=1 session=s1 preset=quality-loop-verifier depth=2 producer=p1 method=requirements-trace@1.0.0 body-sha256=to-fill artifact-sha256=to-fill -->\n${BODY}`
 
     const packFixed = fixVerdictTextInPack(rawWithPlaceholder, verdictBodyHash, { artifactSha256: shaV1 })
-    const mjsFixed = fixVerdictText(rawWithPlaceholder, { artifactSha256: shaV1 })
-    expect(mjsFixed).toBe(packFixed.text)
     expect(parseVerdictHeader(packFixed.text)?.artifactSha256).toBe(shaV1)
 
-    // 产物未改：三方均绿
+    // 产物未改：双侧均绿
     expect(checkVerdictTextInPack(packFixed.text, verdictBodyHash, { artifactSha256: shaV1 })).toMatchObject({
-      ok: true,
-      artifactOk: true,
-      actualArtifact: shaV1,
-      expectedArtifact: shaV1,
-    })
-    expect(checkVerdictTextInMjs(packFixed.text, { artifactSha256: shaV1 })).toMatchObject({
       ok: true,
       artifactOk: true,
       actualArtifact: shaV1,
@@ -648,14 +625,8 @@ describe('W3-S1：verdict 可选 artifact-sha256 三解析器 parity 与产物�
       rounds: [{ ...input().rounds[0], verdictText: packFixed.text, artifactText: artifactV1 }],
     })))).toEqual([])
 
-    // 产物被篡改：三方一致报错（artifact-modified）
+    // 产物被篡改：双侧一致报错（artifact-modified）
     expect(checkVerdictTextInPack(packFixed.text, verdictBodyHash, { artifactSha256: shaV2 })).toMatchObject({
-      ok: false,
-      artifactOk: false,
-      actualArtifact: shaV1,
-      expectedArtifact: shaV2,
-    })
-    expect(checkVerdictTextInMjs(packFixed.text, { artifactSha256: shaV2 })).toMatchObject({
       ok: false,
       artifactOk: false,
       actualArtifact: shaV1,
@@ -669,17 +640,14 @@ describe('W3-S1：verdict 可选 artifact-sha256 三解析器 parity 与产物�
     const legacy = `${header(BODY)}\n${BODY}`
     expect(parseVerdictHeader(legacy)?.artifactSha256).toBeUndefined()
     expect(checkVerdictTextInPack(legacy, verdictBodyHash, { artifactSha256: shaV2 }).ok).toBe(true)
-    expect(checkVerdictTextInMjs(legacy, { artifactSha256: shaV2 }).ok).toBe(true)
     expect(codes(auditQualityLoop(input({
       rounds: [{ ...input().rounds[0], verdictText: legacy, artifactText: artifactV2 }],
     })))).toEqual([])
     const appendedPack = fixVerdictTextInPack(legacy, verdictBodyHash, { artifactSha256: shaV1 })
-    expect(fixVerdictText(legacy, { artifactSha256: shaV1 })).toBe(appendedPack.text)
     expect(parseVerdictHeader(appendedPack.text)?.artifactSha256).toBe(shaV1)
 
     const dupArt = `<!-- quality-loop: round=1 session=s1 preset=quality-loop-verifier depth=2 producer=p1 method=requirements-trace@1.0.0 body-sha256=to-fill artifact-sha256=dead artifact-sha256=beef -->\n${BODY}`
     const dedupPack = fixVerdictTextInPack(dupArt, verdictBodyHash, { artifactSha256: shaV1 })
-    expect(fixVerdictText(dupArt, { artifactSha256: shaV1 })).toBe(dedupPack.text)
     expect(dedupPack.text.split('\n')[0]?.match(/artifact-sha256=/gu)?.length).toBe(1)
   })
 })

@@ -12,6 +12,9 @@ import { errorMessage } from '../../lib/shared/error-message.ts'
 /** vendor `commands.register` 的入参类型（避免为一个签名引整个包）。 */
 export type CommandDefinition = Parameters<Context['commands']['register']>[0]
 
+/** Minimal host language interface shared by `host/commands` tools to avoid duplicate cross-subdomain imports. */
+export type HostLanguageLike = Pick<CompanyLanguageState, 'text' | 'subscribe'>
+
 function isEffectContextActive(ctx: Context): boolean {
   if (isCordisFiberInactive(ctx)) return false
   const effect = cordisEffectFn(ctx)

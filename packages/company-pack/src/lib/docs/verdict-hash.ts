@@ -8,10 +8,9 @@
  * keys keep their **first** value for check/audit, while `fixVerdictText` normalizes any repeated
  * `body-sha256=` to exactly one token. Never scan the raw line with `\S+` — that eats `-->`.
  *
- * This file is the canonical implementation; two boundary twins stay in lockstep via the three-parser
- * parity case in `tests/…/quality-loop.spec.ts` (**仓库内，不随包分发**). The twins are
- * `tools/lib/company/quality-loop.ts` (audit side; also **仓库内，不随包分发**) and
- * `presets/_shared/skills/quality-loop/scripts/verdict-hash.mjs` (shipped pure-JS script).
+ * This file is the canonical implementation; its audit-side twin stays in lockstep via the parity
+ * test in `tests/…/quality-loop.spec.ts` (**仓库内，不随包分发**): `tools/lib/company/quality-loop.ts`
+ * (also **仓库内，不随包分发**). The legacy standalone `.mjs` script was retired in R4 Wave 3.
  */
 
 const HEADER_RE = /^<!--\s*quality-loop:\s*(.+?)\s*-->\s*$/u

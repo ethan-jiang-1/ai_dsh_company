@@ -36,7 +36,7 @@
               customSkillDirs:
                 # 验证侧方法层：同一方法包在产出侧与验证侧各一份、同 id 同版本（审计核配对）。
                 - !!js "process.getBuiltinModule('node:url').fileURLToPath(new URL('../../company/methods/quality-loop-verifier/', baseUrl))"
-                - !!js "process.getBuiltinModule('node:url').fileURLToPath(new URL('node_modules/dsh-company-pack/presets/_shared/skills/', baseUrl))"
+                - !!js "process.getBuiltinModule('node:url').fileURLToPath(new URL('node_modules/dsh-company-pack/presets/_shared/quality-loop/skills/', baseUrl))"
           - id: tool-skill
             name: '@deepseek-ai/dsh-tool-skill'
 

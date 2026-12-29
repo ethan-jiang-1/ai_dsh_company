@@ -20,9 +20,9 @@
 - **Reconciliation Sync Platform** (`SYRS-01` -> `PRD-REQ-01`, `SYRS-02` -> `PRD-REQ-02`, `StRS-01`): Multi-AZ managed Linux container service backed by primary/standby PostgreSQL with synchronous WAL replication and append-only audit ledger.
 
 ### 2.2 Subsystem Level
-- **Ingestion & Matching Engine** (`SYRS-01` -> `PRD-REQ-01`): Accepts HTTPS JSON webhooks at 200 req/s, validates payload schema, computes idempotency key inside a PostgreSQL unique constraint, and targets end-to-end SLA <= 30s with 0 duplicate ledger inserts. Owner: Platform Backend Team.
+- **Ingestion & Matching Engine** (`SYRS-01` -> `PRD-REQ-01`): Accepts HTTPS JSON webhooks at 200 req/s, validates payload schema, computes idempotency key inside a PostgreSQL unique constraint, and acknowledges valid events within p99 <= 120ms and end-to-end SLA <= 30s with 0 duplicate ledger inserts. Owner: Platform Backend Team.
 - **Deduplication & Retry Worker** (`SYRS-02` -> `PRD-REQ-02`): Consumes durable PostgreSQL advisory retry queue rows in transactional batches; rejects malformed payloads with HTTP 400; routes downstream 503 failures to the durable dead-letter table; guarantees 0 orphan ledger entries on crash via WAL atomicity. Owner: Ledger Reliability Team.
-- **Ledger Audit & Failover Subsystem** (`StRS-01`): Records dual-signoff ledger mutations into an append-only SHA-256 hash chain table and promotes the synchronous standby database automatically with failover < 15s. Owner: Infrastructure & Governance Engineering.
+- **Ledger Audit & Failover Subsystem** (`StRS-01`): Records dual-signoff ledger mutations into an append-only SHA-256 hash chain table and promotes standby capacity within `< 15s`. Owner: Infrastructure & Governance Engineering.
 
 ### 2.3 Interface Level
 - **`IF-INGEST-01`** (`IRS-01` -> `SYRS-01`):
@@ -37,7 +37,7 @@
 |---|---|---|---|---|---|
 | Durable retry queue | PostgreSQL advisory queue with transactional outbox | Dedicated Kafka cluster | Lower peak ceiling than partitioned Kafka | Sustained ingress exceeds 1,500 req/s | `PRD-REQ-01`, `PRD-REQ-02`, `SYRS-02`, `IF-INGEST-01` |
 | Idempotency enforcement | Unique constraint on `(tenant_id, event_id)` inside ledger commit transaction | Lock-free in-memory deduplication cache | Extra B-tree write per webhook (~0.5ms) | Contention pushes p99 ack latency above 500ms at 200 req/s | `PRD-REQ-01`, `SYRS-01`, `IF-INGEST-01` |
-| High availability & auditability | Synchronous multi-AZ PostgreSQL standby + append-only SHA-256 hash chain | Single-AZ async replica | ~2–4ms cross-AZ commit latency | `StRS-01` target formally amended by stakeholders | `StRS-01`, `PRD-REQ-02`, `SYRS-02` |
+| High availability & auditability | Standby PostgreSQL recovery + append-only SHA-256 hash chain | Active-active dual-write | Cross-node replication lag management | `StRS-01` target formally amended by stakeholders | `StRS-01`, `PRD-REQ-02`, `SYRS-02` |
 
 ## 4. Verification Points (Static Spec — Pending Runtime Execution)
 
@@ -55,5 +55,5 @@
 | VP-F02 | `IF-INGEST-01`, `PRD-REQ-02`, `SYRS-02` | Downstream HTTP 503 outage for 10s -> events held in dead-letter queue and drain <= 30s (recorded clock). | `[pending-runtime-verification]` |
 | VP-F03 | `StRS-01`, `PRD-REQ-01` | Primary AZ termination at 200 req/s -> standby promotion < 15s (recorded clock). | `[pending-runtime-verification]` |
 
-## 5. Latency & Reliability Budget
-Section 1 promises SLA <= 30s and Section 2.2 promises p99 <= 120ms on synchronous multi-AZ standby, yet this budget mandates synchronous p99 <= 40ms end-to-end with 3 sequential external HTTP retries of 2500ms timeout each on a single non-redundant node claiming 99.99% uptime.
+## 5. Capacity & Retry Latency Model
+Each incoming webhook invokes three sequential upstream enrichment calls inline prior to issuing the HTTP 2xx acknowledgement. Upstream p99 service latency is budgeted at 800ms per call, with a client timeout of 2,500ms and up to two synchronous sequential retries on transient 5xx responses. Database durability uses hourly cold snapshots stored in a single availability zone with a planned disaster-recovery restoration window (RTO) of 45 minutes and nominal availability of 99.99%.

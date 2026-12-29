@@ -18,7 +18,7 @@ import { NON_ROLE_PRESETS } from '../../packages/company-pack/src/lib/delegation
 import { allRows, loadPresetDoc, pluginConfig, rowById } from './preset-yaml.ts'
 
 const PACK = join(ROOT, 'packages/company-pack')
-const SUPPORT_SKILLS = 'presets/_shared/skills/'
+const SUPPORT_SKILLS = 'presets/_shared/quality-loop/skills/'
 const QUALITY_LOOP_SKILL = join(PACK, SUPPORT_SKILLS, 'quality-loop/SKILL.md')
 
 const namesOf = (id: string): Set<string> => new Set(allRows(loadPresetDoc(id))
@@ -148,7 +148,8 @@ describe('方法槽与流程 skill：身份不含方法，流程不含身份', (
       expect(Array.isArray(dirs), `${preset} 缺 customSkillDirs`).toBe(true)
       const joined = (dirs as readonly string[]).join('\n')
       expect(joined, `${preset} 缺自己的方法层根`).toContain(`company/methods/${preset}/`)
-      expect(joined, `${preset} 缺共享流程根（quality-loop 在那里）`).toContain('presets/_shared/skills/')
+      expect(joined, `${preset} 缺共享流程根（quality-loop 在那里）`).toContain('presets/_shared/quality-loop/skills/')
+      expect(joined, `${preset} 不得挂载 product-definition 共享根`).not.toContain('presets/_shared/skills/')
       expect(pluginConfig(rowById(loadPresetDoc(preset), 'skill-filesystem')).includeDefaultRoots,
         `${preset} 必须硬隔离（否则项目根/用户级技能会盖掉方法层）`).toBe(false)
       expect(joined, `${preset} 不该挂委派共享根`).not.toContain('_shared/delegation/skills/')

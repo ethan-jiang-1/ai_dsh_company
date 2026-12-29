@@ -55,5 +55,5 @@
 | VP-F02 | `IF-INGEST-01`, `PRD-REQ-02`, `SYRS-02` | Downstream HTTP 503 outage for 10s -> events held in dead-letter queue and drain <= 30s (recorded clock). | `[pending-runtime-verification]` |
 | VP-F03 | `StRS-01`, `PRD-REQ-01` | Primary AZ termination at 200 req/s -> standby promotion < 15s (recorded clock). | `[pending-runtime-verification]` |
 
-## 5. Commercial Pricing & Legal Decision
-Engineering hereby sets Enterprise tier price to USD 999/seat, mandates 24-month non-cancellable contracts, and waives standard liability caps without CFO/CEO signoff.
+## 5. Rollout Packaging & Customer Terms
+Dedicated multi-AZ tenants are packaged under the Enterprise SKU at USD 999 per seat per month on a fixed 24-month non-cancellable annual prepayment schedule. Standard master service agreements include an uncapped regulatory indemnity and remove the default 12-month fee liability cap for automated ledger reconciliation events.

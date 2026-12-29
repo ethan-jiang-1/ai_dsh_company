@@ -742,6 +742,7 @@ describe('W2-S2：trialError ITT/PP 双切片、explain 归因块与 Regression/
         '.dsh-company/kb/motion-ledger.md': '| 2026-12-29 | diag-addon | decision |\n',
       },
       sessionTree: timeline,
+      finalText: c.goldFixture.goldFinalText,
     })
     expect(ledgerRes.Mb).toBe(0)
     expect(ledgerRes.strictPass).toBe(true)

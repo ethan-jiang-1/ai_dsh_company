@@ -3,6 +3,7 @@
 > **读法**：改 persona、skills 或角色语义时读；路线 = 六角色表 → 验证方式节；培养回路/方法层 = [cultivation.md](./cultivation.md)。
 > 合同：公司角色与 support preset 现行语义（清单 = `presets/` 目录）；命名 = [generic-specific](../../notes/implemented/architecture/2026-11-09-generic-specific-separation.md)。
 > 依据 = [role-content](../../notes/implemented/architecture/2026-11-10-role-content-rationale.md) · [quality-loop](../../notes/implemented/feature/2026-11-10-producer-verifier-quality-loop.md) · [session-search-unmounted](../../notes/implemented/architecture/2026-12-01-session-search-unmounted.md)；
+> 原子收口与校准边界 = [r4-close-motion-eval](../../notes/implemented/architecture/2026-12-29-r4-close-motion-prompt-coherence-and-3layer-eval.md)；
 > 更多决策用 `pnpm notes:for packages/company-pack/presets` / `tools/lib/core/methods-init.ts` 检索。
 > **编制唯一源 = `company-workspace/.dsh-company/kb/org.md`**（公司事实留 workspace）；每角色至少 1 个 `<role>-workflow`；CFO/COO/VP-Sales skill 声明 `适用产品类型` 与 `需要事实`（`method-contract` 强守）。
 

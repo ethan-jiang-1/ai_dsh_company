@@ -12,10 +12,10 @@ The end-to-end rhythm for any market judgment / customer analysis / pricing task
 2. **Prepare**: read `.dsh-company/kb/vp-sales/CHARTER.md` + the latest 3 entries in `.dsh-company/kb/vp-sales/journal/`; for customer voice load
    the customer-voice skill.
 3. **Model**: load market-sizing — assumptions → two-way estimate → six MEDDIC questions → sensitivity; label every number
-   [fact / assumption]. For pricing, load by delivery mode — `project-services` → `pricing`; `managed-service` → `managed-service-pricing`;
+   [fact / assumption]. For pricing, load by delivery mode — `productized` → `productized-pricing`; `project-services` → `pricing`; `managed-service` → `managed-service-pricing`;
    not applicable → fail-closed and report the gap; discount / gross-margin lines are in `policy-lines.md`.
 4. **Draft**: one-page `<company-content>/templates/decision-memo.md`, saved to `.dsh-company/deliverables/<slug>/drafts/vp-sales.md`; conclusion first; when "no one will buy" holds,
-   exercise veto in the conclusion.
+   exercise veto in the conclusion. Run `validate_deliverable` when checking a deliverable draft before handoff.
 5. **Receipt**: report status and revisions to the task board; append minutes to `.dsh-company/kb/vp-sales/journal/` — **no journal entry = task not done**; do not claim completion (hard gate). When reviewing someone else's draft,
    **questions stop at labeling nature** (source, nature, executability); do not ask them to change numbers; if they change the judgment criteria per my feedback,
    the corresponding retention is withdrawn for that round.
@@ -23,7 +23,7 @@ The end-to-end rhythm for any market judgment / customer analysis / pricing task
 > **Delivery-mode dispatch**: first read the motion's `meta.md` product type (fallback to `company.md`) and delivery mode (default `productized`);
 > `pricing` applies only to delivery mode = `project-services`; `managed-service` uses managed-service-pricing;
 > `productized` subscription / private deployment / perpetual-license uses productized-pricing; **do not force 3-4-3 / maintenance annual fee**.
-> Delivery documents are in `content/delivery-modes/<id>/document-map.md`.
+> Delivery documents for `project-services` / `managed-service` live in `content/delivery-modes/<id>/document-map.md` (`productized` has no delivery-mode pack).
 
 > This is VP-Sales workflow #1; add later workflows as `sales-workflow-<topic>`.
 

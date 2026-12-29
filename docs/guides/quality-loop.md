@@ -1,7 +1,7 @@
 # 质量环：装方法包、发工、落盘、审计
 
 > 什么时候读：要给一个复杂产出配"一个做、一个验"，或审计一次已经跑过的质量环时。
-> 流程的**唯一家** = pack skill `quality-loop`（`packages/company-pack/presets/_shared/skills/quality-loop/SKILL.md`，
+> 流程的**唯一家** = pack skill `quality-loop`（`packages/company-pack/presets/_shared/quality-loop/skills/quality-loop/SKILL.md`，
 > 运行时由角色加载）；本页只写**维护者与 VP-Eng 的操作**：方法包装哪儿、发工怎么发、红怎么读。
 > 理由与备选 = [质量环 Note](../../notes/implemented/feature/2026-11-10-producer-verifier-quality-loop.md)；
 > 合同（preset 名册 / 委派行）= [presets.md](../contracts/presets.md) / [delegation.md §1](../contracts/delegation.md#1-命名委托工具)。
@@ -42,8 +42,7 @@ quality-loop/{brief.md, handoff-r<N>.md, verdict-r<N>.md, dispositions-r<N>.md}
 ```
 
 算/回填头里的哈希（正文口径 = 去掉结尾空白）**只走工具，不手算**：
-- 会话内（`vp-eng` / `ceo`）直接调无 shell 宿主工具 `quality_loop_verdict_hash({ action: 'fix', path: 'quality-loop/verdict-r1.md' })`（或 `action: 'check'` / `'hash'`）；
-- 维护者 CLI / 离线等价校验：`node packages/company-pack/presets/_shared/skills/quality-loop/scripts/verdict-hash.mjs --fix quality-loop/verdict-r1.md`（`--check` 核对、`--body` 取哈希）。**不要用 `tail -n +2 | shasum`**——尾随换行会进哈希，audit 判 `body-modified`（BUG-056 真实事故）。
+- 会话内（`vp-eng` / `ceo`）直接调无 shell 宿主工具 `quality_loop_verdict_hash({ action: 'fix', path: 'quality-loop/verdict-r1.md' })`（或 `action: 'check'` / `'hash'`）；**不要用 `tail -n +2 | shasum`**——尾随换行会进哈希，audit 判 `body-modified`（BUG-056 真实事故）。
 
 ## 3. 审计（开发侧，keyless）
 
@@ -61,7 +60,7 @@ tsx checks/audit/quality-loop-audit.ts --deliverable <交付目录>          # �
 
 | code | 含义 / 处置 |
 |---|---|
-| `body-modified` | 正文与头里的 `body-sha256` 不符 → 裁决被改过（或头算错）。**append-only**：别修旧的，重开一轮；只是头算错（如 `tail \| shasum` 含尾随换行）用 `verdict-hash.mjs --fix` 重算 |
+| `body-modified` | 正文与头里的 `body-sha256` 不符 → 裁决被改过（或头算错）。**append-only**：别修旧的，重开一轮；只是头算错（如 `tail \| shasum` 含尾随换行）用 `quality_loop_verdict_hash` 重算 |
 | `not-verbatim` | 文件正文 ≠ 验证者最终消息 → 不是原文。重贴 |
 | `disposition-missing` / `no-dispositions` | 有发现没处置。三选一补齐（已修 / 反驳 / 接受+接受人） |
 | `version-mismatch` / `header-method` | 两侧方法不同版本，或头写的方法与方法层实际不符 |

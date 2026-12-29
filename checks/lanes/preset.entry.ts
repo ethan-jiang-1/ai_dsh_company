@@ -136,6 +136,7 @@ const roleSkills = (role: string): string[] => {
   // 否则「只看见自己的 skills」会把正当的共享 skill 报成组合泄漏（2026-11-12 wiki 协议 skill 首跑即红）。
   const sharedRoots: Array<[string, string]> = [
     ['presets/_shared/skills/', join(ROOT, 'packages/company-pack/presets/_shared/skills')],
+    ['presets/_shared/quality-loop/skills/', join(ROOT, 'packages/company-pack/presets/_shared/quality-loop/skills')],
     ['presets/_shared/delegation/skills/', join(ROOT, 'packages/company-pack/presets/_shared/delegation/skills')],
     ['presets/_shared/wiki/skills/', join(ROOT, 'packages/company-pack/presets/_shared/wiki/skills')],
     ['presets/_shared/cultivation/skills/', join(ROOT, 'packages/company-pack/presets/_shared/cultivation/skills')],
@@ -148,15 +149,19 @@ const roleSkills = (role: string): string[] => {
   return [...new Set([...own, ...shared])].sort()
 }
 
-/** 角色声明了共享 skills 目录（presets/_shared/skills）时，pack 内共享 skill 也算 expected。 */
+/** 角色声明了共享 skills 目录（presets/_shared/skills 或 presets/_shared/quality-loop/skills）时，对应共享 skill 也算 expected。 */
 const sharedSkills = (role: string): string[] => {
   const yml = readFileSync(join(ROOT, 'packages/company-pack/presets', role, 'agent.cordis.yml'), 'utf8')
-  if (!yml.includes('presets/_shared/skills/')) return []
-  const dir = join(ROOT, 'packages/company-pack/presets/_shared/skills')
-  return readdirSync(dir, { withFileTypes: true })
-    .filter(entry => entry.isDirectory() && existsSync(join(dir, entry.name, 'SKILL.md')))
-    .map(entry => entry.name)
-    .sort()
+  const roots: Array<[string, string]> = [
+    ['presets/_shared/skills/', join(ROOT, 'packages/company-pack/presets/_shared/skills')],
+    ['presets/_shared/quality-loop/skills/', join(ROOT, 'packages/company-pack/presets/_shared/quality-loop/skills')],
+  ]
+  const names = roots.flatMap(([token, dir]) => (yml.includes(token)
+    ? readdirSync(dir, { withFileTypes: true })
+      .filter(entry => entry.isDirectory() && existsSync(join(dir, entry.name, 'SKILL.md')))
+      .map(entry => entry.name)
+    : []))
+  return [...new Set(names)].sort()
 }
 
 /** 该角色公司级方法层里实际存在的 skill（M3 起；旧 profile 路径由 host 启动迁移，不再直接加载）。 */

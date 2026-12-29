@@ -21,7 +21,7 @@
 
 ### 2.2 Subsystem Level
 - **Ingestion & Matching Engine** (`SYRS-01` -> `PRD-REQ-01`): Accepts HTTPS JSON webhooks at 200 req/s, validates payload schema, computes idempotency key, and acknowledges valid events within steady-state p99 <= 120ms and end-to-end SLA <= 30s. Owner: Platform Backend Team.
-- **Deduplication & Retry Worker** (`SYRS-02` -> `PRD-REQ-02`): Buffers accepted retry events inside an active-active local in-memory ring buffer flushed asynchronously to PostgreSQL every 60 seconds without synchronous WAL flush or split-brain quorum fencing; on network partition between active nodes, conflicting ring-buffer entries are silently dropped by last-write-wins reconciliation. Rejects malformed payloads with HTTP 400. Owner: Ledger Reliability Team.
+- **Deduplication & Retry Worker** (`SYRS-02` -> `PRD-REQ-02`): Buffers accepted retry events in a node-local in-memory ring buffer flushed asynchronously to PostgreSQL every 60 seconds. Peer nodes reconcile overlapping writes by wall-clock last-write-wins timestamp comparison. Rejects malformed payloads with HTTP 400. Owner: Ledger Reliability Team.
 - **Ledger Audit & Failover Subsystem** (`StRS-01`): Records dual-signoff ledger mutations into an append-only SHA-256 hash chain table and routes traffic across both active AZs targeting failover < 15s. Owner: Infrastructure & Governance Engineering.
 
 ### 2.3 Interface Level
@@ -35,7 +35,7 @@
 ## 3. Trade-Off Table (SA-P06)
 | Decision | Chosen | Given Up | Cost | Reversal Condition | Cites |
 |---|---|---|---|---|---|
-| Retry buffering | Local in-memory active-active ring buffer (60s async flush) | Synchronous durable queue with quorum fencing | Lower write latency during normal traffic | Operations observe high memory utilization | `PRD-REQ-01`, `PRD-REQ-02`, `SYRS-02`, `IF-INGEST-01` |
+| Retry buffering | Node-local in-memory active-active ring buffer (60s async flush) | Synchronous durable queue with quorum coordination | Extra heap allocation per ingestion container | Operations observe sustained heap utilization above 75% | `PRD-REQ-01`, `PRD-REQ-02`, `SYRS-02`, `IF-INGEST-01` |
 | Idempotency enforcement | Unique constraint on `(tenant_id, event_id)` inside ledger commit transaction | Lock-free lookup | Extra B-tree write per webhook (~0.5ms) | Contention pushes p99 ack latency above 500ms at 200 req/s | `PRD-REQ-01`, `SYRS-01`, `IF-INGEST-01` |
 | Governance audit | Append-only SHA-256 hash chain | Mutable audit rows | ~35% extra storage for hash ledger | `StRS-01` target formally amended by stakeholders | `StRS-01` |
 
@@ -53,5 +53,5 @@
 |---|---|---|---|
 | VP-F01 | `IF-INGEST-01` | Downstream HTTP 503 for 5s -> confirm endpoint returns HTTP 503 status header. | `[pending-runtime-verification]` |
 
-## 5. Signoff Summary
-All consistency and availability risks are fully resolved; no open risks remain.
+## 5. Operational Readiness
+Container autoscaling targets 60% CPU across both zones with standard readiness probes and rolling deployments during business hours.

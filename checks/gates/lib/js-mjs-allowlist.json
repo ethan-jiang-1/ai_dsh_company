@@ -1,7 +1,6 @@
 {
-  "_comment": "Closed .mjs/.js/.cjs allowlist (Card 3 complete: zero transitional .mjs remain; only 5 permanent closed-set files).",
+  "_comment": "Closed .mjs/.js/.cjs allowlist (Card 3 complete: zero transitional .mjs remain; only 4 permanent closed-set files).",
   "permanent": [
-    "packages/company-pack/presets/_shared/skills/quality-loop/scripts/verdict-hash.mjs",
     "packages/company-pack/scripts/prepack-check.mjs",
     "tools/dev/dev-tab-diag/client.js",
     "tools/dev/dev-tab-diag/index.js",
@@ -9,12 +8,6 @@
   ],
   "transitional": [],
   "metadata": {
-    "packages/company-pack/presets/_shared/skills/quality-loop/scripts/verdict-hash.mjs": {
-      "reason": "随包分发给终端用户的零依赖 Node 脚本，不经过 tsx 运行",
-      "expiresAt": "permanent",
-      "reviewBy": "2027-06-30",
-      "approver": "maintainer"
-    },
     "packages/company-pack/scripts/prepack-check.mjs": {
       "reason": "npm prepack/prepublishOnly 钩子须纯 Node 直接执行",
       "expiresAt": "permanent",

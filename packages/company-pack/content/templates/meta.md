@@ -7,7 +7,7 @@
 > `numbering` / `layers` are **numbering-scope markers** (contract = pack `content/product-types/<id>/requirements-model.md`, `<id>` = `productType`): only `identity` enters
 > the `/req check` numbering check; an old motion without it = read-only exemption (`skipped`). `layers` declares the layers this round reaches; missing layers are judged red against the declaration.
 >
-> **Pre-present / pre-archive discipline**: fill `participants`, `summary`, `result` (terminal word), and `closed` (real date) in the same close-out action. Unfilled `to-fill` or `<...>` template placeholders are rejected automatically by the host `present` gate. **An empty value ≠ a valid value**: `closed` may be empty only for **not-yet-closed** items, `untracked` only for `wallClock` — `participants` and `summary` have no legal empty state.
+> **Close-out discipline**: write `final.md`, run `validate_deliverable`, call `present`, then call `close_motion` to fill `participants`, `summary`, `result` (terminal word), and `closed` (real date) and update `kb/motion-ledger.md` atomically. Unfilled `to-fill` or `<...>` template placeholders are rejected automatically by the host `present` gate and `close_motion`. **An empty value ≠ a valid value**: `closed` may be empty only for **not-yet-closed** items, `untracked` only for `wallClock` — `participants` and `summary` have no legal empty state.
 
 slug: <lowercase-hyphen-english-slug>
 kickoff: <YYYY-MM-DD — the real date injected into the session; do not guess>

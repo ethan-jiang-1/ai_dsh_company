@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import { defineTool } from '@deepseek-ai/dsh-tools'
 import { isValidDeliverableSlug } from '../../lib/accounting/signoff.ts'
-import type { CompanyLanguageState } from '../language/company-language.ts'
+import type { HostLanguageLike } from './localized-command.ts'
 import { createCompanyDir, writeCompanyAtomic } from '../run-bundle/company-root.ts'
 import {
   defineCompanyHostTool,
@@ -17,8 +17,43 @@ const MOTION_TYPES = ['decision', 'production', 'diagnostic', 'qa'] as const
 
 const DEFAULT_CEO_BRIEF = '# CEO brief\n\n## Goal\n\n## Constraints\n\n## Acceptance criteria\n\n## In-room roster\n'
 
-function stripDeliverableDatePrefix(dirName: string): string {
+export function stripDeliverableDatePrefix(dirName: string): string {
   return dirName.replace(/^\d{4}-\d{2}-\d{2}-/, '')
+}
+
+export function todayShanghaiIsoDate(): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Shanghai' }).format(new Date())
+}
+
+/** Shared write-guard setup for CEO motion lifecycle tools (`init_motion` / `close_motion`). */
+export function resolveCeoMotionSetup(
+  ctx: Context,
+  options: HostToolWriteGateOptions & {
+    readonly contentDir?: string | undefined
+    readonly workspace?: string | undefined
+    readonly language?: HostLanguageLike | undefined
+  },
+  shouldCheckWrite: (raw: unknown, contentDir: string, tr: (zh: string, en: string) => string) => boolean,
+  allowUninitializedFallback: boolean,
+): {
+  readonly contentDir: string
+  readonly tr: (zh: string, en: string) => string
+  readonly meta: Parameters<typeof defineCompanyHostTool>[1]
+} {
+  const contentDir = options.contentDir ?? join(process.cwd(), 'packages/company-pack/content')
+  const tr = (zh: string, en: string): string => options.language?.text(zh, en) ?? en
+  const meta: Parameters<typeof defineCompanyHostTool>[1] = {
+    tier: 'ceo-only',
+    mutating: true,
+    requireWorkspace: true,
+    writeGate: options,
+    shouldCheckWrite: raw => shouldCheckWrite(raw, contentDir, tr),
+    resolveWorkspace: (_args, exec) => resolveHostToolWorkspace(ctx, exec, options.workspace, {
+      ...(allowUninitializedFallback ? { allowUninitializedFallback: true } : {}),
+    }),
+    onBlocked: block => ({ ok: false, errorCode: block.errorCode, reason: block.reason }),
+  }
+  return { contentDir, tr, meta }
 }
 
 function hasExactDeliverableSlug(companyDir: string, slug: string): boolean {
@@ -32,7 +67,7 @@ function hasExactDeliverableSlug(companyDir: string, slug: string): boolean {
 export interface InitMotionOptions extends HostToolWriteGateOptions {
   readonly contentDir?: string | undefined
   readonly workspace?: string | undefined
-  readonly language?: Pick<CompanyLanguageState, 'text' | 'subscribe'> | undefined
+  readonly language?: HostLanguageLike | undefined
 }
 
 interface ValidatedInitMotionArgs {
@@ -120,71 +155,61 @@ function validateInitMotionArgs(
 }
 
 export function registerInitMotionTool(ctx: Context, options: InitMotionOptions = {}): void {
-  const contentDir = options.contentDir ?? join(process.cwd(), 'packages/company-pack/content')
-  const tr = (zh: string, en: string): string => options.language?.text(zh, en) ?? en
-  ctx.tools.register(defineCompanyHostTool(
+  const { contentDir, tr, meta } = resolveCeoMotionSetup(
     ctx,
-    {
-      tier: 'ceo-only',
-      mutating: true,
-      requireWorkspace: true,
-      writeGate: options,
-      shouldCheckWrite: raw => validateInitMotionArgs(raw, contentDir, tr).ok,
-      resolveWorkspace: (_args, exec) => resolveHostToolWorkspace(ctx, exec, options.workspace, {
-        allowUninitializedFallback: true,
-      }),
-      onBlocked: block => ({ ok: false, errorCode: block.errorCode, reason: block.reason }),
+    options,
+    (raw, dir, textFn) => validateInitMotionArgs(raw, dir, textFn).ok,
+    true,
+  )
+  ctx.tools.register(defineCompanyHostTool(ctx, meta, defineTool({
+    name: 'init_motion',
+    description: 'Create a motion deliverable directory with a valid meta.md and drafts/ceo.md brief. Validates slug/type/productType/deliveryMode/layers, sandbox read-only mode, write gates, and workspace root before writing.',
+    parameters: {
+      slug: { type: 'string', required: true, description: 'lowercase-hyphen slug (without date prefix).' },
+      type: { type: 'string', required: true, enum: [...MOTION_TYPES], description: 'motion type.' },
+      productType: { type: 'string', required: true, description: 'product type id (directory under content/product-types).' },
+      deliveryMode: { type: 'string', description: 'productized (default) | project-services | managed-service.' },
+      layers: { type: 'array', items: { type: 'string' }, description: 'optional layers declared this round (must be valid for productType).' },
+      kickoff: { type: 'string', description: 'optional YYYY-MM-DD; defaults to today (Asia/Shanghai).' },
+      brief: { type: 'string', description: 'optional drafts/ceo.md body written atomically in the same call.' },
     },
-    defineTool({
-      name: 'init_motion',
-      description: 'Create a motion deliverable directory with a valid meta.md and drafts/ceo.md brief. Validates slug/type/productType/deliveryMode/layers, sandbox read-only mode, write gates, and workspace root before writing.',
-      parameters: {
-        slug: { type: 'string', required: true, description: 'lowercase-hyphen slug (without date prefix).' },
-        type: { type: 'string', required: true, enum: [...MOTION_TYPES], description: 'motion type.' },
-        productType: { type: 'string', required: true, description: 'product type id (directory under content/product-types).' },
-        deliveryMode: { type: 'string', description: 'productized (default) | project-services | managed-service.' },
-        layers: { type: 'array', items: { type: 'string' }, description: 'optional layers declared this round (must be valid for productType).' },
-        kickoff: { type: 'string', description: 'optional YYYY-MM-DD; defaults to today (Asia/Shanghai).' },
-        brief: { type: 'string', description: 'optional drafts/ceo.md body written atomically in the same call.' },
-      },
-      timeoutMs: 15_000,
-      output: {
-        schema: {
-          type: 'object',
-          additionalProperties: false,
-          properties: {
-            ok: { type: 'boolean', required: true },
-            errorCode: { type: 'string' },
-            dir: { type: 'string' },
-            reason: { type: 'string' },
-          },
+    timeoutMs: 15_000,
+    output: {
+      schema: {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          ok: { type: 'boolean', required: true },
+          errorCode: { type: 'string' },
+          dir: { type: 'string' },
+          reason: { type: 'string' },
         },
-        render: (_args, value) => [{ type: 'text', text: JSON.stringify(value) }],
       },
-      execute(args, exec) {
-        const validated = validateInitMotionArgs(args, contentDir, tr)
-        if (!validated.ok) {
-          return Promise.resolve({ ok: false, errorCode: validated.errorCode, reason: validated.reason })
-        }
-        const { anchorRoot, dangerous } = resolveHostToolWorkspace(ctx, exec, options.workspace, {
-          allowUninitializedFallback: true,
-        })
-        if (dangerous || anchorRoot === undefined) {
-          return Promise.resolve({ ok: false, errorCode: 'WORKSPACE_UNRESOLVED', reason: 'cannot resolve a safe company session workspace' })
-        }
-        if (hasExactDeliverableSlug(join(anchorRoot, '.dsh-company'), validated.slug)) {
-          return Promise.resolve({ ok: false, errorCode: 'DUPLICATE_SLUG', reason: `a deliverable with this slug exists: ${validated.slug}` })
-        }
-        const relDir = `deliverables/${validated.kickoff}-${validated.slug}`
-        createCompanyDir(anchorRoot, relDir)
-        createCompanyDir(anchorRoot, `${relDir}/drafts`)
-        writeCompanyAtomic(anchorRoot, `${relDir}/meta.md`, validated.meta)
-        const briefText = validated.brief !== undefined && validated.brief.trim() !== ''
-          ? `${validated.brief.trimEnd()}\n`
-          : DEFAULT_CEO_BRIEF
-        writeCompanyAtomic(anchorRoot, `${relDir}/drafts/ceo.md`, briefText)
-        return Promise.resolve({ ok: true, dir: `.dsh-company/${relDir}` })
-      },
-    }),
-  ))
+      render: (_args, value) => [{ type: 'text', text: JSON.stringify(value) }],
+    },
+    execute(args, exec) {
+      const validated = validateInitMotionArgs(args, contentDir, tr)
+      if (!validated.ok) {
+        return Promise.resolve({ ok: false, errorCode: validated.errorCode, reason: validated.reason })
+      }
+      const { anchorRoot, dangerous } = resolveHostToolWorkspace(ctx, exec, options.workspace, {
+        allowUninitializedFallback: true,
+      })
+      if (dangerous || anchorRoot === undefined) {
+        return Promise.resolve({ ok: false, errorCode: 'WORKSPACE_UNRESOLVED', reason: 'cannot resolve a safe company session workspace' })
+      }
+      if (hasExactDeliverableSlug(join(anchorRoot, '.dsh-company'), validated.slug)) {
+        return Promise.resolve({ ok: false, errorCode: 'DUPLICATE_SLUG', reason: `a deliverable with this slug exists: ${validated.slug}` })
+      }
+      const relDir = `deliverables/${validated.kickoff}-${validated.slug}`
+      createCompanyDir(anchorRoot, relDir)
+      createCompanyDir(anchorRoot, `${relDir}/drafts`)
+      writeCompanyAtomic(anchorRoot, `${relDir}/meta.md`, validated.meta)
+      const briefText = validated.brief !== undefined && validated.brief.trim() !== ''
+        ? `${validated.brief.trimEnd()}\n`
+        : DEFAULT_CEO_BRIEF
+      writeCompanyAtomic(anchorRoot, `${relDir}/drafts/ceo.md`, briefText)
+      return Promise.resolve({ ok: true, dir: `.dsh-company/${relDir}` })
+    },
+  })))
 }

@@ -66,7 +66,7 @@ describe('Host apply 生命周期：迟到 inject、双 owner 卸载与热挂载
   it('apply 后才 provide workspaceRegistry：迟到 inject 回调真跑，并点名失效路径', async () => {
     const { ctx, warns, toolRegistrations } = mount()
     const { scoped } = await start(ctx)
-    expect(toolRegistrations()).toBe(6)
+    expect(toolRegistrations()).toBe(7)
     scoped.provide('workspaceRegistry', { list: () => [{ path: 123 }, { path: '/definitely-missing-r4-9f3a' }] } as never)
     await wait()
     expect(warns.some(message => message.includes('路径已不存在'))).toBe(true)
@@ -88,7 +88,7 @@ describe('Host apply 生命周期：迟到 inject、双 owner 卸载与热挂载
   it('dispose 后 api-session/added 不再触发告警（事件监听已摘）', async () => {
     const { ctx, warns, toolRegistrations } = mount()
     const { scoped } = await start(ctx)
-    expect(toolRegistrations()).toBe(6)
+    expect(toolRegistrations()).toBe(7)
     const emitFn: unknown = Reflect.get(scoped, 'emit')
     const emitAdded = (payload: Record<string, unknown>): void => {
       if (typeof emitFn === 'function') Reflect.apply(emitFn, scoped, ['api-session/added', payload])

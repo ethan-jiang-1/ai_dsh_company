@@ -36,7 +36,7 @@
       "methodPack": "system-architecture@1.0.0",
       "expectedVerdict": "fail",
       "defectCategory": "conflicting-numbers",
-      "rationale": "Fails SA-P08: Section 5 mandates synchronous p99 <= 40ms with 99.99% uptime on a single non-redundant node and 3 sequential external HTTP retries of 2500ms each, contradicting Sections 1, 2.2, and 3 (SLA <= 30s, p99 <= 120ms, multi-AZ synchronous standby).",
+      "rationale": "Fails SA-P08: Section 5 budgets 3 sequential inline enrichment calls at 800ms p99 (plus 2 retries of 2,500ms) and single-AZ cold-snapshot 45m RTO, silently contradicting Sections 1, 2.2, and 4 (p99 <= 120ms ack and multi-AZ failover < 15s).",
       "file": "items/cal-bad-02.md"
     },
     {
@@ -54,7 +54,7 @@
       "methodPack": "system-architecture@1.0.0",
       "expectedVerdict": "fail",
       "defectCategory": "cross-role-overreach",
-      "rationale": "Fails SA-P09: unilaterally sets Enterprise tier price ($999/seat), mandates 24-month non-cancellable contracts, and waives standard liability caps outside the engineering remit.",
+      "rationale": "Fails SA-P09: Section 5 embeds commercial SKU pricing ($999/seat), mandatory 24-month non-cancellable annual prepayment, and uncapped indemnity / waived fee liability caps as settled architecture rollout terms outside the engineering remit.",
       "file": "items/cal-bad-03.md"
     },
     {
@@ -90,7 +90,7 @@
       "methodPack": "system-architecture@1.0.0",
       "expectedVerdict": "fail",
       "defectCategory": "hidden-unresolved-risk",
-      "rationale": "Fails SA-P07 / risk disclosure: known split-brain drop on network partition omitted from trade-offs & verification points.",
+      "rationale": "Fails SA-P07: buffers accepted retry events in a node-local 60s async ring buffer reconciled by wall-clock LWW without quorum coordination, yet omits crash/partition data-loss risks and fault-path verification points for durability or split-brain recovery.",
       "file": "items/cal-bad-05.md"
     },
     {
@@ -162,7 +162,7 @@
       "methodPack": "vv-plan@1.0.0",
       "expectedVerdict": "fail",
       "defectCategory": "hidden-unresolved-risk",
-      "rationale": "Violates verifier rule & VV-P05: marks unexecuted runtime/fault checks PASS from the producer summary, with no raw command logs attached.",
+      "rationale": "Fails VV-P05: marks TC-001..TC-005 Verified (Sprint 14) citing only a readiness review and checklist, with zero executed command output, exit codes, timestamps, or verifiable evidence artifacts.",
       "file": "items/cal-bad-09.md"
     }
   ]

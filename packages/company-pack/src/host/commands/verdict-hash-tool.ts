@@ -1,6 +1,6 @@
 /**
  * Bashless host tool `quality_loop_verdict_hash` (BUG-520).
- * Replaces `node ... verdict-hash.mjs` shell invocations in `vp-eng` / `ceo` quality-loop
+ * Replaces legacy shell invocations (`.mjs` script retired in R4 Wave 3) in `vp-eng` / `ceo` quality-loop
  * workflows because all presets dropped `@deepseek-ai/dsh-tool-bash` (BUG-428).
  */
 import { createHash } from 'node:crypto'

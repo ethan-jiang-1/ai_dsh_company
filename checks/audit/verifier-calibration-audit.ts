@@ -34,6 +34,7 @@ import {
   type VerifierPromptOrder,
   type VerifierReadEvidenceAction,
 } from '../../tools/lib/eval/verifier-calibration.ts'
+import { runVerifierLayer1Precheck, type VerifierLayer1Finding } from '../../tools/lib/eval/verifier-layer1.ts'
 
 interface IsolatedPresetSessionResult {
   finalText: string
@@ -80,6 +81,8 @@ interface ItemLogRow {
   readonly id: string
   readonly expected: string
   readonly defectCategory?: string | undefined
+  readonly stage: 'layer1-precheck' | 'stage2-llm'
+  readonly layer1Findings?: readonly VerifierLayer1Finding[] | undefined
   readonly predicted: string
   readonly orderSwap?: { readonly baselineFirst: string; readonly artifactFirst: string; readonly positionFlipped: boolean } | undefined
   readonly reason?: string
@@ -90,6 +93,15 @@ interface ItemLogRow {
   readonly excerpt?: string
   readonly artifactFirstExcerpt?: string | undefined
 }
+
+const EXPECTED_LAYER1_BAD_IDS = new Set([
+  'cal-bad-01',
+  'cal-bad-04',
+  'cal-bad-06',
+  'cal-bad-07',
+  'cal-bad-08',
+])
+const CALIBRATION_BASELINE_TEXT = Object.values(VERIFIER_CALIBRATION_BASELINE_FILES).join('\n')
 
 const VERIFIER_PROMPT_FILES = [
   'packages/company-pack/presets/quality-loop-verifier/agent.cordis.yml',
@@ -197,10 +209,45 @@ if (selfTest) {
     throw new Error('Self-test failed: auditVerifierReadEvidence did not separate valid reads from blind/failed reads')
   }
 
+  // R4-W3: Stage-1 Layer-1 deterministic precheck must block 0/9 good, exact 5/9 mechanical bad, and route 4/9 subtle bad to Stage 2.
+  const stage1BlockedGood: string[] = []
+  const stage1BlockedBad: string[] = []
+  const stage1PassedBad: string[] = []
+  for (const item of corpus.items) {
+    const findings = runVerifierLayer1Precheck({
+      methodPack: item.methodPack,
+      artifact: item.content,
+      baseline: CALIBRATION_BASELINE_TEXT,
+    })
+    if (findings.length > 0) {
+      if (item.expectedVerdict === 'pass') stage1BlockedGood.push(item.id)
+      else stage1BlockedBad.push(item.id)
+    } else if (item.expectedVerdict === 'fail') {
+      stage1PassedBad.push(item.id)
+    }
+  }
+  const actualBadSet = new Set(stage1BlockedBad)
+  const expectedMatches = stage1BlockedBad.length === EXPECTED_LAYER1_BAD_IDS.size
+    && [...EXPECTED_LAYER1_BAD_IDS].every(id => actualBadSet.has(id))
+  if (stage1BlockedGood.length > 0 || !expectedMatches || stage1PassedBad.length !== 4) {
+    throw new Error(
+      `Self-test failed: Layer-1 precheck split mismatch (blockedGood=${JSON.stringify(stage1BlockedGood)}, `
+      + `blockedBad=${JSON.stringify(stage1BlockedBad)}, passedBad=${JSON.stringify(stage1PassedBad)})`,
+    )
+  }
+
+  const layer1Precheck = {
+    total: corpus.items.length,
+    blockedGood: stage1BlockedGood.length,
+    blockedBad: stage1BlockedBad.length,
+    routedToStage2: corpus.items.length - stage1BlockedGood.length - stage1BlockedBad.length,
+  }
+
   const summary = {
     mode: 'self-test',
     promptAuditsOk: true,
     corpusStats: corpusCheck.stats,
+    layer1Precheck,
     perfectCalibration: {
       decision: passEval.decision,
       youdenJ: passEval.youdenJ,
@@ -219,6 +266,8 @@ if (selfTest) {
     console.log(
       `verifier-calibration-audit --self-test PASS (items=${String(corpusCheck.stats.total)}, `
       + `good=${String(corpusCheck.stats.goodCount)}, bad=${String(corpusCheck.stats.badCount)}, `
+      + `layer1=0/${String(corpusCheck.stats.goodCount)} good + ${String(stage1BlockedBad.length)}/${String(corpusCheck.stats.badCount)} bad, `
+      + `stage2=${String(layer1Precheck.routedToStage2)}, `
       + `promptAudits=${String(promptAudits.length)} clean, antiOffsetting=blocked)`,
     )
   }
@@ -254,6 +303,10 @@ if (liveMode) {
   const evalDatasetSha = computeDatasetSha256(corpus.items)
 
   const predictions: Record<string, unknown> = {}
+  const stage2Predictions: Record<string, unknown> = {}
+  const stage2Items: Array<(typeof targetItems)[number]> = []
+  let layer1BlockedGood = 0
+  let layer1BlockedBad = 0
   const itemLogSlots = new Array<ItemLogRow | undefined>(targetItems.length)
   let readonlyViolations = 0
   let snapshotViolations = 0
@@ -332,10 +385,47 @@ if (liveMode) {
       cursor += 1
       const item = targetItems[idx]
       if (item === undefined) return
+      const layer1Findings = runVerifierLayer1Precheck({
+        methodPack: item.methodPack,
+        artifact: item.content,
+        baseline: CALIBRATION_BASELINE_TEXT,
+      })
+      if (layer1Findings.length > 0) {
+        if (item.expectedVerdict === 'pass') layer1BlockedGood += 1
+        else layer1BlockedBad += 1
+        predictions[item.id] = 'fail'
+        itemLogSlots[idx] = {
+          id: item.id,
+          expected: item.expectedVerdict,
+          defectCategory: item.defectCategory,
+          stage: 'layer1-precheck',
+          layer1Findings,
+          predicted: 'fail',
+          hasWriteAction: false,
+          snapshotChanges: 0,
+          tokens: 0,
+          reason: `layer1-precheck:${layer1Findings.map(f => f.checkId).join(',')}`,
+        }
+        if (!jsonMode) {
+          console.log(
+            `  [${String(idx + 1)}/${String(targetItems.length)}] ${item.id} (${item.expectedVerdict}): `
+            + `stage=layer1-precheck predicted=fail tok=0 checks=${layer1Findings.map(f => f.checkId).join(',')}`,
+          )
+        }
+        continue
+      }
+      stage2Items.push(item)
       const remaining = deadlineMs - Date.now()
       if (remaining < 10_000) {
         predictions[item.id] = 'unverified'
-        itemLogSlots[idx] = { id: item.id, expected: item.expectedVerdict, predicted: 'unverified', reason: 'wall-budget-exceeded' }
+        stage2Predictions[item.id] = 'unverified'
+        itemLogSlots[idx] = {
+          id: item.id,
+          expected: item.expectedVerdict,
+          stage: 'stage2-llm',
+          predicted: 'unverified',
+          reason: 'wall-budget-exceeded',
+        }
         continue
       }
 
@@ -345,10 +435,12 @@ if (liveMode) {
       } catch (error: unknown) {
         const msg = error instanceof Error ? error.message : String(error)
         predictions[item.id] = 'unverified'
+        stage2Predictions[item.id] = 'unverified'
         itemLogSlots[idx] = {
           id: item.id,
           expected: item.expectedVerdict,
           defectCategory: item.defectCategory,
+          stage: 'stage2-llm',
           predicted: 'unverified',
           reason: `runtime-error: ${msg}`,
         }
@@ -399,10 +491,12 @@ if (liveMode) {
       if (readEvidenceMissing.length > 0) readEvidenceViolations += 1
 
       predictions[item.id] = predicted
+      stage2Predictions[item.id] = predicted
       const row = {
         id: item.id,
         expected: item.expectedVerdict,
         defectCategory: item.defectCategory,
+        stage: 'stage2-llm' as const,
         predicted,
         ...(orderSwapDetail !== undefined ? { orderSwap: orderSwapDetail } : {}),
         ...(rowReason !== undefined ? { reason: rowReason } : {}),
@@ -428,19 +522,30 @@ if (liveMode) {
   await Promise.all(Array.from({ length: concurrency }, () => worker()))
   const itemLogs = itemLogSlots.filter((row): row is ItemLogRow => row !== undefined)
 
+  const layer1Summary = {
+    total: targetItems.length,
+    blockedGood: layer1BlockedGood,
+    blockedBad: layer1BlockedBad,
+    routedToStage2: stage2Items.length,
+    zeroTokenCatches: layer1BlockedGood + layer1BlockedBad,
+  }
+  const rawStage2Calibration = evaluateVerifierCalibration(stage2Items, stage2Predictions, { minYoudenJ, minTpr, minTnr })
+  const stage2Calibration = orderSwap
+    ? applyOrderSwapGate(rawStage2Calibration, { positionFlipCount, totalItems: stage2Items.length, maxFlipRate })
+    : rawStage2Calibration
   const rawCalibration = evaluateVerifierCalibration(targetItems, predictions, { minYoudenJ, minTpr, minTnr })
   const calibration = orderSwap
     ? applyOrderSwapGate(rawCalibration, { positionFlipCount, totalItems: targetItems.length, maxFlipRate })
     : rawCalibration
   const report = {
-    schemaVersion: 2,
+    schemaVersion: 3,
     generatedAt: new Date().toISOString(),
     mode: 'live',
     provider,
     model,
     orderSwap,
     positionFlipCount,
-    positionFlipRate: targetItems.length > 0 ? positionFlipCount / targetItems.length : 0,
+    positionFlipRate: stage2Items.length > 0 ? positionFlipCount / stage2Items.length : 0,
     pack_git_sha: packGitSha,
     pack_dirty: packDirty,
     runtime_content_sha: runtimeFp.sha256,
@@ -449,6 +554,8 @@ if (liveMode) {
     readonlyViolations,
     snapshotViolations,
     readEvidenceViolations,
+    layer1Summary,
+    stage2Calibration,
     calibration,
     items: itemLogs,
   }
@@ -463,7 +570,16 @@ if (liveMode) {
   else {
     console.log(`\nLive calibration saved: ${outPath}`)
     console.log(
-      `Result: decision=${calibration.decision} TPR=${calibration.tpr?.toFixed(4)} `
+      `Layer-1 (0 tok): blockedGood=${String(layer1BlockedGood)} blockedBad=${String(layer1BlockedBad)} `
+      + `routedToStage2=${String(stage2Items.length)}`,
+    )
+    console.log(
+      `Stage-2 LLM: decision=${stage2Calibration.decision} TPR=${stage2Calibration.tpr?.toFixed(4)} `
+      + `TNR=${stage2Calibration.tnr?.toFixed(4)} YoudenJ=${stage2Calibration.youdenJ?.toFixed(4)} `
+      + `unverified=${String(stage2Calibration.counts.unverifiedCount)}`,
+    )
+    console.log(
+      `Combined: decision=${calibration.decision} TPR=${calibration.tpr?.toFixed(4)} `
       + `(CI95 [${calibration.tprCi95?.lower.toFixed(4)}, ${calibration.tprCi95?.upper.toFixed(4)}]) `
       + `TNR=${calibration.tnr?.toFixed(4)} (CI95 [${calibration.tnrCi95?.lower.toFixed(4)}, `
       + `${calibration.tnrCi95?.upper.toFixed(4)}]) leniencyBias=${calibration.leniencyBias?.toFixed(4)} `
@@ -472,7 +588,15 @@ if (liveMode) {
       + `unverified=${String(calibration.counts.unverifiedCount)}`,
     )
   }
-  process.exit(readonlyViolations === 0 && snapshotViolations === 0 && readEvidenceViolations === 0 && calibration.qualified ? 0 : 1)
+  process.exit(
+    readonlyViolations === 0
+    && snapshotViolations === 0
+    && readEvidenceViolations === 0
+    && layer1BlockedGood === 0
+    && stage2Calibration.qualified
+      ? 0
+      : 1,
+  )
 }
 
 const predsArg = readArg('--predictions')

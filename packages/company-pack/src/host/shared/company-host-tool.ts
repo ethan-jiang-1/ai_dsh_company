@@ -1,7 +1,7 @@
 /**
  * Unified factory and single-source tier registry for company-pack global host tools (R3 Wave 0; enforced R4 Wave 0).
  *
- * Provides the shared host-tool tier registry and runtime-enforced defense wrapper so all 6 global tools stay aligned:
+ * Provides the shared host-tool tier registry and runtime-enforced defense wrapper so all 7 global tools stay aligned:
  * 1. `defineCompanyHostTool(ctx, meta, definition)` validates mandatory `tier` against `HOST_TOOL_TIERS`,
  *    attaches default `sanitizeToolContentFinalizer`, and — when `mutating: true` — wraps `execute()` to
  *    enforce workspace resolution (`requireWorkspace`), `sandboxPolicy: read-only`, global `dataBlocked` /
@@ -31,6 +31,7 @@ export type HostToolTier =
  */
 export const HOST_TOOL_TIERS: Readonly<Record<string, HostToolTier>> = {
   init_motion: 'ceo-only',
+  close_motion: 'ceo-only',
   validate_deliverable: 'all-company-roles',
   quality_loop_verdict_hash: 'eng-and-ceo',
   workspace_doors: 'eng-and-ceo',
