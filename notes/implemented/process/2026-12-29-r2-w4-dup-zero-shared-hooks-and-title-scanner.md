@@ -34,3 +34,5 @@ Status: implemented
 - `pnpm verify` / `pnpm typecheck` / `pnpm lint` 全绿。
 
 相关：W5 [title wiring 抽出](2026-12-29-r2-w5-title-wiring-extraction.md)。
+
+相关：W4 [client-error command codec](2026-12-29-r2-w4-client-error-command-codec.md)。

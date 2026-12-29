@@ -22,6 +22,7 @@ import { DreamTeamBrandName, DreamTeamHeroMark, DreamTeamSidebarMark } from './u
 import { COMPANY_PRESET_PICKER_CONFIG, registerCuratedPresetPicker } from './preset-picker/register-curated-preset-picker.ts'
 import { registerLayer0SurfaceShadows } from './ux/surface-purification.ts'
 import { COMPANY_NS, en, zh } from './locales.ts'
+import { encodeClientErrorPayload } from '../lib/commands/client-error-codec.ts'
 import { errorText } from './wiring/error-text.ts'
 import { startInstanceGuard } from './wiring/instance-guard.ts'
 import { installDockTabStripInView } from './wiring/dock-tab-strip-in-view.ts'
@@ -193,7 +194,7 @@ export function apply(ctx: ClientContext): Promise<void> {
       currentSessionId: () => mainViewSession(list.getSnapshot().byId)?.id,
       send: async (sessionId, entry) => {
         if (diagnosticsUnregistered) return
-        const res = await scoped.remote.commands.execute(sessionId, `/company-diagnostics client-error ${encodeURIComponent(JSON.stringify(entry))}`, [])
+        const res = await scoped.remote.commands.execute(sessionId, `/company-diagnostics ${encodeClientErrorPayload(entry)}`, [])
         // 生产环境 /company-diagnostics 未注册时 CommandRuntime 返回 `{ ok: true, value: undefined }`；
         // 首次识别后立刻停止空转 RPC（保留浏览器 __DSH_COMPANY_ERRORS__ 环形缓冲）。
         if (res.ok && res.value === undefined) {

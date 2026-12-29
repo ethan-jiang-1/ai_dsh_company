@@ -32,7 +32,6 @@
     "packages/company-pack/src/client/ux/signoff-card.tsx": 2,
     "packages/company-pack/src/client/contract/attention-source.ts": 2,
     "packages/company-pack/src/client/wiring/error-ring.ts": 1,
-    "packages/company-pack/src/host/commands/client-diagnostics.ts": 1,
     "packages/company-pack/src/host/delegation/compliance-guards.ts": 2,
     "packages/company-pack/src/host/workspace/workspace-resolution.ts": 1,
     "packages/company-pack/src/lib/cultivation/cultivation-context.ts": 1,
@@ -592,11 +591,6 @@
         "expiresAt": "2027-06-30"
       },
       "packages/company-pack/src/client/wiring/error-ring.ts": {
-        "reason": "src Record<string, unknown> 弱类型 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
-        "approver": "maintainer",
-        "expiresAt": "2027-06-30"
-      },
-      "packages/company-pack/src/host/commands/client-diagnostics.ts": {
         "reason": "src Record<string, unknown> 弱类型 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
         "approver": "maintainer",
         "expiresAt": "2027-06-30"

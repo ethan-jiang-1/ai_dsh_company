@@ -20,6 +20,7 @@ import type { ClientReadiness } from '../startup/client-readiness.ts'
 import { appendRotatingLine } from '../logging/rotating-log.ts'
 import { HOST_LOG_REL, redactLogText, type CompanyHostLogger, type HostLogEntry } from '../logging/host-observability.ts'
 import { sanitizeHostPath } from '../../lib/shared/path-sanitize.ts'
+import { CLIENT_ERROR_PAYLOAD_MAX_CHARS, decodeClientErrorPayload } from '../../lib/commands/client-error-codec.ts'
 import { isRecord } from '../../lib/shared/guards.ts'
 import type { CompanyLeaseStatus } from '../run-bundle/lease.ts'
 import { companyWriteBlockReason, companyWriteBlockReasonEn } from '../run-bundle/write-gate.ts'
@@ -34,7 +35,6 @@ export const CACHE_COMPANY_REL = 'cache/company'
 /** 单文件上限；超过则把当前文件轮转为 `.1`（只留一份备份）。 */
 export const CLIENT_ERRORS_MAX_BYTES = 256 * 1024
 
-const MAX_INPUT_CHARS = 8_000
 
 export interface ClientDiagnosticsOptions {
   readonly language?: CompanyLanguageState
@@ -258,35 +258,36 @@ export function registerClientDiagnostics(
       if (input === '' || input === 'status') {
         return { kind: 'success' as const, text: await renderStatus() }
       }
-      const prefix = 'client-error '
-      if (!input.startsWith(prefix)) {
+      if (!input.startsWith('client-error ') && input !== 'client-error') {
         return { kind: 'error' as const, text: usage() }
       }
-      const encoded = input.slice(prefix.length).trim()
-      if (encoded === '' || encoded.length > MAX_INPUT_CHARS) {
-        return { kind: 'error' as const, text: text(`诊断载荷为空或超过 ${String(MAX_INPUT_CHARS)} 字符。`, `The diagnostic payload is empty or longer than ${String(MAX_INPUT_CHARS)} characters.`) }
+      const decoded = decodeClientErrorPayload(input)
+      const missingMessageText = (): string => text('诊断载荷缺 message。', 'The diagnostic payload has no message.')
+      if (!decoded.ok) {
+        const decodeErrorText = (code: typeof decoded.code): string => {
+          switch (code) {
+            case 'empty':
+            case 'too-long':
+              return text(`诊断载荷为空或超过 ${String(CLIENT_ERROR_PAYLOAD_MAX_CHARS)} 字符。`, `The diagnostic payload is empty or longer than ${String(CLIENT_ERROR_PAYLOAD_MAX_CHARS)} characters.`)
+            case 'malformed':
+              return text('诊断载荷不是合法的 URI-encoded JSON。', 'The diagnostic payload is not valid URI-encoded JSON.')
+            case 'not-object':
+              return text('诊断载荷必须是对象。', 'The diagnostic payload must be an object.')
+            case 'missing-message':
+              return missingMessageText()
+          }
+        }
+        return { kind: 'error' as const, text: decodeErrorText(decoded.code) }
       }
-      let raw: unknown
-      try {
-        raw = JSON.parse(decodeURIComponent(encoded))
-      } catch {
-        return { kind: 'error' as const, text: text('诊断载荷不是合法的 URI-encoded JSON。', 'The diagnostic payload is not valid URI-encoded JSON.') }
-      }
-      if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) {
-        return { kind: 'error' as const, text: text('诊断载荷必须是对象。', 'The diagnostic payload must be an object.') }
-      }
-      const source = raw as Record<string, unknown>
-      const kind = source.kind === 'error' || source.kind === 'rejection' || source.kind === 'console'
-        ? source.kind
-        : 'error'
-      const message = typeof source.message === 'string' ? redact(source.message).slice(0, 1_000) : ''
-      if (message === '') return { kind: 'error' as const, text: text('诊断载荷缺 message。', 'The diagnostic payload has no message.') }
+      const payload = decoded.payload
+      const message = redact(payload.message).slice(0, 1_000)
+      if (message === '') return { kind: 'error' as const, text: missingMessageText() }
       const entry = {
-        kind,
+        kind: payload.kind,
         message,
-        ...(typeof source.stack === 'string' ? { stack: redact(source.stack).slice(0, 2_000) } : {}),
-        at: typeof source.at === 'number' ? source.at : Date.now(),
-        ...(typeof source.href === 'string' ? { href: redact(source.href).slice(0, 500) } : {}),
+        ...(payload.stack !== undefined ? { stack: redact(payload.stack).slice(0, 2_000) } : {}),
+        at: payload.at ?? Date.now(),
+        ...(payload.href !== undefined ? { href: redact(payload.href).slice(0, 500) } : {}),
       }
       const path = join(dshHome, CLIENT_ERRORS_REL)
       try {
