@@ -39,12 +39,16 @@ function checkLinkDebt(root: string): { ok: boolean; detail: string } {
   if (!existsSync(baselinePath)) {
     return { ok: false, detail: 'checks/gates/lib/link-debt.json 缺失——没有基线就没有棘轮' }
   }
-  let baselineRaw: Record<string, unknown>
+  let parsed: unknown
   try {
-    baselineRaw = JSON.parse(readFileSync(baselinePath, 'utf8')) as Record<string, unknown>
+    parsed = JSON.parse(readFileSync(baselinePath, 'utf8'))
   } catch (error: unknown) {
     return { ok: false, detail: `link-debt 基线不可解析：${errorMessage(error)}` }
   }
+  if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    return { ok: false, detail: 'link-debt 基线必须是 JSON 对象' }
+  }
+  const baselineRaw = parsed as Record<string, unknown>
   const missingKeys = DEBT_CLASSES.filter(key => typeof baselineRaw[key] !== 'number')
   if (missingKeys.length > 0) {
     return { ok: false, detail: `link-debt 基线缺字段 ${missingKeys.join(', ')}` }

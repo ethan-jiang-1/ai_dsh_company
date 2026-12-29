@@ -392,68 +392,143 @@ describe('B3 HQ cross-scope invariants, error boundaries, and seat routing', () 
 
     const { host, root } = await mountHq(createElement(Probe))
     try {
+      dispatched.length = 0
       ctrl.triggerInlineEnact('cfo')
-      expect(openedCoaching).toHaveLength(1)
+      expect(openedCoaching).toEqual([{ sessionId: 's-ceo', defaultRole: 'cfo' }])
 
+      run.mockClear()
+      dispatched.length = 0
       run.mockResolvedValueOnce({ ok: true, text: 'revoked' })
       await act(async () => { await ctrl.handleRevokeRule('cfo', 'margin-check') })
+      expect(run).toHaveBeenCalledTimes(1)
+      expect(run.mock.calls[0]).toEqual(['/cultivation revoke --role=cfo margin-check'])
       expect(toasts).toHaveLength(1)
       expect(refreshed).toBe(0)
 
+      run.mockClear()
+      dispatched.length = 0
       run.mockResolvedValueOnce({ ok: false, text: 'revoke-fail' })
       await act(async () => { await ctrl.handleRevokeRule('cfo', 'margin-check') })
+      expect(dispatched).toContainEqual({ type: 'set-rules-feedback', next: 'revoke-fail' })
 
+      run.mockClear()
+      dispatched.length = 0
       run.mockRejectedValueOnce(new Error('revoke-boom'))
       await act(async () => { await ctrl.handleRevokeRule('cfo', 'margin-check') })
+      expect(dispatched).toContainEqual({ type: 'set-rules-feedback', next: 'revoke-boom' })
 
+      run.mockClear()
+      dispatched.length = 0
       await act(async () => { await ctrl.handleVerifyRule('r1', 'cfo', '   ') })
+      expect(run).not.toHaveBeenCalled()
+      expect(dispatched.some(a => typeof a === 'object' && a !== null && Reflect.get(a, 'type') === 'set-rules-feedback')).toBe(true)
 
+      run.mockClear()
+      dispatched.length = 0
       run.mockResolvedValueOnce({ ok: true, text: 'verified' })
       await act(async () => { await ctrl.handleVerifyRule('r1', 'cfo', 'proof') })
+      expect(run).toHaveBeenCalledTimes(1)
       expect(toasts).toContain('verified')
 
+      run.mockClear()
+      dispatched.length = 0
       run.mockResolvedValueOnce({ ok: false, text: 'verify-fail' })
       await act(async () => { await ctrl.handleVerifyRule('r1', 'cfo', 'proof') })
+      expect(dispatched).toContainEqual({ type: 'set-rules-feedback', next: 'verify-fail' })
 
+      run.mockClear()
+      dispatched.length = 0
       run.mockRejectedValueOnce(new Error('verify-boom'))
       await act(async () => { await ctrl.handleVerifyRule('r1', 'cfo', 'proof') })
+      expect(dispatched).toContainEqual({ type: 'set-rules-feedback', next: 'verify-boom' })
 
+      run.mockClear()
+      dispatched.length = 0
       await act(async () => { root.render(createElement(Probe, { mode: 'multi-node' })) })
       ctrl.triggerInlineEnact('cfo')
-      expect(dispatched.length).toBeGreaterThan(0)
+      expect(run).not.toHaveBeenCalled()
+      expect(dispatched.some(a => typeof a === 'object' && a !== null && Reflect.get(a, 'type') === 'set-bucket-feedback')).toBe(true)
 
       // Exercise bucket actions (adopt / reject / duty-correct) in single-host mode
       await act(async () => { root.render(createElement(Probe, { mode: 'single-host' })) })
+      run.mockClear()
+      dispatched.length = 0
       run.mockResolvedValueOnce({ ok: true, text: 'adopted' })
       await act(async () => { await ctrl.handleSuggestionAdopt('20261229-000001-ab12') })
+      expect(run).toHaveBeenCalledTimes(1)
+      expect(dispatched).toContainEqual({ type: 'set-bucket-feedback', next: 'adopted' })
+
+      run.mockClear()
+      dispatched.length = 0
+      await act(async () => { await ctrl.handleSuggestionReject('20261229-000001-ab12') })
+      expect(run).not.toHaveBeenCalled()
+      expect(dispatched.some(a => typeof a === 'object' && a !== null && Reflect.get(a, 'type') === 'set-bucket-feedback')).toBe(true)
+
+      await act(async () => {
+        root.render(createElement(Probe, {
+          mode: 'single-host',
+          bucketAction: { kind: 'rejecting', suggestionId: '20261229-000001-ab12', draft: 'not now', busy: false },
+        }))
+      })
+      run.mockClear()
+      dispatched.length = 0
       run.mockResolvedValueOnce({ ok: false, text: 'reject-fail' })
       await act(async () => { await ctrl.handleSuggestionReject('20261229-000001-ab12') })
+      expect(run).toHaveBeenCalledTimes(1)
+      expect(dispatched).toContainEqual({ type: 'set-bucket-feedback', next: 'reject-fail' })
+
+      run.mockClear()
+      dispatched.length = 0
       run.mockRejectedValueOnce(new Error('bucket-boom'))
       await act(async () => { await ctrl.handleSuggestionAdopt('20261229-000001-ab13') })
+      expect(dispatched).toContainEqual({ type: 'set-bucket-feedback', next: 'bucket-boom' })
+
+      run.mockClear()
+      dispatched.length = 0
       await act(async () => { await ctrl.handleDutyCorrect('c-1') })
+      expect(run).not.toHaveBeenCalled()
+
       await act(async () => { root.render(createElement(Probe, { mode: 'multi-node' })) })
+      run.mockClear()
+      dispatched.length = 0
       await act(async () => { await ctrl.handleSuggestionAdopt('20261229-000001-ab14') })
       await act(async () => { await ctrl.handleSuggestionReject('20261229-000001-ab14') })
+      expect(run).not.toHaveBeenCalled()
+      expect(dispatched.filter(a => typeof a === 'object' && a !== null && Reflect.get(a, 'type') === 'set-bucket-feedback')).toHaveLength(2)
 
       // Exercise handleTogglePulse and handleRequestSignoff (invalid slug + happy path)
       await act(async () => { root.render(createElement(Probe, { mode: 'single-host' })) })
+      run.mockClear()
+      dispatched.length = 0
       run.mockResolvedValueOnce({ ok: true, text: 'pulsed' })
       await act(async () => { await ctrl.handleTogglePulse(true) })
+      expect(run).toHaveBeenCalledTimes(1)
+      expect(dispatched).toContainEqual({ type: 'set-bucket-feedback', next: 'pulsed' })
+
       await act(async () => {
         root.render(createElement(Probe, {
           mode: 'single-host',
           bucketAction: { kind: 'requesting-signoff', role: 'cfo', slug: 'BAD/SLUG', line: 'margin', summary: 'ok', busy: false },
         }))
       })
+      run.mockClear()
+      dispatched.length = 0
       await act(async () => { await ctrl.handleRequestSignoff('cfo') })
+      expect(run).not.toHaveBeenCalled()
+      expect(dispatched.some(a => typeof a === 'object' && a !== null && Reflect.get(a, 'type') === 'set-bucket-feedback')).toBe(true)
+
       await act(async () => {
         root.render(createElement(Probe, {
           mode: 'single-host',
           bucketAction: { kind: 'requesting-signoff', role: 'cfo', slug: 'demo-slug', line: 'margin', summary: 'ok', busy: false },
         }))
       })
+      run.mockClear()
+      dispatched.length = 0
       run.mockResolvedValueOnce({ ok: true, text: 'signed' })
       await act(async () => { await ctrl.handleRequestSignoff('cfo') })
+      expect(run).toHaveBeenCalledTimes(1)
+      expect(dispatched).toContainEqual({ type: 'set-bucket-feedback', next: 'signed' })
     } finally {
       await act(async () => { root.unmount() })
       host.remove()

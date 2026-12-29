@@ -1,14 +1,12 @@
 /**
  * Unified factory and single-source tier registry for company-pack global host tools (R3 Wave 0).
  *
- * Encapsulates the five shared host defenses so new tools cannot silently bypass them (as
- * `init_motion` did in R2):
- * 1. Mandatory `tier` validated against `HOST_TOOL_TIERS` (single source for `tool-diet.ts`).
- * 2. Live `workingDirectory.get(session)` + `resolveCompanySessionRoot` (rejecting dangerous roots
- *    and nested `.dsh-company` spoofing).
- * 3. `sandboxPolicy` `read-only` enforcement for mutating tools (`READ_ONLY_SANDBOX`).
- * 4. Company write-gate checks (`dataBlocked`, `companyWriteBlockReason`, `targetWorkspaceWriteBlockReason`).
- * 5. `sanitizeToolContentFinalizer` + `redactHostPaths` helper.
+ * Provides the shared host-tool tier registry and defense helpers so tools stay aligned with `tool-diet.ts`:
+ * 1. `defineCompanyHostTool` validates mandatory `tier` against `HOST_TOOL_TIERS` and attaches
+ *    default `sanitizeToolContentFinalizer` at registration time.
+ * 2. Callers explicitly invoke `resolveHostToolWorkspace` (rejecting dangerous roots and nested
+ *    `.dsh-company` spoofing) and, for mutating tools, `hostToolWriteBlockReason` (`sandboxPolicy`
+ *    read-only enforcement + `dataBlocked` / `companyWriteBlockReason` / `targetWorkspaceWriteBlockReason`).
  */
 import type { Context } from '@deepseek-ai/cordis'
 import { type ToolDefinition, type ToolExecution } from '@deepseek-ai/dsh-tools'
@@ -186,7 +184,7 @@ export function hostToolWriteBlockReason(
  * missing from `HOST_TOOL_TIERS` or declares a mismatched `tier`.
  */
 export function defineCompanyHostTool(
-  meta: { readonly tier: HostToolTier; readonly mutating: boolean },
+  meta: { readonly tier: HostToolTier },
   definition: ToolDefinition,
 ): ToolDefinition {
   const registeredTier = HOST_TOOL_TIERS[definition.name]

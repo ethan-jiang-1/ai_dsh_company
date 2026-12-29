@@ -27,7 +27,7 @@ export interface InitMotionOptions extends HostToolWriteGateOptions {
 export function registerInitMotionTool(ctx: Context, options: InitMotionOptions = {}): void {
   const contentDir = options.contentDir ?? join(process.cwd(), 'packages/company-pack/content')
   const tr = (zh: string, en: string): string => options.language?.text(zh, en) ?? en
-  ctx.tools.register(defineCompanyHostTool({ tier: 'ceo-only', mutating: true }, defineTool({
+  ctx.tools.register(defineCompanyHostTool({ tier: 'ceo-only' }, defineTool({
     name: 'init_motion',
     description: 'Create a motion deliverable directory with a valid meta.md and drafts/ceo.md brief. Validates slug/type/productType/deliveryMode/layers, sandbox read-only mode, write gates, and workspace root before writing.',
     parameters: {

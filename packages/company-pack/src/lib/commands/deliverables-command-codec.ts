@@ -43,7 +43,7 @@ const CONTROL_CHARS_RE = /[\r\n\u0000]/
 
 /**
  * Encode a typed `/deliverables` command into its argument string (without leading `/deliverables `).
- * Use {@link encodeDeliverablesSlashLine} when sending a full slash command line from the client.
+ * Use {@link encodeDeliverablesCommand} when sending a full slash command line from the client.
  */
 export function encodeDeliverablesArgs(command: DeliverablesCommand): EncodedDeliverablesCommand {
   if (command.kind === 'audit') {

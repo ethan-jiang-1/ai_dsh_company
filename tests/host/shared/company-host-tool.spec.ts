@@ -133,7 +133,7 @@ describe('company-host-tool unified factory and tier registry', () => {
       output,
       execute: () => Promise.resolve({ ok: true }),
     })
-    expect(() => defineCompanyHostTool({ tier: 'ceo-only', mutating: false }, unregistered)).toThrow(/HOST_TOOL_TIERS/)
+    expect(() => defineCompanyHostTool({ tier: 'ceo-only' }, unregistered)).toThrow(/HOST_TOOL_TIERS/)
 
     const mismatched = defineTool({
       name: 'init_motion',
@@ -143,13 +143,13 @@ describe('company-host-tool unified factory and tier registry', () => {
       output,
       execute: () => Promise.resolve({ ok: true }),
     })
-    expect(() => defineCompanyHostTool({ tier: 'all-company-roles', mutating: true }, mismatched)).toThrow(/tier mismatch/)
+    expect(() => defineCompanyHostTool({ tier: 'all-company-roles' }, mismatched)).toThrow(/tier mismatch/)
 
-    const validDefault = defineCompanyHostTool({ tier: 'ceo-only', mutating: true }, mismatched)
+    const validDefault = defineCompanyHostTool({ tier: 'ceo-only' }, mismatched)
     expect(typeof validDefault.finalizeContent).toBe('function')
 
     const customFinalize: NonNullable<ToolDefinition['finalizeContent']> = (_exec, result) => result.content
-    const withCustom = defineCompanyHostTool({ tier: 'ceo-only', mutating: true }, {
+    const withCustom = defineCompanyHostTool({ tier: 'ceo-only' }, {
       ...mismatched,
       finalizeContent: customFinalize,
     })
