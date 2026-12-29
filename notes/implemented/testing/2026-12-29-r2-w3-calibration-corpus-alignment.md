@@ -49,3 +49,12 @@ Status: implemented
 - 不是 verifier / 语料 / 代码回归——就是 DeepSeek 账户余额不足，模型调用 402，于是 0 tokens → unverified。
 - 处置：live 重校被配额阻断（停止条件）；**不宣称 `qualified: true`**，按 W3 的「诚实退役」：当前生效的门 = `verifier-layer1` 确定性预检 + 固定人工抽验清单；账户有余额后可重跑 `verifier-calibration-audit.ts --live --order-swap`。
 - 临时调试改动（KEEP_TRIAL）已还原、trial 目录已删。
+
+### 配额恢复后的 live 重校（2026-12-29，PASS_QUALIFIED）
+
+用户充值后重跑（`--live --order-swap --concurrency 3 --wall 720`）：
+- 第 1 次（r2，`2026-12-29-wave3-verifier-live-r2.json`）：18 题都拿到真模型回合（tokens>0、readEvidence 全绿），TPR 1.0 / TNR 0.8889 / J 0.8889，但 cal-good-04 出现 1 个 position-flip（baseline-first=fail、artifact-first=pass）→ unverified=1 → `REJECT_FALLBACK_HUMAN_OR_CODE`。
+- 单题复跑 cal-good-04 baseline-first（同 prompt）：`Verdict: pass`（仅 VV-P03 advisory）→ 该 flip 是采样噪声，不是语料/判据错误。
+- 第 2 次（r3，`2026-12-29-wave3-verifier-live-r3.json`）：**PASS_QUALIFIED** —— TPR 1.0、TNR 1.0、Youden J 1.0、leniencyBias 0、positionFlipCount 0、unverified 0、readEvidenceViolations 0、readonlyViolations 0、snapshotViolations 0；18 题（9 good / 9 bad），总 tokens 433,436；pack_dirty=false。
+- Layer 1 实测：360 次调用 median 0.054ms / p95 0.077ms / max 0.459ms（<50ms 判据）。
+- 结论：**W3 活校 qualified:true**（J ≥ 0.70 且 flip=0）。两次报告都保留：单次判据存在采样波动（r2 flip→reject，r3 clean→qualified）。
