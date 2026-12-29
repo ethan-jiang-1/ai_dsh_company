@@ -110,7 +110,7 @@ export function noteFormatProblems(note: NoteFormatInput): string[] {
   if (hasGrandfather && note.date >= FORMAT_ADOPTED) push('「备选未记录」注释只对早于 2026-12-01 的 Note 有效')
 
   if (note.lifecycle === 'implemented') {
-    const receipts = verifyReceiptLines(note.text)
+    const receipts = verifyReceiptLines(note.text, { includeStrictCounts: note.date >= '2026-12-29' })
     const first = receipts[0]
     if (first !== undefined) {
       push(

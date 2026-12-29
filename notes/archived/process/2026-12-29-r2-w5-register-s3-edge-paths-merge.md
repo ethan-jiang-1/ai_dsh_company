@@ -1,6 +1,7 @@
 # Agent Note: W5 第二十三刀——register-s3-ux-edge-paths.spec.ts 并回 company-hq.spec.ts
 
 Status: implemented
+Archived: 2026-12-29
 
 > Owns: `tests/client/ux/company-hq.spec.ts#workspaceFileExists`
 > Pin: `tests/client/ux/company-hq.spec.ts`

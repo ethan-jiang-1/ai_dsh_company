@@ -1,6 +1,7 @@
 # Agent Note: W5 第五刀——hq section/focus stores 抽到 hq-section-store.ts
 
 Status: implemented
+Archived: 2026-12-29
 
 > Owns: `packages/company-pack/src/client/ux/hq-section-store.ts#createHqSectionStore`
 > Pin: `tests/client/ux/company-hq.spec.ts`

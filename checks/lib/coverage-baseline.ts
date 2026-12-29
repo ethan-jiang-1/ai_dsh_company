@@ -98,10 +98,92 @@ export function validateExemptionRecord(
   return problems
 }
 
+export interface CoverageCounts {
+  statements: { total: number; covered: number }
+  branches: { total: number; covered: number }
+}
+
 export interface CoverageBaseline {
+  version?: 2
   generatedAt?: string
   files?: Record<string, CoverageMetrics>
+  domains?: Record<string, CoverageMetrics>
+  pinnedFiles?: Record<string, CoverageMetrics>
   exemptions?: CoverageExemption[]
+}
+
+/**
+ * Security/boundary-critical files pinned per-file alongside domain-weighted floors
+ * so Simpson's paradox cannot hide a regression inside a larger domain (R3 Wave 1 / I2).
+ */
+export const SECURITY_PINNED_FILES: readonly string[] = [
+  'packages/company-pack/src/host/delegation/compliance-guards.ts',
+  'packages/company-pack/src/host/delegation/tool-diet.ts',
+  'packages/company-pack/src/host/commands/prd-gate.ts',
+  'packages/company-pack/src/host/commands/init-motion-tool.ts',
+  'packages/company-pack/src/host/commands/validate-deliverable-tool.ts',
+  'packages/company-pack/src/host/commands/verdict-hash-tool.ts',
+  'packages/company-pack/src/host/commands/signoff-tool.ts',
+  'packages/company-pack/src/host/shared/company-host-tool.ts',
+  'packages/company-pack/src/host/fs/workspace-fence.ts',
+  'packages/company-pack/src/host/fs/workspace-fence-rules.ts',
+  'packages/company-pack/src/host/fs/safe-file.ts',
+  'packages/company-pack/src/host/run-bundle/company-root.ts',
+  'packages/company-pack/src/host/run-bundle/bundle-manifest.ts',
+]
+
+/** Map an instrumented source file path to its logical coverage domain. */
+export function domainOf(relPath: string): string {
+  const norm = relPath.replace(/\\/g, '/')
+  const packMatch = /^packages\/company-pack\/src\/([^/]+)(?:\/([^/]+))?(?:\/|$)/.exec(norm)
+  if (packMatch !== null) {
+    const layer = packMatch[1] ?? ''
+    const sub = packMatch[2]
+    if (sub === undefined || /\.(?:ts|tsx)$/.test(layer)) return 'packages/company-pack/src'
+    if (/\.(?:ts|tsx)$/.test(sub)) return `packages/company-pack/src/${layer}`
+    return `packages/company-pack/src/${layer}/${sub}`
+  }
+  const toolsMatch = /^tools\/lib\/([^/]+)\//.exec(norm)
+  if (toolsMatch !== null) return `tools/lib/${toolsMatch[1] ?? ''}`
+  if (norm.startsWith('checks/lib/')) return 'checks/lib'
+  if (norm.startsWith('probes/lib/')) return 'probes/lib'
+  const slash = norm.lastIndexOf('/')
+  return slash > 0 ? norm.slice(0, slash) : 'root'
+}
+
+export function isV2Baseline(baseline: CoverageBaseline | undefined): boolean {
+  return baseline?.version === 2 || baseline?.domains !== undefined
+}
+
+function pctDown2(covered: number, total: number): number {
+  if (total <= 0) return 100
+  return Math.floor((covered / total) * 10000) / 100
+}
+
+/** Aggregate hit-weighted statement/branch percentages per domain. */
+export function aggregateDomainCoverage(
+  countsByFile: Readonly<Record<string, CoverageCounts>>,
+): Record<string, CoverageMetrics> {
+  const totals = new Map<string, { stCov: number; stTot: number; brCov: number; brTot: number }>()
+  for (const [rel, counts] of Object.entries(countsByFile)) {
+    const domain = domainOf(rel)
+    const acc = totals.get(domain) ?? { stCov: 0, stTot: 0, brCov: 0, brTot: 0 }
+    acc.stCov += counts.statements.covered
+    acc.stTot += counts.statements.total
+    acc.brCov += counts.branches.covered
+    acc.brTot += counts.branches.total
+    totals.set(domain, acc)
+  }
+  const out: Record<string, CoverageMetrics> = {}
+  for (const domain of [...totals.keys()].sort()) {
+    const acc = totals.get(domain)
+    if (acc === undefined) continue
+    out[domain] = {
+      statements: pctDown2(acc.stCov, acc.stTot),
+      branches: pctDown2(acc.brCov, acc.brTot),
+    }
+  }
+  return out
 }
 
 export interface CoverageViolation {
@@ -128,9 +210,15 @@ export interface UncoveredLocation {
   kind: 'statement' | 'branch' | 'function'
 }
 
+interface RawSummaryMetric {
+  pct?: number
+  total?: number
+  covered?: number
+}
+
 interface RawSummaryEntry {
-  statements?: { pct?: number }
-  branches?: { pct?: number }
+  statements?: RawSummaryMetric
+  branches?: RawSummaryMetric
 }
 
 interface RawLocPos {
@@ -172,6 +260,9 @@ export function checkIncrementalCoverage(
   touchedFiles: readonly string[] = [],
 ): { checked: string[]; violations: CoverageViolation[] } {
   const baseFiles = baseline.files ?? {}
+  const baseDomains = baseline.domains ?? {}
+  const basePinned = baseline.pinnedFiles ?? {}
+  const v2 = isV2Baseline(baseline)
   const exemptPaths = new Set((baseline.exemptions ?? []).map(entry => entry.path))
   const targets = [...new Set(touchedFiles.filter(isInstrumentedSource))]
   const checked: string[] = []
@@ -180,6 +271,37 @@ export function checkIncrementalCoverage(
     if (exemptPaths.has(path)) continue
     checked.push(path)
     const measured = current[path] ?? { statements: 0, branches: 0 }
+    if (v2) {
+      const pinned = basePinned[path]
+      if (pinned !== undefined) {
+        if (measured.statements < pinned.statements) {
+          violations.push({
+            kind: 'regressed',
+            path,
+            detail: `安全关键文件增量覆盖回退：statements ${measured.statements}% < 单钉基线 ${pinned.statements}%`,
+          })
+        }
+        if (measured.branches < pinned.branches) {
+          violations.push({
+            kind: 'regressed',
+            path,
+            detail: `安全关键文件增量覆盖回退：branches ${measured.branches}% < 单钉基线 ${pinned.branches}%`,
+          })
+        }
+        continue
+      }
+      const dom = baseDomains[domainOf(path)]
+      const stFloor = dom === undefined ? NEW_FILE_FLOOR.statements : Math.min(NEW_FILE_FLOOR.statements, dom.statements)
+      const brFloor = dom === undefined ? NEW_FILE_FLOOR.branches : Math.min(NEW_FILE_FLOOR.branches, dom.branches)
+      if (measured.statements < stFloor || measured.branches < brFloor) {
+        violations.push({
+          kind: dom === undefined ? 'new-below-floor' : 'below-domain-floor',
+          path,
+          detail: `statements ${measured.statements}% / branches ${measured.branches}%（下限 ${stFloor}/${brFloor}）`,
+        })
+      }
+      continue
+    }
     const base = baseFiles[path]
     if (base) {
       if (measured.statements < base.statements) {
@@ -261,6 +383,200 @@ export function indexCoverage(summary: Readonly<Record<string, RawSummaryEntry>>
     }
   }
   return files
+}
+
+/** Extract per-file percentages AND hit counts from Istanbul `coverage-summary.json` for domain weighting. */
+export function indexCoverageWithCounts(
+  summary: Readonly<Record<string, RawSummaryEntry>>,
+  root: string,
+): { files: Record<string, CoverageMetrics>; counts: Record<string, CoverageCounts> } {
+  const files: Record<string, CoverageMetrics> = {}
+  const counts: Record<string, CoverageCounts> = {}
+  for (const [key, value] of Object.entries(summary)) {
+    if (key === 'total' || key.endsWith('/total')) continue
+    const rel = key.replace(`${root}/`, '')
+    files[rel] = {
+      statements: value.statements?.pct ?? 0,
+      branches: value.branches?.pct ?? 0,
+    }
+    counts[rel] = {
+      statements: { total: value.statements?.total ?? 0, covered: value.statements?.covered ?? 0 },
+      branches: { total: value.branches?.total ?? 0, covered: value.branches?.covered ?? 0 },
+    }
+  }
+  return { files, counts }
+}
+
+/**
+ * Compare current coverage against a v2 domain-weighted + security-pinned baseline.
+ * Refactoring/inlining/extracting private helpers inside a domain stays green when tests stay intact;
+ * dropping domain coverage OR regressing any `SECURITY_PINNED_FILES` entry fails red.
+ */
+export function compareCoverageV2(
+  currentFiles: Readonly<Record<string, CoverageMetrics>>,
+  currentCounts: Readonly<Record<string, CoverageCounts>>,
+  baseline: CoverageBaseline,
+  options: { today?: string; drops?: readonly string[] } = {},
+): { violations: CoverageViolation[]; notes: string[] } {
+  const baseDomains = baseline.domains ?? {}
+  const basePinned = baseline.pinnedFiles ?? {}
+  const exemptions = baseline.exemptions ?? []
+  const exemptPaths = new Set(exemptions.map(entry => entry.path))
+  const drops = new Set(options.drops ?? [])
+  const currentDomains = aggregateDomainCoverage(currentCounts)
+  const violations: CoverageViolation[] = []
+  const notes: string[] = []
+
+  for (const [domain, floor] of Object.entries(baseDomains)) {
+    const measured = currentDomains[domain]
+    if (measured === undefined) {
+      if (drops.has(domain)) continue
+      violations.push({
+        kind: 'missing-domain',
+        path: domain,
+        detail: `域地板 ${domain} 不在本次统计：确认整域移除请给 --drop ${domain}`,
+      })
+      continue
+    }
+    if (measured.statements < floor.statements) {
+      violations.push({
+        kind: 'domain-regressed',
+        path: domain,
+        detail: `域加权覆盖回退：statements ${measured.statements}% < 基线 ${floor.statements}%`,
+      })
+    }
+    if (measured.branches < floor.branches) {
+      violations.push({
+        kind: 'domain-regressed',
+        path: domain,
+        detail: `域加权覆盖回退：branches ${measured.branches}% < 基线 ${floor.branches}%`,
+      })
+    }
+    if (measured.statements > floor.statements || measured.branches > floor.branches) {
+      notes.push(`域 ${domain} 变好：${floor.statements}/${floor.branches} → ${measured.statements}/${measured.branches}`)
+    }
+  }
+
+  for (const [path, floor] of Object.entries(basePinned)) {
+    const measured = currentFiles[path]
+    if (measured === undefined) {
+      if (drops.has(path)) continue
+      violations.push({
+        kind: 'missing-pinned',
+        path,
+        detail: `安全关键文件单钉 ${path} 不在本次统计：确认移除/改名请显式维护 SECURITY_PINNED_FILES 并传 --drop ${path}`,
+      })
+      continue
+    }
+    if (measured.statements < floor.statements) {
+      violations.push({
+        kind: 'regressed',
+        path,
+        detail: `安全关键文件回退：statements ${measured.statements}% < 单钉基线 ${floor.statements}%`,
+      })
+    }
+    if (measured.branches < floor.branches) {
+      violations.push({
+        kind: 'regressed',
+        path,
+        detail: `安全关键文件回退：branches ${measured.branches}% < 单钉基线 ${floor.branches}%`,
+      })
+    }
+    if (measured.statements > floor.statements || measured.branches > floor.branches) {
+      notes.push(`安全单钉 ${path} 变好：${floor.statements}/${floor.branches} → ${measured.statements}/${measured.branches}`)
+    }
+  }
+
+  for (const [path, value] of Object.entries(currentFiles)) {
+    if (exemptPaths.has(path)) continue
+    if (
+      baseDomains[domainOf(path)] === undefined
+      && (value.statements < NEW_FILE_FLOOR.statements || value.branches < NEW_FILE_FLOOR.branches)
+    ) {
+      violations.push({
+        kind: 'new-below-floor',
+        path,
+        detail: `新域文件 statements ${value.statements}% / branches ${value.branches}%（下限 ${NEW_FILE_FLOOR.statements}/${NEW_FILE_FLOOR.branches}）`,
+      })
+    }
+    if (value.statements < HOLE_FLOOR) {
+      violations.push({
+        kind: 'hole',
+        path,
+        detail: `statements ${value.statements}% < ${HOLE_FLOOR}%：已知空洞要显式豁免（写 reason + removeWhen），不许静默留着`,
+      })
+    }
+  }
+
+  for (const exemption of exemptions) {
+    const value = currentFiles[exemption.path]
+    if (!value) {
+      violations.push({ kind: 'stale-exemption', path: exemption.path, detail: '豁免指向的文件已不存在——删掉这条豁免' })
+      continue
+    }
+    if (value.statements >= HOLE_FLOOR) {
+      violations.push({ kind: 'stale-exemption', path: exemption.path, detail: `已到 ${value.statements}%（≥${HOLE_FLOOR}%）——删掉这条豁免` })
+    }
+    if (!exemption.reason || !exemption.removeWhen) {
+      violations.push({ kind: 'stale-exemption', path: exemption.path, detail: '豁免缺 reason 或 removeWhen' })
+    }
+    for (const metaProblem of validateExemptionRecord(exemption.path, exemption, options.today)) {
+      violations.push({ kind: 'invalid-exemption-meta', path: exemption.path, detail: metaProblem })
+    }
+  }
+
+  return { violations, notes }
+}
+
+/** Build the next monotonic v2 baseline (domain floors + security-pinned files + live exemptions). */
+export function nextBaselineV2(
+  currentFiles: Readonly<Record<string, CoverageMetrics>>,
+  currentCounts: Readonly<Record<string, CoverageCounts>>,
+  baseline: CoverageBaseline = {},
+  today = new Date().toISOString().slice(0, 10),
+  options: { drops?: readonly string[] } = {},
+): {
+  version: 2
+  generatedAt: string
+  domains: Record<string, CoverageMetrics>
+  pinnedFiles: Record<string, CoverageMetrics>
+  exemptions: CoverageExemption[]
+} {
+  const dropped = new Set(options.drops ?? [])
+  const currentDomains = aggregateDomainCoverage(currentCounts)
+  const domains: Record<string, CoverageMetrics> = {}
+  const allDomains = new Set([...Object.keys(baseline.domains ?? {}), ...Object.keys(currentDomains)])
+  for (const domain of [...allDomains].sort()) {
+    const cur = currentDomains[domain]
+    const prev = baseline.domains?.[domain]
+    if (cur === undefined) {
+      if (prev !== undefined && !dropped.has(domain)) domains[domain] = { ...prev }
+      continue
+    }
+    domains[domain] = {
+      statements: Math.max(prev?.statements ?? 0, cur.statements),
+      branches: Math.max(prev?.branches ?? 0, cur.branches),
+    }
+  }
+  const pinnedFiles: Record<string, CoverageMetrics> = {}
+  const allPinned = new Set([...Object.keys(baseline.pinnedFiles ?? {}), ...SECURITY_PINNED_FILES])
+  for (const path of [...allPinned].sort()) {
+    const cur = currentFiles[path]
+    const prev = baseline.pinnedFiles?.[path]
+    if (cur === undefined) {
+      if (prev !== undefined && !dropped.has(path)) pinnedFiles[path] = { ...prev }
+      continue
+    }
+    pinnedFiles[path] = {
+      statements: Math.max(prev?.statements ?? 0, cur.statements),
+      branches: Math.max(prev?.branches ?? 0, cur.branches),
+    }
+  }
+  const exemptions = (baseline.exemptions ?? []).filter((entry) => {
+    const measured = currentFiles[entry.path]
+    return measured !== undefined && measured.statements < HOLE_FLOOR
+  })
+  return { version: 2, generatedAt: today, domains, pinnedFiles, exemptions }
 }
 
 export function compareCoverage(

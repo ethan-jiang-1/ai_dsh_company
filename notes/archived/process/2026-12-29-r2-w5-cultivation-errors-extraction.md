@@ -1,6 +1,7 @@
 # Agent Note: W5 第四刀——cultivation 错误文本原语抽出 cultivation-errors.ts
 
 Status: implemented
+Archived: 2026-12-29
 
 > Owns: `packages/company-pack/src/host/cultivation/cultivation-errors.ts#cultivationErrnoCodeOf`
 > Pin: `tests/host/cultivation/cultivation-command.spec.ts`

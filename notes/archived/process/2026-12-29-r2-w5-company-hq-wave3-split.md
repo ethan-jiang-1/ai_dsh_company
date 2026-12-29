@@ -1,6 +1,7 @@
 # Agent Note: W5 第十五刀——Wave S3 主 describe 按 it 切成 A/B/C 三个 spec
 
 Status: implemented
+Archived: 2026-12-29
 
 > Owns: `tests/client/ux/company-hq-wave3-b.spec.ts#BUG-409`
 > Pin: `tests/client/ux/company-hq-wave3-c.spec.ts`

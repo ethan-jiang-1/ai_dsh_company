@@ -1,6 +1,7 @@
 # Agent Note: pnpm dup 归零——sharedHistory hook 与 test title 扫描器抽共享
 
 Status: implemented
+Archived: 2026-12-29
 
 > Owns: `packages/company-pack/src/client/contract/shared-history.ts#useSharedHistorySnapshot`
 > Pin: `tests/client/tabs/attention-tab.spec.ts`

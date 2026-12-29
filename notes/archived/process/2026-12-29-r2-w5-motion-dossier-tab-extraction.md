@@ -1,6 +1,7 @@
 # Agent Note: W5 第九刀——MotionDossierTab 抽出 motion-dossier-tab.tsx
 
 Status: implemented
+Archived: 2026-12-29
 
 > Owns: `packages/company-pack/src/client/ux/motion-dossier-tab.tsx#MotionDossierTab`
 > Pin: `tests/client/ux/company-resources.spec.ts`

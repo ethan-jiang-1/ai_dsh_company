@@ -32,7 +32,7 @@ import type { GateContext } from './lib/worktree-files.ts'
 //   gate-mutation 的分支级变异。本门只把"连配方都没写"拦下。
 // 负例留证 2026-12-09：删掉 `checks/gates/tracked-secrets.ts` 的留证行 →
 //   `FAIL gate-wiring: 这些门禁没有「负例留证 YYYY-MM-DD」…`；还原 → 绿。
-export const MAX_GATES = 58
+export const MAX_GATES = 57
 
 export function run({ root, ok, fail }: GateContext): void {
   const gatesDir = join(root, 'checks/gates')

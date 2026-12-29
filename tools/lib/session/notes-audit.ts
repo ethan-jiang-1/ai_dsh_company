@@ -184,6 +184,14 @@ const RECEIPT_IN_VERIFY: readonly [RegExp, string][] = [
   [/\bALL PASS\b|\b\d+ PASS\b/, '`ALL PASS`/`N PASS`'],
 ]
 
+// 2026-12-29（R3 Wave 1）：对新写 Note（≥ 2026-12-29）额外拦中文测试计数与覆盖率百分比收据；
+// 收窄边界避免误伤体积/耗时描述（如 `74.5KB → 40.8KB`、`0.109s`）。
+const STRICT_RECEIPT_IN_VERIFY: readonly [RegExp, string][] = [
+  [/(?:^|[^\d.])\d+\s*(?:条|个)?(?:全绿|绿|全红|红|通过)(?![a-zA-Z])/, '`N 绿/红/通过`'],
+  [/(?:全绿|全通过)\s*[（(]\s*\d+/, '`全绿（N）`'],
+  [/\b(?:statements?|branches?|lines?|functions?)\s+\d+(?:\.\d+)?%/i, '覆盖率百分比收据'],
+]
+
 export interface VerifyReceiptLine {
   line: number
   signal: string
@@ -193,17 +201,23 @@ export interface VerifyReceiptLine {
 /**
  * `## 验证` 节里的收据行（行号 + 命中信号）；空数组 = 指针节干净。只看该节正文，不看示例围栏。
  */
-export function verifyReceiptLines(text: unknown): VerifyReceiptLine[] {
+export function verifyReceiptLines(
+  text: unknown,
+  options: { readonly includeStrictCounts?: boolean } = {},
+): VerifyReceiptLine[] {
   const source = unknownText(text)
   const sections = headingSections(source, { depth: 2 })
   const verify = sections.find(sec => sec.rawTitle === '验证')
   if (verify === undefined) return []
+  const patterns = options.includeStrictCounts === true
+    ? [...RECEIPT_IN_VERIFY, ...STRICT_RECEIPT_IN_VERIFY]
+    : RECEIPT_IN_VERIFY
   const lines = structuralLines(source)
   const out: VerifyReceiptLine[] = []
   for (const item of lines) {
     // endLine = 末行正文本身（repo-markdown：nextStartLine - 1），所以是 `>` 不是 `>=`——盲审 B2 抓的 off-by-one。
     if (!item.structural || item.lineNumber <= verify.startLine || item.lineNumber > verify.endLine) continue
-    for (const [re, signal] of RECEIPT_IN_VERIFY) {
+    for (const [re, signal] of patterns) {
       if (re.test(item.text)) { out.push({ line: item.lineNumber, signal, text: item.text.trim().slice(0, 120) }); break }
     }
   }

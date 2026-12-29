@@ -14,7 +14,7 @@ description: Use when writing or updating notes/ files or completing a non-trivi
    - **单一 owner**：能否指到现成交付面？不能 → 不是决定。
    - **重开**：挡住哪一个具体的可重提错误？说不出 → 是收据。
    - 分流：决定 → `notes/`；收据/证据 → commit 或 `snapshots/receipts/`；现行事实 → `docs/` 或代码；未成熟思考 → `_backlog/issues/`；文案微调/局部 UI → 不写。
-   - **bug 修复默认不产 Note**：仅当长出可复用规则（守卫/所有权边界/负向保证/重引入条件）才写规则，不写清单（判据 = [issue→note 材料](../../../_backlog/_archive/research/notes-governance/2026-11-30-note-routing.md)）。
+   - **bug 修复与纯重构/拆并/补覆盖默认不产 Note**：仅当长出可复用规则（守卫/所有权边界/负向保证/重引入条件）才写规则，不写施工日记或清单（判据 = [issue→note 材料](../../../_backlog/_archive/research/notes-governance/2026-11-30-note-routing.md)）。
    - 确认要写后先查重：改文件先跑 `pnpm notes:for <path>`，并搜活跃树（`notes/`、`docs/`、`_backlog/`）与 `notes/rejected/`（`.rgignore` 默认屏蔽 `notes/archived/`）。
      - 完整取代 → 吸收独有理由后**同 diff 删旧文**并修入链；部分取代 → 互链，旧文标「被…取代」。
      - 命中 `notes/rejected/` 重启条件：**全量复活** = 吸收进新 `implemented/`、删旧 `rejected/`、同 diff 摘活 `docs/` 链接；**局部复活** = 收窄旧文范围并互链。

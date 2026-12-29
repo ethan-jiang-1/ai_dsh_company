@@ -1,6 +1,7 @@
 # Agent Note: W5 第八刀——RoleProfileTab 抽出 role-profile-tab.tsx
 
 Status: implemented
+Archived: 2026-12-29
 
 > Owns: `packages/company-pack/src/client/ux/role-profile-tab.tsx#RoleProfileTab`
 > Pin: `tests/client/ux/company-resources.spec.ts`

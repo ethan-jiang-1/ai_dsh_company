@@ -1,6 +1,7 @@
 # Agent Note: W5 第十六刀——wave3-b 再切一半出 wave3-b2.spec.ts
 
 Status: implemented
+Archived: 2026-12-29
 
 > Owns: `tests/client/ux/company-hq-wave3-b2.spec.ts#BUG-446`
 > Pin: `tests/client/ux/company-hq-wave3-b2.spec.ts`

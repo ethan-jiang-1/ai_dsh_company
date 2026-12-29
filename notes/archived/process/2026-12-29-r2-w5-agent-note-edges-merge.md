@@ -1,6 +1,7 @@
 # Agent Note: W5 第二十一刀——agent-note-edges.spec.ts 并回 agent-note-tree.spec.ts
 
 Status: implemented
+Archived: 2026-12-29
 
 > Owns: `tests/tools/agent-note-tree.spec.ts#parseNoteEdges`
 > Pin: `tests/tools/agent-note-tree.spec.ts`

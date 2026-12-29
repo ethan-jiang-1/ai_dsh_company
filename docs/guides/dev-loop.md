@@ -39,7 +39,7 @@
 
 1. **定切片（先核契约、查 ADR + 陌生域原型 + 拍数据形态）**：立卡或修边界前查 `docs/contracts/`（核心 `implemented/` 与 `rejected/` 禁区）并跑 `pnpm notes:for <path>`（整批变更跑 `pnpm notes:for-diff`），改删符号前 `git grep` 清零。陌生域允许在 `runtime/tmp/` 跑 ≤10min 一次性 scratch prototype（丢弃代码）→ 带真实形态进 Plan Mode。跨层变更写码前主控先拍两套互斥 `named data shape`；UI/UX 按单动作垂直拆片（建议 `src/client/` ≤ 15 文件且 ≤ +800 行）。
 2. **最窄实施与精简派活**：机制先红测、行为先立场景；派子代理以 `kickoff bar` 为全部 bar（禁私加仪式，可逆细节自决，仅遇 4 类不可逆决策暂停：破坏性契约/数据变更、外部不可逆副作用、权限/安全边界调整、目标歧义）。每条新边界须同提交配红→绿用例。[vendor/dsh/ 绝对只读](../policy.md#p0-绝对铁律严禁改动-vendordsh)。
-3. **选证据**：跑能因回归变红的最窄检查，收尾必过 `pnpm typecheck && pnpm lint && pnpm dup && pnpm test:checks && pnpm verify`，按改动面补真实入口（[tests/README](../../tests/README.md) · [TS1](../../notes/implemented/process/2026-12-08-ts-align-phase1-toolchain-lint-guards.md)）；收口按 [close-out-definition](../../.agents/skills/close-out-definition/SKILL.md) 自查。
+3. **选证据（三档反馈环）**：L0 内环 `vitest <文件>` + `pnpm verify --only <id> --fail-fast`（`<5s`）→ L1 切片环跑受影响 tsconfig/目录/门禁（`~15s`）→ L2 波末才跑全量 `typecheck && lint && dup && test:checks && verify` + 真实入口（[tests/README](../../tests/README.md)）；跨模块重构先在 `runtime/tmp/` 跑通原型再派盲审；收口按 [close-out-definition](../../.agents/skills/close-out-definition/SKILL.md) 自查。
 4. **同步事实**：docs 只写 now；有持久决定/约束才写 Note；既有事实变化只改 owner。
 5. **交接**：逐项报已完成、未验证、未完成与下一步；仅报实跑命令。先过盲审至 `BLOCKER=0` 再归档（`pnpm backlog:close` / `pnpm notes:archive`）。
 

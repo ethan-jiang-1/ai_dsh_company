@@ -19,8 +19,8 @@
 export interface InstallManualInput {
   version: string
   tarballName: string
-  digest: string
-  date: string
+  digest?: string | undefined
+  date?: string | undefined
   expectedTag: string
   entries?: number | undefined
 }
@@ -34,8 +34,7 @@ export function renderInstallManual(input: InstallManualInput): string {
 |---|---|
 | 版本 | ${input.version} |
 | 安装包 | ${q(input.tarballName)}（与本手册同目录） |
-| 校验（sha256） | ${q(input.digest)} |
-| 打包日期 | ${input.date} |
+| 校验（sha256） | 见同目录 ${q(`${input.tarballName}.sha256`)}（校验命令见附录 B） |
 | 适用 DSH | ${q('engines.dsh')} 窗口内（${q('>=0.3.0-rc.4 <0.4.0-0')}；已验证基线 ${q(input.expectedTag)}） |
 | 许可 | MIT（${q('LICENSE')} 随包） |
 

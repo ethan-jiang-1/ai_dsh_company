@@ -1,6 +1,7 @@
 # Agent Note: W5 第十刀——company-hq 槽/图标适配层抽到 company-hq-slots.tsx
 
 Status: implemented
+Archived: 2026-12-29
 
 > Owns: `packages/company-pack/src/client/ux/company-hq-slots.tsx#CompanyHqIcon`
 > Pin: `tests/client/ux/company-hq.spec.ts`

@@ -1,6 +1,7 @@
 # Agent Note: W5 第六刀——company-resources 资源 plumbing 抽出
 
 Status: implemented
+Archived: 2026-12-29
 
 > Owns: `packages/company-pack/src/client/ux/company-resources-plumbing.tsx#makeMotionResourceReaders`
 > Pin: `tests/client/ux/company-resources.spec.ts`

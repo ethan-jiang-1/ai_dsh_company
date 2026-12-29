@@ -28,15 +28,21 @@ import {
 } from '../../tools/lib/core/cpu-budget.ts'
 import {
   compareCoverage,
+  compareCoverageV2,
   extractUncoveredLocations,
-  indexCoverage,
+  indexCoverageWithCounts,
+  isV2Baseline,
   nextBaseline,
+  nextBaselineV2,
   type CoverageBaseline,
   type CoverageRename,
 } from '../lib/coverage-baseline.ts'
 import { formatSlowestSummary, slowestVitestFiles } from '../lib/flake-report.ts'
 
-type RawSummary = Record<string, { statements?: { pct?: number }; branches?: { pct?: number } }>
+type RawSummary = Record<string, {
+  statements?: { pct?: number; total?: number; covered?: number }
+  branches?: { pct?: number; total?: number; covered?: number }
+}>
 
 const here = dirname(fileURLToPath(import.meta.url))
 const root = resolve(here, '../..')
@@ -104,9 +110,12 @@ const budget = resolveWorkerBudgetDetail({
 const maxWorkers = budget.workers
 
 // BUG-1170（2026-12-24）：`--bootstrap` 只允许首次建立空基线；已有非空基线时拒绝用它清空 violations 打 PASS。
-if (has('--bootstrap') && Object.keys(baseline.files ?? {}).length > 0) {
+const existingBaselineKeys = isV2Baseline(baseline)
+  ? Object.keys(baseline.domains ?? {}).length + Object.keys(baseline.pinnedFiles ?? {}).length
+  : Object.keys(baseline.files ?? {}).length
+if (has('--bootstrap') && existingBaselineKeys > 0) {
   console.error(
-    `coverage-ratchet: --bootstrap 仅限首次建立空基线；当前 coverage-baseline.json 已有 ${String(Object.keys(baseline.files ?? {}).length)} 个文件，拒绝旁路回退判据`,
+    `coverage-ratchet: --bootstrap 仅限首次建立空基线；当前 coverage-baseline.json 已有 ${String(existingBaselineKeys)} 项基线，拒绝旁路回退判据`,
   )
   process.exit(1)
 }
@@ -188,14 +197,19 @@ if (!existsSync(summaryPath)) {
 }
 
 const summary = JSON.parse(readFileSync(summaryPath, 'utf8')) as RawSummary
-const current = indexCoverage(summary, root)
+const { files: current, counts: currentCounts } = indexCoverageWithCounts(summary, root)
 const fileCount = Object.keys(current).length
 if (fileCount === 0) {
   console.error('coverage-ratchet: 覆盖率摘要索引文件数为 0（空摘要不得假绿）')
   process.exit(1)
 }
 const bootstrap = has('--bootstrap')
-const { violations, notes } = bootstrap ? { violations: [], notes: [] } : compareCoverage(current, baseline, { renames, drops })
+const useV2 = isV2Baseline(baseline)
+const { violations, notes } = bootstrap
+  ? { violations: [], notes: [] }
+  : useV2
+    ? compareCoverageV2(current, currentCounts, baseline, { drops })
+    : compareCoverage(current, baseline, { renames, drops })
 
 for (const violation of violations) {
   console.log(`coverage-ratchet FAIL [${violation.kind}] ${violation.path} — ${violation.detail}`)
@@ -237,10 +251,19 @@ if (has('--update')) {
     console.error('coverage-ratchet: 有红项时拒绝重写基线（棘轮只升不降）。')
     process.exit(1)
   }
-  const next = nextBaseline(current, baseline, undefined, { renames, drops })
-  writeFileSync(baselinePath, `${JSON.stringify(next, null, 2)}\n`)
-  console.log(
-    `coverage-ratchet: baseline 已更新（${String(Object.keys(next.files).length)} 文件；`
-    + `豁免 ${String(next.exemptions.length)} 条）→ checks/lib/coverage-baseline.json`,
-  )
+  if (useV2) {
+    const next = nextBaselineV2(current, currentCounts, baseline, undefined, { drops })
+    writeFileSync(baselinePath, `${JSON.stringify(next, null, 2)}\n`)
+    console.log(
+      `coverage-ratchet: v2 baseline 已更新（${String(Object.keys(next.domains).length)} 域 + `
+      + `${String(Object.keys(next.pinnedFiles).length)} 安全单钉；豁免 ${String(next.exemptions.length)} 条）→ checks/lib/coverage-baseline.json`,
+    )
+  } else {
+    const next = nextBaseline(current, baseline, undefined, { renames, drops })
+    writeFileSync(baselinePath, `${JSON.stringify(next, null, 2)}\n`)
+    console.log(
+      `coverage-ratchet: baseline 已更新（${String(Object.keys(next.files).length)} 文件；`
+      + `豁免 ${String(next.exemptions.length)} 条）→ checks/lib/coverage-baseline.json`,
+    )
+  }
 }

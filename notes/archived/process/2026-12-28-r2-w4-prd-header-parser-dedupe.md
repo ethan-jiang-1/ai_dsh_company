@@ -1,6 +1,7 @@
 # Agent Note: prd-check 的 parsePrdHeader 复用 requirements-check 的 parseHeader（去重）
 
 Status: implemented
+Archived: 2026-12-29
 
 > Owns: `packages/company-pack/src/lib/docs/prd-check.ts#parsePrdHeader`
 > Pin: `tests/lib/docs/prd-check.spec.ts`

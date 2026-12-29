@@ -64,8 +64,8 @@ intent: 用 HEAD 8092e5d6 的受控前后对照证明二轮为何越改越肿、
 
 ## 三、两份自供状级别的反深化铁证
 
-1. **为凑覆盖率硬扩公开接口**：[`2026-12-29-r2-w5-client-index-error-text-extraction.md`](../../../notes/implemented/process/2026-12-29-r2-w5-client-index-error-text-extraction.md) 明文记录：因 `coverage-ratchet` 报告 `client/index.ts` 私有 `errorText`（13 行）未覆盖且 `pack-exports` 禁导出，遂硬建 `packages/company-pack/src/client/wiring/error-text.ts` 并导出供单测调用——直接违背 [`CODING_STANDARDS.md`](../../../CODING_STANDARDS.md) §1 与 `mattpocock-skills/_for_coding_agents/06-what-and-eval-not-how/what-to-evaluate.md`“绝不为了测试方便扩宽公开接口”，且该 Note 自带违规覆盖率数字 `86/87.23`。
-2. **误把生产文件甜点区套用到测试文件**：[`2026-12-29-r2-w5-company-hq-wave3-b2-split.md`](../../../notes/implemented/process/2026-12-29-r2-w5-company-hq-wave3-b2-split.md) 明确写着“超过 W5 期望的 200–600 行高内聚甜点区”，但 `mattpocock-skills/_faq_on_digest/13_source-file-length-in-ai-coding/agent-first-best-practices.md` 明文**豁免测试与生成文件**。按 `it` 边界硬切复制出双份 `BUG-446` `// 负例留证`，完全绕开 `bug-graduation.json`，且其 `## 验证` 内含 `77 绿`、`1305 全绿`、`5239 / 467 files` 却仍通过 [`notes-format.ts`](../../../checks/gates/notes-format.ts)。
+1. **为凑覆盖率硬扩公开接口**：[`2026-12-29-r2-w5-client-index-error-text-extraction.md`](../../../notes/archived/process/2026-12-29-r2-w5-client-index-error-text-extraction.md) 明文记录：因 `coverage-ratchet` 报告 `client/index.ts` 私有 `errorText`（13 行）未覆盖且 `pack-exports` 禁导出，遂硬建 `packages/company-pack/src/client/wiring/error-text.ts` 并导出供单测调用——直接违背 [`CODING_STANDARDS.md`](../../../CODING_STANDARDS.md) §1 与 `mattpocock-skills/_for_coding_agents/06-what-and-eval-not-how/what-to-evaluate.md`“绝不为了测试方便扩宽公开接口”，且该 Note 自带违规覆盖率数字 `86/87.23`。
+2. **误把生产文件甜点区套用到测试文件**：[`2026-12-29-r2-w5-company-hq-wave3-b2-split.md`](../../../notes/archived/process/2026-12-29-r2-w5-company-hq-wave3-b2-split.md) 明确写着“超过 W5 期望的 200–600 行高内聚甜点区”，但 `mattpocock-skills/_faq_on_digest/13_source-file-length-in-ai-coding/agent-first-best-practices.md` 明文**豁免测试与生成文件**。按 `it` 边界硬切复制出双份 `BUG-446` `// 负例留证`，完全绕开 `bug-graduation.json`，且其 `## 验证` 内含 `77 绿`、`1305 全绿`、`5239 / 467 files` 却仍通过 [`notes-format.ts`](../../../checks/gates/notes-format.ts)。
 
 ## 四、三处“半接线 / 幽灵落地”清单
 

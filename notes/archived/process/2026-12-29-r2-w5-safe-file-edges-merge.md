@@ -1,6 +1,7 @@
 # Agent Note: W5 第二十刀——safe-file-edges.spec.ts 并回 safe-file.spec.ts
 
 Status: implemented
+Archived: 2026-12-29
 
 > Owns: `tests/host/fs/safe-file.spec.ts#BUG-1023`
 > Pin: `tests/host/fs/safe-file.spec.ts`

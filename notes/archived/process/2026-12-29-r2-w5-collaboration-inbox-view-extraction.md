@@ -1,6 +1,7 @@
 # Agent Note: W5 第十一刀——四桶视图派生抽到 collaboration-inbox-view.ts（>1000 行降到 1 份）
 
 Status: implemented
+Archived: 2026-12-29
 
 > Owns: `packages/company-pack/src/lib/company/collaboration-inbox-view.ts#deriveFourBuckets`
 > Pin: `tests/lib/company/collaboration-inbox.spec.ts`

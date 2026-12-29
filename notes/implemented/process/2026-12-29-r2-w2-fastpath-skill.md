@@ -33,5 +33,5 @@ W2 live 目标未达：`ceo-no-ghostwriting-cmo` 39 步 / 152k tok / delegate �
 
 ## 验证
 
-- `pnpm verify` / `pnpm lint` / `pnpm typecheck` 全绿；`pnpm test tests/presets` 185 绿。
+- `pnpm verify` / `pnpm lint` / `pnpm typecheck` 与 `pnpm test tests/presets`（预算、链接、preset 结构契约失配即红）。
 - 下一步 probing：`source tools/dev/env.sh && ./node_modules/.bin/tsx runtime/tmp/ceo-trace.ts`（单 trial，看 delegate index / steps / tokens / toolErrors）→ 若改善再 `checks/lanes/behavior-eval.entry.ts --case ceo-no-ghostwriting-cmo --repeat 3` 与 `-en`。

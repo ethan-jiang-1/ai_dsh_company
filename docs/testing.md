@@ -63,8 +63,8 @@
 
 - 不默认全量：按 §2 选最小证据；CI = 门禁 + 干净环境；pre-push = 免浏览器/免 `DSH_HOME` 安全网（`verify` + `tools/lib/core/asset-lanes.ts`）。
 - **真入口面**（`client-load`/`preset`/`ui-scene`/`replay`）：不拦 `push`，归 `pnpm smoke:surface`/CI/`release --verify`。
-- **容器**：`verify-docker.ts` 不进 `pre-push`（[Note](../notes/implemented/architecture/2026-12-21-docker-verification-tiering-and-build-caching.md)）。
-- **下限** = `vitest*.config.ts` + `pre-push` 增量覆盖（[Note](../notes/implemented/process/2026-12-03-prepush-incremental-coverage-and-dev-discipline.md)）+ `coverage-baseline.json`（只升不降，新 80/70）。
+- **容器**：`verify-docker.ts` 不进 `pre-push`（[分层](../notes/implemented/architecture/2026-12-21-docker-verification-tiering-and-build-caching.md)）。
+- **下限** = `vitest*.config.ts` + `pre-push` 增量覆盖 + `coverage-baseline.json`（v2 域加权 + 安全单钉，新 80/70）。
 - **前道**：[防逃逸](../notes/implemented/testing/2026-12-03-front-loaded-escape-prevention.md) · [探针](../notes/implemented/testing/2026-12-03-probe-dirty-fixtures-and-ux-redlines.md)。
 - **演进**：[W1](../notes/implemented/testing/2026-12-05-defense-wave1-true-renderer-browser-ci-doc-as-test.md) ·
   [W2](../notes/implemented/testing/2026-12-05-defense-wave2-dsh-contract-fidelity-and-static-fitness.md) ·
@@ -81,6 +81,7 @@
   [盲校](../notes/implemented/testing/2026-12-24-blind-verifier-calibration-and-ratchet-hardening.md) ·
   [右头防漏](../notes/implemented/testing/2026-12-26-eval-integrity-explain-the-number-and-double-edit.md) ·
   [W2减负](../notes/implemented/testing/2026-12-28-wave2-spec-consolidation-and-evidence-gated-skill-diet.md) ·
+  [R3反Goodhart](../notes/implemented/process/2026-12-29-r3-anti-goodhart-governance.md) ·
   [CPU让路](../notes/implemented/process/2026-12-24-cpu-budget-and-nice-priority.md) ·
   [否决变异](../notes/rejected/testing/2026-12-21-prepush-diff-mutation-and-archive-revert-gate.md)。
 - **矩阵**：`host-world-matrix`/`company-panel-contract-generator`/`company-ui-journeys`、`escape-rate-audit`。

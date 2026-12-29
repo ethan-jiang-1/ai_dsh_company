@@ -1,6 +1,7 @@
 # Agent Note: W5 第二十五刀——cultivation-copy.ts 并入 locales 字典面（W5 最后一项）
 
 Status: implemented
+Archived: 2026-12-29
 
 > Owns: `packages/company-pack/src/client/locales.zh.ts#cultivationCopyZh`
 > Pin: `tests/client/cultivation/cultivation-copy.spec.ts`

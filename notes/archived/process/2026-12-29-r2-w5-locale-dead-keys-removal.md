@@ -1,6 +1,7 @@
 # Agent Note: W5 第十七刀——locales 死键归零（29 个）
 
 Status: implemented
+Archived: 2026-12-29
 
 > Owns: `packages/company-pack/src/client/locales.zh.ts#brand.name`
 > Pin: `tests/client/i18n/locales.spec.ts`

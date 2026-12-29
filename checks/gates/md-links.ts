@@ -1,9 +1,11 @@
 // 状态：常驻（门禁模块，由 run-gates.ts 装配；跑法 = pnpm verify）
-import { join } from 'node:path'
-import { companyDocMarkdownFiles, validateMarkdownLinks } from '../../tools/lib/core/markdown-links.ts'
+import { existsSync, readFileSync } from 'node:fs'
+import { join, relative, sep } from 'node:path'
+import { companyDocMarkdownFiles, isEvidencePath, markdownLinkTargets, validateMarkdownLinks } from '../../tools/lib/core/markdown-links.ts'
+import { errorMessage } from '../../tools/lib/core/window-contract.ts'
 import { RUN_BUNDLE_PATHS } from '../../packages/company-pack/src/lib/shared/run-bundle-paths.ts'
 import { gitIgnoredTargets } from './lib/repo-closed.ts'
-import type { GateContext } from './lib/worktree-files.ts'
+import { indexFiles, type GateContext } from './lib/worktree-files.ts'
 
 // ── 2. 当前源文档的 Markdown 引用：文件 + 标题锚点 + reference definitions ──────
 // 负例留证 2026-09-27：公司手册追加死链 → link 红。
@@ -15,7 +17,9 @@ import type { GateContext } from './lib/worktree-files.ts'
 //   `outside` = 相对链接逃出仓库根（只在作者机器上与相邻研究树重合）；
 //   `ignored` = 目标存在但被 git 忽略（`lib/**` 等构建产物：本机有、干净 clone 无）。
 // 两类以前都被 existsSync 放行，于是门禁的绿依赖作者磁盘状态。判据改为「干净 clone 里能不能解析」。
-// git 忽略查询住本门（judge 层可 spawn git）；`tools/lib` 的校验原语只收注入的判定函数，保持 keyless 纯逻辑。
+// 2026-12-29（R3 Wave 1）：将原独立 `link-debt` 门禁（`moved` / `live` 证据欠账棘轮）并入本门（58 → 57 门），
+//   避免重复扫全仓 Markdown；`checks/gates/lib/link-debt.json` 基线不变。
+// 负例留证 2026-11-03：向活 Note 追加 `[x](../../snapshots/visual/zz-missing.png)` → `FAIL md-links (link-debt): moved 1 > 基线 0`；删除 → 绿。
 // 负例留证 2026-11-25（实跑）：docs/ 临时写 `[x](../../outside.md)` → `outside` 红；
 //   写 `[x](../packages/company-pack/lib/client.js)`（文件在场且 gitignored）→ `ignored` 红；还原 → 绿。
 // 负例留证 2026-12-13（vendor 残留收口）：链接到 `vendor/dsh` 幽灵残留目录或 `lib/` 产物 → `ignored` 红（`tests/checks/gates-negative.test.ts`）。
@@ -27,7 +31,71 @@ const REASON_TEXT: Record<string, string> = {
   encoding: 'URL 转义非法',
 }
 
-/** `gitIgnoredTargets` 已统一下沉到 `checks/gates/lib/repo-closed.ts`（同步覆盖 `vendor/dsh` 幽灵残留）。 */
+const DEBT_CLASSES = ['moved', 'live'] as const
+type DebtClass = (typeof DEBT_CLASSES)[number]
+
+function checkLinkDebt(root: string): { ok: boolean; detail: string } {
+  const baselinePath = join(root, 'checks/gates/lib/link-debt.json')
+  if (!existsSync(baselinePath)) {
+    return { ok: false, detail: 'checks/gates/lib/link-debt.json 缺失——没有基线就没有棘轮' }
+  }
+  let baselineRaw: Record<string, unknown>
+  try {
+    baselineRaw = JSON.parse(readFileSync(baselinePath, 'utf8')) as Record<string, unknown>
+  } catch (error: unknown) {
+    return { ok: false, detail: `link-debt 基线不可解析：${errorMessage(error)}` }
+  }
+  const missingKeys = DEBT_CLASSES.filter(key => typeof baselineRaw[key] !== 'number')
+  if (missingKeys.length > 0) {
+    return { ok: false, detail: `link-debt 基线缺字段 ${missingKeys.join(', ')}` }
+  }
+  const baseline: Record<DebtClass, number> = {
+    moved: baselineRaw.moved as number,
+    live: baselineRaw.live as number,
+  }
+  const counts: Record<DebtClass, number> = { moved: 0, live: 0 }
+  const samples: Record<DebtClass, string[]> = { moved: [], live: [] }
+  const existsCache = new Map<string, boolean>()
+  const pathExists = (p: string): boolean => {
+    let hit = existsCache.get(p)
+    if (hit === undefined) {
+      hit = existsSync(p)
+      existsCache.set(p, hit)
+    }
+    return hit
+  }
+  for (const sourceRel of indexFiles(root).filter(file => file.endsWith('.md'))) {
+    if (sourceRel.startsWith('packages/company-pack/content/') || sourceRel.endsWith('.expected.md')) continue
+    if (sourceRel.startsWith('notes/archived/') || sourceRel.startsWith('_backlog/_archive/') || sourceRel.startsWith('snapshots/receipts/')) continue
+    const absolute = join(root, sourceRel)
+    if (!pathExists(absolute)) continue
+    let targets: Set<string>
+    try {
+      targets = markdownLinkTargets(absolute)
+    } catch (error: unknown) {
+      return { ok: false, detail: `${sourceRel} 解析失败：${errorMessage(error)}` }
+    }
+    for (const target of targets) {
+      if (pathExists(target)) continue
+      const targetRel = relative(root, target).split(sep).join('/')
+      const kind: DebtClass = !targetRel.startsWith('..') && isEvidencePath(targetRel) ? 'moved' : 'live'
+      counts[kind] += 1
+      if (samples[kind].length < 5) samples[kind].push(`${sourceRel} → ${targetRel}`)
+    }
+  }
+  const grown = DEBT_CLASSES.filter(key => counts[key] > baseline[key])
+  if (grown.length > 0) {
+    return {
+      ok: false,
+      detail: grown.map(key => `link-debt ${key} ${String(counts[key])} > 基线 ${String(baseline[key])}`
+        + (samples[key].length > 0 ? `：${samples[key].join('；')}` : '')).join(' / '),
+    }
+  }
+  return {
+    ok: true,
+    detail: `link-debt moved ${String(counts.moved)} / live ${String(counts.live)}`,
+  }
+}
 
 export function run({ root, ok, fail, warn }: GateContext): void {
   const isIgnored = (targets: string[]): Set<string> => gitIgnoredTargets(root, targets)
@@ -55,14 +123,19 @@ export function run({ root, ok, fail, warn }: GateContext): void {
     if (warn === undefined) fail('md-links-company', detail)
     else warn('md-links-company', `本地公司盘断链（不阻塞提交）：${detail}`)
   }
+  const debt = checkLinkDebt(root)
+  if (!debt.ok) {
+    fail('md-links', debt.detail)
+  }
   if (repo.files.length + companyFiles.length === 0) {
     fail('md-links', '未发现任何 Markdown 文档（仓内与公司盘均为 0 文件，空集不得假绿）')
   }
   if (
     repo.files.length + companyFiles.length > 0
     && repo.violations.length === 0
+    && debt.ok
     && (companyViolations.length === 0 || warn !== undefined)
   ) {
-    ok(`md-links (含 notes) ×${String(repo.linkCount)} / ${String(repo.files.length)} files`)
+    ok(`md-links (含 notes + ${debt.detail}) ×${String(repo.linkCount)} / ${String(repo.files.length)} files`)
   }
 }

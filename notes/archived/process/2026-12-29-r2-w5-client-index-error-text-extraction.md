@@ -1,6 +1,7 @@
 # Agent Note: W5 第十八刀——client errorText helper 抽到 wiring/error-text.ts（收尾 coverage-ratchet）
 
 Status: implemented
+Archived: 2026-12-29
 
 > Owns: `packages/company-pack/src/client/wiring/error-text.ts#errorText`
 > Pin: `tests/client/company-client-lifecycle-and-surface.spec.ts`

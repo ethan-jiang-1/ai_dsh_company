@@ -12,8 +12,6 @@ import { renderInstallManual } from './install-manual.ts'
 export interface ManualHeaderCells {
   version: string
   tarballName: string
-  digest: string
-  date: string
 }
 
 export interface ReadinessInput {
@@ -24,7 +22,7 @@ export interface ReadinessInput {
   artifactSha256: string
 }
 
-/** 从手册表头读渲染输入（版本/包名/sha/日期）；缺一项 = undefined。 */
+/** 从手册表头读稳定渲染输入（版本/包名；易变 sha256 与日期归同目录 `.sha256` 旁文件）。 */
 export function manualHeaderCells(manual: unknown): ManualHeaderCells | undefined {
   if (typeof manual !== 'string') return undefined
   const cell = (label: string): string | undefined => {
@@ -34,11 +32,9 @@ export function manualHeaderCells(manual: unknown): ManualHeaderCells | undefine
     return /`([^`]+)`/.exec(raw)?.[1]?.trim() ?? raw
   }
   const tarballName = cell('安装包')
-  const digest = cell('校验（sha256）')
-  const date = cell('打包日期')
   const version = cell('版本')
-  if (version === undefined || tarballName === undefined || digest === undefined || date === undefined) return undefined
-  return { version, tarballName, digest, date }
+  if (version === undefined || tarballName === undefined) return undefined
+  return { version, tarballName }
 }
 
 /**
@@ -51,7 +47,7 @@ export function manualProductProblem({ manual, version, expectedTag }: {
 }): string | undefined {
   const cells = manualHeaderCells(manual)
   if (typeof manual !== 'string' || cells === undefined) {
-    return '手册表头缺版本/安装包/校验/打包日期（不是模板产物，或手改坏了表头）'
+    return '手册表头缺版本/安装包（不是模板产物，或手改坏了表头）'
   }
   if (cells.version !== version) return `手册版本 ${cells.version} ≠ package ${version}`
   const rendered = renderInstallManual({ ...cells, version, expectedTag, entries: 0 })

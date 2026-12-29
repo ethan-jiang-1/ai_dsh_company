@@ -32,4 +32,4 @@ W4「单源 Command Codec」此前只做了 `/company-settings`。`/company-diag
 
 ## 验证
 
-- `tests/lib/commands/client-error-codec.spec.ts`（往返/错误码/回落）绿；`tests/host/commands/client-diagnostics.spec.ts` 11 绿；client lifecycle 13 绿；full `pnpm test` 全绿、verify/lint/typecheck 全绿。
+- `tests/lib/commands/client-error-codec.spec.ts`（往返/错误码/回落）、`tests/host/commands/client-diagnostics.spec.ts`（编解码或脱敏失配即红）与 client lifecycle spec（挂卸载或错误上报失配即红）。

@@ -1,6 +1,7 @@
 # Agent Note: W5 第十三刀——company-hq.spec.ts 的 B3 大块拆出 company-hq-b3.spec.ts
 
 Status: implemented
+Archived: 2026-12-29
 
 > Owns: `tests/client/ux/company-hq-b3.spec.ts#BUG-1189`
 > Pin: `tests/client/ux/company-hq-b3.spec.ts`

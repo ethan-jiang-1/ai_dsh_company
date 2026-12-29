@@ -1,6 +1,7 @@
 # Agent Note: W5 第七刀——资源页签 useRefreshableResource hook 抽出
 
 Status: implemented
+Archived: 2026-12-29
 
 > Owns: `packages/company-pack/src/client/ux/company-resource-refresh.ts#useRefreshableResource`
 > Pin: `tests/client/ux/company-resources.spec.ts`

@@ -26,12 +26,13 @@ const INPUT = {
 const manual = renderInstallManual(INPUT)
 
 describe('安装手册模板（renderInstallManual）', () => {
-  it('头部注入版本 / 包名 / sha256 / 日期 / DSH 窗口 / 许可', () => {
+  it('头部注入版本 / 包名 / .sha256 旁文件指针 / DSH 窗口 / 许可（不含易变 sha256 与打包日期）', () => {
     expect(manual).toContain('# 梦之队（dsh-company-pack）安装与使用手册')
     expect(manual).toContain('| 版本 | 9.8.7 |')
     expect(manual).toContain('dsh-company-pack-9.8.7.tgz')
-    expect(manual).toContain('a'.repeat(64))
-    expect(manual).toContain('| 打包日期 | 2026-11-03 |')
+    expect(manual).toContain('dsh-company-pack-9.8.7.tgz.sha256')
+    expect(manual).not.toContain('a'.repeat(64))
+    expect(manual).not.toContain('| 打包日期 |')
     expect(manual).toContain('engines.dsh')
     expect(manual).toContain('MIT')
   })

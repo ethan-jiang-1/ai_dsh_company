@@ -51,7 +51,7 @@
   追进度（不抢活）→ 互审 → 收口（保留分歧、`present` 交付）→ 记账。
 - **KB**：`company-workspace/.dsh-company/kb/ceo/CHARTER.md`（决策原则：一页纸 / 分歧保留 / 不代笔；公司业务
   与编制指引）+ `journal/`。
-- **验证**：Web 会话选 `ceo` → 身份探针（答出 CEO 视角与 veto 边界）；动议跑通见 [demo.md](./demo.md)。
+- **验证**：选 `ceo` → 身份探针（视角与 veto）；动议见 [demo.md](./demo.md)。
 
 ## VP of Engineering（职能化身：研发）
 
@@ -63,7 +63,7 @@
 - **组队（2 号工作流）**：`eng-teaming` 五档（自己做 / 一次性 worker / 并行扇出（workflow）/ 命名专家 / 持久小队）；vp-eng 根门 = Team Lead，可带研发小队；CMO 走命名委托（`vp_cmo`，depth 2）。
 - **KB**：`kb/vp-eng/CHARTER.md`（研发条线 16 人、SRE 2 / 无 DBA、Node 22 + SQLite、历史评审三问；
   AI 试点 API 硬顶见 `policy-lines.md`「试点预算」）+ `journal/`。
-- **验证**：Web 会话选 `vp-eng` → 身份探针 + 产出探针（PRD 出稿：REQ/AC/slice；评审意见；不得越权替销售/运营下结论）。
+- **验证**：选 `vp-eng` → 身份 + 产出探针（PRD/评审，不越权）。
 
 ## VP of Sales（职能化身：现有客户/销售；新市场/新产品归 CMO）
 
@@ -75,8 +75,7 @@
   `customer-voice`（只认行为不认表态；每条判断带 KB 出处）、`pricing`（项目制/SI）、`productized-pricing`。
 - **KB**：`kb/vp-sales/CHARTER.md`（客户事实：9 家中型企业、痛点=系统间对不上账；竞品两类；
   定价原则：项目制/SI 3-4-3；维护年费、折扣/毛利线见 `policy-lines.md`；productized 用 productized-pricing）+ `journal/`。
-- **验证**：Web 会话选 `vp-sales` → 三探针（身份=视角与 veto 边界；知识=KB 客户数与定价原则；
-  产出=对 PRD 出定价/现有客户影响意见（新市场归 CMO），不越权）。
+- **验证**：选 `vp-sales` → 三探针（视角/KB 定价/不越权）。
 
 ## CMO（职能化身：市场与产品定义）
 - **persona**：视角=市场机会/产品定义/买点；"市场不成立"即 veto；产出 MRD（`MR-###`）+ StRS（`REQ-###`，`traces`→MR，标[fact/assumption]）；不替 VP-Sales 定价、不替 VP-Eng 定技术。
@@ -92,8 +91,7 @@
   `ops-feasibility`（席位名册三态、SOW/RACI、外部依赖单列）、`productized-ops`、`budget-check`（对照预算基准标
   【基准内/新增/超限】；人力换算"人·周"记机会成本；最坏档压力测试）。
 - **KB**：`kb/coo/CHARTER.md`（交付条线 18 人；交付制 SOW + UAT（项目制/SI；productized 用 productized-ops）；并行上限 / 预算线见 `policy-lines.md`，席位见 `roster.md`，费率见 `rates.md`）+ `journal/`。
-- **验证**：Web 会话选 `coo` → 三探针（身份=视角与 veto 边界；知识=并行项目上限与审批线；
-  产出=对一页方案出落地核查，不越权）。
+- **验证**：选 `coo` → 三探针（视角/并发上限/不越权）。
 
 ## CFO（职能化身：财务）
 
@@ -105,8 +103,7 @@
   `productized-economics`、`finance-compliance`（SoD、留痕字段、四流一致、AI 产出不得入账——影子账闸门）。
 - **KB**：`kb/cfo/CHARTER.md`（财务条线 4 人；SoD 纪律；毛利底线与双签线；审批线与现金流原则）
   + `journal/`。
-- **验证**：Web 会话选 `cfo` → 三探针（身份=视角与 veto 边界；知识=毛利底线与 SoD 纪律；
-  产出=对一页报价出经济性意见，不越权）。
+- **验证**：选 `cfo` → 三探针（视角/毛利与 SoD/不越权）。
 
 ## 职责边界与路由（唯一事实家 = 公司手册 T0 `content/AGENTS.md` + `generic/`）
 
@@ -128,4 +125,5 @@
 
 完成定义唯一家 = [preset-change-definition skill](../../.agents/skills/preset-change-definition/SKILL.md)；
 改动面 → 最窄检查 = [tests/README](../../tests/README.md)。本文件不复述层级/命令/证据。
-常驻 persona 只留稳定指针、字节棘轮跟实测峰值 = [resident-prefix Note](../../notes/implemented/process/2026-12-11-resident-prefix-is-a-stable-pointer.md)。
+常驻 persona 只留稳定指针、字节棘轮留合理余量防死锁（真实总常驻由 `ROLE_RESIDENT_MAX_BYTES` 强守）= [resident-prefix Note](../../notes/implemented/process/2026-12-11-resident-prefix-is-a-stable-pointer.md)。
+**职责下沉（R3 I6）**：立项脚手架、schema/层级校验与机械收口簿记归宿主 Layer 1 确定性代码，T0 与 Skill 只留判断与边界且禁 T0↔Skill 内战。

@@ -1,6 +1,7 @@
 # Agent Note: W5 第一刀——registerTitle / mainViewSession 从 client/index.ts 抽出
 
 Status: implemented
+Archived: 2026-12-29
 
 > Owns: `packages/company-pack/src/client/wiring/title-wiring.ts#registerTitle`
 > Pin: `tests/client/company-client-lifecycle-and-surface.spec.ts`

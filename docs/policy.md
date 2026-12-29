@@ -27,7 +27,7 @@
 **长程 goal 目标写法（两形态 + 三类停止条件 + 每阶段拉停权）**：
 - **交付型**：按用户指定的已批 RFC/条目逐条实施（空即收口）；**打磨型**：限预算 + 明确输入源（审计发现或用户点名 `_backlog/issues/` 卡——产结论或阻塞，不擅自开工），枯竭即收口。
 - **三类停止条件**（写入 objective）：① 预算耗尽 → 自评收口；② 输入源空 → 收口报告；③ 真卡住（机制证伪/验收不绿/需人裁决）→ 停报阻塞与证据。
-- **节奏与拉停权**：每条一 commit，收尾简报附「资产增量」；**任一阶段验收/预算/红线异常即刻拉停产线并整片回退**。objective 引用授权原文，不自拟不扩围。
+- **节奏与拉停权**：每条一 commit，收尾简报附「资产增量」；**禁以裸行数/文件数作代理 KPI 或按切片刷 Note/台账**；**任一阶段验收/预算/红线异常即刻拉停产线并整片回退**。objective 引用授权原文，不自拟不扩围。
 
 ## P1-B 缺陷材料性与修复自授权边界（唯一定义家）
 
@@ -36,7 +36,7 @@
 
 ## P2 门禁准入、原语垄断与资产封顶（2026-09-28 立；2026-11-14 升格）
 
-1. **准入与封顶**：新检查须具体复发、可机械判定、含负例与变异；语义判断不进 gate。`checks/gates/`（上限 `58`）与 `probes/` 实行只降不升棘轮（`未分类` = 0）：
+1. **准入与封顶**：新检查须具体复发、可机械判定、含负例与变异；语义判断不进 gate。`checks/gates/`（上限 `57`）与 `probes/` 实行只降不升棘轮（`未分类` = 0）：
    `naming-contract` 守 `.mjs/.js` 闭集、`src-layering` 守域图、`pack-shape` 守导出、`company-static-audit` 守 `R3`/`R6`；`lint`/`dup` 守卫生（[TS1](../notes/implemented/process/2026-12-08-ts-align-phase1-toolchain-lint-guards.md)）；
    维护脚本全 TS/`tsx`（[TS3](../notes/implemented/process/2026-12-08-ts-align-phase3-scripts-convergence-and-tier-a-closure.md) · [H4](../notes/implemented/process/2026-12-14-harness-infra-upgrade.md)）。
 2. **横切语义禁裸解析**：门禁与 `lib/`（`tools/lib/`、`checks/lib/`、`probes/lib/`）严禁手写裸 Markdown 节切分、YAML frontmatter 正则或 `.dsh-company` 路径拼接，一律消费唯一原语（`vendor/dsh` `mdast` + `js-yaml` / `company-root`；直写入口须入 `carrier-registry` `WORKSPACE_TOOLING`）。

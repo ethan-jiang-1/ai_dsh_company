@@ -94,14 +94,13 @@ export function run({ root, ok, fail }: GateContext): void {
   if (!/npm CLI|`dsh web`/.test(manual) || !/PATH/.test(manual)) problems.push('手册应写 npm CLI / dsh web 需要 pnpm 在 PATH')
   if (!/仅 `dsh web`/.test(manual)) problems.push('手册的 CLI 段缺「仅 `dsh web`」边界')
   if (!manual.includes(expectedTag)) problems.push(`手册缺验证基线 \`${expectedTag}\`（pin 漂了或没重导）`)
-  const manualHash = /[0-9a-f]{64}/.exec(manual)?.[0]
-  if (manualHash === undefined) problems.push('手册缺 tgz 的 sha256（64 位十六进制）——重跑 `pnpm exec tsx tools/release/export-dist.ts`')
-  const tarball = join(root, '_dist', `dsh-company-pack-${packVersion}.tgz`)
-  if (existsSync(tarball) && manualHash !== undefined) {
+  const tarballName = `dsh-company-pack-${packVersion}.tgz`
+  if (!manual.includes(`${tarballName}.sha256`)) {
+    problems.push(`手册缺同目录 \`${tarballName}.sha256\` 校验指针——重跑 \`pnpm exec tsx tools/release/export-dist.ts\``)
+  }
+  const tarball = join(root, '_dist', tarballName)
+  if (existsSync(tarball)) {
     const digest = createHash('sha256').update(readFileSync(tarball)).digest('hex')
-    if (digest !== manualHash) {
-      problems.push(`手册 sha256（${manualHash}）≠ tgz 本体（${digest}）——重跑 \`pnpm exec tsx tools/release/export-dist.ts\``)
-    }
     const sidecar = `${tarball}.sha256`
     if (!existsSync(sidecar)) problems.push('_dist 缺 tgz 的 .sha256 旁文件——重跑 `pnpm exec tsx tools/release/export-dist.ts`')
     else if (!readFileSync(sidecar, 'utf8').trim().startsWith(digest)) {

@@ -31,4 +31,4 @@ Status: implemented
 - `tests/client/ux/company-hq.spec.ts`：既有 77 测试仍绿。
 - `pnpm verify` / `pnpm typecheck` 全绿。
 
-相关：W4 [prd header parser 去重](2026-12-28-r2-w4-prd-header-parser-dedupe.md)。
+相关：W4 [client-error command codec](2026-12-29-r2-w4-client-error-command-codec.md)。

@@ -1,6 +1,7 @@
 # Agent Note: W5 第二刀——动议卷宗纯文本 helper 抽出 company-resources.tsx
 
 Status: implemented
+Archived: 2026-12-29
 
 > Owns: `packages/company-pack/src/client/contract/motion-resource-text.ts#formatBusinessBrief`
 > Pin: `tests/client/ux/company-resources.spec.ts`

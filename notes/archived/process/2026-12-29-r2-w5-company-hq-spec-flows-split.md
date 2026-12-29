@@ -1,6 +1,7 @@
 # Agent Note: W5 第十四刀——company-hq.spec.ts 尾部 6 个 describe 拆出 company-hq-flows.spec.ts
 
 Status: implemented
+Archived: 2026-12-29
 
 > Owns: `tests/client/ux/company-hq-flows.spec.ts#BUG-776`
 > Pin: `tests/client/ux/company-hq-flows.spec.ts`

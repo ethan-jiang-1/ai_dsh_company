@@ -1,6 +1,7 @@
 # Agent Note: W5 第十二刀——company-hq.spec.ts 抽共享 harness + Round 3 拆出
 
 Status: implemented
+Archived: 2026-12-29
 
 > Owns: `tests/client/ux/company-hq-harness.ts#mountHq`
 > Pin: `tests/client/ux/company-hq-round3.spec.ts`

@@ -1,6 +1,7 @@
 # Agent Note: W5 第十九刀——company-hq 覆盖补齐（coverage-ratchet 17→0 PASS）
 
 Status: implemented
+Archived: 2026-12-29
 
 > Owns: `packages/company-pack/src/client/ux/company-hq.tsx#hasUncoveredWorkshopSession`
 > Pin: `tests/client/ux/company-hq-wave3-b.spec.ts`

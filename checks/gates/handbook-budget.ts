@@ -72,7 +72,9 @@ export function run({ root, ok, fail }: GateContext): void {
   // 负例留证 2026-11-16：ceo persona prefix 追加 600B 文本 → persona-budget 红点名 ceo；还原 → 绿。
   // 负例留证 2026-12-11：组队步骤下沉到 assembling-the-team 后，棘轮收到实测峰值 2958B；再向 ceo prefix 追加 1 字节 → 红；还原 → 绿。
   // 负例留证 2026-12-11：ceo prefix 注入 `as of 2026-12-11` → persona-stability 红；还原 → 绿。
-  const PERSONA_MAX_BYTES = 2_958
+  // 负例留证 2026-12-29（R3 Wave 1）：旧棘轮 2958B（CEO 0B 余量死锁）改为留 ~15% 合理余量至 3456B
+  // （真实总常驻仍由 ROLE_RESIDENT_MAX_BYTES 强守）；追加 600B 至 ceo prefix → 红；还原 → 绿。
+  const PERSONA_MAX_BYTES = 3_456
   const CATALOG_MAX_BYTES = 2_304
   const personaProblems: string[] = []
   const variableProblems: string[] = []

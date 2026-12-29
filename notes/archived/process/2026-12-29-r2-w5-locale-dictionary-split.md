@@ -1,6 +1,7 @@
 # Agent Note: W5 第三刀——locales.ts 拆成 zh/en 域文件 + 出口 facade
 
 Status: implemented
+Archived: 2026-12-29
 
 > Owns: `packages/company-pack/src/client/locales.zh.ts#zh`
 > Pin: `tests/client/i18n/locales.spec.ts`

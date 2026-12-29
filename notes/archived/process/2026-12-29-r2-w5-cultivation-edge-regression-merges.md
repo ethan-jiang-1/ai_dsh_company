@@ -1,6 +1,7 @@
 # Agent Note: W5 第二十二刀——cultivation 的 edges/regressions 两个补丁 spec 并回主 spec
 
 Status: implemented
+Archived: 2026-12-29
 
 > Owns: `tests/host/cultivation/cultivation-command.spec.ts#proposalRunContext`
 > Pin: `tests/host/cultivation/cultivation-command.spec.ts`

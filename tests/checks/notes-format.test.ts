@@ -95,6 +95,21 @@ test('新写 implemented 缺 `## 后果` 红；迁移前存量豁免', () => {
   assert.deepEqual(problemsOf(makeNote({ date: '2026-11-20', body })), [])
 })
 
+test('2026-12-29 起 ## 验证 严拦变体计数收据（77 绿 / 全绿(N) / statements %），不误伤体积与耗时', () => {
+  const withZhCount = `${FULL_IMPLEMENTED}\n## 验证\n\n- 77 绿。\n`
+  assert.ok(hasProblem(makeNote({ date: '2026-12-29', body: withZhCount }), 'N 绿/红/通过'))
+  assert.deepEqual(problemsOf(makeNote({ date: '2026-11-11', body: withZhCount })), [])
+
+  const withFullGreen = `${FULL_IMPLEMENTED}\n## 验证\n\n- preset-smoke 全绿（6 角色）。\n`
+  assert.ok(hasProblem(makeNote({ date: '2026-12-29', body: withFullGreen }), '全绿（N）'))
+
+  const withCoveragePct = `${FULL_IMPLEMENTED}\n## 验证\n\n- statements 95.2%。\n`
+  assert.ok(hasProblem(makeNote({ date: '2026-12-29', body: withCoveragePct }), '覆盖率百分比收据'))
+
+  const benignSizeAndTime = `${FULL_IMPLEMENTED}\n## 验证\n\n- 体积 74.5KB → 40.8KB，单测耗时 0.109s，具体红形态见 spec。\n`
+  assert.deepEqual(problemsOf(makeNote({ date: '2026-12-29', body: benignSizeAndTime })), [])
+})
+
 test('implemented 带提案期标题红', () => {
   const body = `${FULL_IMPLEMENTED}\n## 验收标准\n\nx\n`
   assert.ok(hasProblem(makeNote({ body }), '提案期标题'))

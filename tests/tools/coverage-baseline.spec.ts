@@ -4,13 +4,19 @@ import { describe, expect, it } from 'vitest'
 import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.ts'
 import {
   NEW_FILE_FLOOR,
+  SECURITY_PINNED_FILES,
+  aggregateDomainCoverage,
   canReuseCoverageCache,
   checkIncrementalCoverage,
   compareCoverage,
+  compareCoverageV2,
+  domainOf,
   extractUncoveredLocations,
   indexCoverage,
+  indexCoverageWithCounts,
   isInstrumentedSource,
   nextBaseline,
+  nextBaselineV2,
   resolveCoverageWorkers,
   validateExemptionRecord,
 } from '../../checks/lib/coverage-baseline.ts'
@@ -225,12 +231,16 @@ describe('并发上限与同 HEAD 缓存复用判据', () => {
     expect(canReuseCoverageCache({ meta: null, headSha: '', dirty: false, summaryExists: true, summarySha256: 'deadbeef' })).toBe(false)
   })
 
-  it('盘上 checks/lib/coverage-baseline.json 可解析且结构与豁免字段完备（含 expiresAt + approver）', () => {
+  it('盘上 checks/lib/coverage-baseline.json 可解析且结构与豁免字段完备（v2 域加权 + 安全关键文件单钉）', () => {
     const raw = JSON.parse(readFileSync(join(ROOT, 'checks/lib/coverage-baseline.json'), 'utf8')) as {
-      files?: Record<string, { statements?: number; branches?: number }>
+      version?: number
+      domains?: Record<string, { statements?: number; branches?: number }>
+      pinnedFiles?: Record<string, { statements?: number; branches?: number }>
       exemptions?: Array<{ path?: string; reason?: string; removeWhen?: string; expiresAt?: string; approver?: string; reviewBy?: string }>
     }
-    expect(raw.files && Object.keys(raw.files).length).toBeGreaterThan(100)
+    expect(raw.version).toBe(2)
+    expect(raw.domains && Object.keys(raw.domains).length).toBeGreaterThanOrEqual(30)
+    expect(raw.pinnedFiles && Object.keys(raw.pinnedFiles).length).toBeGreaterThanOrEqual(12)
     expect(Array.isArray(raw.exemptions)).toBe(true)
     for (const ex of raw.exemptions ?? []) {
       expect(Boolean(ex.path && ex.reason && ex.removeWhen)).toBe(true)
@@ -272,6 +282,59 @@ describe('并发上限与同 HEAD 缓存复用判据', () => {
       '2026-12-24',
     )
     expect(overduePermanent.some(m => m.includes('已过复审日'))).toBe(true)
+  })
+})
+
+describe('v2 域加权覆盖率 + 安全关键文件单钉（R3 Wave 1 / I2）', () => {
+  it('domainOf 映射子域与根文件；域内带测合并/抽取零假红、去测真红、安全单钉防辛普森悖论', () => {
+    expect(domainOf('packages/company-pack/src/client/index.ts')).toBe('packages/company-pack/src/client')
+    expect(domainOf('packages/company-pack/src/client/wiring/error-text.ts')).toBe('packages/company-pack/src/client/wiring')
+    expect(domainOf('packages/company-pack/src/index.ts')).toBe('packages/company-pack/src')
+    expect(domainOf('tools/lib/eval/verifier-layer1.ts')).toBe('tools/lib/eval')
+    expect(domainOf('checks/lib/coverage-baseline.ts')).toBe('checks/lib')
+    expect(SECURITY_PINNED_FILES.length).toBeGreaterThanOrEqual(12)
+
+    const pinnedPath = 'packages/company-pack/src/host/commands/init-motion-tool.ts'
+    const siblingPath = 'packages/company-pack/src/host/commands/other.ts'
+    const summaryBefore = {
+      [`/r/${pinnedPath}`]: { statements: { total: 100, covered: 95, pct: 95 }, branches: { total: 50, covered: 45, pct: 90 } },
+      [`/r/${siblingPath}`]: { statements: { total: 100, covered: 85, pct: 85 }, branches: { total: 50, covered: 35, pct: 70 } },
+    }
+    const before = indexCoverageWithCounts(summaryBefore, '/r')
+    const base = nextBaselineV2(before.files, before.counts, {}, '2026-12-29')
+    expect(base.version).toBe(2)
+    expect(aggregateDomainCoverage(before.counts)['packages/company-pack/src/host/commands']).toEqual({ statements: 90, branches: 80 })
+
+    // 域内重构把代码挪到同域新文件且测试保留 → 零违规
+    const refactored = indexCoverageWithCounts({
+      [`/r/${pinnedPath}`]: { statements: { total: 100, covered: 95, pct: 95 }, branches: { total: 50, covered: 45, pct: 90 } },
+      [`/r/${siblingPath}`]: { statements: { total: 60, covered: 51, pct: 85 }, branches: { total: 30, covered: 21, pct: 70 } },
+      '/r/packages/company-pack/src/host/commands/helper.ts': { statements: { total: 40, covered: 34, pct: 85 }, branches: { total: 20, covered: 14, pct: 70 } },
+    }, '/r')
+    expect(compareCoverageV2(refactored.files, refactored.counts, base).violations).toEqual([])
+
+    // 域内丢测试 → domain-regressed 红
+    const droppedTests = indexCoverageWithCounts({
+      [`/r/${pinnedPath}`]: { statements: { total: 100, covered: 95, pct: 95 }, branches: { total: 50, covered: 45, pct: 90 } },
+      [`/r/${siblingPath}`]: { statements: { total: 100, covered: 75, pct: 75 }, branches: { total: 50, covered: 35, pct: 70 } },
+    }, '/r')
+    expect(compareCoverageV2(droppedTests.files, droppedTests.counts, base).violations.map(v => v.kind)).toContain('domain-regressed')
+
+    // 辛普森悖论：sibling 涨到 100% 把域拉高，但安全关键单钉回退 → 依然 regressed 红
+    const simpson = indexCoverageWithCounts({
+      [`/r/${pinnedPath}`]: { statements: { total: 100, covered: 90, pct: 90 }, branches: { total: 50, covered: 45, pct: 90 } },
+      [`/r/${siblingPath}`]: { statements: { total: 100, covered: 100, pct: 100 }, branches: { total: 50, covered: 50, pct: 100 } },
+    }, '/r')
+    const simpsonViolations = compareCoverageV2(simpson.files, simpson.counts, base).violations
+    expect(simpsonViolations.some(v => v.kind === 'regressed' && v.path === pinnedPath)).toBe(true)
+
+    // v2 增量覆盖：域内未单钉文件只需守 min(NEW_FILE_FLOOR, domain)，安全单钉文件守单钉地板
+    const inc = checkIncrementalCoverage(
+      { [pinnedPath]: { statements: 94, branches: 90 }, [siblingPath]: { statements: 82, branches: 72 } },
+      base,
+      [pinnedPath, siblingPath],
+    )
+    expect(inc.violations.map(v => v.path)).toEqual([pinnedPath])
 
     const missingApprover = validateExemptionRecord(
       'x',

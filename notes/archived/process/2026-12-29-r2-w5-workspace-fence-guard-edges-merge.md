@@ -1,6 +1,7 @@
 # Agent Note: W5 第二十四刀——workspace-fence-guard-edges.spec.ts 并回 workspace-fence.spec.ts
 
 Status: implemented
+Archived: 2026-12-29
 
 > Owns: `tests/host/fs/workspace-fence.spec.ts#mountFence`
 > Pin: `tests/host/fs/workspace-fence.spec.ts`

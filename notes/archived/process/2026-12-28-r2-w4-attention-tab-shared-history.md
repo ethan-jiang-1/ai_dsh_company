@@ -1,6 +1,7 @@
 # Agent Note: AttentionTab 接 switchableHistory——覆盖时删 15s 轮询
 
 Status: implemented
+Archived: 2026-12-29
 
 > Owns: `packages/company-pack/src/client/tabs/AttentionTab.tsx#AttentionTab`
 > Pin: `tests/client/tabs/attention-tab.spec.ts`

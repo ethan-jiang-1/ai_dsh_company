@@ -51,12 +51,17 @@ const STATIC_AUDIT_LIST_CEILINGS = {
 } as const
 const UNKNOWN_CAST_CEILING = 182
 const COVERAGE_EXEMPTION_CEILING = 4
-/** 覆盖率地板总和的下限（2026-12-09 实测）：单个文件地板被下调会让总和下降 → 红；
- *  删除/合并源文件带来的合法下降 = 一次性改这里并写理由。 */
-const COVERAGE_FLOOR_MINIMUMS = {
-  statements: 28568.36,
-  branches: 27095.28,
+/** 覆盖率 v2 域加权地板总和 + 安全关键单钉地板总和下限（2026-12-29 R3 Wave 1 从 414 逐文件迁移至 46 域 + 12 安全单钉，
+ *  消除“为凑逐文件地板把私有 helper 导出为新模块”的反激励；安全关键文件单钉防辛普森悖论）。 */
+const COVERAGE_DOMAIN_MINIMUMS = {
+  statements: 4360.72,
+  branches: 4147.77,
 } as const
+const COVERAGE_PINNED_MINIMUMS = {
+  statements: 1151.89,
+  branches: 1100.37,
+} as const
+const COVERAGE_MIN_PINNED_FILES = 12
 const EXPECTED_SKIPS_CEILING = 3
 const JS_MJS_PERMANENT_CEILING = 5
 const SUPPRESSION_CEILINGS = {
@@ -326,11 +331,18 @@ describe('债务天花板（只降不升）', () => {
   it('覆盖率豁免 / skip 白名单 / .mjs 闭集 / 死链天花板都不超上限', () => {
     const coverage = readJson('checks/lib/coverage-baseline.json')
     expect(((coverage.exemptions ?? []) as unknown[]).length).toBeLessThanOrEqual(COVERAGE_EXEMPTION_CEILING)
-    const floors = Object.values((coverage.files ?? {}) as Json)
-    const statements = floors.reduce<number>((sum, entry) => sum + Number((entry as Json).statements ?? 0), 0)
-    const branches = floors.reduce<number>((sum, entry) => sum + Number((entry as Json).branches ?? 0), 0)
-    expect(statements, `覆盖率地板总和从下限 ${COVERAGE_FLOOR_MINIMUMS.statements} 降到 ${statements}——单个文件地板被下调（或源文件被删且未登记理由）`).toBeGreaterThanOrEqual(COVERAGE_FLOOR_MINIMUMS.statements)
-    expect(branches, `覆盖率分支地板总和从下限 ${COVERAGE_FLOOR_MINIMUMS.branches} 降到 ${branches}`).toBeGreaterThanOrEqual(COVERAGE_FLOOR_MINIMUMS.branches)
+    expect(coverage.version).toBe(2)
+    const domainFloors = Object.values((coverage.domains ?? {}) as Json)
+    const domStatements = domainFloors.reduce<number>((sum, entry) => sum + Number((entry as Json).statements ?? 0), 0)
+    const domBranches = domainFloors.reduce<number>((sum, entry) => sum + Number((entry as Json).branches ?? 0), 0)
+    expect(domStatements, `域加权覆盖地板总和从下限 ${COVERAGE_DOMAIN_MINIMUMS.statements} 降到 ${domStatements}`).toBeGreaterThanOrEqual(COVERAGE_DOMAIN_MINIMUMS.statements)
+    expect(domBranches, `域加权分支地板总和从下限 ${COVERAGE_DOMAIN_MINIMUMS.branches} 降到 ${domBranches}`).toBeGreaterThanOrEqual(COVERAGE_DOMAIN_MINIMUMS.branches)
+    const pinnedFloors = Object.values((coverage.pinnedFiles ?? {}) as Json)
+    expect(pinnedFloors.length).toBeGreaterThanOrEqual(COVERAGE_MIN_PINNED_FILES)
+    const pinStatements = pinnedFloors.reduce<number>((sum, entry) => sum + Number((entry as Json).statements ?? 0), 0)
+    const pinBranches = pinnedFloors.reduce<number>((sum, entry) => sum + Number((entry as Json).branches ?? 0), 0)
+    expect(pinStatements, `安全关键文件单钉覆盖总和从下限 ${COVERAGE_PINNED_MINIMUMS.statements} 降到 ${pinStatements}`).toBeGreaterThanOrEqual(COVERAGE_PINNED_MINIMUMS.statements)
+    expect(pinBranches, `安全关键文件单钉分支总和从下限 ${COVERAGE_PINNED_MINIMUMS.branches} 降到 ${pinBranches}`).toBeGreaterThanOrEqual(COVERAGE_PINNED_MINIMUMS.branches)
     expect(expectedSkips().length).toBeLessThanOrEqual(EXPECTED_SKIPS_CEILING)
     const allowlist = readJson('checks/gates/lib/js-mjs-allowlist.json')
     expect(((allowlist.permanent ?? []) as unknown[]).length).toBeLessThanOrEqual(JS_MJS_PERMANENT_CEILING)
