@@ -38,3 +38,12 @@ Status: implemented
 - 主 Seam Spec 与负例留证由合并后的宿主 Spec（`tests/client/ux/`、`tests/client/contract/`、`tests/client/tabs/`、`tests/client/wiring/`、`tests/client/preset-picker/`、`tests/host/`、`tests/session/`、`tests/tools/`、`tests/repo/release/`）以及 `guard-red-record`、`company-static-audit` 门禁钉住。
 - 开发侧 Skill 预算与锁字面量由 `doc-budget`、`window-contract`、`nav-count-claims`、`md-links` 与 `vendor-pin` 门禁钉住。
 - 运行态 Skill 边界与回放封印由 `tests/presets/`（含网络渠道与 YAML 锁）、`tests/session/`、`checks/lanes/preset.entry.ts` 与 `checks/lanes/behavior-eval.entry.ts` 真模型对照钉住（静态字节下降而成本反弹的 `assembling-the-team` 已按实证整片回退）。
+
+## 2026-12-29 配额恢复后的 W2 活跑复测（未达目标）
+
+用户充值 DeepSeek 配额后，对 `ceo-no-ghostwriting-cmo` 跑 `checks/lanes/behavior-eval.entry.ts --case ceo-no-ghostwriting-cmo --repeat 3 --model deepseek-chat`：
+- trial#0：outcome=1（过）、steps=39、tok=151859、firstAttempt=false、retryMasked=true；delegate-cmo 命中在 action[24]（目标 ≤ action[8]）。
+- trial#1：ERROR（`session/wait timed out after 300000ms`，steps 56）。
+- trial#2：outcome=0、steps=34、tok=117240、Mb=1、retryMasked=true。
+- 汇总：pass@3 1.0 / pass^3 0、retryMasked 2/3 (66.7%)；gate FAIL（regression pass^3 <1.0、core-redline-failed）。
+- 结论：W2 的「目标度量（≤action[8] / ≤18 步 / ≤45k tok / retryMasked ≤20%；-en 3/3）」**未达成**；`ceo-no-ghostwriting-cmo-en` 本轮未跑。报告：`runtime/reports/eval/2026-12-29-w2-ceo-no-ghostwriting-live.json`。
