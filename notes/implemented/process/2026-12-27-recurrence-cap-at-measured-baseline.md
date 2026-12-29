@@ -6,6 +6,10 @@ Status: implemented
 > Pin: `tests/checks/audit-scripts.test.ts`
 > Supersedes: 无
 
+> **2026-12-30 部分取代**：冷卡 `moduleCounts` 的旧 `.mjs` 别名在加载时归一后，30 天实测为 232，
+> `DEFAULT_MAX_CIRCUIT_BREAKERS` 与测试默认值已更新为 232；见
+> [冷卡 recurrence 模块别名统一归一](../bug-fix/2026-12-30-cold-module-alias-normalization.md)。
+
 ## 问题
 
 `escape-rate-audit` 的默认 circuit-breaker 上限是 227，而 30 天实测是 219：还剩 8 个模块的增长空间，

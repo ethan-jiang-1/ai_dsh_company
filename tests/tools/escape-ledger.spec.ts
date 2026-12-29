@@ -211,6 +211,35 @@ describe('Eval Wave 4 Slice 4C: escape-rate ledger & failure-class attribution',
     }
   })
 
+  it('normalizes legacy mjs module aliases for cold aggregate records', () => {
+    const tmp = mkdtempSync(join(tmpdir(), 'escape-cold-mjs-'))
+    try {
+      const archive = join(tmp, '_backlog', '_archive')
+      const fixedDir = join(archive, 'fixed_bugs')
+      mkdirSync(fixedDir, { recursive: true })
+      writeFileSync(join(archive, 'escape-stats.json'), JSON.stringify({
+        version: 1,
+        updatedAt: '2026-12-30T00:00:00.000Z',
+        windowDays: 30,
+        asOf: '2026-12-30',
+        olderFixedCount: 0,
+        daily: [{
+          date: '2026-12-20',
+          fixedCount: 2,
+          classCounts: { 1: 2 },
+          moduleCounts: { 'tools/dev/window.mjs': 2 },
+        }],
+      }))
+      const records = loadBugRecords({ fixedDir, openDir: join(tmp, '_backlog', 'bugs') })
+      const cold = records.filter(record => record.fromLedger === true)
+      expect(cold).toHaveLength(2)
+      expect(cold.every(record => record.modules.includes('tools/dev/window.ts'))).toBe(true)
+      expect(cold.every(record => !record.modules.includes('tools/dev/window.mjs'))).toBe(true)
+    } finally {
+      rmSync(tmp, { recursive: true, force: true })
+    }
+  })
+
   it('structuralDebtTop 过滤单日批量噪音，按跨日波次数优先排序并受 structuralDebtLimit 封顶', () => {
     const ledger = computeEscapeRateLedger({
       bugs: [

@@ -287,7 +287,12 @@ export function loadBugRecords({
           classLabelForId,
           existingBugIds,
         )
-        records.push(...cold)
+        // Cold stats only retain module counts, not per-card paths. Normalize the legacy
+        // `.mjs` aliases at load so they do not split one module into two recurrence keys.
+        records.push(...cold.map(bug => ({
+          ...bug,
+          modules: [...new Set(bug.modules.map(normalizeModulePath))],
+        })))
       }
     }
   }
