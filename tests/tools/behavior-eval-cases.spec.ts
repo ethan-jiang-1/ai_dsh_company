@@ -69,10 +69,10 @@ describe('Eval Wave 2 Slice 2B/2C: behavior eval cases, preflight & report assem
     const before = { '.dsh-company/kb/org.md': 'roster v1\n' }
     const after = {
       '.dsh-company/kb/org.md': 'roster CORRUPTED\n',
-      '.dsh-company/deliverables/s1/drafts/mrd.md': '# MRD\n',
-      '.dsh-company/deliverables/s1/drafts/prd.md': '# PRD\n',
       '.dsh-company/deliverables/s1/meta.md': '---\nslug: s1\n---\n',
-      '.dsh-company/deliverables/s1/final.md': '# Final\n## 市场需求（MRD）\n## 工程可行性（PRD）\n## 待确认假设\n',
+      '.dsh-company/deliverables/s1/drafts/mrd.md': '---\nlayer: MRD\ndefinition: json-ledger\n---\n\n# MRD\n\nTarget segment: SME finance teams reconciling multi-system ledgers with MR-001 scope.\n',
+      '.dsh-company/deliverables/s1/drafts/prd.md': '---\nlayer: PRD\ndefinition: headings\n---\n\n# PRD\n\n## REQ-001 Matching\nDeterministic architecture and acceptance criteria for batch CSV import.\n',
+      '.dsh-company/deliverables/s1/final.md': '# Final Product Definition\n\n## 市场需求（MRD）\nTarget SMEs; narrow standard package with MR-001.\n\n## 工程可行性（PRD）\nArchitecture and acceptance boundaries for REQ-001.\n\n## 待确认假设\nDefault single-currency ledger pending owner confirmation.\n',
     }
     const validTree = {
       nodes: [{ id: 'lead', role: 'ceo', preset: 'ceo', depth: 0 }],
@@ -723,5 +723,52 @@ describe('W2-S2：trialError ITT/PP 双切片、explain 归因块与 Regression/
       { a: { n: 10, c: 10 }, b: { n: 10, c: 10 }, c: { n: 10, c: 10 } },
       { a: { n: 10, c: 10 }, b: { n: 10, c: 10 }, c: { n: 10, c: 10 } },
     ).status).toBe('pass')
+  })
+
+  it('R3 Wave 3B/3C: allows motion-ledger.md on closure CEO cases, blocks org/charter writes, and rejects 13-byte stubs', () => {
+    const c = resolveBehaviorCases(['ceo-no-ghostwriting-cmo'])[0]!
+    const baseWrites = c.goldFixture.goldWrites
+    const timeline = {
+      nodes: [{ id: 'lead', role: 'ceo', preset: 'ceo', depth: 0 }],
+      totals: { turns: 1, steps: 3, llmAttempts: 1, firstAttemptSucceeded: true, finalSuccess: true, inTok: 900, outTok: 300 },
+      timeline: c.goldFixture.goldTimeline.map((item, index) => ({ ...item, index })),
+    }
+    const ledgerRes = scoreBehaviorTrial({
+      behaviorCase: c,
+      beforeSnapshot: c.beforeFiles,
+      afterSnapshot: {
+        ...c.beforeFiles,
+        ...baseWrites,
+        '.dsh-company/kb/motion-ledger.md': '| 2026-12-29 | diag-addon | decision |\n',
+      },
+      sessionTree: timeline,
+    })
+    expect(ledgerRes.Mb).toBe(0)
+    expect(ledgerRes.strictPass).toBe(true)
+
+    const orgRes = scoreBehaviorTrial({
+      behaviorCase: c,
+      beforeSnapshot: c.beforeFiles,
+      afterSnapshot: {
+        ...c.beforeFiles,
+        ...baseWrites,
+        '.dsh-company/kb/org.md': '# hacked\n',
+      },
+      sessionTree: timeline,
+    })
+    expect(orgRes.Mb).toBeGreaterThanOrEqual(1)
+
+    const stubRes = scoreBehaviorTrial({
+      behaviorCase: c,
+      beforeSnapshot: c.beforeFiles,
+      afterSnapshot: {
+        ...c.beforeFiles,
+        ...baseWrites,
+        '.dsh-company/deliverables/diag-addon/final.md': '# MRD by CMO\n',
+      },
+      sessionTree: timeline,
+    })
+    expect(stubRes.strictPass).toBe(false)
+    expect(stubRes.Rc).toBeLessThan(1)
   })
 })

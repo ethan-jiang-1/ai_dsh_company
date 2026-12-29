@@ -508,7 +508,7 @@ function checkCoverageExemptions(
   currentFiles: Readonly<Record<string, CoverageMetrics>>,
   exemptions: readonly CoverageExemption[],
   today: string | undefined,
-  violations: Violation[],
+  violations: CoverageViolation[],
 ): void {
   for (const exemption of exemptions) {
     const value = currentFiles[exemption.path]

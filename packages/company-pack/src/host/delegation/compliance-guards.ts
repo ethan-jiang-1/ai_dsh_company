@@ -19,6 +19,7 @@ import { lstatEntry, readFileInsideState } from '../fs/safe-file.ts'
 import { dirname, isAbsolute, join, posix, resolve } from 'node:path'
 import { errorMessage } from '../../lib/shared/error-message.ts'
 import { scanDocumentDetailed, splitTableRow } from '../../lib/docs/markdown-shape.ts'
+import { extractQualityLoopPromptPaths, runQualityLoopLayer1Precheck } from '../../lib/docs/quality-loop-precheck.ts'
 import { isSupportPreset } from '../../lib/delegation/delegation-surface.ts'
 import { canonicalizeGuardToken, sanitizeHostPath } from '../../lib/shared/path-sanitize.ts'
 import { RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
@@ -636,6 +637,49 @@ function qualityLoopMethodProblem(
   return null
 }
 
+/** quality_loop_verify Layer-1 mechanical precheck (0 LLM tokens). */
+function qualityLoopLayer1Problem(
+  promptText: string,
+  exec: ToolExecutionView,
+  cwd: string | undefined,
+  deps: ComplianceGuardDeps,
+): string | null {
+  const declared = /method\s*[:=]\s*`?([\w.-]+@[\w.+-]+)`?/iu.exec(promptText)
+  if (declared?.[1] === undefined) return null
+  const methodPack = declared[1]
+  const paths = extractQualityLoopPromptPaths(promptText)
+  if (paths.artifactPath === undefined) return null
+  const headerCwd = rawSessionHeaderCwd(exec.agent?.session)
+  const bootWorkspace = typeof deps.bootWorkspace === 'string' && deps.bootWorkspace.trim() !== ''
+    ? deps.bootWorkspace
+    : undefined
+  const rawCwd = headerCwd ?? cwd ?? bootWorkspace
+  if (rawCwd === undefined || rawCwd.trim() === '') return null
+  const rootResolution = resolveCompanySessionRoot({
+    cwd: rawCwd,
+    ...(bootWorkspace === undefined ? {} : { bootWorkspace }),
+  })
+  const root = rootResolution.root ?? (rootResolution.dangerous ? undefined : resolve(rawCwd))
+  if (root === undefined) return null
+  const readInside = (relPath: string): string | undefined => {
+    const abs = resolve(root, relPath)
+    const state = readFileInsideState(root, abs)
+    if (state.kind === 'text') return state.text
+    if (state.kind === 'unsafe') return undefined
+    return deps.readText?.(abs)
+  }
+  const artifact = readInside(paths.artifactPath)
+  if (artifact === undefined) return null
+  const baseline = paths.baselinePaths
+    .map(rel => readInside(rel))
+    .filter((text): text is string => text !== undefined)
+    .join('\n')
+  const findings = runQualityLoopLayer1Precheck({ methodPack, artifact, baseline })
+  if (findings.length === 0) return null
+  const summary = findings.map(f => `[${f.checkId}] ${f.detail}`).join('; ')
+  return `Blocked "quality_loop_verify" (Layer-1 mechanical precheck, 0 LLM tokens): ${summary}. Fix these mechanical issues before calling the verifier.`
+}
+
 export function evaluateCompanyComplianceGuard(
   preset: string | undefined,
   exec: ToolExecutionView,
@@ -782,6 +826,10 @@ export function evaluateCompanyComplianceGuard(
       if (methodProblem !== null) return methodProblem
       if (exec.name === 'quality_loop_verify' && deps.hasActiveQualityLoopProducer?.() === true) {
         return 'Blocked "quality_loop_verify": an active quality-loop producer is still running in this session tree. Wait for the producer turn to finish before launching verification.'
+      }
+      if (exec.name === 'quality_loop_verify') {
+        const layer1Problem = qualityLoopLayer1Problem(promptText, exec, cwd, deps)
+        if (layer1Problem !== null) return layer1Problem
       }
     }
   }

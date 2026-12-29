@@ -608,4 +608,29 @@ describe('company-pack host apply 覆盖率补钉', () => {
       await ctx.fiber.dispose()
     }
   })
+
+  it('every HOST_TOOL_TIERS tool is live-referenced by at least one preset or content file (zero orphan tools)', async () => {
+    const { readdirSync: ls, statSync: stat } = await import('node:fs')
+    const { HOST_TOOL_TIERS } = await import('../../../packages/company-pack/src/host/shared/company-host-tool.ts')
+    const walkText = (dir: string): string => {
+      let buf = ''
+      for (const entry of ls(dir)) {
+        const abs = join(dir, entry)
+        if (stat(abs).isDirectory()) buf += walkText(abs)
+        else if (/\.(?:md|ya?ml|json)$/.test(entry)) buf += `\n${readFileSync(abs, 'utf8')}`
+      }
+      return buf
+    }
+    const corpus = walkText(join(process.cwd(), 'packages/company-pack/presets'))
+      + walkText(join(process.cwd(), 'packages/company-pack/content'))
+    const hostManagedOnly = new Set(['workspace_doors'])
+    const missing = Object.keys(HOST_TOOL_TIERS)
+      .filter(name => !hostManagedOnly.has(name) && !corpus.includes(name))
+    expect(missing).toEqual([])
+    const noProgressSrc = readFileSync(
+      join(process.cwd(), 'packages/company-pack/src/host/delegation/no-progress-gate.ts'),
+      'utf8',
+    )
+    expect(noProgressSrc).toContain('workspace_doors')
+  })
 })

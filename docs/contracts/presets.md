@@ -126,4 +126,4 @@
 完成定义唯一家 = [preset-change-definition skill](../../.agents/skills/preset-change-definition/SKILL.md)；
 改动面 → 最窄检查 = [tests/README](../../tests/README.md)。本文件不复述层级/命令/证据。
 常驻 persona 只留稳定指针、字节棘轮留合理余量防死锁（真实总常驻由 `ROLE_RESIDENT_MAX_BYTES` 强守）= [resident-prefix Note](../../notes/implemented/process/2026-12-11-resident-prefix-is-a-stable-pointer.md)。
-**职责下沉（R3 I6）**：立项脚手架、schema/层级校验与机械收口簿记归宿主 Layer 1 确定性代码，T0 与 Skill 只留判断与边界且禁 T0↔Skill 内战。
+**职责下沉（R3 I6）**：立项脚手架、schema/层级校验与 Layer-1 机械预检归宿主确定性代码（`compliance-guards.ts` 复用 `quality-loop-precheck.ts`），收口准许维护 `kb/motion-ledger.md`（编制/底牌仍只读 `Mb=0`），T0 与 Skill 禁预读内战 = [r3-w3 Note](../../notes/implemented/architecture/2026-12-29-r3-quality-loop-layer1-and-ceo-eval.md)。

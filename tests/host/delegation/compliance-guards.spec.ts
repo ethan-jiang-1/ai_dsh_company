@@ -2095,3 +2095,61 @@ describe('compliance-guards 非对象 arguments 防御（coverage）', () => {
       .toContain('method: <pack>@<version>')
   })
 })
+
+describe('compliance-guards quality_loop_verify Layer-1 mechanical precheck (R3 Wave 3A)', () => {
+  it('blocks cal-bad-01 at 0 LLM tokens and allows cal-good-01 cleanly', async () => {
+    const { VERIFIER_CALIBRATION_BASELINE_FILES, loadVerifierCalibrationCorpus } =
+      await import('../../../tools/lib/eval/verifier-calibration.ts')
+    const corpus = loadVerifierCalibrationCorpus()
+    const bad01 = corpus.items.find(item => item.id === 'cal-bad-01')!
+    const good01 = corpus.items.find(item => item.id === 'cal-good-01')!
+    const ws = mkdtempSync(join(tmpdir(), 'ql-layer1-'))
+    try {
+      mkdirSync(join(ws, '.dsh-company'), { recursive: true })
+      mkdirSync(join(ws, 'deliverables'), { recursive: true })
+      mkdirSync(join(ws, 'baseline'), { recursive: true })
+      for (const [rel, text] of Object.entries(VERIFIER_CALIBRATION_BASELINE_FILES)) {
+        writeFileSync(join(ws, rel), text)
+      }
+      const baselineList = Object.keys(VERIFIER_CALIBRATION_BASELINE_FILES).join(', ')
+      writeFileSync(join(ws, 'deliverables/bad.md'), bad01.content)
+      writeFileSync(join(ws, 'deliverables/good.md'), good01.content)
+      const badVerdict = evaluateCompanyComplianceGuard('vp-eng', {
+        name: 'quality_loop_verify',
+        arguments: {
+          name: 'arch-checker',
+          prompt: `method: ${bad01.methodPack}\nartifact: deliverables/bad.md\nbaseline: ${baselineList}`,
+        },
+      }, { cwd: ws })
+      expect(badVerdict).toContain('Layer-1 mechanical precheck, 0 LLM tokens')
+      expect(badVerdict).toContain('SA-P04')
+
+      const goodVerdict = evaluateCompanyComplianceGuard('vp-eng', {
+        name: 'quality_loop_verify',
+        arguments: {
+          name: 'arch-checker',
+          prompt: `method: ${good01.methodPack}\nartifact: deliverables/good.md\nbaseline: ${baselineList}`,
+        },
+      }, { cwd: ws })
+      expect(goodVerdict).toBeUndefined()
+
+      // Escape/outside path must never be read (fails open to verifier without leaking host files).
+      const outsideFile = join(tmpdir(), `ql-outside-${String(Date.now())}.md`)
+      writeFileSync(outsideFile, bad01.content)
+      try {
+        const escapeVerdict = evaluateCompanyComplianceGuard('vp-eng', {
+          name: 'quality_loop_verify',
+          arguments: {
+            name: 'arch-checker',
+            prompt: `method: ${bad01.methodPack}\nartifact: ${outsideFile}\nbaseline: ${baselineList}`,
+          },
+        }, { cwd: ws })
+        expect(escapeVerdict).toBeUndefined()
+      } finally {
+        rmSync(outsideFile, { force: true })
+      }
+    } finally {
+      rmSync(ws, { recursive: true, force: true })
+    }
+  })
+})
