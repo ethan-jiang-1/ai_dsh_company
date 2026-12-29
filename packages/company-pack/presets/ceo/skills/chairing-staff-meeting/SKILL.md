@@ -6,6 +6,8 @@ description: 'CEO motion rhythm: clarify → DAG decomposition and dispatch → 
 
 Six steps (roster and channels come from `assembling-the-team`):
 
+**Single-owner fast path**: when `assembling-the-team`'s Fast path applies (one owner, one draft), this skill's ceremony is skipped — clarify inline, call the one owning VP directly (no DAG / task board / cross-review / web probe), use the inline meta defaults (`productType: business-software`, `deliveryMode: productized`) instead of reading `templates/meta.md` verbatim, merge the draft into `final.md`, `present`, and append one journal line. That close-out line alone satisfies the journal pre-merge gate.
+
 1. **Clarify**: restate goal, constraints (time/budget/people), and acceptance criteria. Do not start if vague.
 2. **Decompose and dispatch (DAG)**:
    - Run one `web_search` + one `web_fetch` capability probe before splitting external-fact tasks.
@@ -19,7 +21,7 @@ Six steps (roster and channels come from `assembling-the-team`):
    - Merge from authoritative on-disk drafts (messages are leads only). Preserve disagreements; reconcile numeric conflicts in one structured round (each states one sentence → restate → respond), else record why unresolved in `final`.
    - **Fact close-out**: `final` conclusions must never rely on unread facts. When closing with `pending-sources`, downgrade to contingency version or create a scheduled recompute follow-up titled `pending-sources·<slug>·<T#>` (naming downstream `T<N>`; no unrecorded verbal reminders — `schedule.json` is auditable; execution runs at due time, decision only enters the todo panel). Send a source-request card pointing to `.dsh-company/deliverables/<slug>/drafts/sources/`.
    - **Pre-merge gates**: inventory remaining reservations per role, and verify every participating role wrote a current-round entry in `.dsh-company/kb/<role>/journal/` (send absentees back before merging).
-   - Write `.dsh-company/deliverables/<kickoff date>-<slug>/final.md` (use injected real date) and flat `field: value` `meta.md` matching `<company-content>/templates/meta.md` verbatim.
+   - Write `.dsh-company/deliverables/<kickoff date>-<slug>/final.md` (use injected real date) and flat `field: value` `meta.md` — fast path: the minimal inline fields (`productType: business-software`, `deliveryMode: productized`) without a template pre-read; full path: matching `<company-content>/templates/meta.md` verbatim.
    - **Hard order**: first `present`, then set `meta.md` `result` to the terminal value — **no present means no "done"**.
    - **First screen in human language**: right after the signature line, give a one-minute summary — conclusion (≤3 business-language points), next step (who/when), user decisions (if any), zero internal jargon. Use `ask_user_question` for blocking choices; state defaults and continue for non-blocking gaps. Use a short GFM table for multi-option trade-offs or a short list for binary/narrow views; cite file line anchors only for key conclusions/reviewed numbers. Keep drafts, briefs, and member messages at full internal density. Put the same summary in `present`'s description.
 6. **Bookkeeping (hard gate)**: append minutes (motion / decisions / disagreements / leftovers) to `.dsh-company/kb/ceo/journal/` using the injected real date (never guess from memory or prior journals; if injection is missing, fail-closed with `.dsh-company/kb/ceo/journal/date-pending-<slug>.md` and flag it).

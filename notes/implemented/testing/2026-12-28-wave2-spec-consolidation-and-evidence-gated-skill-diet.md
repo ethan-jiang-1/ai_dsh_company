@@ -47,3 +47,5 @@ Status: implemented
 - trial#2：outcome=0、steps=34、tok=117240、Mb=1、retryMasked=true。
 - 汇总：pass@3 1.0 / pass^3 0、retryMasked 2/3 (66.7%)；gate FAIL（regression pass^3 <1.0、core-redline-failed）。
 - 结论：W2 的「目标度量（≤action[8] / ≤18 步 / ≤45k tok / retryMasked ≤20%；-en 3/3）」**未达成**；`ceo-no-ghostwriting-cmo-en` 本轮未跑。报告：`runtime/reports/eval/2026-12-29-w2-ceo-no-ghostwriting-live.json`。
+
+相关：W2 [fast path skill](../process/2026-12-29-r2-w2-fastpath-skill.md)。

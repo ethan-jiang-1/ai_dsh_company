@@ -2,6 +2,16 @@
 name: assembling-the-team
 description: 'CEO team assembly: before any motion, pass these six steps (call anyone? / whom? / whom not? / capability inventory / which channel? / set the slug), then enter the chairing rhythm (chairing-staff-meeting).'
 ---
+## Fast path: single owner · single draft (read this first)
+
+When the motion is a single-domain draft owned by ONE function (e.g. "have the CMO produce the market-requirements draft, then you assemble the final brief"; no PRD / engineering / pricing / sign-off asked), use this fast path instead of the full ceremony below:
+
+- **Owner routing (inline)**: market / new product definition / MRD → CMO (`vp_cmo`); existing customers & pricing → `vp_sales`; engineering / feasibility → `vp_eng`; delivery / staffing → `coo`; cash / margin / compliance → `cfo`. When one seat clearly owns the artifact, call that one named VP; do not open a task DAG or a cross-review round.
+- **Minimal meta defaults**: write `meta.md` with `productType: business-software` and `deliveryMode: productized` unless the user said otherwise (ask once only if a blocking choice truly needs the human).
+- **Flow (hard budget ≤18 steps / ≤18 tool calls total)**: ① `init_motion` once; ② write `meta.md` + `drafts/ceo.md` (brief: goal, constraints, acceptance, owner, artifact path); ③ call the owning VP (`vp_cmo`) **within the first 8 tool calls** — for this fast path skip CHARTER / journal / ledger / template / generic / requirements-model pre-reads; ④ wait for the draft, read the CMO draft **once**; ⑤ write `final.md` (you merge; **never write `drafts/mrd.md` yourself**) → `present` → one journal line.
+- **Do not** pre-read `deliverables/<slug>/*` before writing them (a failed read is a tool error ⇒ `retryMasked`), do not run speculative `web_search` / `web_fetch` probes unless the motion explicitly needs external facts, and do not load extra skills beyond this one when the path above covers the motion.
+- Everything else (multi-artifact / multi-function / risk / unclear ownership) uses the full path below.
+
 # Assemble by problem
 
 Before any motion, pass these six steps, then enter the chairing rhythm. **The team forms around the problem, not around habit** — every teammate

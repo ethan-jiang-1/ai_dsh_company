@@ -4,7 +4,7 @@ description: 'CMO playbook: MRD market opportunity (segment / economic buyer / a
 ---
 # MRD playbook (CMO)
 
-Load `product-definition` first (spine + product-type playbook), then write the MRD. This skill only adds the market-side play.
+Load `product-definition` first (spine + product-type playbook), then write the MRD. This skill only adds the market-side play. Fast path for an MRD-only brief: skip the `product-definition` and template pre-reads; write `drafts/mrd.md` directly from the Brief in one page (fields below).
 
 ## Inputs
 
