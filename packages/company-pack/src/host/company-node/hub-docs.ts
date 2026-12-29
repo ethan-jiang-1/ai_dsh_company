@@ -4,6 +4,7 @@
  */
 import { createHash } from 'node:crypto'
 import { join } from 'node:path'
+import { z } from 'zod'
 import type { HubDocRecord } from '../hub/hub-store.ts'
 import { sharedDocOwner } from '../../lib/company/shared-doc-paths.ts'
 import { RUN_BUNDLE_DIR, RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
@@ -53,19 +54,28 @@ interface SyncedDocBaseline {
 /** Host-only durable pull/push baseline; never shared through sharedDocOwner. */
 const SYNC_STATE_REL = RUN_BUNDLE_PATHS.collaborationDocsSync
 
+const syncedDocBaselineSchema = z.object({
+  version: z.number(),
+  sha256: z.string(),
+  deleted: z.boolean(),
+})
+const syncedBaselinesFileSchema = z.object({
+  v: z.literal(1),
+  docs: z.record(z.string(), z.unknown()),
+})
+
 function loadSyncedBaselines(roots: readonly string[]): Map<string, SyncedDocBaseline> {
   const map = new Map<string, SyncedDocBaseline>()
   for (const root of roots) {
     const read = readFileInsideState(root, join(root, SYNC_STATE_REL))
     if (read.kind !== 'text') continue
     try {
-      const parsed = asRecord(JSON.parse(read.text))
-      const docs = parsed?.v === 1 ? asRecord(parsed.docs) : undefined
-      if (!docs) continue
-      for (const [path, raw] of Object.entries(docs)) {
-        const row = asRecord(raw)
-        if (!row || typeof row.version !== 'number' || typeof row.sha256 !== 'string' || typeof row.deleted !== 'boolean') continue
-        map.set(`${root}\u0000${path}`, { version: row.version, sha256: row.sha256, deleted: row.deleted })
+      const validated = syncedBaselinesFileSchema.safeParse(JSON.parse(read.text))
+      if (!validated.success) continue
+      for (const [path, raw] of Object.entries(validated.data.docs)) {
+        const row = syncedDocBaselineSchema.safeParse(raw)
+        if (!row.success) continue
+        map.set(`${root}\u0000${path}`, row.data)
       }
     } catch (error: unknown) {
       // intentional-fallback: corrupt baseline is discarded; the next tick rebuilds it from observed sync state.

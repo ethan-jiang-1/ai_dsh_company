@@ -10,7 +10,7 @@ import { provideTypedService } from '../../support/typed-host-fixtures.ts'
 interface ToolDef {
   readonly name: string
   readonly output?: { render?(args: Record<string, unknown>, value: { ok: boolean; errorCode?: string; dir?: string }): unknown }
-  execute(args: Record<string, unknown>, exec: unknown): Promise<{ ok: boolean; errorCode?: string; dir?: string }>
+  execute(args: unknown, exec: unknown): Promise<{ ok: boolean; errorCode?: string; dir?: string }>
 }
 
 const dirs: string[] = []
@@ -53,8 +53,13 @@ describe('init_motion tool — 分支补全', () => {
     const tool = setup()
     const exec = { agent: { session: { id: 'ceo-1', header: { cwd: ws } } } }
     expect((await tool.execute({ slug: 'Bad Slug', type: 'production', productType: 'business-software' }, exec)).errorCode).toBe('INVALID_SLUG')
+    // non-object / non-string args hit shouldCheckWrite defensive guards before defineTool schema validation rejects
+    await expect(tool.execute(null, exec)).rejects.toThrow()
+    await expect(tool.execute({ slug: 123, type: 'production', productType: 'business-software' }, exec)).rejects.toThrow()
     // type 的非法值先被 tool schema 拒（ToolArgsError），走不到 execute 内的 INVALID_TYPE 防御分支。
     await expect(tool.execute({ slug: 'x1', type: 'nope', productType: 'business-software' }, exec)).rejects.toThrow()
+    await expect(tool.execute({ slug: 'x1', type: 123, productType: 'business-software' }, exec)).rejects.toThrow()
+    await expect(tool.execute({ slug: 'x1', type: 'production', productType: 123 }, exec)).rejects.toThrow()
     expect((await tool.execute({ slug: 'x1', type: 'production', productType: 'business-software', deliveryMode: 'weird' }, exec)).errorCode).toBe('UNKNOWN_DELIVERY_MODE')
     expect((await tool.execute({ slug: 'x1', type: 'production', productType: 'business-software', kickoff: 'not-a-date' }, exec)).errorCode).toBe('INVALID_KICKOFF')
     expect(existsSync(join(ws, '.dsh-company/deliverables'))).toBe(false)

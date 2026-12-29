@@ -748,11 +748,15 @@ export class HubStore {
     let bodyDiagnostic: string | undefined
     try {
       const parsed: unknown = JSON.parse(String(row.body))
-      if (!isRecord(parsed)) {
+      const validated = z.object({
+        text: z.string().optional(),
+        diagnostic: z.string().optional(),
+      }).safeParse(parsed)
+      if (!validated.success) {
         return { result: { id: String(row.id), ok: false, diagnostic: 'malformed result body' } }
       }
-      if (typeof parsed.text === 'string') bodyText = parsed.text
-      if (typeof parsed.diagnostic === 'string') bodyDiagnostic = parsed.diagnostic
+      if (validated.data.text !== undefined) bodyText = validated.data.text
+      if (validated.data.diagnostic !== undefined) bodyDiagnostic = validated.data.diagnostic
     } catch {
       return { result: { id: String(row.id), ok: false, diagnostic: 'malformed result body' } }
     }

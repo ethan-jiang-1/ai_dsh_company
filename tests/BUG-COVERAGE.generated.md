@@ -103,6 +103,7 @@
 | tests/client/tabs/company-tab-registration.spec.ts | 5 | 460、464、483、605、637 |
 | tests/client/ui/team-tool-card.spec.ts | 5 | 329、333、515、617、1050 |
 | tests/client/ux/ambient-chrome.spec.ts | 5 | 393、398、400、404、550 |
+| tests/client/ux/company-hq-round3.spec.ts | 5 | 409、410、1214、1215、1218 |
 | tests/client/ux/contextual-actions.spec.ts | 5 | 393、469、541、863、1108 |
 | tests/client/ux/subagent-chat-title.spec.ts | 5 | 636、668、679、1109、1252 |
 | tests/client/wiring/attention-observers.spec.ts | 5 | 299、312、331、597、1200 |
@@ -150,8 +151,6 @@
 | tests/client/i18n/locales.spec.ts | 3 | 391、447、1250 |
 | tests/client/startup/strategy-panel-state.spec.ts | 3 | 394、1192、1211 |
 | tests/client/tabs/panel-frame.spec.ts | 3 | 391、398、403 |
-| tests/client/ux/company-hq-round3.spec.ts | 3 | 1214、1215、1218 |
-| tests/client/ux/company-hq-wave3-b.spec.ts | 3 | 409、410、415 |
 | tests/client/ux/company-turn-tail.spec.ts | 3 | 399、417、599 |
 | tests/client/wiring/member-navigation.spec.ts | 3 | 464、602、621 |
 | tests/client/wiring/session-archive-fallback.spec.ts | 3 | 573、620、690 |
@@ -709,13 +708,13 @@
 | 406 | 2026-11-15 | tests/checks/pre-push-surfaces.test.ts |
 | 407 | 2026-11-15 | tests/checks/pre-push-surfaces.test.ts |
 | 408 | 2026-11-15 | tests/client/cultivation/cultivation-board.spec.ts |
-| 409 | 2026-11-15 | tests/client/ux/company-hq-wave3-b.spec.ts |
-| 410 | 2026-11-15 | tests/client/ux/company-hq-wave3-b.spec.ts |
+| 409 | 2026-11-15 | tests/client/ux/company-hq-round3.spec.ts |
+| 410 | 2026-11-15 | tests/client/ux/company-hq-round3.spec.ts |
 | 411 | 2026-11-15 | tests/client/ui/client-css.spec.ts；tests/client/ux/company-resources.spec.ts |
 | 412 | 2026-11-15 | tests/client/tabs/deliverables-tab-states.spec.ts；tests/client/ui/client-css.spec.ts |
 | 413 | 2026-11-15 | tests/client/cultivation/cultivation-board-actions.spec.ts |
 | 414 | 2026-11-15 | tests/client/ux/company-triggers-shortcuts.spec.ts |
-| 415 | 2026-11-15 | tests/client/cultivation/cultivation-context.spec.ts；tests/client/ux/company-hq-wave3-b.spec.ts |
+| 415 | 2026-11-15 | tests/client/cultivation/cultivation-context.spec.ts |
 | 416 | 2026-11-15 | tests/client/ux/company-resources.spec.ts |
 | 417 | 2026-11-15 | tests/client/ux/company-turn-tail.spec.ts；tests/client/ux/company-user-text.spec.ts |
 | 418 | 2026-11-15 | tests/client/tabs/dag-panel.spec.ts；tests/client/tabs/deliverables-tab-states.spec.ts |

@@ -12,6 +12,9 @@
   "packages/company-pack/src/client/ux/company-hq.tsx": {
     "d2de1fce74566ecf94ae314dddc192e097864b2431dea382bfb23532cf2b897e": 1
   },
+  "packages/company-pack/src/client/ux/company-resources-plumbing.tsx": {
+    "aef593a44b2d6b4e8e06f2792ccb2a31664f488f91f28610eec388bada7f6997": 1
+  },
   "packages/company-pack/src/client/ux/company-turn-tail.tsx": {
     "a76bc8c707f76afb6f0c053ddfa70547479f155fa59b218f388173f7e37f6555": 1
   },
@@ -20,9 +23,6 @@
   },
   "packages/company-pack/src/client/ux/session-chrome.tsx": {
     "7c10c3081100385de024e2e79d2ca56a23d8b6fab4e0ce1c89517e95d938b502": 2
-  },
-  "packages/company-pack/src/client/ux/signoff-card.tsx": {
-    "d3b6dad64b3538d5889bda2b5951b807880cbe039d6128f64c63afc7971b2a42": 1
   },
   "packages/company-pack/src/client/wiring/attention-observers.ts": {
     "0f3086fcb7793c4a64a4c15fca0ea04aa738fb3aacd653c18da1e62633ac59cc": 1,
@@ -54,9 +54,6 @@
   },
   "packages/company-pack/src/lib/docs/prd-check.ts": {
     "f9bb842e06b5ed41c3fe8a5f5ebc4b4972b0a113b098fe1857a97dc0e6337891": 1
-  },
-  "packages/company-pack/src/lib/presence/attention.ts": {
-    "c03b6bda105356e6381176175f73fa05ec37a7e7d1ebb0162ceb2b9c913c3656": 1
   },
   "packages/company-pack/src/lib/presence/tool-card.ts": {
     "5ab6f97ffb174897844794792cab042f7d1e7596742e8b5a77c61f3b861eb515": 1
@@ -142,8 +139,5 @@
   },
   "tests/tools/deliverables-audit.spec.ts": {
     "32e3c8dfb58eceba4126c2e8a222ab50feb3c6b739aceaa13958b97276a43473": 1
-  },
-  "packages/company-pack/src/client/ux/company-resources-plumbing.tsx": {
-    "aef593a44b2d6b4e8e06f2792ccb2a31664f488f91f28610eec388bada7f6997": 1
   }
 }

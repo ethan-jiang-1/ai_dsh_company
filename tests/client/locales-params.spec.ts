@@ -4,9 +4,7 @@ import ts from 'typescript'
 import { describe, expect, it } from 'vitest'
 import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.ts'
 import {
-  defaultCompanyT,
   en,
-  strictCompanyT,
   zh,
   type CompanyKey,
 } from '../../packages/company-pack/src/client/locales.ts'
@@ -40,16 +38,6 @@ function isTranslatorCall(node: ts.CallExpression): boolean {
 }
 
 describe('locales compile-time, runtime, and AST {param} parity', () => {
-  it('enforces exact placeholder params at compile time via StrictCompanyT', () => {
-    const st = strictCompanyT(defaultCompanyT)
-    expect(st('brand.name')).toBe(zh['brand.name'])
-    expect(st('hq.tab.pendingBadge', { count: 3 })).toContain('3')
-    // @ts-expect-error wrong placeholder param name must fail typecheck
-    st('hq.tab.pendingBadge', { wrong: 1 })
-    // @ts-expect-error missing required placeholder param must fail typecheck
-    st('hq.tab.pendingBadge')
-  })
-
   it('keeps identical {param} placeholder sets across zh and en for every key', () => {
     const mismatches: string[] = []
     for (const key of Object.keys(zh) as CompanyKey[]) {
@@ -112,5 +100,15 @@ describe('locales compile-time, runtime, and AST {param} parity', () => {
     }
     expect(checked).toBeGreaterThan(200)
     expect(problems).toEqual([])
+  })
+
+  it('covers defaultCompanyT placeholder substitution and roleText / canonicalRoleName unknown-role fallback', async () => {
+    const { defaultCompanyT } = await import('../../packages/company-pack/src/client/locales.ts')
+    const { canonicalRoleName, roleText } = await import('../../packages/company-pack/src/client/roles.ts')
+    expect(defaultCompanyT('meta.language')).toBe('zh')
+    expect(roleText('custom-seat', 'label', defaultCompanyT)).toBe('custom-seat')
+    expect(roleText('custom-seat', 'label', defaultCompanyT, 'Fallback')).toBe('Fallback')
+    expect(canonicalRoleName('vp-eng')).toBe('VP-Eng')
+    expect(canonicalRoleName('unknown-seat')).toBe('unknown-seat')
   })
 })

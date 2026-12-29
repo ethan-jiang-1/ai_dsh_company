@@ -4,6 +4,7 @@
  */
 import { createHash, timingSafeEqual } from 'node:crypto'
 import type { IncomingMessage, ServerResponse } from 'node:http'
+import { z } from 'zod'
 import { isRoleId } from '../../lib/shared/role-copy.ts'
 import { COMPANY_NODE_CONSULT_PATH } from './provider.ts'
 import type { DutyConsultInput, DutyConsultReply, DutyConsultFailure } from './duty-shell.ts'
@@ -26,15 +27,6 @@ export interface ConsultHttpDeps {
   readonly consult: (input: DutyConsultInput, signal?: AbortSignal) => Promise<DutyConsultReply>
 }
 
-interface ConsultBodyRecord {
-  readonly version?: unknown
-  readonly consultId?: unknown
-  readonly from?: unknown
-  readonly to?: unknown
-  readonly threadKey?: unknown
-  readonly prompt?: unknown
-}
-
 /** Constant-time comparison, hashing both sides so token lengths do not leak. */
 export function isAuthorizedCompanyNodeRequest(
   authorization: string | undefined,
@@ -53,6 +45,15 @@ export function isAuthorizedCompanyNodeRequest(
   return left.length === right.length && timingSafeEqual(left, right)
 }
 
+const consultBodyObjectSchema = z.object({
+  version: z.unknown().optional(),
+  consultId: z.unknown().optional(),
+  from: z.unknown().optional(),
+  to: z.unknown().optional(),
+  threadKey: z.unknown().optional(),
+  prompt: z.unknown().optional(),
+}).loose()
+
 /** Validate the versioned consult body; returns a typed input or an error. */
 export function parseCompanyNodeConsultBody(
   body: string,
@@ -66,10 +67,11 @@ export function parseCompanyNodeConsultBody(
   } catch {
     return { ok: false, error: 'request body is not valid JSON' }
   }
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+  const parsedObj = consultBodyObjectSchema.safeParse(value)
+  if (!parsedObj.success) {
     return { ok: false, error: 'request body must be an object' }
   }
-  const record = value as ConsultBodyRecord
+  const record = parsedObj.data
   if (record.version !== 1) return { ok: false, error: 'version must be 1' }
   if (typeof record.consultId !== 'string' || record.consultId.trim() === '') {
     return { ok: false, error: 'consultId is required' }

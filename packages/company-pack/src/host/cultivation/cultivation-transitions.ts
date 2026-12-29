@@ -5,6 +5,7 @@
  * command guard returns a closed discriminated union mapped to localized copy
  * by `cultivation.ts`.
  */
+import { decodeCultivationCommand } from '../../lib/commands/cultivation-command-codec.ts'
 import type { CultivationRecord } from '../../lib/cultivation/cultivation.ts'
 
 export function isActiveAdoptedRecord(record: CultivationRecord, role: string): boolean {
@@ -17,12 +18,16 @@ export type AdoptSlugResult =
   | { readonly ok: false; readonly code: 'invalid-slug'; readonly slug: string }
 
 export function parseAdoptSlug(rest: readonly string[], id: string, slugRe: RegExp): AdoptSlugResult {
-  let slug: string
-  if (rest.length === 0) slug = `method-${id}`
-  else if (rest.length === 2 && rest[0] === 'as' && (rest[1] ?? '') !== '') slug = rest[1] as string
-  else return { ok: false, code: 'usage' }
-  if (!slugRe.test(slug)) return { ok: false, code: 'invalid-slug', slug }
-  return { ok: true, slug }
+  if (rest.length === 0) {
+    const slug = `method-${id}`
+    return slugRe.test(slug) ? { ok: true, slug } : { ok: false, code: 'invalid-slug', slug }
+  }
+  const decoded = decodeCultivationCommand(['adopt', id, ...rest].join(' '), { slugRe })
+  if (decoded.ok && decoded.command.sub === 'adopt' && decoded.command.slug !== undefined) {
+    return { ok: true, slug: decoded.command.slug }
+  }
+  if (!decoded.ok && decoded.code === 'invalid-slug') return { ok: false, code: 'invalid-slug', slug: decoded.detail }
+  return { ok: false, code: 'usage' }
 }
 
 export type OpenRecordTransitionResult =
@@ -58,30 +63,21 @@ export function parseVerifyArgs(
   roster: ReadonlySet<string>,
   evidenceLimit: number,
 ): VerifyArgsResult {
-  let explicitRole: string | undefined
-  const positional: string[] = []
-  for (const token of tokens.slice(1)) {
-    if (token.startsWith('--role=')) {
-      explicitRole = token.slice('--role='.length)
-      continue
-    }
-    if (token.startsWith('--')) return { ok: false, code: 'usage' }
-    positional.push(token)
+  const raw = evidence.trim() === '' ? tokens.join(' ') : `${tokens.join(' ')} :: ${evidence}`
+  const decoded = decodeCultivationCommand(raw, { roles: roster, evidenceLimit, requireEvidence: true })
+  if (decoded.ok && decoded.command.sub === 'verify') {
+    const cmd = decoded.command
+    const ev = cmd.evidence ?? ''
+    return cmd.role === undefined
+      ? { ok: true, id: cmd.id, outcome: cmd.outcome, evidence: ev }
+      : { ok: true, id: cmd.id, outcome: cmd.outcome, evidence: ev, explicitRole: cmd.role }
   }
-  if (explicitRole !== undefined && !roster.has(explicitRole)) {
-    return { ok: false, code: 'unknown-role', role: explicitRole }
+  if (!decoded.ok) {
+    if (decoded.code === 'unknown-role') return { ok: false, code: 'unknown-role', role: decoded.detail }
+    if (decoded.code === 'empty-evidence') return { ok: false, code: 'empty-evidence' }
+    if (decoded.code === 'evidence-too-long') return { ok: false, code: 'evidence-too-long' }
   }
-  const id = positional[0]
-  const outcome = positional[1]
-  if (positional.length !== 2 || id === undefined || (outcome !== 'pass' && outcome !== 'fail')) {
-    return { ok: false, code: 'usage' }
-  }
-  const normalizedEvidence = evidence.trim()
-  if (normalizedEvidence === '') return { ok: false, code: 'empty-evidence' }
-  if (normalizedEvidence.length > evidenceLimit) return { ok: false, code: 'evidence-too-long' }
-  return explicitRole === undefined
-    ? { ok: true, id, outcome, evidence: normalizedEvidence }
-    : { ok: true, id, outcome, evidence: normalizedEvidence, explicitRole }
+  return { ok: false, code: 'usage' }
 }
 
 export type VerifyTransitionResult =
@@ -119,30 +115,19 @@ export function parseRevokeArgs(
   roster: ReadonlySet<string>,
   slugRe: RegExp,
 ): RevokeArgsResult {
-  let orphanConfirmed = false
-  let explicitRole: string | undefined
-  let slug: string | undefined
-  for (const token of tokens.slice(1)) {
-    if (token === '--orphan') {
-      orphanConfirmed = true
-      continue
-    }
-    if (token.startsWith('--role=')) {
-      explicitRole = token.slice('--role='.length)
-      continue
-    }
-    if (token.startsWith('--') || slug !== undefined) return { ok: false, code: 'usage' }
-    slug = token
+  const decoded = decodeCultivationCommand(tokens.join(' '), { roles: roster, slugRe })
+  if (decoded.ok && decoded.command.sub === 'revoke') {
+    const cmd = decoded.command
+    const targetRole = cmd.role ?? callerRole
+    return cmd.role === undefined
+      ? { ok: true, slug: cmd.slug, targetRole, orphanConfirmed: cmd.orphan === true }
+      : { ok: true, slug: cmd.slug, targetRole, explicitRole: cmd.role, orphanConfirmed: cmd.orphan === true }
   }
-  if (slug === undefined) return { ok: false, code: 'usage' }
-  const targetRole = explicitRole ?? callerRole
-  if (explicitRole !== undefined && !roster.has(targetRole)) {
-    return { ok: false, code: 'unknown-role', role: targetRole }
+  if (!decoded.ok) {
+    if (decoded.code === 'unknown-role') return { ok: false, code: 'unknown-role', role: decoded.detail }
+    if (decoded.code === 'invalid-slug') return { ok: false, code: 'invalid-slug', slug: decoded.detail }
   }
-  if (!slugRe.test(slug)) return { ok: false, code: 'invalid-slug', slug }
-  return explicitRole === undefined
-    ? { ok: true, slug, targetRole, orphanConfirmed }
-    : { ok: true, slug, targetRole, explicitRole, orphanConfirmed }
+  return { ok: false, code: 'usage' }
 }
 
 export type ShareArgsResult =
@@ -150,12 +135,11 @@ export type ShareArgsResult =
   | { readonly ok: false; readonly code: 'usage' }
 
 export function parseShareArgs(tokens: readonly string[]): ShareArgsResult {
-  const id = tokens[1]
-  const mode = tokens[2]
-  if (tokens.length !== 3 || !id || (mode !== 'on' && mode !== 'off')) {
-    return { ok: false, code: 'usage' }
+  const decoded = decodeCultivationCommand(tokens.join(' '))
+  if (decoded.ok && decoded.command.sub === 'share') {
+    return { ok: true, id: decoded.command.id, publicTitle: decoded.command.publicTitle }
   }
-  return { ok: true, id, publicTitle: mode === 'on' }
+  return { ok: false, code: 'usage' }
 }
 
 export type ShareTransitionResult =
@@ -174,9 +158,10 @@ export type ArchivePurgeDaysResult =
   | { readonly ok: false; readonly code: 'usage' }
 
 export function parseArchivePurgeDays(raw: string | undefined): ArchivePurgeDaysResult {
-  const days = Number(raw)
-  if (!Number.isSafeInteger(days) || days < 1 || days > 3650) return { ok: false, code: 'usage' }
-  return { ok: true, days }
+  if (raw === undefined) return { ok: false, code: 'usage' }
+  const decoded = decodeCultivationCommand(`archive ${raw}`)
+  if (decoded.ok && decoded.command.sub === 'archive') return { ok: true, days: decoded.command.days }
+  return { ok: false, code: 'usage' }
 }
 
 export type ArchiveCandidateDisposition = 'skip-open' | 'keep-active' | 'skip-recent-or-unknown' | 'archive'
@@ -199,16 +184,10 @@ export type CheckArgsResult =
   | { readonly ok: false; readonly code: 'unknown-role'; readonly role: string }
 
 export function parseCheckArgs(tokens: readonly string[], roster: ReadonlySet<string>): CheckArgsResult {
-  let explicitRole: string | undefined
-  for (const token of tokens.slice(1)) {
-    if (token.startsWith('--role=')) {
-      explicitRole = token.slice('--role='.length)
-      continue
-    }
-    return { ok: false, code: 'usage' }
+  const decoded = decodeCultivationCommand(tokens.join(' '), { roles: roster })
+  if (decoded.ok && decoded.command.sub === 'check') {
+    return decoded.command.role === undefined ? { ok: true } : { ok: true, explicitRole: decoded.command.role }
   }
-  if (explicitRole !== undefined && !roster.has(explicitRole)) {
-    return { ok: false, code: 'unknown-role', role: explicitRole }
-  }
-  return explicitRole === undefined ? { ok: true } : { ok: true, explicitRole }
+  if (!decoded.ok && decoded.code === 'unknown-role') return { ok: false, code: 'unknown-role', role: decoded.detail }
+  return { ok: false, code: 'usage' }
 }

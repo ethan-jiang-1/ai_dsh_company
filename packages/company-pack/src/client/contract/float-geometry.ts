@@ -10,7 +10,15 @@
  * 不报错——这是 UI 偏好不是机制数据，丢了无损失。
  */
 
+import { z } from 'zod'
 import { warnUnlessParseOrStorageError, warnUnlessStorageBlocked } from '../../lib/shared/error-message.ts'
+
+const floatRectSchema = z.object({
+  x: z.number(),
+  y: z.number(),
+  width: z.number(),
+  height: z.number(),
+})
 
 /** 浮窗矩形（与 vendor `FloatRect` 同形 {x,y,width,height}，CSS 像素；自声明避免 client 面引 vendor 内部路径）。 */
 export interface FloatRectLike {
@@ -88,13 +96,9 @@ export function loadFloatRect(storage: Pick<Storage, 'getItem' | 'setItem'>, tab
       migrated = raw !== null
     }
     if (raw === null) return null
-    const value: unknown = JSON.parse(raw)
-    if (typeof value !== 'object' || value === null) return null
-    const fields = value as Record<string, unknown>
-    const { x, y, width, height } = fields
-    const finite = (entry: unknown): entry is number => typeof entry === 'number' && Number.isFinite(entry)
-    if (!finite(x) || !finite(y) || !finite(width) || !finite(height)) return null
-    const rect = { x, y, width, height }
+    const validated = floatRectSchema.safeParse(JSON.parse(raw))
+    if (!validated.success) return null
+    const rect: FloatRectLike = validated.data
     if (migrated) saveFloatRect(storage, tabId, rect)
     return rect
   } catch (error: unknown) {

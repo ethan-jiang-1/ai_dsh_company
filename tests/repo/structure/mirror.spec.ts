@@ -31,6 +31,13 @@ const EXCEPTIONS = new Map<string, { side: Side; reason: string }>([
   ['tests/client/i18n', { side: 'tests-only', reason: '属性区（字典/页签壳/缺省 locale），一次扫多组' }],
 ])
 
+/** Optional public-seam test directories (R4-W2): allowed without 1:1 private-helper mirroring, not required to exist. */
+const OPTIONAL_SEAM_DIRS = new Set([
+  'tests/host/seams',
+  'tests/client/seams',
+  'tests/lib/seams',
+])
+
 const orphans = (rel: string): string[] => readdirSync(join(ROOT, rel), { withFileTypes: true })
   .filter(entry => entry.isFile() && !entry.name.startsWith('.'))
   .map(entry => entry.name)
@@ -56,7 +63,8 @@ const dirs = (rel: string): string[] =>
 function compare(half: 'host' | 'client'): { srcOnly: string[]; testsOnly: string[] } {
   const src = dirs(`packages/company-pack/src/${half}`)
   const tests = dirs(`tests/${half}`)
-  const known = (name: string, side: Side): boolean => EXCEPTIONS.get(name)?.side === side
+  const known = (name: string, side: Side): boolean =>
+    EXCEPTIONS.get(name)?.side === side || (side === 'tests-only' && OPTIONAL_SEAM_DIRS.has(name))
   return {
     srcOnly: src.filter(name => !tests.includes(name) && !known(`src/${half}/${name}`, 'src-only')),
     testsOnly: tests.filter(name => !src.includes(name) && !known(`tests/${half}/${name}`, 'tests-only')),
@@ -95,8 +103,9 @@ describe('测试树 ↔ 源码树：目录镜像', () => {
     expect(rotten).toEqual([])
   })
 
-  it('src/lib 与 tests/lib 目录名集合相等（按域分十组）', () => {
-    expect(dirs('tests/lib')).toEqual(dirs('packages/company-pack/src/lib'))
+  it('src/lib 与 tests/lib 目录名集合相等（按域分十组；允许可选 seams/ 公开接缝区）', () => {
+    const libTests = dirs('tests/lib').filter(name => !OPTIONAL_SEAM_DIRS.has(`tests/lib/${name}`))
+    expect(libTests).toEqual(dirs('packages/company-pack/src/lib'))
   })
 
   it('两侧顶层都不留散件（模块与 spec 都必须归组）', () => {

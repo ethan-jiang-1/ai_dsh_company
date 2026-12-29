@@ -10,7 +10,17 @@
  *   ——agent 用 read 就能看到“用户那一页”的错误（仍不写会话事件；边界见 Note）。
  */
 
+import { z } from 'zod'
 import { warnUnlessStorageBlocked, warnUnlessSyntaxError } from '../../lib/shared/error-message.ts'
+
+const clientErrorEntrySchema = z.object({
+  kind: z.enum(['error', 'rejection', 'console']),
+  message: z.string(),
+  at: z.number(),
+  stack: z.string().optional(),
+  href: z.string().optional(),
+}).loose()
+const errorRingListSchema = z.array(z.unknown())
 
 /** 一条客户端错误（JSON 可序列化，长度有界）。 */
 export interface ClientErrorEntry {
@@ -187,11 +197,14 @@ export function installErrorCapture(target: ErrorCaptureTarget, ring?: ErrorRing
     try {
       const raw = storage.getItem(ERROR_RING_PERSIST_KEY)
       const parsed: unknown = raw === null ? [] : JSON.parse(raw)
-      if (Array.isArray(parsed)) {
-        capture.restore(parsed.filter((entry): entry is ClientErrorEntry =>
-          entry !== null && typeof entry === 'object'
-          && typeof (entry as ClientErrorEntry).kind === 'string'
-          && typeof (entry as ClientErrorEntry).message === 'string'))
+      const validated = errorRingListSchema.safeParse(parsed)
+      if (validated.success) {
+        const restored: ClientErrorEntry[] = []
+        for (const item of validated.data) {
+          const entry = clientErrorEntrySchema.safeParse(item)
+          if (entry.success) restored.push(entry.data as ClientErrorEntry)
+        }
+        capture.restore(restored)
       }
     } catch (error: unknown) {
       // intentional-fallback: 坏存档按空处理（避免自激）

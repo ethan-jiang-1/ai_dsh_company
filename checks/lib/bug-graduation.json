@@ -133,6 +133,13 @@
       "testTitle": "按 DSH 0.2.2 SessionReference 契约避免 release 抛错、自愈 openState=error 并防取消写脏缓存",
       "kind": "architecture",
       "proof": "Verifies SessionReference lifecycle avoids synchronous release-while-mounted throws, heals openState=error, and avoids dirty cache writes on abort."
+    },
+    {
+      "bug": "BUG-410",
+      "test": "tests/client/ux/company-hq-round3.spec.ts",
+      "testTitle": "mounts HQ via real registerWaveS3Ux + SlotTestRuntime verifying slot lifecycle, dispose cleanup, pulse/unhydrated-title, and seat context routing",
+      "kind": "deep-seam",
+      "proof": "Replaces retired wave3-b test verifying unhydrated non-blank historical sessions suppress workspace basename fallback."
     }
   ]
 }

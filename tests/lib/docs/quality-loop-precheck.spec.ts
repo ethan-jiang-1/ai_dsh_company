@@ -208,5 +208,65 @@ describe('quality-loop-precheck (production Layer-1)', () => {
       baseline: '',
     })
     expect(vv6ColFail.map(f => f.checkId)).toEqual(['VV-P03'])
+
+    // R4-W2: cover resolveCriterionColumnIndex edge branches & table-pipe path extraction
+    expect(runQualityLoopLayer1Precheck({
+      methodPack: 'vv-plan@1.0.0',
+      artifact: [
+        'L1 L2 L3 L4',
+        '| Note | Info |',
+        '|---|---|',
+        '| a | b |',
+        '| TC ID | Covers | Level | Custom | Status |',
+        '|---|---|---|---|---|',
+        '| TC-001 | PRD-REQ-01 | L1 | 100ms | pending |',
+      ].join('\n'),
+      baseline: '',
+    })).toEqual([])
+    expect(runQualityLoopLayer1Precheck({
+      methodPack: 'vv-plan@1.0.0',
+      artifact: [
+        'L1 L2 L3 L4',
+        '| TC ID | Covers | Level | Details |',
+        '|---|---|---|---|',
+        '| TC-001 | PRD-REQ-01 | L1 | no numbers here |',
+      ].join('\n'),
+      baseline: '',
+    }).map(f => f.checkId)).toEqual(['VV-P03'])
+    expect(runQualityLoopLayer1Precheck({
+      methodPack: 'vv-plan@1.0.0',
+      artifact: [
+        'L1 L2 L3 L4',
+        '| TC-001 | PRD-REQ-01 | L1 | 10ms |',
+        '|---|---|---|',
+      ].join('\n'),
+      baseline: '',
+    })).toEqual([])
+    expect(extractQualityLoopPromptPaths([
+      '| Artifact path | `drafts/spec.md` |',
+      '| Baseline path(s) | `drafts/mrd.md` `drafts/prd.md` |',
+      '| Handoff pack | `quality-loop/handoff-r2.md` |',
+    ].join('\n'))).toEqual({
+      artifactPath: 'drafts/spec.md',
+      handoffPath: 'quality-loop/handoff-r2.md',
+      baselinePaths: ['drafts/mrd.md', 'drafts/prd.md'],
+    })
+    expect(runQualityLoopLayer1Precheck({ methodPack: 'custom@1.0.0', artifact: 'ok', baseline: '' })).toEqual([])
+    const saMissing = runQualityLoopLayer1Precheck({ methodPack: 'system-architecture@1.0.0', artifact: 'empty doc', baseline: '' })
+    expect(saMissing.map(f => f.checkId)).toContain('SA-P01')
+    expect(saMissing.map(f => f.checkId)).toContain('SA-P03')
+    expect(saMissing.map(f => f.checkId)).toContain('SA-P06')
+    const vvMissingLevel = runQualityLoopLayer1Precheck({
+      methodPack: 'vv-plan@1.0.0',
+      artifact: 'L1 L2\n| TC ID | C |\n|---|---|\n| TC-001 | 10ms |\n',
+      baseline: '',
+    })
+    expect(vvMissingLevel.map(f => f.checkId)).toContain('VV-P04')
+    expect(runQualityLoopLayer1Precheck({
+      methodPack: 'vv-plan@1.0.0',
+      artifact: 'L1 L2 L3 L4\n| TC ID |\n|---|\n| TC-001 |\n',
+      baseline: '',
+    }).map(f => f.checkId)).toEqual(['VV-P03'])
+    expect(extractQualityLoopPromptPaths('Handoff: notes.txt\n').handoffPath).toBeUndefined()
   })
 })

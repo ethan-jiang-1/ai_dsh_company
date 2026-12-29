@@ -15,6 +15,7 @@ import type { TabId } from '@deepseek-ai/dsh-client-ui-dockkit/client'
 import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { warnUnlessAbort } from '../../lib/shared/error-message.ts'
 import { Button, Tag } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { mergeAsksCapped, reconcilePendingAttention } from '../contract/attention-reconcile.ts'
 import {
   ASKS_CAP,
   STREAM_ITEM_CAP,
@@ -22,7 +23,6 @@ import {
   attentionSummary,
   attentionTone,
   hasBoundary,
-  mergeAttention,
   pendingAsks,
   streamAttentionBounded,
   type AttentionBoundaries,
@@ -311,7 +311,7 @@ export function AttentionTab(props: AttentionTabProps) {
     snapshotTruncated,
     loading: false,
     candidates: { total: sharedHistorySnap.boundary.candidatesTotal, capped: sharedHistorySnap.boundary.candidatesCapped },
-    asksCapped: Math.max(ownAsks.capped, sharedHistorySnap.boundary.asksCapped),
+    asksCapped: mergeAsksCapped(ownAsks.capped, sharedHistorySnap.boundary.asksCapped),
     window: sharedHistorySnap.boundary.window,
     failed: sharedHistorySnap.boundary.failed,
     streamError: streamError !== null,
@@ -324,7 +324,7 @@ export function AttentionTab(props: AttentionTabProps) {
     candidates: scanPlan.workspaceUnknown ? null : { total: scanPlan.candidatesTotal, capped: scanPlan.candidatesCapped },
     // BUG-1184 盲审：lead 现在同时被 follow 事件与 pageHistory 覆盖 → 同一批截断会被两个源各报一次。
     // 取 max 而非相加（hist 覆盖 lead + 其它候选，覆盖不小于 ownAsks），避免双计。
-    asksCapped: Math.max(ownAsks.capped, hist.asksCapped),
+    asksCapped: mergeAsksCapped(ownAsks.capped, hist.asksCapped),
     window: hist.window,
     failed: hist.failed,
     streamError: streamError !== null,
@@ -336,9 +336,12 @@ export function AttentionTab(props: AttentionTabProps) {
   ])
   const items = useMemo(() => {
     const snapshot = { byId, projectionsBySession }
-    return mergeAttention(scopedLive, [...ownAsks.items, ...hist.items, ...stream.items])
-      .filter(item => !excludedSet.has(item.jumpTo))
-      .filter(item => isAttentionItemInWorkspace(snapshot, item, hostCwd, catalogParents))
+    return reconcilePendingAttention({
+      live: scopedLive,
+      historyItems: [...ownAsks.items, ...hist.items, ...stream.items],
+      excludedIds: excludedSet,
+      accept: item => isAttentionItemInWorkspace(snapshot, item, hostCwd, catalogParents),
+    })
   }, [scopedLive, ownAsks, stream.items, hist, excludedSet, hostCwd, byId, projectionsBySession, catalogParents])
   const waiting = items.filter(item => item.kind !== 'completion')
   const completions = items.filter(item => item.kind === 'completion')

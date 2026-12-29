@@ -468,6 +468,10 @@ describe('First-Shot 不变量 · safeCompanyWorkspaceId 隔离与 mergeSessionP
       expect(safeCompanyWorkspaceId([{ workspaceId: 'ws-duty', path: dutyPath }], 'ws-duty')).toBeUndefined()
       expect(safeCompanyWorkspaceId(items, 'ws-owner')).toBe('ws-owner')
     }
+    expect(safeCompanyWorkspaceId([
+      null,
+      ...ownerItems,
+    ])).toBe('ws-owner')
   })
 
   it('mergeSessionProjectionValues 永不丢失仅在 live 或仅在 summary 中存在的键，且同名键 live 优先', () => {
@@ -487,12 +491,16 @@ describe('First-Shot 不变量 · safeCompanyWorkspaceId 隔离与 mergeSessionP
   // 仅检查 entry.origin === 'subagent'，漏认仅在 subagentCatalog 登记的 DSH 0.2.2+ 子会话。
   it('BUG-1049：无 origin 的 subagentCatalog 子会话在排除集与活跃公司会话判定中均被识别为子会话，普通分叉不被误判', () => {
     const byId = {
-      'std-root': { id: 'std-root', projectionValues: { agentPreset: 'standard', subagentCatalog: [{ id: 'cat-child' }] } },
+      'std-root': { id: 'std-root', projectionValues: { agentPreset: 'standard', subagentCatalog: [null, { id: 'ext-1', external: true }, { id: 'ext-2', mode: 'external' }, { id: 'cat-child' }] } },
+      'ext-1': { id: 'ext-1', parentId: 'std-root', projectionValues: { agentPreset: 'cfo' } },
+      'ext-2': { id: 'ext-2', parentId: 'std-root', projectionValues: { agentPreset: 'cfo' } },
       'cat-child': { id: 'cat-child', parentId: 'std-root', projectionValues: { agentPreset: 'ceo' } },
       'plain-fork': { id: 'plain-fork', parentId: 'std-root', projectionValues: { agentPreset: 'cfo' } },
     }
     const excluded = collectNonCompanySessionIds(byId)
     expect(excluded.has('cat-child')).toBe(true)
+    expect(excluded.has('ext-1')).toBe(false)
+    expect(excluded.has('ext-2')).toBe(false)
     expect(excluded.has('plain-fork')).toBe(false)
     // live projectionsBySession 中的 subagentCatalog 同样生效
     const byIdLive = {
@@ -582,5 +590,6 @@ describe('useSessionProjectionValues · W1A 稳定选择与合并', () => {
     const undefHost = await mount(createElement(UndefinedSessionProbe))
     expect(undefHost.textContent).toBe('null')
     expect(useLeadCompanySessionPulse(undefined, undefined, (sel: (s: unknown) => unknown) => sel(state))).toBeUndefined()
+    expect(useLeadCompanySessionPulse('' as SessionId, undefined, (sel: (s: unknown) => unknown) => sel(state))).toBeUndefined()
   })
 })

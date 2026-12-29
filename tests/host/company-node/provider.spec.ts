@@ -5,9 +5,6 @@
  * 不证明：对端值班外壳、真实双节点网络、DSH manager 发布后的取消（后续 keyless/真实场景另证）。
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
-import { repositoryRoot as ROOT } from '../../../tools/lib/core/repository-layout.ts'
 import { HUB_DUTY_CONSULT_TIMEOUT_MS } from '../../../packages/company-pack/src/host/company-node/duty-host.ts'
 import { Context } from '@deepseek-ai/cordis'
 import { mountAgentLoopTestDependencies, mountAgentLoopTestHarness } from '@deepseek-ai/dsh-agent-loop-testkit'
@@ -404,11 +401,44 @@ describe('BUG-861：Hub 已收答案不受 ack 瞬态失败影响，GET 瞬态 5
 
 // 负例留证 2026-12-21：BUG-921 —— provider 默认 120s 超时 cancel 掉 30 分钟预算的值班回合。
 describe('BUG-921：hub 模式 provider timeout 与 duty 预算对齐', () => {
-  it('BUG-921：index 的 hub 模式传 timeoutMs = HUB_DUTY_CONSULT_TIMEOUT_MS + 余量（≥ 30min）', () => {
+  it('BUG-921：hub 模式 provider timeout 与 HUB_DUTY_CONSULT_TIMEOUT_MS 对齐（≥ 30min，不被默认 120s 截断）', async () => {
     expect(HUB_DUTY_CONSULT_TIMEOUT_MS).toBeGreaterThanOrEqual(30 * 60 * 1000)
     expect(COMPANY_NODE_DEFAULT_TIMEOUT_MS).toBeLessThan(HUB_DUTY_CONSULT_TIMEOUT_MS)
-    const src = readFileSync(join(ROOT, 'packages/company-pack/src/index.ts'), 'utf8')
-    expect(src).toContain('timeoutMs: HUB_DUTY_CONSULT_TIMEOUT_MS')
+    vi.useFakeTimers()
+    try {
+      const hubFetch: CompanyHubFetch = async (url, init) => {
+        if (url === 'http://hub.test/messages' && init.method === 'POST') {
+          return new Response(JSON.stringify({ ok: true, message: { id: 'c921', state: 'pending' } }), { status: 200 })
+        }
+        if (url.startsWith('http://hub.test/messages/c921')) {
+          return await new Promise<Response>((resolve) => {
+            const onAbort = () => {
+              resolve(new Response(JSON.stringify({ ok: true, message: { id: 'c921', state: 'pending' } }), { status: 200 }))
+            }
+            if (init.signal?.aborted) onAbort()
+            else init.signal?.addEventListener('abort', onAbort, { once: true })
+          })
+        }
+        return new Response(JSON.stringify({ ok: true }), { status: 200 })
+      }
+      const provider = providerWithFetch(waitingFetch, {
+        seats: HUB_SEATS,
+        hubToken: () => 'hub-token',
+        hubFetchImpl: hubFetch,
+        timeoutMs: HUB_DUTY_CONSULT_TIMEOUT_MS,
+      })
+      const active = await provider.start(makeRequest())
+      let settled = false
+      void active.result.then(() => { settled = true })
+      await vi.advanceTimersByTimeAsync(COMPANY_NODE_DEFAULT_TIMEOUT_MS + 10_000)
+      expect(settled).toBe(false)
+      const disposePromise = active.dispose()
+      await vi.runAllTimersAsync()
+      await disposePromise
+      await active.result
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })
 

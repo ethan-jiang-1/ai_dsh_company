@@ -177,17 +177,39 @@ export function clientDomainOf(clientRel: string): string {
   return index === -1 ? '' : rel.slice(0, index)
 }
 
+export interface LayerImportEdge {
+  readonly from: string
+  readonly to: string
+}
+
+export interface SubdomainCouplingLimits {
+  readonly maxCrossEdges: number
+  readonly maxBiPairs: number
+}
+
+export interface SubdomainCouplingSummary {
+  readonly crossEdges: number
+  readonly biPairs: readonly string[]
+  readonly problems: string[]
+}
+
+/** Resolve a relative import originating inside `src/<layer>/<layerRel>` back to a `<layer>`-relative path. */
+export function resolveLayerTarget(layer: string, layerRel: string, specifier: string): string | null {
+  const clean = String(specifier.split('?')[0])
+  if (!clean.startsWith('.')) return null
+  const prefix = `${layer}/`
+  const fromSrc = posix.normalize(posix.join(posix.dirname(`${prefix}${layerRel}`), clean))
+  if (!fromSrc.startsWith(prefix)) return null
+  const target = fromSrc.slice(prefix.length)
+  return target === '' || target === '.' || target === '..' || target.startsWith('../') ? null : target
+}
+
 /**
  * Resolve a relative import originating inside `src/client/<clientRel>` back to a `src/client/`-relative path,
  * catching `../../client/<sibling>/...` re-entry paths (BUG-1054). Returns null if target exits `src/client/`.
  */
 export function resolveClientTarget(clientRel: string, specifier: string): string | null {
-  const clean = String(specifier.split('?')[0])
-  if (!clean.startsWith('.')) return null
-  const fromSrc = posix.normalize(posix.join(posix.dirname(`client/${clientRel}`), clean))
-  if (!fromSrc.startsWith('client/')) return null
-  const target = fromSrc.slice('client/'.length)
-  return target === '' || target === '.' || target === '..' || target.startsWith('../') ? null : target
+  return resolveLayerTarget('client', clientRel, specifier)
 }
 
 /**
@@ -215,13 +237,14 @@ export function clientDomainEdge(
 }
 
 /**
- * 检测 `src/client/` 内文件级有向引用环（Tarjan SCC）：任何强连通分量 ≥ 2 个节点（或自环）即报错。
+ * 检测指定源码层内文件级有向引用环（Tarjan SCC）：任何强连通分量 ≥ 2 个节点（或自环）即报错。
  */
-export function findClientImportCycles(
-  clientFiles: readonly string[],
-  edges: readonly { readonly from: string; readonly to: string }[],
+export function findLayerImportCycles(
+  layerName: string,
+  layerFiles: readonly string[],
+  edges: readonly LayerImportEdge[],
 ): string[] {
-  const nodes = [...new Set(clientFiles.map(path => posix.normalize(path)))].sort()
+  const nodes = [...new Set(layerFiles.map(path => posix.normalize(path)))].sort()
   const nodeSet = new Set(nodes)
   const resolveNode = (raw: string): string | undefined => {
     const normalized = posix.normalize(raw.split('?')[0] ?? raw)
@@ -280,11 +303,87 @@ export function findClientImportCycles(
     if (!index.has(node)) visit(node)
   }
 
-  const problems = [...new Set(selfLoops)].sort().map(node => `client 自环依赖：${node} ↔ ${node}`)
+  const problems = [...new Set(selfLoops)].sort().map(node => `${layerName} 自环依赖：${node} ↔ ${node}`)
   for (const comp of sccs.sort((a, b) => String(a[0]).localeCompare(String(b[0])))) {
-    problems.push(`client 循环依赖：${comp.join(' ↔ ')}`)
+    problems.push(`${layerName} 循环依赖：${comp.join(' ↔ ')}`)
   }
   return problems
+}
+
+/**
+ * 检测 `src/client/` 内文件级有向引用环（Tarjan SCC）：任何强连通分量 ≥ 2 个节点（或自环）即报错。
+ */
+export function findClientImportCycles(
+  clientFiles: readonly string[],
+  edges: readonly LayerImportEdge[],
+): string[] {
+  return findLayerImportCycles('client', clientFiles, edges)
+}
+
+/**
+ * 统计指定层（`host`/`lib`）跨子域引用边数与双向耦合子域对，并按非递增棘轮判红。
+ */
+export function evaluateSubdomainCoupling(
+  layerName: string,
+  edges: readonly LayerImportEdge[],
+  limits: SubdomainCouplingLimits,
+): SubdomainCouplingSummary {
+  let crossEdges = 0
+  const directedPairs = new Set<string>()
+  for (const { from, to } of edges) {
+    const fromDomain = clientDomainOf(from)
+    const toDomain = clientDomainOf(to)
+    if (fromDomain === '' || toDomain === '' || fromDomain === toDomain) continue
+    crossEdges += 1
+    directedPairs.add(`${fromDomain}->${toDomain}`)
+  }
+  const biPairs: string[] = []
+  for (const pair of directedPairs) {
+    const [a, b] = pair.split('->')
+    if (a !== undefined && b !== undefined && a < b && directedPairs.has(`${b}->${a}`)) {
+      biPairs.push(`${a}<->${b}`)
+    }
+  }
+  biPairs.sort()
+  const problems: string[] = []
+  if (crossEdges > limits.maxCrossEdges) {
+    problems.push(`${layerName} 跨子域耦合边 ${String(crossEdges)} 超出棘轮上限 ${String(limits.maxCrossEdges)}（收口跨子域依赖）`)
+  }
+  if (biPairs.length > limits.maxBiPairs) {
+    problems.push(`${layerName} 双向耦合子域对 ${String(biPairs.length)}（${biPairs.join(', ')}）超出棘轮上限 ${String(limits.maxBiPairs)}`)
+  }
+  return { crossEdges, biPairs, problems }
+}
+
+/**
+ * 统计 `src/client/contract/` 中缺乏内部 `contract/` 消费者且跨域消费者 ≤1 个的疑似单域文件。
+ */
+export function findSingleDomainContractFiles(
+  clientFiles: readonly string[],
+  edges: readonly LayerImportEdge[],
+): string[] {
+  const contractFiles = clientFiles.filter(file => file.startsWith('contract/')).sort()
+  const stemToContract = new Map<string, string>()
+  const extConsumers = new Map<string, Set<string>>()
+  const internalConsumers = new Set<string>()
+  for (const file of contractFiles) {
+    stemToContract.set(file, file)
+    stemToContract.set(file.replace(/\.[^.]+$/u, ''), file)
+    extConsumers.set(file, new Set())
+  }
+  for (const { from, to } of edges) {
+    if (!to.startsWith('contract/')) continue
+    const norm = posix.normalize(to.split('?')[0] ?? to)
+    const resolved = stemToContract.get(norm) ?? stemToContract.get(norm.replace(/\.[^.]+$/u, ''))
+    if (resolved === undefined) continue
+    const fromDomain = clientDomainOf(from)
+    if (fromDomain === 'contract') {
+      internalConsumers.add(resolved)
+    } else {
+      extConsumers.get(resolved)?.add(fromDomain === '' ? '(root)' : fromDomain)
+    }
+  }
+  return contractFiles.filter(file => !internalConsumers.has(file) && (extConsumers.get(file)?.size ?? 0) <= 1)
 }
 
 /**

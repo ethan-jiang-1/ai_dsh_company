@@ -9,7 +9,7 @@
 > [fuzz](../../notes/implemented/architecture/2026-11-23-fuzz-bounded-differential-guards.md) ·
 > [l1](../../notes/implemented/architecture/2026-12-23-l1-structural-subtraction-and-legacy-deletion.md) ·
 > [schema](../../notes/implemented/architecture/2026-12-26-left-end-schema-single-source-and-write-safety.md) ·
-> [w1](../../notes/implemented/architecture/2026-12-28-wave1-client-host-seam-deepening.md) · [r3-w0](../../notes/implemented/architecture/2026-12-29-r3-host-tool-factory-and-trace.md)。
+> [w1](../../notes/implemented/architecture/2026-12-28-wave1-client-host-seam-deepening.md) · [r3-w0](../../notes/implemented/architecture/2026-12-29-r3-host-tool-factory-and-trace.md) · [r4-w2](../../notes/implemented/architecture/2026-12-29-r4-deep-module-boundaries-cultivation-codec-and-seams.md)。
 
 ## 1. 分层与依赖方向
 

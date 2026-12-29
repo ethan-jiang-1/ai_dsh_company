@@ -63,8 +63,7 @@ function matchIds(text: string): Set<string> {
 }
 
 function interfaceFieldFinding(lines: readonly string[]): string | null {
-  for (let i = 0; i < lines.length; i += 1) {
-    const line = lines[i] ?? ''
+  for (const [i, line] of lines.entries()) {
     if (!/^\s*[-*]\s*\*\*`?IF-[A-Z0-9-]+`?\*\*/.test(line) && !/^\s*[-*]\s*`?IF-[A-Z0-9-]+`?\s*[:：]/.test(line)) continue
     const block: string[] = []
     for (let j = i + 1; j < lines.length; j += 1) {
@@ -195,8 +194,8 @@ function resolveCriterionColumnIndex(lines: readonly string[]): number | undefin
   const criterionHeaderRe = /reproducible|criteri|验收|指标|阈值|判据|measure|pass\s*condition/i
   const statusHeaderRe = /^status$|^状态$/i
   const separatorRowRe = /^\|\s*[-:]+[\s|:-]*$/
-  for (let i = 0; i < lines.length; i += 1) {
-    const line = (lines[i] ?? '').trim()
+  for (const [i, rawLine] of lines.entries()) {
+    const line = rawLine.trim()
     if (!line.startsWith('|')) continue
     const nextLine = (lines[i + 1] ?? '').trim()
     if (!separatorRowRe.test(nextLine)) continue

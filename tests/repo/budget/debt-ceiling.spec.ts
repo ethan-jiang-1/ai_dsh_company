@@ -33,9 +33,10 @@ import { INLINE_EXEMPTION_REGISTRY, inlineExemptionValues } from '../../../tools
 // 2026-12-27 S3 收紧盈余与退役误报：退役 srcFailOpenUndefined（92.3%–96.2% FP）；
 // srcAsUnknownAs 24->23、srcRecordUnknown 51->48、srcSilentCatchReturn 51->49、testAsNever 400->382、unknownCast 183->182。
 /** 计数型 metric：file → count，聚合量上限。 */
+// 2026-12-29 R4-W2：15 处高危 JSON 边界补 Zod safeParse 后收紧 srcAsUnknownAs 23->21、srcRecordUnknown 48->38。
 const STATIC_AUDIT_CEILINGS = {
-  srcAsUnknownAs: 23,
-  srcRecordUnknown: 48,
+  srcAsUnknownAs: 21,
+  srcRecordUnknown: 38,
   srcSilentCatchReturn: 49,
   srcUnfilteredFallbackCatch: 105,
   testAsNever: 382,
@@ -51,12 +52,13 @@ const STATIC_AUDIT_LIST_CEILINGS = {
 } as const
 const UNKNOWN_CAST_CEILING = 182
 const COVERAGE_EXEMPTION_CEILING = 4
-/** 覆盖率 v2 域加权地板总和 + 安全关键单钉地板总和下限（2026-12-29 R3 Wave 1 从 414 逐文件迁移至 46 域 + 12 安全单钉，
- *  消除“为凑逐文件地板把私有 helper 导出为新模块”的反激励；安全关键文件单钉防辛普森悖论）。
- *  2026-12-29 R3：锁定 company-host-tool.ts 为第 13 个安全单钉（98.36/94.38），并收紧全部域与单钉地板总和。 */
+/** 覆盖率 v2 尺度无关域地板（域数/均值/最差域）+ 安全关键单钉地板（R4-W2 移除脆性 46 域原始求和）。 */
 const COVERAGE_DOMAIN_MINIMUMS = {
-  statements: 4368.84,
-  branches: 4156.03,
+  minDomainCount: 46,
+  meanStatements: 94.97,
+  meanBranches: 90.34,
+  minDomainStatements: 69.79,
+  minDomainBranches: 75.78,
 } as const
 const COVERAGE_PINNED_MINIMUMS = {
   statements: 1256.66,
@@ -69,8 +71,8 @@ const SUPPRESSION_CEILINGS = {
   // 2026-12-27 S3：统一 6 处 IME keyCode 229 到 src/client/contract/ime.ts，oxlint-disable-next-line 8->2。
   'oxlint-disable-next-line': 2,
   'eslint-disable-next-line': 4,
-  // 2026-12-29 R3 Wave 2D：tests/client/locales-params.spec.ts 新增 2 条 StrictCompanyT 参数名/缺参编译期负例，@ts-expect-error 7->9（src/ 仍为 0）。
-  '@ts-expect-error': 9,
+  // 2026-12-29 R4-W2：移除零生产调用的 StrictCompanyT 及 2 条编译期负例，@ts-expect-error 9->7（src/ 仍为 0）。
+  '@ts-expect-error': 7,
   '@ts-ignore': 0,
   // +1（2026-12-14）：verdict 头行解析的审计孪生 `tools/lib/company/quality-loop.ts` 不能 import
   // `src/lib`（keyless seam 禁跨面依赖），只能同语义孪生；三解析器 parity spec 钉死。
@@ -335,10 +337,17 @@ describe('债务天花板（只降不升）', () => {
     expect(((coverage.exemptions ?? []) as unknown[]).length).toBeLessThanOrEqual(COVERAGE_EXEMPTION_CEILING)
     expect(coverage.version).toBe(2)
     const domainFloors = Object.values((coverage.domains ?? {}) as Json)
-    const domStatements = domainFloors.reduce<number>((sum, entry) => sum + Number((entry as Json).statements ?? 0), 0)
-    const domBranches = domainFloors.reduce<number>((sum, entry) => sum + Number((entry as Json).branches ?? 0), 0)
-    expect(domStatements, `域加权覆盖地板总和从下限 ${COVERAGE_DOMAIN_MINIMUMS.statements} 降到 ${domStatements}`).toBeGreaterThanOrEqual(COVERAGE_DOMAIN_MINIMUMS.statements)
-    expect(domBranches, `域加权分支地板总和从下限 ${COVERAGE_DOMAIN_MINIMUMS.branches} 降到 ${domBranches}`).toBeGreaterThanOrEqual(COVERAGE_DOMAIN_MINIMUMS.branches)
+    expect(domainFloors.length, `覆盖域数量低于下限 ${String(COVERAGE_DOMAIN_MINIMUMS.minDomainCount)}`).toBeGreaterThanOrEqual(COVERAGE_DOMAIN_MINIMUMS.minDomainCount)
+    const stmtValues = domainFloors.map(entry => Number((entry as Json).statements ?? 0))
+    const branchValues = domainFloors.map(entry => Number((entry as Json).branches ?? 0))
+    const meanStmt = stmtValues.reduce((sum, v) => sum + v, 0) / Math.max(1, stmtValues.length)
+    const meanBranch = branchValues.reduce((sum, v) => sum + v, 0) / Math.max(1, branchValues.length)
+    const minStmt = Math.min(...stmtValues)
+    const minBranch = Math.min(...branchValues)
+    expect(meanStmt, `域语句覆盖均值从 ${String(COVERAGE_DOMAIN_MINIMUMS.meanStatements)} 降到 ${meanStmt.toFixed(2)}`).toBeGreaterThanOrEqual(COVERAGE_DOMAIN_MINIMUMS.meanStatements)
+    expect(meanBranch, `域分支覆盖均值从 ${String(COVERAGE_DOMAIN_MINIMUMS.meanBranches)} 降到 ${meanBranch.toFixed(2)}`).toBeGreaterThanOrEqual(COVERAGE_DOMAIN_MINIMUMS.meanBranches)
+    expect(minStmt, `最差域语句覆盖从 ${String(COVERAGE_DOMAIN_MINIMUMS.minDomainStatements)} 降到 ${minStmt.toFixed(2)}`).toBeGreaterThanOrEqual(COVERAGE_DOMAIN_MINIMUMS.minDomainStatements)
+    expect(minBranch, `最差域分支覆盖从 ${String(COVERAGE_DOMAIN_MINIMUMS.minDomainBranches)} 降到 ${minBranch.toFixed(2)}`).toBeGreaterThanOrEqual(COVERAGE_DOMAIN_MINIMUMS.minDomainBranches)
     const pinnedFloors = Object.values((coverage.pinnedFiles ?? {}) as Json)
     expect(pinnedFloors.length).toBeGreaterThanOrEqual(COVERAGE_MIN_PINNED_FILES)
     const pinStatements = pinnedFloors.reduce<number>((sum, entry) => sum + Number((entry as Json).statements ?? 0), 0)

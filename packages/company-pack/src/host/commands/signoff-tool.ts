@@ -42,8 +42,7 @@ import { registerLocalizedRegistration } from './localized-command.ts'
 import { renderJsonToolResult } from '../fs/tool-output-sanitizer.ts'
 import { defineCompanyHostTool, hostToolWriteBlockReason, resolveHostToolWorkspace } from '../shared/company-host-tool.ts'
 import { readCompanyText, writeCompanyAtomic } from '../run-bundle/company-root.ts'
-import { targetWorkspaceWriteBlockReason } from '../run-bundle/bundle-manifest.ts'
-import { companyWriteBlockReason, companyWriteBlockReasonEn } from '../run-bundle/write-gate.ts'
+import { companyWriteBlockReason } from '../run-bundle/write-gate.ts'
 import { resolveCompanySessionRoot } from '../workspace/session-company-root.ts'
 
 export interface SignoffHubCollaboration {
@@ -272,13 +271,6 @@ export function registerSignoffTool(ctx: Context, options: {
           const pair = signoffSubagentBlockedPair()
           return { decision: 'unavailable', note: text(pair.zh, pair.en) }
         }
-        const globalBlocked = companyWriteBlockReason()
-        if (globalBlocked !== null) {
-          return {
-            decision: 'unavailable',
-            note: text(globalBlocked, `Company data writes are paused: ${companyWriteBlockReasonEn() ?? globalBlocked}`),
-          }
-        }
         const role = composedPresetOf(exec.agent.ctx) ?? ''
         const isDuty = sessionIdOf(exec.agent).startsWith('duty-')
         const rawCwd = sessionHeaderCwd(exec.agent)
@@ -288,12 +280,6 @@ export function registerSignoffTool(ctx: Context, options: {
             bootWorkspace: options.workspace,
           }).root
           : undefined
-        if (root !== undefined) {
-          const blocked = targetWorkspaceWriteBlockReason(root)
-          if (blocked !== null) {
-            return { decision: 'unavailable', note: text(blocked.zh, blocked.en) }
-          }
-        }
         let extractedSlug: string | undefined
         let matched: SignoffRequestEntry | undefined
         if (root !== undefined) {

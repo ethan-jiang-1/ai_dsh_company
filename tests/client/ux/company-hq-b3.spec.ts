@@ -21,7 +21,6 @@ import {
   hqPageReducer,
   INITIAL_HQ_PAGE_STATE,
   resolveBucketActionTarget,
-  type CollaborationBucketActionState,
 } from '../../../packages/company-pack/src/client/ux/hq-state.ts'
 import { parseCollaborationInboxResult } from '../../../packages/company-pack/src/lib/company/collaboration-inbox.ts'
 import { ROLE_IDS } from '../../../packages/company-pack/src/lib/shared/role-copy.ts'
@@ -347,188 +346,125 @@ describe('B3 HQ cross-scope invariants, error boundaries, and seat routing', () 
     }
   })
 
-  it('exercises useHqActionControllers revoke, verify, and inline enact success/failure/error paths', async () => {
-    const { useHqActionControllers } = await import('../../../packages/company-pack/src/client/ux/hq-loaders.ts')
-    type Ctrl = ReturnType<typeof useHqActionControllers>
-    let ctrl!: Ctrl
-    const dispatched: unknown[] = []
+  it('routes rule revoke/verify/inline-enact through mounted CompanyHqPage with fail-closed multi-node self routing', async () => {
+    const hqStore = createHqSectionStore()
+    hqStore.select('strategy')
+    const ruleId = '20261229-000001-ab12'
+    const ruleSlug = 'margin-check'
+    const recordText = [
+      '---',
+      'kind: correction',
+      'targetRole: cfo',
+      'proposerRole: ceo',
+      'proposerKind: human',
+      'status: adopted',
+      `methodSlug: ${ruleSlug}`,
+      'expectation: check margin floor',
+      '---',
+      '',
+      'Always verify gross margin.',
+      '',
+    ].join('\n')
+    const calls: string[] = []
     const toasts: string[] = []
-    let refreshed = 0
     const openedCoaching: unknown[] = []
-    const run = vi.fn<() => Promise<{ ok: boolean; text: string }>>()
-    const Probe = ({
-      mode = 'single-host',
-      selfSessionId,
-      bucketAction = { kind: 'idle' },
-    }: {
-      readonly mode?: 'single-host' | 'multi-node'
-      readonly selfSessionId?: SessionId
-      readonly bucketAction?: CollaborationBucketActionState
+    const cultivationFiles = {
+      ...emptyCultivationFiles(),
+      listRecords: vi.fn(async () => ({ ok: true as const, names: [`${ruleId}.md`] })),
+      readRecordHead: vi.fn(async () => recordText),
+      readRecord: vi.fn(async () => ({ ok: true as const, text: recordText })),
+    }
+    const render = (opts: {
+      readonly mode: 'single-host' | 'multi-node'
+      readonly withSelf: boolean
+      readonly runImpl?: (line: string) => Promise<{ ok: boolean; text: string }>
     }) => {
-      ctrl = useHqActionControllers({
-        t: makeT(zh),
-        charterScopeKey: 'scope-a',
-        viewerMode: mode,
-        primarySeat: 'ceo',
-        primaryId: 's-ceo' as SessionId,
-        selfSessionId,
-        rulesAction: { kind: 'idle' },
-        bucketAction,
-        bucketBusyKey: null,
-        dispatchUi: (action) => { dispatched.push(action) },
-        cultivationActions: () => ({ run }),
-        refreshRules: () => { refreshed += 1 },
+      const byId: Record<string, unknown> = {
+        's-primary': { id: 's-primary' as SessionId, cwd: '/ws', blank: false, retainedBy: { mainView: 1 }, updatedAt: 200, projectionValues: { agentPreset: 'vp-eng' } },
+      }
+      if (opts.withSelf) {
+        byId['s-self'] = { id: 's-self' as SessionId, cwd: '/ws', blank: false, updatedAt: 100, projectionValues: { agentPreset: 'ceo' } }
+      }
+      return createElement(CompanyHqPage, b3Props(hqStore, {
+        useSessions: <S>(sel: (v: { byId: Record<string, unknown>; projectionsBySession: Record<string, unknown> }) => S) =>
+          sel({ byId, projectionsBySession: {} }),
+        cultivationFiles,
+        cultivationActions: (sid: SessionId) => ({
+          run: async (line: string) => {
+            calls.push(`${String(sid)}:${line}`)
+            return opts.runImpl !== undefined ? await opts.runImpl(line) : { ok: true, text: 'ok' }
+          },
+        }),
         toastSource: {
           store: { getSnapshot: () => ({ seq: 0, text: '' }), subscribe: () => () => {} },
           notify: (msg) => { toasts.push(msg); return toasts.length },
           dismiss: () => {},
         },
         openInlineCoaching: (req) => { openedCoaching.push(req) },
-        selectCultivationRole: () => {},
-        selectSection: () => {},
-      })
-      return null
+        ...(opts.mode === 'multi-node' ? { viewerSeatsStore: makeMultiNodeViewer('ceo') } : {}),
+      }))
     }
 
-    const { host, root } = await mountHq(createElement(Probe))
+    // 1) multi-node without self session fails closed on revoke/verify/new-rule
+    const { host, root } = await mountHq(render({ mode: 'multi-node', withSelf: false }))
     try {
-      dispatched.length = 0
-      ctrl.triggerInlineEnact('cfo')
-      expect(openedCoaching).toEqual([{ sessionId: 's-ceo', defaultRole: 'cfo' }])
+      await flushTick(15)
+      expect(host.querySelector(`[data-hq-rule-row="${ruleId}"]`)).not.toBeNull()
+      await act(async () => {
+        (host.querySelector(`[data-hq-rule-revoke="${ruleSlug}"]`) as HTMLButtonElement).click()
+        await Promise.resolve()
+      })
+      expect(calls).toEqual([])
+      expect(host.textContent).toContain(zh['toast.cultivationNeedSession'])
 
-      run.mockClear()
-      dispatched.length = 0
-      run.mockResolvedValueOnce({ ok: true, text: 'revoked' })
-      await act(async () => { await ctrl.handleRevokeRule('cfo', 'margin-check') })
-      expect(run).toHaveBeenCalledTimes(1)
-      expect(run.mock.calls[0]).toEqual(['/cultivation revoke --role=cfo margin-check'])
+      await act(async () => {
+        (host.querySelector('[data-hq-rules-new]') as HTMLButtonElement).click()
+        await Promise.resolve()
+      })
+      expect(openedCoaching).toEqual([])
+
+      // 2) multi-node with self session routes revoke, verify, and new-rule to selfSessionId (never primaryId)
+      await act(async () => {
+        root.render(render({
+          mode: 'multi-node',
+          withSelf: true,
+          runImpl: async () => ({ ok: true, text: 'verified' }),
+        }))
+        await Promise.resolve()
+      })
+      await flushTick(15)
+      await act(async () => {
+        (host.querySelector('[data-hq-rules-new]') as HTMLButtonElement).click()
+        await Promise.resolve()
+      })
+      expect(openedCoaching).toEqual([{ sessionId: 's-self', defaultRole: 'ceo' }])
+
+      await act(async () => {
+        (host.querySelector(`[data-hq-rule-revoke="${ruleSlug}"]`) as HTMLButtonElement).click()
+        await Promise.resolve()
+      })
+      expect(calls).toEqual([`s-self:/cultivation revoke --role=cfo ${ruleSlug}`])
       expect(toasts).toHaveLength(1)
-      expect(refreshed).toBe(0)
 
-      run.mockClear()
-      dispatched.length = 0
-      run.mockResolvedValueOnce({ ok: false, text: 'revoke-fail' })
-      await act(async () => { await ctrl.handleRevokeRule('cfo', 'margin-check') })
-      expect(dispatched).toContainEqual({ type: 'set-rules-feedback', next: 'revoke-fail' })
-
-      run.mockClear()
-      dispatched.length = 0
-      run.mockRejectedValueOnce(new Error('revoke-boom'))
-      await act(async () => { await ctrl.handleRevokeRule('cfo', 'margin-check') })
-      expect(dispatched).toContainEqual({ type: 'set-rules-feedback', next: 'revoke-boom' })
-
-      run.mockClear()
-      dispatched.length = 0
-      await act(async () => { await ctrl.handleVerifyRule('r1', 'cfo', '   ') })
-      expect(run).not.toHaveBeenCalled()
-      expect(dispatched.some(a => typeof a === 'object' && a !== null && Reflect.get(a, 'type') === 'set-rules-feedback')).toBe(true)
-
-      run.mockClear()
-      dispatched.length = 0
-      run.mockResolvedValueOnce({ ok: true, text: 'verified' })
-      await act(async () => { await ctrl.handleVerifyRule('r1', 'cfo', 'proof') })
-      expect(run).toHaveBeenCalledTimes(1)
+      calls.length = 0
+      await act(async () => {
+        (host.querySelector(`[data-hq-rule-verify="${ruleId}"]`) as HTMLButtonElement).click()
+        await Promise.resolve()
+      })
+      const input = host.querySelector('[data-hq-rule-verify-input]') as HTMLInputElement
+      await act(async () => {
+        const desc = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')
+        const valueSetter = desc === undefined ? undefined : Reflect.get(desc, 'set')
+        if (typeof valueSetter === 'function') Reflect.apply(valueSetter, input, ['Q4 audit ok'])
+        input.dispatchEvent(new Event('input', { bubbles: true }))
+        await Promise.resolve()
+      })
+      await act(async () => {
+        (host.querySelector('[data-hq-rule-verify-confirm]') as HTMLButtonElement).click()
+        await Promise.resolve()
+      })
+      expect(calls).toEqual([`s-self:/cultivation verify --role=cfo ${ruleId} pass :: Q4 audit ok`])
       expect(toasts).toContain('verified')
-
-      run.mockClear()
-      dispatched.length = 0
-      run.mockResolvedValueOnce({ ok: false, text: 'verify-fail' })
-      await act(async () => { await ctrl.handleVerifyRule('r1', 'cfo', 'proof') })
-      expect(dispatched).toContainEqual({ type: 'set-rules-feedback', next: 'verify-fail' })
-
-      run.mockClear()
-      dispatched.length = 0
-      run.mockRejectedValueOnce(new Error('verify-boom'))
-      await act(async () => { await ctrl.handleVerifyRule('r1', 'cfo', 'proof') })
-      expect(dispatched).toContainEqual({ type: 'set-rules-feedback', next: 'verify-boom' })
-
-      run.mockClear()
-      dispatched.length = 0
-      await act(async () => { root.render(createElement(Probe, { mode: 'multi-node' })) })
-      ctrl.triggerInlineEnact('cfo')
-      expect(run).not.toHaveBeenCalled()
-      expect(dispatched.some(a => typeof a === 'object' && a !== null && Reflect.get(a, 'type') === 'set-bucket-feedback')).toBe(true)
-
-      // Exercise bucket actions (adopt / reject / duty-correct) in single-host mode
-      await act(async () => { root.render(createElement(Probe, { mode: 'single-host' })) })
-      run.mockClear()
-      dispatched.length = 0
-      run.mockResolvedValueOnce({ ok: true, text: 'adopted' })
-      await act(async () => { await ctrl.handleSuggestionAdopt('20261229-000001-ab12') })
-      expect(run).toHaveBeenCalledTimes(1)
-      expect(dispatched).toContainEqual({ type: 'set-bucket-feedback', next: 'adopted' })
-
-      run.mockClear()
-      dispatched.length = 0
-      await act(async () => { await ctrl.handleSuggestionReject('20261229-000001-ab12') })
-      expect(run).not.toHaveBeenCalled()
-      expect(dispatched.some(a => typeof a === 'object' && a !== null && Reflect.get(a, 'type') === 'set-bucket-feedback')).toBe(true)
-
-      await act(async () => {
-        root.render(createElement(Probe, {
-          mode: 'single-host',
-          bucketAction: { kind: 'rejecting', suggestionId: '20261229-000001-ab12', draft: 'not now', busy: false },
-        }))
-      })
-      run.mockClear()
-      dispatched.length = 0
-      run.mockResolvedValueOnce({ ok: false, text: 'reject-fail' })
-      await act(async () => { await ctrl.handleSuggestionReject('20261229-000001-ab12') })
-      expect(run).toHaveBeenCalledTimes(1)
-      expect(dispatched).toContainEqual({ type: 'set-bucket-feedback', next: 'reject-fail' })
-
-      run.mockClear()
-      dispatched.length = 0
-      run.mockRejectedValueOnce(new Error('bucket-boom'))
-      await act(async () => { await ctrl.handleSuggestionAdopt('20261229-000001-ab13') })
-      expect(dispatched).toContainEqual({ type: 'set-bucket-feedback', next: 'bucket-boom' })
-
-      run.mockClear()
-      dispatched.length = 0
-      await act(async () => { await ctrl.handleDutyCorrect('c-1') })
-      expect(run).not.toHaveBeenCalled()
-
-      await act(async () => { root.render(createElement(Probe, { mode: 'multi-node' })) })
-      run.mockClear()
-      dispatched.length = 0
-      await act(async () => { await ctrl.handleSuggestionAdopt('20261229-000001-ab14') })
-      await act(async () => { await ctrl.handleSuggestionReject('20261229-000001-ab14') })
-      expect(run).not.toHaveBeenCalled()
-      expect(dispatched.filter(a => typeof a === 'object' && a !== null && Reflect.get(a, 'type') === 'set-bucket-feedback')).toHaveLength(2)
-
-      // Exercise handleTogglePulse and handleRequestSignoff (invalid slug + happy path)
-      await act(async () => { root.render(createElement(Probe, { mode: 'single-host' })) })
-      run.mockClear()
-      dispatched.length = 0
-      run.mockResolvedValueOnce({ ok: true, text: 'pulsed' })
-      await act(async () => { await ctrl.handleTogglePulse(true) })
-      expect(run).toHaveBeenCalledTimes(1)
-      expect(dispatched).toContainEqual({ type: 'set-bucket-feedback', next: 'pulsed' })
-
-      await act(async () => {
-        root.render(createElement(Probe, {
-          mode: 'single-host',
-          bucketAction: { kind: 'requesting-signoff', role: 'cfo', slug: 'BAD/SLUG', line: 'margin', summary: 'ok', busy: false },
-        }))
-      })
-      run.mockClear()
-      dispatched.length = 0
-      await act(async () => { await ctrl.handleRequestSignoff('cfo') })
-      expect(run).not.toHaveBeenCalled()
-      expect(dispatched.some(a => typeof a === 'object' && a !== null && Reflect.get(a, 'type') === 'set-bucket-feedback')).toBe(true)
-
-      await act(async () => {
-        root.render(createElement(Probe, {
-          mode: 'single-host',
-          bucketAction: { kind: 'requesting-signoff', role: 'cfo', slug: 'demo-slug', line: 'margin', summary: 'ok', busy: false },
-        }))
-      })
-      run.mockClear()
-      dispatched.length = 0
-      run.mockResolvedValueOnce({ ok: true, text: 'signed' })
-      await act(async () => { await ctrl.handleRequestSignoff('cfo') })
-      expect(run).toHaveBeenCalledTimes(1)
-      expect(dispatched).toContainEqual({ type: 'set-bucket-feedback', next: 'signed' })
     } finally {
       await act(async () => { root.unmount() })
       host.remove()

@@ -2230,6 +2230,32 @@ describe('compliance-guards quality_loop_verify Layer-1 mechanical precheck (R3 
         name: 'quality_loop_verify',
         arguments: { name: 'vv-checker', prompt: 'method: vv-plan@1.0.0\nartifact: deliverables/missing.md' },
       }, { cwd: ws, bootWorkspace: '   ' })).toContain('L1-ARTIFACT-UNREADABLE')
+      // R4-W2 coverage: handoff missing/unsafe/no-artifact, baseline missing/unsafe, and symlink/escape paths
+      expect(evaluateCompanyComplianceGuard('vp-eng', {
+        name: 'quality_loop_verify',
+        arguments: { name: 'arch-checker', prompt: 'method: system-architecture@1.0.0\nHandoff: deliverables/no-such-handoff.md' },
+      }, { cwd: ws })).toContain('L1-HANDOFF-UNREADABLE')
+      expect(evaluateCompanyComplianceGuard('vp-eng', {
+        name: 'quality_loop_verify',
+        arguments: { name: 'arch-checker', prompt: 'method: system-architecture@1.0.0\nHandoff: ../outside-handoff.md' },
+      }, { cwd: ws })).toContain('L1-HANDOFF-UNREADABLE')
+      writeFileSync(join(ws, 'deliverables/empty-handoff.md'), '# Handoff\nNo artifact link declared.\n')
+      expect(evaluateCompanyComplianceGuard('vp-eng', {
+        name: 'quality_loop_verify',
+        arguments: { name: 'arch-checker', prompt: 'method: system-architecture@1.0.0\nHandoff: deliverables/empty-handoff.md' },
+      }, { cwd: ws })).toContain('L1-MISSING-ARTIFACT')
+      expect(evaluateCompanyComplianceGuard('vp-eng', {
+        name: 'quality_loop_verify',
+        arguments: { name: 'arch-checker', prompt: 'method: system-architecture@1.0.0\nartifact: ../outside.md' },
+      }, { cwd: ws })).toContain('L1-ARTIFACT-UNREADABLE')
+      expect(evaluateCompanyComplianceGuard('vp-eng', {
+        name: 'quality_loop_verify',
+        arguments: { name: 'arch-checker', prompt: 'method: system-architecture@1.0.0\nartifact: deliverables/good.md\nbaseline: baseline/missing.md' },
+      }, { cwd: ws })).toContain('L1-BASELINE-UNREADABLE')
+      expect(evaluateCompanyComplianceGuard('vp-eng', {
+        name: 'quality_loop_verify',
+        arguments: { name: 'arch-checker', prompt: 'method: system-architecture@1.0.0\nartifact: deliverables/good.md\nbaseline: ../outside-base.md' },
+      }, { cwd: ws })).toContain('L1-BASELINE-UNREADABLE')
     } finally {
       rmSync(ws, { recursive: true, force: true })
     }

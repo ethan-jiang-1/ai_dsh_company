@@ -392,4 +392,20 @@ describe('B3-a · 校验文案不再错用 workTooLong / bodyEmpty', () => {
     expect(resolveDraftProblem(draft.problem, 'zh')).toBe(CULTIVATION_COPY.problemContextTokenInvalid)
     expect(resolveDraftProblem(draft.problem, 'zh')).not.toContain('正文不能为空')
   })
+
+  it('covers poisoned toString renderThrown, empty/invalid verify/revoke roles, and malformed draft codes', async () => {
+    const { renderThrown } = await import('../../../packages/company-pack/src/client/contract/cultivation-actions.ts')
+    const poisoned = { toString() { throw new TypeError('cannot convert') } }
+    expect(renderThrown(poisoned, 'en')).toBe(cultivationCopyFor('en').unreadableThrown)
+    const { face } = stubFace({ ok: true, value: { result: { kind: 'success', text: 'ok' } } })
+    expect(await makeCultivationActions(face, SESSION, { timeoutMs: 200 }).run('/cultivation check')).toEqual({ ok: true, text: 'ok' })
+    const weird = stubFace(async () => { throw poisoned })
+    expect((await actionsOf(weird.face).run('/cultivation adopt r-1')).ok).toBe(false)
+    expect(verifyLine('r-1', 'pass', 'ev', '   ', 'en').ok).toBe(true)
+    expect(revokeLine('valid-slug', '   ', 'en').ok).toBe(true)
+    expect(revokeLine('valid-slug', 'bad role', 'en').ok).toBe(false)
+    expect(renderThrown({ toString() { throw new Error('non-type-error') } }, 'en')).toBe(cultivationCopyFor('en').unreadableThrown)
+    expect(suggestLine('cfo', 'rule', 'x'.repeat(16_001), 'ceo', undefined, undefined, 'en').ok).toBe(false)
+    expect(resolveDraftProblem({ field: 'reason', message: 'fallback', code: 'reason' }, 'en')).toBe(cultivationCopyFor('en').problemReason)
+  })
 })

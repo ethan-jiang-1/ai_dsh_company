@@ -205,6 +205,7 @@ describe('BUG-989：shouldWarn 拒绝非对象 JSON', () => {
     for (const raw of ['null', '[]', '123', '"str"']) {
       expect(shouldWarn(raw, NOW, 'tab-a')).toBeNull()
     }
+    expect(shouldWarn(JSON.stringify({ other: 'not-a-number', fresh: NOW - 1000 }), NOW, 'tab-a')).toContain('1')
   })
 
   it('startInstanceGuard 在 localStorage 存有非对象 JSON 时 writeBeat 与 onUnload 均安全重置/跳过', () => {

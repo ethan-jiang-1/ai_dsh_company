@@ -3,7 +3,15 @@
  * client 的 error-ring relay 与 host 的 diagnostics 命令共用这一份 URI-encoded JSON 契约，
  * 不再各自 `encodeURIComponent(JSON.stringify(...))` / 手拆。
  */
-import { isRecord } from '../shared/guards.ts'
+import { z } from 'zod'
+
+const clientErrorEnvelopeSchema = z.object({
+  kind: z.unknown().optional(),
+  message: z.unknown().optional(),
+  stack: z.unknown().optional(),
+  at: z.unknown().optional(),
+  href: z.unknown().optional(),
+}).loose()
 
 export type ClientErrorKind = 'error' | 'rejection' | 'console'
 
@@ -48,8 +56,9 @@ export function decodeClientErrorPayload(rawInput: string): DecodedClientErrorPa
   } catch {
     return { ok: false, code: 'malformed' }
   }
-  if (!isRecord(raw)) return { ok: false, code: 'not-object' }
-  const source = raw
+  const validated = clientErrorEnvelopeSchema.safeParse(raw)
+  if (!validated.success) return { ok: false, code: 'not-object' }
+  const source = validated.data
   const kind = CLIENT_ERROR_KINDS.includes(source.kind as ClientErrorKind) ? source.kind as ClientErrorKind : 'error'
   const message = typeof source.message === 'string' ? source.message : ''
   if (message.trim() === '') return { ok: false, code: 'missing-message' }

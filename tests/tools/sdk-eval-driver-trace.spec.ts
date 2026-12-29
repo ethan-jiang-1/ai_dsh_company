@@ -179,5 +179,40 @@ describe('sdk-eval-driver failure trace persistence (R3 Wave 0)', () => {
     const toolWeb = parsed[0]?.config.plugins.find(p => p.id === 'tool-web')
     expect(toolWeb?.disabled).toBe(true)
     expect(buildDisableWebToolsPatch(process.cwd(), 'nonexistent-preset', profilePkg)).toBeUndefined()
+
+    const tmpRoot = mkdtempSync(join(tmpdir(), 'eval-iso-'))
+    dirs.push(tmpRoot)
+    const { mkdirSync, writeFileSync } = await import('node:fs')
+    const noWebDir = join(tmpRoot, 'packages/company-pack/presets/no-web')
+    mkdirSync(noWebDir, { recursive: true })
+    writeFileSync(join(noWebDir, 'agent.cordis.yml'), '- insert:\n    - id: preset-no-web\n      config:\n        plugins: []\n')
+    expect(buildDisableWebToolsPatch(tmpRoot, 'no-web', profilePkg)).toBeUndefined()
+
+    const noInsertDir = join(tmpRoot, 'packages/company-pack/presets/no-insert')
+    mkdirSync(noInsertDir, { recursive: true })
+    writeFileSync(join(noInsertDir, 'agent.cordis.yml'), '- id: tool-web\n')
+    expect(buildDisableWebToolsPatch(tmpRoot, 'no-insert', profilePkg)).toBeUndefined()
+
+    const withDisabledDir = join(tmpRoot, 'packages/company-pack/presets/with-disabled')
+    mkdirSync(withDisabledDir, { recursive: true })
+    writeFileSync(
+      join(withDisabledDir, 'agent.cordis.yml'),
+      [
+        '- insert:',
+        '    - id: preset-with-disabled',
+        '      config:',
+        '        plugins:',
+        '          - id: tool-web',
+        '            disabled: false',
+        '            config:',
+        '              fetch: true',
+        '          - id: next-plugin',
+        '',
+      ].join('\n'),
+    )
+    const patched = buildDisableWebToolsPatch(tmpRoot, 'with-disabled', profilePkg) ?? ''
+    expect(patched).toContain('disabled: true')
+    expect(patched).not.toContain('disabled: false')
+    expect(patched).toContain('- id: next-plugin')
   })
 })

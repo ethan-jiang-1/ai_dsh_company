@@ -121,12 +121,24 @@ function isSignalAborted(sig: { readonly aborted: boolean }): boolean {
   return sig.aborted
 }
 
+export function useHqFocusRefresh(): number {
+  const [focusTick, setFocusTick] = useState(0)
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    const onFocus = (): void => { setFocusTick(v => v + 1) }
+    window.addEventListener('focus', onFocus)
+    return () => { window.removeEventListener('focus', onFocus) }
+  }, [])
+  return focusTick
+}
+
 export function useHqCollaborationData({
   mode,
   primaryId,
   charterScopeKey,
   section,
   refreshTick,
+  focusTick = 0,
   setRefreshTick,
   readWorkspaceFile,
   workspaceFileExists,
@@ -136,6 +148,7 @@ export function useHqCollaborationData({
   readonly charterScopeKey: string
   readonly section: string
   readonly refreshTick: number
+  readonly focusTick?: number
   readonly setRefreshTick: (updater: (v: number) => number) => void
   readonly readWorkspaceFile?: ((
     sessionId: SessionId,
@@ -145,82 +158,93 @@ export function useHqCollaborationData({
   ) => Promise<WorkspaceTextRead>) | undefined
   readonly workspaceFileExists?: ((sessionId: SessionId, path: string, signal: AbortSignal) => Promise<boolean>) | undefined
 }): HqCollaborationData & { readonly collaborationLoading: boolean } {
+  const inFlightRef = useRef(false)
   useEffect(() => {
     if (typeof window === 'undefined') return
     const onChanged = (): void => { setRefreshTick(v => v + 1) }
     window.addEventListener(CULTIVATION_CHANGED_EVENT, onChanged)
-    window.addEventListener('focus', onChanged)
-    return () => {
-      window.removeEventListener(CULTIVATION_CHANGED_EVENT, onChanged)
-      window.removeEventListener('focus', onChanged)
-    }
+    return () => { window.removeEventListener(CULTIVATION_CHANGED_EVENT, onChanged) }
   }, [setRefreshTick])
 
   useEffect(() => {
+    if (focusTick > 0) setRefreshTick(v => v + 1)
+  }, [focusTick, setRefreshTick])
+
+  useEffect(() => {
     if (mode !== 'multi-node' || primaryId === undefined) return
+    if (section !== 'overview' && section !== 'strategy') return
     setRefreshTick(v => v + 1)
-    const timer = setInterval(() => { setRefreshTick(v => v + 1) }, 5000)
+    const timer = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return
+      if (inFlightRef.current) return
+      setRefreshTick(v => v + 1)
+    }, 5000)
     return () => { clearInterval(timer) }
   }, [mode, primaryId, section, setRefreshTick])
 
   const loadCollaboration = useCallback(async (signal: AbortSignal): Promise<HqCollaborationData> => {
     if (primaryId === undefined || readWorkspaceFile === undefined) return EMPTY_COLLABORATION_DATA
-    const [entries, inboxRes, pulseRes] = await Promise.all([
-      Promise.all(
-        ROLE_IDS.map(async (roleId) => {
-          const res = await readWorkspaceFile(primaryId, `${RUN_BUNDLE_PATHS.kb}/${roleId}/interface.md`, INTERFACE_CARD_READ_LIMIT, signal)
-            .catch((error: unknown) => {
-              warnUnlessAbort(`company:hq role-interface ${roleId}`, error)
-              return { ok: false as const, reason: 'read-failed' }
-            })
-          return { roleId, res }
-        }),
-      ),
-      readWorkspaceFile(primaryId, RUN_BUNDLE_PATHS.collaborationInbox, COLLABORATION_INBOX_READ_LIMIT, signal)
-        .catch((error: unknown) => {
-          warnUnlessAbort('company:hq collaboration-inbox', error)
-          return { ok: false as const, reason: 'read-failed' }
-        }),
-      readWorkspaceFile(primaryId, RUN_BUNDLE_PATHS.collaborationPulse, COLLABORATION_PULSE_READ_LIMIT, signal)
-        .catch((error: unknown) => {
-          warnUnlessAbort('company:hq collaboration-pulse', error)
-          return { ok: false as const, reason: 'read-failed' }
-        }),
-    ])
-    const { interfaceCards: next, truncatedInterfaces: nextTruncated, cappedInterfaceTitles: nextCapped } =
-      deriveRoleInterfaceCardState(entries)
-    let collaborationInbox: CollaborationInboxSnapshot = EMPTY_COLLABORATION_INBOX
-    let inboxProblem: HqInboxProblem = null
-    if (inboxRes.ok && inboxRes.eof) {
-      const parsedInbox = parseCollaborationInboxResult(inboxRes.text)
-      if (parsedInbox.ok) {
-        collaborationInbox = parsedInbox.snapshot
-      } else if (parsedInbox.reason !== 'empty') {
-        inboxProblem = 'malformed'
+    inFlightRef.current = true
+    try {
+      const [entries, inboxRes, pulseRes] = await Promise.all([
+        Promise.all(
+          ROLE_IDS.map(async (roleId) => {
+            const res = await readWorkspaceFile(primaryId, `${RUN_BUNDLE_PATHS.kb}/${roleId}/interface.md`, INTERFACE_CARD_READ_LIMIT, signal)
+              .catch((error: unknown) => {
+                warnUnlessAbort(`company:hq role-interface ${roleId}`, error)
+                return { ok: false as const, reason: 'read-failed' }
+              })
+            return { roleId, res }
+          }),
+        ),
+        readWorkspaceFile(primaryId, RUN_BUNDLE_PATHS.collaborationInbox, COLLABORATION_INBOX_READ_LIMIT, signal)
+          .catch((error: unknown) => {
+            warnUnlessAbort('company:hq collaboration-inbox', error)
+            return { ok: false as const, reason: 'read-failed' }
+          }),
+        readWorkspaceFile(primaryId, RUN_BUNDLE_PATHS.collaborationPulse, COLLABORATION_PULSE_READ_LIMIT, signal)
+          .catch((error: unknown) => {
+            warnUnlessAbort('company:hq collaboration-pulse', error)
+            return { ok: false as const, reason: 'read-failed' }
+          }),
+      ])
+      const { interfaceCards: next, truncatedInterfaces: nextTruncated, cappedInterfaceTitles: nextCapped } =
+        deriveRoleInterfaceCardState(entries)
+      let collaborationInbox: CollaborationInboxSnapshot = EMPTY_COLLABORATION_INBOX
+      let inboxProblem: HqInboxProblem = null
+      if (inboxRes.ok && inboxRes.eof) {
+        const parsedInbox = parseCollaborationInboxResult(inboxRes.text)
+        if (parsedInbox.ok) {
+          collaborationInbox = parsedInbox.snapshot
+        } else if (parsedInbox.reason !== 'empty') {
+          inboxProblem = 'malformed'
+        }
+      } else if (inboxRes.ok) {
+        inboxProblem = 'truncated'
+      } else if (inboxRes.reason.startsWith('read-denied:') && workspaceFileExists !== undefined) {
+        let exists = false
+        try {
+          exists = await workspaceFileExists(primaryId, RUN_BUNDLE_PATHS.collaborationInbox, signal)
+        } catch (error: unknown) {
+          warnUnlessAbort('company:hq inbox exists probe', error)
+          exists = false
+        }
+        if (isSignalAborted(signal)) return EMPTY_COLLABORATION_DATA
+        inboxProblem = exists ? 'unreadable' : null
+      } else if (!inboxRes.reason.startsWith('read-denied:')) {
+        inboxProblem = 'unreadable'
       }
-    } else if (inboxRes.ok) {
-      inboxProblem = 'truncated'
-    } else if (inboxRes.reason.startsWith('read-denied:') && workspaceFileExists !== undefined) {
-      let exists = false
-      try {
-        exists = await workspaceFileExists(primaryId, RUN_BUNDLE_PATHS.collaborationInbox, signal)
-      } catch (error: unknown) {
-        warnUnlessAbort('company:hq inbox exists probe', error)
-        exists = false
+      return {
+        interfaceCards: next,
+        truncatedInterfaces: nextTruncated,
+        cappedInterfaceTitles: nextCapped,
+        collaborationInbox,
+        collaborationPulse: pulseRes.ok && pulseRes.eof ? parseCollaborationPulse(pulseRes.text) : EMPTY_COLLABORATION_PULSE,
+        pulseTruncated: pulseRes.ok && !pulseRes.eof,
+        inboxProblem,
       }
-      if (isSignalAborted(signal)) return EMPTY_COLLABORATION_DATA
-      inboxProblem = exists ? 'unreadable' : null
-    } else if (!inboxRes.reason.startsWith('read-denied:')) {
-      inboxProblem = 'unreadable'
-    }
-    return {
-      interfaceCards: next,
-      truncatedInterfaces: nextTruncated,
-      cappedInterfaceTitles: nextCapped,
-      collaborationInbox,
-      collaborationPulse: pulseRes.ok && pulseRes.eof ? parseCollaborationPulse(pulseRes.text) : EMPTY_COLLABORATION_PULSE,
-      pulseTruncated: pulseRes.ok && !pulseRes.eof,
-      inboxProblem,
+    } finally {
+      inFlightRef.current = false
     }
   }, [primaryId, readWorkspaceFile, workspaceFileExists])
 
@@ -244,12 +268,14 @@ export function useHqCharterData({
   primaryId,
   charterScopeKey,
   section,
+  focusTick = 0,
   readCompanyDoc,
   readPolicyLines,
 }: {
   readonly primaryId: SessionId | undefined
   readonly charterScopeKey: string
   readonly section: string
+  readonly focusTick?: number
   readonly readCompanyDoc?: ((sessionId: SessionId, signal: AbortSignal) => Promise<WorkspaceTextRead>) | undefined
   readonly readPolicyLines?: ((sessionId: SessionId, signal: AbortSignal) => Promise<WorkspaceTextRead>) | undefined
 }): CharterLoadState {
@@ -262,11 +288,8 @@ export function useHqCharterData({
   }, [section])
 
   useEffect(() => {
-    if (typeof window === 'undefined') return
-    const onFocus = (): void => { setCharterRefreshTick(v => v + 1) }
-    window.addEventListener('focus', onFocus)
-    return () => { window.removeEventListener('focus', onFocus) }
-  }, [])
+    if (focusTick > 0) setCharterRefreshTick(v => v + 1)
+  }, [focusTick])
 
   const loadCharter = useCallback(async (signal: AbortSignal): Promise<HqCharterData> => {
     if (primaryId === undefined) return EMPTY_CHARTER_DATA
@@ -400,7 +423,6 @@ export function useHqActionControllers({
   const rulesBusyRef = useRef(false)
   const bucketBusyRef = useRef(false)
   const scopeEpochRef = useRef<ScopeEpoch>({ key: charterScopeKey, epoch: 0 })
-  scopeEpochRef.current = beginScopeEpoch(scopeEpochRef.current, charterScopeKey)
   const rulesBusy = isRulesActionBusy(rulesAction)
 
   const setters = useMemo(() => ({
@@ -417,6 +439,7 @@ export function useHqActionControllers({
     return () => { mountedRef.current = false }
   }, [])
   useEffect(() => {
+    scopeEpochRef.current = beginScopeEpoch(scopeEpochRef.current, charterScopeKey)
     rulesBusyRef.current = false
     bucketBusyRef.current = false
     dispatchUi({ type: 'scope-changed' })
@@ -437,8 +460,18 @@ export function useHqActionControllers({
     selectSection('cultivation')
   }, [openInlineCoaching, primaryId, primarySeat, selectCultivationRole, selectSection, selfSessionId, setters, t, viewerMode])
 
+  const resolveRuleSessionTarget = useCallback((): SessionId | undefined => {
+    const target = resolveBucketActionTarget({ mode: viewerMode, selfSessionId, primaryId })
+    if (!target.ok) {
+      if (target.reason === 'need-self-session') setters.setRulesFeedback(t('toast.cultivationNeedSession'))
+      return undefined
+    }
+    return rulesBusyRef.current || rulesBusy ? undefined : target.sessionId
+  }, [primaryId, rulesBusy, selfSessionId, setters, t, viewerMode])
+
   const handleRevokeRule = useCallback(async (roleId: string, slug: string): Promise<void> => {
-    if (primaryId == null || rulesBusyRef.current || rulesBusy) return
+    const sessionId = resolveRuleSessionTarget()
+    if (sessionId === undefined) return
     const lang = t('meta.language') === 'en' ? 'en' : 'zh'
     const draft = revokeLine(slug, roleId, lang)
     if (!draft.ok) { setters.setRulesFeedback(resolveDraftProblem(draft.problem, lang)); return }
@@ -447,7 +480,7 @@ export function useHqActionControllers({
     setters.setRulesAction(beginRevokeRule(`${roleId}:${slug}`))
     setters.setRulesFeedback(null)
     try {
-      const outcome = await cultivationActions(primaryId).run(draft.line)
+      const outcome = await cultivationActions(sessionId).run(draft.line)
       if (!mountedRef.current || !isCurrentScopeEpoch(scopeEpochRef.current, capturedEpoch)) return
       rulesBusyRef.current = false
       setters.setRulesAction({ kind: 'idle' })
@@ -461,10 +494,11 @@ export function useHqActionControllers({
       setters.setRulesAction({ kind: 'idle' })
       setters.setRulesFeedback(error instanceof Error ? error.message : String(error))
     }
-  }, [cultivationActions, primaryId, refreshRules, rulesBusy, setters, t, toastSource])
+  }, [cultivationActions, refreshRules, resolveRuleSessionTarget, setters, t, toastSource])
 
   const handleVerifyRule = useCallback(async (recordId: string, roleId: string, evidence: string): Promise<void> => {
-    if (primaryId == null || rulesBusyRef.current || rulesBusy) return
+    const sessionId = resolveRuleSessionTarget()
+    if (sessionId === undefined) return
     const trimmed = evidence.trim()
     if (trimmed === '') { setters.setRulesFeedback(t('hq.rules.verifyEvidenceRequired')); return }
     const lang = t('meta.language') === 'en' ? 'en' : 'zh'
@@ -475,7 +509,7 @@ export function useHqActionControllers({
     setters.setRulesAction(cur => setVerifyBusy(cur, true))
     setters.setRulesFeedback(null)
     try {
-      const outcome = await cultivationActions(primaryId).run(draft.line)
+      const outcome = await cultivationActions(sessionId).run(draft.line)
       if (!mountedRef.current || !isCurrentScopeEpoch(scopeEpochRef.current, capturedEpoch)) return
       rulesBusyRef.current = false
       if (outcome.ok) {
@@ -492,7 +526,7 @@ export function useHqActionControllers({
       setters.setRulesAction(cur => setVerifyBusy(cur, false))
       setters.setRulesFeedback(error instanceof Error ? error.message : String(error))
     }
-  }, [cultivationActions, primaryId, refreshRules, rulesBusy, setters, t, toastSource])
+  }, [cultivationActions, refreshRules, resolveRuleSessionTarget, setters, t, toastSource])
 
   const runBucketAction = useCallback(async (
     key: string,

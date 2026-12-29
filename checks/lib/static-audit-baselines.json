@@ -24,12 +24,11 @@
     "packages/company-pack/src/client/contract/workspace-text.ts": 7,
     "packages/company-pack/src/client/index.ts": 2,
     "packages/company-pack/src/client/contract/attention-history.ts": 2,
-    "packages/company-pack/src/client/contract/float-geometry.ts": 1,
     "packages/company-pack/src/client/ux/ambient-chrome.tsx": 1,
     "packages/company-pack/src/client/ux/company-turn-tail.tsx": 1,
     "packages/company-pack/src/client/ux/company-user-text.tsx": 2,
     "packages/company-pack/src/client/ux/contextual-actions.tsx": 3,
-    "packages/company-pack/src/client/ux/signoff-card.tsx": 2,
+    "packages/company-pack/src/client/ux/signoff-card.tsx": 1,
     "packages/company-pack/src/client/contract/attention-source.ts": 2,
     "packages/company-pack/src/client/wiring/error-ring.ts": 1,
     "packages/company-pack/src/host/delegation/compliance-guards.ts": 2,
@@ -40,7 +39,7 @@
     "packages/company-pack/src/lib/presence/session-events.ts": 1,
     "packages/company-pack/src/lib/presence/tool-card.ts": 3,
     "packages/company-pack/src/lib/shared/guards.ts": 1,
-    "packages/company-pack/src/lib/startup/startup-settings.ts": 6
+    "packages/company-pack/src/lib/startup/startup-settings.ts": 3
   },
   "testAsNever": {
     "tests/client/cultivation/cultivation-board-actions.spec.ts": 2,
@@ -259,11 +258,6 @@
       "approver": "maintainer",
       "expiresAt": "2027-06-30"
     },
-    "packages/company-pack/src/client/ux/signoff-card.tsx": {
-      "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
-      "approver": "maintainer",
-      "expiresAt": "2027-06-30"
-    },
     "packages/company-pack/src/client/wiring/attention-observers.ts": {
       "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
       "approver": "maintainer",
@@ -310,11 +304,6 @@
       "expiresAt": "2027-06-30"
     },
     "packages/company-pack/src/lib/docs/prd-check.ts": {
-      "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
-      "approver": "maintainer",
-      "expiresAt": "2027-06-30"
-    },
-    "packages/company-pack/src/lib/presence/attention.ts": {
       "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
       "approver": "maintainer",
       "expiresAt": "2027-06-30"
@@ -545,11 +534,6 @@
         "expiresAt": "2027-06-30"
       },
       "packages/company-pack/src/client/contract/cultivation-context-data.ts": {
-        "reason": "src Record<string, unknown> 弱类型 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
-        "approver": "maintainer",
-        "expiresAt": "2027-06-30"
-      },
-      "packages/company-pack/src/client/contract/float-geometry.ts": {
         "reason": "src Record<string, unknown> 弱类型 存量逐文件棘轮基线条目，随重构只降不升，到期复审收口",
         "approver": "maintainer",
         "expiresAt": "2027-06-30"

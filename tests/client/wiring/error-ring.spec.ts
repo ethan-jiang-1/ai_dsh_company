@@ -274,6 +274,42 @@ describe('console.error 安装幂等（BUG-363）', () => {
       const off = installErrorCapture(target, createErrorRing(5))
       expect(warnings.some(msg => msg.includes('error-ring restore') && msg.includes('restore boom'))).toBe(true)
       off()
+
+      // Malformed / non-array and mixed sessionStorage payload fails closed without throwing
+      const badStore = new Map<string, string>([[ERROR_RING_PERSIST_KEY, '{"not":"array"}']])
+      const badTarget = fakeTarget()
+      badTarget.target.sessionStorage = {
+        getItem: key => badStore.get(key) ?? null,
+        setItem: (key, val) => { badStore.set(key, val) },
+      }
+      const badRing = createErrorRing(5)
+      const badOff = installErrorCapture(badTarget.target, badRing)
+      expect(badRing.list()).toEqual([])
+      badOff()
+
+      const mixedStore = new Map<string, string>([[ERROR_RING_PERSIST_KEY, JSON.stringify([{ kind: 'error', message: 'good', at: 1 }, { bad: true }])]])
+      const mixedTarget = fakeTarget()
+      mixedTarget.target.sessionStorage = {
+        getItem: key => mixedStore.get(key) ?? null,
+        setItem: () => { throw new Error('quota exceeded') },
+      }
+      const mixedOff = installErrorCapture(mixedTarget.target)
+      const mixedRing = mixedTarget.target[ERROR_RING_KEY] as ErrorRing
+      expect(mixedRing.list().map(e => e.message)).toEqual(['good'])
+      mixedTarget.emit('error', { error: new Error('after-restore') })
+      expect(warnings.some(msg => msg.includes('error-ring persist'))).toBe(true)
+      mixedOff()
+
+      const noLoc = fakeTarget()
+      delete (noLoc.target as { location?: unknown }).location
+      const noLocRing = createErrorRing(5)
+      const noLocOff = installErrorCapture(noLoc.target, noLocRing)
+      noLoc.emit('error', { error: new Error('no-loc-err') })
+      noLoc.emit('unhandledrejection', { reason: new Error('rej-stack') })
+      noLoc.emit('unhandledrejection', { reason: '' })
+      expect(noLocRing.list().map(e => e.message)).toContain('(unknown unhandled rejection)')
+      expect(noLocRing.list().some(e => e.stack?.includes('rej-stack'))).toBe(true)
+      noLocOff()
     } finally {
       console.warn = origWarn
     }

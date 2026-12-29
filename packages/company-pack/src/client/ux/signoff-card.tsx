@@ -7,6 +7,7 @@
  *    审计闭环再恢复并聚焦主输入框预填退回缘由）；非双签审批（如 `bash`）返回 `null` 100% 透传上游 `ui-approval`。
  */
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { z } from 'zod'
 import { Button, Tag } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { ToolCallViewProps } from '@deepseek-ai/dsh-client-ui-tool/client'
@@ -53,17 +54,20 @@ interface SignoffDecisionInfo {
   readonly note: string
 }
 
+const signoffDecisionSchema = z.object({
+  decision: z.string(),
+  note: z.string().optional(),
+})
+
 function parseDecisionResult(raw: string | null): SignoffDecisionInfo | null {
   if (raw === null || raw.trim() === '') return null
   try {
-    const parsed = JSON.parse(raw) as unknown
-    if (parsed !== null && typeof parsed === 'object') {
-      const obj = parsed as Record<string, unknown>
-      if (typeof obj.decision === 'string') {
-        return {
-          decision: obj.decision,
-          note: typeof obj.note === 'string' ? obj.note : '',
-        }
+    const parsed: unknown = JSON.parse(raw)
+    const validated = signoffDecisionSchema.safeParse(parsed)
+    if (validated.success) {
+      return {
+        decision: validated.data.decision,
+        note: validated.data.note ?? '',
       }
     }
   } catch {

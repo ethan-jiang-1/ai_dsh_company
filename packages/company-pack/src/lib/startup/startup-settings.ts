@@ -10,6 +10,10 @@
  * 浏览器面读 `startup.json` 原样渲染；可选值由 host 枚举后写 `startup-options.json`（派生文件）。
  */
 
+import { z } from 'zod'
+
+const jsonRecordObjectSchema = z.record(z.string(), z.unknown())
+
 /**
  * 浏览器读两份 startup 文件时的行数上限（`workspaceFiles.read` 的 `limit` 是**行**数）。
  *
@@ -215,8 +219,9 @@ export function parseStartupSettingsState(text: string | null | undefined): Star
   } catch {
     return { settings: EMPTY_STARTUP_SETTINGS, problem: 'corrupt' }
   }
-  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return { settings: EMPTY_STARTUP_SETTINGS, problem: 'corrupt' }
-  const record = raw as Record<string, unknown>
+  const validated = jsonRecordObjectSchema.safeParse(raw)
+  if (!validated.success) return { settings: EMPTY_STARTUP_SETTINGS, problem: 'corrupt' }
+  const record = validated.data
   if (record.v !== 1) {
     return { settings: EMPTY_STARTUP_SETTINGS, problem: typeof record.v === 'number' && record.v > 1 ? 'unsupported' : 'corrupt' }
   }
@@ -244,8 +249,9 @@ export function parseStartupSettings(text: string | null | undefined): StartupSe
   } catch {
     return EMPTY_STARTUP_SETTINGS
   }
-  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return EMPTY_STARTUP_SETTINGS
-  const record = raw as Record<string, unknown>
+  const validated = jsonRecordObjectSchema.safeParse(raw)
+  if (!validated.success) return EMPTY_STARTUP_SETTINGS
+  const record = validated.data
   if (record.v !== 1) return EMPTY_STARTUP_SETTINGS
   return {
     v: 1,
@@ -279,10 +285,11 @@ export function parseStartupOptionsState(text: string | null | undefined): Start
   } catch {
     return { options: EMPTY_STARTUP_OPTIONS, problem: 'unreadable' }
   }
-  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) {
+  const validated = jsonRecordObjectSchema.safeParse(raw)
+  if (!validated.success) {
     return { options: EMPTY_STARTUP_OPTIONS, problem: 'unreadable' }
   }
-  const record = raw as Record<string, unknown>
+  const record = validated.data
   // 版本与标量也要核（BUG-339）：`v: 999` / `wikiTemplate: 123` 过去被静默折成 auto。
   if (record.v !== undefined && record.v !== 1) return { options: EMPTY_STARTUP_OPTIONS, problem: 'unreadable' }
   if (record.wikiTemplate !== undefined && record.wikiTemplate !== null && typeof record.wikiTemplate !== 'string') {

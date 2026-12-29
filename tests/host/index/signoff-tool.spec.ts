@@ -657,4 +657,61 @@ describe('request_signoff 覆盖率补钉', () => {
       rmSync(root, { recursive: true, force: true })
     }
   })
+
+  it('covers mid-approval READ_ONLY_SANDBOX transition and best-effort hub receipt failure catch', async () => {
+    const root1 = workspace()
+    let mode: 'workspace-write' | 'read-only' = 'workspace-write'
+    const ctx1 = new Context()
+    let captured1: { execute(args: unknown, exec: unknown): Promise<{ decision: string; note: string }> } | undefined
+    provideTypedService(ctx1, 'sandboxPolicy', { resolve: () => ({ mode }) })
+    provideTypedService(ctx1, 'tools', {
+      register: (def: { name: string; execute(args: unknown, exec: unknown): Promise<{ decision: string; note: string }> }) => {
+        if (def.name === 'request_signoff') captured1 = def
+        return () => {}
+      },
+    })
+    provideTypedService(ctx1, 'approval', {
+      request: async () => {
+        mode = 'read-only'
+        return 'allowed-once'
+      },
+    })
+    registerSignoffTool(ctx1, { workspace: root1 })
+    const roPost = await captured1!.execute(ARGS, {
+      agent: { ctx: agentCtx('cfo'), session: { id: 'root-cfo', header: { cwd: root1 } } },
+      signal: new AbortController().signal,
+    })
+    expect(roPost.decision).toBe('unavailable')
+    expect(roPost.note).toMatch(/read-only/iu)
+
+    const root2 = workspace()
+    seedInbox(root2, [openRequest({ requestId: 'req-notice-fail', line: 'Margin line', deliverableSlug: 'alpha-deal' })])
+    const hubDuty = await import('../../../packages/company-pack/src/host/company-node/hub-duty.ts')
+    const noticeSpy = vi.spyOn(hubDuty, 'postHubNoticeDurably').mockRejectedValueOnce(new Error('outbox down'))
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    try {
+      const ctx2 = new Context()
+      let captured2: { execute(args: unknown, exec: unknown): Promise<{ decision: string; note: string }> } | undefined
+      provideTypedService(ctx2, 'tools', {
+        register: (def: { name: string; execute(args: unknown, exec: unknown): Promise<{ decision: string; note: string }> }) => {
+          if (def.name === 'request_signoff') captured2 = def
+          return () => {}
+        },
+      })
+      provideTypedService(ctx2, 'approval', { request: async () => 'allowed-once' })
+      registerSignoffTool(ctx2, {
+        workspace: root2,
+        hubCollaboration: { self: 'cfo', hubUrl: 'http://127.0.0.1:9', hubToken: 'tok' },
+      })
+      const res2 = await captured2!.execute(
+        { line: 'Margin line', summary: '[deliverable: alpha-deal] approve' },
+        { agent: { ctx: agentCtx('cfo'), session: { id: 'root-cfo', header: { cwd: root2 } } }, signal: new AbortController().signal },
+      )
+      expect(res2.decision).toBe('allowed-once')
+      expect(warnSpy).toHaveBeenCalled()
+    } finally {
+      noticeSpy.mockRestore()
+      warnSpy.mockRestore()
+    }
+  })
 })

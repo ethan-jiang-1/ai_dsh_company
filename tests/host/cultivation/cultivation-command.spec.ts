@@ -9,14 +9,19 @@ import { cultivationIoErrnoText, cultivationFailureReason, cultivationErrnoCodeO
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import * as packIndex from '../../../packages/company-pack/src/index.ts'
+import { regenerateCatalog } from '../../../packages/company-pack/src/host/ledger/catalog.ts'
+import { UnsafeCultivationPathError } from '../../../packages/company-pack/src/host/cultivation/cultivation-storage.ts'
+import { commandDutyCorrect } from '../../../packages/company-pack/src/host/cultivation/cultivation-hub-dispatch.ts'
+import { writeCollaborationInbox } from '../../../packages/company-pack/src/host/company-node/collaboration-inbox-store.ts'
+import { EMPTY_COLLABORATION_INBOX } from '../../../packages/company-pack/src/lib/company/collaboration-inbox.ts'
 import type { ToolRunContext } from '@deepseek-ai/dsh-tools'
 import { ToolCallId } from '@deepseek-ai/dsh-llm'
 import { parseRecord, recordText } from '../../../packages/company-pack/src/lib/cultivation/cultivation.ts'
 import { methodSkillText } from '../../../packages/company-pack/src/lib/cultivation/cultivation-record.ts'
 import { SLUG_RE, nodeCultivationStorage } from '../../../packages/company-pack/src/host/cultivation/cultivation-storage.ts'
 import * as cultivationStorageModule from '../../../packages/company-pack/src/host/cultivation/cultivation-storage.ts'
-import { repositoryRoot as ROOT } from '../../../tools/lib/core/repository-layout.ts'
 import { collaborationInboxWarning } from '../../../packages/company-pack/src/host/cultivation/cultivation-hub-dispatch.ts'
 import { parseFrontmatter } from '../../../tools/lib/core/repo-markdown.ts'
 
@@ -943,9 +948,22 @@ describe('BUG-647：写入类 errno 走本地化回执', () => {
     expect(cultivationIoErrnoText('boom', zhT)).toBeUndefined()
   })
 
-  it('BUG-647：命令边界确实接住了这条归一', () => {
-    const source = readFileSync('packages/company-pack/src/host/cultivation/cultivation.ts', 'utf8')
-    expect(source).toContain('const ioErrnoText = cultivationIoErrnoText(error, t)')
+  it('BUG-647：命令边界确实接住了这条归一', async () => {
+    await withCultivationWorkspace(async (workspace, methods) => {
+      const spy = vi.spyOn(nodeCultivationStorage, 'writeRecord').mockImplementationOnce(() => {
+        throw Object.assign(new Error(`EACCES: permission denied, open '${workspace}/secret.tmp'`), { code: 'EACCES' })
+      })
+      try {
+        const { command } = cultivationRegistrations({ cultivationRoot: methods }, undefined, workspace)
+        const res = await invokeCultivation(command, 'ceo', workspace, 'correct 保持边界 :: 正文')
+        expect(res.kind).toBe('error')
+        expect(String(res.text)).toContain('EACCES')
+        expect(String(res.text)).not.toContain(workspace)
+        expect(String(res.text)).not.toContain('.tmp')
+      } finally {
+        spy.mockRestore()
+      }
+    })
   })
 })
 
@@ -972,10 +990,23 @@ describe('BUG-648：撤回失败原因不含内部路径', () => {
     expect(cultivationErrnoCodeOf(new Error('x'))).toBeUndefined()
   })
 
-  it('BUG-648：撤回失败回执确实走了归一（源码形状）', () => {
-    const source = readFileSync('packages/company-pack/src/host/cultivation/cultivation.ts', 'utf8')
-    expect(source).toContain('撤回 ${slug} 失败（${cultivationFailureReason(error, t)}）')
-    expect(source).not.toContain('撤回 ${slug} 失败（${(error as Error).message}）')
+  it('BUG-648：撤回失败回执确实走了归一（行为验证）', async () => {
+    await withCultivationWorkspace(async (workspace, methods) => {
+      const { command } = cultivationRegistrations({ cultivationRoot: methods }, undefined, workspace)
+      const enacted = await invokeCultivation(command, 'ceo', workspace, 'enact ceo --slug=m-revoke-err 核对边界 :: 正文')
+      expect(enacted.kind).toBe('success')
+      const spy = vi.spyOn(nodeCultivationStorage, 'removeMethod').mockImplementationOnce(() => {
+        throw Object.assign(new Error(`EACCES: permission denied, rmdir '${methods}/ceo/m-revoke-err'`), { code: 'EACCES' })
+      })
+      try {
+        const res = await invokeCultivation(command, 'ceo', workspace, 'revoke m-revoke-err')
+        expect(res.kind).toBe('error')
+        expect(String(res.text)).toContain('EACCES')
+        expect(String(res.text)).not.toContain(methods)
+      } finally {
+        spy.mockRestore()
+      }
+    })
   })
 })
 
@@ -998,7 +1029,7 @@ describe('BUG-649：写入失败文案区分记录与方法层', () => {
 describe('BUG-650：索引写回失败原因不含内部路径', () => {
   const zh = (z: string): string => z
 
-  it('BUG-650：共享归一函数不回显路径，catalog 写回确实用它', () => {
+  it('BUG-650：共享归一函数不回显路径，catalog 写回失败实测不含主机路径', () => {
     const raw = Object.assign(
       new Error("EACCES: permission denied, open '<home>/.dsh-company/kb/deliverables-index.json.20854.abc.tmp'"),
       { code: 'EACCES' },
@@ -1008,9 +1039,19 @@ describe('BUG-650：索引写回失败原因不含内部路径', () => {
     expect(clause).not.toContain('/')
     expect(clause).not.toContain('.tmp')
     expect(writeFailureClause(new RangeError('boom at /abs'), zh)).toContain('RangeError')
-    const catalogSource = readFileSync('packages/company-pack/src/host/ledger/catalog.ts', 'utf8')
-    expect(catalogSource).toContain('writeFailureClause(error, tr)')
-    expect(catalogSource).not.toContain('catalog 写入失败：${(error as Error).message}')
+    const tmp = mkdtempSync(join(tmpdir(), 'catalog-bug650-'))
+    try {
+      const kbDir = join(tmp, '.dsh-company', 'kb')
+      mkdirSync(kbDir, { recursive: true })
+      mkdirSync(join(kbDir, 'deliverables-index.json'), { recursive: true })
+      const outcome = regenerateCatalog(tmp)
+      expect(outcome.written).toBe(false)
+      expect(outcome.writeError).toBeDefined()
+      expect(outcome.writeError).not.toContain('.tmp')
+      expect(outcome.warnings.length).toBeGreaterThan(0)
+    } finally {
+      rmSync(tmp, { recursive: true, force: true })
+    }
   })
 })
 
@@ -1030,11 +1071,31 @@ describe('BUG-657：check 回执不泄漏记录目录与方法读取路径', () 
     expect(clause).not.toContain('SKILL.md')
   })
 
-  it('BUG-657：check 的"目录不可达"文案不再拼绝对路径', () => {
-    const source = readFileSync('packages/company-pack/src/host/cultivation/cultivation.ts', 'utf8')
-    expect(source).not.toContain('记录目录不可达：${recordsDir}')
-    expect(source).toContain('.dsh-company/cultivation/records 读不到')
-    expect(source).not.toContain('读方法 ${slug} 失败：${(error as Error).message}')
+  it('BUG-657：check 的"目录不可达"与读方法失败回执不再拼绝对路径', async () => {
+    await withCultivationWorkspace(async (workspace, methods) => {
+      const { command } = cultivationRegistrations({ cultivationRoot: methods }, undefined, workspace)
+      const loadSpy = vi.spyOn(nodeCultivationStorage, 'loadRecords').mockReturnValueOnce({ reachable: false, records: [], broken: 0 })
+      try {
+        const res = await invokeCultivation(command, 'ceo', workspace, 'check')
+        expect(res.kind).toBe('error')
+        expect(String(res.text)).toContain('.dsh-company/cultivation/records 读不到')
+        expect(String(res.text)).not.toContain(workspace)
+      } finally {
+        loadSpy.mockRestore()
+      }
+      const enacted = await invokeCultivation(command, 'ceo', workspace, 'enact ceo --slug=m-read-err 读方法边界 :: 正文')
+      expect(enacted.kind).toBe('success')
+      const readSpy = vi.spyOn(nodeCultivationStorage, 'readMethod').mockImplementationOnce(() => {
+        throw Object.assign(new Error(`EACCES: open '${methods}/ceo/m-read-err/SKILL.md'`), { code: 'EACCES' })
+      })
+      try {
+        const res = await invokeCultivation(command, 'ceo', workspace, 'check')
+        expect(String(res.text)).toContain('EACCES')
+        expect(String(res.text)).not.toContain(methods)
+      } finally {
+        readSpy.mockRestore()
+      }
+    })
   })
 })
 
@@ -1050,21 +1111,37 @@ describe('BUG-658：命令边界 errno 文案对读/写都成立', () => {
     expect(text).not.toContain('写入培养数据失败（')
   })
 
-  it('BUG-658：边界改用新名，旧别名已彻底清理不再存在', () => {
-    const source = readFileSync('packages/company-pack/src/host/cultivation/cultivation.ts', 'utf8')
-    expect(source).toContain('const ioErrnoText = cultivationIoErrnoText(error, t)')
-    expect(source).not.toContain('cultivationWriteErrnoText')
+  it('BUG-658：命令边界捕获读写 errno（ENOSPC/EACCES）返回通用读写文案', async () => {
+    await withCultivationWorkspace(async (workspace, methods) => {
+      const { command } = cultivationRegistrations({ cultivationRoot: methods }, undefined, workspace)
+      const spy = vi.spyOn(nodeCultivationStorage, 'loadRecords').mockImplementationOnce(() => {
+        throw Object.assign(new Error(`EACCES: scandir '${workspace}'`), { code: 'EACCES' })
+      })
+      try {
+        const res = await invokeCultivation(command, 'ceo', workspace, 'check')
+        expect(res.kind).toBe('error')
+        expect(String(res.text)).toContain('读写培养数据失败')
+        expect(String(res.text)).not.toContain(workspace)
+      } finally {
+        spy.mockRestore()
+      }
+    })
   })
 })
 
 // 负例留证 2026-12-09：BUG-659。撤回成功的回执把 `methodDir`（`<dshHome>/company/methods/<role>/<slug>`）
 // 整条拼进去，与同族已去路径的失败文案不一致；archive 的成功回执用的是相对位置，本卡对齐它。
 describe('BUG-659：撤回成功回执用相对位置', () => {
-  it('BUG-659：不再回显绝对 methodDir，改用 company/methods/<role>/<slug>', () => {
-    const source = readFileSync('packages/company-pack/src/host/cultivation/cultivation.ts', 'utf8')
-    expect(source).not.toContain('删除 ${methodDir}')
-    expect(source).not.toContain('deleted ${methodDir}')
-    expect(source).toContain('company/methods/${targetRole}/${slug}')
+  it('BUG-659：不再回显绝对 methodDir，改用 company/methods/<role>/<slug>', async () => {
+    await withCultivationWorkspace(async (workspace, methods) => {
+      const { command } = cultivationRegistrations({ cultivationRoot: methods }, undefined, workspace)
+      const enacted = await invokeCultivation(command, 'ceo', workspace, 'enact ceo --slug=m-rel-revoke 相对路径回执 :: 正文')
+      expect(enacted.kind).toBe('success')
+      const res = await invokeCultivation(command, 'ceo', workspace, 'revoke m-rel-revoke')
+      expect(res.kind).toBe('success')
+      expect(String(res.text)).toContain('company/methods/ceo/m-rel-revoke')
+      expect(String(res.text)).not.toContain(methods)
+    })
   })
 })
 
@@ -1094,11 +1171,21 @@ describe('BUG-662：records 不可达时 check/revoke 的守卫分支', () => {
 // `<home>/…` 绝对路径，命令边界原来直接渲染 ⇒ 用户回执出现主机路径；现在两处都过 `redactHostPaths`。
 // 行为面由上面的 BUG-662 用例（records 被同名文件占坑 → 回执不含 workspace 路径）钉住。
 describe('BUG-663：不安全路径回执不含主机前缀', () => {
-  it('BUG-663：边界两处 typed error 文案都经 redactHostPaths，且函数把已知前缀收敛成相对位置', () => {
-    const source = readFileSync('packages/company-pack/src/host/cultivation/cultivation-errors.ts', 'utf8')
-    expect(source).toContain('${redactHostPaths(error.message)}')
-    expect(source).toContain('${redactHostPaths(error.messageEn)}')
-    expect(source).not.toContain('（文件/symlink）：${error.message}')
+  it('BUG-663：边界两处 typed error 文案都经 redactHostPaths，且函数把已知前缀收敛成相对位置', async () => {
+    await withCultivationWorkspace(async (workspace, methods) => {
+      const { command } = cultivationRegistrations({ cultivationRoot: methods }, undefined, workspace)
+      const spy = vi.spyOn(nodeCultivationStorage, 'readRecord').mockImplementationOnce(() => {
+        throw new UnsafeCultivationPathError(`${workspace}/.dsh-company/cultivation/records/r1.md`)
+      })
+      try {
+        const res = await invokeCultivation(command, 'ceo', workspace, 'adopt r1')
+        expect(res.kind).toBe('error')
+        expect(String(res.text)).toContain('.dsh-company/cultivation/records/r1.md')
+        expect(String(res.text)).not.toContain(workspace)
+      } finally {
+        spy.mockRestore()
+      }
+    })
     const redacted = redactHostPaths('拒绝不安全的培养路径：/Users/someone/ws/.dsh-company/cultivation/records')
     expect(redacted).toBe('拒绝不安全的培养路径：.dsh-company/cultivation/records')
     expect(redactHostPaths('已删除 /Users/someone/ws/company/methods/ceo/m-1/SKILL.md'))
@@ -1522,12 +1609,63 @@ describe('BUG-935：corrupt verificationHistory 不被 verify 覆盖', () => {
   // 负例留证 2026-12-22：BUG-953 —— commandEnact 外层 catch 无 CAS 校验删除记录。
   // 负例留证 2026-12-22：BUG-954 —— commandDutyCorrect Hub dedupKey 截断 text.slice(0, 64) 碰撞丢弃。
   it('BUG-953 & BUG-954：enact 异常不误删并发修改记录；duty-correct 长同前缀生成不同 dedupKey', async () => {
-    const src = readFileSync(join(process.cwd(), 'packages/company-pack/src/host/cultivation/cultivation.ts'), 'utf8')
-    const hubSrc = readFileSync(join(process.cwd(), 'packages/company-pack/src/host/cultivation/cultivation-hub-dispatch.ts'), 'utf8')
-    expect(hubSrc).toContain('createHash(\'sha256\').update(text)')
-    expect(src).toContain('cleanupNewRecord(createdText)')
-    expect(hubSrc).not.toContain('dedupKey: `duty-correction:${entry.consultId}:${text.slice(0, 64)}`')
-    expect(src).not.toContain('dedupKey: `duty-correction:${entry.consultId}:${text.slice(0, 64)}`')
+    await withCultivationWorkspace(async (workspace, methods) => {
+      const recordsDir = join(workspace, '.dsh-company', 'cultivation', 'records')
+      const origInstall = nodeCultivationStorage.installMethod.bind(nodeCultivationStorage)
+      const spy = vi.spyOn(nodeCultivationStorage, 'installMethod').mockImplementationOnce((root, role, slug, content) => {
+        const files = readdirSync(recordsDir).filter(f => f.endsWith('.md'))
+        const latest = files[files.length - 1]
+        if (latest !== undefined) writeFileSync(join(recordsDir, latest), 'concurrent edit\n', 'utf8')
+        throw new Error(`simulated install crash ${root}/${role}/${slug}:${String(content.length)}`)
+      })
+      try {
+        const { command } = cultivationRegistrations({ cultivationRoot: methods }, undefined, workspace)
+        await expect(invokeCultivation(command, 'ceo', workspace, 'enact ceo --slug=m-cas-bug953 并发回滚 :: 正文')).rejects.toThrow('simulated install crash')
+        const files = readdirSync(recordsDir).filter(f => f.endsWith('.md'))
+        expect(files).toHaveLength(1)
+        expect(readFileSync(join(recordsDir, files[0]!), 'utf8')).toBe('concurrent edit\n')
+      } finally {
+        spy.mockRestore()
+        void origInstall
+      }
+
+      writeCollaborationInbox(workspace, {
+        ...EMPTY_COLLABORATION_INBOX,
+        dutyAnswered: [{
+          consultId: 'c-954',
+          dutySessionId: 'duty-954',
+          fromSeat: 'cfo',
+          threadKey: 't-954',
+          promptSummary: 'sum',
+          replySummary: 'rep',
+          status: 'tier1-answered',
+          updatedAt: '2026-12-29T00:00:00Z',
+        }],
+      })
+      const dedupKeys: string[] = []
+      const prefix = 'A'.repeat(80)
+      for (const suffix of ['one', 'two']) {
+        await commandDutyCorrect({
+          root: workspace,
+          recordsDir,
+          hubCollaboration: {
+            self: 'ceo',
+            hubUrl: 'http://hub.test',
+            hubToken: 'tok',
+            fetchImpl: async (_url, init) => {
+              const payload = typeof init.body === 'string' ? JSON.parse(init.body) as { dedupKey?: unknown } : {}
+              if (typeof payload.dedupKey === 'string' && payload.dedupKey !== '') dedupKeys.push(payload.dedupKey)
+              return new Response(JSON.stringify({ ok: true, message: { id: `m-${suffix}`, seq: 1, state: 'pending' } }), { status: 200 })
+            },
+          },
+          roleLabel: r => r,
+          t: zh => zh,
+          warn: () => {},
+        }, ['duty-correct', 'duty-954'], `${prefix}-${suffix}`)
+      }
+      expect(dedupKeys.length).toBeGreaterThanOrEqual(2)
+      expect(new Set(dedupKeys).size).toBe(dedupKeys.length)
+    })
   })
 })
 
@@ -1770,12 +1908,8 @@ describe('培养账本读写模型回归', () => {
 
   it('旧 profile 方法层迁移已彻底下线，不再暴露迁移入口与 .legacy-invalid 隔离通道（BUG-708 / BUG-1091）', () => {
     expect('migrateLegacyMethodLayers' in cultivationStorageModule).toBe(false)
-    const indexSrc = readFileSync(join(ROOT, 'packages/company-pack/src/index.ts'), 'utf8')
-    expect(indexSrc).not.toContain('migrateLegacyMethodLayers')
-    expect(indexSrc).not.toContain('company-cultivation')
-    const storageSrc = readFileSync(join(ROOT, 'packages/company-pack/src/host/cultivation/cultivation-storage.ts'), 'utf8')
-    expect(storageSrc).not.toContain('migrateLegacyMethodLayers')
-    expect(storageSrc).not.toContain('.legacy-invalid')
+    expect('migrateLegacyMethodLayers' in packIndex).toBe(false)
+    expect('company-cultivation' in packIndex).toBe(false)
   })
 
   it('R4-W0：cultivation_propose 无 fs 服务兜底写分支在 read-only 沙箱下仍通过工厂强执拒写', async () => {

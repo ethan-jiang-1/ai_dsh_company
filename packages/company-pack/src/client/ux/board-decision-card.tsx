@@ -10,6 +10,7 @@
  *   ④ 可执行备选方案 + 原生 `custom` 附条件批示 + 原生 `takeTime`（「再想想」）。
  */
 import { useEffect, useMemo, useRef, useState, type FocusEvent, type ReactNode } from 'react'
+import { z } from 'zod'
 import { Button, Tag } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
@@ -235,14 +236,30 @@ interface PersistedBoardDraft {
   readonly drafts: readonly QuestionDraft[]
 }
 
+const persistedBoardDraftSchema = z.object({
+  index: z.number().int().nonnegative(),
+  drafts: z.array(z.object({
+    selected: z.array(z.string()),
+    custom: z.string(),
+    skipped: z.boolean(),
+  })),
+})
+const persistedBoardDraftMapSchema = z.record(z.string(), z.unknown())
+
 function readAllPersistedBoardDrafts(): Record<string, PersistedBoardDraft> {
   if (typeof window === 'undefined') return {}
   try {
     const raw = window.localStorage.getItem(BOARD_DECISION_DRAFT_STORAGE_KEY)
     if (raw === null || raw === '') return {}
     const parsed: unknown = JSON.parse(raw)
-    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return {}
-    return parsed as Record<string, PersistedBoardDraft>
+    const mapRes = persistedBoardDraftMapSchema.safeParse(parsed)
+    if (!mapRes.success) return {}
+    const out: Record<string, PersistedBoardDraft> = {}
+    for (const [key, entry] of Object.entries(mapRes.data)) {
+      const item = persistedBoardDraftSchema.safeParse(entry)
+      if (item.success) out[key] = item.data
+    }
+    return out
   } catch (error: unknown) {
     // intentional-fallback: localStorage 不可用或损坏时安全回退空草稿表，不阻断决策卡渲染。
     if (!(error instanceof SyntaxError) && !isAbortError(error)) {

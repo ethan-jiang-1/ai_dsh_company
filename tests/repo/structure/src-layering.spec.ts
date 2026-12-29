@@ -7,11 +7,15 @@ import {
   clientDomainOf,
   edgeProblem,
   evaluateClientDomainGraph,
+  evaluateSubdomainCoupling,
   findClientImportCycles,
+  findLayerImportCycles,
+  findSingleDomainContractFiles,
   importProblem,
   importSpecifiers,
   isNodeBuiltinSpecifier,
   layerOf,
+  resolveLayerTarget,
   stripComments,
 } from '../../../checks/lib/src-layering.ts'
 
@@ -184,12 +188,55 @@ describe('BUG-1054：src-layering 防 ../../client/ 重入、正则 /* 与反引
     const jsxLine = "const el = <span>{x}</span> // import('../host/secret.ts')"
     const jsxBlock = "const el = <span>{x}</span> /* import('../host/secret.ts') */"
     const incDiv = "const x = a++ / b; import { s } from '../host/secret.ts' /* c */"
+    const decDiv = "const y = a-- / b; return /a[\\/b]/; import { t } from '../host/other.ts'\nconst u = /unterminated\nimport { z } from '../host/z.ts'"
     expect(importSpecifiers(jsxLine)).toEqual([])
     expect(importSpecifiers(jsxBlock)).toEqual([])
     expect(importSpecifiers(incDiv).map(s => s.specifier)).toEqual(['../host/secret.ts'])
+    expect(importSpecifiers(decDiv).map(s => s.specifier)).toEqual(['../host/other.ts', '../host/z.ts'])
     expect(findClientImportCycles(['a/x.mts', 'a/y.mts'], [
       { from: 'a/x.mts', to: 'a/y.mjs' },
       { from: 'a/y.mts', to: 'a/x.mjs' },
     ]).length).toBeGreaterThan(0)
+  })
+
+  it('R4-W2: resolveLayerTarget, findLayerImportCycles, evaluateSubdomainCoupling, and findSingleDomainContractFiles', () => {
+    expect(resolveLayerTarget('host', 'commands/a.ts', '../shared/b.ts')).toBe('shared/b.ts')
+    expect(resolveLayerTarget('host', 'commands/a.ts', '../../lib/x.ts')).toBeNull()
+    expect(resolveLayerTarget('lib', 'commands/a.ts', 'zod')).toBeNull()
+    expect(resolveLayerTarget('host', 'commands/a.ts', '../../host')).toBeNull()
+
+    expect(findLayerImportCycles('host', ['a/x.ts', 'a/y.tsx', 'b/z.ts'], [
+      { from: 'a/x.ts', to: 'a/y.js' },
+      { from: 'a/y.tsx', to: 'a/x.js' },
+      { from: 'b/z.ts', to: 'external.ts' },
+    ])).toEqual(['host 循环依赖：a/x.ts ↔ a/y.tsx'])
+
+    const okCoupling = evaluateSubdomainCoupling('lib', [
+      { from: 'a/one.ts', to: 'a/two.ts' },
+      { from: 'top.ts', to: 'a/two.ts' },
+      { from: 'a/one.ts', to: 'b/two.ts' },
+    ], { maxCrossEdges: 1, maxBiPairs: 0 })
+    expect(okCoupling).toEqual({ crossEdges: 1, biPairs: [], problems: [] })
+
+    const badCoupling = evaluateSubdomainCoupling('host', [
+      { from: 'a/one.ts', to: 'b/two.ts' },
+      { from: 'b/two.ts', to: 'a/one.ts' },
+    ], { maxCrossEdges: 1, maxBiPairs: 0 })
+    expect(badCoupling.crossEdges).toBe(2)
+    expect(badCoupling.biPairs).toEqual(['a<->b'])
+    expect(badCoupling.problems).toHaveLength(2)
+
+    expect(findSingleDomainContractFiles(
+      ['contract/shared.ts', 'contract/internal.ts', 'contract/single.ts', 'ux/a.tsx', 'tabs/b.tsx', 'apply.ts'],
+      [
+        { from: 'ux/a.tsx', to: 'contract/shared.js' },
+        { from: 'tabs/b.tsx', to: 'contract/shared.ts' },
+        { from: 'contract/shared.ts', to: 'contract/internal.ts' },
+        { from: 'ux/a.tsx', to: 'contract/single.ts' },
+        { from: 'apply.ts', to: 'contract/missing.ts' },
+        { from: 'apply.ts', to: 'contract/shared.ts' },
+        { from: 'ux/a.tsx', to: 'tabs/b.tsx' },
+      ],
+    )).toEqual(['contract/single.ts'])
   })
 })

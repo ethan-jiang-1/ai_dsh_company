@@ -667,4 +667,16 @@ describe('BUG-1076 / BUG-1087：claimToken 隐藏、畸形 URL 与长轮询零�
       realStore.close()
     }
   })
+
+  it('rejects non-object JSON payload on POST /seats with 400', async () => {
+    const res = await fetch(`${server.url}/seats`, {
+      method: 'POST',
+      headers: {
+        authorization: `Bearer ${ADMIN}`,
+        'content-type': 'application/json',
+      },
+      body: '["not-an-object"]',
+    })
+    expect(res.status).toBe(400)
+  })
 })

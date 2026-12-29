@@ -3,8 +3,8 @@
  * inbox and message reads, docs If-Match CAS, and admin-only seat registration.
  */
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
+import { z } from 'zod'
 import { isRoleId } from '../../lib/shared/role-copy.ts'
-import type { UnknownRecord } from '../../lib/shared/guards.ts'
 import { HubError, HubStore, sameSecret, sleepWithSignal, type HubDocRecord, type HubMessageView, type HubSeatRecord } from './hub-store.ts'
 
 export interface HubServerOptions {
@@ -23,7 +23,8 @@ export interface HubServerHandle {
   close(): Promise<void>
 }
 
-type JsonObject = Readonly<UnknownRecord>
+type JsonObject = z.infer<typeof jsonObjectSchema>
+const jsonObjectSchema = z.record(z.string(), z.unknown())
 
 class HttpError extends Error {
   readonly status: number
@@ -571,10 +572,11 @@ async function readJson(request: IncomingMessage): Promise<JsonObject> {
   } catch {
     throw new HttpError(400, 'request body must be JSON')
   }
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+  const validated = jsonObjectSchema.safeParse(value)
+  if (!validated.success) {
     throw new HttpError(400, 'request body must be an object')
   }
-  return value as JsonObject
+  return validated.data
 }
 
 function decodePathSegment(raw: string): string {

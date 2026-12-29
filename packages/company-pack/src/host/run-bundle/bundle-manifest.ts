@@ -12,7 +12,11 @@
  *
  * 本模块只做纯事；调用方接住错误，apply 期不抛。
  */
+import { z } from 'zod'
 import { isRelativeEscape } from '../../lib/shared/path-sanitize.ts'
+
+const packPkgSchema = z.object({ name: z.string(), version: z.string() }).loose()
+const jsonObjectValueSchema = z.record(z.string(), z.unknown())
 import { assertCompanyWritesAllowed, companyWriteBlockReason } from './write-gate.ts'
 import { companyFileProblem, readCompanyFile, writeCompanyAtomic, ensureCompanyRoot } from './company-root.ts'
 import { randomUUID } from 'node:crypto'
@@ -28,7 +32,6 @@ import {
 } from '../fs/safe-file.ts'
 import { dirname, isAbsolute, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { isRecord } from '../../lib/shared/guards.ts'
 import { RUN_BUNDLE_REL } from './run-bundle.ts'
 import { appendRotatingLine } from '../logging/rotating-log.ts'
 import { errorMessage, isMissingFileError } from '../../lib/shared/error-message.ts'
@@ -120,9 +123,9 @@ export function currentPackMetadata(moduleUrl: string = import.meta.url): PackMe
   for (const rel of ['../package.json', '../../../package.json']) {
     const path = fileURLToPath(new URL(rel, moduleUrl))
     if (!pathExists(path)) continue
-    const pkg: unknown = JSON.parse(readHostTextStrict(path))
-    if (!isRecord(pkg) || typeof pkg.name !== 'string' || typeof pkg.version !== 'string') throw new Error(`${MISSING_PACK_META_ZH}${path}`)
-    return { name: pkg.name, version: pkg.version }
+    const pkg = packPkgSchema.safeParse(JSON.parse(readHostTextStrict(path)))
+    if (!pkg.success) throw new Error(`${MISSING_PACK_META_ZH}${path}`)
+    return { name: pkg.data.name, version: pkg.data.version }
   }
   throw new Error('pack package.json 不在模块附近')
 }
@@ -130,11 +133,11 @@ export function currentPackMetadata(moduleUrl: string = import.meta.url): PackMe
 /** 读 `<pack>/package.json` 的 name/version。 */
 export function resolvePackMetadata(moduleUrl: string): PackMetadata {
   const path = fileURLToPath(new URL('../package.json', moduleUrl))
-  const pkg: unknown = JSON.parse(readHostTextStrict(path))
-  if (!isRecord(pkg) || typeof pkg.name !== 'string' || typeof pkg.version !== 'string') {
+  const pkg = packPkgSchema.safeParse(JSON.parse(readHostTextStrict(path)))
+  if (!pkg.success) {
     throw new Error(`${MISSING_PACK_META_ZH}${path}`)
   }
-  return { name: pkg.name, version: pkg.version }
+  return { name: pkg.data.name, version: pkg.data.version }
 }
 
 /** 写 home 身份备份（workspace manifest 的恢复副本；不是第二权威）。 */
@@ -222,8 +225,7 @@ export function readBundleManifestState(workspace: string, expectedPack?: PackMe
       }
     }
     if (validation.code === 'legacy-v2') {
-      const legacy = isRecord(raw) ? raw : {}
-      return { status: 'legacy', path, version: 2, manifest: legacy }
+      return { status: 'legacy', path, version: 2, manifest: jsonObjectValueSchema.parse(raw) }
     }
     return { status: 'corrupt', path, error: validation.error }
   } catch (error) {

@@ -17,7 +17,15 @@
  * keyless 判据 = `tests/client/cultivation/cultivation-actions.spec.ts`；真机制（真命令、真落盘）= browser-visual 探针。
  */
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
+import {
+  encodeCultivationCommand,
+  isSafeCultivationToken,
+  parseEnactedSlug,
+  type CultivationCodecErrorCode,
+} from '../../lib/commands/cultivation-command-codec.ts'
 import { CULTIVATION_ROLES, WORK_TEXT_LIMIT } from '../../lib/cultivation/cultivation.ts'
+
+export { parseEnactedSlug }
 import {
   cultivationCopyFor,
   type CultivationCopyTable,
@@ -130,106 +138,51 @@ export interface CultivationActions {
 /** 按会话取动作面（容器渲染时以 `props.sessionId` 取；注册处给的是这个工厂）。 */
 export type CultivationActionsFactory = (sessionId: SessionId) => CultivationActions
 
-const EXPECTATION_TEXT_LIMIT = 500
-
-/** 校验期望行为一句话（非空、≤500 字、不含 `::`）。 */
-function expectationProblem(expectation: string, language: CultivationLanguage = 'zh'): DraftProblem | null {
-  const copy = cultivationCopyFor(language)
-  const one = expectation.trim()
-  if (one === '') return { field: 'expectation', message: copy.problemExpectationEmpty, code: 'expectationEmpty' }
-  if (one.length > EXPECTATION_TEXT_LIMIT) {
-    return { field: 'expectation', message: copy.problemExpectationTooLong, code: 'expectationTooLong' }
-  }
-  if (one.includes('::')) return { field: 'expectation', message: copy.problemExpectationSeparator, code: 'expectationSeparator' }
-  return null
+const CODEC_PROBLEM_MAP: Partial<Record<CultivationCodecErrorCode, { readonly field: DraftProblem['field']; readonly code: DraftProblemCode }>> = {
+  'expectation-empty': { field: 'expectation', code: 'expectationEmpty' },
+  'expectation-too-long': { field: 'expectation', code: 'expectationTooLong' },
+  'expectation-separator': { field: 'expectation', code: 'expectationSeparator' },
+  'work-empty': { field: 'body', code: 'workEmpty' },
+  'work-too-long': { field: 'body', code: 'workTooLong' },
+  'body-empty': { field: 'body', code: 'bodyEmpty' },
+  'body-too-long': { field: 'body', code: 'bodyTooLong' },
+  'context-invalid': { field: 'body', code: 'contextTokenInvalid' },
+  'unknown-role': { field: 'role', code: 'roleUnknown' },
+  'reason-empty': { field: 'reason', code: 'reason' },
+  'unsafe-token': { field: 'reason', code: 'unsafeIdentifier' },
+  'invalid-slug': { field: 'reason', code: 'unsafeIdentifier' },
 }
 
-/** 当期望句以可解析选项 flag（`--context=`/`--work=`/`--slug=` 或 `--`）开头时插入选项终结符 `--`，防止被 host 误解析为命令行选项。 */
-function escapeLeadingFlags(trimmedExpectation: string): string {
-  return /^--(?:(?:context|work|slug)=|(?:\s|$))/.test(trimmedExpectation)
-    ? `-- ${trimmedExpectation}`
-    : trimmedExpectation
+function mapCodecError(code: CultivationCodecErrorCode, language: CultivationLanguage): DraftResult {
+  const mapped = CODEC_PROBLEM_MAP[code] ?? { field: 'reason' as const, code: 'unsafeIdentifier' as const }
+  const message = String(cultivationCopyFor(language)[DRAFT_PROBLEM_KEYS[mapped.code]])
+  return { ok: false, problem: { field: mapped.field, message, code: mapped.code } }
 }
 
-const BODY_MAX_CHARS = 16_000
-
-/** 按码点裁剪孤立 UTF-16 代理项，防止 encodeURIComponent 抛 URIError（BUG-956）。 */
-function encodeWorkFlag(workText: string): string {
-  const safe = workText.replace(/[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g, '')
-  return `--work=${encodeURIComponent(safe)}`
-}
-
-const UNSAFE_COMMAND_TOKEN_RE = /[\s\u0000-\u0008\u000e-\u001f\u007f]|::/
-
-/** 拒绝含空白、控制字符、`::` 或前导 `-` 的命令标识符，防参数走私（BUG-961 / BUG-1102）。 */
-function isSafeCommandToken(value: string): boolean {
-  return value !== '' && !value.startsWith('-') && !UNSAFE_COMMAND_TOKEN_RE.test(value)
-}
-
-/** BUG-1165：构造器统一走 DraftResult（与 rejectLine 同语义），脏标识符返回可见失败而非 throw。 */
-function tokenResult(
-  value: string,
-  language: CultivationLanguage,
-): { readonly ok: true; readonly token: string } | { readonly ok: false; readonly problem: DraftProblem } {
-  const trimmed = value.trim()
-  if (isSafeCommandToken(trimmed)) return { ok: true, token: trimmed }
-  return {
-    ok: false,
-    problem: { field: 'reason', message: cultivationCopyFor(language).problemUnsafeIdentifier, code: 'unsafeIdentifier' },
-  }
-}
-
-/** 拒绝含空白、控制字符或 `::` 的 contextToken，防参数走私（BUG-961 / BUG-1102）。 */
-function validateContextToken(
-  contextToken: string | undefined,
-  language: CultivationLanguage,
-): DraftResult | null {
-  if (contextToken === undefined) return null
-  if (contextToken === '' || UNSAFE_COMMAND_TOKEN_RE.test(contextToken)) {
-    // BUG-1233：非法背景令牌不能复用 bodyEmpty（用户会看到「正文不能为空」的错提示）。
-    return { ok: false, problem: { field: 'body', message: cultivationCopyFor(language).problemContextTokenInvalid, code: 'contextTokenInvalid' } }
-  }
-  return null
-}
-
-/** 拒绝理由压成一行（host 只取首行，兼容 CRLF 与裸 CR，防粘连 BUG-961）。 */
-function flattenReason(reason: string): string {
-  return reason.split(/\r\n|\r|\n/).map(line => line.trim()).filter(line => line !== '').join(' ')
-}
+const CODEC_OPTS = { roles: CULTIVATION_ROLES, workLimit: WORK_TEXT_LIMIT } as const
 
 /** `adopt <记录id>`：id 由读模型发下，可信；脏 id 返回 DraftResult 失败（BUG-1165）。 */
 export function adoptLine(id: string, language: CultivationLanguage = 'zh'): DraftResult {
-  const token = tokenResult(id, language)
-  if (!token.ok) return token
-  return { ok: true, line: `/cultivation adopt ${token.token}` }
+  const res = encodeCultivationCommand({ sub: 'adopt', id }, CODEC_OPTS)
+  return res.ok ? res : mapCodecError(res.code, language)
 }
 
 /** `reject <记录id> :: <理由>`：理由非空且压成一行。 */
 export function rejectLine(id: string, reason: string, language: CultivationLanguage = 'zh'): DraftResult {
-  const copy = cultivationCopyFor(language)
-  const trimmedId = id.trim()
-  if (!isSafeCommandToken(trimmedId)) {
-    // BUG-1226 同族：脏 id 不能再挂 reason code——resolveDraftProblem 会把真正原因盖成「要留一句理由」。
-    return { ok: false, problem: { field: 'reason', message: copy.problemUnsafeIdentifier, code: 'unsafeIdentifier' } }
-  }
-  const one = flattenReason(reason)
-  if (one === '') return { ok: false, problem: { field: 'reason', message: copy.problemReason, code: 'reason' } }
-  return { ok: true, line: `/cultivation reject ${trimmedId} :: ${one}` }
+  const res = encodeCultivationCommand({ sub: 'reject', id, reason }, CODEC_OPTS)
+  return res.ok ? res : mapCodecError(res.code, language)
 }
 
 /** `share <记录id> <on|off>`：控制是否将已采纳规矩的标题公开到 `kb/<role>/interface.md`。 */
 export function shareLine(id: string, publicTitle: boolean, language: CultivationLanguage = 'zh'): DraftResult {
-  const token = tokenResult(id, language)
-  if (!token.ok) return token
-  return { ok: true, line: `/cultivation share ${token.token} ${publicTitle ? 'on' : 'off'}` }
+  const res = encodeCultivationCommand({ sub: 'share', id, publicTitle }, CODEC_OPTS)
+  return res.ok ? res : mapCodecError(res.code, language)
 }
 
 /** `duty-correct <值班会话id> :: <更正说明>`：仅发送非唤醒更正通知。 */
 export function dutyCorrectLine(dutySessionId: string, correction: string, language: CultivationLanguage = 'zh'): DraftResult {
-  const token = tokenResult(dutySessionId, language)
-  if (!token.ok) return token
-  const oneLine = correction.replace(/\s+/g, ' ').trim()
-  return { ok: true, line: `/cultivation duty-correct ${token.token} :: ${oneLine}` }
+  const res = encodeCultivationCommand({ sub: 'duty-correct', dutySessionId, correction }, CODEC_OPTS)
+  return res.ok ? res : mapCodecError(res.code, language)
 }
 
 /** `verify [--role=<角色>] <记录id> pass|fail [:: <依据>]`。 */
@@ -240,70 +193,38 @@ export function verifyLine(
   role?: string,
   language: CultivationLanguage = 'zh',
 ): DraftResult {
-  const token = tokenResult(id, language)
-  if (!token.ok) return token
-  let roleFlag = ''
-  if (typeof role === 'string' && role.trim() !== '') {
-    const roleToken = tokenResult(role, language)
-    if (!roleToken.ok) return roleToken
-    roleFlag = ` --role=${roleToken.token}`
+  const roleTrimmed = typeof role === 'string' && role.trim() !== '' ? role.trim() : undefined
+  if (roleTrimmed !== undefined && !isSafeCultivationToken(roleTrimmed)) {
+    return mapCodecError('unsafe-token', language)
   }
-  const normalizedEvidence = evidence?.trim()
-  return {
-    ok: true,
-    line: normalizedEvidence === undefined || normalizedEvidence === ''
-      ? `/cultivation verify${roleFlag} ${token.token} ${outcome}`
-      : `/cultivation verify${roleFlag} ${token.token} ${outcome} :: ${normalizedEvidence}`,
-  }
+  const res = encodeCultivationCommand({
+    sub: 'verify',
+    id,
+    outcome,
+    ...(evidence === undefined ? {} : { evidence }),
+    ...(roleTrimmed === undefined ? {} : { role: roleTrimmed }),
+  })
+  return res.ok ? res : mapCodecError(res.code, language)
 }
 
 /** `revoke [--role=<角色>] <方法slug>`：slug 由采纳/直立回执发下，可信。 */
 export function revokeLine(slug: string, role?: string, language: CultivationLanguage = 'zh'): DraftResult {
-  const token = tokenResult(slug, language)
-  if (!token.ok) return token
-  if (typeof role === 'string' && role.trim() !== '') {
-    const roleToken = tokenResult(role, language)
-    if (!roleToken.ok) return roleToken
-    return { ok: true, line: `/cultivation revoke --role=${roleToken.token} ${token.token}` }
+  const roleTrimmed = typeof role === 'string' && role.trim() !== '' ? role.trim() : undefined
+  if (roleTrimmed !== undefined && !isSafeCultivationToken(roleTrimmed)) {
+    return mapCodecError('unsafe-token', language)
   }
-  return { ok: true, line: `/cultivation revoke ${token.token}` }
-}
-
-function validateDraftInputs(
-  targetRole: string | undefined,
-  expectation: string,
-  work: string | undefined,
-  language: CultivationLanguage,
-): { readonly ok: true; readonly workText: string } | { readonly ok: false; readonly draft: DraftResult } {
-  const copy = cultivationCopyFor(language)
-  if (targetRole !== undefined && !(CULTIVATION_ROLES as readonly string[]).includes(targetRole)) {
-    return { ok: false, draft: { ok: false, problem: { field: 'role', message: copy.problemRoleUnknown, code: 'roleUnknown' } } }
-  }
-  const problem = expectationProblem(expectation, language)
-  if (problem !== null) return { ok: false, draft: { ok: false, problem } }
-  const workText = work?.trim() ?? ''
-  if (work !== undefined && workText === '') {
-    return { ok: false, draft: { ok: false, problem: { field: 'body', message: copy.problemWorkEmpty, code: 'workEmpty' } } }
-  }
-  if (workText.length > WORK_TEXT_LIMIT) {
-    return { ok: false, draft: { ok: false, problem: { field: 'body', message: copy.problemWorkTooLong, code: 'workTooLong' } } }
-  }
-  return { ok: true, workText }
+  const res = encodeCultivationCommand({
+    sub: 'revoke',
+    slug,
+    ...(roleTrimmed === undefined ? {} : { role: roleTrimmed }),
+  })
+  return res.ok ? res : mapCodecError(res.code, language)
 }
 
 /**
  * V6.5 Slice 4 · `enact <角色> [--context=…] [--work=…] <期望行为> [:: <正文>]`：
  * 单人董事长人侧一句话直立规矩给任意 6 高管（可选正文省略时 host 以期望句作正文）。
  */
-function validateBodyLimit(body: string, language: CultivationLanguage): DraftResult | null {
-  // BUG-960：与 host 16000 字 body 上限对齐，避免客户端放行后被 host 拒收。
-  if (body.trim().length > BODY_MAX_CHARS) {
-    // BUG-1226：16000 上限独立 code——复用 workTooLong 会渲染成「工作事实最多 2000 字」。
-    return { ok: false, problem: { field: 'body', message: cultivationCopyFor(language).problemBodyTooLong, code: 'bodyTooLong' } }
-  }
-  return null
-}
-
 export function enactLine(
   targetRole: string,
   expectation: string,
@@ -312,29 +233,15 @@ export function enactLine(
   work?: string,
   language: CultivationLanguage = 'zh',
 ): DraftResult {
-  const check = validateDraftInputs(targetRole, expectation, work, language)
-  if (!check.ok) return check.draft
-  const ctxErr = validateContextToken(contextToken, language)
-  if (ctxErr !== null) return ctxErr
-  const bodyErr = validateBodyLimit(body, language)
-  if (bodyErr !== null) return bodyErr
-  const { workText } = check
-  const flags = [
-    contextToken === undefined ? '' : `--context=${contextToken}`,
-    workText === '' ? '' : encodeWorkFlag(workText),
-  ].filter(flag => flag !== '').join(' ')
-  const prefix = flags === '' ? '' : ` ${flags}`
-  const trimmedBody = body.trim()
-  const suffix = trimmedBody === '' ? '' : ` :: ${trimmedBody}`
-  return { ok: true, line: `/cultivation enact ${targetRole}${prefix} ${escapeLeadingFlags(expectation.trim())}${suffix}` }
-}
-
-const ENACTED_SLUG_RE = /\/cultivation revoke(?: --role=[a-z0-9-]+)? ([a-z0-9][a-z0-9-]{0,63})/i
-
-/** 从 `/cultivation enact` 成功回执提取已生效的方法 slug，供 Toast 一键撤销调用。 */
-export function parseEnactedSlug(receiptText: string): string | null {
-  const match = ENACTED_SLUG_RE.exec(receiptText)
-  return match?.[1] ?? null
+  const res = encodeCultivationCommand({
+    sub: 'enact',
+    targetRole,
+    expectation,
+    body,
+    ...(contextToken === undefined ? {} : { contextToken }),
+    ...(work === undefined ? {} : { work }),
+  }, CODEC_OPTS)
+  return res.ok ? res : mapCodecError(res.code, language)
 }
 
 /** `correct [--context=…] [--work=…] <期望行为> :: <正文>`（正文保真多行；期望句不得含 `::`）。 */
@@ -345,23 +252,14 @@ export function correctLine(
   work?: string,
   language: CultivationLanguage = 'zh',
 ): DraftResult {
-  const copy = cultivationCopyFor(language)
-  const check = validateDraftInputs(undefined, expectation, work, language)
-  if (!check.ok) return check.draft
-  const ctxErr = validateContextToken(contextToken, language)
-  if (ctxErr !== null) return ctxErr
-  const bodyErr = validateBodyLimit(body, language)
-  if (bodyErr !== null) return bodyErr
-  const { workText } = check
-  if (body.trim() === '' && contextToken === undefined && workText === '') {
-    return { ok: false, problem: { field: 'body', message: copy.problemBodyEmpty, code: 'bodyEmpty' } }
-  }
-  const flags = [
-    contextToken === undefined ? '' : `--context=${contextToken}`,
-    workText === '' ? '' : encodeWorkFlag(workText),
-  ].filter(flag => flag !== '').join(' ')
-  const prefix = flags === '' ? '' : ` ${flags}`
-  return { ok: true, line: `/cultivation correct${prefix} ${escapeLeadingFlags(expectation.trim())} :: ${body.trim()}` }
+  const res = encodeCultivationCommand({
+    sub: 'correct',
+    expectation,
+    body,
+    ...(contextToken === undefined ? {} : { contextToken }),
+    ...(work === undefined ? {} : { work }),
+  }, CODEC_OPTS)
+  return res.ok ? res : mapCodecError(res.code, language)
 }
 
 /**
@@ -387,9 +285,15 @@ export function suggestLine(
   if (ownRole !== undefined && ownRole === targetRole) {
     return { ok: false, problem: { field: 'role', message: copy.problemRoleSelf, code: 'roleSelf' } }
   }
-  const draft = correctLine(expectation, body, contextToken, work, language)
-  if (!draft.ok) return draft
-  return { ok: true, line: `/cultivation suggest ${targetRole}${draft.line.slice('/cultivation correct'.length)}` }
+  const res = encodeCultivationCommand({
+    sub: 'suggest',
+    targetRole,
+    expectation,
+    body,
+    ...(contextToken === undefined ? {} : { contextToken }),
+    ...(work === undefined ? {} : { work }),
+  }, CODEC_OPTS)
+  return res.ok ? res : mapCodecError(res.code, language)
 }
 
 /** 抛出来的东西折成一句可读原因（不信任 toString：照 vendor `renderThrown` 的手法）。 */

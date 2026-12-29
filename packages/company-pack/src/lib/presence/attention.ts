@@ -547,10 +547,20 @@ export function questionsFromPayload(payload: unknown): readonly string[] {
  * @param argumentsText - 工具的 arguments（JSON 字符串）。
  * @returns 全部有效问句；读不出给空数组。
  */
+const questionItemSchema = z.object({ question: z.string() }).loose()
+const questionsEnvelopeSchema = z.object({ questions: z.array(z.unknown()) }).loose()
+
 export function questionListOf(argumentsText: string | undefined): readonly string[] {
   if (typeof argumentsText !== 'string' || argumentsText.trim() === '') return []
   try {
-    return questionsFromPayload(JSON.parse(argumentsText) as unknown)
+    const validated = questionsEnvelopeSchema.safeParse(JSON.parse(argumentsText))
+    if (!validated.success) return []
+    return validated.data.questions
+      .map((item) => {
+        const parsedItem = questionItemSchema.safeParse(item)
+        return parsedItem.success ? parsedItem.data.question.trim() : ''
+      })
+      .filter(text => text !== '')
   } catch (error: unknown) {
     rethrowUnlessSyntaxError(error)
     return []

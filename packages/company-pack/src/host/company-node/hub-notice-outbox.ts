@@ -6,6 +6,7 @@
  * retry after a partially successful request is idempotent on the Hub.
  */
 import { join } from 'node:path'
+import { z } from 'zod'
 import { readFileInsideState } from '../fs/safe-file.ts'
 import { RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
 import { isRecord, type UnknownRecord } from '../../lib/shared/guards.ts'
@@ -71,6 +72,11 @@ function parseEntry(value: unknown): HubNoticeOutboxEntry | undefined {
   }
 }
 
+const hubNoticeOutboxEnvelopeSchema = z.object({
+  v: z.literal(1),
+  entries: z.array(z.unknown()),
+})
+
 export function readHubNoticeOutboxState(workspace: string): HubNoticeOutboxRead {
   if (workspace.trim() === '') return { kind: 'missing' }
   const read = readFileInsideState(workspace, join(workspace, RUN_BUNDLE_PATHS.collaborationNoticeOutbox))
@@ -82,11 +88,12 @@ export function readHubNoticeOutboxState(workspace: string): HubNoticeOutboxRead
   } catch {
     return { kind: 'invalid', reason: 'malformed-json' }
   }
-  if (!isRecord(parsed) || parsed.v !== 1 || !Array.isArray(parsed.entries)) {
+  const validated = hubNoticeOutboxEnvelopeSchema.safeParse(parsed)
+  if (!validated.success) {
     return { kind: 'invalid', reason: 'bad-shape-or-version' }
   }
   const out: HubNoticeOutboxEntry[] = []
-  for (const raw of parsed.entries) {
+  for (const raw of validated.data.entries) {
     const entry = parseEntry(raw)
     if (entry !== undefined) out.push(entry)
   }

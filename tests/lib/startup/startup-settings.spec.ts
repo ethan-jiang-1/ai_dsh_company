@@ -89,6 +89,8 @@ describe('patch / clear', () => {
     expect(patchStartupSettings(base, 'deliveryMode', 'productized', AT)).toEqual({
       v: 1, productType: 'a', deliveryMode: 'productized', wiki: null, updatedAt: AT,
     })
+    expect(patchStartupSettings(base, 'wiki', 'docs/wiki', AT).wiki).toBe('docs/wiki')
+    expect(patchStartupSettings(base, 'productType', 'hardware-software', AT).productType).toBe('hardware-software')
   })
 
   it('null = 恢复自动', () => {

@@ -1,5 +1,6 @@
 /** 动议/角色资源协议的读面 plumbing（W5 从 company-resources.tsx 抽出）。 */
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
+import { encodeCheckCommand } from '../../lib/commands/check-command-codec.ts'
 import type { RoleId } from '../../lib/shared/role-copy.ts'
 import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { ReactNode } from 'react'
@@ -200,7 +201,11 @@ export function makeMotionCheckRunner(
     ) {
       return { ok: false, text: '' }
     }
-    const res = await commands.execute(leadOf(sessionId), `/${kind} check ${safeDir}`, [])
+    const encoded = encodeCheckCommand({ kind: 'check', slug: safeDir })
+    if (!encoded.ok) {
+      return { ok: false, text: '' }
+    }
+    const res = await commands.execute(leadOf(sessionId), `/${kind} ${encoded.line}`, [])
     if (!res.ok) {
       return { ok: false, text: res.error?.message ?? '' }
     }

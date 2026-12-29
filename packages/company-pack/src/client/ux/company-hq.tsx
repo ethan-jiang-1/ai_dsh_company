@@ -28,7 +28,8 @@ import type { CultivationContext } from '../../lib/cultivation/cultivation-conte
 import { summarizeCrossWorkspacePending } from '../../lib/company/charter-docs.ts'
 import { isDutySessionId } from '../../lib/company/duty-session.ts'
 import { deriveFourBuckets } from '../../lib/company/collaboration-inbox.ts'
-import { mergeAttention, type LivePending } from '../../lib/presence/attention.ts'
+import { reconcilePendingAttention } from '../contract/attention-reconcile.ts'
+import type { LivePending } from '../../lib/presence/attention.ts'
 import type { StartupField } from '../../lib/startup/startup-settings.ts'
 import { isRoleId, type RoleId } from '../../lib/shared/role-copy.ts'
 import {
@@ -94,6 +95,7 @@ import {
   useHqActionControllers,
   useHqCharterData,
   useHqCollaborationData,
+  useHqFocusRefresh,
   useHqHistoryScan,
 } from './hq-loaders.ts'
 import {
@@ -275,9 +277,11 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
     [byId, byIdValues, projectionsBySession, knownCultivationIds],
   )
   const primarySession = pickPrimarySession(rawSummaryList, knownCultivationIds, pinnedSessionIdRef.current, activeMainRootId)
-  if (primarySession !== undefined && !knownCultivationIds.has(primarySession.id) && !isDutySessionId(String(primarySession.id))) {
-    pinnedSessionIdRef.current = primarySession.id
-  }
+  useEffect(() => {
+    if (primarySession !== undefined && !knownCultivationIds.has(primarySession.id) && !isDutySessionId(String(primarySession.id))) {
+      pinnedSessionIdRef.current = primarySession.id
+    }
+  }, [primarySession, knownCultivationIds])
   const primaryId = primarySession?.id
   const primaryCwd = primarySession?.cwd
 
@@ -326,6 +330,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
   ])
 
   const charterScopeKey = `${String(primaryId ?? '')}::${primaryCwd ?? ''}`
+  const focusTick = useHqFocusRefresh()
   const {
     interfaceCards,
     truncatedInterfaces,
@@ -341,11 +346,12 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
     charterScopeKey,
     section,
     refreshTick: interfaceRefreshTick,
+    focusTick,
     setRefreshTick: setInterfaceRefreshTick,
     readWorkspaceFile,
     workspaceFileExists,
   })
-  const charterState = useHqCharterData({ primaryId, charterScopeKey, section, readCompanyDoc, readPolicyLines })
+  const charterState = useHqCharterData({ primaryId, charterScopeKey, section, focusTick, readCompanyDoc, readPolicyLines })
   const charterView = charterForScope(charterState, charterScopeKey)
 
   const sharedHistorySnap = useSharedHistorySnapshot(sharedHistory)
@@ -474,7 +480,12 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
     hasPageHistory: pageHistory !== undefined,
   })
   const pendingItems = useMemo(
-    () => mergeAttention(scopedLivePendingItems, effectiveHistoryItems).filter(item => item.kind !== 'completion' && !excludedSessionIds.has(item.jumpTo)),
+    () => reconcilePendingAttention({
+      live: scopedLivePendingItems,
+      historyItems: effectiveHistoryItems,
+      excludedIds: excludedSessionIds,
+      excludeCompletions: true,
+    }),
     [scopedLivePendingItems, effectiveHistoryItems, excludedSessionIds],
   )
   const fourBuckets = useMemo(() => deriveFourBuckets({

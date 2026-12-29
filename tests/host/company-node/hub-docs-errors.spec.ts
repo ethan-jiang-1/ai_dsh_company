@@ -213,4 +213,23 @@ describe('Hub docs bridge error branches', () => {
       }
     }
   })
+
+  it('discards invalid baseline file schema, skips invalid baseline rows, and accepts omitted pollMs', async () => {
+    const badRoot = temp()
+    const stateRel = '.dsh-company/collaboration-docs-sync.json'
+    writeLocal(badRoot, stateRel, JSON.stringify({ v: 2, docs: {} }))
+    const b1 = startHubDocsBridge({
+      seat: 'ceo', hubUrl: 'http://hub.local', token: 'tok', roots: [badRoot],
+      fetchImpl: async () => new Response(JSON.stringify({ ok: true, docs: [] }), { status: 200 }),
+    })
+    await b1.stop()
+
+    const mixedRoot = temp()
+    writeLocal(mixedRoot, stateRel, JSON.stringify({ v: 1, docs: { bad: { version: 'nope' } } }))
+    const b2 = startHubDocsBridge({
+      seat: 'ceo', hubUrl: 'http://hub.local', token: 'tok', roots: [mixedRoot], pollMs: 5,
+      fetchImpl: async () => new Response(JSON.stringify({ ok: true, docs: [] }), { status: 200 }),
+    })
+    await b2.stop()
+  })
 })

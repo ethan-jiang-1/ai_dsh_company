@@ -4,9 +4,11 @@
  * 检测面 = 同浏览器标签页（跨浏览器实例不在此列，已知边界，卡②已登记）。
  */
 
+import { z } from 'zod'
 import { zh, type CompanyT } from '../locales.ts'
-import { isRecord } from '../../lib/shared/guards.ts'
 import { warnUnlessStorageBlocked, warnUnlessSyntaxError } from '../../lib/shared/error-message.ts'
+
+const heartbeatMapSchema = z.record(z.string(), z.unknown())
 
 export const HEARTBEAT_KEY = 'dsh-company-pack/instances/v1'
 const KEY = HEARTBEAT_KEY
@@ -29,8 +31,9 @@ export function shouldWarn(raw: string | null, now: number, selfId: string, t?: 
     return null
   }
   // BUG-989：合法 JSON `"null"` / 数组 / 原始值不是对象，不得抛 TypeError 阻断启动。
-  if (!isRecord(parsed)) return null
-  const beats = parsed
+  const validated = heartbeatMapSchema.safeParse(parsed)
+  if (!validated.success) return null
+  const beats = validated.data
   // 双边窗口：既不能太旧，也不能来自未来（负年龄不是新鲜，BUG-364）。
   const others = Object.entries(beats).filter(([id, ts]) => id !== selfId
     && typeof ts === 'number' && Number.isFinite(ts)
@@ -45,9 +48,9 @@ function writeBeat(selfId: string): void {
     const now = Date.now()
     const beats: Record<string, number> = {}
     try {
-      const parsed: unknown = JSON.parse(win.localStorage.getItem(KEY) ?? '{}')
-      if (isRecord(parsed)) {
-        for (const [id, ts] of Object.entries(parsed)) {
+      const validated = heartbeatMapSchema.safeParse(JSON.parse(win.localStorage.getItem(KEY) ?? '{}'))
+      if (validated.success) {
+        for (const [id, ts] of Object.entries(validated.data)) {
           if (id !== selfId && typeof ts === 'number' && Number.isFinite(ts) && ts <= now + SKEW_MS && now - ts < STALE_MS) {
             beats[id] = ts
           }
@@ -115,8 +118,9 @@ export function startInstanceGuard(
   const onUnload = () => {
     try {
       const win = window
-      const parsed: unknown = JSON.parse(win.localStorage.getItem(KEY) ?? '{}')
-      if (!isRecord(parsed)) return
+      const validated = heartbeatMapSchema.safeParse(JSON.parse(win.localStorage.getItem(KEY) ?? '{}'))
+      if (!validated.success) return
+      const parsed = validated.data
       Reflect.deleteProperty(parsed, selfId)
       win.localStorage.setItem(KEY, JSON.stringify(parsed))
     } catch (error: unknown) {

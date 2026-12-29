@@ -4,6 +4,8 @@
  */
 import { describe, expect, it } from 'vitest'
 import {
+  buildApprovalCopy,
+  mergeAttention,
   pendingQuestions,
   type AttentionEventLike,
 } from '../../../packages/company-pack/src/lib/presence/attention.ts'
@@ -66,5 +68,32 @@ describe('pendingQuestions · duty text fallback', () => {
       { type: 'assistant/message', time: 5, data: { message: { id: 123, content: [{ type: 'text', text: '需要本人签核' }] } } },
     ], 'duty-cfo-3')
     expect(withoutSeq[0]?.id).toBe('text-fallback:text-fallback:5')
+  })
+
+  it('folds signoff approvals with only-line or blank displayReason cleanly without crashing', () => {
+    const lineOnly = buildApprovalCopy('request_signoff', 'line only summaryless', { zh: '毛利线' })
+    expect(lineOnly.what).toContain('request_signoff')
+    const blankDisplay = buildApprovalCopy('request_signoff', '', { zh: '  ', en: '   ' })
+    expect(blankDisplay.what).toBe('request_signoff')
+  })
+
+  it('deduplicates live and history id-less approvals by content key', () => {
+    const live = [{
+      kind: 'approval' as const,
+      sessionId: 'sess-1',
+      what: 'write: file.md',
+      since: 100,
+    }]
+    const history = [{
+      kind: 'approval' as const,
+      who: 'ceo',
+      what: 'write: file.md',
+      jumpTo: 'sess-1',
+      time: 99,
+    }]
+    expect(mergeAttention(live, history)).toHaveLength(1)
+    const bothLineSummary = buildApprovalCopy('request_signoff', '[毛利线]\n毛利未达标', undefined)
+    expect(bothLineSummary.what).toContain('request_signoff')
+    expect(pendingQuestions([{ type: 'turn/end', time: 1, data: { reason: { kind: 'completed' } } }], 'duty-cfo-4')).toHaveLength(0)
   })
 })

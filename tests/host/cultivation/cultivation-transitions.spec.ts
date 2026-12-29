@@ -72,6 +72,25 @@ describe('cultivation-transitions pure guards', () => {
     expect(parseAdoptSlug(['extra', 'cash-first'], 'rec-1', SLUG_RE)).toEqual({ ok: false, code: 'usage' })
     expect(parseAdoptSlug(['as', ''], 'rec-1', SLUG_RE)).toEqual({ ok: false, code: 'usage' })
     expect(parseAdoptSlug(['as', 'BAD_SLUG'], 'rec-1', SLUG_RE)).toEqual({ ok: false, code: 'invalid-slug', slug: 'BAD_SLUG' })
+    expect(parseAdoptSlug([], 'BAD_ID', SLUG_RE)).toEqual({ ok: false, code: 'invalid-slug', slug: 'method-BAD_ID' })
+    expect(parseRevokeArgs(['revoke', '--role=cfo', 'my-rule'], 'ceo', ROSTER, SLUG_RE)).toEqual({
+      ok: true,
+      slug: 'my-rule',
+      targetRole: 'cfo',
+      explicitRole: 'cfo',
+      orphanConfirmed: false,
+    })
+    expect(parseVerifyArgs(['verify', 'rec-1', 'pass'], '', ROSTER, 20)).toEqual({
+      ok: false,
+      code: 'empty-evidence',
+    })
+    expect(parseCheckArgs(['check', '--role=cfo', 'extra'], ROSTER)).toEqual({ ok: false, code: 'usage' })
+    expect(parseVerifyArgs(['other'], 'ev', ROSTER, 20)).toEqual({ ok: false, code: 'usage' })
+    expect(parseRevokeArgs(['other'], 'ceo', ROSTER, SLUG_RE)).toEqual({ ok: false, code: 'usage' })
+    expect(parseShareArgs(['other'])).toEqual({ ok: false, code: 'usage' })
+    expect(parseCheckArgs(['other'], ROSTER)).toEqual({ ok: false, code: 'usage' })
+    expect(parseVerifyArgs(['check'], 'ev', ROSTER, 20)).toEqual({ ok: false, code: 'usage' })
+    expect(parseRevokeArgs(['check'], 'ceo', ROSTER, SLUG_RE)).toEqual({ ok: false, code: 'usage' })
   })
 
   it('validateAdoptTransition and validateRejectTransition enforce open status and target role', () => {

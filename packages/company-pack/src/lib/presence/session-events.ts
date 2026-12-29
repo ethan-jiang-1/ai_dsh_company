@@ -311,16 +311,15 @@ export function extractDelegationCallMeta(
   const rawArgs = data?.arguments
   if (typeof rawArgs === 'string') {
     try {
-      const parsed: unknown = JSON.parse(rawArgs)
-      if (typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)) {
-        argsObj = parsed
-      }
+      const validated = jsonRecordSchema.safeParse(JSON.parse(rawArgs))
+      if (validated.success) argsObj = validated.data
     } catch (error: unknown) {
       if (!(error instanceof SyntaxError)) throw error
       argsObj = null
     }
-  } else if (typeof rawArgs === 'object' && rawArgs !== null && !Array.isArray(rawArgs)) {
-    argsObj = rawArgs
+  } else {
+    const validated = jsonRecordSchema.safeParse(rawArgs)
+    if (validated.success) argsObj = validated.data
   }
 
   // 除了 spawn_teammate 必为 continuable，普通委派工具的真实 mode 以原生 subagent/catalog 为准。

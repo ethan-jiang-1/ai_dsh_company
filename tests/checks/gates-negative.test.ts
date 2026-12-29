@@ -1302,6 +1302,40 @@ test('src-layering：client 跨域边与文件级循环依赖永久判红', () =
     )
     assertFail('src-layering：同域循环 → 红', run(srcLayering, cycleRoot), 'client 循环依赖')
   } finally { rmSync(cycleRoot, { recursive: true, force: true }) }
+
+  const hostLibRoot = mkdtempSync(join(tmpdir(), 'gates-src-layering-hostlib-'))
+  try {
+    mkdirSync(join(hostLibRoot, 'packages/company-pack/src/host/alpha'), { recursive: true })
+    mkdirSync(join(hostLibRoot, 'packages/company-pack/src/lib/beta'), { recursive: true })
+    mkdirSync(join(hostLibRoot, 'packages/company-pack/src/client/contract'), { recursive: true })
+    mkdirSync(join(hostLibRoot, 'packages/company-pack/src/client/ux'), { recursive: true })
+    writeFileSync(
+      join(hostLibRoot, 'packages/company-pack/src/host/alpha/a.ts'),
+      "import { b } from './b.ts'\nexport const a = () => b\n",
+    )
+    writeFileSync(
+      join(hostLibRoot, 'packages/company-pack/src/host/alpha/b.ts'),
+      "import { a } from './a.ts'\nexport const b = a\n",
+    )
+    writeFileSync(
+      join(hostLibRoot, 'packages/company-pack/src/lib/beta/x.ts'),
+      "import { y } from './y.ts'\nexport const x = () => y\n",
+    )
+    writeFileSync(
+      join(hostLibRoot, 'packages/company-pack/src/lib/beta/y.ts'),
+      "import { x } from './x.ts'\nexport const y = x\n",
+    )
+    for (let i = 0; i < 9; i += 1) {
+      writeFileSync(join(hostLibRoot, `packages/company-pack/src/client/contract/c${String(i)}.ts`), `export const c${String(i)} = ${String(i)}\n`)
+    }
+    writeFileSync(
+      join(hostLibRoot, 'packages/company-pack/src/client/ux/entry.ts'),
+      "import { c0 } from '../contract/c0.ts'\nexport const entry = c0\n",
+    )
+    assertFail('src-layering：host 循环 → 红', run(srcLayering, hostLibRoot), 'host 循环依赖')
+    assertFail('src-layering：lib 循环 → 红', run(srcLayering, hostLibRoot), 'lib 循环依赖')
+    assertFail('src-layering：client/contract 单域超限 → 红', run(srcLayering, hostLibRoot), '疑似单域文件 9 超出棘轮上限 8')
+  } finally { rmSync(hostLibRoot, { recursive: true, force: true }) }
 })
 
 test('零语料守卫：md-utf8 与 client-halves 不得把空语料印成通过（2026-12-09 A2）', () => {
