@@ -87,4 +87,4 @@
 - **push 落点与 pre-push 门禁**：`origin` 走 `ssh.github.com:443`，`git push origin master` 直接用；命令链须 `set -o pipefail`。
 - **pre-push 强制校验**（`source tools/dev/env.sh` 接线 `.githooks`，与 [testing.md §5](../testing.md) 一致）：无条件 `verify` + 按改动面分派增量检查与去重 `vitest`（`tools/lib/core/asset-lanes.ts`）。真入口由 `pnpm smoke:surface` 与 `pnpm release --verify` 兜底；`--no-verify` 须记入 Note。
 - **工作区收敛**：`tsx tools/repo/converge.ts`（`--slug` + `--charter-backfill`）；证据 = `deliverables-archive/<dir>/journal/`（[依据](../../notes/implemented/process/2026-10-30-converge-evidence-home.md)）。
-- **二次复发收敛**：同模块/不变量 14 天内二次逃逸禁交第 3 补丁，须收敛架构缝或升格矩阵（`pnpm audit:escape -- --window-days 14`；[防漂移](../../notes/implemented/process/2026-12-03-twelve-dim-drift-prevention.md)）。
+- **二次复发收敛**：同模块/不变量 14 天内二次逃逸禁交第 3 补丁，须收敛架构缝或升格矩阵（`pnpm audit:escape -- --window-days 14`；[防漂移](../../notes/implemented/process/2026-12-03-twelve-dim-drift-prevention.md)；[冷卡别名归一](../../notes/implemented/bug-fix/2026-12-30-cold-module-alias-normalization.md)）。
