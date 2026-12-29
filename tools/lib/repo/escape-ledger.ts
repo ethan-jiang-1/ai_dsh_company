@@ -2,7 +2,7 @@
 // 13 失败类归因、14 天高频跨波次复发热点链（>=3 张卡/模块或主题，目标=0）与源码/测试类型逃逸存量快照。
 // 只读、零子进程、零网络；commit 计数由 CLI 注入，核心计算 100% keyless 可测。
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
-import { basename, join, resolve } from 'node:path'
+import { basename, join, relative, resolve } from 'node:path'
 import { parseFrontmatter, sectionBody } from '../core/repo-markdown.ts'
 import { buildPrunedColdBugsForStats, compareBugIds, readBacklogEscapeStatsFile } from './backlog-ledger.ts'
 
@@ -112,6 +112,51 @@ function normalizeModulePath(raw: string): string {
     path = `${path.slice(0, -4)}.ts`
   }
   return path
+}
+
+const moduleAliasCache = new Map<string, ReadonlyMap<string, string>>()
+
+/** Map a retired module path to its current file when the basename is unique in the package. */
+function uniqueBasenameAliases(repoRoot: string): ReadonlyMap<string, string> {
+  const cached = moduleAliasCache.get(repoRoot)
+  if (cached !== undefined) return cached
+  const byBasename = new Map<string, string[]>()
+  const walk = (dir: string): void => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const full = join(dir, entry.name)
+      if (entry.isDirectory()) {
+        walk(full)
+        continue
+      }
+      const rel = relative(repoRoot, full).replaceAll('\\', '/')
+      const bucket = byBasename.get(entry.name) ?? []
+      bucket.push(rel)
+      byBasename.set(entry.name, bucket)
+    }
+  }
+  for (const root of [
+    join(repoRoot, 'packages', 'company-pack', 'src'),
+    join(repoRoot, 'packages', 'company-pack', 'presets'),
+  ]) {
+    if (existsSync(root)) walk(root)
+  }
+  const aliases = new Map<string, string>()
+  for (const [name, paths] of byBasename) {
+    const only = paths.length === 1 ? paths[0] : undefined
+    if (only !== undefined) aliases.set(name, only)
+  }
+  moduleAliasCache.set(repoRoot, aliases)
+  return aliases
+}
+
+function canonicalizeModules(modules: readonly string[], repoRoot: string): string[] {
+  const aliases = uniqueBasenameAliases(repoRoot)
+  return [...new Set(modules.map((raw) => {
+    const normalized = normalizeModulePath(raw)
+    if (!normalized.startsWith('packages/company-pack/')) return normalized
+    if (existsSync(resolve(repoRoot, normalized))) return normalized
+    return aliases.get(basename(normalized)) ?? normalized
+  }))]
 }
 
 function collectModuleMatches(text: string, out: Set<string>): void {
@@ -248,6 +293,10 @@ export function loadBugRecords({
   includeLedger?: boolean
 } = {}): BugRecord[] {
   const records: BugRecord[] = []
+  const archiveDir = fixedDir === undefined ? undefined : resolve(fixedDir, '..')
+  const repoRoot = archiveDir !== undefined && basename(archiveDir) === '_archive'
+    ? resolve(archiveDir, '../..')
+    : undefined
   const scan = (dir: string | undefined, pool: 'fixed' | 'open'): void => {
     if (!dir || !existsSync(dir)) return
     const entries = readdirSync(dir, { withFileTypes: true }).sort((a, b) => (
@@ -272,28 +321,31 @@ export function loadBugRecords({
   }
   scan(fixedDir, 'fixed')
   scan(openDir, 'open')
-  if (includeLedger && fixedDir) {
-    const archiveDir = resolve(fixedDir, '..')
-    if (basename(archiveDir) === '_archive') {
-      const repoRoot = resolve(archiveDir, '../..')
-      const statsResult = readBacklogEscapeStatsFile(repoRoot)
-      if (statsResult.exists && statsResult.problems.length > 0) {
-        throw new Error(`escape-stats.json 无效，无法聚合逃逸统计：${statsResult.problems.join('; ')}`)
-      }
-      if (statsResult.stats !== null) {
-        const existingBugIds = new Set(records.map(r => r.bugId))
-        const cold = buildPrunedColdBugsForStats(
-          statsResult.stats,
-          classLabelForId,
-          existingBugIds,
-        )
-        // Cold stats only retain module counts, not per-card paths. Normalize the legacy
-        // `.mjs` aliases at load so they do not split one module into two recurrence keys.
-        records.push(...cold.map(bug => ({
-          ...bug,
-          modules: [...new Set(bug.modules.map(normalizeModulePath))],
-        })))
-      }
+  if (includeLedger && fixedDir && repoRoot !== undefined) {
+    const statsResult = readBacklogEscapeStatsFile(repoRoot)
+    if (statsResult.exists && statsResult.problems.length > 0) {
+      throw new Error(`escape-stats.json 无效，无法聚合逃逸统计：${statsResult.problems.join('; ')}`)
+    }
+    if (statsResult.stats !== null) {
+      const existingBugIds = new Set(records.map(r => r.bugId))
+      const cold = buildPrunedColdBugsForStats(
+        statsResult.stats,
+        classLabelForId,
+        existingBugIds,
+      )
+      // Cold stats only retain module counts, not per-card paths. Normalize the legacy
+      // `.mjs` aliases at load so they do not split one module into two recurrence keys.
+      records.push(...cold.map(bug => ({
+        ...bug,
+        modules: [...new Set(bug.modules.map(normalizeModulePath))],
+      })))
+    }
+  }
+  if (repoRoot !== undefined) {
+    for (let i = 0; i < records.length; i += 1) {
+      const record = records[i]
+      if (record === undefined) continue
+      records[i] = { ...record, modules: canonicalizeModules(record.modules, repoRoot) }
     }
   }
   return records.sort((a, b) => compareBugIds(b.bugId, a.bugId))

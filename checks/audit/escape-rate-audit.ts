@@ -22,7 +22,7 @@ const args = process.argv.slice(2)
 if (args.includes('--help') || args.includes('-h')) {
   console.log([
     '用法：',
-    '  tsx checks/audit/escape-rate-audit.ts [--window-days 30] [--max-circuit-breakers <N>（默认 232，只降不升）] [--json]',
+    '  tsx checks/audit/escape-rate-audit.ts [--window-days 30] [--max-circuit-breakers <N>（默认 227，只降不升）] [--json]',
     '  tsx checks/audit/escape-rate-audit.ts --self-test [--json]',
   ].join('\n'))
   process.exit(0)
@@ -31,8 +31,8 @@ if (args.includes('--help') || args.includes('-h')) {
 let windowDays = 30
 // BUG-1176（2026-12-24）：默认熔断阈值取 30d 未截断实测基线；2026-12-27 S3 收紧到 216，2026-12-28 收紧到 213；
 // 2026-12-29 R4-W1：回填 574 张冷卡 priorBugRefsByBug 并修复 Class 12 误劫持与 .mjs→.ts 归一后，诚实基线显性为 234。
-// 2026-12-30：冷卡 stats 的旧 .mjs moduleCounts 也在加载时归一（不再按旧后缀拆成两个模块），234→232。
-const DEFAULT_MAX_CIRCUIT_BREAKERS = 232
+// 2026-12-30：冷卡 stats 的旧 .mjs moduleCounts 也在加载时归一；随后把失活的旧路径按唯一 basename 收敛到现值，234→232→227。
+const DEFAULT_MAX_CIRCUIT_BREAKERS = 227
 let maxCircuitBreakers: number = DEFAULT_MAX_CIRCUIT_BREAKERS
 let jsonFlag = false
 let selfTest = false

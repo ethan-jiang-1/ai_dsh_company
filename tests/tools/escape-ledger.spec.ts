@@ -240,6 +240,35 @@ describe('Eval Wave 4 Slice 4C: escape-rate ledger & failure-class attribution',
     }
   })
 
+  it('maps retired module paths to the unique current file with the same basename', () => {
+    const tmp = mkdtempSync(join(tmpdir(), 'escape-moved-module-'))
+    try {
+      const archive = join(tmp, '_backlog', '_archive')
+      const fixedDir = join(archive, 'fixed_bugs')
+      const currentDir = join(tmp, 'packages', 'company-pack', 'src', 'client', 'contract')
+      mkdirSync(fixedDir, { recursive: true })
+      mkdirSync(currentDir, { recursive: true })
+      writeFileSync(join(currentDir, 'retired-module.ts'), '')
+      writeFileSync(join(archive, 'escape-stats.json'), JSON.stringify({
+        version: 1,
+        updatedAt: '2026-12-30T00:00:00.000Z',
+        windowDays: 30,
+        asOf: '2026-12-30',
+        olderFixedCount: 0,
+        daily: [{
+          date: '2026-12-20',
+          fixedCount: 1,
+          classCounts: { 1: 1 },
+          moduleCounts: { 'packages/company-pack/src/client/data/retired-module.ts': 1 },
+        }],
+      }))
+      const records = loadBugRecords({ fixedDir, openDir: join(tmp, '_backlog', 'bugs') })
+      expect(records[0]?.modules).toEqual(['packages/company-pack/src/client/contract/retired-module.ts'])
+    } finally {
+      rmSync(tmp, { recursive: true, force: true })
+    }
+  })
+
   it('structuralDebtTop 过滤单日批量噪音，按跨日波次数优先排序并受 structuralDebtLimit 封顶', () => {
     const ledger = computeEscapeRateLedger({
       bugs: [
