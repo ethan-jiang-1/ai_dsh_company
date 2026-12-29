@@ -9,10 +9,11 @@ opened: 2026-12-28
 > 消费者：用户 2026-12-28 委托的二轮深挖调研（剥洋葱，接续一轮 W0A–W2，面向 /goal 驱动落地）
 > 产出的卡：—（待用户拍板下方 5 项 Frontier 决策后升格为 /goal 执行 Issue）
 > 结论：本仓正处于**同构分形倒挂**——无论是维护代码仓的 Coding Agent 还是运行时梦之队产品智能体，都把本该由强 Schema、公开 Seam、确定性宿主工具和实质结果 Eval 承担的契约，错误地塞进了数百 KB 散文仪式、正则补丁与事后簿记门禁里；W0A–W2 完成了表层止血却未触及这 5 个生成性病根，需按 R2-W1–W5 减负松绑、工具化拆仪式、重切 Layer 1+3 评测并深化核心 Seam，才能真正改观。
+> 归档：2026-12-29
 
 ## 一、一轮（W0A–W2）做对了什么——本轮零重复
 
-一轮研究（归档于 [`what-and-eval-not-how-harvest`](../../_archive/research/what-and-eval-not-how-harvest/README.md)）及 commits `dc31cba0..9b4a674a` 已经完成了以下底座止血，本轮**不重复推演、不重复立项**：
+一轮研究（归档于 [`what-and-eval-not-how-harvest`](../../../_archive/research/what-and-eval-not-how-harvest/README.md)）及 commits `dc31cba0..9b4a674a` 已经完成了以下底座止血，本轮**不重复推演、不重复立项**：
 
 - 治理层：新建 `CODING_STANDARDS.md`、`GLOSSARY.md`，将 `docs/policy.md` §P5 盲审升级为并行双轴（`Standards+Spec`），并修补了阻碍 `Replace, don't layer` 的 3 处工具缺陷（`coverage-baseline.ts`、`company-static-audit.ts`、`live-pointer-paths.spec.ts`）。
 - 架构层：统一既有 `Bounded<T>` 旁路、统一 `FAILURE_TURN_ENDS` 终态、提取 `useScopedAsyncLoad` 与 `buildPendingHistoryPlan`、补齐 `H3` 原子账本同步锁、提取 `tool-guard-attach.ts`、删除 4 只死面板与 7 个遗留文件账本符号。
@@ -49,6 +50,13 @@ opened: 2026-12-28
 
 - **审计基线**：HEAD `9b4a674a`（2026-12-28），全过程只读，零改动生产代码、门禁、文档、`vendor/dsh/` 或既有提交。
 - **外部原典**：`mattpocock-skills/_for_coding_agents/06-what-and-eval-not-how/`、`01`–`05` 同源材料及 `mattpocock-skills/_faq_on_digest/`（`10`/`11`/`12`/`13`）。
-- **红线约束**：本轮蓝图严格遵守 [`docs/policy.md`](../../../docs/policy.md) §P0（`vendor/dsh/` 零字节只读）与全部 7 份活跃 `notes/rejected/` 护栏（不建中心 Note `INDEX.md`、不机械删 `src/` `BUG-NNN` 注释、不往 `pre-push` 塞 diff-mutation、不靠同模型辩论删运行态提示词、不加第 59 门、不引外部 Redis/账号权限层/运行时自改技能/专职 `worker-workflow`）。
+- **红线约束**：本轮蓝图严格遵守 [`docs/policy.md`](../../../../docs/policy.md) §P0（`vendor/dsh/` 零字节只读）与全部 7 份活跃 `notes/rejected/` 护栏（不建中心 Note `INDEX.md`、不机械删 `src/` `BUG-NNN` 注释、不往 `pre-push` 塞 diff-mutation、不靠同模型辩论删运行态提示词、不加第 59 门、不引外部 Redis/账号权限层/运行时自改技能/专职 `worker-workflow`）。
 - **待实证项**：R2-W2 与 R2-W3 涉及真模型行为对比与 Verifier 重校，需在人工在场预算内实跑（无真实 API Key 时显式阻塞，绝不以 mock 充当远侧真模型证据）。
 - **Confidence gate（2026-12-28）**：用户追问后自查（见 [confidence gate 材料](2026-12-28-confidence-gate-and-falsifier-audit.md)）发现落地方案层证据不足、`SLACK_FLOOR` 等规则有原收益须先设计替代；已暂停 goal、撤回 5 张抢跑 `待落地` 卡，G1–G5 全绿前不改生产代码。
+
+## 收口状态（2026-12-29）
+
+- **已实施并验证**：R2-W1(A–D)、R2-W3、R2-W4、R2-W5 验收达成；逐切片台账（commit / 数字 / 残项）见 [设计合同](2026-12-28-r2-w1-revised-design-contract.md) 文末「实施台账」。
+- **只差 R2-W2 live 目标**：`ceo-no-ghostwriting-cmo` 仍 gate FAIL（fast-path 后 trial#0：outcome=1 / steps=60 / tok=138,303 / delegate matchedIndex 9；目标 ≤action[8] / ≤18 步 / ≤45k tok / retryMasked ≤20%）；`-en` 3/3 errored。fast path（`71237f3c`）只证 delegate 24→9、wall300 下 token 152k→109k，未过真模型非劣效。
+- **下一轮首个切片**：按 ledger 的 W2 证据做第二轮 prompt/工具步数收敛，并用串行 `repeat=3`（wall≥900、concurrency 1）复测 `ceo-no-ghostwriting-cmo` / `-en`。其余可选（非验收阻塞）：W3 Tier A 原子评测、统一 ID Schema、W4 其余 Command Codec/schema 归一、W1-F..I。
+- **证据落盘**（gitignored）：runtime/reports/eval/2026-12-29-wave3-verifier-live-r3.json；runtime/reports/eval/2026-12-29-w2-ceo-no-ghostwriting-live-r2.json / -r3.json；runtime/reports/eval/2026-12-29-w2-ceo-no-ghostwriting-en-live.json。

@@ -92,9 +92,9 @@ intent: 用 HEAD 9b4a674a 的精确统计、L0 全量 60 卡根因分桶与源�
 
 ### 工厂 6：现行合同文档与磁盘脱节
 
-- [`docs/contracts/host-and-lib.md`](../../../docs/contracts/host-and-lib.md)：仍称 `src/lib/` 仅 9 个域（漏 `prompt/`）；§2 漏列 `host/hub/`（1,521L）、`host/company-node/`（~4,800L）与 `host/shared/`；对 Hub 协议、命令线编解码与 `workspace-fence-rules.ts` host-owned 写保护零契约。
-- [`docs/contracts/client-ui.md`](../../../docs/contracts/client-ui.md)：声称 `zh`/`en` 仅住 `locales.ts` + `roles.ts`，漏记 696L `cultivation-copy.ts`、3 套待办轮询引擎及浏览器全局副作用通道（`CULTIVATION_CHANGED_EVENT`、`localStorage`、`MutationObserver`、`window.__DSH_COMPANY_ERRORS__`）。
-- [`packages/company-pack/src/README.md`](../../../packages/company-pack/src/README.md)：漏列 8 个核心 `client/contract/` 模块，且“纯 view model 不写中文”声明与 `String.fromCharCode` 绕过及 `cultivation-copy.ts` 矛盾。
+- [`docs/contracts/host-and-lib.md`](../../../../docs/contracts/host-and-lib.md)：仍称 `src/lib/` 仅 9 个域（漏 `prompt/`）；§2 漏列 `host/hub/`（1,521L）、`host/company-node/`（~4,800L）与 `host/shared/`；对 Hub 协议、命令线编解码与 `workspace-fence-rules.ts` host-owned 写保护零契约。
+- [`docs/contracts/client-ui.md`](../../../../docs/contracts/client-ui.md)：声称 `zh`/`en` 仅住 `locales.ts` + `roles.ts`，漏记 696L `cultivation-copy.ts`、3 套待办轮询引擎及浏览器全局副作用通道（`CULTIVATION_CHANGED_EVENT`、`localStorage`、`MutationObserver`、`window.__DSH_COMPANY_ERRORS__`）。
+- [`packages/company-pack/src/README.md`](../../../../packages/company-pack/src/README.md)：漏列 8 个核心 `client/contract/` 模块，且“纯 view model 不写中文”声明与 `String.fromCharCode` 绕过及 `cultivation-copy.ts` 矛盾。
 
 ## 四、测试面为什么仍被“叠层补丁”锁死（W2 之后）
 

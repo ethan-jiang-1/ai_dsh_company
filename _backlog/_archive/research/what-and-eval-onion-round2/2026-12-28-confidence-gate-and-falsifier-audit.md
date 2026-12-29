@@ -11,7 +11,7 @@ intent: 回应用户“一定要非常有自信才动手”的挑战，区分一
 
 - 诊断层（症状、投入倒挂、具体活缺陷）置信度高；
 - **落地方案层置信度不足**：R2-W1–W5 的若干拆改动作仍是未经原型与红测试检验的假设；其中至少一条（`SLACK_FLOOR`）经理由考古发现原规则有真实收益，裸删会倒退；
-- 已执行的纠正：① 暂停刚创建的 goal；② 删除 5 张抢跑写出的 `待落地` issue 卡（未提交、未进索引）；③ 零生产代码改动；④ 把教训内化进 [CODING_STANDARDS.md](../../../CODING_STANDARDS.md) 与 [_backlog/methods/requirements-synthesis.md](../../methods/requirements-synthesis.md)。
+- 已执行的纠正：① 暂停刚创建的 goal；② 删除 5 张抢跑写出的 `待落地` issue 卡（未提交、未进索引）；③ 零生产代码改动；④ 把教训内化进 [CODING_STANDARDS.md](../../../../CODING_STANDARDS.md) 与 [_backlog/methods/requirements-synthesis.md](../../../methods/requirements-synthesis.md)。
 
 ## 1. 证据分级
 
@@ -19,13 +19,13 @@ intent: 回应用户“一定要非常有自信才动手”的挑战，区分一
 
 | 事实 | 一手证据 |
 |---|---|
-| `doc-budget` 的 `SLACK_FLOOR = 0.2` 仍在并参与判红 | [checks/gates/doc-budget.ts](../../../checks/gates/doc-budget.ts) 第 38、160–167 行；实跑 `pnpm exec tsx -e ...` 复核 52 份文档中 39 份距有效红线 ≤300B、0 份跌破 80% |
-| `SLACK_FLOOR` 有真实来历：防止 cap 长期高于内容而诱导把决策索引抄回文档 | 提交 `b59f928c`；[2026-12-12-doc-budget-caps-and-handoff-green.md](../../../notes/implemented/process/2026-12-12-doc-budget-caps-and-handoff-green.md) 第 15、22 行 |
-| GC 后 `FixBites` 丢失：冷记录没有 `priorBugRefs` | [tools/lib/repo/escape-ledger.ts](../../../tools/lib/repo/escape-ledger.ts) 第 443 行（`isFixBite = priorBugRefs.length>0`）；[tools/lib/repo/backlog-ledger.ts](../../../tools/lib/repo/backlog-ledger.ts) 第 1244–1275 行（冷记录无 `priorBugRefs`） |
-| `notes:for` 按 tier + 文件名字母序排序后 `slice(0,12)`，日期前缀升序 ⇒ 最新 Note 最先被截 | [probes/analyze/notes-audit-probe.ts](../../../probes/analyze/notes-audit-probe.ts) 第 290、393 行 |
-| 需求校验器 ID 正则与校准集 ID 分裂 | [packages/company-pack/src/lib/docs/requirements-check.ts](../../../packages/company-pack/src/lib/docs/requirements-check.ts) 第 122、125 行（`ID_PATTERN` 只认 MR/REQ/IF/TC 前缀，退役前缀含 STR/SYR/IFR/VR/VP/V）对 [cal-good-01.md](../../../snapshots/corpora/quality-loop-verifier-calibration/items/cal-good-01.md) 第 3–5 行的 `PRD-2026-Q4` / `StRS-01` / `SyRS-01` / `PRD-REQ-01` |
-| `cal-bad-02` 标题自带剧透 | [cal-bad-02.md](../../../snapshots/corpora/quality-loop-verifier-calibration/items/cal-bad-02.md) 第 1 行 `(Conflicting Budget)` |
-| `cfo` / `coo` / `vp-sales` 在默认 `productized` 交付模式下明文 fail-closed | [cfo/agent.cordis.yml](../../../packages/company-pack/presets/cfo/agent.cordis.yml) 第 40 行、[coo/agent.cordis.yml](../../../packages/company-pack/presets/coo/agent.cordis.yml) 第 39 行、[vp-sales/agent.cordis.yml](../../../packages/company-pack/presets/vp-sales/agent.cordis.yml) 第 40 行 |
+| `doc-budget` 的 `SLACK_FLOOR = 0.2` 仍在并参与判红 | [checks/gates/doc-budget.ts](../../../../checks/gates/doc-budget.ts) 第 38、160–167 行；实跑 `pnpm exec tsx -e ...` 复核 52 份文档中 39 份距有效红线 ≤300B、0 份跌破 80% |
+| `SLACK_FLOOR` 有真实来历：防止 cap 长期高于内容而诱导把决策索引抄回文档 | 提交 `b59f928c`；[2026-12-12-doc-budget-caps-and-handoff-green.md](../../../../notes/implemented/process/2026-12-12-doc-budget-caps-and-handoff-green.md) 第 15、22 行 |
+| GC 后 `FixBites` 丢失：冷记录没有 `priorBugRefs` | [tools/lib/repo/escape-ledger.ts](../../../../tools/lib/repo/escape-ledger.ts) 第 443 行（`isFixBite = priorBugRefs.length>0`）；[tools/lib/repo/backlog-ledger.ts](../../../../tools/lib/repo/backlog-ledger.ts) 第 1244–1275 行（冷记录无 `priorBugRefs`） |
+| `notes:for` 按 tier + 文件名字母序排序后 `slice(0,12)`，日期前缀升序 ⇒ 最新 Note 最先被截 | [probes/analyze/notes-audit-probe.ts](../../../../probes/analyze/notes-audit-probe.ts) 第 290、393 行 |
+| 需求校验器 ID 正则与校准集 ID 分裂 | [packages/company-pack/src/lib/docs/requirements-check.ts](../../../../packages/company-pack/src/lib/docs/requirements-check.ts) 第 122、125 行（`ID_PATTERN` 只认 MR/REQ/IF/TC 前缀，退役前缀含 STR/SYR/IFR/VR/VP/V）对 [cal-good-01.md](../../../../snapshots/corpora/quality-loop-verifier-calibration/items/cal-good-01.md) 第 3–5 行的 `PRD-2026-Q4` / `StRS-01` / `SyRS-01` / `PRD-REQ-01` |
+| `cal-bad-02` 标题自带剧透 | [cal-bad-02.md](../../../../snapshots/corpora/quality-loop-verifier-calibration/items/cal-bad-02.md) 第 1 行 `(Conflicting Budget)` |
+| `cfo` / `coo` / `vp-sales` 在默认 `productized` 交付模式下明文 fail-closed | [cfo/agent.cordis.yml](../../../../packages/company-pack/presets/cfo/agent.cordis.yml) 第 40 行、[coo/agent.cordis.yml](../../../../packages/company-pack/presets/coo/agent.cordis.yml) 第 39 行、[vp-sales/agent.cordis.yml](../../../../packages/company-pack/presets/vp-sales/agent.cordis.yml) 第 40 行 |
 
 ### B 级 · 子代理深审给出、待我一手复核的数字（口径可能差）
 
@@ -44,7 +44,7 @@ intent: 回应用户“一定要非常有自信才动手”的挑战，区分一
 ## 2. 与蓝图冲突的发现（必须先改方案）
 
 1. **`SLACK_FLOOR` 不能裸删。** 原 Note 的理由成立：cap 长期高于内容会诱导把决策索引抄回文档。可考虑的正向设计（尚未验证）：保留单向硬上界与 docs 5% headroom；把「空置」从 `FAIL` 改为 `WARN`/只读审计；或把「随同内容瘦身同 diff 下调 cap」写成审查态准则而不是机械红。选哪条必须先有原型与盲审。
-2. **抢跑记录**：曾按蓝图直接写出 5 张 `待落地` 卡并恢复 goal，属未过 gate 即进落地门；已撤回。按 [_backlog/methods/requirements-synthesis.md](../../methods/requirements-synthesis.md) 新增的 confidence gate，未过 gate 的卡只能停 `推敲中`。
+2. **抢跑记录**：曾按蓝图直接写出 5 张 `待落地` 卡并恢复 goal，属未过 gate 即进落地门；已撤回。按 [_backlog/methods/requirements-synthesis.md](../../../methods/requirements-synthesis.md) 新增的 confidence gate，未过 gate 的卡只能停 `推敲中`。
 
 ## 3. Confidence Gate（每波动手前必须全绿）
 
@@ -71,8 +71,8 @@ intent: 回应用户“一定要非常有自信才动手”的挑战，区分一
 
 ## 5. 已内化的长期教训
 
-- [CODING_STANDARDS.md](../../../CODING_STANDARDS.md) §7：拆旧规则先做理由考古；承重结论分证据级；先写下会证明自己错的观测再动手。
-- [_backlog/methods/requirements-synthesis.md](../../methods/requirements-synthesis.md)：`待落地` 前的 confidence gate（一手复核 / 理由考古 / 一次性原型 / 预注册预测）。
+- [CODING_STANDARDS.md](../../../../CODING_STANDARDS.md) §7：拆旧规则先做理由考古；承重结论分证据级；先写下会证明自己错的观测再动手。
+- [_backlog/methods/requirements-synthesis.md](../../../methods/requirements-synthesis.md)：`待落地` 前的 confidence gate（一手复核 / 理由考古 / 一次性原型 / 预注册预测）。
 - 本材料本身：研究页把「诊断」与「解法假设」分栏，不再混为一谈。
 
 ## 6. G1 一手复核结果（2026-12-28 round 1）

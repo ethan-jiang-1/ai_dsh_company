@@ -38,17 +38,17 @@ intent: 量化产品代码与治理资产的投入倒挂，剖析 58 门结构�
 
 一轮蓝图承诺强制写入的 4 项 Behavioral What（`Current -> Desired`、详尽失败路径 User Stories、具名 Schema/硬不变量、预约定公开 Seam + 1 行权衡与 `Out of Scope`），在 HEAD `9b4a674a` 落地为 **0**：
 
-- [`_backlog/issues/README.md`](../../../_backlog/issues/README.md)（6,988 B）模板仍以卡片状态机簿记为中心（`status`/`立卡｜状态｜类型｜毕业｜可关闭`/`结论/去向`/`## 事实与读者`/`## 抽象度`），缺少 Failure-Path User Stories、Schema & 硬不变量、Pre-Agreed Seam + 1 行权衡。
-- [`notes/proposed/AGENTS.md`](../../../notes/proposed/AGENTS.md) 仅要求 `批准：` + `问题/提案/备选/验收/风险`。
-- [`docs/policy.md`](../../../docs/policy.md) §P1 的“长程 goal 目标写法”只写了过程控制（两形态、三类停止条件、一提交一条），未挂任何 What 契约要求。
-- [`_backlog/README.md`](../../../_backlog/README.md)（21,552 B）仍维护 5 道门 × 双轨 × 21 次状态转移；[`_backlog/bugs/README.md`](../../../_backlog/bugs/README.md) 在空队列状态下仍保留 25 行“第十轮修复交接”历史流水表。
+- [`_backlog/issues/README.md`](../../../../_backlog/issues/README.md)（6,988 B）模板仍以卡片状态机簿记为中心（`status`/`立卡｜状态｜类型｜毕业｜可关闭`/`结论/去向`/`## 事实与读者`/`## 抽象度`），缺少 Failure-Path User Stories、Schema & 硬不变量、Pre-Agreed Seam + 1 行权衡。
+- [`notes/proposed/AGENTS.md`](../../../../notes/proposed/AGENTS.md) 仅要求 `批准：` + `问题/提案/备选/验收/风险`。
+- [`docs/policy.md`](../../../../docs/policy.md) §P1 的“长程 goal 目标写法”只写了过程控制（两形态、三类停止条件、一提交一条），未挂任何 What 契约要求。
+- [`_backlog/README.md`](../../../../_backlog/README.md)（21,552 B）仍维护 5 道门 × 双轨 × 21 次状态转移；[`_backlog/bugs/README.md`](../../../../_backlog/bugs/README.md) 在空队列状态下仍保留 25 行“第十轮修复交接”历史流水表。
 
 ### 2. W0A 新建的 `CODING_STANDARDS.md` 与 `GLOSSARY.md` 近乎摆设
 
 全仓 `rg` 实测活跃引用数：
 
-- [`CODING_STANDARDS.md`](../../../CODING_STANDARDS.md)（38L / 3,528 B）：**仅 2 处活跃引用**（`AGENTS.md:13` 与 `docs/policy.md:81`）。**未链入** `.agents/skills/close-out-definition/SKILL.md`、`docs/guides/dev-loop.md` 或 `_backlog/methods/validation-judgment.md`。
-- [`GLOSSARY.md`](../../../GLOSSARY.md)（35L / 3,950 B）：**仅 1 处活跃引用**（`AGENTS.md:13`）。在 `docs/policy.md`、`dev-loop.md`、`_backlog/`、全部 11 份 `.agents/skills/` 中引用均为 **0**；更糟糕的是，`_backlog/methods/requirements-elicitation.md:39` 仍明文写着 *"Do not create parallel glossary or ADR directories"*，直接反驳 W0A 的根 `GLOSSARY.md`！
+- [`CODING_STANDARDS.md`](../../../../CODING_STANDARDS.md)（38L / 3,528 B）：**仅 2 处活跃引用**（`AGENTS.md:13` 与 `docs/policy.md:81`）。**未链入** `.agents/skills/close-out-definition/SKILL.md`、`docs/guides/dev-loop.md` 或 `_backlog/methods/validation-judgment.md`。
+- [`GLOSSARY.md`](../../../../GLOSSARY.md)（35L / 3,950 B）：**仅 1 处活跃引用**（`AGENTS.md:13`）。在 `docs/policy.md`、`dev-loop.md`、`_backlog/`、全部 11 份 `.agents/skills/` 中引用均为 **0**；更糟糕的是，`_backlog/methods/requirements-elicitation.md:39` 仍明文写着 *"Do not create parallel glossary or ADR directories"*，直接反驳 W0A 的根 `GLOSSARY.md`！
 
 ### 3. `doc-budget.ts` 的双向夹具（`[80%, 95%]` 字节死廊）
 
@@ -81,9 +81,9 @@ intent: 量化产品代码与治理资产的投入倒挂，剖析 58 门结构�
 
 ### 严格尊重的 7 条活跃 `notes/rejected/` 护栏
 
-1. [`2026-10-04-parallel-adr-dir-and-generated-note-index.md`](../../../notes/rejected/process/2026-10-04-parallel-adr-dir-and-generated-note-index.md)：禁建中心 Note `INDEX.md`、`Domain:` frontmatter 头或平行 ADR 目录（只改良终端查询视图 `notes:for`）。
-2. [`2026-12-27-mechanical-comment-stripping-shadow-budgets-and-debate-proof.md`](../../../notes/rejected/process/2026-12-27-mechanical-comment-stripping-shadow-budgets-and-debate-proof.md)：禁机械剥除 `src/` `BUG-NNN` 注释、禁影子字节常数、禁一刀切禁 `void <err>`、禁同模型辩论替代活跑非劣效证明。
-3. [`2026-12-21-prepush-diff-mutation-and-archive-revert-gate.md`](../../../notes/rejected/testing/2026-12-21-prepush-diff-mutation-and-archive-revert-gate.md)：禁把 diff-mutation 塞进秒级 `pre-push` 或把归档回退必红做成默认卡闸。
+1. [`2026-10-04-parallel-adr-dir-and-generated-note-index.md`](../../../../notes/rejected/process/2026-10-04-parallel-adr-dir-and-generated-note-index.md)：禁建中心 Note `INDEX.md`、`Domain:` frontmatter 头或平行 ADR 目录（只改良终端查询视图 `notes:for`）。
+2. [`2026-12-27-mechanical-comment-stripping-shadow-budgets-and-debate-proof.md`](../../../../notes/rejected/process/2026-12-27-mechanical-comment-stripping-shadow-budgets-and-debate-proof.md)：禁机械剥除 `src/` `BUG-NNN` 注释、禁影子字节常数、禁一刀切禁 `void <err>`、禁同模型辩论替代活跑非劣效证明。
+3. [`2026-12-21-prepush-diff-mutation-and-archive-revert-gate.md`](../../../../notes/rejected/testing/2026-12-21-prepush-diff-mutation-and-archive-revert-gate.md)：禁把 diff-mutation 塞进秒级 `pre-push` 或把归档回退必红做成默认卡闸。
 4. 产品架构/功能 4 条红线：不建账号/RBAC 层、不引 Redis 锁、禁运行时自改技能、不增第 3 档 `worker-workflow`。
 
 ### 一轮尚未消化的 4 块 Matt Pocock 高杠杆拼图
