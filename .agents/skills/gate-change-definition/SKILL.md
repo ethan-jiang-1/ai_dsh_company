@@ -29,7 +29,6 @@ description: Use when adding or changing a gate in checks/gates/ (assembled by r
 
 ## 完成判据
 
-- [ ] 遵守 [policy §P0](../../../docs/policy.md#p0-绝对铁律严禁改动-vendordsh)。
 - [ ] 总量封顶已守住，无手写裸 Markdown/YAML/路径解析正则。
 - [ ] 双向（若分档）/ 缺文件不崩 / 形状锚 / 精准报错 / 负例留证均已在真东西上验证。
 - [ ] 核心/高风险门禁已补 `tests/checks/` + `gate-mutation.test.ts`（`pnpm test:checks` 绿）。

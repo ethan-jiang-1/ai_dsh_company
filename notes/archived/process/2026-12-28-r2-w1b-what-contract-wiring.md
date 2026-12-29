@@ -1,6 +1,7 @@
 # Agent Note: Left-End What 契约进入 issue / RFC 模板并接线 W0A 文件
 
 Status: implemented
+Archived: 2026-12-29
 
 > Owns: `_backlog/issues/README.md`
 > Pin: `md-links`

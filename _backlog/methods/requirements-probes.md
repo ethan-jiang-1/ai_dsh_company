@@ -26,7 +26,7 @@ For questionnaires, settle the send rather than asking the requester to invent t
 
 Independent primary-source research may proceed in parallel while ready discussion questions continue. Verify each load-bearing finding against its source and baseline. Treat source limits and contradictions as unresolved.
 
-For a prototype, read the skill's `LOGIC.md` or `UI.md` resource as applicable and use its artifact shape. Hand off the bounded question to an isolated session, directory or branch. Compare candidates on the same inputs and let the stakeholder react to the runnable result. If the branch, interpretation or verdict is uncertain, ask the human; do not guess. Preserve a prototype as primary evidence on a side branch with a commit pointer. Production keeps only an authorized validated change, not the demo. No production integration here.
+For a prototype, read the skill's `LOGIC.md` or `UI.md` resource as applicable and use its artifact shape. Run disposable scratch prototypes under `runtime/tmp/` and remove them once findings are captured (keep a side branch with commit pointer only when a human explicitly requests retaining the runnable demo). Compare candidates on the same inputs and let the stakeholder react to the runnable result. If the branch, interpretation or verdict is uncertain, ask the human; do not guess. Production keeps only an authorized validated change, not the demo. No production integration here.
 
 For model-facing requirements, evidence may test extraction, failure mechanisms or harness capability. Human judgment still determines acceptable behavior, autonomy and risk; one successful operation does not establish reliability, adoption or business value.
 

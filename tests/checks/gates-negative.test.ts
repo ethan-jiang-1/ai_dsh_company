@@ -2060,7 +2060,7 @@ test('BUG-1133：伪造 backlog-liveness 归档缓存不得跳过归档池（P0 
   } finally { rmSync(root, { recursive: true, force: true }) }
 })
 
-test('BUG-1135：gate-wiring 必须核对 GATE_MODULES 调用表与真实绑定而非只看 import 字面量', () => {
+test('BUG-1135：gate-wiring 必须核对 GATE_LOADERS 调用表与真实绑定而非只看 import 字面量', () => {
   const root = mkdtempSync(join(tmpdir(), 'r8-1135-'))
   try {
     mkdirSync(join(root, 'checks'), { recursive: true })
@@ -2071,21 +2071,27 @@ test('BUG-1135：gate-wiring 必须核对 GATE_MODULES 调用表与真实绑定�
     const baselineOut = run(gateWiring, root)
     assert.ok(baselineOut.every(m => m.startsWith('OK')), '基线 gate-wiring 应绿：' + baselineOut.join(' | '))
 
-    // 1. 调用表删掉 cordis-health，import 保留 → 门禁永不执行但 gate-wiring 必须红
-    const removed = orig.replace(/^\s*\['cordis-health', cordisHealth\],\n/m, '')
+    // 1. 调用表删掉 cordis-health → 门禁永不执行但 gate-wiring 必须红
+    const removed = orig.replace(/^\s*\['cordis-health',\s*\(\)\s*=>\s*import\('\.\/gates\/cordis-health\.ts'\)\],\n/m, '')
     assert.notEqual(removed, orig)
     writeFileSync(runnerPath, removed, 'utf8')
-    assertFail('从 GATE_MODULES 删掉 cordis-health', run(gateWiring, root), 'GATE_MODULES')
+    assertFail('从 GATE_LOADERS 删掉 cordis-health', run(gateWiring, root), 'GATE_LOADERS')
 
-    // 2. id 绑到别的模块变量 → 必须红
-    const wrongBinding = orig.replace("['cordis-health', cordisHealth]", "['cordis-health', securityScan]")
+    // 2. id 绑到别的模块 → 必须红
+    const wrongBinding = orig.replace(
+      "['cordis-health', () => import('./gates/cordis-health.ts')]",
+      "['cordis-health', () => import('./gates/security-scan.ts')]",
+    )
     writeFileSync(runnerPath, wrongBinding, 'utf8')
-    assertFail('GATE_MODULES id 绑错模块', run(gateWiring, root), 'GATE_MODULES')
+    assertFail('GATE_LOADERS id 绑错模块', run(gateWiring, root), 'GATE_LOADERS')
 
     // 3. 重复 id 行 → 必须红
-    const dup = orig.replace("['md-utf8', mdUtf8],", "['md-utf8', mdUtf8],\n    ['md-utf8', mdUtf8],")
+    const dup = orig.replace(
+      "['md-utf8', () => import('./gates/md-utf8.ts')],",
+      "['md-utf8', () => import('./gates/md-utf8.ts')],\n    ['md-utf8', () => import('./gates/md-utf8.ts')],",
+    )
     writeFileSync(runnerPath, dup, 'utf8')
-    assertFail('GATE_MODULES 重复 id', run(gateWiring, root), 'GATE_MODULES')
+    assertFail('GATE_LOADERS 重复 id', run(gateWiring, root), 'GATE_LOADERS')
   } finally { rmSync(root, { recursive: true, force: true }) }
 })
 

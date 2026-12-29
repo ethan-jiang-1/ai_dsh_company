@@ -1,6 +1,7 @@
 # Agent Note: workspace fence 对人/机所有目录的拒绝文案指向实际命中目录
 
 Status: implemented
+Archived: 2026-12-29
 
 > Owns: `packages/company-pack/src/host/fs/workspace-fence-rules.ts#hostOwnedWorkspaceWrite`
 > Pin: `tests/host/fs/workspace-fence-rules.spec.ts`

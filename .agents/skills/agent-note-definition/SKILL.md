@@ -35,7 +35,6 @@ description: Use when writing or updating notes/ files or completing a non-trivi
 
 ## 完成判据
 
-- [ ] 遵守 [policy §P0](../../../docs/policy.md#p0-绝对铁律严禁改动-vendordsh)。
 - [ ] 第 1 步三测/查重/bug 规则门槛均答过；一篇一决定，无收据混入 `implemented/`。
 - [ ] 路径、class、头部三行、骨架（≥ 2026-12-01）与三边均合法（`Owns` 唯一、`Pin` 可解析或合格代价、`Supersedes` 已裁决）。
 - [ ] 备选过反口号审计；无 prompt 文案拷贝或 `content/`/`SKILL.md` 维护指针；验证节零禁止数字/输出。

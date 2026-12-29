@@ -29,8 +29,9 @@ if (args.includes('--help') || args.includes('-h')) {
 }
 
 let windowDays = 30
-// BUG-1176（2026-12-24）：默认熔断阈值取 30d 未截断实测基线；2026-12-27 S3 收紧到 216，2026-12-28 随窗口滚动实测收紧到 213（只降不升棘轮）。
-const DEFAULT_MAX_CIRCUIT_BREAKERS = 213
+// BUG-1176（2026-12-24）：默认熔断阈值取 30d 未截断实测基线；2026-12-27 S3 收紧到 216，2026-12-28 收紧到 213；
+// 2026-12-29 R4-W1：回填 574 张冷卡 priorBugRefsByBug 并修复 Class 12 误劫持与 .mjs→.ts 归一后，诚实基线显性为 234（此后只降不升）。
+const DEFAULT_MAX_CIRCUIT_BREAKERS = 234
 let maxCircuitBreakers: number = DEFAULT_MAX_CIRCUIT_BREAKERS
 let jsonFlag = false
 let selfTest = false
@@ -141,11 +142,12 @@ if (selfTest) {
 const sinceDate = computeInclusiveSinceDate(Date.now(), windowDays)
 const commitLines = execFileSync(
   'git',
-  ['log', '--no-merges', `--since=${sinceDate}T00:00:00Z`, '--oneline'],
+  ['log', '--no-merges', `--since=${sinceDate}T00:00:00Z`, '--format=%h %s'],
   { cwd: ROOT, encoding: 'utf8' },
 ).trim().split('\n').filter(Boolean)
 
 const totalCommits = commitLines.length
+const uncardedFixCommits = commitLines.filter(line => /^[0-9a-f]+\s+fix(?:\([^)]*\))?:/i.test(line) && !/\bBUG-\d+\b/i.test(line)).length
 const fixedDir = join(ROOT, '_backlog', '_archive', 'fixed_bugs')
 const bugs = loadBugRecords({
   fixedDir,
@@ -193,9 +195,12 @@ const guardCoverage = {
   rate: windowFixed.length === 0 ? null : Number((windowGuarded.length / windowFixed.length).toFixed(4)),
   guardAssets: guardAssets.size,
 }
-if (jsonFlag) console.log(JSON.stringify({ ...ledger, guardCoverage }, null, 2))
+if (jsonFlag) console.log(JSON.stringify({ ...ledger, guardCoverage, uncardedFixCommits }, null, 2))
 else {
   process.stdout.write(formatEscapeRateLedger(ledger))
+  console.log(
+    `uncarded-fix-commits: 窗口 ${String(windowDays)} 天内非 merge fix(...) 提交中未引用 BUG-nnn 的共 ${String(uncardedFixCommits)}/${String(totalCommits)} 次`,
+  )
   console.log(
     `guard-coverage: 窗口 ${String(windowDays)} 天内按开卡日期计的真已修 ${String(windowFixed.length)} 张，具名守卫 ${String(windowGuarded.length)} 张`
     + `（${windowFixed.length === 0 ? '—' : (guardCoverage.rate ?? 0).toFixed(2)}）；承接窗口事故的守卫资产 ${String(guardAssets.size)} 个`

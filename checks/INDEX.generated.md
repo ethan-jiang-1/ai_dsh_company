@@ -83,6 +83,6 @@
 [inspect](../tools/sim/deploy/inspect.ts) · [run](../tools/sim/deploy/run.ts)
 [pev-audit](../tools/sim/pev-audit.ts)
 
-## 结构门禁（checks/gates/，57 个模块）
+## 结构门禁（checks/gates/，56 个模块）
 
 清单唯一源 = 目录本身；装配 = [run-gates](run-gates.ts)，接线一致性由 `gate-wiring` 门禁强制。

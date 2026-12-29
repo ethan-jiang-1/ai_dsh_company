@@ -26,6 +26,7 @@ import { dirname, join, resolve, sep } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { lowerProcessPriority } from '../tools/lib/core/cpu-budget.ts'
 import { runWithGateCache } from './lib/gate-run-cache.ts'
+import type { run as MdUtf8Run } from './gates/md-utf8.ts'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 
@@ -234,146 +235,71 @@ async function main(): Promise<void> {
     process.exit(1)
   }
 
-  const [
-    mdUtf8, mdLinks, docBudget, handbookBudget,
-    gitignoreShape, companySkeleton, shippedLinks, baseClean, contentSingleHome, genericClean,
-    contentManifest, productTypeSources, deliveryModeSources, methodContract, packContentPaths,
-    rosterConsistency, testsLiterals, seedIntegrity, ledgerParticipation, docTaxonomy,
-    barePath, layoutBlock, retiredPath, namingContract, navCountClaims,
-    scriptTriggers, distManual, presets, presetRequiredConfig,
-    vendorPin, packShape, releaseReady, distFreshness, uiGoldenFreshness,
-    presetRowDeps, clientHalves, srcLayering, proposals, notesSupersession, notesTree, notesFormat,
-    notesArchiveSeal, backlogLiveness, replaySceneLiveness, guardRedRecord, fixEvidence,
-    specDuplicates, commandRefs, securityScan,
-    trackedSecrets, trackedPortability, scriptIndex, devProductParity, surfaceCoverage,
-    gateWiring, companyRootCarriers, cordisHealth,
-  ] = await Promise.all([
-    import('./gates/md-utf8.ts'),
-    import('./gates/md-links.ts'),
-    import('./gates/doc-budget.ts'),
-    import('./gates/handbook-budget.ts'),
-    import('./gates/gitignore-shape.ts'),
-    import('./gates/company-skeleton.ts'),
-    import('./gates/shipped-links.ts'),
-    import('./gates/base-clean.ts'),
-    import('./gates/content-single-home.ts'),
-    import('./gates/generic-clean.ts'),
-    import('./gates/content-manifest.ts'),
-    import('./gates/product-type-sources.ts'),
-    import('./gates/delivery-mode-sources.ts'),
-    import('./gates/method-contract.ts'),
-    import('./gates/pack-content-paths.ts'),
-    import('./gates/roster-consistency.ts'),
-    import('./gates/tests-literals.ts'),
-    import('./gates/seed-integrity.ts'),
-    import('./gates/ledger-participation.ts'),
-    import('./gates/doc-taxonomy.ts'),
-    import('./gates/bare-path.ts'),
-    import('./gates/layout-block.ts'),
-    import('./gates/retired-path.ts'),
-    import('./gates/naming-contract.ts'),
-    import('./gates/nav-count-claims.ts'),
-    import('./gates/script-triggers.ts'),
-    import('./gates/dist-manual.ts'),
-    import('./gates/presets.ts'),
-    import('./gates/preset-required-config.ts'),
-    import('./gates/vendor-pin.ts'),
-    import('./gates/pack-shape.ts'),
-    import('./gates/release-ready.ts'),
-    import('./gates/dist-freshness.ts'),
-    import('./gates/ui-expected-freshness.ts'),
-    import('./gates/preset-row-deps.ts'),
-    import('./gates/client-halves.ts'),
-    import('./gates/src-layering.ts'),
-    import('./gates/proposals.ts'),
-    import('./gates/notes-supersession.ts'),
-    import('./gates/notes-tree.ts'),
-    import('./gates/notes-format.ts'),
-    import('./gates/notes-archive-seal.ts'),
-    import('./gates/backlog-liveness.ts'),
-    import('./gates/replay-scene-liveness.ts'),
-    import('./gates/guard-red-record.ts'),
-    import('./gates/fix-evidence.ts'),
-    import('./gates/spec-duplicates.ts'),
-    import('./gates/command-refs.ts'),
-    import('./gates/security-scan.ts'),
-    import('./gates/tracked-secrets.ts'),
-    import('./gates/tracked-portability.ts'),
-    import('./gates/script-index.ts'),
-    import('./gates/dev-product-parity.ts'),
-    import('./gates/surface-coverage.ts'),
-    import('./gates/gate-wiring.ts'),
-    import('./gates/company-root-carriers.ts'),
-    import('./gates/cordis-health.ts'),
-  ])
-
-  // 装配表（顺序 = 原单文件顺序，PASS 行顺序即证明）：id 即 `checks/gates/<id>.ts`，供 `--only`/`--list`。
-  // 静态 import 块仍是 gate-wiring 门禁的唯一接线证据（它扫 `import('./gates/<id>.ts')` 字面量），
-  // 因此本表只做「id → 已导入模块」映射，不得改成动态 import 模板串（会静默绕过接线门）。
-  // 调用面类型从门禁模块自身派生（`Parameters<…>`）：runner 位于 gates 子树之外，不得 import 那里的
-  // gate-local 支撑（face-boundaries 面库方向守卫；2026-12-08 实跑抓到过一次真违规）。
-  type GateRunContext = Parameters<typeof mdUtf8.run>[0]
-  const GATE_MODULES: ReadonlyArray<readonly [string, { run(ctx: GateRunContext): void | Promise<void> }]> = [
-    ['md-utf8', mdUtf8],
-    ['md-links', mdLinks],
-    ['doc-budget', docBudget],
-    ['handbook-budget', handbookBudget],
-    ['gitignore-shape', gitignoreShape],
-    ['company-skeleton', companySkeleton],
-    ['shipped-links', shippedLinks],
-    ['base-clean', baseClean],
-    ['content-single-home', contentSingleHome],
-    ['generic-clean', genericClean],
-    ['content-manifest', contentManifest],
-    ['product-type-sources', productTypeSources],
-    ['delivery-mode-sources', deliveryModeSources],
-    ['method-contract', methodContract],
-    ['pack-content-paths', packContentPaths],
-    ['roster-consistency', rosterConsistency],
-    ['tests-literals', testsLiterals],
-    ['seed-integrity', seedIntegrity],
-    ['ledger-participation', ledgerParticipation],
-    ['doc-taxonomy', docTaxonomy],
-    ['bare-path', barePath],
-    ['layout-block', layoutBlock],
-    ['retired-path', retiredPath],
-    ['naming-contract', namingContract],
-    ['nav-count-claims', navCountClaims],
-    ['script-triggers', scriptTriggers],
-    ['dist-manual', distManual],
-    ['presets', presets],
-    ['preset-required-config', presetRequiredConfig],
-    ['vendor-pin', vendorPin],
-    ['pack-shape', packShape],
-    ['release-ready', releaseReady],
-    ['dist-freshness', distFreshness],
-    ['ui-expected-freshness', uiGoldenFreshness],
-    ['preset-row-deps', presetRowDeps],
-    ['client-halves', clientHalves],
-    ['src-layering', srcLayering],
-    ['proposals', proposals],
-    ['notes-supersession', notesSupersession],
-    ['notes-tree', notesTree],
-    ['notes-format', notesFormat],
-    ['notes-archive-seal', notesArchiveSeal],
-    ['backlog-liveness', backlogLiveness],
-    ['replay-scene-liveness', replaySceneLiveness],
-    ['guard-red-record', guardRedRecord],
-    ['fix-evidence', fixEvidence],
-    ['spec-duplicates', specDuplicates],
-    ['command-refs', commandRefs],
-    ['security-scan', securityScan],
-    ['tracked-secrets', trackedSecrets],
-    ['tracked-portability', trackedPortability],
-    ['script-index', scriptIndex],
-    ['dev-product-parity', devProductParity],
-    ['surface-coverage', surfaceCoverage],
-    ['company-root-carriers', companyRootCarriers],
-    ['gate-wiring', gateWiring],
-    ['cordis-health', cordisHealth],
+  // 惰性装配表（R4-W1）：按 `--only` 仅动态加载选中门禁，避免单门重跑预载全部 56 门。
+  // `gate-wiring` 门禁直接校验 `GATE_LOADERS` 每行 `['<id>', () => import('./gates/<id>.ts')]`
+  // 与 `checks/gates/` 目录双向相等且 id 与 import 路径逐字同名。
+  type GateRunContext = Parameters<typeof MdUtf8Run>[0]
+  type GateModule = { run(ctx: GateRunContext): void | Promise<void> }
+  const GATE_LOADERS: ReadonlyArray<readonly [string, () => Promise<GateModule>]> = [
+    ['md-utf8', () => import('./gates/md-utf8.ts')],
+    ['md-links', () => import('./gates/md-links.ts')],
+    ['doc-budget', () => import('./gates/doc-budget.ts')],
+    ['handbook-budget', () => import('./gates/handbook-budget.ts')],
+    ['gitignore-shape', () => import('./gates/gitignore-shape.ts')],
+    ['company-skeleton', () => import('./gates/company-skeleton.ts')],
+    ['shipped-links', () => import('./gates/shipped-links.ts')],
+    ['base-clean', () => import('./gates/base-clean.ts')],
+    ['content-single-home', () => import('./gates/content-single-home.ts')],
+    ['generic-clean', () => import('./gates/generic-clean.ts')],
+    ['content-manifest', () => import('./gates/content-manifest.ts')],
+    ['product-type-sources', () => import('./gates/product-type-sources.ts')],
+    ['delivery-mode-sources', () => import('./gates/delivery-mode-sources.ts')],
+    ['method-contract', () => import('./gates/method-contract.ts')],
+    ['pack-content-paths', () => import('./gates/pack-content-paths.ts')],
+    ['roster-consistency', () => import('./gates/roster-consistency.ts')],
+    ['tests-literals', () => import('./gates/tests-literals.ts')],
+    ['seed-integrity', () => import('./gates/seed-integrity.ts')],
+    ['doc-taxonomy', () => import('./gates/doc-taxonomy.ts')],
+    ['bare-path', () => import('./gates/bare-path.ts')],
+    ['layout-block', () => import('./gates/layout-block.ts')],
+    ['retired-path', () => import('./gates/retired-path.ts')],
+    ['naming-contract', () => import('./gates/naming-contract.ts')],
+    ['nav-count-claims', () => import('./gates/nav-count-claims.ts')],
+    ['script-triggers', () => import('./gates/script-triggers.ts')],
+    ['dist-manual', () => import('./gates/dist-manual.ts')],
+    ['presets', () => import('./gates/presets.ts')],
+    ['preset-required-config', () => import('./gates/preset-required-config.ts')],
+    ['vendor-pin', () => import('./gates/vendor-pin.ts')],
+    ['pack-shape', () => import('./gates/pack-shape.ts')],
+    ['release-ready', () => import('./gates/release-ready.ts')],
+    ['dist-freshness', () => import('./gates/dist-freshness.ts')],
+    ['ui-expected-freshness', () => import('./gates/ui-expected-freshness.ts')],
+    ['preset-row-deps', () => import('./gates/preset-row-deps.ts')],
+    ['client-halves', () => import('./gates/client-halves.ts')],
+    ['src-layering', () => import('./gates/src-layering.ts')],
+    ['proposals', () => import('./gates/proposals.ts')],
+    ['notes-supersession', () => import('./gates/notes-supersession.ts')],
+    ['notes-tree', () => import('./gates/notes-tree.ts')],
+    ['notes-format', () => import('./gates/notes-format.ts')],
+    ['notes-archive-seal', () => import('./gates/notes-archive-seal.ts')],
+    ['backlog-liveness', () => import('./gates/backlog-liveness.ts')],
+    ['replay-scene-liveness', () => import('./gates/replay-scene-liveness.ts')],
+    ['guard-red-record', () => import('./gates/guard-red-record.ts')],
+    ['fix-evidence', () => import('./gates/fix-evidence.ts')],
+    ['spec-duplicates', () => import('./gates/spec-duplicates.ts')],
+    ['command-refs', () => import('./gates/command-refs.ts')],
+    ['security-scan', () => import('./gates/security-scan.ts')],
+    ['tracked-secrets', () => import('./gates/tracked-secrets.ts')],
+    ['tracked-portability', () => import('./gates/tracked-portability.ts')],
+    ['script-index', () => import('./gates/script-index.ts')],
+    ['dev-product-parity', () => import('./gates/dev-product-parity.ts')],
+    ['surface-coverage', () => import('./gates/surface-coverage.ts')],
+    ['company-root-carriers', () => import('./gates/company-root-carriers.ts')],
+    ['gate-wiring', () => import('./gates/gate-wiring.ts')],
+    ['cordis-health', () => import('./gates/cordis-health.ts')],
   ]
 
-  const gateIds = new Set(GATE_MODULES.map(([id]) => id))
+  const gateIds = new Set(GATE_LOADERS.map(([id]) => id))
   const unknownIds = [...args.only].filter(id => !gateIds.has(id))
   if (unknownIds.length > 0) {
     console.error(`verify: 未知门禁 id ${unknownIds.join(', ')}（用 pnpm verify --list 查看可用 id）`)
@@ -381,10 +307,13 @@ async function main(): Promise<void> {
     return
   }
   if (args.list) {
-    for (const [id] of GATE_MODULES) console.log(id)
+    for (const [id] of GATE_LOADERS) console.log(id)
     return
   }
   lowerProcessPriority()
+
+  const selectedLoaders = args.only.size === 0 ? GATE_LOADERS : GATE_LOADERS.filter(([id]) => args.only.has(id))
+  const selected = await Promise.all(selectedLoaders.map(async ([id, load]) => [id, await load()] as const))
 
   const failures: string[] = []
   // 一个 gate 至少须发一条可读裁决（PASS/FAIL/SKIP/WARN）；否则它可能是空壳/早退，
@@ -411,7 +340,7 @@ async function main(): Promise<void> {
     skips.push({ name, reason })
     console.log(`  SKIP ${name}: ${reason}`)
   }
-  const EXPECTED_SKIPS = new Set(['dist-freshness', 'pack-closure', 'ledger-participation'])
+  const EXPECTED_SKIPS = new Set(['dist-freshness', 'pack-closure'])
   // ── 警告通道（warn，2026-12-09）────────────────────────────────────────────────────
   // 为什么：判据写在各门禁 PASS 行里的 ⚠ 会被 58 行 PASS 淹掉——2026-12-09 L1 接手体检实测：
   //   同一棵树上 `verify: ALL PASS` 与 `release --check` 红同时成立，读者只看见前者，
@@ -428,17 +357,15 @@ async function main(): Promise<void> {
   }
 
   const ctx = { root, ok, fail, skip, warn, verbose: args.verbose, noCache: args.noCache }
-  const selected = args.only.size === 0 ? GATE_MODULES : GATE_MODULES.filter(([id]) => args.only.has(id))
   const selection = await runWithGateCache(async () => {
-    const overlapSecurity = !args.failFast
-      && selected.length > 1
-      && selected.some(([id]) => id === 'security-scan')
+    const securityEntry = selected.find(([id]) => id === 'security-scan')
+    const overlapSecurity = !args.failFast && selected.length > 1 && securityEntry !== undefined
     if (!overlapSecurity) {
       return runGateSelection(selected, ctx, { ...args, verdictCount: () => verdicts.count }, () => failures.length)
     }
     const bufferedSec: Array<() => void> = []
     let secError: Error | undefined
-    const secPromise = Promise.resolve(securityScan.run({
+    const secPromise = Promise.resolve(securityEntry[1].run({
       ...ctx,
       ok: (message: string) => { bufferedSec.push(() => { ok(message) }) },
       fail: (name: string, detail: string) => { bufferedSec.push(() => { fail(name, detail) }) },
@@ -448,7 +375,7 @@ async function main(): Promise<void> {
       secError = err instanceof Error ? err : new Error(String(err))
     })
 
-    const effective = selected.map(([id, mod]): readonly [string, { run(c: GateRunContext): void | Promise<void> }] => {
+    const effective = selected.map(([id, mod]): readonly [string, GateModule] => {
       if (id !== 'security-scan') return [id, mod]
       return ['security-scan', {
         async run() {
@@ -465,7 +392,7 @@ async function main(): Promise<void> {
   }
   const scopeNote = args.only.size === 0
     ? ''
-    : `（--only ${String(selection.ran.length)}/${String(GATE_MODULES.length)} 门：${[...args.only].join(',')}）`
+    : `（--only ${String(selection.ran.length)}/${String(GATE_LOADERS.length)} 门：${[...args.only].join(',')}）`
 
   const unexpected = skips.filter(entry => !EXPECTED_SKIPS.has(entry.name))
   for (const entry of unexpected) {

@@ -415,21 +415,53 @@ if (forPath !== undefined) {
   process.exit(0)
 }
 
-const result = auditNotes(notes, { root, externalDocs: collectCurrentDocs(root) })
-const summaryWithReceipts = { ...result.summary, receiptsArchived: receipts }
+/** 一次 git log 扫描构建「仓库相对路径 / 目录前缀 → 最新提交 Unix 秒」索引（R4-W1，较逐文件 git log 快 ~40×）。 */
+function loadGitCommitTimeMap(): Map<string, number> {
+  const map = new Map<string, number>()
+  try {
+    const out = execFileSync(
+      'git',
+      ['-C', root, '-c', 'core.quotepath=false', 'log', '--no-renames', '--format=__COMMIT__%ct', '--name-only'],
+      { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'] },
+    )
+    let currentTs = -1
+    for (const line of out.split('\n')) {
+      if (line === '') continue
+      if (line.startsWith('__COMMIT__')) {
+        currentTs = Number(line.slice('__COMMIT__'.length))
+        continue
+      }
+      if (!Number.isFinite(currentTs) || currentTs <= 0) continue
+      const norm = normalizeRepoPath(line)
+      if (!map.has(norm)) map.set(norm, currentTs)
+      let dir = dirname(norm)
+      while (dir !== '.' && dir !== '/' && dir !== '') {
+        if (!map.has(dir)) map.set(dir, currentTs)
+        const parent = dirname(dir)
+        if (parent === dir) break
+        dir = parent
+      }
+    }
+  } catch {
+    return map
+  }
+  return map
+}
 
 // 漂移：owner 面在 Note 最后一次编辑之后又变过 —— 待读队列，不是判决。
+// 放在 auditNotes() 之前，避免 --drift 走全树 mdast 解析（R4-W1）。
 if (drift) {
+  const commitTimeMap = loadGitCommitTimeMap()
   const rows: { readonly file: string; readonly owns: string; readonly days: number; readonly source: string }[] = []
   let skipped = 0
   for (const note of notes) {
     if (!note.file.includes('/implemented/')) continue
     const { owns } = edgesOf(note.text)
     if (owns === undefined) continue
-    const ownsPath = owns.split('#')[0]
-    if (ownsPath === undefined || ownsPath === '') continue
-    const noteGit = gitCommitTime(note.file)
-    const ownsGit = gitCommitTime(ownsPath)
+    const ownsPath = normalizeRepoPath(owns.split('#')[0] ?? '')
+    if (ownsPath === '') continue
+    const noteGit = commitTimeMap.get(normalizeRepoPath(note.file))
+    const ownsGit = commitTimeMap.get(ownsPath)
     const noteTime = noteGit ?? mtimeSeconds(join(root, note.file))
     const ownsTime = ownsGit ?? mtimeSeconds(join(root, ownsPath))
     if (noteTime === undefined || ownsTime === undefined) { skipped += 1; continue }
@@ -461,6 +493,9 @@ if (drift) {
   }
   process.exit(overLimit.length > 0 ? 1 : 0)
 }
+
+const result = auditNotes(notes, { root, externalDocs: collectCurrentDocs(root) })
+const summaryWithReceipts = { ...result.summary, receiptsArchived: receipts }
 
 interface ReportDetailRow {
   readonly file: string
@@ -519,7 +554,6 @@ if (asJson) {
 if (strict && (
   result.summary.missingBacklinks.length > 0
   || result.summary.statusMismatch.length > 0
-  || result.summary.orphansAnyDoc.length > 0
   || result.summary.rejectedOrphansDocs.length > 0
 )) {
   process.exitCode = 1

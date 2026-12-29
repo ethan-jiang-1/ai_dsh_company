@@ -9,7 +9,7 @@ description: Use when adding or changing any company Web UI string, panel, tab, 
 
 ## 1. 垂直切片护栏
 
-单提交 `packages/company-pack/src/client/` 建议 **≤ 15 文件且 ≤ +800 行**；更大改动按「Host/Lib 读模型 → Client 槽位接线 → 样式与真浏览器验证」垂直拆片。
+按「Host/Lib 读模型 → Client 槽位接线 → 样式与真浏览器验证」单动作垂直拆片，避免把多条无关动作混入同一提交（禁以裸行数/文件数作代理 KPI）。
 
 ## 2. 六轴核对清单
 

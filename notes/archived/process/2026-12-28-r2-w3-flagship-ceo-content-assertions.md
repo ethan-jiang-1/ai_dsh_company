@@ -1,6 +1,7 @@
 # Agent Note: 六道旗舰 CEO 行为题补业务实质 mustMatch 断言
 
 Status: implemented
+Archived: 2026-12-29
 
 > Owns: `snapshots/corpora/company-behavior-cases/cases.json`
 > Pin: `tests/tools/behavior-eval-corpus.spec.ts`

@@ -129,11 +129,8 @@ export function pickArchivedJournal(input: { dirs?: readonly string[]; slug: str
 }
 
 /**
- * 台账「参与」列的规范写法（2026-10-16 立；口径唯一家 = 门禁 `checks/gates/ledger-participation.ts` 注释）。
- *
- * 为什么住这里：**写入点（`converge.ts` 追加台账行）与守卫（门禁）必须同一把尺**——否则
- * 收敛写进去的行会被自家门禁判红（2026-10-16 实测：真动议收敛后新增一行即触发
- * `ledger-participation` 红，因为写入点照抄 meta 的「参与」原文 `CEO+VP-Eng+VP-Sales+COO+CFO`）。
+ * 台账「参与」列的规范写法（2026-10-16 立；原 `ledger-participation` 门禁已于 R4-W1 退役，
+ * 口径唯一家收拢至本函数供写入点 `converge.ts` 与审计脚本复用）。
  */
 export function canonicalParticipation(raw: unknown): string {
   const ROLE_ORDER = ['CEO', 'VP-Eng', 'VP-Sales', 'COO', 'CFO', 'CMO']

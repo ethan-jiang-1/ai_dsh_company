@@ -1,6 +1,7 @@
 # Agent Note: verifier Layer 1 确定性预检（结构/计数/追溯的可判定子集）
 
 Status: implemented
+Archived: 2026-12-29
 
 > Owns: `tools/lib/eval/verifier-layer1.ts#runVerifierLayer1Precheck`
 > Pin: `tests/tools/verifier-layer1.spec.ts`

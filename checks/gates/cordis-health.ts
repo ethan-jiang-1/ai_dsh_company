@@ -940,13 +940,26 @@ function isDefineToolCall(expr: ts.Expression): expr is ts.CallExpression {
 
 function functionReturnsDefineTool(fn: ts.FunctionLikeDeclaration | undefined): boolean {
   if (fn === undefined || fn.body === undefined) return false
-  if (!ts.isBlock(fn.body)) return isDefineToolCall(fn.body)
+  const isToolExpr = (expr: ts.Expression): boolean => {
+    const u = unwrapExpr(expr)
+    if (isDefineToolCall(u)) return true
+    if (ts.isIdentifier(u)) {
+      const resolved = resolveLexicalConst(u, u.text)
+      return resolved !== undefined && isDefineToolCall(resolved.expr)
+    }
+    if (ts.isCallExpression(u) && ts.isIdentifier(u.expression) && u.expression.text === 'defineCompanyHostTool') {
+      const toolArg = u.arguments[2]
+      return toolArg !== undefined && isToolExpr(toolArg)
+    }
+    return false
+  }
+  if (!ts.isBlock(fn.body)) return isToolExpr(fn.body)
   const state = { foundReturn: false, allDefineTool: true }
   const visitBody = (node: ts.Node): void => {
     if (node !== fn.body && ts.isFunctionLike(node)) return
     if (ts.isReturnStatement(node)) {
       state.foundReturn = true
-      if (node.expression === undefined || !isDefineToolCall(node.expression)) state.allDefineTool = false
+      if (node.expression === undefined || !isToolExpr(node.expression)) state.allDefineTool = false
     }
     ts.forEachChild(node, visitBody)
   }
@@ -983,8 +996,8 @@ function isTraceableToolRegisterArg(arg: ts.Expression, factories: ReadonlySet<s
     return resolved !== undefined && isDefineToolCall(resolved.expr)
   }
   if (ts.isCallExpression(unwrapped) && ts.isIdentifier(unwrapped.expression)) {
-    if (unwrapped.expression.text === 'defineCompanyHostTool' && unwrapped.arguments[1] !== undefined) {
-      return isTraceableToolRegisterArg(unwrapped.arguments[1], factories)
+    if (unwrapped.expression.text === 'defineCompanyHostTool' && unwrapped.arguments[2] !== undefined) {
+      return isTraceableToolRegisterArg(unwrapped.arguments[2], factories)
     }
     return factories.has(unwrapped.expression.text)
   }

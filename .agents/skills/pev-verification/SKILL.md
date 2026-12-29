@@ -47,7 +47,6 @@ description: Use when verifying tools/sim/ simulations, headless multi-process/c
 
 ## 完成判据
 
-- [ ] 遵守 [policy §P0](../../../docs/policy.md#p0-绝对铁律严禁改动-vendordsh)。
 - [ ] 已定合同、`Nonce`、`[T_START, T_END]`；E 在 V 创建前已 `kill`。
 - [ ] V 完成 `inspect.ts`、≥2 条独立直查、语义审查及阻塞/非阻塞分级。
 - [ ] `pev-audit.ts` 全 `PASS`（终提交 `gitDirty=false`），隔离栈已交接或 `--cleanup`；回炉 ≤ 2 轮。

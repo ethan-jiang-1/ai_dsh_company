@@ -1,6 +1,7 @@
 # Agent Note: /company-settings 对称类型化命令编解码器（src/lib）
 
 Status: implemented
+Archived: 2026-12-29
 
 > Owns: `packages/company-pack/src/lib/commands/company-settings-codec.ts#encodeSettingsCommand`
 > Pin: `tests/lib/commands/company-settings-codec.spec.ts`

@@ -1,6 +1,7 @@
 # Agent Note: company-state 读侧扫描统一走 v3 `.dsh-company/kb`
 
 Status: implemented
+Archived: 2026-12-29
 
 > Owns: `checks/gates/ledger-participation.ts`
 > Pin: `tests/checks/ledger-participation.test.ts`

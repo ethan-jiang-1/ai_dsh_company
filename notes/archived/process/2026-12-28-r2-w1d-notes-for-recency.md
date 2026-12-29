@@ -1,6 +1,7 @@
 # Agent Note: notes:for 档内按最近提交时间排序
 
 Status: implemented
+Archived: 2026-12-29
 
 > Owns: `probes/analyze/notes-audit-probe.ts#queryNotesForPath`
 > Pin: `tests/checks/notes-audit-cli.test.ts`

@@ -301,12 +301,12 @@ test('Eval Wave 4 CLI：tool-usage-audit --self-test & escape-rate-audit --self-
   assert.match(cbFail.stderr, /CIRCUIT_BREAKER count .* exceeds --max-circuit-breakers 0/)
   const cbPass = runScript('checks/audit/escape-rate-audit.ts', ['--window-days', '30', '--max-circuit-breakers', '999'])
   assert.equal(cbPass.code, 0, cbPass.stdout + cbPass.stderr)
-  const cbAtCap = runScript('checks/audit/escape-rate-audit.ts', ['--window-days', '30', '--max-circuit-breakers', '213'])
+  const cbAtCap = runScript('checks/audit/escape-rate-audit.ts', ['--window-days', '30', '--max-circuit-breakers', '234'])
   assert.equal(cbAtCap.code, 0, cbAtCap.stdout + cbAtCap.stderr)
-  const cbBelow = runScript('checks/audit/escape-rate-audit.ts', ['--window-days', '30', '--max-circuit-breakers', '212'])
+  const cbBelow = runScript('checks/audit/escape-rate-audit.ts', ['--window-days', '30', '--max-circuit-breakers', '233'])
   assert.equal(cbBelow.code, 1, cbBelow.stdout + cbBelow.stderr)
   const auditSource = readFileSync(join(ROOT, 'checks/audit/escape-rate-audit.ts'), 'utf8')
-  assert.match(auditSource, /const DEFAULT_MAX_CIRCUIT_BREAKERS = 213\b/)
+  assert.match(auditSource, /const DEFAULT_MAX_CIRCUIT_BREAKERS = 234\b/)
 })
 
 // 负例留证 2026-12-24：喂基线等值假摘要或给非空基线加 --bootstrap 曾 exit 0 打 PASS →
@@ -363,9 +363,9 @@ test('BUG-1170：coverage-ratchet --bootstrap 在基线已存在且非空时拒�
 test('BUG-1176：escape-rate-audit 默认执行熔断上限且 8 个审计都有 package.json 执行通道与命令表登记', () => {
   // 365 天窗口跨波次复发模块数超过 30 天默认阈值：默认（不传 --max-circuit-breakers）也必须按默认阈值拦截 exit 1
   const wide = runScript('checks/audit/escape-rate-audit.ts', ['--window-days', '365'])
-  assert.equal(wide.code, 1, `缺省默认阈值必须拦截熔断超限（365 天窗口实测 > 默认 213）：
+  assert.equal(wide.code, 1, `缺省默认阈值必须拦截熔断超限（365 天窗口实测 > 默认 234）：
 ${wide.stdout.slice(-300)} ${wide.stderr.slice(-300)}`)
-  assert.match(wide.stderr, /CIRCUIT_BREAKER count \d+ exceeds --max-circuit-breakers 213/)
+  assert.match(wide.stderr, /CIRCUIT_BREAKER count \d+ exceeds --max-circuit-breakers 234/)
 
   const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')) as { scripts?: Record<string, string> }
   const commandsDoc = readFileSync(join(ROOT, 'docs/reference/commands.md'), 'utf8')

@@ -415,6 +415,28 @@ export function backlogLivenessProblems(backlogRoot: string, options: BacklogLiv
           if (!evidence) problems.push(`${where}:${lineOf(text, '## 落地证据')} 「待落地」+ 去向 ${dest} 缺非空 ## 落地证据——改了哪些系统面 + 实跑命令`)
           else if (!EXECUTABLE.test(evidence)) problems.push(`${where}:${lineOf(text, '## 落地证据')} ## 落地证据 没有可执行标记（命令/脚本）`)
         }
+        // 2026-12-29（R4-W1）：opened ≥ 2026-12-29 的「待落地」问题卡强制齐备 ## What 契约 5 字段。
+        if (unknownText(data.opened) >= '2026-12-29') {
+          const whatBody = sectionBody(text, 'What 契约')
+          const whatLine = lineOf(text, '## What 契约')
+          if (!whatBody) {
+            problems.push(`${where}:${whatLine} 「待落地」卡缺非空 ## What 契约（opened ≥ 2026-12-29）`)
+          } else {
+            const requiredWhatFields: ReadonlyArray<readonly [string, RegExp]> = [
+              ['Current -> Desired', /Current\s*->\s*Desired/i],
+              ['失败路径 User Stories', /失败路径\s*User\s*Stories/i],
+              ['Schema / 硬不变量', /Schema\s*\/\s*硬不变量/i],
+              ['预约定公开 Seam', /预约定公开\s*Seam/i],
+              ['Out of Scope', /Out\s+of\s+Scope/i],
+            ]
+            const missingWhat = requiredWhatFields
+              .filter(([, re]) => !re.test(whatBody))
+              .map(([label]) => label)
+            if (missingWhat.length > 0) {
+              problems.push(`${where}:${whatLine} ## What 契约 缺必填字段：${missingWhat.join('、')}`)
+            }
+          }
+        }
       }
       if (pool === 'bugs' && (data.status === '修复就绪' || data.status === '修复已落地')) {
         if (!sectionBody(text, '已修判定'))

@@ -25,7 +25,6 @@ description: Use when adding or moving company content (role, capability, method
 
 ## 完成判据
 
-- [ ] 遵守 [policy §P0](../../../docs/policy.md#p0-绝对铁律严禁改动-vendordsh)。
 - [ ] 四槽与变更共变体明确；卡 `## 抽象度` 四问逐条作答。
 - [ ] 两测在草案上实删过（说得出删了什么、垮没垮）。
 - [ ] 第二消费者可指认，或单例例外三件已登记。

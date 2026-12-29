@@ -1,6 +1,7 @@
 # Agent Note: company-hq 写路径 ABA——作用域字符串相等换成单调 scope epoch
 
 Status: implemented
+Archived: 2026-12-29
 
 > Owns: `packages/company-pack/src/client/ux/hq-state.ts#beginScopeEpoch`
 > Pin: `tests/client/ux/hq-state-machine.spec.ts`

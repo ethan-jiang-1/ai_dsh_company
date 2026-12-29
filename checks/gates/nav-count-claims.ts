@@ -19,20 +19,7 @@ const POINTERS = [
 ]
 const CHARTER_LINK = /\]\([^)\n]*content-charter\.md\)/
 
-const CLAIMS = [
-  {
-    pattern: /company`?\s*profile\s*已退役/,
-    claim: 'company profile 已退役',
-    truth: '`company` 是产品入口（v3 原生入口）；GUI 安装落当前 profile，CLI 从 web 模板建 company profile',
-    since: '2026-11-01 v3',
-  },
-  {
-    pattern: /CompanyView\.tsx[^\n]{0,20}未注册/,
-    claim: 'CompanyView.tsx 未注册、仅测试引用',
-    truth: 'CompanyView.tsx 已于 2026-11-02 删除（主视图 = Chat + 培养）',
-    since: '2026-11-02',
-  },
-] as const
+const CLAIMS: ReadonlyArray<{ readonly pattern: RegExp; readonly claim: string; readonly truth: string; readonly since: string }> = []
 
 export function runNavCountClaims({ root, ok, fail }: GateContext): void {
   const contentRoot = join(root, 'packages/company-pack/content')

@@ -1,6 +1,7 @@
 # Agent Note: W4 续——`client-error` 命令载荷的对称编解码器
 
 Status: implemented
+Archived: 2026-12-29
 
 > Owns: `packages/company-pack/src/lib/commands/client-error-codec.ts#encodeClientErrorPayload`
 > Pin: `tests/lib/commands/client-error-codec.spec.ts`

@@ -11,9 +11,9 @@ describe('backlog-gc priorBugRefsByBug', () => {
     if (stats === null) return
     let entries = 0
     for (const bucket of stats.daily) entries += Object.keys(bucket.priorBugRefsByBug ?? {}).length
-    expect(entries).toBe(40)
+    expect(entries).toBe(614)
     const cold = buildPrunedColdBugsForStats(stats, id => `Class-${String(id)}`)
-    expect(cold.filter(c => (c.priorBugRefs?.length ?? 0) > 0).length).toBe(40)
+    expect(cold.filter(c => (c.priorBugRefs?.length ?? 0) > 0).length).toBe(614)
     const ledger = computeEscapeRateLedger({ bugs: cold, totalCommits: 10, sinceDate: '2026-11-01' })
     expect(ledger.circuitBreakers.some(cb => cb.fixBiteCount > 0)).toBe(true)
     expect(plan.prunedBugs.filter(b => b.status === '已修').length).toBeGreaterThanOrEqual(40)

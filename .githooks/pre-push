@@ -23,7 +23,33 @@ cd "$repo_root" || exit 1
 if [ -z "${NODE_COMPILE_CACHE:-}" ]; then
   export NODE_COMPILE_CACHE="$repo_root/runtime/cache/node-compile-cache"
 fi
-node --import tsx/esm checks/run-gates.ts || { rm -f "$refs_file"; exit 1; }
+DOCS_ONLY_GATES='md-utf8,md-links,doc-budget,handbook-budget,doc-taxonomy,bare-path,layout-block,retired-path,naming-contract,nav-count-claims,proposals,notes-supersession,notes-tree,notes-format,notes-archive-seal,backlog-liveness,fix-evidence,tracked-secrets,tracked-portability'
+is_docs_only() {
+  [ -s "$refs_file" ] || return 1
+  saw_file=0
+  while read -r _local_ref local_sha _remote_ref remote_sha; do
+    [ -z "$local_sha" ] && continue
+    case "$local_sha" in 0000000*) continue ;; esac
+    if [ -n "$remote_sha" ] && ! printf '%s' "$remote_sha" | grep -q '^0000000'; then
+      files="$(git diff --name-only "$remote_sha" "$local_sha")" || return 1
+    else
+      files="$(git rev-list "$local_sha" --not --remotes | while read -r sha; do git diff-tree --root --no-commit-id --name-only -r "$sha"; done)" || return 1
+    fi
+    for f in $files; do
+      saw_file=1
+      case "$f" in
+        *.md|docs/*|notes/*|_backlog/*) ;;
+        *) return 1 ;;
+      esac
+    done
+  done < "$refs_file"
+  [ "$saw_file" -eq 1 ]
+}
+if is_docs_only; then
+  node --import tsx/esm checks/run-gates.ts --only "$DOCS_ONLY_GATES" || { rm -f "$refs_file"; exit 1; }
+else
+  node --import tsx/esm checks/run-gates.ts || { rm -f "$refs_file"; exit 1; }
+fi
 node --import tsx/esm checks/pre-push-surfaces.ts --stdin "$refs_file" --exec-plan
 status=$?
 rm -f "$refs_file"

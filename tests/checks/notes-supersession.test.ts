@@ -33,26 +33,29 @@ test('空 implemented 树 fail-closed 报错', () => {
   })
 })
 
-test('零入链孤儿 implemented Note 判红；补入 docs/ 或 AGENTS.md 或另一篇 Note 入链后转绿', () => {
+test('R4-W1：零入链 implemented Note 转为观察计数不阻断（解除 docs/ 强塞窒息）；archived 仍不计入活区入链', () => {
   withTempRoot((root) => {
     const rel = 'notes/implemented/process/2026-12-03-demo.md'
     write(root, rel, '# Agent Note: demo\n\nStatus: implemented\n\n## 问题\n\nx\n')
-    const red = gate.notesSupersessionProblems(root)
-    assert.ok(red.problems.some(p => p.includes('孤儿 implemented Note') && p.includes(rel)), JSON.stringify(red))
+    const observed = gate.notesSupersessionProblems(root)
+    assert.deepEqual(observed.problems, [])
+    assert.equal(observed.orphanImplementedCount, 1)
 
-    // 仅由 archived Note 链接不算活区入链
+    // 仅由 archived Note 链接仍算零活区入链（观察计数保持 1）
     write(
       root,
       'notes/archived/process/2026-11-01-old.md',
       '# Agent Note: old\n\nStatus: implemented\nArchived: 2026-11-01\n\nSee [demo](../../implemented/process/2026-12-03-demo.md)\n',
     )
-    const stillRed = gate.notesSupersessionProblems(root)
-    assert.ok(stillRed.problems.some(p => p.includes('孤儿 implemented Note')), JSON.stringify(stillRed))
+    const stillObserved = gate.notesSupersessionProblems(root)
+    assert.deepEqual(stillObserved.problems, [])
+    assert.equal(stillObserved.orphanImplementedCount, 1)
 
-    // 从 docs/ 活文档入链 → 绿
+    // 从 docs/ 活文档入链 → 观察计数归零
     write(root, 'docs/guide.md', '# Guide\n\n[demo](../notes/implemented/process/2026-12-03-demo.md)\n')
-    const green = gate.notesSupersessionProblems(root)
-    assert.deepEqual(green.problems, [])
+    const linked = gate.notesSupersessionProblems(root)
+    assert.deepEqual(linked.problems, [])
+    assert.equal(linked.orphanImplementedCount, 0)
   })
 })
 
@@ -136,7 +139,7 @@ test('活跃 rejected Note 必须有活 docs/ 入链（自身/其它 Note/_backl
   })
 })
 
-test('rejected Note 链接 implemented Note 不替 implemented 续命', () => {
+test('rejected Note 链接 implemented Note 不替 implemented 减观察计数', () => {
   withTempRoot((root) => {
     write(root, 'notes/implemented/process/2026-12-01-lonely.md', '# Agent Note: lonely\n\nStatus: implemented\n\n## 问题\n\nx\n')
     write(
@@ -145,7 +148,8 @@ test('rejected Note 链接 implemented Note 不替 implemented 续命', () => {
       '# Agent Note: rej\n\nStatus: rejected — nope\n\n[lonely](../../implemented/process/2026-12-01-lonely.md)\n',
     )
     write(root, 'docs/contracts/demo.md', '# demo\n\n[rej](../../notes/rejected/process/2026-12-04-rej.md)\n')
-    const red = gate.notesSupersessionProblems(root)
-    assert.ok(red.problems.some(p => p.includes('孤儿 implemented Note') && p.includes('2026-12-01-lonely.md')), JSON.stringify(red))
+    const res = gate.notesSupersessionProblems(root)
+    assert.deepEqual(res.problems, [])
+    assert.equal(res.orphanImplementedCount, 1)
   })
 })

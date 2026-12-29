@@ -1,6 +1,7 @@
 # Agent Note: escape-stats 持久化 priorBugRefsByBug（GC 后保留 FixBites）
 
 Status: implemented
+Archived: 2026-12-29
 
 > Owns: `tools/lib/repo/backlog-ledger.ts#rollEscapeStats`
 > Pin: `tests/tools/backlog-ledger.spec.ts`

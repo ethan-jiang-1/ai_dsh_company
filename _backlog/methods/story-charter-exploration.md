@@ -19,7 +19,7 @@ whenToUse: You want to discover user-visible defects in a core product flow by w
 5. **Two clean contexts for a high-risk charter** when budget allows; a single clean context is the minimum.
 6. **Keep the exploration one-off.** Scripts live in `runtime/tmp/` (gitignored) and are deleted after the round. Never leave an E2E script as a regression asset.
 7. **Every confirmed defect gets the lowest-layer answer** in its bug card (`## 最低层下沉`): which is the cheapest layer that can still see it (keyless unit → slot runtime → whole-client → host persistence → replay → browser lane)? If the answer is "only the real browser", say so and name the existing lane. Do not add a new E2E lane for a story finding.
-8. **Do not add a gate for this.** Gate ceiling is 58; if the finding is a rule, put it in the existing owner (`_backlog/bugs/README.md` template, `docs/testing.md`, `test-asset-definition`), not a new gate file.
+8. **Do not add a gate for this.** Gate ceiling is 56; if the finding is a rule, put it in the existing owner (`_backlog/bugs/README.md` template, `docs/testing.md`, `test-asset-definition`), not a new gate file.
 
 ## Steps
 

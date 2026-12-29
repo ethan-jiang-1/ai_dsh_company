@@ -25,7 +25,7 @@ A missing command, stale artifact or unsupported interpretation is **blocked**, 
 
 ## 2. Keep judgment axes separate
 
-Report independent views where they apply:
+Report independent views where they apply (per `docs/policy.md` §P5, code delivery uses the parallel dual-axis blind review `Contract/spec` + `Standards/technical`; `Model behavior` and `Human/product` apply when those surfaces are touched):
 
 - **Contract/spec:** does delivered behavior match confirmed intent, including failures, recovery and Out of Scope? Name any unmet criterion; clean code does not compensate for missing behavior.
 - **Standards/technical:** does the change meet existing tests, composition, rendering, documentation and review contracts? The `code-review` skill separates standards and spec review; use this repository's fixed point and owners rather than importing a tracker or workflow.

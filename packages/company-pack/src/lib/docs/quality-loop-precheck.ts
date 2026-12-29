@@ -194,12 +194,16 @@ export function runQualityLoopLayer1Precheck(input: VerifierLayer1Input): readon
 function resolveCriterionColumnIndex(lines: readonly string[]): number | undefined {
   const criterionHeaderRe = /reproducible|criteri|验收|指标|阈值|判据|measure|pass\s*condition/i
   const statusHeaderRe = /^status$|^状态$/i
+  const separatorRowRe = /^\|\s*[-:]+[\s|:-]*$/
   for (let i = 0; i < lines.length; i += 1) {
     const line = (lines[i] ?? '').trim()
     if (!line.startsWith('|')) continue
+    const nextLine = (lines[i + 1] ?? '').trim()
+    if (!separatorRowRe.test(nextLine)) continue
     const cells = line.split('|').map(c => c.replace(/[*_`]/g, '').trim())
     if (cells.length < 4) continue
     const first = cells[1] ?? ''
+    if (/^tc-[a-z0-9-]/i.test(first)) continue
     if (!/^tc\b|^用例|^test\s*(?:id|case)/i.test(first)) continue
     const explicit = cells.findIndex((cell, idx) => idx >= 2 && criterionHeaderRe.test(cell) && !statusHeaderRe.test(cell))
     if (explicit >= 2) return explicit

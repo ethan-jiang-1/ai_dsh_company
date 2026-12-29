@@ -1,6 +1,7 @@
 # Agent Note: /company-settings 的引号字面值改 JSON 字符串编码（对称往返）
 
 Status: implemented
+Archived: 2026-12-29
 
 > Owns: `packages/company-pack/src/host/commands/settings-command.ts#parseSettingsCommand`
 > Pin: `tests/host/commands/settings-command.spec.ts`

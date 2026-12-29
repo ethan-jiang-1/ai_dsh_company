@@ -104,23 +104,16 @@ test('--list 与 --only 同用：未知 id 仍然 exit 2（--list 不许绕过 i
   assert.match(mixed.stderr, /未知门禁 id nope/)
 })
 
-test('GATE_MODULES 表：每个 id 绑定到同名门禁模块（防换绑后 --only 静默跑错门）', () => {
+test('GATE_LOADERS 表：每个 id 绑定到同名惰性门禁 loader（防换绑后 --only 静默跑错门）', () => {
   const source = readFileSync(RUNNER, 'utf8')
-  const destructured = /const \[\n([\s\S]*?)\n {2}\] = await Promise\.all\(\[/.exec(source)?.[1]
-    ?.split(',')
-    .map(name => name.trim())
-    .filter(name => name !== '') ?? []
-  const imported = [...source.matchAll(/import\('\.\/gates\/([\w.-]+)\.ts'\)/g)].map(match => match[1])
-  const rows = [...source.matchAll(/^\s*\['([a-z0-9-]+)', ([A-Za-z0-9_]+)\],$/gm)]
+  const body = /const GATE_LOADERS\b[\s\S]*? = \[([\s\S]*?)\n  \]/u.exec(source)?.[1] ?? ''
+  const rows = [...body.matchAll(/^\s*\['([a-z0-9-]+)',\s*\(\)\s*=>\s*import\('\.\/gates\/([\w.-]+)\.ts'\)\],$/gm)]
     .map(match => [match[1] ?? '', match[2] ?? ''] as const)
-    .filter(([id, variable]) => id !== '' && variable !== '')
-  assert.ok(destructured.length > 0 && imported.length > 0 && rows.length > 0, '从 run-gates.ts 解析装配表失败（结构变了就更新本测试）')
-  assert.equal(rows.length, imported.length, '装配表项数必须等于 import 数')
-  for (const [id, variable] of rows) {
-    const index = destructured.indexOf(variable)
-    assert.ok(index >= 0, `装配表引用的变量 ${variable} 不在 import 解构列表`)
-    const actual = imported[index] ?? '<缺失>'
-    assert.equal(actual, id, `装配表 ['${id}', ${variable}] 与 import 顺序错位：解构 #${String(index)} 实际是 ${actual}`)
+  const allImports = [...source.matchAll(/import\('\.\/gates\/([\w.-]+)\.ts'\)/g)].map(match => match[1])
+  assert.ok(rows.length > 0 && allImports.length > 0, '从 run-gates.ts 解析 GATE_LOADERS 失败（结构变了就更新本测试）')
+  assert.equal(rows.length, allImports.length, 'GATE_LOADERS 项数必须等于动态 import 数')
+  for (const [id, importedId] of rows) {
+    assert.equal(importedId, id, `GATE_LOADERS ['${id}', () => import('./gates/${importedId}.ts')] 错位`)
   }
 })
 

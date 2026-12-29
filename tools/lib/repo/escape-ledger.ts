@@ -43,14 +43,6 @@ export function trackForClassId(classId: number): EscapeTrack {
 
 const FAILURE_CLASS_RULES = [
   {
-    id: 12,
-    keywords: [
-      'md-links', 'doc-budget', 'readme', 'backlog', 'audit-scripts', 'retired-word', 'nav',
-      'authorship-audit', 'quality-loop-audit', 'verifier-calibration-audit', 'replay-scene-liveness',
-      'repo-gates', 'penalty-regex', 'corrupt-zstd',
-    ],
-  },
-  {
     // 2026-12-23：仅保留真正涉及模型行为/评测/Judge/越权代笔/提示词路由的词，
     //   避免将确定性 TS 守卫、文档解析器与审计 CLI 缺陷桶入类 13。
     id: 13,
@@ -83,6 +75,17 @@ const FAILURE_CLASS_RULES = [
   { id: 7, keywords: ['provider', 'adapter'] },
   { id: 11, keywords: ['benchmark', 'perf', 'latency', 'oom'] },
   {
+    // R4-W1: Class 12 sits after product/runtime classes and drops generic `readme`/`backlog`
+    // tokens so product UI/host bugs citing `_backlog/bugs` or README in prose are not hijacked.
+    id: 12,
+    keywords: [
+      'md-links', 'doc-budget', 'audit-scripts', 'retired-word', 'nav-count-claims',
+      'authorship-audit', 'quality-loop-audit', 'verifier-calibration-audit', 'replay-scene-liveness',
+      'repo-gates', 'penalty-regex', 'corrupt-zstd', 'bare-path', 'notes-format', 'notes-supersession',
+      'backlog-liveness', 'doc-taxonomy', 'retired-path',
+    ],
+  },
+  {
     id: 1,
     keywords: [
       'prd-gate', 'req-check', 'delivery-check', 'req check', 'delivery check', 'requirements-check',
@@ -103,11 +106,19 @@ const MODULE_PATH_RE = new RegExp(
   'g',
 )
 
+function normalizeModulePath(raw: string): string {
+  let path = raw.replaceAll('\\', '/').replace(/^\.\//, '')
+  if (/^(?:checks|probes|tools)\//.test(path) && path.endsWith('.mjs')) {
+    path = `${path.slice(0, -4)}.ts`
+  }
+  return path
+}
+
 function collectModuleMatches(text: string, out: Set<string>): void {
   const re = new RegExp(MODULE_PATH_RE.source, 'g')
   let match: RegExpExecArray | null
   while ((match = re.exec(text)) !== null) {
-    if (match[1] !== undefined) out.add(match[1])
+    if (match[1] !== undefined) out.add(normalizeModulePath(match[1]))
   }
 }
 
@@ -165,19 +176,31 @@ export function parseFrontmatterDate(text: string, filename: string): string | n
     ?? null
 }
 
+/** Strip frontmatter, metadata quote lines, and markdown link targets so prose noise cannot skew class attribution. */
+function stripClassificationNoise(text: string): string {
+  const withoutFrontmatter = parseFrontmatter(text).body
+  return withoutFrontmatter
+    .split('\n')
+    .filter(line => !/^\s*>\s*(?:立卡|状态|审查|结论\/去向|去向|Owns|Pin|Supersedes|来源)\s*[:：]/.test(line))
+    .map(line => line.replace(/\]\([^)\n]*\)/g, ']'))
+    .map(line => line.replace(/_backlog\/(?:bugs|_archive\/fixed_bugs)\S*/g, ''))
+    .join('\n')
+}
+
 /**
  * Attribute a BUG record to one of the canonical failure classes from `tests/failure-classes.md`.
  */
 export function classifyBugFailureClass(filename: string, text: string): { classId: number; label: string } {
-  const titleLine = /^#\s+.*$/m.exec(text)?.[0] ?? ''
-  const summaryLine = /^>\s+.*$/m.exec(text)?.[0] ?? ''
+  const cleaned = stripClassificationNoise(text)
+  const titleLine = /^#\s+.*$/m.exec(cleaned)?.[0] ?? ''
+  const summaryLine = /^>\s+.*$/m.exec(cleaned)?.[0] ?? ''
   const headerHaystack = `${filename}\n${titleLine}\n${summaryLine}`
   for (const rule of FAILURE_CLASS_RULES) {
     if (rule.matchers.some(re => re.test(headerHaystack))) {
       return { classId: rule.id, label: rule.label }
     }
   }
-  const bodyHaystack = text.slice(0, 1200)
+  const bodyHaystack = cleaned.slice(0, 1200)
   for (const rule of FAILURE_CLASS_RULES) {
     if (rule.matchers.some(re => re.test(bodyHaystack))) {
       return { classId: rule.id, label: rule.label }

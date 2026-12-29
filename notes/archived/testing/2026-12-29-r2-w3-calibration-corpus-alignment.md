@@ -1,6 +1,7 @@
 # Agent Note: 校准坏稿长度对齐 + 标题零剧透 + 两个静态审计
 
 Status: implemented
+Archived: 2026-12-29
 
 > Owns: `tools/lib/eval/verifier-calibration.ts#validateVerifierCalibrationCorpus`
 > Pin: `tests/tools/verifier-calibration.spec.ts`

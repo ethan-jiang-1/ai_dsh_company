@@ -1,6 +1,7 @@
 # Agent Note: 补齐 cfo / coo / vp-sales 的默认 productized 交付模式方法
 
 Status: implemented
+Archived: 2026-12-29
 
 > Owns: `packages/company-pack/presets/cfo/skills/productized-economics/SKILL.md`
 > Pin: `tests/presets/two-axis-applicability.spec.ts`

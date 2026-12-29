@@ -1,6 +1,7 @@
 # Agent Note: BUG 毕业账本——深 Seam / 属性测试承接旧 BUG-nnn 的机械等价通道
 
 Status: implemented
+Archived: 2026-12-29
 
 > Owns: `tools/lib/repo/bug-coverage.ts#readGraduation`
 > Pin: `tests/checks/bug-graduation-guard.test.ts`

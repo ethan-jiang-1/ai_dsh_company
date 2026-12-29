@@ -10,7 +10,7 @@ import { join } from 'node:path'
  *
  * - 纯解析/统计：始终跑（无盘依赖）。
  * - 真台账：只在 dev bundle 在场时跑（`company-workspace/.dsh-company/kb/motion-ledger.md`）；fresh clone / CI
- *   没有它，跳过而不是造一个假台账——live 数据口径由 `ledger-participation` 门禁在盘上时守。
+ *   没有它，跳过而不是造一个假台账（live 数据口径由 `canonicalParticipation` 写入点守）。
  *   真页面渲染是认证档：浏览器开真页面走查。
  */
 

@@ -60,6 +60,11 @@ describe('Eval Wave 4 Slice 4C: escape-rate ledger & failure-class attribution',
     expect(classifyBugFailureClass('BUG-424-pnpm-v11.md', '# BUG-424 pnpm-v11\n\nchecks/lanes/release.entry.mjs').classId).toBe(6)
     expect(classifyBugFailureClass('BUG-888-misc.md', '# BUG-888\n\n> summary\n\nsubagent timeout occurred in worker').classId).toBe(8)
     expect(classifyBugFailureClass('BUG-999-unknown-thing.md', 'miscellaneous glitch').classId).toBe(1)
+    // R4-W1: UI bug citing README and _backlog/bugs in prose must NOT be hijacked into Class 12
+    expect(classifyBugFailureClass(
+      'BUG-1201-panel-focus.md',
+      '---\nopened: 2026-12-29\n---\n# Modal focus trap\n> 立卡：2026-12-29 ｜ 来源：_backlog/bugs/README.md\n\nSee README for layout details; panel overflow breaks focus.',
+    ).classId).toBe(9)
 
     const tmp = mkdtempSync(join(tmpdir(), 'escape-ledger-'))
     try {
@@ -80,7 +85,7 @@ describe('Eval Wave 4 Slice 4C: escape-rate ledger & failure-class attribution',
 
   it('reports multi-wave recurrence hotspot chains (>=3 bugs/module) and src/tests type-escape inventory snapshot (Wave 3 Slice 3C)', () => {
     expect(extractBugModules('BUG-523-preset-switch.md', 'Touched packages/company-pack/src/host/run-bundle/for-each-agent.ts and checks/lib/company-static-audit.mjs')).toEqual([
-      'checks/lib/company-static-audit.mjs',
+      'checks/lib/company-static-audit.ts',
       'packages/company-pack/src/host/run-bundle/for-each-agent.ts',
     ])
     expect(extractBugModules('BUG-777-alpha-beta-glitch.md', 'no explicit path here')).toEqual(['theme:alpha-beta'])

@@ -32,7 +32,7 @@ import type { GateContext } from './lib/worktree-files.ts'
 //   gate-mutation 的分支级变异。本门只把"连配方都没写"拦下。
 // 负例留证 2026-12-09：删掉 `checks/gates/tracked-secrets.ts` 的留证行 →
 //   `FAIL gate-wiring: 这些门禁没有「负例留证 YYYY-MM-DD」…`；还原 → 绿。
-export const MAX_GATES = 57
+export const MAX_GATES = 56
 
 export function run({ root, ok, fail }: GateContext): void {
   const gatesDir = join(root, 'checks/gates')
@@ -47,45 +47,29 @@ export function run({ root, ok, fail }: GateContext): void {
     problems.push(`这些门禁文件未在 run-gates.ts 接线（静默哑弹：门永远不跑；接线或删除二选一）：${orphans.map(name => `checks/gates/${name}`).join('；')}`)
   }
   const gateIds = new Set(gateFiles.map(name => name.replace(/\.(?:mjs|ts)$/, '')))
-  const gmMatch = /const GATE_MODULES[^=]*=\s*\[([\s\S]*?)\n\s*\]/u.exec(runner)
+  const gmMatch = /const GATE_LOADERS\b[\s\S]*? = \[([\s\S]*?)\n  \]/u.exec(runner)
   if (gmMatch === null) {
-    problems.push('run-gates.ts 缺 GATE_MODULES 调用装配表，无法核对门禁是否真被执行')
+    problems.push('run-gates.ts 缺 GATE_LOADERS 调用装配表，无法核对门禁是否真被执行')
   } else {
     const gmBody = gmMatch[1] ?? ''
-    const entries = [...gmBody.matchAll(/^\s*\['([\w-]+)',\s*([A-Za-z_$][\w$]*)\],/gm)]
-      .map(match => ({ id: match[1] ?? '', varName: match[2] ?? '' }))
+    const entries = [...gmBody.matchAll(/^\s*\['([\w-]+)',\s*\(\)\s*=>\s*import\('\.\/gates\/([\w-]+)\.(?:mjs|ts)'\)\],/gm)]
+      .map(match => ({ id: match[1] ?? '', importedId: match[2] ?? '' }))
     const entryIds = entries.map(entry => entry.id)
     const missingFromTable = [...gateIds].filter(id => !entryIds.includes(id))
     const unknownInTable = entryIds.filter(id => !gateIds.has(id))
     const duplicates = entryIds.filter((id, index) => entryIds.indexOf(id) !== index)
     if (missingFromTable.length > 0 || unknownInTable.length > 0 || duplicates.length > 0 || entries.length !== gateFiles.length) {
       problems.push(
-        `GATE_MODULES 调用表与 checks/gates/ 目录不一致（缺 ${missingFromTable.join('、') || '无'}；`
+        `GATE_LOADERS 调用表与 checks/gates/ 目录不一致（缺 ${missingFromTable.join('、') || '无'}；`
         + `多 ${unknownInTable.join('、') || '无'}；重复 ${[...new Set(duplicates)].join('、') || '无'}）`
         + '——只在 import 出现而未进调用表的门禁不会执行',
       )
     }
-    const parallelCall = [...runner.matchAll(/const\s*\[([^\[\]]*)\]\s*=\s*await Promise\.all\(\s*\[([^\]]*)\]\s*\)/gu)]
-      .find(m => (m[2] ?? '').includes('./gates/'))
-    const names = parallelCall?.[1] !== undefined
-      ? parallelCall[1].split(',').map(s => s.trim()).filter(Boolean)
-      : []
-    const imports = parallelCall?.[2] !== undefined
-      ? [...parallelCall[2].matchAll(/import\(\s*'\.\/gates\/([\w-]+)\.(?:mjs|ts)'\s*\)/g)].map(m => m[1] ?? '')
-      : []
-    if (names.length !== gateFiles.length || imports.length !== gateFiles.length || names.length !== imports.length) {
-      problems.push(
-        `GATE_MODULES 装配解构/import 数量异常（解构 ${String(names.length)} / import ${String(imports.length)} / 文件 ${String(gateFiles.length)}）`,
-      )
-    } else {
-      const mismatched: string[] = []
-      for (const { id, varName } of entries) {
-        const idx = names.indexOf(varName)
-        if (idx < 0 || imports[idx] !== id) mismatched.push(`${id}→${varName}`)
-      }
-      if (mismatched.length > 0) {
-        problems.push(`GATE_MODULES 变量绑定与 id 不对应（须与 import('./gates/<id>.ts') 位置一致）：${mismatched.join('、')}`)
-      }
+    const mismatched = entries
+      .filter(({ id, importedId }) => id !== importedId)
+      .map(({ id, importedId }) => `${id}→${importedId}`)
+    if (mismatched.length > 0) {
+      problems.push(`GATE_LOADERS loader 绑定与 id 不对应（须与 import('./gates/<id>.ts') 同名）：${mismatched.join('、')}`)
     }
   }
   if (gateFiles.length > MAX_GATES) {

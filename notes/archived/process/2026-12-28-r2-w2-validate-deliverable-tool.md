@@ -1,6 +1,7 @@
 # Agent Note: validate_deliverable 宿主工具——present 前可跑的同一套只读校验
 
 Status: implemented
+Archived: 2026-12-29
 
 > Owns: `packages/company-pack/src/host/commands/validate-deliverable-tool.ts#registerValidateDeliverableTool`
 > Pin: `tests/host/commands/validate-deliverable-tool.spec.ts`

@@ -39,4 +39,4 @@ Status: implemented
 - `pnpm test:checks`（`tests/checks/adr-lookup-consistency.test.ts`）：删掉 `client-ui.md` 的核心 Note 入链时红。
 - `pnpm verify`（`notes-supersession`）：新 Note 无任何活区/Note 入链时红。
 - `pnpm lint`：`dom-anchors` 泛型或 `preset-health` 的 `as unknown as` 回归时红；`pnpm test tests/client/` + `client-load.entry` 兜底 client 行为。
-- 同轮相关：company-state 读侧 v3 = [Note](2026-12-12-company-state-v3-read-side.md)；release 指纹 = [Note](2026-12-12-release-lane-fingerprint.md)。
+- 同轮相关：company-state 读侧 v3 = [已归档](../../archived/process/2026-12-12-company-state-v3-read-side.md)；release 指纹 = [Note](2026-12-12-release-lane-fingerprint.md)。

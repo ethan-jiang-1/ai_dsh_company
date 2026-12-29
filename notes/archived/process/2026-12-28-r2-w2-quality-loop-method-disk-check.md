@@ -1,6 +1,7 @@
 # Agent Note: quality_loop method 盘面校验沉进 compliance-guards
 
 Status: implemented
+Archived: 2026-12-29
 
 > Owns: `packages/company-pack/src/host/delegation/compliance-guards.ts#evaluateCompanyComplianceGuard`
 > Pin: `tests/host/delegation/compliance-guards.spec.ts`

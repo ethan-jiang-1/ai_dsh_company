@@ -1,6 +1,7 @@
 # Agent Note: init_motion 宿主工具——动议交付目录与 meta/draft 骨架
 
 Status: implemented
+Archived: 2026-12-29
 
 > Owns: `packages/company-pack/src/host/commands/init-motion-tool.ts#registerInitMotionTool`
 > Pin: `tests/host/commands/init-motion-tool.spec.ts`

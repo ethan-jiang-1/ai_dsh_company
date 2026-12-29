@@ -981,4 +981,60 @@ describe('backlogGcPressureWarnings：空根', () => {
       rmSync(empty, { recursive: true, force: true })
     }
   })
+
+  it('R4-W1：opened >= 2026-12-29 的待落地问题卡强校 ## What 契约 五字段', () => {
+    const root = mkdtempSync(join(scratch, 'what-gate-'))
+    try {
+      const put = (rel: string, content: string): void => {
+        const full = join(root, rel)
+        mkdirSync(join(full, '..'), { recursive: true })
+        writeFileSync(full, content)
+      }
+      for (const dir of ['', '_archive', 'issues', 'bugs', 'research', 'methods', '_archive/settled_issues', '_archive/suspended_issues', '_archive/fixed_bugs', '_archive/suspended_bugs', '_archive/research', '_archive/legacy']) {
+        put(`${dir ? `${dir}/` : ''}README.md`, '# idx\n')
+      }
+      put('issues/README.md', '# issues\n- [bad](2026-12-29-bad.md)\n- [ok](2026-12-29-ok.md)\n')
+      put('issues/2026-12-29-bad.md', [
+        '---', 'status: 待落地', 'opened: 2026-12-29', '---', '',
+        '# bad',
+        '> 立卡：2026-12-29 ｜ 状态：待落地 ｜ 毕业：做 ｜ 可关闭：否',
+        '> **结论/去向**：implementation — pending',
+        '',
+        '## What 契约',
+        '- **Current -> Desired**：a -> b',
+        '',
+        '## 验收标准',
+        '- `pnpm verify`',
+        '',
+        '## 落地证据',
+        '- `pnpm verify`',
+      ].join('\n'))
+      put('issues/2026-12-29-ok.md', [
+        '---', 'status: 待落地', 'opened: 2026-12-29', '---', '',
+        '# ok',
+        '> 立卡：2026-12-29 ｜ 状态：待落地 ｜ 毕业：做 ｜ 可关闭：否',
+        '> **结论/去向**：implementation — pending',
+        '',
+        '## What 契约',
+        '- **Current -> Desired**：a -> b',
+        '- **失败路径 User Stories**：x',
+        '- **Schema / 硬不变量**：y',
+        '- **预约定公开 Seam**：z',
+        '- **Out of Scope**：w',
+        '',
+        '## 验收标准',
+        '- `pnpm verify`',
+        '',
+        '## 落地证据',
+        '- `pnpm verify`',
+      ].join('\n'))
+      const problems = backlogLivenessProblems(root, { skipArchivePools: true }).join('\n')
+      expect(problems).toContain('2026-12-29-bad.md')
+      expect(problems).toContain('What 契约')
+      expect(problems).toContain('失败路径 User Stories')
+      expect(problems).not.toContain('2026-12-29-ok.md')
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
 })

@@ -36,7 +36,7 @@
 
 ## P2 门禁准入、原语垄断与资产封顶（2026-09-28 立；2026-11-14 升格）
 
-1. **准入与封顶**：新检查须具体复发、可机械判定、含负例与变异；语义判断不进 gate。`checks/gates/`（上限 `57`）与 `probes/` 实行只降不升棘轮（`未分类` = 0）：
+1. **准入与封顶**：新检查须具体复发、可机械判定、含负例与变异；语义判断不进 gate。`checks/gates/`（上限 `56`）与 `probes/` 实行只降不升棘轮（`未分类` = 0）：
    `naming-contract` 守 `.mjs/.js` 闭集、`src-layering` 守域图、`pack-shape` 守导出、`company-static-audit` 守 `R3`/`R6`；`lint`/`dup` 守卫生（[TS1](../notes/implemented/process/2026-12-08-ts-align-phase1-toolchain-lint-guards.md)）；
    维护脚本全 TS/`tsx`（[TS3](../notes/implemented/process/2026-12-08-ts-align-phase3-scripts-convergence-and-tier-a-closure.md) · [H4](../notes/implemented/process/2026-12-14-harness-infra-upgrade.md)）。
 2. **横切语义禁裸解析**：门禁与 `lib/`（`tools/lib/`、`checks/lib/`、`probes/lib/`）严禁手写裸 Markdown 节切分、YAML frontmatter 正则或 `.dsh-company` 路径拼接，一律消费唯一原语（`vendor/dsh` `mdast` + `js-yaml` / `company-root`；直写入口须入 `carrier-registry` `WORKSPACE_TOOLING`）。
@@ -114,9 +114,12 @@
 | 禁 `git clean -x` | `AGENTS.md` §纪律 | 无 gate/hook；运维红线保留散文 | 2027-06-30 · maintainer |
 | 重型模拟走 P-E-V 盲验 | `policy.md` §P5 | `tools/sim/pev-audit.ts` 查转录/清单；无口头拦闸 | 2027-06-30 · maintainer |
 | 自动化启动前写明墙钟/轮次/输出量三上限 | `policy.md` §P3 | 无全局机械强制器；靠脚本/任务前置声明与复审抽查 | 2027-06-30 · maintainer |
+| 新 `待落地` 问题卡写齐 `## What 契约` 五字段 | `policy.md` §P1 | 已接入 `checks/lib/backlog-liveness.ts`（`opened ≥ 2026-12-29` 强校） | 2027-06-30 · maintainer |
+| 禁裸行数/文件数代理 KPI 与自审代盲审 | `policy.md` §P1 / §P5 | 盲审由 `backlog-liveness` 拦；代理 KPI 靠代码与文档审查 | 2027-06-30 · maintainer |
 
 [决定](../notes/implemented/process/2026-12-25-gate-verdict-and-exemption-governance.md) ·
 [杠杆](../notes/implemented/process/2026-12-26-maintenance-levers-and-skill-anti-bureaucracy.md) ·
 [三面](../notes/implemented/process/2026-12-27-three-plane-rulers-single-source-and-hygiene.md) ·
+[r4-w1](../notes/implemented/process/2026-12-29-r4-tight-loop-telemetry-and-governance-relief.md) ·
 [双轴与松绑](../notes/implemented/process/2026-12-28-what-and-eval-two-axis-review-and-replace-unblock.md) ·
 [否决](../notes/rejected/process/2026-12-27-mechanical-comment-stripping-shadow-budgets-and-debate-proof.md)。
