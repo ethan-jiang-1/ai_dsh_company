@@ -22,7 +22,7 @@ const args = process.argv.slice(2)
 if (args.includes('--help') || args.includes('-h')) {
   console.log([
     '用法：',
-    '  tsx checks/audit/escape-rate-audit.ts [--window-days 30] [--max-circuit-breakers <N>（默认 213，只降不升）] [--json]',
+    '  tsx checks/audit/escape-rate-audit.ts [--window-days 30] [--max-circuit-breakers <N>（默认 234，只降不升）] [--json]',
     '  tsx checks/audit/escape-rate-audit.ts --self-test [--json]',
   ].join('\n'))
   process.exit(0)

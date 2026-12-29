@@ -16,6 +16,7 @@ import { readStoredWorkshopSessionIds } from '../../../packages/company-pack/src
 import type { SharedHistorySnapshot } from '../../../packages/company-pack/src/client/contract/attention-source.ts'
 import * as attentionHistoryModule from '../../../packages/company-pack/src/client/contract/attention-history.ts'
 import { CompanyHqPage, createHqSectionStore, type HqSection } from '../../../packages/company-pack/src/client/ux/company-hq.tsx'
+import { localizeSignoffDecision } from '../../../packages/company-pack/src/client/ux/hq-overview-sections.tsx'
 import {
   charterForScope,
   hqPageReducer,
@@ -482,5 +483,18 @@ describe('B3 HQ cross-scope invariants, error boundaries, and seat routing', () 
       await act(async () => { root.unmount() })
       host.remove()
     }
+  })
+})
+
+describe('localizeSignoffDecision', () => {
+  it('maps every closed signoff decision and falls back for unknown values', () => {
+    const t = makeT(zh)
+    expect(localizeSignoffDecision('allowed-once', t)).toBe(zh['hq.fourBuckets.decision.allowedOnce'])
+    expect(localizeSignoffDecision('allowed-always', t)).toBe(zh['hq.fourBuckets.decision.allowedAlways'])
+    expect(localizeSignoffDecision('approved', t)).toBe(zh['hq.fourBuckets.decision.approved'])
+    expect(localizeSignoffDecision('denied', t)).toBe(zh['hq.fourBuckets.decision.denied'])
+    expect(localizeSignoffDecision('rejected', t)).toBe(zh['hq.fourBuckets.decision.rejected'])
+    expect(localizeSignoffDecision('other', t)).toBe('other')
+    expect(localizeSignoffDecision(undefined, t)).toBe('')
   })
 })

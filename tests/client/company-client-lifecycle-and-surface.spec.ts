@@ -581,6 +581,8 @@ describe('company client runtime surface, HMR unload/reload, and scoped dependen
     Reflect.deleteProperty(window, '__DSH_COMPANY_ERRORS__')
     await heroInjected?.load?.()
     Reflect.set(window, '__DSH_COMPANY_ERRORS__', savedRing)
+    fakeRemote.agentPresets.composed.mockRejectedValueOnce('composed string boom')
+    await heroInjected?.load?.()
 
     // 1) Dispose sidebarRight ONLY while companyClient stays active: scoped effects MUST clean up!
     await srFiber1.dispose()
@@ -612,7 +614,6 @@ describe('company client runtime surface, HMR unload/reload, and scoped dependen
     window.dispatchEvent(new ErrorEvent('error', { message: 'post-sessions-dispose-probe' }))
     await Promise.resolve()
     expect(executedCommands.length, 'errorRelay must not forward window errors after sessions fiber disposes').toBe(commandsBeforeError)
-
     // Re-provide sessions: subscribers restore cleanly with exact parity
     const sessionsFiber2 = await root.plugin(sessionsPlugin)
     expect(listSubscribers.size).toBe(initialSubscribers)
@@ -667,6 +668,9 @@ describe('company client runtime surface, HMR unload/reload, and scoped dependen
       expect(slots.entries('conversation.session.header.utilities').filter(e => e.options.id === 'open-in-app')).toHaveLength(0)
       expect(slots.entries('sidebar.workspaces.session.menu.item').filter(e => e.options.id === 'session-id')).toHaveLength(0)
       expect(slots.entries('sidebar.right.tab.document.actions').filter(e => e.options.id === 'open-in-app' && e.locale !== COMPANY_NS).length).toBeGreaterThanOrEqual(1)
+      const docAction = slots.entries('sidebar.right.tab.document.actions').find(e => e.locale === COMPANY_NS)
+      const docInjected = docAction?.inject?.('s1') as { openCultivation?: (context?: { filePath?: string }) => void } | undefined
+      docInjected?.openCultivation?.({ filePath: '/ws/.dsh-company/deliverables/2026-01-01-x/final.md' })
 
       // Two-half HMR: unload company pack ONLY -> company entries vanish AND upstream controls resurface cleanly.
       await client.unload('dsh-company-pack')
@@ -715,7 +719,10 @@ describe('company client runtime surface, HMR unload/reload, and scoped dependen
       const slots = client.ctx.get('slots') as SlotsLike
       const roleEntry = slots.entries('sidebar.right.pane.tab').find(e => e.options.key === ROLE_TAB_ID)
       expect(roleEntry?.inject).toBeTypeOf('function')
-      const injected = roleEntry!.inject!() as { startRoleSession: (roleId: string, sessionId?: string) => void }
+      const injected = roleEntry!.inject!() as {
+        startRoleSession: (roleId: string, sessionId?: string) => void
+        closeRightbar?: () => void
+      }
 
       // 1) 零工作区时拦截：不得调用 startSession 也不得先清主视图
       fakeItems = []
@@ -730,6 +737,8 @@ describe('company client runtime surface, HMR unload/reload, and scoped dependen
       ]
       injected.startRoleSession('cfo', 's-2')
       expect(startSessionSpy).toHaveBeenCalledWith('ws-2', { agentPreset: 'cfo' })
+      expect(injected.closeRightbar).toBeTypeOf('function')
+      expect(() => injected.closeRightbar?.()).not.toThrow()
     } finally {
       uiWorkspace.startSession = origStart
       layout.selectPanel = origSelect

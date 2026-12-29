@@ -177,6 +177,29 @@ describe('StrategyPanel · 字段级诊断', () => {
     expect(markup).toContain('productType')
   })
 
+  it('deliveryMode / wiki 字段也分别点名', () => {
+    for (const field of ['deliveryMode', 'wiki'] as const) {
+      const markup = renderToStaticMarkup(createElement(StrategyPanel, {
+        sessionId: asSessionId('session-1'),
+        store: createStartupStore({
+          loaded: true,
+          settings: EMPTY_STARTUP_SETTINGS,
+          options: EMPTY_STARTUP_OPTIONS,
+          settingsProblem: 'corrupt',
+          settingsField: field,
+        }),
+        load: async () => {},
+        save: async () => ({ ok: true as const }),
+        reset: async () => ({ ok: true as const }),
+        floatTab: () => {},
+        unfloatTab: () => {},
+        useTabInfo: () => makeSidebarTabInfo('dsh-company-pack/strategy', { tabId: 'tab1' }),
+        t: translator(zh),
+      }))
+      expect(markup).toContain(field === 'deliveryMode' ? zh['strategy.field.deliveryMode'] : zh['strategy.field.wiki'])
+    }
+  })
+
   it('P1.6：compact 嵌入 HQ 时去双标题与过时抽屉话术，非 compact 保留原样', () => {
     const compactMarkup = renderToStaticMarkup(createElement(StrategyPanel, {
       sessionId: asSessionId('session-1'),
@@ -1435,6 +1458,122 @@ describe('B4 · StrategyPanel 交互状态机（BUG-1192 / BUG-1211）', () => {
     expect(retryHost.querySelector('[data-strategy-load-error]')).toBeNull()
     act(() => { retryRoot.unmount() })
     retryHost.remove()
+  })
+
+  it('load rejection after unmount is ignored', async () => {
+    let rejectLoad!: (error: Error) => void
+    const pending = new Promise<void>((_resolve, reject) => { rejectLoad = reject })
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    try {
+      await act(async () => {
+        root.render(createElement(StrategyPanel, {
+          sessionId: asSessionId('s-unmount-load'),
+          store: createStartupStore(),
+          floatTab: () => {},
+          unfloatTab: () => {},
+          useTabInfo: () => makeSidebarTabInfo('dsh-company-pack/strategy', { tabId: 'tab-unmount' }),
+          load: () => pending,
+          save: async () => ({ ok: true as const }),
+          reset: async () => ({ ok: true as const }),
+          t: translator(zh),
+        }))
+      })
+      act(() => { root.unmount() })
+      await act(async () => {
+        rejectLoad(new Error('late load boom'))
+        await Promise.resolve()
+        await Promise.resolve()
+      })
+      expect(host.textContent).toBe('')
+    } finally {
+      act(() => { root.unmount() })
+      host.remove()
+    }
+  })
+
+  it('blurring an emptied wiki field saves null', async () => {
+    const store = createStartupStore({
+      loaded: true,
+      settings: { ...EMPTY_STARTUP_SETTINGS, wiki: '/w' },
+      options: EMPTY_STARTUP_OPTIONS,
+    })
+    const save = vi.fn(async () => ({ ok: true as const }))
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    try {
+      await act(async () => {
+        root.render(createElement(StrategyPanel, {
+          sessionId: asSessionId('s-empty-wiki'),
+          store,
+          load: async () => {},
+          save,
+          reset: async () => ({ ok: true as const }),
+          floatTab: () => {},
+          unfloatTab: () => {},
+          useTabInfo: () => makeSidebarTabInfo('dsh-company-pack/strategy', { tabId: 'tab-empty-wiki' }),
+          t: translator(zh),
+        }))
+      })
+      const input = host.querySelector('[data-field="wiki"] input') as HTMLInputElement
+      await act(async () => {
+        input.focus()
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, '')
+        input.dispatchEvent(new Event('input', { bubbles: true }))
+        input.blur()
+      })
+      expect(save).toHaveBeenCalledWith('s-empty-wiki', 'wiki', null)
+    } finally {
+      act(() => { root.unmount() })
+      host.remove()
+    }
+  })
+
+  it('save rejection after unmount is ignored', async () => {
+    let rejectSave!: (error: Error) => void
+    const save = vi.fn(() => new Promise<SaveResult>((_resolve, reject) => { rejectSave = reject }))
+    const store = createStartupStore({
+      loaded: true,
+      settings: { ...EMPTY_STARTUP_SETTINGS, wiki: '/w' },
+      options: EMPTY_STARTUP_OPTIONS,
+    })
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    try {
+      await act(async () => {
+        root.render(createElement(StrategyPanel, {
+          sessionId: asSessionId('s-unmount-save'),
+          store,
+          load: async () => {},
+          save,
+          reset: async () => ({ ok: true as const }),
+          floatTab: () => {},
+          unfloatTab: () => {},
+          useTabInfo: () => makeSidebarTabInfo('dsh-company-pack/strategy', { tabId: 'tab-unmount-save' }),
+          t: translator(zh),
+        }))
+      })
+      const input = host.querySelector('[data-field="wiki"] input') as HTMLInputElement
+      await act(async () => {
+        input.focus()
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, '/late')
+        input.dispatchEvent(new Event('input', { bubbles: true }))
+        input.blur()
+      })
+      act(() => { root.unmount() })
+      await act(async () => {
+        rejectSave(new Error('late save boom'))
+        await Promise.resolve()
+        await Promise.resolve()
+      })
+      expect(host.textContent).toBe('')
+    } finally {
+      act(() => { root.unmount() })
+      host.remove()
+    }
   })
 
 })

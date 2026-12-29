@@ -128,6 +128,8 @@ describe('composer 命令作用域提示（BUG-290 + 2026-12-04 仅敲 / 现身�
       })
       expect(host.textContent).toContain('斜杠命令要等会话开始后才回话')
       expect(notifications).toBe(2)
+      await act(async () => { release1() })
+      expect(notifications).toBe(2)
     } finally {
       unsub()
       act(() => { root.unmount() })

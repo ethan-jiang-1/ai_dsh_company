@@ -1514,4 +1514,37 @@ describe('AttentionTab · sharedHistory（W4）', () => {
     await waitUntil(() => { expect(host.textContent).toContain('旧快照审批') })
     expect(pageHistory).not.toHaveBeenCalled()
   })
+
+  it('ticks the low-frequency clock only while live items exist', async () => {
+    vi.useFakeTimers()
+    const origVisibility = Object.getOwnPropertyDescriptor(document, 'visibilityState')
+    let visibility: DocumentVisibilityState = 'hidden'
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => visibility })
+    try {
+      const registry = createAttentionRegistry()
+      const host = await mount(createElement(AttentionTab, props({
+        getPending: () => registry.list(),
+        subscribePending: (fn: () => void) => registry.subscribe(fn),
+        useSessions: resolvedSessions(),
+        pageHistory: vi.fn<SessionPageFace>(async () => makeSessionPageOk([])),
+      })))
+      await act(async () => { await vi.advanceTimersByTimeAsync(0) })
+      const release = registry.begin({
+        kind: 'approval',
+        sessionId: 'session-lead',
+        what: 'clock probe',
+        since: Date.now(),
+      })
+      await act(async () => { await vi.advanceTimersByTimeAsync(60_000) })
+      expect(host.textContent).toContain('clock probe')
+      visibility = 'visible'
+      await act(async () => { await vi.advanceTimersByTimeAsync(60_000) })
+      expect(host.textContent).toContain('clock probe')
+      await act(async () => { release() })
+    } finally {
+      if (origVisibility !== undefined) Object.defineProperty(document, 'visibilityState', origVisibility)
+      else delete (document as { visibilityState?: string }).visibilityState
+      vi.useRealTimers()
+    }
+  })
 })

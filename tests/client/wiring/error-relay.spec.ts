@@ -187,6 +187,16 @@ describe('createErrorRelay（客户端错误上报）', () => {
     h.runDue()
     expect(h.sent).toHaveLength(1)
   })
+
+  it('dispose 之后的 push 与 flush 都是 no-op', () => {
+    const h = harness()
+    h.setSession('s1')
+    h.relay.dispose()
+    h.relay.push(entry('late'))
+    h.relay.flush()
+    expect(h.sent).toHaveLength(0)
+    expect(h.relay.pending()).toBe(0)
+  })
 })
 
 // 负例留证 2026-12-22：BUG-988 —— send 返回 null 时抛 TypeError 丢条并回调 onSendError。

@@ -184,4 +184,33 @@ describe('installNewSessionFocusReturn（BUG-572）', () => {
     await tick()
     expect(asyncFocused).toEqual([])
   })
+
+  it('dispose suppresses later clicks and pending settle timers', async () => {
+    const focused: string[] = []
+    const clickDisposed = button()
+    const dispose = installNewSessionFocusReturn(document, {
+      win: window,
+      newSessionLabel: () => NEW_SESSION,
+      currentSession: () => 's1',
+      focusComposer: (id) => { focused.push(id); return true },
+    })
+    clickDisposed.focus()
+    dispose()
+    clickDisposed.click()
+    await tick()
+    expect(focused).toEqual([])
+
+    const settleDisposed = button()
+    const dispose2 = installNewSessionFocusReturn(document, {
+      win: window,
+      newSessionLabel: () => NEW_SESSION,
+      currentSession: () => 's1',
+      focusComposer: (id) => { focused.push(id); return true },
+    })
+    settleDisposed.focus()
+    settleDisposed.click()
+    dispose2()
+    await tick()
+    expect(focused).toEqual([])
+  })
 })

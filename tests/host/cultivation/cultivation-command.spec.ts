@@ -1436,6 +1436,21 @@ describe('/cultivation 命令的用法与早退边界', () => {
     })
   })
 
+  it('adopt / reject / share 的未知 --role 回名册错误（不写记录）', async () => {
+    await withCultivationWorkspace(async (workspace, methods) => {
+      const { command } = cultivationRegistrations({ cultivationRoot: methods }, undefined, workspace)
+      for (const input of [
+        'adopt --role=nobody rec-1',
+        'reject --role=nobody rec-1 :: why',
+        'share --role=nobody rec-1 on',
+      ]) {
+        const result = await invokeCultivation(command, 'ceo', workspace, input)
+        expect(result, input).toMatchObject({ kind: 'error' })
+        expect(result.text, input).toContain('不在名册')
+      }
+    })
+  })
+
   it('verify：未知 --role / 坏 outcome / 记录不存在都回错误', async () => {
     await withCultivationWorkspace(async (workspace, methods) => {
       const { command } = cultivationRegistrations({ cultivationRoot: methods }, undefined, workspace)

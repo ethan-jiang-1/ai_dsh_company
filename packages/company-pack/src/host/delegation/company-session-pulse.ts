@@ -36,6 +36,7 @@ import {
   type SessionEventDataLike,
 } from '../../lib/presence/session-events.ts'
 import { RUN_BUNDLE_DIR_RE } from '../../lib/shared/run-bundle-paths.ts'
+import { fencedPathsOf, isMutatingToolCall } from '../fs/workspace-fence-rules.ts'
 import { registerOptionalSessionProjection } from './delegation-terminal.ts'
 import type {
   CompanySessionPulseSeatMode,
@@ -72,8 +73,6 @@ const DELIVERABLE_SLUG_PATH_RE = new RegExp(
   'i',
 )
 const DATE_PREFIX_RE = /^\d{4}-\d{2}-\d{2}-/
-const DELIVERABLE_PATH_MUTATION_TOOLS = new Set(['write', 'edit', 'str_replace_editor'])
-
 /** 全部真实挂载的委派派发工具（与 presets/* 及 subagent-retry 对账，零幽灵工具名）。 */
 export const DELEGATION_SPAWN_TOOLS = COMPANY_DELEGATION_SPAWN_TOOLS
 
@@ -487,11 +486,14 @@ function extractMotionSlugsFromToolCall(toolName: string, rawArgs: unknown): str
     const single = extractDeliverableSlugFromPath(Reflect.get(args, 'path'))
     return dedupeSlugs(single === undefined ? slugs : [...slugs, single])
   }
-  if (DELIVERABLE_PATH_MUTATION_TOOLS.has(toolName)) {
-    const slug = extractDeliverableSlugFromPath(
-      Reflect.get(args, 'path') ?? Reflect.get(args, 'file_path') ?? Reflect.get(args, 'filePath'),
+  if (isMutatingToolCall(toolName, args)) {
+    // 复用 workspace fence 的单一文件工具分类/路径提取，含可选 `str_replace_editor`
+    // 与 apply_patch；否则新增编辑器会在这里成为“看见写盘但看不见交付物”的旁路。
+    return dedupeSlugs(
+      fencedPathsOf(toolName, args)
+        .map(extractDeliverableSlugFromPath)
+        .filter((slug): slug is string => slug !== undefined),
     )
-    return slug === undefined ? [] : [slug]
   }
   return []
 }

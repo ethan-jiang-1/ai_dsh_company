@@ -816,4 +816,28 @@ describe('CompanyGuideHub edge branches', () => {
       host.remove()
     }
   })
+
+  it('quick docs fall back to openFinal when the tab has no openResource action', async () => {
+    const openFinal = vi.fn()
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    try {
+      await act(async () => {
+        root.render(createElement(CompanyGuideHub, baseProps({
+          sessionId: 's-guide-open-final',
+          useGuideEntries: sel => sel(SAMPLE_ENTRIES),
+          openFinal,
+        })))
+        await Promise.resolve()
+      })
+      const docBtn = host.querySelector('[data-guide-quick-doc=".dsh-company/kb/company.md"]') as HTMLButtonElement | null
+      expect(docBtn).not.toBeNull()
+      await act(async () => { docBtn!.click() })
+      expect(openFinal).toHaveBeenCalledWith('s-guide-open-final', '.dsh-company/kb/company.md')
+    } finally {
+      act(() => { root.unmount() })
+      host.remove()
+    }
+  })
 })

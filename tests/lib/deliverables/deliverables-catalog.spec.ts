@@ -149,5 +149,7 @@ describe('BUG-1188 / BUG-1205：台账基名匹配与列表式 meta', () => {
     ].join('\n')
     expect(extractDeliverableTitle(md)).toBe('核心方案与路线图 v2')
     expect(extractDeliverableTitle('   \n')).toBeUndefined()
+    expect(extractDeliverableTitle('# ** **')).toBeUndefined()
+    expect(extractDeliverableTitle(`# ${'x'.repeat(121)}`)).toBe(`${'x'.repeat(119)}…`)
   })
 })

@@ -14,7 +14,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { dagDependencyChain, DagPanel, fitScale, wrapTitle } from '../../../packages/company-pack/src/client/tabs/company-panels.tsx'
 import { PanelFrame } from '../../../packages/company-pack/src/client/tabs/company-tabs.tsx'
 import { DelegationFlowPanel, inspectDelegationFlowNode } from '../../../packages/company-pack/src/client/tabs/DelegationFlowPanel.tsx'
-import { en } from '../../../packages/company-pack/src/client/locales.ts'
+import { en, zh } from '../../../packages/company-pack/src/client/locales.ts'
 import { buildDelegationTree, type DelegationNode } from '../../../packages/company-pack/src/lib/delegation/delegation-tree.ts'
 import { layoutDag } from '../../../packages/company-pack/src/lib/presence/dag.ts'
 import type { TaskRow } from '../../../packages/company-pack/src/lib/presence/board.ts'
@@ -97,6 +97,16 @@ describe('DagPanel 画布自适应栏宽（2026-09-28 两轮试用反馈：右�
     expect(line2).not.toBeNull()
     expect(line1.length + line2!.length).toBeLessThan(40)
     expect(wrapTitle('长', 1)[0]).toBe('长')
+  })
+
+  it('long task subjects render the second wrapped title line', () => {
+    const longTask = {
+      ...task('long'),
+      subject: 'T7 CFO 互审 VP-Sales 稿（报价区间 ↔ 毛利底线与签字线）'.repeat(3),
+    }
+    const html = renderToString(createElement(DagPanel, { layout: layoutDag([longTask]) }))
+    expect(html).toContain('…')
+    expect(html.match(/wk-dag-node-title/g)?.length ?? 0).toBeGreaterThanOrEqual(2)
   })
 })
 
@@ -477,5 +487,58 @@ describe('B5 · DelegationFlowPanel terminal failure 状态点（BUG-1246）', (
     expect(html).toContain('worker-fail')
     expect(html.match(/data-state="warning"/g)?.length).toBe(1)
     expect(html).toContain('data-state="ongoing"')
+  })
+
+  it('renders max-tokens, refusal, and lost terminal tags', () => {
+    const tree = buildDelegationTree({
+      byId: {
+        root: {
+          running: true,
+          projectionValues: {
+            agentPreset: 'ceo',
+            subagentCatalog: [
+              { id: 'child-max', label: 'max', mode: 'continuable' },
+              { id: 'child-refusal', label: 'refusal', mode: 'continuable' },
+              { id: 'child-lost', label: 'lost', mode: 'continuable' },
+            ],
+          },
+        },
+        'child-max': { parentId: 'root', origin: 'subagent', running: false, projectionValues: { companyDelegationTerminal: { lastTurnEnd: 'max-tokens' } } },
+        'child-refusal': { parentId: 'root', origin: 'subagent', running: false, projectionValues: { companyDelegationTerminal: { lastTurnEnd: 'refusal' } } },
+        'child-lost': { parentId: 'root', origin: 'subagent', running: false, projectionValues: { companyDelegationTerminal: { lastTurnEnd: 'lost' } } },
+      },
+    }, 'root')
+    const html = renderToStaticMarkup(createElement(DelegationFlowPanel, { tree }))
+    expect(html).toContain(zh['delegationFlow.terminal.max-tokens'])
+    expect(html).toContain(zh['delegationFlow.terminal.refusal'])
+    expect(html).toContain(zh['delegationFlow.terminal.lost'])
+  })
+
+  it('renders a nested branch so only the final branch marker is marked last', () => {
+    const tree = buildDelegationTree({
+      byId: {
+        root: {
+          running: true,
+          projectionValues: {
+            agentPreset: 'ceo',
+            subagentCatalog: [{ id: 'child', label: 'worker', mode: 'continuable' }],
+          },
+        },
+        child: {
+          parentId: 'root',
+          origin: 'subagent',
+          running: true,
+          projectionValues: {
+            agentPreset: 'worker',
+            subagentCatalog: [{ id: 'grand', label: 'grand', mode: 'one-shot' }],
+          },
+        },
+        grand: { parentId: 'child', origin: 'subagent', running: false, projectionValues: {} },
+      },
+    }, 'root')
+    expect(tree.nodes.some(node => node.depth === 2)).toBe(true)
+    const html = renderToStaticMarkup(createElement(DelegationFlowPanel, { tree }))
+    expect(html).toContain('worker')
+    expect(html).toContain('grand')
   })
 })

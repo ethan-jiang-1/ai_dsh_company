@@ -896,6 +896,105 @@ describe('BUG-936：subagent_retry 零尝试不得算委派', () => {
   })
 })
 
+describe('companySessionPulse malformed payload edges', () => {
+  it('ignores bad ids/phases, reads validate/present args, and bounds motion call tracking', () => {
+    let state = companySessionPulseDefinition.init()
+    const apply = (event: Parameters<typeof companySessionPulseDefinition.apply>[1]): void => {
+      state = companySessionPulseDefinition.apply(state, event)
+    }
+
+    apply({ type: 'tool/call', data: { name: 'ask_user_question', arguments: '{}' } })
+    apply({ type: 'subagent/catalog', data: { name: 'orphan' } })
+    apply({ type: 'team/member', data: { member: { id: 'm', name: 'vp-eng', phase: 'weird' } } })
+    apply({ type: 'tool-workflow/run-start', data: {} })
+    apply({ type: 'tool-workflow/run-start', data: { runId: 'wf-1' } })
+    apply({ type: 'tool-workflow/run-start', data: { runId: 'wf-1' } })
+    apply({ type: 'tool-workflow/run-end', data: { runId: 'wf-1' } })
+
+    apply({
+      type: 'tool/call',
+      data: {
+        callId: 'c-val',
+        name: 'validate_deliverable',
+        arguments: JSON.stringify({ path: '.dsh-company/deliverables/delta/final.md' }),
+      },
+    })
+    apply({
+      type: 'tool/result',
+      data: {
+        message: {
+          toolCallId: 'c-val',
+          isError: false,
+          content: [{
+            type: 'text',
+            text: JSON.stringify({
+              dir: '.dsh-company/deliverables/delta',
+              metaPath: '.dsh-company/deliverables/delta/meta.md',
+              deliverableSlug: 'epsilon',
+            }),
+          }],
+        },
+      },
+    })
+    apply({
+      type: 'tool/call',
+      data: {
+        callId: 'c-pres',
+        name: 'present',
+        arguments: {
+          files: [null, { path: '.dsh-company/deliverables/beta/final.md' }],
+          path: '.dsh-company/deliverables/gamma/final.md',
+        },
+      },
+    })
+    apply({
+      type: 'tool/result',
+      data: {
+        message: {
+          toolCallId: 'c-pres',
+          isError: false,
+          content: [{ type: 'text', text: JSON.stringify({ ok: true }) }],
+        },
+      },
+    })
+    apply({
+      type: 'tool/call',
+      data: {
+        callId: 'c-bad',
+        name: 'write',
+        arguments: JSON.stringify({ path: '.dsh-company/deliverables/bad-motion/drafts/a.md' }),
+      },
+    })
+    apply({
+      type: 'tool/result',
+      data: {
+        message: {
+          toolCallId: 'c-bad',
+          isError: false,
+          content: [{ type: 'text', text: JSON.stringify({ ok: false }) }],
+        },
+      },
+    })
+    apply({ type: 'tool/result', data: { message: { toolCallId: 'unknown-call', isError: false } } })
+
+    for (let i = 0; i < 70; i += 1) {
+      apply({
+        type: 'tool/call',
+        data: {
+          callId: `cap-${String(i)}`,
+          name: 'write',
+          arguments: JSON.stringify({ path: `.dsh-company/deliverables/cap-${String(i)}/drafts/a.md` }),
+        },
+      })
+    }
+
+    const view = companySessionPulseDefinition.wire.view(state)
+    expect(view.activeDelegations).toBe(0)
+    expect(view.motionSlugs).toContain('epsilon')
+    expect(view.motionSlugs).toContain('gamma')
+  })
+})
+
 // 负例留证 2026-12-22：BUG-980 / BUG-981 / BUG-982 —— attempts>=1 失败 retry 记 done、并发前台 wf 误升 bgwf、approval 去重/deny 与孤儿 workflowChildren。
 describe('BUG-980 & BUG-981 & BUG-982：retry 失败终态、bgwf 隔离与 signoff 去重清理', () => {
   it('BUG-980：attempts=2 且 exhausted/stopReason=error 的 subagent_retry 记为 failed 而非 done', () => {
@@ -1080,6 +1179,8 @@ describe('BUG-980 & BUG-981 & BUG-982：retry 失败终态、bgwf 隔离与 sign
     })
     expect(parseCompanySessionPulse({ activeMotionSlug: '' })).toBeUndefined()
     expect(parseCompanySessionPulse({ motionSlugs: ['ok', ''] })).toBeUndefined()
+    expect(parseCompanySessionPulse({ motionSlugs: 'not-an-array' })).toBeUndefined()
+    expect(parseCompanySessionPulse({ presentedAtRevision: -1 })).toBeUndefined()
     expect(parseCompanySessionPulse({ postDeliveryFailedCount: -1 })).toBeUndefined()
   })
 })

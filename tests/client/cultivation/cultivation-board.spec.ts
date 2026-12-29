@@ -15,6 +15,7 @@ import { repositoryRoot as ROOT } from '../../../tools/lib/core/repository-layou
 import { CultivationBoard } from '../../../packages/company-pack/src/client/cultivation/CultivationBoard.tsx'
 import type { CultivationRecord, CultivationRecordBase, CultivationRow } from '../../../packages/company-pack/src/lib/cultivation/cultivation.ts'
 import type { CultivationContext } from '../../../packages/company-pack/src/lib/cultivation/cultivation-context.ts'
+import { cultivationCopyFor } from '../../../packages/company-pack/src/client/contract/cultivation-actions.ts'
 
 /** 最小行/记录 fixture（形状见 lib/cultivation.ts）。 */
 const journalRow = (over: Partial<CultivationRow> = {}): CultivationRow => ({
@@ -117,6 +118,26 @@ describe('退役与重落守卫（BUG-334 / BUG-315）', () => {
     ]) {
       expect(existsSync(join(ROOT, rel)), `${rel} 已退役，不得回归`).toBe(false)
     }
+  })
+})
+
+describe('CultivationFeedback states', () => {
+  const copy = cultivationCopyFor('zh')
+
+  it('renders unreachable/loading/empty and both feedback ratings with optional notes', () => {
+    expect(render({ feedbackReachable: false })).toContain(copy.feedbackUnreachable)
+    expect(render({ feedback: null, feedbackReachable: true })).toContain(copy.feedbackLoading)
+    expect(render({ feedback: [], feedbackReachable: true })).toContain(copy.feedbackEmpty)
+    const markup = render({
+      feedbackReachable: true,
+      feedback: [
+        { messageId: 'm-positive', rating: 'positive', note: 'clear', updatedAt: 1 },
+        { messageId: 'm-negative', rating: 'negative', updatedAt: 2 },
+      ],
+    })
+    expect(markup).toContain(copy.feedbackPositive)
+    expect(markup).toContain(copy.feedbackNegative)
+    expect(markup).toContain('clear')
   })
 })
 

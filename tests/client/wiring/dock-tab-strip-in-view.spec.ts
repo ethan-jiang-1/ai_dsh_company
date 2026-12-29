@@ -75,6 +75,11 @@ describe('activeChipScroll（BUG-569）', () => {
 describe('revealActiveChip（BUG-569）', () => {
   beforeEach(() => { document.body.innerHTML = '' })
 
+  it('无活动 chip 时返回 false', () => {
+    const strip = document.createElement('div')
+    expect(revealActiveChip(strip)).toBe(false)
+  })
+
   it('窄容器里活动 chip 越界 ⇒ 写入新的 scrollLeft', () => {
     const { strip, active } = buildStrip()
     strip.getBoundingClientRect = () => rect(1113, 1294)
@@ -118,5 +123,41 @@ describe('installDockTabStripInView（BUG-569）', () => {
     expect(strip.getAttribute('data-company-tab-strip-bound')).toBe('true')
     expect(strip.scrollLeft).toBe(260 - 100 + TAB_STRIP_FADE)
     dispose()
+  })
+
+  it('covers resize callbacks and repeated strip observation with injected window observers', () => {
+    const { strip, active } = buildStrip()
+    strip.getBoundingClientRect = () => rect(1113, 1294)
+    active.getBoundingClientRect = () => rect(1333, 1433)
+    let resizeCallback: ((entries: Array<{ target: Element }>) => void) | undefined
+    let mutationCallback: (() => void) | undefined
+    class FakeResizeObserver {
+      constructor(next: (entries: Array<{ target: Element }>) => void) { resizeCallback = next }
+      observe(): void {}
+      disconnect(): void {}
+    }
+    class FakeMutationObserver {
+      constructor(next: () => void) { mutationCallback = next }
+      observe(): void {}
+      disconnect(): void {}
+    }
+    const win = {
+      ResizeObserver: FakeResizeObserver,
+      MutationObserver: FakeMutationObserver,
+      setTimeout: (fn: () => void): number => { fn(); return 1 },
+      clearTimeout: (): void => {},
+      addEventListener: (): void => {},
+      removeEventListener: (): void => {},
+    } as unknown as Window & typeof globalThis
+    const dispose = installDockTabStripInView(document, win)
+    try {
+      expect(resizeCallback).toBeTypeOf('function')
+      expect(mutationCallback).toBeTypeOf('function')
+      resizeCallback?.([{ target: strip }])
+      mutationCallback?.()
+      expect(strip.getAttribute('data-company-tab-strip-bound')).toBe('true')
+    } finally {
+      dispose()
+    }
   })
 })

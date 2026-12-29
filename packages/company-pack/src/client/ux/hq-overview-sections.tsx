@@ -124,7 +124,8 @@ export function HqHistoryNotices({
   )
 }
 
-function localizeSignoffDecision(raw: string | undefined, t: CompanyT): string {
+/** Localize the closed signoff decision vocabulary for the HQ bucket card. */
+export function localizeSignoffDecision(raw: string | undefined, t: CompanyT): string {
   switch (raw) {
     case 'allowed-once': return t('hq.fourBuckets.decision.allowedOnce')
     case 'allowed-always': return t('hq.fourBuckets.decision.allowedAlways')

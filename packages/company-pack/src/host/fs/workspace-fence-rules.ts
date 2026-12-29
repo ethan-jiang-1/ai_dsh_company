@@ -16,7 +16,8 @@
  * - **只读工具**（`read`/`read_image`/`glob`/`grep`）：允许落在 `anchor` 或盘外只读白名单根——
  *   `<pack>/content/` + `<pack>/presets/`、`<DSH_HOME>/company/methods/`、`<DSH_HOME>/attachments/`、外置 wiki；
  *   `fileOnlyRoots`（外置 wiki）只许逐文件 read，目录级 `glob`/`grep` 拒绝；
- * - **写/变目录工具**（`write`/`edit`/`working_directory`/`apply_patch`）：**严格锁在不可变 `anchor` 内**，
+ * - **写/变目录工具**（`write`/`edit`/`working_directory`/`apply_patch`/`str_replace_editor` 非 `view`）：
+ *   **严格锁在不可变 `anchor` 内**，
  *   禁止写入任何盘外只读白名单根（尤其 `methods/` 治理写面、`content/`、`presets/` 与外置只读 wiki）。
  *
  * 边界（不证明什么）：这不是安全边界——能读到的 OS 权限照旧；它拦的是**产品语义上的越界读与越权写**
@@ -35,6 +36,7 @@ const FENCED_TOOL_KEYS: Readonly<Record<string, readonly ('file_path' | 'path' |
   read_image: ['file_path', 'path', 'filePath'],
   write: ['file_path', 'path', 'filePath'],
   edit: ['file_path', 'path', 'filePath'],
+  str_replace_editor: ['path'],
   glob: ['path', 'file_path', 'filePath'],
   grep: ['path', 'file_path', 'filePath'],
   working_directory: ['cd', 'path'],
@@ -100,6 +102,9 @@ export function isDeliverableFileSquat(parts: readonly string[]): { readonly fin
 
 /** 判断该工具调用是否会修改工作区文件或目录（含 Playwright MCP 落盘参数与默认写 outputDir 工具，BUG-797）。 */
 export function isMutatingToolCall(tool: string, args: unknown): boolean {
+  // DSH 官方 optional 编辑器（未随 company preset 默认挂载）不是 `write/edit` 的别名：
+  // `view` 只读，其余命令都按写工具处理；缺 command 时取 fail-closed。
+  if (tool === 'str_replace_editor') return !(isRecord(args) && args.command === 'view')
   if (MUTATING_TOOLS.has(tool) || PLAYWRIGHT_MCP_ALWAYS_WRITING_TOOLS.has(tool)) return true
   if (PLAYWRIGHT_MCP_DOWNLOAD_CAPABLE_TOOLS.has(tool)) return true
   if (tool === 'mcp__playwright-mcp__browser_network_request' && isRecord(args) && args.part === 'response-body') return true

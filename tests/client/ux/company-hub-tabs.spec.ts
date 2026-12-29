@@ -490,6 +490,13 @@ describe('Wave W1 cohesive 2-hub tabs & tab menu actions', () => {
       composerFor: () => ({ state: { getSnapshot: () => ({ draft }) }, setDraft, focus }),
     })).toBe(true)
     expect(draft).toBe('老板已有草稿\n请重派 VP-Eng 继续评估')
+    expect(prefillPromptToMain({
+      sessionId: childSid,
+      prompt: '   ',
+      leadOf: () => leadSid,
+      openLead,
+      composerFor: () => ({ state: { getSnapshot: () => ({ draft }) }, setDraft, focus }),
+    })).toBe(false)
   })
 
   it('V6.5 Slice 3 异常态恢复：失败高管席位一键「让 CEO 重派」与 pending-sources 缺料双出路恢复卡', async () => {
@@ -911,6 +918,67 @@ describe('Wave W1 cohesive 2-hub tabs & tab menu actions', () => {
   })
 })
 
+describe('OpsHubTab coverage edges', () => {
+  it('consumes ops focus, opens details and supports redraw', async () => {
+    const rt = baseRuntime()
+    rt.store.select('ops', 'board')
+    const consumeOpsFocus = vi.fn(() => rt.store.consumeOpsFocus())
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    try {
+      await act(async () => {
+        root.render(createElement(OpsHubTab, opsProps(rt, { consumeOpsFocus })))
+        await Promise.resolve()
+      })
+      expect(consumeOpsFocus).toHaveBeenCalled()
+      const redraw = [...host.querySelectorAll('button')].find(button => button.textContent?.trim() === zh['dag.redraw'])
+      expect(redraw).not.toBeUndefined()
+      await act(async () => { redraw!.click(); await Promise.resolve() })
+    } finally {
+      act(() => { root.unmount() })
+      host.remove()
+    }
+  })
+
+  it('pulse motionSlugs [] suppresses draft list reads', async () => {
+    const rt = baseRuntime()
+    const useSessionsEmpty = (sel: (s: unknown) => unknown) => sel({
+      byId: {
+        's-empty': { id: 's-empty', cwd: '/ws', updatedAt: 1, running: false, blank: false, projectionValues: { agentPreset: 'ceo' } },
+      },
+      projectionsBySession: {
+        's-empty': {
+          values: {
+            agentPreset: 'ceo',
+            companySessionPulse: { revision: 1, presentedCount: 0, delegationCount: 0, motionSlugs: [] },
+          },
+        },
+      },
+    })
+    const listDrafts = vi.fn(async () => ({ items: [], total: 0, capped: 0, truncated: false }))
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    try {
+      await act(async () => {
+        root.render(createElement(OpsHubTab, opsProps(rt, {
+          sessionId: 's-empty',
+          useSessions: useSessionsEmpty,
+          listDrafts,
+          readDraftText: vi.fn(async () => ''),
+        })))
+        await Promise.resolve()
+        await Promise.resolve()
+      })
+      expect(listDrafts).not.toHaveBeenCalled()
+    } finally {
+      act(() => { root.unmount() })
+      host.remove()
+    }
+  })
+})
+
 
 // 负例留证 2026-12-21：BUG-863 —— 字典序前 3 个无日期目录把 2026-* 活跃草稿永久挤出。
 describe('BUG-863：日期动议草稿不被无日期目录饿死', () => {
@@ -948,6 +1016,9 @@ describe('BUG-863：日期动议草稿不被无日期目录饿死', () => {
             ok: true as const,
             value: {
               entries: [
+                { name: '', type: 'directory' as const },
+                { name: '.hidden', type: 'directory' as const },
+                { name: 'archive', type: 'directory' as const },
                 { name: '2026-12-22-throws', type: 'directory' as const },
                 { name: '2026-12-22-not-ok', type: 'directory' as const },
                 { name: '2026-12-21-ok', type: 'directory' as const },
@@ -965,6 +1036,12 @@ describe('BUG-863：日期动议草稿不被无日期目录饿死', () => {
     expect((await listRecentMotionDraftsBounded(okRoot, s => s, 's-1' as SessionId, preAborted.signal)).items).toEqual([])
     const got = (await listRecentMotionDraftsBounded(okRoot, s => s, 's-1' as SessionId, new AbortController().signal)).items
     expect(got.map(d => d.slug)).toEqual(['2026-12-21-ok', 'no-date-b', 'no-date-a'])
+    expect((await listRecentMotionDraftsBounded(
+      okRoot, s => s, 's-1' as SessionId, new AbortController().signal, { allowedSlugs: [] },
+    )).items).toEqual([])
+    expect((await listRecentMotionDraftsBounded(
+      okRoot, s => s, 's-1' as SessionId, new AbortController().signal, { allowedSlugs: ['2026-12-21-ok'] },
+    )).items.map(d => d.slug)).toEqual(['2026-12-21-ok'])
 
     const midLoop = new AbortController()
     const abortMidLoop = {

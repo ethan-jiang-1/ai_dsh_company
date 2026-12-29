@@ -99,7 +99,7 @@ async function setupRealToolHost() {
 
   // Register representative global DSH + company-pack tools on the root container
   for (const name of [
-    'read', 'write', 'edit', 'apply_patch', 'vp_cmo', 'vp_eng', 'vp_sales', 'coo', 'cfo',
+    'read', 'write', 'edit', 'apply_patch', 'str_replace_editor', 'vp_cmo', 'vp_eng', 'vp_sales', 'coo', 'cfo',
     'subagent', 'subagent_fork', 'present',
     'team_task_create', 'team_task_list', 'team_task_get', 'team_task_update',
     'request_signoff', 'cultivation_propose', 'workspace_doors',
@@ -550,6 +550,14 @@ describe('Eval Wave 4 Slice 4A/4B: real ToolRegistry restrict() diet & monotonic
     const cmoFinal = await callTool(host, cmo.agent, 'write', { path: '.dsh-company/deliverables/m1/final.md' })
     expect(cmoFinal.isError).toBe(true)
     expect(cmoFinal.text).toContain('exclusively to CEO')
+    const cmoFinalEditor = await callTool(host, cmo.agent, 'str_replace_editor', {
+      command: 'str_replace',
+      path: '.dsh-company/deliverables/m1/final.md',
+      old_str: 'a',
+      new_str: 'b',
+    })
+    expect(cmoFinalEditor.isError).toBe(true)
+    expect(cmoFinalEditor.text).toContain('exclusively to CEO')
 
     // Red 1b: CEO cannot ghostwrite CMO's drafts/mrd.md
     const ceoMrd = await callTool(host, ceo.agent, 'write', { file_path: '.dsh-company/deliverables/m1/drafts/mrd.md' })
@@ -1606,6 +1614,16 @@ describe('冒名通道与代笔 owner 覆盖', () => {
     // 对照：final 独占与未知草稿的既有语义不变
     expect(guard('vp-eng', 'write', { file_path: join(ws, '.dsh-company/deliverables/m1/final.md'), content: 'x' }))
       .toContain('belongs exclusively to CEO')
+  })
+
+  it('可选 str_replace_editor 的写命令沿用 final.md 独占；view 只读不触发归属检查', () => {
+    const finalPath = join(ws, '.dsh-company/deliverables/m1/final.md')
+    expect(guard('cmo', 'str_replace_editor', {
+      command: 'str_replace', path: finalPath, old_str: 'a', new_str: 'b',
+    })).toContain('belongs exclusively to CEO')
+    expect(guard('cmo', 'str_replace_editor', { command: 'view', path: finalPath })).toBeUndefined()
+    expect(guard('ceo', 'str_replace_editor', { command: 'str_replace', path: finalPath, old_str: 'a', new_str: 'b' }))
+      .toBeUndefined()
   })
 
   // 负例留证 2026-12-20：BUG-802 —— `matchNormalizedDeliverable` 未拦 `drafts/mrd.md/x`/`final.md/x`，

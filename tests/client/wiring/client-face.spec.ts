@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { DELEGATION_TOOL_KEYS } from '../../../packages/company-pack/src/client/wiring/delegation-keys.ts'
 import { TEAM_TOOL_KEYS } from '../../../packages/company-pack/src/client/contract/team-tool-keys.ts'
 import * as companyClientPlugin from '../../../packages/company-pack/src/client/index.ts'
+import { resolveIsCompanySession } from '../../../packages/company-pack/src/client/contract/company-session-scope.ts'
 import { makeWorkspaceTextReader } from '../../../packages/company-pack/src/client/contract/cultivation-data.ts'
 import { createCompanyDataPlane, WORKSPACE_TEXT_PATHS } from '../../../packages/company-pack/src/client/contract/company-data-plane.ts'
 import { Context } from '@deepseek-ai/cordis'
@@ -138,5 +139,22 @@ describe('client 面（R3：委派工具卡）', () => {
       { address: baseAddr, maxMessages: 1, turnWindow: { minMessages: 1, minTurns: 1 } },
       { address: baseAddr, maxMessages: 2, turnWindow: { minMessages: 2, minTurns: 2 }, assistantStream: true },
     ])
+  })
+})
+
+describe('resolveIsCompanySession', () => {
+  it('undefined session is company; preset decides known and missing presets', () => {
+    expect(resolveIsCompanySession({ projectionsBySession: {} }, undefined)).toBe(true)
+    const snapshot = {
+      projectionsBySession: {},
+      byId: {
+        s1: { projectionValues: { agentPreset: 'ceo' } },
+        s2: { projectionValues: { agentPreset: 'standard' } },
+        s3: {},
+      },
+    }
+    expect(resolveIsCompanySession(snapshot, 's1' as SessionId)).toBe(true)
+    expect(resolveIsCompanySession(snapshot, 's2' as SessionId)).toBe(false)
+    expect(resolveIsCompanySession(snapshot, 's3' as SessionId)).toBe(false)
   })
 })

@@ -11,6 +11,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { LedgerSummary, LedgerTab, ledgerBannerOf } from '../../../packages/company-pack/src/client/tabs/LedgerTab.tsx'
+import { compareLedgerDateDesc } from '../../../packages/company-pack/src/client/contract/ledger-helpers.tsx'
 import { en } from '../../../packages/company-pack/src/client/locales.ts'
 import { assertEnglishUiClean } from '../../support/i18n-assertions.ts'
 import { translateWithLocaleRuntime as translateWith } from '../../support/company-slot-runtime.ts'
@@ -68,6 +69,13 @@ describe('台账页签 ready 路径（R5-09）', () => {
   it('读不到台账时明确不可读，不静默空面板', async () => {
     const host = await mount(createElement(LedgerTab, props({ readLedger: async () => ({ ok: false as const, reason: 'missing' }) })))
     expect(host.textContent).toContain('台账暂不可读')
+  })
+})
+
+describe('ledger date ordering helpers', () => {
+  it('invalid dates sort last and remain stable with each other', () => {
+    expect(compareLedgerDateDesc({ date: 'n/a' }, { date: '2026-01-01' })).toBe(1)
+    expect(compareLedgerDateDesc({ date: 'n/a' }, { date: 'n/a' })).toBe(0)
   })
 })
 

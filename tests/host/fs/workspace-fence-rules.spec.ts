@@ -484,6 +484,45 @@ describe('BUG-833/834/835/853：跨平台路径、权威目录与默认 cwd 防�
   })
 })
 
+describe('optional str_replace_editor：与 write/edit 共用同一围栏', () => {
+  it('view 只读；create/str_replace/insert 或缺 command 时按写工具 fail-closed', () => {
+    expect(isMutatingToolCall('str_replace_editor', { command: 'view', path: join(other, 'ledger.md') })).toBe(false)
+    for (const command of ['create', 'str_replace', 'insert', undefined]) {
+      expect(isMutatingToolCall('str_replace_editor', { command, path: join(other, 'x.md') }), String(command)).toBe(true)
+    }
+    expect(fencedPathsOf('str_replace_editor', { command: 'view', path: join(other, 'ledger.md') }))
+      .toEqual([join(other, 'ledger.md')])
+  })
+
+  it('view 越界读 deny；create 越界写与 host-owned 写 deny；界内正常读写 allow', () => {
+    expect(fenceVerdict({
+      ...base,
+      tool: 'str_replace_editor',
+      args: { command: 'view', path: join(other, 'ledger.md') },
+    }).kind).toBe('deny')
+    expect(fenceVerdict({
+      ...base,
+      tool: 'str_replace_editor',
+      args: { command: 'create', path: join(other, 'new.md'), file_text: 'x' },
+    }).kind).toBe('deny')
+    expect(fenceVerdict({
+      ...base,
+      tool: 'str_replace_editor',
+      args: { command: 'create', path: join(ws, '.dsh-company/startup.json'), file_text: 'x' },
+    }).kind).toBe('deny')
+    expect(fenceVerdict({
+      ...base,
+      tool: 'str_replace_editor',
+      args: { command: 'view', path: join(ws, '.dsh-company/kb/company.md') },
+    }).kind).toBe('allow')
+    expect(fenceVerdict({
+      ...base,
+      tool: 'str_replace_editor',
+      args: { command: 'create', path: join(ws, 'editor-notes.md'), file_text: 'x' },
+    }).kind).toBe('allow')
+  })
+})
+
 // 负例留证 2026-12-21：BUG-868 / BUG-884 —— 反斜杠文件名被当分隔符、以及软链+`..` 的物理/词法两解分裂。
 // 把 fix 的「POSIX 只按 / 拆段」与「lexical target 双查」去掉 ⇒ 下面两条 deny 断言转红；接回即绿。
 describe('BUG-868/884：路径段拆分与 `..` 双语义', () => {

@@ -29,6 +29,35 @@ import s from './huddle-ribbon.module.css'
 
 export { formatElapsedTimer, reconcilePulseDelegations }
 
+const HUDDLE_SIDEBAR_SEL = `[${UPSTREAM_DOM_ANCHORS.sidebarRightSession}], [${UPSTREAM_DOM_ANCHORS.sidebarRightOpen}]`
+const HUDDLE_STRUCTURAL_SEL = `[${UPSTREAM_DOM_ANCHORS.sidebarRightOpen}], [${UPSTREAM_DOM_ANCHORS.sidebarRightSession}], [${UPSTREAM_DOM_ANCHORS.rightbarCollapsed}], [${UPSTREAM_DOM_ANCHORS.rightbarFullscreen}]`
+
+/** Whether a mutation batch touches the right sidebar's structural DOM. */
+export function touchesRightbarMutations(records: readonly MutationRecord[]): boolean {
+  for (const record of records) {
+    const target = record.target
+    if (record.type === 'attributes') {
+      if (record.attributeName !== 'hidden') return true
+      if (target instanceof Element && (target.matches(HUDDLE_SIDEBAR_SEL) || target.querySelector(HUDDLE_SIDEBAR_SEL) !== null)) {
+        return true
+      }
+      continue
+    }
+    if (target instanceof Element && (target.matches(`[${UPSTREAM_DOM_ANCHORS.sidebarRightSession}]`) || target.closest(`[${UPSTREAM_DOM_ANCHORS.sidebarRightSession}]`) !== null)) {
+      return true
+    }
+    for (const node of record.addedNodes) {
+      if (node instanceof Element
+        && (node.matches(HUDDLE_STRUCTURAL_SEL) || node.querySelector(HUDDLE_STRUCTURAL_SEL) !== null)) return true
+    }
+    for (const node of record.removedNodes) {
+      if (node instanceof Element
+        && (node.matches(HUDDLE_STRUCTURAL_SEL) || node.querySelector(HUDDLE_STRUCTURAL_SEL) !== null)) return true
+    }
+  }
+  return false
+}
+
 export interface RightSidebarExpandedHandle {
   readonly observable: ObservableSnapshot<boolean>
   readonly sync: () => void
@@ -88,32 +117,8 @@ export function createRightSidebarExpandedObservable(
     }
     const docBody = (doc as { readonly body?: HTMLElement | null } | null | undefined)?.body
     if (docBody !== undefined && docBody !== null && typeof MutationObserver !== 'undefined') {
-      const sidebarSel = `[${UPSTREAM_DOM_ANCHORS.sidebarRightSession}], [${UPSTREAM_DOM_ANCHORS.sidebarRightOpen}]`
-      const structuralSel = `[${UPSTREAM_DOM_ANCHORS.sidebarRightOpen}], [${UPSTREAM_DOM_ANCHORS.sidebarRightSession}], [${UPSTREAM_DOM_ANCHORS.rightbarCollapsed}], [${UPSTREAM_DOM_ANCHORS.rightbarFullscreen}]`
-      const touchesRightbar = (records: readonly MutationRecord[]): boolean => {
-        for (const record of records) {
-          const target = record.target
-          if (record.type === 'attributes') {
-            if (record.attributeName !== 'hidden') return true
-            if (target instanceof Element && (target.matches(sidebarSel) || target.querySelector(sidebarSel) !== null)) {
-              return true
-            }
-            continue
-          }
-          if (target instanceof Element && (target.matches(`[${UPSTREAM_DOM_ANCHORS.sidebarRightSession}]`) || target.closest(`[${UPSTREAM_DOM_ANCHORS.sidebarRightSession}]`) !== null)) {
-            return true
-          }
-          for (const node of record.addedNodes) {
-            if (node instanceof Element && (node.matches(structuralSel) || node.querySelector(structuralSel) !== null)) return true
-          }
-          for (const node of record.removedNodes) {
-            if (node instanceof Element && (node.matches(structuralSel) || node.querySelector(structuralSel) !== null)) return true
-          }
-        }
-        return false
-      }
       observer = new MutationObserver((records) => {
-        if (touchesRightbar(records)) emit()
+        if (touchesRightbarMutations(records)) emit()
       })
       observer.observe(docBody, {
         attributes: true,

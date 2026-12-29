@@ -47,7 +47,7 @@ import { CULTIVATION_CHANGED_EVENT } from './contract/cultivation-actions.ts'
 import { createCompanyIdentityStore, type CompanyIdentityStore } from './contract/company-identity.ts'
 import { attachLateWorkspacesSubscription, createViewerSeatsStore, type ViewerSeatsStore } from './contract/viewer-seats.ts'
 import { isUnknownArray } from '../lib/shared/guards.ts'
-import { isRoleId, type RoleId } from '../lib/shared/role-copy.ts'
+import { type RoleId } from '../lib/shared/role-copy.ts'
 import { RUN_BUNDLE_PATHS } from '../lib/shared/run-bundle-paths.ts'
 import { makeOpenMember } from './wiring/member-navigation.ts'
 import { mainViewSession, registerTitle } from './wiring/title-wiring.ts'
@@ -72,7 +72,7 @@ import { StrategyPanel } from './startup/StrategyPanel.tsx'
 import { CultivationBoard } from './cultivation/CultivationBoard.tsx'
 import { registerCommandScopeHint } from './startup/CommandScopeHint.tsx'
 import { createErrorRelay, ERROR_RING_KEY, installErrorCapture, type ClientErrorEntry, type ErrorCaptureTarget, type ErrorRing } from './wiring/error-ring.ts'
-import { RoleBadge, readPresetFromSnapshot, type RoleBadgeSourceFace } from './contract/RoleBadge.tsx'
+import { RoleBadge } from './contract/RoleBadge.tsx'
 import { TeamToolCard } from './ui/TeamToolCard.tsx'
 import { TEAM_TOOL_KEYS } from './contract/team-tool-keys.ts'
 import { createHubSubViewStore, type HubSubViewStore } from './contract/hub-subview-store.ts'
@@ -95,10 +95,10 @@ import { archivedSessionIdsFromContext, hasActiveCompanySession, pickCompanySess
 import { createCompanyToastSource, type CompanyToastSource } from './ux/company-toast.tsx'
 import { createInlineCoachingStore } from './ux/inline-coaching-overlay.tsx'
 import {
-  isEmbeddedWorkshopSession,
   isWorkshopSessionTitle,
   readStoredWorkshopSessionIds,
 } from './contract/workshop-sessions.ts'
+import { resolveIsCompanySession, type TeamSessionSnapshotFace } from './contract/company-session-scope.ts'
 
 /** Required services: the slot registry plus the remote namespace we read. */
 export const inject = ['slots', 'remote', 'sessions', 'locale']
@@ -731,24 +731,6 @@ function registerCompanyTabsWiring(
     // BUG-290：会话还没开始时把「命令要等会话开始」说在明处（注册体住组件模块，可单测）。
     registerCommandScopeHint({ slots: scoped.slots as CompanySlotRegistryLike }, scoped.sessions.list)
   })
-}
-
-type TeamSessionSnapshotFace = RoleBadgeSourceFace & {
-  readonly byId?: Readonly<Record<string, { readonly parentId?: string } | undefined>>
-}
-
-function resolveIsCompanySession(snapshot: TeamSessionSnapshotFace, sessionId: SessionId | undefined): boolean {
-  if (sessionId === undefined) return true
-  const visited = new Set<string>()
-  let cur: string | undefined = sessionId
-  while (cur !== undefined && cur !== '' && !visited.has(cur)) {
-    visited.add(cur)
-    if (isEmbeddedWorkshopSession(cur as SessionId)) return false
-    const preset = readPresetFromSnapshot(snapshot, cur as SessionId)
-    if (preset !== null) return isRoleId(preset)
-    cur = snapshot.byId?.[cur]?.parentId
-  }
-  return false
 }
 
 function registerToolCards(ctx: ClientContext): void {

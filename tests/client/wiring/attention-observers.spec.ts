@@ -145,6 +145,15 @@ describe('待办观察者：登记、委托与销账（R3-10）', () => {
   })
 })
 
+describe('formatAttentionWhat approval fallback', () => {
+  it('approval without a reason falls back to the tool label', () => {
+    expect(formatAttentionWhat({
+      what: 'legacy',
+      whatToken: { kind: 'approval', toolName: 'request_signoff' },
+    }, makeT(zh))).toBe(zh['attention.tool.requestSignoff'])
+  })
+})
+
 // 身份透传（BUG-299）：审批 id 必须从 `approval/request` 带到挂起项上——没有它，
 // 两条同摘要的不同审批在 mergeAttention 里会互相吞掉。缺 id 时也要正常工作（不失登记）。
 // 负例留证 2026-11-22：去掉观察者的 id 透传后 `vitest run tests/client/wiring/attention-observers.spec.ts` 1 failed（挂起项没有 id）；还原后 9/9 绿。BUG-299

@@ -190,6 +190,19 @@ describe('cultivation-copy 条目可执行（BUG-340 / BUG-405）', () => {
     storeA.consume(intent.id)
     expect(storeA.get()).toBeNull()
     expect(events).toEqual([intent.id, 0])
+    const full = storeA.publish({
+      messageId: 'm2',
+      filePath: 'b.md',
+      target: 'hq',
+      expectation: 'exp',
+      body: 'body',
+      work: 'work',
+      sceneText: 'scene',
+    })
+    expect(storeA.get()).toEqual(full)
+    storeA.clear()
+    expect(storeA.get()).toBeNull()
+    storeA.clear()
     unsub()
   })
 })

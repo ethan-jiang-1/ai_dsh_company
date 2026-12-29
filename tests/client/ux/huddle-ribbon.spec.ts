@@ -18,6 +18,7 @@ import {
   formatElapsedTimer,
   HuddleRibbon,
   reconcilePulseDelegations,
+  touchesRightbarMutations,
   type HuddleRibbonProps,
 } from '../../../packages/company-pack/src/client/ux/huddle-ribbon.tsx'
 import { S1_CLIENT_SURFACE_IDS } from '../../../packages/company-pack/src/client/ux/register-s1-ux.ts'
@@ -257,6 +258,64 @@ describe('V6.5 Slice 2 HuddleRibbon (conversation.input.dock)', () => {
     mounted.set(SessionId('s-3'))
     expect(handle.observable.getSnapshot()).toBe(false)
     panel.remove()
+  })
+
+  it('observes hidden, structural add/remove, and session-target mutations inside the sidebar', async () => {
+    document.body.innerHTML = ''
+    const session = document.createElement('div')
+    session.setAttribute('data-sidebar-right-session', 's-mutation')
+    document.body.append(session)
+    const handle = createRightSidebarExpandedObservable({ mounted: makeSnapshot(undefined) }, document)
+    const unsubscribe = handle.observable.subscribe(() => {})
+    try {
+      const open = document.createElement('div')
+      open.setAttribute('data-sidebar-right-open', '')
+      session.append(open)
+      await Promise.resolve()
+      await new Promise((resolve) => { setTimeout(resolve, 0) })
+
+      session.hidden = true
+      await Promise.resolve()
+      await new Promise((resolve) => { setTimeout(resolve, 0) })
+      session.hidden = false
+
+      open.remove()
+      await Promise.resolve()
+      await new Promise((resolve) => { setTimeout(resolve, 0) })
+
+      const sibling = document.createElement('div')
+      sibling.setAttribute('data-sidebar-right-open', '')
+      document.body.append(sibling)
+      await Promise.resolve()
+      await new Promise((resolve) => { setTimeout(resolve, 0) })
+      sibling.remove()
+      await Promise.resolve()
+      await new Promise((resolve) => { setTimeout(resolve, 0) })
+    } finally {
+      unsubscribe()
+      handle.dispose()
+      document.body.innerHTML = ''
+    }
+  })
+
+  it('routes rightbar mutation records through the observer predicate', () => {
+    document.body.innerHTML = ''
+    const session = document.createElement('div')
+    session.setAttribute('data-sidebar-right-session', 's-mutation-fake')
+    document.body.append(session)
+    const record = (partial: Partial<MutationRecord>): MutationRecord => ({
+      addedNodes: [] as unknown as NodeList,
+      removedNodes: [] as unknown as NodeList,
+      ...partial,
+    } as MutationRecord)
+    expect(touchesRightbarMutations([record({ type: 'attributes', attributeName: 'hidden', target: session })])).toBe(true)
+    expect(touchesRightbarMutations([record({ type: 'attributes', attributeName: 'data-sidebar-right-open', target: session })])).toBe(true)
+    expect(touchesRightbarMutations([record({ type: 'childList', target: session })])).toBe(true)
+    const added = document.createElement('div')
+    added.setAttribute('data-sidebar-right-open', '')
+    expect(touchesRightbarMutations([record({ type: 'childList', target: document.body, addedNodes: [added] as unknown as NodeList })])).toBe(true)
+    expect(touchesRightbarMutations([record({ type: 'childList', target: document.body, removedNodes: [added] as unknown as NodeList })])).toBe(true)
+    document.body.innerHTML = ''
   })
 
   it('formatElapsedTimer formats mm:ss cleanly and rejects invalid inputs', () => {
@@ -670,6 +729,24 @@ describe('V6.5 Slice 2 HuddleRibbon (conversation.input.dock)', () => {
       },
     }
     expect(effectiveHuddleFailedCount(deliveredPreRetry, { activeCount: 0, failedCount: 1 }, liveFailedById, 'lead-1')).toBe(1)
+    expect(effectiveHuddleFailedCount(
+      { presentedCount: 1, postDeliveryFailedCount: 3, seats: [] },
+      { activeCount: 0, failedCount: 1 },
+      {},
+      'lead-1',
+    )).toBe(3)
+    expect(effectiveHuddleFailedCount(
+      { presentedCount: 1, postDeliveryFailedCount: 3, seats: [], lastTurnEnd: 'error' },
+      { activeCount: 0, failedCount: 2 },
+      {
+        'lead-1': {
+          origin: 'subagent',
+          running: false,
+          projectionValues: { companyDelegationTerminal: { lastTurnEnd: 'error' } },
+        },
+      },
+      'lead-1',
+    )).toBe(2)
 
     // 丝带在已交付 + 仅交付前重试失败下保持静音返回 null
     const expanded = makeSnapshot(false)

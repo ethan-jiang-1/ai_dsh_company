@@ -198,6 +198,19 @@ describe('scope epoch (W4 ABA)', () => {
 })
 
 describe('hq-state bucket drafts, busy transitions, storage guards and page reducer', () => {
+  it('safeStorage and known-id scan tolerate an absent localStorage', async () => {
+    const hq = await import('../../../packages/company-pack/src/client/ux/hq-state.ts')
+    vi.stubGlobal('localStorage', undefined)
+    try {
+      expect(hq.safeStorageGet('k')).toBeNull()
+      expect(() => hq.safeStorageSet('k', 'v')).not.toThrow()
+      expect(() => hq.safeStorageRemove('k')).not.toThrow()
+      expect(hq.readKnownCultivationIds(new Set(['m1'])).has('m1')).toBe(true)
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
   it('updates drafts, toggles busy flags, and handles safeStorage + hqPageReducer transitions', async () => {
     const hq = await import('../../../packages/company-pack/src/client/ux/hq-state.ts')
     expect(hq.updateBucketDraft({ kind: 'idle' }, 'x')).toEqual({ kind: 'idle' })

@@ -345,6 +345,9 @@ describe('BUG-1102：cultivation-actions 阻止 :: 与参数走私', () => {
     expect(revokeLine('slug --extra').ok).toBe(false)
     expect(dutyCorrectLine('duty-1 --extra', 'fix').ok).toBe(false)
     expect(rejectLine('r1 --extra', 'bad reason').ok).toBe(false)
+    expect(adoptLine('r1', 'zh', 'bad/role').ok).toBe(false)
+    expect(rejectLine('r1', 'why', 'zh', 'bad/role').ok).toBe(false)
+    expect(shareLine('r1', true, 'zh', 'bad/role').ok).toBe(false)
   })
 })
 

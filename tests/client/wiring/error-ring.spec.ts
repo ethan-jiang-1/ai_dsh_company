@@ -252,6 +252,18 @@ describe('console.error 安装幂等（BUG-363）', () => {
     off()
   })
 
+  it('skips persistence when sessionStorage is blocked by a getter', () => {
+    const { target, emit } = fakeTarget()
+    Object.defineProperty(target, 'sessionStorage', {
+      get: () => { throw new Error('storage blocked') },
+      configurable: true,
+    })
+    const off = installErrorCapture(target)
+    emit('error', { error: new Error('captured without storage') })
+    expect((target[ERROR_RING_KEY] as ErrorRing | undefined)?.list().some(entry => entry.message.includes('captured without storage'))).toBe(true)
+    off()
+  })
+
   it('onChange 抛错与 sessionStorage 非预期异常记录告警但不破坏错误环', () => {
     const warnings: string[] = []
     const origWarn = console.warn

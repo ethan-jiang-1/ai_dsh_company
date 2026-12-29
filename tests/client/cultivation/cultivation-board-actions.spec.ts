@@ -536,6 +536,35 @@ describe('大规模折叠（2026-10-19：300 条一屏滚 = 能用但不好用�
   })
 })
 
+describe('已采纳长正文与验证取消的交互', () => {
+  it('长正文可展开/收起，验证表单可取消', async () => {
+    const { actions } = stubActions()
+    const { container } = mount({
+      actions,
+      records: [record({
+        id: 'r-long-body',
+        status: 'adopted',
+        methodSlug: 'm-long-body',
+        body: 'x'.repeat(400),
+      })],
+    })
+    const expand = button(container, CULTIVATION_COPY.adoptedExpandEvidence)
+    expect(expand).not.toBeUndefined()
+    await click(expand!)
+    expect(button(container, CULTIVATION_COPY.adoptedCollapseEvidence)).not.toBeUndefined()
+
+    const verifyTrigger = [...container.querySelectorAll('button')]
+      .find(item => item.textContent?.trim() === CULTIVATION_COPY.verifyPass)
+    expect(verifyTrigger).not.toBeUndefined()
+    await click(verifyTrigger!)
+    expect(container.querySelector('textarea')).not.toBeNull()
+    const cancel = button(container, CULTIVATION_COPY.cancel)
+    expect(cancel).not.toBeUndefined()
+    await click(cancel!)
+    expect(container.querySelector('textarea')).toBeNull()
+  })
+})
+
 describe('时间感（场景轮 S9：此前行内没有任何时间信息）', () => {
   it('真实时间戳 id 的记录显示提出时间（人话标签）', () => {
     const { container } = mount({ records: [record({ id: '20261018-141107-ux9a' })] })

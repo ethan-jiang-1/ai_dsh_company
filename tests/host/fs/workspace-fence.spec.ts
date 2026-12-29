@@ -137,6 +137,21 @@ function registerFenceFixtureTools(ctx: Context, onInvoke: () => void): void {
     },
   }))
   ctx.tools.register(defineContentToolFixture({
+    name: 'str_replace_editor',
+    description: 'fixture str_replace_editor',
+    parameters: {
+      command: { type: 'string' },
+      path: { type: 'string' },
+      file_text: { type: 'string' },
+      old_str: { type: 'string' },
+      new_str: { type: 'string' },
+    },
+    async execute() {
+      onInvoke()
+      return [{ type: 'text', text: 'ok:str_replace_editor' }]
+    },
+  }))
+  ctx.tools.register(defineContentToolFixture({
     name: 'present',
     description: 'fixture present',
     parameters: {
@@ -777,6 +792,15 @@ describe('接线面的派生与失效面（覆盖补洞）', () => {
     }
     expect((await roFence.runTool('mcp__playwright-mcp__browser_file_upload', { paths: [linkPath] })).kind).toBe('deny')
     expect((await roFence.runTool('mcp__playwright-mcp__browser_drop', { paths: [linkPath] })).kind).toBe('deny')
+  })
+
+  it('可选官方 str_replace_editor：view 越界读、create 越界写与 host-owned 写均 deny；界内正常读写 allow', async () => {
+    const fence = await mount()
+    expect((await fence.runTool('str_replace_editor', { command: 'view', path: join(other, 'ledger.md') })).kind).toBe('deny')
+    expect((await fence.runTool('str_replace_editor', { command: 'create', path: join(other, 'new.md'), file_text: 'x' })).kind).toBe('deny')
+    expect((await fence.runTool('str_replace_editor', { command: 'create', path: join(ws, '.dsh-company/startup.json'), file_text: 'x' })).kind).toBe('deny')
+    expect((await fence.runTool('str_replace_editor', { command: 'view', path: join(ws, '.dsh-company/kb/company.md') })).kind).toBe('allow')
+    expect((await fence.runTool('str_replace_editor', { command: 'create', path: join(ws, 'editor-notes.md'), file_text: 'x' })).kind).toBe('allow')
   })
 
   // 负例留证 2026-12-20：BUG-826 —— 缺 `header.cwd` 且无 `workspace` 时 `denyWhenUnanchored` 误为 false，

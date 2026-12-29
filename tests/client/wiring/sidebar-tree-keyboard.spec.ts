@@ -361,4 +361,32 @@ describe('B6 · 侧栏树键盘方向键与 dispose', () => {
       document.body.innerHTML = ''
     }
   })
+
+  it('tree mutations re-sync when relevant rows or the hidden workshop host are added', async () => {
+    document.body.innerHTML = ''
+    const { tree } = buildTree()
+    const dispose = installSidebarTreeKeyboard(document)
+    try {
+      const added = sessionRow('added')
+      tree.append(added)
+      await Promise.resolve()
+      await new Promise((resolve) => { window.setTimeout(resolve, 0) })
+      expect(added.hasAttribute('data-company-kbd-row')).toBe(true)
+
+      const hidden = document.createElement('div')
+      hidden.id = 'wk-hidden-workshop-rows'
+      tree.append(hidden)
+      await Promise.resolve()
+      await new Promise((resolve) => { window.setTimeout(resolve, 0) })
+      expect(tree.hasAttribute('data-company-kbd-tree')).toBe(true)
+
+      added.remove()
+      await Promise.resolve()
+      await new Promise((resolve) => { window.setTimeout(resolve, 0) })
+      expect(tree.hasAttribute('data-company-kbd-tree')).toBe(true)
+    } finally {
+      dispose()
+      document.body.innerHTML = ''
+    }
+  })
 })
