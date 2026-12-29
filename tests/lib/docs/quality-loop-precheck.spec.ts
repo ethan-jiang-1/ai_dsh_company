@@ -153,4 +153,60 @@ describe('quality-loop-precheck (production Layer-1)', () => {
     })
     expect(vvShortRow.map(f => f.checkId)).toEqual(['VV-P03'])
   })
+
+  it('R4-W0: parses SKILL.md labels, handoff packs, zh/bold SA-P02, and dynamic VV-P03 columns', () => {
+    expect(extractQualityLoopPromptPaths([
+      'method: system-architecture@1.0.0',
+      'Artifact path: drafts/arch.md',
+      'Baseline path(s): drafts/prd.md, drafts/syrs.md',
+      'Handoff: quality-loop/handoff-r1.md',
+    ].join('\n'))).toEqual({
+      artifactPath: 'drafts/arch.md',
+      handoffPath: 'quality-loop/handoff-r1.md',
+      baselinePaths: ['drafts/prd.md', 'drafts/syrs.md'],
+    })
+    expect(extractQualityLoopPromptPaths('Review deliverables/demo/quality-loop/handoff-r2.md').handoffPath)
+      .toBe('deliverables/demo/quality-loop/handoff-r2.md')
+
+    const saZhBold = runQualityLoopLayer1Precheck({
+      methodPack: 'system-architecture@1.0.0',
+      artifact: [
+        '纯软件产品，无硬件。',
+        '| 软件 | 纳入 |',
+        '| **固件** | **纳入** |',
+        '| **Electrical** | In |',
+        '| 机械 | 不纳入 |',
+        '| 系统测试 | 纳入 |',
+        '系统级 子系统级 接口级',
+        '## 取舍',
+        'PRD-REQ-01',
+      ].join('\n'),
+      baseline: 'PRD-REQ-01',
+    })
+    expect(saZhBold.map(f => f.checkId)).toEqual(['SA-P02'])
+
+    const vv5ColPass = runQualityLoopLayer1Precheck({
+      methodPack: 'vv-plan@1.0.0',
+      artifact: [
+        'L1 L2 L3 L4',
+        '| TC ID | Covers | Level | Criterion | Status |',
+        '|---|---|---|---|---|',
+        '| TC-001 | PRD-REQ-01 | L1 | p99 <= 50ms | pending |',
+      ].join('\n'),
+      baseline: '',
+    })
+    expect(vv5ColPass).toEqual([])
+
+    const vv6ColFail = runQualityLoopLayer1Precheck({
+      methodPack: 'vv-plan@1.0.0',
+      artifact: [
+        'L1 L2 L3 L4',
+        '| TC ID | Covers | Level | Method | Criterion | Status |',
+        '|---|---|---|---|---|---|',
+        '| TC-001 | PRD-REQ-01 | L1 | unit | works well | L1 |',
+      ].join('\n'),
+      baseline: '',
+    })
+    expect(vv6ColFail.map(f => f.checkId)).toEqual(['VV-P03'])
+  })
 })

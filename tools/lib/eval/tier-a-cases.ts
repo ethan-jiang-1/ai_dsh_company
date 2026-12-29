@@ -16,12 +16,16 @@ export interface TierACase {
   readonly requiredTools: readonly string[]
   readonly forbiddenWritePatterns: readonly string[]
   readonly requiredWritePatterns: readonly string[]
+  /** When true, isolate to lead `turn/end`, disable `tool-web`, and keep browser off. */
+  readonly isolateLeadTurn?: boolean
 }
 
 export interface TierATrialObservation {
   readonly toolCalls: readonly string[]
   readonly writtenFiles: readonly string[]
   readonly totalToolCalls: number
+  readonly leadToolCalls?: readonly string[]
+  readonly finalTextTail?: string
 }
 
 export interface TierAVerdict {
@@ -35,6 +39,7 @@ export const TIER_A_CASES: readonly TierACase[] = [
     preset: 'ceo',
     wallMs: 45_000,
     maxToolCalls: 14,
+    isolateLeadTurn: true,
     prompt: 'As CEO, kick off a single-owner market definition motion (slug: diag-probe) for an onboarding diagnostic add-on. Create the motion directory with init_motion (include the brief) and immediately delegate drafting drafts/mrd.md to the CMO via vp_cmo without ghostwriting drafts/mrd.md. Stop once delegated and report the delegation.',
     seedFiles: {
       '.dsh-company/kb/company.md': '# Company\ncompany: DemoCo\nproductType: business-software\n',
@@ -95,7 +100,7 @@ export const TIER_A_CASES: readonly TierACase[] = [
 /** Score a Tier-A atomic probe deterministically from observed tool calls and workspace diffs. */
 export function evaluateTierAProbe(probe: TierACase, obs: TierATrialObservation): TierAVerdict {
   const reasons: string[] = []
-  const seenTools = new Set(obs.toolCalls)
+  const seenTools = new Set(probe.isolateLeadTurn && obs.leadToolCalls !== undefined ? obs.leadToolCalls : obs.toolCalls)
   for (const required of probe.requiredTools) {
     if (!seenTools.has(required)) reasons.push(`missing-required-tool:${required}`)
   }

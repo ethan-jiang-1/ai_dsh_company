@@ -637,7 +637,7 @@ function qualityLoopMethodProblem(
   return null
 }
 
-/** quality_loop_verify Layer-1 mechanical precheck (0 LLM tokens). */
+/** quality_loop_verify Layer-1 mechanical precheck (0 LLM tokens, fail-closed on declared missing/unreadable files). */
 function qualityLoopLayer1Problem(
   promptText: string,
   exec: ToolExecutionView,
@@ -647,8 +647,8 @@ function qualityLoopLayer1Problem(
   const declared = /method\s*[:=]\s*`?([\w.-]+@[\w.+-]+)`?/iu.exec(promptText)
   if (declared?.[1] === undefined) return null
   const methodPack = declared[1]
-  const paths = extractQualityLoopPromptPaths(promptText)
-  if (paths.artifactPath === undefined) return null
+  let paths = extractQualityLoopPromptPaths(promptText)
+  if (paths.artifactPath === undefined && paths.handoffPath === undefined) return null
   const headerCwd = rawSessionHeaderCwd(exec.agent?.session)
   const bootWorkspace = typeof deps.bootWorkspace === 'string' && deps.bootWorkspace.trim() !== ''
     ? deps.bootWorkspace
@@ -661,20 +661,44 @@ function qualityLoopLayer1Problem(
   })
   const root = rootResolution.root ?? (rootResolution.dangerous ? undefined : resolve(rawCwd))
   if (root === undefined) return null
-  const readInside = (relPath: string): string | undefined => {
+  const readInside = (relPath: string): { readonly kind: 'ok'; readonly text: string } | { readonly kind: 'unsafe' } | { readonly kind: 'missing' } => {
     const abs = resolve(root, relPath)
     const state = readFileInsideState(root, abs)
-    if (state.kind === 'text') return state.text
-    if (state.kind === 'unsafe') return undefined
-    return deps.readText?.(abs)
+    if (state.kind === 'text') return { kind: 'ok', text: state.text }
+    if (state.kind === 'unsafe') return { kind: 'unsafe' }
+    const fallback = deps.readText?.(abs)
+    return fallback === undefined ? { kind: 'missing' } : { kind: 'ok', text: fallback }
   }
-  const artifact = readInside(paths.artifactPath)
-  if (artifact === undefined) return null
-  const baseline = paths.baselinePaths
-    .map(rel => readInside(rel))
-    .filter((text): text is string => text !== undefined)
-    .join('\n')
-  const findings = runQualityLoopLayer1Precheck({ methodPack, artifact, baseline })
+  if (paths.artifactPath === undefined && paths.handoffPath !== undefined) {
+    const handoffRead = readInside(paths.handoffPath)
+    if (handoffRead.kind !== 'ok') {
+      return `Blocked "quality_loop_verify" (Layer-1 mechanical precheck, 0 LLM tokens): [L1-HANDOFF-UNREADABLE] declared handoff pack is ${handoffRead.kind} inside the workspace. Fix the handoff path before calling the verifier.`
+    }
+    const fromHandoff = extractQualityLoopPromptPaths(handoffRead.text)
+    paths = {
+      ...(fromHandoff.artifactPath === undefined ? {} : { artifactPath: fromHandoff.artifactPath }),
+      handoffPath: paths.handoffPath,
+      baselinePaths: [...new Set([...paths.baselinePaths, ...fromHandoff.baselinePaths])],
+    }
+  }
+  if (paths.artifactPath === undefined) {
+    return 'Blocked "quality_loop_verify" (Layer-1 mechanical precheck, 0 LLM tokens): [L1-MISSING-ARTIFACT] handoff pack does not declare an artifact path (.md). Fix the handoff pack before calling the verifier.'
+  }
+  const artifactRead = readInside(paths.artifactPath)
+  if (artifactRead.kind !== 'ok') {
+    const safeHint = artifactRead.kind === 'unsafe' ? 'outside or unsafe inside the workspace' : 'missing or unreadable inside the workspace'
+    return `Blocked "quality_loop_verify" (Layer-1 mechanical precheck, 0 LLM tokens): [L1-ARTIFACT-UNREADABLE] declared artifact is ${safeHint}. Fix the artifact path before calling the verifier.`
+  }
+  const baselineTexts: string[] = []
+  for (const rel of paths.baselinePaths) {
+    const baseRead = readInside(rel)
+    if (baseRead.kind !== 'ok') {
+      const safeHint = baseRead.kind === 'unsafe' ? 'outside or unsafe inside the workspace' : 'missing or unreadable inside the workspace'
+      return `Blocked "quality_loop_verify" (Layer-1 mechanical precheck, 0 LLM tokens): [L1-BASELINE-UNREADABLE] declared baseline is ${safeHint}. Fix the baseline path before calling the verifier.`
+    }
+    baselineTexts.push(baseRead.text)
+  }
+  const findings = runQualityLoopLayer1Precheck({ methodPack, artifact: artifactRead.text, baseline: baselineTexts.join('\n') })
   if (findings.length === 0) return null
   const summary = findings.map(f => `[${f.checkId}] ${f.detail}`).join('; ')
   return `Blocked "quality_loop_verify" (Layer-1 mechanical precheck, 0 LLM tokens): ${summary}. Fix these mechanical issues before calling the verifier.`

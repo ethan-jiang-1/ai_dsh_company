@@ -1777,4 +1777,27 @@ describe('培养账本读写模型回归', () => {
     expect(storageSrc).not.toContain('migrateLegacyMethodLayers')
     expect(storageSrc).not.toContain('.legacy-invalid')
   })
+
+  it('R4-W0：cultivation_propose 无 fs 服务兜底写分支在 read-only 沙箱下仍通过工厂强执拒写', async () => {
+    await withCultivationWorkspace(async (workspace, methods) => {
+      const recordsDir = join(workspace, '.dsh-company', 'cultivation', 'records')
+      const before = readdirSync(recordsDir)
+      const { proposal } = cultivationRegistrations(
+        { cultivationRoot: methods },
+        undefined,
+        workspace,
+        undefined,
+        { resolve: () => ({ mode: 'read-only' }) },
+      )
+      const res = await proposal.execute({
+        kind: 'correction',
+        targetRole: 'ceo',
+        expectation: 'read-only 沙箱禁止落盘',
+        body: '即使未挂 fs 服务也不能绕过 sandboxPolicy。',
+      }, proposalRunContext(workspace)) as { recorded: boolean; errorCode?: string }
+      expect(res.recorded).toBe(false)
+      expect(res.errorCode).toBe('READ_ONLY_SANDBOX')
+      expect(readdirSync(recordsDir)).toEqual(before)
+    })
+  })
 })

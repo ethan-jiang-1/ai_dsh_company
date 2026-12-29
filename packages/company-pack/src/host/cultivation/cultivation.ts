@@ -38,6 +38,7 @@ import {
   validateVerifyTransition,
 } from './cultivation-transitions.ts'
 import { cordisGetService } from '../shared/cordis-introspect.ts'
+import { defineCompanyHostTool, resolveHostToolWorkspace } from '../shared/company-host-tool.ts'
 import { encodeYamlScalar } from '../../lib/docs/yaml-scalar.ts'
 import {
   backfillRoleInterfaceCards,
@@ -1442,7 +1443,11 @@ export function registerCultivation(
     )
   }
   // ── 分身提案工具（V3）：只开提案，不开采纳 ──────────────────────────────────
-  ctx.tools.register(defineTool({
+  const proposalPausedNote = (zh?: string, en?: string): string => {
+    const pair = blockedCompanyTextPair(zh ?? blockedReason, '记录提案', 'recording a proposal', en ?? blockedReasonEn)
+    return t(pair.zh, pair.en)
+  }
+  const proposalTool = defineTool({
     name: 'cultivation_propose',
     description: 'Propose a cultivation record for your own role (correction) or another role (suggestion). '
       + 'A correction targets YOUR role and describes a working practice to adopt; a suggestion goes to a DIFFERENT '
@@ -1486,6 +1491,7 @@ export function registerCultivation(
             type: 'string',
             enum: [
               'SESSION_CONTEXT_REQUIRED',
+              'READ_ONLY_SANDBOX',
               'WRITE_PAUSED',
               'SCOPE_FORBIDDEN',
               'UNKNOWN_ROLE',
@@ -1514,8 +1520,7 @@ export function registerCultivation(
       const liveBlock = companyWriteBlockReason()
       if (dataBlocked || liveBlock !== null) {
         const liveBlockEn = liveBlock !== null ? companyWriteBlockReasonEn() ?? undefined : undefined
-        const pair = blockedCompanyTextPair(liveBlock ?? blockedReason, '记录提案', 'recording a proposal', liveBlockEn ?? blockedReasonEn)
-        return { id: '', recorded: false, errorCode: 'WRITE_PAUSED' as const, note: t(pair.zh, pair.en) }
+        return { id: '', recorded: false, errorCode: 'WRITE_PAUSED' as const, note: proposalPausedNote(liveBlock ?? undefined, liveBlockEn) }
       }
       const scope = companyScopeOf(face, companyHome)
       if (scope.problem !== undefined) {
@@ -1586,7 +1591,39 @@ export function registerCultivation(
         ),
       }
     },
-  }))
+  })
+  ctx.tools.register(defineCompanyHostTool(
+    ctx,
+    {
+      tier: 'all-company-roles',
+      mutating: true,
+      requireWorkspace: false,
+      writeGate: { dataBlocked, blockedReason, blockedReasonEn },
+      resolveWorkspace: (_args, exec) => resolveHostToolWorkspace(ctx, exec, companyHome),
+      onBlocked: (block) => {
+        if (block.errorCode === 'READ_ONLY_SANDBOX') {
+          return {
+            id: '',
+            recorded: false,
+            errorCode: 'READ_ONLY_SANDBOX' as const,
+            note: block.reason,
+          }
+        }
+        const liveBlock = companyWriteBlockReason()
+        if (dataBlocked || liveBlock !== null) {
+          const liveBlockEn = liveBlock !== null ? companyWriteBlockReasonEn() ?? undefined : undefined
+          return { id: '', recorded: false, errorCode: 'WRITE_PAUSED' as const, note: proposalPausedNote(liveBlock ?? undefined, liveBlockEn) }
+        }
+        return {
+          id: '',
+          recorded: false,
+          errorCode: 'WRITE_PAUSED' as const,
+          note: redactHostPaths(block.reason),
+        }
+      },
+    },
+    proposalTool,
+  ))
 
   // ── /cultivation 命令族（V4/V8：人专用直控面，不经模型；语言切换时重注册，BUG-405）────────
   const handler = cultivationCommandHandler(

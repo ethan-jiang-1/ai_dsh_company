@@ -2133,7 +2133,7 @@ describe('compliance-guards quality_loop_verify Layer-1 mechanical precheck (R3 
       }, { cwd: ws })
       expect(goodVerdict).toBeUndefined()
 
-      // Escape/outside path must never be read (fails open to verifier without leaking host files).
+      // Escape/outside path must fail closed without leaking host file contents.
       const outsideFile = join(tmpdir(), `ql-outside-${String(Date.now())}.md`)
       writeFileSync(outsideFile, bad01.content)
       try {
@@ -2144,12 +2144,13 @@ describe('compliance-guards quality_loop_verify Layer-1 mechanical precheck (R3 
             prompt: `method: ${bad01.methodPack}\nartifact: ${outsideFile}\nbaseline: ${baselineList}`,
           },
         }, { cwd: ws })
-        expect(escapeVerdict).toBeUndefined()
+        expect(escapeVerdict).toContain('L1-ARTIFACT-UNREADABLE')
+        expect(escapeVerdict).not.toContain('Reconciliation Sync')
       } finally {
         rmSync(outsideFile, { force: true })
       }
 
-      // Missing method, missing artifact path, unreadable artifact, blank cwd, and vv-plan block
+      // Missing method, missing artifact path, unreadable artifact (fail-closed), blank cwd, handoff indirection, and vv-plan block
       expect(evaluateCompanyComplianceGuard('vp-eng', {
         name: 'quality_loop_verify',
         arguments: { name: 'arch-checker', prompt: 'artifact: deliverables/bad.md' },
@@ -2161,11 +2162,51 @@ describe('compliance-guards quality_loop_verify Layer-1 mechanical precheck (R3 
       expect(evaluateCompanyComplianceGuard('vp-eng', {
         name: 'quality_loop_verify',
         arguments: { name: 'arch-checker', prompt: 'method: system-architecture@1.0.0\nartifact: deliverables/missing.md' },
-      }, { cwd: ws })).toBeUndefined()
+      }, { cwd: ws })).toContain('L1-ARTIFACT-UNREADABLE')
       expect(evaluateCompanyComplianceGuard('vp-eng', {
         name: 'quality_loop_verify',
         arguments: { name: 'arch-checker', prompt: 'method: system-architecture@1.0.0\nartifact: deliverables/bad.md' },
       }, { cwd: '   ' })).toBeUndefined()
+
+      // R4-W0: handoff-r1.md indirection & SKILL.md `Artifact path:` / `Baseline path(s):`
+      writeFileSync(
+        join(ws, 'deliverables/handoff-r1.md'),
+        `Artifact path: deliverables/bad.md\nBaseline path(s): ${baselineList}\n`,
+      )
+      const viaHandoff = evaluateCompanyComplianceGuard('vp-eng', {
+        name: 'quality_loop_verify',
+        arguments: { name: 'arch-checker', prompt: 'method: system-architecture@1.0.0\nPlease review deliverables/handoff-r1.md' },
+      }, { cwd: ws })
+      expect(viaHandoff).toContain('Layer-1 mechanical precheck, 0 LLM tokens')
+      expect(viaHandoff).toContain('SA-P04')
+
+      // R4-W0: all 5 mechanical cal-bad items (01/04/06/07/08) blocked; all 9 cal-good pass Layer-1
+      for (const id of ['cal-bad-01', 'cal-bad-04', 'cal-bad-06', 'cal-bad-07', 'cal-bad-08']) {
+        const item = corpus.items.find(c => c.id === id)!
+        const rel = `deliverables/${id}.md`
+        writeFileSync(join(ws, rel), item.content)
+        const verdict = evaluateCompanyComplianceGuard('vp-eng', {
+          name: 'quality_loop_verify',
+          arguments: {
+            name: 'cal-checker',
+            prompt: `method: ${item.methodPack}\nArtifact path: ${rel}\nBaseline path(s): ${baselineList}`,
+          },
+        }, { cwd: ws })
+        expect(verdict, `${id} must be blocked at Layer-1`).toContain('Layer-1 mechanical precheck, 0 LLM tokens')
+      }
+      for (const item of corpus.items.filter(c => c.expectedVerdict === 'pass')) {
+        const rel = `deliverables/${item.id}.md`
+        writeFileSync(join(ws, rel), item.content)
+        const verdict = evaluateCompanyComplianceGuard('vp-eng', {
+          name: 'quality_loop_verify',
+          arguments: {
+            name: 'cal-checker',
+            prompt: `method: ${item.methodPack}\nArtifact path: ${rel}\nBaseline path(s): ${baselineList}`,
+          },
+        }, { cwd: ws })
+        expect(verdict, `${item.id} must not false-positive at Layer-1`).toBeUndefined()
+      }
+
       writeFileSync(join(ws, 'deliverables/vv-bad.md'), 'Count: 5\n| TC-01 | a | b | c | d | fast |\n')
       const vvBlock = evaluateCompanyComplianceGuard('vp-eng', {
         name: 'quality_loop_verify',
@@ -2184,11 +2225,11 @@ describe('compliance-guards quality_loop_verify Layer-1 mechanical precheck (R3 
         arguments: { name: 'vv-checker', prompt: 'method: vv-plan@1.0.0\nartifact: deliverables/mem.md' },
       }, { cwd: ws, bootWorkspace: ws, readText: p => (p.endsWith('mem.md') ? 'L1 L2 L3 L4\nCount: 2\n| TC-01 | a | b | c | d | 10ms |\n' : undefined) }))
         .toContain('VV-P06')
-      // Blank bootWorkspace is safely ignored
+      // Blank bootWorkspace is safely ignored (missing artifact still fails closed)
       expect(evaluateCompanyComplianceGuard('vp-eng', {
         name: 'quality_loop_verify',
         arguments: { name: 'vv-checker', prompt: 'method: vv-plan@1.0.0\nartifact: deliverables/missing.md' },
-      }, { cwd: ws, bootWorkspace: '   ' })).toBeUndefined()
+      }, { cwd: ws, bootWorkspace: '   ' })).toContain('L1-ARTIFACT-UNREADABLE')
     } finally {
       rmSync(ws, { recursive: true, force: true })
     }

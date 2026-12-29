@@ -1,15 +1,15 @@
 /**
- * Unified factory and single-source tier registry for company-pack global host tools (R3 Wave 0).
+ * Unified factory and single-source tier registry for company-pack global host tools (R3 Wave 0; enforced R4 Wave 0).
  *
- * Provides the shared host-tool tier registry and defense helpers so tools stay aligned with `tool-diet.ts`:
- * 1. `defineCompanyHostTool` validates mandatory `tier` against `HOST_TOOL_TIERS` and attaches
- *    default `sanitizeToolContentFinalizer` at registration time.
- * 2. Callers explicitly invoke `resolveHostToolWorkspace` (rejecting dangerous roots and nested
- *    `.dsh-company` spoofing) and, for mutating tools, `hostToolWriteBlockReason` (`sandboxPolicy`
- *    read-only enforcement + `dataBlocked` / `companyWriteBlockReason` / `targetWorkspaceWriteBlockReason`).
+ * Provides the shared host-tool tier registry and runtime-enforced defense wrapper so all 6 global tools stay aligned:
+ * 1. `defineCompanyHostTool(ctx, meta, definition)` validates mandatory `tier` against `HOST_TOOL_TIERS`,
+ *    attaches default `sanitizeToolContentFinalizer`, and — when `mutating: true` — wraps `execute()` to
+ *    enforce workspace resolution (`requireWorkspace`), `sandboxPolicy: read-only`, global `dataBlocked` /
+ *    `companyWriteBlockReason`, and per-target `targetWorkspaceWriteBlockReason` BEFORE the inner handler runs.
+ * 2. Callers needing custom response shapes pass `onBlocked(block)` so output schemas stay lossless without casts.
  */
 import type { Context } from '@deepseek-ai/cordis'
-import { type ToolDefinition, type ToolExecution } from '@deepseek-ai/dsh-tools'
+import { type ToolDefinition, type ToolExecution, type ToolRunContext } from '@deepseek-ai/dsh-tools'
 import { isSupportPreset } from '../../lib/delegation/delegation-surface.ts'
 import { rawSessionHeaderCwd, sessionHeaderCwd } from '../../lib/shared/session-header.ts'
 import { sanitizeToolContentFinalizer } from '../fs/tool-output-sanitizer.ts'
@@ -31,7 +31,7 @@ export type HostToolTier =
  */
 export const HOST_TOOL_TIERS: Readonly<Record<string, HostToolTier>> = {
   init_motion: 'ceo-only',
-  validate_deliverable: 'eng-and-ceo',
+  validate_deliverable: 'all-company-roles',
   quality_loop_verdict_hash: 'eng-and-ceo',
   workspace_doors: 'eng-and-ceo',
   cultivation_propose: 'all-company-roles',
@@ -135,14 +135,19 @@ export interface HostToolWriteBlock {
   readonly reason: string
 }
 
+export interface CompanyHostToolBlock {
+  readonly errorCode: 'WORKSPACE_UNRESOLVED' | 'READ_ONLY_SANDBOX' | 'WRITE_PAUSED'
+  readonly reason: string
+}
+
 /**
  * Check `sandboxPolicy` (read-only), global `dataBlocked` / `companyWriteBlockReason`,
- * and per-target `targetWorkspaceWriteBlockReason`.
+ * and (when `anchorRoot` is provided) per-target `targetWorkspaceWriteBlockReason`.
  */
 export function hostToolWriteBlockReason(
   ctx: Context,
   exec: { readonly agent?: unknown },
-  anchorRoot: string,
+  anchorRoot?: string,
   options: HostToolWriteGateOptions = {},
 ): HostToolWriteBlock | null {
   const agent = exec.agent as { readonly ctx?: unknown; readonly session?: unknown } | undefined
@@ -168,23 +173,36 @@ export function hostToolWriteBlockReason(
       reason: `Company data writes are paused (${en}).`,
     }
   }
-  const targetBlock = targetWorkspaceWriteBlockReason(anchorRoot)
-  if (targetBlock !== null) {
-    return {
-      errorCode: 'WRITE_PAUSED',
-      reason: `Company data writes are paused (${targetBlock.en}).`,
+  if (anchorRoot !== undefined) {
+    const targetBlock = targetWorkspaceWriteBlockReason(anchorRoot)
+    if (targetBlock !== null) {
+      return {
+        errorCode: 'WRITE_PAUSED',
+        reason: `Company data writes are paused (${targetBlock.en}).`,
+      }
     }
   }
   return null
 }
 
+export interface CompanyHostToolOptions {
+  readonly tier: HostToolTier
+  readonly mutating?: boolean | undefined
+  readonly resolveWorkspace?: ((args: unknown, exec: ToolRunContext) => ResolvedHostToolWorkspace) | undefined
+  readonly requireWorkspace?: boolean | undefined
+  readonly writeGate?: HostToolWriteGateOptions | undefined
+  readonly shouldCheckWrite?: ((args: unknown) => boolean) | undefined
+  readonly onBlocked?: ((block: CompanyHostToolBlock) => unknown) | undefined
+}
+
 /**
- * Wrap a `defineTool(...)` definition with mandatory `HOST_TOOL_TIERS` registration verification
- * and default `sanitizeToolContentFinalizer`. Throws immediately at registration if `name` is
- * missing from `HOST_TOOL_TIERS` or declares a mismatched `tier`.
+ * Wrap a `defineTool(...)` definition with mandatory `HOST_TOOL_TIERS` registration verification,
+ * default `sanitizeToolContentFinalizer`, and (for `mutating: true`) enforced `execute()` write guards.
+ * Throws immediately at registration if `name` is missing from `HOST_TOOL_TIERS` or declares a mismatched `tier`.
  */
 export function defineCompanyHostTool(
-  meta: { readonly tier: HostToolTier },
+  ctx: Context,
+  meta: CompanyHostToolOptions,
   definition: ToolDefinition,
 ): ToolDefinition {
   const registeredTier = HOST_TOOL_TIERS[definition.name]
@@ -196,9 +214,37 @@ export function defineCompanyHostTool(
       `Company host tool "${definition.name}" tier mismatch: spec="${meta.tier}", HOST_TOOL_TIERS="${registeredTier}".`,
     )
   }
-  return definition.finalizeContent === undefined
+  const base: ToolDefinition = definition.finalizeContent === undefined
     ? { ...definition, finalizeContent: sanitizeToolContentFinalizer }
     : definition
+  if (meta.mutating !== true) return base
+
+  const innerExecute = (args: unknown, exec: ToolRunContext): Promise<unknown> => base.execute(args, exec)
+  const formatBlock = (block: CompanyHostToolBlock): unknown => (
+    meta.onBlocked !== undefined
+      ? meta.onBlocked(block)
+      : { ok: false, errorCode: block.errorCode, reason: block.reason }
+  )
+  return {
+    ...base,
+    execute(args: unknown, exec: ToolRunContext): Promise<unknown> {
+      if (meta.shouldCheckWrite !== undefined && !meta.shouldCheckWrite(args)) {
+        return innerExecute(args, exec)
+      }
+      const resolved = meta.resolveWorkspace?.(args, exec)
+      if (meta.requireWorkspace === true && (resolved === undefined || resolved.dangerous || resolved.anchorRoot === undefined)) {
+        return Promise.resolve(formatBlock({
+          errorCode: 'WORKSPACE_UNRESOLVED',
+          reason: 'cannot resolve a safe company session workspace',
+        }))
+      }
+      const writeBlock = hostToolWriteBlockReason(ctx, exec, resolved?.anchorRoot, meta.writeGate)
+      if (writeBlock !== null) {
+        return Promise.resolve(formatBlock(writeBlock))
+      }
+      return innerExecute(args, exec)
+    },
+  }
 }
 
 export type CompanyToolExec = ToolExecution

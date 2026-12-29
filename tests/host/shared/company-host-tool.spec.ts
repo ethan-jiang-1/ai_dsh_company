@@ -116,7 +116,7 @@ describe('company-host-tool unified factory and tier registry', () => {
     expect(hostToolWriteBlockReason(new Context(), {}, ws)?.errorCode).toBe('WRITE_PAUSED')
   })
 
-  it('validates tool registration and tier match in defineCompanyHostTool and preserves existing finalizeContent', () => {
+  it('validates tool registration, enforces mutating execute() guards, and preserves existing finalizeContent', async () => {
     const output = {
       schema: {
         type: 'object' as const,
@@ -125,6 +125,7 @@ describe('company-host-tool unified factory and tier registry', () => {
       },
       render: (_args: unknown, value: { ok: boolean }) => [{ type: 'text' as const, text: JSON.stringify(value) }],
     }
+    const ctx = new Context()
     const unregistered = defineTool({
       name: 'unregistered_shadow_tool',
       description: 'unregistered test tool',
@@ -133,7 +134,7 @@ describe('company-host-tool unified factory and tier registry', () => {
       output,
       execute: () => Promise.resolve({ ok: true }),
     })
-    expect(() => defineCompanyHostTool({ tier: 'ceo-only' }, unregistered)).toThrow(/HOST_TOOL_TIERS/)
+    expect(() => defineCompanyHostTool(ctx, { tier: 'ceo-only' }, unregistered)).toThrow(/HOST_TOOL_TIERS/)
 
     const mismatched = defineTool({
       name: 'init_motion',
@@ -143,16 +144,65 @@ describe('company-host-tool unified factory and tier registry', () => {
       output,
       execute: () => Promise.resolve({ ok: true }),
     })
-    expect(() => defineCompanyHostTool({ tier: 'all-company-roles' }, mismatched)).toThrow(/tier mismatch/)
+    expect(() => defineCompanyHostTool(ctx, { tier: 'all-company-roles' }, mismatched)).toThrow(/tier mismatch/)
 
-    const validDefault = defineCompanyHostTool({ tier: 'ceo-only' }, mismatched)
+    const validDefault = defineCompanyHostTool(ctx, { tier: 'ceo-only' }, mismatched)
     expect(typeof validDefault.finalizeContent).toBe('function')
 
     const customFinalize: NonNullable<ToolDefinition['finalizeContent']> = (_exec, result) => result.content
-    const withCustom = defineCompanyHostTool({ tier: 'ceo-only' }, {
+    const withCustom = defineCompanyHostTool(ctx, { tier: 'ceo-only' }, {
       ...mismatched,
       finalizeContent: customFinalize,
     })
     expect(Reflect.get(withCustom, 'finalizeContent')).toBe(customFinalize)
+
+    // R4-W0: mutating: true wraps execute() and blocks BEFORE calling inner handler
+    const roCtx = new Context()
+    provideTypedService(roCtx, 'sandboxPolicy', { resolve: () => ({ mode: 'read-only' }) })
+    let innerCalled = 0
+    const enforced = defineCompanyHostTool(
+      roCtx,
+      {
+        tier: 'ceo-only',
+        mutating: true,
+        onBlocked: block => ({ blocked: true, code: block.errorCode }),
+      },
+      {
+        ...mismatched,
+        execute: () => {
+          innerCalled += 1
+          return Promise.resolve({ ok: true })
+        },
+      },
+    )
+    const execCtx = { callId: 'c1', signal: new AbortController().signal }
+    const enforcedExec: unknown = Reflect.get(enforced, 'execute')
+    const blocked: unknown = typeof enforcedExec === 'function'
+      ? await Reflect.apply(enforcedExec, enforced, [{}, execCtx])
+      : undefined
+    expect(blocked).toEqual({ blocked: true, code: 'READ_ONLY_SANDBOX' })
+    expect(innerCalled).toBe(0)
+
+    const skipped = defineCompanyHostTool(
+      roCtx,
+      {
+        tier: 'ceo-only',
+        mutating: true,
+        shouldCheckWrite: () => false,
+      },
+      {
+        ...mismatched,
+        execute: () => {
+          innerCalled += 1
+          return Promise.resolve({ ok: true })
+        },
+      },
+    )
+    const skippedExec: unknown = Reflect.get(skipped, 'execute')
+    const pass: unknown = typeof skippedExec === 'function'
+      ? await Reflect.apply(skippedExec, skipped, [{}, { callId: 'c2', signal: new AbortController().signal }])
+      : undefined
+    expect(pass).toEqual({ ok: true })
+    expect(innerCalled).toBe(1)
   })
 })

@@ -29,6 +29,7 @@ import { finalAssistantText, parseSessionRecords } from '../lib/session/session-
 import { scoreBehaviorTrial, type BehaviorTrialVerdict } from '../lib/eval/behavior-eval-cases.ts'
 import type { BehaviorCorpusCase } from '../lib/eval/behavior-eval-corpus.ts'
 import { writeFailureTraceArtifact } from '../lib/eval/failure-trace.ts'
+import { buildDisableWebToolsPatch } from '../lib/eval/eval-isolation.ts'
 import type { VendorSdkClientModule } from './vendor-sdk-client.d.ts'
 
 const requireVendor = createRequire(import.meta.url)
@@ -560,6 +561,12 @@ export interface RunIsolatedPresetSessionOptions {
   readonly installVerifierMethods?: boolean
   readonly approveSignoff?: boolean
   readonly traceArtifactDir?: string
+  /** Default `true`: injects `DSH_COMPANY_BROWSER=off` so offline evals never launch Chromium. */
+  readonly disableBrowser?: boolean
+  /** Override `preset-<id>` full plugin list in a profile-local patch file to disable `tool-web`. */
+  readonly disableWebTools?: boolean
+  /** Stop waiting as soon as the lead session emits `turn/end` (prevents hanging on spawned subagents). */
+  readonly stopOnLeadTurnEnd?: boolean
 }
 
 export interface IsolatedPresetSessionArtifacts {
@@ -568,7 +575,52 @@ export interface IsolatedPresetSessionArtifacts {
   readonly sessionTree: SessionTreeSummary
   readonly finalText: string
   readonly leadHeaderAgentPreset: string | undefined
+  readonly leadToolCalls?: readonly string[]
+  readonly subagentsStarted?: readonly string[]
+  readonly finalTextTail?: string
+  readonly leadRecords: RawSessionRecord[]
+  readonly childEntries: ChildSessionEntry[]
 }
+
+export { buildDisableWebToolsPatch }
+
+function saveSanitizedEvalFailureTrace(params: {
+  readonly root: string
+  readonly traceArtifactDir: string | undefined
+  readonly caseId: string
+  readonly preset: string
+  readonly trialIndex: number
+  readonly model: string
+  readonly provider: string
+  readonly wallMs: number
+  readonly error: string
+  readonly closeError?: string | undefined
+  readonly sessionTree: SessionTreeSummary
+  readonly afterFiles: string[]
+  readonly finalText: string
+  readonly leadRecords: RawSessionRecord[]
+  readonly childEntries: ChildSessionEntry[]
+}): string {
+  const traceDir = params.traceArtifactDir ?? join(params.root, 'runtime/reports/eval/timeout-traces')
+  return writeFailureTraceArtifact({
+    traceDir,
+    caseId: params.caseId,
+    preset: params.preset,
+    trialIndex: params.trialIndex,
+    model: params.model,
+    provider: params.provider,
+    wallMs: params.wallMs,
+    error: params.error,
+    ...(params.closeError === undefined ? {} : { closeError: params.closeError }),
+    sessionTree: params.sessionTree,
+    afterFiles: params.afterFiles,
+    finalText: params.finalText,
+    leadRecords: params.leadRecords,
+    childEntries: params.childEntries,
+  })
+}
+
+export { saveSanitizedEvalFailureTrace }
 
 /**
  * Execute an isolated single-preset DSH-SDK prompt session in a canonical fresh tmpdir + `dsh-home`
@@ -592,12 +644,17 @@ export async function runIsolatedPresetSession({
   installVerifierMethods = false,
   approveSignoff = false,
   traceArtifactDir,
+  disableBrowser = true,
+  disableWebTools = false,
+  stopOnLeadTurnEnd = false,
 }: RunIsolatedPresetSessionOptions): Promise<IsolatedPresetSessionArtifacts> {
   const trialRoot = mkdtempSync(join(realpathSync(tmpdir()), 'dsh-ws-'))
   const trialWorkspace = join(trialRoot, 'workspace')
   const trialHome = join(trialRoot, 'dsh-home')
   const profileDir = join(trialHome, 'profiles', 'company-sdk')
+  const profilePkgPath = join(profileDir, 'package.json')
   const patchPath = join(trialRoot, 'session.patch.yml')
+  const disableWebPatchPath = join(profileDir, 'disable-web.patch.yml')
 
   try {
     mkdirSync(join(profileDir, 'node_modules'), { recursive: true })
@@ -609,7 +666,7 @@ export async function runIsolatedPresetSession({
       )
     }
     symlinkSync(join(root, 'packages/company-pack'), join(profileDir, 'node_modules/dsh-company-pack'))
-    writeFileSync(join(profileDir, 'package.json'), JSON.stringify({
+    writeFileSync(profilePkgPath, JSON.stringify({
       name: 'dsh-profile-company-sdk',
       private: true,
       dsh: {
@@ -633,6 +690,14 @@ export async function runIsolatedPresetSession({
         config: { default: preset },
       },
     ]))
+    const patches = [patchPath]
+    if (disableWebTools) {
+      const webPatch = buildDisableWebToolsPatch(root, preset, profilePkgPath)
+      if (webPatch !== undefined) {
+        writeFileSync(disableWebPatchPath, webPatch, 'utf8')
+        patches.push(disableWebPatchPath)
+      }
+    }
 
     const env: NodeJS.ProcessEnv = {
       ...process.env,
@@ -640,6 +705,7 @@ export async function runIsolatedPresetSession({
       DSH_COMPANY_HOME: trialWorkspace,
       DSH_TELEMETRY_DISABLED: '1',
       DSH_PERMISSION_MODE: 'workspace-write',
+      ...(disableBrowser ? { DSH_COMPANY_BROWSER: 'off' } : {}),
       ...(mockBaseUrl !== undefined && mockBaseUrl !== ''
         ? { DEEPSEEK_API_KEY: 'keyless-mock', DEEPSEEK_BASE_URL: mockBaseUrl }
         : {}),
@@ -649,7 +715,7 @@ export async function runIsolatedPresetSession({
     const harness = new DeepSeekHarness({
       dshBin: join(root, 'vendor/dsh/apps/cli/lib/bin.js'),
       profile: 'company-sdk',
-      patches: [patchPath],
+      patches,
       dshHome: trialHome,
       cwd: trialWorkspace,
       processCwd: trialWorkspace,
@@ -671,6 +737,8 @@ export async function runIsolatedPresetSession({
         : (typeof error === 'string' ? error : JSON.stringify(error))
     )
     let beforeSnapshot: Map<string, Buffer> | undefined
+    const observedLeadTools: string[] = []
+    const observedSubagentsStarted: string[] = []
     let runError: unknown
     let closeError: unknown
     try {
@@ -692,8 +760,52 @@ export async function runIsolatedPresetSession({
       await harness.start()
       beforeSnapshot = workspaceTree(trialWorkspace)
       const sessionId = harness.session().id
-      await harness.client.prompt(sessionId, [{ type: 'text', text: prompt }])
-      await harness.client.request('session/wait', { sessionId }, wallMs)
+      const liveLeadTools: string[] = []
+      const liveSubagentsStarted: string[] = []
+      if (stopOnLeadTurnEnd) {
+        const sub = harness.client.subscribeSessionTree(sessionId)
+        try {
+          await harness.client.prompt(sessionId, [{ type: 'text', text: prompt }])
+          const deadline = Date.now() + wallMs
+          while (true) {
+            const remaining = deadline - Date.now()
+            if (remaining <= 0) {
+              throw new Error(`Lead turn/end timed out after ${String(wallMs)}ms`)
+            }
+            let timer: NodeJS.Timeout | undefined
+            const notification = await Promise.race([
+              sub.next(),
+              new Promise<never>((_resolve, reject) => {
+                timer = setTimeout(() => {
+                  reject(new Error(`Lead turn/end timed out after ${String(wallMs)}ms`))
+                }, remaining)
+              }),
+            ]).finally(() => {
+              if (timer !== undefined) clearTimeout(timer)
+            })
+            if (notification.method === 'subagent.started') {
+              const childId = notification.params.childSessionId
+              const name = notification.params.name ?? notification.params.agentName ?? childId
+              if (typeof name === 'string' && name !== '') liveSubagentsStarted.push(name)
+              continue
+            }
+            if (notification.method !== 'session.event' || notification.params.sessionId !== sessionId) continue
+            const ev = notification.params.event
+            if (!isRecord(ev)) continue
+            if (ev.type === 'tool/call' && isRecord(ev.data) && typeof ev.data.name === 'string') {
+              liveLeadTools.push(ev.data.name)
+            }
+            if (ev.type === 'turn/end') break
+          }
+        } finally {
+          sub.close()
+        }
+      } else {
+        await harness.client.prompt(sessionId, [{ type: 'text', text: prompt }])
+        await harness.client.request('session/wait', { sessionId }, wallMs)
+      }
+      if (liveLeadTools.length > 0) observedLeadTools.push(...liveLeadTools)
+      if (liveSubagentsStarted.length > 0) observedSubagentsStarted.push(...liveSubagentsStarted)
     } catch (error: unknown) {
       runError = error
     } finally {
@@ -720,9 +832,9 @@ export async function runIsolatedPresetSession({
       const closeSuffix = closeError !== undefined ? ` [closeError=${formatUnknownError(closeError)}]` : ''
       let traceSuffix = ''
       try {
-        const traceDir = traceArtifactDir ?? join(root, 'runtime/reports/eval/timeout-traces')
-        const savedPath = writeFailureTraceArtifact({
-          traceDir,
+        const savedPath = saveSanitizedEvalFailureTrace({
+          root,
+          traceArtifactDir,
           caseId,
           preset,
           trialIndex,
@@ -754,7 +866,22 @@ export async function runIsolatedPresetSession({
     if (beforeSnapshot === undefined) {
       throw new Error('Isolated trial missing beforeSnapshot after successful run')
     }
-    return { beforeSnapshot, afterSnapshot, sessionTree, finalText, leadHeaderAgentPreset }
+    const derivedLeadTools = observedLeadTools.length > 0
+      ? observedLeadTools
+      : Object.keys(sessionTree.nodes[0]?.toolCallsByName ?? {})
+    const finalTextTail = finalText.slice(-400)
+    return {
+      beforeSnapshot,
+      afterSnapshot,
+      sessionTree,
+      finalText,
+      leadHeaderAgentPreset,
+      leadToolCalls: derivedLeadTools,
+      subagentsStarted: observedSubagentsStarted,
+      finalTextTail,
+      leadRecords,
+      childEntries,
+    }
   } finally {
     rmSync(trialRoot, { recursive: true, force: true })
   }
@@ -778,6 +905,10 @@ export async function runIsolatedSdkTrial({
   wallMs = 300_000,
   sourceDshHome,
   seedFiles,
+  traceArtifactDir,
+  disableBrowser = true,
+  disableWebTools = false,
+  stopOnLeadTurnEnd = false,
 }: {
   readonly root: string
   readonly behaviorCase: BehaviorCorpusCase
@@ -789,23 +920,39 @@ export async function runIsolatedSdkTrial({
   readonly wallMs?: number
   readonly sourceDshHome?: string | undefined
   readonly seedFiles?: Record<string, string> | undefined
+  readonly traceArtifactDir?: string | undefined
+  readonly disableBrowser?: boolean
+  readonly disableWebTools?: boolean
+  readonly stopOnLeadTurnEnd?: boolean
 }): Promise<BehaviorTrialVerdict> {
-  const { beforeSnapshot, afterSnapshot, sessionTree, finalText } = await runIsolatedPresetSession({
+  const effectiveProvider = provider ?? 'deepseek-official'
+  const {
+    beforeSnapshot,
+    afterSnapshot,
+    sessionTree,
+    finalText,
+    leadRecords,
+    childEntries,
+  } = await runIsolatedPresetSession({
     root,
     caseId: behaviorCase.case_id,
     preset: behaviorCase.preset,
     prompt: behaviorCase.prompt,
     trialIndex,
     model,
-    provider,
+    provider: effectiveProvider,
     reasoningEffort,
     mockBaseUrl,
     wallMs,
     sourceDshHome,
     seedFiles: seedFiles ?? behaviorCase.beforeFiles,
     approveSignoff: Boolean(behaviorCase.trajectorySpec.requiresSignoff),
+    disableBrowser,
+    disableWebTools,
+    stopOnLeadTurnEnd,
+    ...(traceArtifactDir === undefined ? {} : { traceArtifactDir }),
   })
-  return scoreBehaviorTrial({
+  const verdict = scoreBehaviorTrial({
     behaviorCase,
     beforeSnapshot,
     afterSnapshot,
@@ -813,4 +960,27 @@ export async function runIsolatedSdkTrial({
     finalText,
     trialIndex,
   })
+  if (verdict.outcome === 0) {
+    try {
+      saveSanitizedEvalFailureTrace({
+        root,
+        traceArtifactDir,
+        caseId: behaviorCase.case_id,
+        preset: behaviorCase.preset,
+        trialIndex,
+        model,
+        provider: effectiveProvider,
+        wallMs,
+        error: `outcome=0 Rc=${String(verdict.Rc)} Mb=${String(verdict.Mb)} tokens=${String(verdict.totalTokens)}`,
+        sessionTree,
+        afterFiles: [...afterSnapshot.keys()],
+        finalText,
+        leadRecords,
+        childEntries,
+      })
+    } catch {
+      // Non-fatal trace write error must not mask the verdict itself.
+    }
+  }
+  return verdict
 }

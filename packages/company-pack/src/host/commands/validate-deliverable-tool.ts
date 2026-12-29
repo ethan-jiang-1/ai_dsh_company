@@ -25,7 +25,7 @@ export function registerValidateDeliverableTool(ctx: Context, options: ValidateD
     text: tr,
     ...(options.contentDir === undefined ? {} : { contentDir: options.contentDir }),
   }
-  ctx.tools.register(defineCompanyHostTool({ tier: 'eng-and-ceo' }, defineTool({
+  ctx.tools.register(defineCompanyHostTool(ctx, { tier: 'all-company-roles', mutating: false }, defineTool({
     name: 'validate_deliverable',
     description: 'Read-only pre-flight for `present`: runs the same meta/PRD/requirements/delivery checks and returns the exact deny reasons with next fix steps. Call before presenting a deliverable; it never writes.',
     parameters: {

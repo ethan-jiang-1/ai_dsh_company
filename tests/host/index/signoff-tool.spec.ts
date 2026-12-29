@@ -622,4 +622,39 @@ describe('request_signoff 覆盖率补钉', () => {
       expect(res5.decision).toBe('allowed-once')
     })
   })
+
+  it('R4-W0：read-only 沙箱在触发 HITL 审批与写盘前即通过工厂强执拒写', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'signoff-ro-'))
+    const signal = new AbortController().signal
+    try {
+      mkdirSync(join(root, '.dsh-company'), { recursive: true })
+      const ctx = new Context()
+      let captured: { execute(args: unknown, exec: unknown): Promise<{ decision: string; note: string }> } | undefined
+      let approvalCalls = 0
+      provideTypedService(ctx, 'sandboxPolicy', { resolve: () => ({ mode: 'read-only' }) })
+      provideTypedService(ctx, 'tools', {
+        register: (def: { name: string; execute(args: unknown, exec: unknown): Promise<{ decision: string; note: string }> }) => {
+          if (def.name === 'request_signoff') captured = def
+          return () => {}
+        },
+      })
+      provideTypedService(ctx, 'approval', {
+        request: async () => {
+          approvalCalls += 1
+          return 'allowed-once'
+        },
+      })
+      registerSignoffTool(ctx, { workspace: root })
+      const res = await captured!.execute(
+        { line: 'Margin line', summary: 'Approve below margin floor' },
+        { agent: { ctx, session: { id: 'root-cfo', header: { cwd: root } } }, signal },
+      )
+      expect(res.decision).toBe('unavailable')
+      expect(res.note).toMatch(/只读沙箱|read-only/iu)
+      expect(approvalCalls).toBe(0)
+      expect(existsSync(join(root, '.dsh-company/signoffs'))).toBe(false)
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
 })

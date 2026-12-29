@@ -5,7 +5,8 @@
 > [surface-single-source](../../notes/implemented/architecture/2026-11-09-delegation-surface-single-source.md) · [dsh-022-delegation-unification](../../notes/implemented/architecture/2026-12-06-dsh-022-slice2-delegation-unification.md) ·
 > [coo-cfo-delegation](../../notes/implemented/feature/2026-11-10-coo-cfo-delegation.md) · [taskbook](../../notes/implemented/feature/2026-11-10-team-role-packet-taskbook.md) ·
 > [seat-single-source](../../notes/implemented/architecture/2026-11-11-capability-seat-single-source.md) · [contract-truth](../../notes/implemented/architecture/2026-11-11-delegation-contract-truth.md) ·
-> [policy-scoped](../../notes/implemented/architecture/2026-11-11-delegation-policy-capability-scoped.md) · [seat-matrix](../../notes/implemented/architecture/2026-11-11-seat-matrix-team-collaboration.md) · [spawn-depth](../../notes/implemented/architecture/2026-11-11-seat-spawn-depth.md)；
+> [policy-scoped](../../notes/implemented/architecture/2026-11-11-delegation-policy-capability-scoped.md) · [seat-matrix](../../notes/implemented/architecture/2026-11-11-seat-matrix-team-collaboration.md) · [spawn-depth](../../notes/implemented/architecture/2026-11-11-seat-spawn-depth.md) ·
+> [r4-w0](../../notes/implemented/architecture/2026-12-29-r4-enforcing-host-tools-layer1-and-eval-isolation.md)；
 > **否决** = [不发布 worker-workflow](../../notes/rejected/feature/2026-11-09-worker-workflow-profile.md)。
 
 ## 0. 一句话

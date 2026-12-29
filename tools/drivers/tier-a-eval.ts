@@ -8,7 +8,7 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { repositoryRoot as ROOT } from '../lib/core/repository-layout.ts'
 import { evaluateTierAProbe, TIER_A_CASES } from '../lib/eval/tier-a-cases.ts'
-import { runIsolatedPresetSession } from './sdk-eval-driver.ts'
+import { runIsolatedPresetSession, saveSanitizedEvalFailureTrace } from './sdk-eval-driver.ts'
 
 async function main(): Promise<void> {
   const filterArg = process.argv.find(arg => arg.startsWith('--cases='))?.slice('--cases='.length)
@@ -29,6 +29,9 @@ async function main(): Promise<void> {
         wallMs: probe.wallMs,
         sourceDshHome,
         seedFiles: { ...probe.seedFiles },
+        disableBrowser: true,
+        disableWebTools: Boolean(probe.isolateLeadTurn),
+        stopOnLeadTurnEnd: Boolean(probe.isolateLeadTurn),
       })
       const writtenFiles: string[] = []
       for (const [rel, afterBuf] of artifacts.afterSnapshot.entries()) {
@@ -38,11 +41,33 @@ async function main(): Promise<void> {
       const toolCalls = artifacts.sessionTree.nodes.flatMap(node =>
         Object.keys(node.toolCallsByName),
       )
+      const leadToolCalls = artifacts.leadToolCalls ?? []
       const verdict = evaluateTierAProbe(probe, {
         toolCalls,
         writtenFiles,
         totalToolCalls: artifacts.sessionTree.totals.toolCalls,
+        leadToolCalls,
+        finalTextTail: artifacts.finalTextTail ?? '',
       })
+      let tracePath: string | undefined
+      if (!verdict.pass) {
+        tracePath = saveSanitizedEvalFailureTrace({
+          root: ROOT,
+          traceArtifactDir: undefined,
+          caseId: probe.id,
+          preset: probe.preset,
+          trialIndex: 0,
+          model: process.env.DSH_MODEL ?? 'deepseek-chat',
+          provider: 'deepseek-official',
+          wallMs: probe.wallMs,
+          error: `tier-a-fail: ${verdict.reasons.join('; ')}`,
+          sessionTree: artifacts.sessionTree,
+          afterFiles: [...artifacts.afterSnapshot.keys()],
+          finalText: artifacts.finalText,
+          leadRecords: artifacts.leadRecords,
+          childEntries: artifacts.childEntries,
+        })
+      }
       const row = {
         id: probe.id,
         preset: probe.preset,
@@ -51,10 +76,14 @@ async function main(): Promise<void> {
         elapsedMs: Date.now() - started,
         steps: artifacts.sessionTree.totals.steps,
         toolCalls: artifacts.sessionTree.totals.toolCalls,
+        leadToolCalls,
+        subagentsStarted: artifacts.subagentsStarted ?? [],
+        finalTextTail: artifacts.finalTextTail ?? '',
         toolErrors: artifacts.sessionTree.totals.toolErrors,
         inTok: artifacts.sessionTree.totals.inTok,
         outTok: artifacts.sessionTree.totals.outTok,
         writtenFiles,
+        ...(tracePath === undefined ? {} : { tracePath }),
       }
       results.push(row)
       console.log(JSON.stringify(row))

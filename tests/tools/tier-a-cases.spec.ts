@@ -31,5 +31,14 @@ describe('tier-a atomic eval probes', () => {
     expect(bad.reasons).toContain('tool-call-budget-exceeded:20>14')
     expect(bad.reasons.some(r => r.startsWith('forbidden-write:'))).toBe(true)
     expect(bad.reasons.some(r => r.startsWith('missing-required-write:'))).toBe(true)
+
+    // R4-W0: isolateLeadTurn prefers leadToolCalls over aggregated subagent toolCalls
+    expect(initCase.isolateLeadTurn).toBe(true)
+    expect(evaluateTierAProbe(initCase, {
+      toolCalls: ['init_motion', 'vp_cmo', 'web_search'],
+      leadToolCalls: ['init_motion'],
+      writtenFiles: ['.dsh-company/deliverables/2026-12-29-diag-probe/meta.md'],
+      totalToolCalls: 2,
+    }).reasons).toContain('missing-required-tool:vp_cmo')
   })
 })

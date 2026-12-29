@@ -5,6 +5,8 @@ Status: implemented
 > Owns: `packages/company-pack/src/host/shared/company-host-tool.ts`
 > Pin: `tests/host/index/host-composition.spec.ts`
 > Supersedes: 无
+>
+> 注：部分被 [2026-12-29-r4-enforcing-host-tools-layer1-and-eval-isolation.md](./2026-12-29-r4-enforcing-host-tools-layer1-and-eval-isolation.md) 取代（工厂运行期强执 `execute()`、`validate_deliverable` 全公司角色、全 `outcome === 0` 留证）。
 
 ## 问题
 

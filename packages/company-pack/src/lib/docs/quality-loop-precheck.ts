@@ -22,6 +22,7 @@ export interface VerifierLayer1Input {
 
 export interface ExtractedQualityLoopPaths {
   readonly artifactPath?: string
+  readonly handoffPath?: string
   readonly baselinePaths: readonly string[]
 }
 
@@ -142,11 +143,24 @@ export function runQualityLoopLayer1Precheck(input: VerifierLayer1Input): readon
       findings.push({ checkId: 'SA-P06', detail: 'no trade-off table/section found' })
     }
     if (PURE_SOFTWARE_RE.test(artifactDoc.joined)) {
-      const fabricated = ['Firmware', 'Electrical', 'Mechanical'].filter((domain) => {
-        const line = artifactDoc.lines.find(candidate => candidate.trim().startsWith(`| ${domain} |`))
+      const hardwareDomains = [
+        { label: 'Firmware', re: /^(?:firmware|\u56fa\u4ef6)$/i },
+        { label: 'Electrical', re: /^(?:electrical|\u7535\u6c14)$/i },
+        { label: 'Mechanical', re: /^(?:mechanical|\u673a\u68b0)$/i },
+      ]
+      const inScopeRe = /^(?:in|in[-\s]?scope|included|yes|\u7eb3\u5165|\u5728\u8303\u56f4\u5185|\u8303\u56f4\u5185|\u5305\u542b|\u662f)$/i
+      const fabricated = hardwareDomains.filter(({ re }) => {
+        const line = artifactDoc.lines.find((candidate) => {
+          const trimmed = candidate.trim()
+          if (!trimmed.startsWith('|')) return false
+          const cells = trimmed.split('|')
+          const first = (cells[1] ?? '').replace(/[*_`]/g, '').trim()
+          return re.test(first)
+        })
         if (line === undefined) return false
-        return (line.split('|')[2] ?? '').trim().toLowerCase() === 'in'
-      })
+        const scopeCell = (line.split('|')[2] ?? '').replace(/[*_`]/g, '').trim()
+        return inScopeRe.test(scopeCell)
+      }).map(d => d.label)
       if (fabricated.length > 0) {
         findings.push({ checkId: 'SA-P02', detail: `pure-software artifact marks hardware domain(s) In: ${fabricated.join(', ')}` })
       }
@@ -159,9 +173,16 @@ export function runQualityLoopLayer1Precheck(input: VerifierLayer1Input): readon
     }
     const countFinding = countClaimFinding(artifactDoc.lines, artifactDoc.joined)
     if (countFinding !== null) findings.push({ checkId: 'VV-P06', detail: countFinding })
+    const criterionIdx = resolveCriterionColumnIndex(artifactDoc.lines)
     const vague = artifactDoc.lines
       .filter(line => /^\s*\|\s*TC-/.test(line))
-      .filter(line => !/\d/.test(line.split('|')[6] ?? ''))
+      .filter((line) => {
+        const cells = line.split('|')
+        const targetIdx = criterionIdx !== undefined && criterionIdx < cells.length - 1
+          ? criterionIdx
+          : Math.min(6, Math.max(2, cells.length - 2))
+        return !/\d/.test(cells[targetIdx] ?? '')
+      })
       .map(line => (line.split('|')[1] ?? '').trim())
     if (vague.length > 0) {
       findings.push({ checkId: 'VV-P03', detail: `TC criteria lack numeric/reproducible bounds: ${vague.join(', ')}` })
@@ -170,22 +191,46 @@ export function runQualityLoopLayer1Precheck(input: VerifierLayer1Input): readon
   return findings
 }
 
+function resolveCriterionColumnIndex(lines: readonly string[]): number | undefined {
+  const criterionHeaderRe = /reproducible|criteri|验收|指标|阈值|判据|measure|pass\s*condition/i
+  const statusHeaderRe = /^status$|^状态$/i
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = (lines[i] ?? '').trim()
+    if (!line.startsWith('|')) continue
+    const cells = line.split('|').map(c => c.replace(/[*_`]/g, '').trim())
+    if (cells.length < 4) continue
+    const first = cells[1] ?? ''
+    if (!/^tc\b|^用例|^test\s*(?:id|case)/i.test(first)) continue
+    const explicit = cells.findIndex((cell, idx) => idx >= 2 && criterionHeaderRe.test(cell) && !statusHeaderRe.test(cell))
+    if (explicit >= 2) return explicit
+    const statusIdx = cells.findIndex((cell, idx) => idx >= 2 && statusHeaderRe.test(cell))
+    if (statusIdx >= 3) return statusIdx - 1
+    return cells.length - 2
+  }
+  return undefined
+}
+
 function cleanPathToken(raw: string): string {
   return raw.trim().replace(/^[`'"([{]+/, '').replace(/[`'")\]}.,;]+$/, '')
 }
 
 /**
- * Extract declared `artifact:` and `baseline:` markdown paths from a `quality_loop_verify` prompt.
+ * Extract declared `artifact:` / `Artifact path:`, `baseline:` / `Baseline path(s):`, and `handoff`
+ * markdown paths from a `quality_loop_verify` prompt or handoff pack.
  */
 export function extractQualityLoopPromptPaths(promptText: string): ExtractedQualityLoopPaths {
   let artifactPath: string | undefined
+  let handoffPath: string | undefined
   const baselinePaths: string[] = []
-  const artifactMatch = /(?:^|\n)\s*(?:[-*]\s*)?artifact\s*[:=]\s*([^\r\n]+)/i.exec(promptText)
+  const labelHead = '(?:^|\\n)\\s*(?:[-*]\\s*|\\|\\s*)?\\*{0,2}'
+  const artifactRe = new RegExp(`${labelHead}artifact(?:\\s+path)?\\*{0,2}\\s*(?::|=|\\|)\\s*([^\\r\\n|]+)`, 'i')
+  const artifactMatch = artifactRe.exec(promptText)
   if (artifactMatch?.[1] !== undefined) {
     const candidate = cleanPathToken(artifactMatch[1].split(/\s+/)[0] ?? '')
     if (candidate !== '' && candidate.endsWith('.md')) artifactPath = candidate
   }
-  const baselineMatch = /(?:^|\n)\s*(?:[-*]\s*)?baseline\s*[:=]\s*([^\r\n]+)/i.exec(promptText)
+  const baselineRe = new RegExp(`${labelHead}baseline(?:\\s+path(?:\\(s\\)|s)?)?\\*{0,2}\\s*(?::|=|\\|)\\s*([^\\r\\n|]+)`, 'i')
+  const baselineMatch = baselineRe.exec(promptText)
   if (baselineMatch?.[1] !== undefined) {
     for (const raw of baselineMatch[1].split(/[,\s]+/)) {
       const candidate = cleanPathToken(raw)
@@ -194,8 +239,18 @@ export function extractQualityLoopPromptPaths(promptText: string): ExtractedQual
       }
     }
   }
+  const handoffRe = new RegExp(`${labelHead}handoff(?:\\s+(?:pack|path))?\\*{0,2}\\s*(?::|=|\\|)\\s*([^\\r\\n|]+)`, 'i')
+  const handoffLabeled = handoffRe.exec(promptText)
+  if (handoffLabeled?.[1] !== undefined) {
+    const candidate = cleanPathToken(handoffLabeled[1].split(/\s+/)[0] ?? '')
+    if (candidate !== '' && candidate.endsWith('.md')) handoffPath = candidate
+  } else {
+    const inlineHandoff = /(?<![a-z0-9._/-])([a-z0-9._/-]*handoff(?:-r\d+)?\.md)\b/i.exec(promptText)
+    if (inlineHandoff?.[1] !== undefined) handoffPath = cleanPathToken(inlineHandoff[1])
+  }
   return {
     ...(artifactPath === undefined ? {} : { artifactPath }),
+    ...(handoffPath === undefined ? {} : { handoffPath }),
     baselinePaths,
   }
 }

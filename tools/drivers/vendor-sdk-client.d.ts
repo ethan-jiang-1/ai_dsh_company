@@ -31,11 +31,22 @@ export interface VendorDeepSeekHarnessOptions {
   readonly env?: NodeJS.ProcessEnv
 }
 
+export interface VendorHarnessNotification {
+  readonly method: string
+  readonly params: Record<string, unknown>
+}
+
+export interface VendorNotificationSubscription {
+  next(): Promise<VendorHarnessNotification>
+  close(): void
+}
+
 export interface VendorHarnessClientInstance {
   start(): void
   onRequest(handler: (method: string, params: unknown) => Promise<unknown>): void
   prompt(sessionId: string, contentBlocks: readonly { readonly type: 'text'; readonly text: string }[]): Promise<string>
   request(method: string, params?: object, timeoutMs?: number): Promise<unknown>
+  subscribeSessionTree(sessionId: string): VendorNotificationSubscription
 }
 
 export interface VendorDeepSeekHarnessInstance {

@@ -327,8 +327,8 @@ export const HOST_CJK_RATCHET = new Map<string, number>([
   // 45（2026-12-14）：BUG-714 把 present 闸门 deny 回执全部成对化（zh+en，含最终 validation-failed 的标题/细则/页脚），并按盘根+slug 去重/空 drafts 校验新增成对句。
   // 47（2026-12-22）：BUG-930 deliveryMode 坏标量成对报错（zh+en）。
   ['packages/company-pack/src/host/commands/prd-gate.ts', 47],
-  // 14（2026-12-27）：收紧盈余（原 15，BUG-715 verdict 工具回执随公司语言）。
-  ['packages/company-pack/src/host/commands/verdict-hash-tool.ts', 14],
+  // 12（2026-12-29 R4-W0）：移除重复写闸守卫并收拢至 defineCompanyHostTool 后再收紧（原 14）。
+  ['packages/company-pack/src/host/commands/verdict-hash-tool.ts', 12],
   // 53（2026-12-04）：BUG-512 unsafe 路径/层报错提示成对化（zh+en）。
   // 59（2026-12-22）：BUG-930 deliveryMode/productType 坏标量成对报错（zh+en）。
   ['packages/company-pack/src/host/commands/req-command.ts', 59],

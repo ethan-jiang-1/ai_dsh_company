@@ -92,17 +92,28 @@ describe('init_motion tool — 分支补全', () => {
     expect(created.ok).toBe(true)
   })
 
-  it('R3 Wave 0 防线：只读沙箱 / 损坏 bundle / 非法 layers / 危险根 / tool-diet 全拒，brief 原子落盘', async () => {
-    // tool-diet 单源分档：init_motion 为 ceo-only，validate_deliverable 为 eng-and-ceo
+  it('R3/R4 Wave 0 防线：只读沙箱 / 损坏 bundle / 非法 layers / 危险根 / tool-diet / 精确 slug 重名', async () => {
+    // tool-diet 单源分档：init_motion 为 ceo-only，validate_deliverable 为 all-company-roles（support 仍全禁）
     expect(restrictedToolsForPreset('quality-loop-verifier')).toContain('init_motion')
     expect(restrictedToolsForPreset('quality-loop-verifier')).toContain('validate_deliverable')
     expect(restrictedToolsForPreset('worker-researcher')).toContain('init_motion')
     expect(restrictedToolsForPreset('worker-researcher')).toContain('validate_deliverable')
     expect(restrictedToolsForPreset('cfo')).toContain('init_motion')
-    expect(restrictedToolsForPreset('cfo')).toContain('validate_deliverable')
+    expect(restrictedToolsForPreset('cfo')).not.toContain('validate_deliverable')
+    expect(restrictedToolsForPreset('cmo')).not.toContain('validate_deliverable')
     expect(restrictedToolsForPreset('vp-eng')).toContain('init_motion')
     expect(restrictedToolsForPreset('vp-eng')).not.toContain('validate_deliverable')
     expect(restrictedToolsForPreset('ceo')).toEqual([])
+
+    // R4-W0: 既有 2026-12-29-foo-bar 不阻断新建 slug 'bar'，而 deliverables-archive/2026-12-29-baz 阻断 'baz'
+    const slugWs = mkdtempSync(join(tmpdir(), 'init-motion-slug-'))
+    dirs.push(slugWs)
+    mkdirSync(join(slugWs, '.dsh-company/deliverables/2026-12-29-foo-bar'), { recursive: true })
+    mkdirSync(join(slugWs, '.dsh-company/deliverables-archive/2026-12-29-baz'), { recursive: true })
+    const slugTool = setup()
+    const slugExec = { agent: { session: { id: 'ceo-1', header: { cwd: slugWs } } } }
+    expect((await slugTool.execute({ slug: 'bar', type: 'production', productType: 'business-software', kickoff: '2026-12-29' }, slugExec)).ok).toBe(true)
+    expect((await slugTool.execute({ slug: 'baz', type: 'production', productType: 'business-software', kickoff: '2026-12-29' }, slugExec)).errorCode).toBe('DUPLICATE_SLUG')
 
     // read-only 沙箱拒写
     const roWs = mkdtempSync(join(tmpdir(), 'init-motion-ro-'))

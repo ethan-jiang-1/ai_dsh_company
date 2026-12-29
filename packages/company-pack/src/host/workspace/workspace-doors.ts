@@ -11,7 +11,7 @@ import { doorsFromSessions } from '../../lib/presence/doors.ts'
 import { canonicalPath } from '../run-bundle/paths.ts'
 import { abortable } from '../../lib/shared/abortable.ts'
 import { rawSessionHeaderCwd, sessionHeaderAgentPreset } from '../../lib/shared/session-header.ts'
-import { sanitizeToolContentFinalizer } from '../fs/tool-output-sanitizer.ts'
+import { defineCompanyHostTool } from '../shared/company-host-tool.ts'
 
 /** 门投影需要的会话事实（api-session/added|removed|status + 冷会话回填 + agent-preset/selected 维护）。 */
 interface DoorFact {
@@ -208,7 +208,7 @@ export function registerWorkspaceDoors(ctx: Context): void {
     }
   }
 
-  ctx.tools.register(defineTool({
+  ctx.tools.register(defineCompanyHostTool(ctx, { tier: 'eng-and-ceo', mutating: false }, defineTool({
     name: 'workspace_doors',
     description: 'Show which role presets currently have root sessions (doors) open on this workspace. '
       + 'A duplicate warning means two or more sessions share the same preset — for example two CEO doors '
@@ -238,7 +238,6 @@ export function registerWorkspaceDoors(ctx: Context): void {
       },
       render: (_args, value) => [{ type: 'text', text: JSON.stringify(value) }],
     },
-    finalizeContent: sanitizeToolContentFinalizer,
     async execute(_args, exec) {
       if (exec.agent === undefined) {
         return { hasDuplicate: false, rows: [] }
@@ -270,5 +269,5 @@ export function registerWorkspaceDoors(ctx: Context): void {
         })),
       }
     },
-  }))
+  })))
 }

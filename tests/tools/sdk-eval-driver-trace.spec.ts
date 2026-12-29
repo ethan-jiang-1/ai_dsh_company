@@ -152,4 +152,32 @@ describe('sdk-eval-driver failure trace persistence (R3 Wave 0)', () => {
       drafts: [],
     })
   })
+
+  it('R4-W0: builds valid Cordis YAML patch disabling tool-web and pinning single-quoted baseUrl without touching vendor/dsh', async () => {
+    const { createRequire } = await import('node:module')
+    const { buildDisableWebToolsPatch } = await import('../../tools/lib/eval/eval-isolation.ts')
+    const requireVendor = createRequire(join(process.cwd(), 'vendor/dsh/package.json'))
+    const yaml = requireVendor('js-yaml') as {
+      load(src: string, opts?: { schema?: unknown }): unknown
+      DEFAULT_SCHEMA: { extend(types: unknown[]): unknown }
+      Type: new (tag: string, opts: { kind: string; construct: (data: unknown) => string }) => unknown
+    }
+    const schema = yaml.DEFAULT_SCHEMA.extend([
+      new yaml.Type('tag:yaml.org,2002:js', { kind: 'scalar', construct: (data: unknown) => String(data) }),
+    ])
+    const profilePkg = join(tmpdir(), "mock-profile's", 'package.json')
+    const patch = buildDisableWebToolsPatch(process.cwd(), 'ceo', profilePkg)
+    expect(patch).toBeDefined()
+    expect(patch).not.toMatch(/^- insert:/m)
+    expect(patch).not.toMatch(/new URL\([^)]*,\s*baseUrl\)/)
+    const parsed = yaml.load(patch!, { schema }) as Array<{
+      id: string
+      config: { plugins: Array<{ id: string; disabled?: boolean }> }
+    }>
+    expect(parsed).toHaveLength(1)
+    expect(parsed[0]?.id).toBe('preset-ceo')
+    const toolWeb = parsed[0]?.config.plugins.find(p => p.id === 'tool-web')
+    expect(toolWeb?.disabled).toBe(true)
+    expect(buildDisableWebToolsPatch(process.cwd(), 'nonexistent-preset', profilePkg)).toBeUndefined()
+  })
 })
