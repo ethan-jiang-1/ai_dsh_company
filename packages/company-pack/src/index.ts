@@ -302,8 +302,8 @@ export async function apply(ctx: Context, config: HostConfig = {}): Promise<void
   registerPrdCommand(ctx, { dataBlocked, ...blockedFields, workspace, language })
   // 交付闸门：present 前串联 `/prd check` + `/req check` + `/delivery check`（BUG-421；旧动议按 numbering 标记豁免）。
   registerPrdGate(ctx, { contentDir, text: (zhText, enText) => language.text(zhText, enText) })
-  registerValidateDeliverableTool(ctx, { contentDir })
-  registerInitMotionTool(ctx, { contentDir })
+  registerValidateDeliverableTool(ctx, { contentDir, workspace, language })
+  registerInitMotionTool(ctx, { contentDir, workspace, dataBlocked, ...blockedFields, language })
   // 工作区读围栏（BUG-429）：DSH 的 fs 沙箱只围写，公司角色的「不出工作区」得有人兑现。
   registerWorkspaceFence(ctx, { contentDir, workspace })
   registerDutyToolGuard(ctx, {

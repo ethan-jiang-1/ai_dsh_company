@@ -1,9 +1,11 @@
-import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
 import { afterEach, describe, expect, it } from 'vitest'
 import { registerInitMotionTool } from '../../../packages/company-pack/src/host/commands/init-motion-tool.ts'
+import { restrictedToolsForPreset } from '../../../packages/company-pack/src/host/delegation/tool-diet.ts'
+import { provideTypedService } from '../../support/typed-host-fixtures.ts'
 
 interface ToolDef {
   readonly name: string
@@ -70,7 +72,7 @@ describe('init_motion tool — 分支补全', () => {
     expect((await capturedBare!.execute({ slug: 'x1', type: 'production', productType: 'business-software' }, {})).errorCode).toBe('WORKSPACE_UNRESOLVED')
     registerInitMotionTool(ctx, { contentDir, workspace: ws })
     const tool = captured!
-    const created = await tool.execute({ slug: 'no-kickoff', type: 'production', productType: 'business-software', layers: ['L1', 'L2'] }, {})
+    const created = await tool.execute({ slug: 'no-kickoff', type: 'production', productType: 'business-software', layers: ['MRD', 'PRD'] }, {})
     expect(created.ok).toBe(true)
     const dirs2 = readdirSync(join(ws, '.dsh-company/deliverables'))
     expect(dirs2).toHaveLength(1)
@@ -87,5 +89,85 @@ describe('init_motion tool — 分支补全', () => {
     const tool = captured!
     const created = await tool.execute({ slug: 'default-content', type: 'production', productType: 'business-software', kickoff: '2026-12-28' }, { agent: { session: { id: 'ceo-1', header: {} } } })
     expect(created.ok).toBe(true)
+  })
+
+  it('R3 Wave 0 防线：只读沙箱 / 损坏 bundle / 非法 layers / 危险根 / tool-diet 全拒，brief 原子落盘', async () => {
+    // tool-diet 单源分档：init_motion 为 ceo-only，validate_deliverable 为 eng-and-ceo
+    expect(restrictedToolsForPreset('quality-loop-verifier')).toContain('init_motion')
+    expect(restrictedToolsForPreset('quality-loop-verifier')).toContain('validate_deliverable')
+    expect(restrictedToolsForPreset('worker-researcher')).toContain('init_motion')
+    expect(restrictedToolsForPreset('worker-researcher')).toContain('validate_deliverable')
+    expect(restrictedToolsForPreset('cfo')).toContain('init_motion')
+    expect(restrictedToolsForPreset('cfo')).toContain('validate_deliverable')
+    expect(restrictedToolsForPreset('vp-eng')).toContain('init_motion')
+    expect(restrictedToolsForPreset('vp-eng')).not.toContain('validate_deliverable')
+    expect(restrictedToolsForPreset('ceo')).toEqual([])
+
+    // read-only 沙箱拒写
+    const roWs = mkdtempSync(join(tmpdir(), 'init-motion-ro-'))
+    dirs.push(roWs)
+    let roTool: ToolDef | undefined
+    const roCtx = new Context()
+    provideTypedService(roCtx, 'sandboxPolicy', { resolve: () => ({ mode: 'read-only' }) })
+    Object.assign(roCtx, {
+      tools: { register(def: ToolDef) { if (def.name === 'init_motion') roTool = def; return () => {} } },
+    })
+    registerInitMotionTool(roCtx, { contentDir })
+    const roRes = await roTool!.execute(
+      { slug: 'ro-attempt', type: 'production', productType: 'business-software' },
+      { agent: { session: { id: 'ceo-1', header: { cwd: roWs } } } },
+    )
+    expect(roRes.ok).toBe(false)
+    expect(roRes.errorCode).toBe('READ_ONLY_SANDBOX')
+    expect(existsSync(join(roWs, '.dsh-company/deliverables'))).toBe(false)
+
+    // 损坏 bundle.json 拒写（WRITE_PAUSED）
+    const corruptWs = mkdtempSync(join(tmpdir(), 'init-motion-corrupt-'))
+    dirs.push(corruptWs)
+    mkdirSync(join(corruptWs, '.dsh-company'), { recursive: true })
+    writeFileSync(join(corruptWs, '.dsh-company/bundle.json'), '{not-json')
+    const tool = setup()
+    const corruptRes = await tool.execute(
+      { slug: 'corrupt-attempt', type: 'production', productType: 'business-software' },
+      { agent: { session: { id: 'ceo-1', header: { cwd: corruptWs } } } },
+    )
+    expect(corruptRes.ok).toBe(false)
+    expect(corruptRes.errorCode).toBe('WRITE_PAUSED')
+    expect(existsSync(join(corruptWs, '.dsh-company/deliverables'))).toBe(false)
+
+    // 非法 layers（business-software 不支持 SyRS）→ INVALID_LAYERS 且零半成品目录
+    const layerWs = mkdtempSync(join(tmpdir(), 'init-motion-layer-'))
+    dirs.push(layerWs)
+    const layerRes = await tool.execute(
+      { slug: 'bad-layers', type: 'production', productType: 'business-software', layers: ['SyRS'] },
+      { agent: { session: { id: 'ceo-1', header: { cwd: layerWs } } } },
+    )
+    expect(layerRes.ok).toBe(false)
+    expect(layerRes.errorCode).toBe('INVALID_LAYERS')
+    expect(existsSync(join(layerWs, '.dsh-company/deliverables'))).toBe(false)
+
+    // 危险根 `/` 拒写
+    const rootRes = await tool.execute(
+      { slug: 'root-attempt', type: 'production', productType: 'business-software' },
+      { agent: { session: { id: 'ceo-1', header: { cwd: '/' } } } },
+    )
+    expect(rootRes.ok).toBe(false)
+    expect(rootRes.errorCode).toBe('WORKSPACE_UNRESOLVED')
+
+    // 可选 brief 原子写入 drafts/ceo.md
+    const okRes = await tool.execute(
+      {
+        slug: 'with-brief',
+        type: 'production',
+        productType: 'business-software',
+        layers: ['MRD', 'PRD'],
+        kickoff: '2026-12-29',
+        brief: '# CEO brief\n\n## Goal\nShip diagnostic addon.',
+      },
+      { agent: { session: { id: 'ceo-1', header: { cwd: layerWs } } } },
+    )
+    expect(okRes.ok).toBe(true)
+    const briefPath = join(layerWs, '.dsh-company/deliverables/2026-12-29-with-brief/drafts/ceo.md')
+    expect(readFileSync(briefPath, 'utf8')).toContain('Ship diagnostic addon.')
   })
 })

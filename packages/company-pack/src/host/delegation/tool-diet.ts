@@ -18,8 +18,9 @@ import { isSupportPreset } from '../../lib/delegation/delegation-surface.ts'
 import { companyLogger, recordCompanySessionTrace } from '../logging/host-observability.ts'
 import { composedPresetOf } from '../prompt/handbook.ts'
 import { injectEachAgent } from '../run-bundle/for-each-agent.ts'
+import { deniedCompanyToolsForPreset } from '../shared/company-host-tool.ts'
 
-const NON_ENG_OPERATING_DENY: readonly string[] = [
+const NON_ENG_BUILTIN_DENY: readonly string[] = [
   'session_event_read',
   'session_event_search',
   'session_event_trace',
@@ -28,18 +29,16 @@ const NON_ENG_OPERATING_DENY: readonly string[] = [
   'get_goal',
   'update_goal',
   'cordis_inspect',
-  'workspace_doors',
-  'quality_loop_verdict_hash',
 ]
 
-const VP_ENG_DENY: readonly string[] = [
+const VP_ENG_BUILTIN_DENY: readonly string[] = [
   'create_goal',
   'get_goal',
   'update_goal',
   'cordis_inspect',
 ]
 
-const SUPPORT_DENY: readonly string[] = [
+const SUPPORT_BUILTIN_DENY: readonly string[] = [
   'session_event_read',
   'session_event_search',
   'session_event_trace',
@@ -48,11 +47,7 @@ const SUPPORT_DENY: readonly string[] = [
   'get_goal',
   'update_goal',
   'cordis_inspect',
-  'workspace_doors',
-  'cultivation_propose',
-  'request_signoff',
   'present',
-  'quality_loop_verdict_hash',
   'team_task_create',
   'team_task_list',
   'team_task_get',
@@ -85,16 +80,17 @@ export function restrictedToolsForPreset(
   restrictableNames?: ReadonlySet<string>,
 ): readonly string[] {
   if (preset === undefined || preset === 'ceo') return []
-  let candidates: readonly string[]
-  if (isSupportPreset(preset)) candidates = SUPPORT_DENY
-  else if (NON_ENG_ROLES.has(preset)) candidates = NON_ENG_OPERATING_DENY
-  else if (preset === 'vp-eng') candidates = VP_ENG_DENY
+  let builtins: readonly string[]
+  if (isSupportPreset(preset)) builtins = SUPPORT_BUILTIN_DENY
+  else if (NON_ENG_ROLES.has(preset)) builtins = NON_ENG_BUILTIN_DENY
+  else if (preset === 'vp-eng') builtins = VP_ENG_BUILTIN_DENY
   else return []
 
+  const candidates = [...new Set([...builtins, ...deniedCompanyToolsForPreset(preset)])]
   const filtered = restrictableNames === undefined
-    ? [...candidates]
+    ? candidates
     : candidates.filter(name => restrictableNames.has(name))
-  return [...filtered].sort()
+  return filtered.sort()
 }
 
 /**

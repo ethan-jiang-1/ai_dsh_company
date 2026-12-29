@@ -22,6 +22,8 @@ import { StartupOptionsWatch } from '../../../packages/company-pack/src/host/sta
 import { readStartupSettings } from '../../../packages/company-pack/src/host/startup/startup-store.ts'
 import * as bootstrapModule from '../../../packages/company-pack/src/host/run-bundle/bootstrap.ts'
 import { readCollaborationInboxState } from '../../../packages/company-pack/src/host/company-node/collaboration-inbox-store.ts'
+import { HOST_TOOL_TIERS } from '../../../packages/company-pack/src/host/shared/company-host-tool.ts'
+import { restrictedToolsForPreset } from '../../../packages/company-pack/src/host/delegation/tool-diet.ts'
 import { createTempEnv, type TempEnv } from '../../support/temp-env.ts'
 import { provideTypedService } from '../../support/typed-host-fixtures.ts'
 
@@ -76,6 +78,17 @@ describe('Host 真实组合：注册面、dispose 与无会话守卫（R3-11）'
     await wait()
     expect([...tools.keys()].sort()).toEqual(['cultivation_propose', 'init_motion', 'quality_loop_verdict_hash', 'request_signoff', 'validate_deliverable', 'workspace_doors'])
     expect([...commands.keys()].sort()).toEqual(['company-diagnostics', 'company-settings', 'cultivation', 'deliverables', 'delivery', 'prd', 'req'])
+    // R3 Wave 0 (I1): every registered host tool MUST be declared in HOST_TOOL_TIERS and gated by tool-diet.
+    const registeredTools = [...tools.keys()].sort()
+    expect(registeredTools).toEqual(Object.keys(HOST_TOOL_TIERS).sort())
+    for (const supportPreset of ['quality-loop-verifier', 'worker-researcher'] as const) {
+      const denied = new Set(restrictedToolsForPreset(supportPreset))
+      for (const toolName of registeredTools) {
+        if (HOST_TOOL_TIERS[toolName] !== 'support-allowed') {
+          expect(denied.has(toolName), `${toolName} must be denied for ${supportPreset}`).toBe(true)
+        }
+      }
+    }
     await ctx.fiber.dispose()
   })
 

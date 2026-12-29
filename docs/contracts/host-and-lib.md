@@ -1,6 +1,6 @@
 # Host 与共享纯逻辑架构（`src/host/` + `src/lib/`）
 
-> 改 host/lib 时读。上游 = [architecture.md](../architecture.md)；模块 = [src](../../packages/company-pack/src/README.md) · [host](../../packages/company-pack/src/host/README.md)。
+> 改 host/lib 时读。上游 = [architecture](../architecture.md) · [src](../../packages/company-pack/src/README.md) · [host](../../packages/company-pack/src/host/README.md)。
 > [v65](../../notes/implemented/feature/2026-12-06-v65-slice3-dual-gate-decision-desk-resilience-and-dossier.md) ·
 > [slug](../../notes/implemented/architecture/2026-11-10-command-slug-boundary.md) ·
 > [delivery](../../notes/implemented/feature/2026-11-11-delivery-check-v2.md) ·
@@ -9,7 +9,7 @@
 > [fuzz](../../notes/implemented/architecture/2026-11-23-fuzz-bounded-differential-guards.md) ·
 > [l1](../../notes/implemented/architecture/2026-12-23-l1-structural-subtraction-and-legacy-deletion.md) ·
 > [schema](../../notes/implemented/architecture/2026-12-26-left-end-schema-single-source-and-write-safety.md) ·
-> [w1](../../notes/implemented/architecture/2026-12-28-wave1-client-host-seam-deepening.md)。
+> [w1](../../notes/implemented/architecture/2026-12-28-wave1-client-host-seam-deepening.md) · [r3-w0](../../notes/implemented/architecture/2026-12-29-r3-host-tool-factory-and-trace.md)。
 
 ## 1. 分层与依赖方向
 
@@ -57,7 +57,6 @@ packages/company-pack/src/index.ts      ← 唯一 host 入口（只导出 apply
 ## 4. 关键不变量
 
 - **不写死用户盘事实**：`content/` 为只读源，`.dsh-company/` 只补缺不覆盖（[bootstrap-payload](../../notes/implemented/architecture/2026-11-20-bootstrap-plan-payload-contract.md)）；方法层与 `presented` 账本留 `$DSH_HOME/company/`（[data-model.md](./data-model.md)）。
-- **无证/坏盘零写入**：无盘时 `dataBlocked` 全阻断；次盘 `bundle.json` 损坏/高版本按[目标闸门](../../notes/implemented/architecture/2026-12-13-session-root-anchor-and-secondary-write-gate.md)拒写（`cultivation`/`verdict-hash` 同锚）。
-- **公司会话不出区**：读限锚点/白名单（`content/`+`presets/` / 方法 / 附件 / wiki），duty 限锚点+公开面；外置 wiki 逐文件 read，禁目录级 `glob`/`grep`；写与 `cd` 限锚点内（[duty](../../notes/implemented/architecture/2026-12-18-duty-session-boundary.md) · [disk](../../notes/implemented/architecture/2026-12-18-company-disk-independence-gate.md)）。
-- **实时 preset 重挂**：`injectEachAgent` 随 'tools/change' 重挂（[recompose](../../notes/implemented/architecture/2026-12-05-inject-each-agent-live-recompose.md)）。
-- **双编译面**：`src/{index.ts,host/,lib/}` → `lib/index.js`（[bootstrap.md](../guides/bootstrap.md)）。
+- **无证/坏盘零写入**：无盘时 `dataBlocked` 全阻断；次盘 `bundle.json` 损坏/高版本按[闸门](../../notes/implemented/architecture/2026-12-13-session-root-anchor-and-secondary-write-gate.md)拒写。
+- **公司会话不出区**：读限锚点/白名单（`content/`+`presets/` / 方法 / 附件 / wiki），duty 限锚点+公开面；外置 wiki 逐文件 read，禁目录级 `glob`/`grep`；写/`cd` 限锚点内（[duty](../../notes/implemented/architecture/2026-12-18-duty-session-boundary.md) · [disk](../../notes/implemented/architecture/2026-12-18-company-disk-independence-gate.md)）。
+- **实时重挂**：`injectEachAgent` 随 `tools/change` 重挂（[recompose](../../notes/implemented/architecture/2026-12-05-inject-each-agent-live-recompose.md)）；双编译面 → `lib/index.js`（[bootstrap](../guides/bootstrap.md)）。

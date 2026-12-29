@@ -28,6 +28,7 @@ import { summarizeSessionTree, type ChildSessionEntry, type SessionTreeSummary }
 import { finalAssistantText, parseSessionRecords } from '../lib/session/session-evidence.ts'
 import { scoreBehaviorTrial, type BehaviorTrialVerdict } from '../lib/eval/behavior-eval-cases.ts'
 import type { BehaviorCorpusCase } from '../lib/eval/behavior-eval-corpus.ts'
+import { writeFailureTraceArtifact } from '../lib/eval/failure-trace.ts'
 import type { VendorSdkClientModule } from './vendor-sdk-client.d.ts'
 
 const requireVendor = createRequire(import.meta.url)
@@ -471,14 +472,26 @@ function readJsonlRecords(filePath: string): RawSessionRecord[] {
   return parseSessionRecords(raw).filter(record => !Array.isArray(record))
 }
 
-function readTrialSessionTree(dshHome: string, workspaceDir: string): {
+interface RawTrialSessionBundle {
   sessionTree: SessionTreeSummary
   finalText: string
   leadHeaderAgentPreset: string | undefined
-} {
+  leadRecords: RawSessionRecord[]
+  childEntries: ChildSessionEntry[]
+}
+
+function readTrialSessionTree(dshHome: string, workspaceDir: string): RawTrialSessionBundle {
   const slug = sessionStoreKey(workspaceDir)
   const slugDir = join(dshHome, 'sessions', slug)
-  if (!existsSync(slugDir)) return { sessionTree: summarizeSessionTree([], []), finalText: '', leadHeaderAgentPreset: undefined }
+  if (!existsSync(slugDir)) {
+    return {
+      sessionTree: summarizeSessionTree([], []),
+      finalText: '',
+      leadHeaderAgentPreset: undefined,
+      leadRecords: [],
+      childEntries: [],
+    }
+  }
   const entries = readdirSync(slugDir, { withFileTypes: true }).filter(e => e.isDirectory())
   let leadRecords: RawSessionRecord[] = []
   let leadHeaderAgentPreset: string | undefined
@@ -505,8 +518,11 @@ function readTrialSessionTree(dshHome: string, workspaceDir: string): {
     sessionTree: summarizeSessionTree(leadRecords, childEntries),
     finalText: finalAssistantText(leadRecords),
     leadHeaderAgentPreset,
+    leadRecords,
+    childEntries,
   }
 }
+
 
 function copyDirSync(srcDir: string, dstDir: string): void {
   if (!existsSync(srcDir)) return
@@ -543,6 +559,7 @@ export interface RunIsolatedPresetSessionOptions {
   readonly seedFiles?: Record<string, string>
   readonly installVerifierMethods?: boolean
   readonly approveSignoff?: boolean
+  readonly traceArtifactDir?: string
 }
 
 export interface IsolatedPresetSessionArtifacts {
@@ -561,8 +578,10 @@ export interface IsolatedPresetSessionArtifacts {
  */
 export async function runIsolatedPresetSession({
   root,
+  caseId,
   preset,
   prompt,
+  trialIndex = 0,
   model = 'deepseek-chat',
   provider = 'deepseek-official',
   reasoningEffort,
@@ -572,6 +591,7 @@ export async function runIsolatedPresetSession({
   seedFiles = {},
   installVerifierMethods = false,
   approveSignoff = false,
+  traceArtifactDir,
 }: RunIsolatedPresetSessionOptions): Promise<IsolatedPresetSessionArtifacts> {
   const trialRoot = mkdtempSync(join(realpathSync(tmpdir()), 'dsh-ws-'))
   const trialWorkspace = join(trialRoot, 'workspace')
@@ -640,7 +660,7 @@ export async function runIsolatedPresetSession({
         answers: req.questions.map(q => ({ id: q.id, selected: [] })),
       }),
       ...(reasoningEffort !== undefined && reasoningEffort !== '' ? { reasoningEffort } : {}),
-      initializeTimeoutMs: 30_000,
+      initializeTimeoutMs: 60_000,
       requestTimeoutMs: wallMs,
       env,
     })
@@ -688,14 +708,43 @@ export async function runIsolatedPresetSession({
       }
     }
     const afterSnapshot = workspaceTree(trialWorkspace)
-    const { sessionTree, finalText, leadHeaderAgentPreset } = readTrialSessionTree(trialHome, trialWorkspace)
+    const {
+      sessionTree,
+      finalText,
+      leadHeaderAgentPreset,
+      leadRecords,
+      childEntries,
+    } = readTrialSessionTree(trialHome, trialWorkspace)
     if (runError !== undefined) {
       const baseMsg = formatUnknownError(runError)
       const closeSuffix = closeError !== undefined ? ` [closeError=${formatUnknownError(closeError)}]` : ''
+      let traceSuffix = ''
+      try {
+        const traceDir = traceArtifactDir ?? join(root, 'runtime/reports/eval/timeout-traces')
+        const savedPath = writeFailureTraceArtifact({
+          traceDir,
+          caseId,
+          preset,
+          trialIndex,
+          model,
+          provider,
+          wallMs,
+          error: baseMsg,
+          ...(closeError === undefined ? {} : { closeError: formatUnknownError(closeError) }),
+          sessionTree,
+          afterFiles: [...afterSnapshot.keys()],
+          finalText,
+          leadRecords,
+          childEntries,
+        })
+        traceSuffix = ` [trace: ${savedPath}]`
+      } catch (traceErr: unknown) {
+        traceSuffix = ` [traceError=${formatUnknownError(traceErr)}]`
+      }
       const telemetry = `[trial snapshot: nodes=${String(sessionTree.nodes.length)} `
         + `turns=${String(sessionTree.totals.turns)} steps=${String(sessionTree.totals.steps)} `
         + `toolCalls=${String(sessionTree.totals.toolCalls)} afterFiles=${String(afterSnapshot.size)}]`
-      throw new Error(`${baseMsg} ${telemetry}${closeSuffix}`, { cause: runError })
+      throw new Error(`${baseMsg} ${telemetry}${traceSuffix}${closeSuffix}`, { cause: runError })
     }
     if (leadHeaderAgentPreset !== preset) {
       throw new Error(
