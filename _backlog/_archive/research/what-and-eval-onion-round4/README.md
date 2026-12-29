@@ -6,15 +6,16 @@ opened: 2026-12-29
 # `06-what-and-eval-not-how` 四轮剥洋葱（HEAD `0de452e0`）：补齐真执行缝、紧反馈环、深模块门与三层 Eval
 
 > 问题：在一轮（W0A–W2）、二轮（R2-W1–W5）与三轮（R3 Wave 0–3，至 HEAD `0de452e0`）消化 `06-what-and-eval-not-how` 之后，剥开第四层洋葱：为什么全历史已累计 **1,204 张已修缺陷**（且 R1–R3 期内仍有 **23 次未建卡 `fix(...)` 逃逸**）、`tests/`（153.3k LOC）对 `src/`（72.5k LOC）仍保持 **99.3% 深引内部实现**、治理代码（83.0k LOC）超过产品源码、`quality_loop_verify` Layer-1 预检在生产路径仍 **必 fail-open**、且产品 CEO/CMO 实时评测仍停在 **`pass^3 = 0.0000` / EN `0/3`**？回答：如何用 A 级实证方案从**硬功夫、流程、下笔改代码思路、智能体质量思路**四个维度根本改观本仓，并准备好可升格为 Issue + `/goal` 的 Behavioral What 契约。
-> 消费者：[R4-W0](../../issues/2026-12-29-r4-wave0-enforcing-host-tools-layer1-and-eval-isolation.md) · [R4-W1](../../issues/2026-12-29-r4-wave1-tight-loop-telemetry-doc-relief-and-what-gate.md) · [R4-W2](../../issues/2026-12-29-r4-wave2-deep-module-boundaries-cultivation-codec-zod-and-seams.md) · [R4-W3](../../issues/2026-12-29-r4-wave3-close-motion-prompt-coherence-and-3layer-eval.md)
-> 产出的卡：[R4-W0](../../issues/2026-12-29-r4-wave0-enforcing-host-tools-layer1-and-eval-isolation.md) · [R4-W1](../../issues/2026-12-29-r4-wave1-tight-loop-telemetry-doc-relief-and-what-gate.md) · [R4-W2](../../issues/2026-12-29-r4-wave2-deep-module-boundaries-cultivation-codec-zod-and-seams.md) · [R4-W3](../../issues/2026-12-29-r4-wave3-close-motion-prompt-coherence-and-3layer-eval.md)（用户已拍板蓝图第四节全部 5 题并启动 `/goal` 逐波落地）
+> 消费者：[R4-W0](../../settled_issues/2026-12-29-r4-wave0-enforcing-host-tools-layer1-and-eval-isolation.md) · [R4-W1](../../settled_issues/2026-12-29-r4-wave1-tight-loop-telemetry-doc-relief-and-what-gate.md) · [R4-W2](../../settled_issues/2026-12-29-r4-wave2-deep-module-boundaries-cultivation-codec-zod-and-seams.md) · [R4-W3](../../settled_issues/2026-12-29-r4-wave3-close-motion-prompt-coherence-and-3layer-eval.md)
+> 产出的卡：[R4-W0](../../settled_issues/2026-12-29-r4-wave0-enforcing-host-tools-layer1-and-eval-isolation.md) · [R4-W1](../../settled_issues/2026-12-29-r4-wave1-tight-loop-telemetry-doc-relief-and-what-gate.md) · [R4-W2](../../settled_issues/2026-12-29-r4-wave2-deep-module-boundaries-cultivation-codec-zod-and-seams.md) · [R4-W3](../../settled_issues/2026-12-29-r4-wave3-close-motion-prompt-coherence-and-3layer-eval.md)（4 张卡已全部落地结案）
 > 结论：6 项实证证伪实验（`EXP-R4-1..6`）已将 R4-W0..W3 核心机制验证为 **A 级**（且纠正了 4 项初始假设）；核心病灶是 R1–R3 多停在“造了抽象壳/改了半截/写了提示词补丁”，未把 **What & Seam 护栏真正接通到执行面**（`defineCompanyHostTool` 仅包 2/6 工具且不拦 `execute()`、`quality_loop_verify` 提示词格式与预检错位、`validate_deliverable` 错档封杀 CMO 诱发 Playwright 逃逸、`mirror.spec.ts` 体制化固化 99.3% 深引、`run-gates.ts` 与 `notes:drift` 拖慢反馈环、评测混入真实外网 `web_search` 与递归子代理）；按 R4-W0 → R4-W1 → R4-W2 → R4-W3 四波推进，零改动 `vendor/dsh/`、零新增第 58 门、严守全部 7 份 `notes/rejected/` 护栏。
+> 归档：2026-12-29
 
 ## 一、三轮已完成基线（本轮零重复）
 
-- **一轮**（[`what-and-eval-not-how-harvest`](../../_archive/research/what-and-eval-not-how-harvest/README.md)）：`CODING_STANDARDS.md`、`GLOSSARY.md`、§P5 并行双轴盲审、删 4 只死面板、W0B 校准模板对齐。
-- **二轮**（[`what-and-eval-onion-round2`](../../_archive/research/what-and-eval-onion-round2/README.md)）：`doc-budget` `SLACK_FLOOR` 降 WARN、`What 契约` 模板接线、6 项 live 缺陷修复、`cultivation-copy.ts` 退役、2 个宿主新工具与 3 个 `productized` 技能初稿。
-- **三轮**（[`what-and-eval-onion-round3`](../../_archive/research/what-and-eval-onion-round3/README.md)，至 `0de452e0`）：`HOST_TOOL_TIERS` 单源分档、v2 域加权覆盖率基线（46 域 + 13 安全单钉）、`link-debt` 折入 `md-links`（58→57 门）、手册头去易变 sha256、28 篇 R2 施工日志封存、核心 JSON 接 Zod、`deliverables-command-codec` 接线、`quality-loop-precheck.ts` 抽离、`motion-ledger.md` 契约统一、`failure-trace.ts` 超时留证、Tier-A 脚手架。
+- **一轮**（[`what-and-eval-not-how-harvest`](../what-and-eval-not-how-harvest/README.md)）：`CODING_STANDARDS.md`、`GLOSSARY.md`、§P5 并行双轴盲审、删 4 只死面板、W0B 校准模板对齐。
+- **二轮**（[`what-and-eval-onion-round2`](../what-and-eval-onion-round2/README.md)）：`doc-budget` `SLACK_FLOOR` 降 WARN、`What 契约` 模板接线、6 项 live 缺陷修复、`cultivation-copy.ts` 退役、2 个宿主新工具与 3 个 `productized` 技能初稿。
+- **三轮**（[`what-and-eval-onion-round3`](../what-and-eval-onion-round3/README.md)，至 `0de452e0`）：`HOST_TOOL_TIERS` 单源分档、v2 域加权覆盖率基线（46 域 + 13 安全单钉）、`link-debt` 折入 `md-links`（58→57 门）、手册头去易变 sha256、28 篇 R2 施工日志封存、核心 JSON 接 Zod、`deliverables-command-codec` 接线、`quality-loop-precheck.ts` 抽离、`motion-ledger.md` 契约统一、`failure-trace.ts` 超时留证、Tier-A 脚手架。
 
 ## 二、第四层洋葱：五个最深层的未闭环病根
 
@@ -39,4 +40,4 @@ opened: 2026-12-29
 
 - **审计基线**：HEAD `0de452e020e676d925bb615ac761ee93b9722b57`（2026-12-29）；本轮仅写入本调研目录与索引行，**零改动**生产代码、门禁、`docs/`、`notes/`、`_backlog/issues/` 与 `vendor/dsh/`。
 - **临时原型已清净**：`EXP-R4-1..2` 使用的独立 worktree 已执行 `git worktree remove --force` 并清理全部临时脚本，主工作树干净。
-- **硬红线**：严格遵守 [`docs/policy.md`](../../../docs/policy.md) §P0（`vendor/dsh/` 零字节只读）与全部 7 份活跃 `notes/rejected/` 护栏（不建中心 Note 索引、不机械删 `src/` `BUG-NNN` 注释、不往 `pre-push` 塞 diff-mutation、不靠同模型辩论替代实证、不新增第 58 门、不引 Redis/账号权限层/运行时自改技能/`worker-workflow`）。
+- **硬红线**：严格遵守 [`docs/policy.md`](../../../../docs/policy.md) §P0（`vendor/dsh/` 零字节只读）与全部 7 份活跃 `notes/rejected/` 护栏（不建中心 Note 索引、不机械删 `src/` `BUG-NNN` 注释、不往 `pre-push` 塞 diff-mutation、不靠同模型辩论替代实证、不新增第 58 门、不引 Redis/账号权限层/运行时自改技能/`worker-workflow`）。

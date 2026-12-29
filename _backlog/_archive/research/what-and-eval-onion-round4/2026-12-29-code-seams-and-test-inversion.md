@@ -19,7 +19,7 @@ intent: 直接从 HEAD 0de452e0 源码测量 LOC 比例、99.3% 深引测试、s
 ## 二、模块深度与 Seam 现实（对照 `06` 与 `setup-ts-deep-modules`）
 
 1. **99.3% 测试穿透内部实现**：`packages/company-pack/package.json` 仅声明 `src/index.ts` 与 `src/client/index.ts` 两个公开入口。在 296 份接触 `src/` 的测试文件中，**294 / 296（99.3%）** 直接导入深层内部文件（`host/` 136/136、`lib/` 143/143、`client/` 106/107）。
-   - **体制根因**：[`tests/repo/structure/mirror.spec.ts`](../../../tests/repo/structure/mirror.spec.ts) 强锁 `tests/{host,lib,client}/<subdir>` 与 `src/{host,lib,client}/<subdir>` 1:1 目录镜像，物理上鼓励横向逐内部文件单测而非贴公开 Seam 测试。
+   - **体制根因**：[`tests/repo/structure/mirror.spec.ts`](../../../../tests/repo/structure/mirror.spec.ts) 强锁 `tests/{host,lib,client}/<subdir>` 与 `src/{host,lib,client}/<subdir>` 1:1 目录镜像，物理上鼓励横向逐内部文件单测而非贴公开 Seam 测试。
 2. **`srcIn = 1` 浅拆簇（116 / 296 = 39.2%）**：
    - `client/ux/` 25 文件 / 8,227L（`company-hq.tsx` 独自拥有 6 颗卫星文件）
    - `client/wiring/` 12/12（100%）/ 1,930L

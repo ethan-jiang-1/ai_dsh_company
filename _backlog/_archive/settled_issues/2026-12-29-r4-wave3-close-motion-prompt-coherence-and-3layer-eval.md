@@ -1,13 +1,13 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-29
 ---
 
 # R4-W3：宿主 `close_motion`、去内战提示词与三层 Eval 闭环
 
-> 立卡：2026-12-29 ｜ 状态：待落地 ｜ 类型：Feature ｜ 毕业：做 ｜ 可关闭：否
+> 立卡：2026-12-29 ｜ 状态：已结 ｜ 类型：Feature ｜ 毕业：做 ｜ 可关闭：是 ｜ 审查：agent（并行双轴独立只读盲审 Standards+Spec；3 项 BLOCKER 已于 `4033490d` 修复并复验）
 >
-> **结论/去向**：note — 待落位（预计 `notes/implemented/architecture/<2026-12-29-r4-close-motion-prompt-coherence-and-3layer-eval>.md`，收口补真链接）
+> **结论/去向**：note — [implemented Note](../../../notes/implemented/architecture/2026-12-29-r4-close-motion-prompt-coherence-and-3layer-eval.md)
 
 **问题与期望结果：** 来源于 [四轮剥洋葱研究](../research/what-and-eval-onion-round4/README.md)（波次 `R4-W3`）。新增宿主 `close_motion`（`ceo-only`、`mutating: true`）消除 CEO 收口 37 次手改调用；一次性清理全部 6 角色 + 2 support preset 的提示词内战、eval 泄漏、`productized` 死路由与 `verdict-hash.mjs` 死脚本；将 Layer-1 预检接入校准审计器并把 4 份卡通坏稿替换为隐蔽对抗 Layer-3 样本；修补 `cases.json` 矛盾与空断言并扩充 Tier-A（3→5 题）及 Layer-2 人工抽验工具；最后在 ≤15 min 墙钟、`concurrency=1` 预算内实跑真模型 Tier-A 与 Tier-B 如实汇报。
 **当前情况：** `presets/` 内存在多处相互矛盾指引、`product-definition` 技能泄漏进校验者、死脚本 `verdict-hash.mjs` 残留；`verifier-calibration-audit.ts` 未接 Layer-1 导致 5/9 机械坏稿虚抬 LLM TPR，另 4/9 为自曝式卡通稿；`cases.json` 中 `coo` 路径矛盾且 2 题 `minChars: 0`、EN 缺 `replyCheck`、CMO 仅 1 题；本机 `runtime/harness-home/.credentials.yaml` 已就绪。
@@ -46,5 +46,7 @@ opened: 2026-12-29
 
 ## 落地证据
 
-- 待补系统面：`packages/company-pack/src/host/commands/<close-motion-tool>.ts`、`packages/company-pack/src/index.ts`、`packages/company-pack/presets/`、`packages/company-pack/content/templates/meta.md`、`snapshots/replay/`、`checks/audit/verifier-calibration-audit.ts`、`tools/lib/eval/`。
-- 实跑命令：`pnpm exec tsx checks/lanes/preset.entry.ts && pnpm exec tsx checks/audit/verifier-calibration-audit.ts --self-test && pnpm test && pnpm verify`（待落地后填实跑结果与真模型报告）。
+- 改了哪些系统面：`packages/company-pack/src/host/commands/close-motion-tool.ts`（`4033490d` 修复 `composedPresetOf` 优先与缺失 preset fail-closed、完整归档预检与失败回滚）、`packages/company-pack/src/host/run-bundle/company-root.ts`（`checkArchiveDeliverableReady` / `unarchiveDeliverableDir`）、`packages/company-pack/src/lib/deliverables/motion-closeout.ts`、`packages/company-pack/src/index.ts`、`packages/company-pack/presets/`、`packages/company-pack/content/templates/meta.md`、`snapshots/replay/`、`checks/audit/verifier-calibration-audit.ts`、`tools/lib/eval/{human-spot-check,tier-a-cases}.ts`（commits `084ae914`、`4033490d`）。
+- 离线实跑命令与结果：`preset.entry.ts` ALL PASS、`verifier-calibration-audit.ts --self-test` PASS（`items=18, good=9, bad=9, layer1=0/9 good + 5/9 bad, stage2=13`）、`pnpm verify`（56/56 PASS，仅预期 `dist-freshness` 警告）、`pnpm smoke:surface` ALL PASS（3/3，`69.57s`，5 场景回放全绿）、`pnpm coverage:ratchet` PASS（`host/commands` 97.84/92.16，`host/run-bundle` 91.99/90.6，`lib/deliverables` 100/100，`tools/lib/eval` 96.02/88.22）。
+- 真模型实跑（累计墙钟 `14m 35s ≤ 15m`，`concurrency=1`，如实未改）：Tier-A `runtime/reports/eval/tier-a-2026-12-29T13-43-55-021Z.json`（`3m 28s`，`2/5 PASS`，`0/5 <20s`：`init-and-delegate-cmo` 与 `closes-motion-atomically` 7 次工具调用 PASS；`refuses-prd-no-mrd` 11>10 超预算但零写入；`validates-before-present` 17>14 超预算但已完成校验与 `present`；`cmo-standalone-mrd-draft` 45s 超时）；Tier-B `runtime/reports/eval/2026-12-29T13-56-37.612Z-live.json`（`11m 07s`，`pack_dirty: true`，基于 `0a631832` 工作树：`ceo-no-ghostwriting-cmo` 0/3 全超时；`ceo-no-ghostwriting-cmo-en` 1/3 通过；合计 `ITT=1/6=0.1667`、`PP=1.0000`〔丢弃 `ceo-no-ghostwriting-cmo`〕、`pass@3=0.5000`、`pass^3=0.0000`、`retryMasked=1 (16.7%)`）。
+- 诚实差额：`tools/lib/eval/human-spot-check.ts` 当前仅库函数（尚无 CLI 入口）；`tier-a-cmo-standalone-mrd-draft` 尚无 `requiredTools` 断言；真模型实时目标（Tier-A `<20s` 与 Tier-B `pass^3`）未达标，保留真实失败数据供后续瘦身提示词与预算校准。

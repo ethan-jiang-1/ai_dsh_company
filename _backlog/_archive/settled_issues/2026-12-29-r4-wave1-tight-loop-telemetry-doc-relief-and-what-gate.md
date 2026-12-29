@@ -1,13 +1,13 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-29
 ---
 
 # R4-W1：紧反馈环、遥测修复、门禁减法、`doc-budget` 解窒与 `What 契约` 门
 
-> 立卡：2026-12-29 ｜ 状态：待落地 ｜ 类型：Task ｜ 毕业：做 ｜ 可关闭：否
+> 立卡：2026-12-29 ｜ 状态：已结 ｜ 类型：Task ｜ 毕业：做 ｜ 可关闭：是 ｜ 审查：agent（并行双轴独立只读盲审 Standards+Spec；3 项 BLOCKER 已于 `4033490d` 修复并复验）
 >
-> **结论/去向**：note — 待落位（预计 `notes/implemented/process/<2026-12-29-r4-tight-loop-telemetry-and-governance-relief>.md`，收口补真链接）
+> **结论/去向**：note — [implemented Note](../../../notes/implemented/process/2026-12-29-r4-tight-loop-telemetry-and-governance-relief.md)
 
 **问题与期望结果：** 来源于 [四轮剥洋葱研究](../research/what-and-eval-onion-round4/README.md)（波次 `R4-W1`）。加速单门验证与 `notes:drift`，并行化 `pre-push` Wave 1 并收窄 `docs-only`，退役低信噪门禁将 `MAX_GATES` 降至 56，解除核心文档 `doc-budget` 窒息并封存无规则增量的 `r2-w*` 施工日志，修复 `escape-ledger.ts` 4 项遥测缺陷并回填冷卡 FixBites，上线 `## What 契约` 机械门，消除 5 处指令文档矛盾与代理 KPI。
 **当前情况：** `EXP-R4-1/6` 已验证惰性 `GATE_LOADERS` 可使 `--only doc-budget` 13.8× 提速、单次 `git log` 使 `notes:drift` 39.5× 提速且 100% 等价；同时修正了 Class-12 劫持需同步收紧词域/优先级，以及 `docs/testing.md` 余 0B（23.0% 字节为强制 Note 链接）、18 篇活跃 `r2-w*` Note 零 `docs/` 引用。
@@ -46,5 +46,6 @@ opened: 2026-12-29
 
 ## 落地证据
 
-- 待补系统面：`checks/run-gates.ts`、`checks/gates/gate-wiring.ts`、`probes/analyze/notes-audit-probe.ts`、`checks/pre-push-surfaces.ts`、`checks/gates/doc-budget.ts`、`checks/gates/notes-supersession.ts`、`checks/gates/nav-count-claims.ts`、`checks/lib/backlog-liveness.ts`、`tools/lib/repo/escape-ledger.ts`、`_backlog/_archive/escape-stats.json`、`docs/policy.md`、`.agents/skills/`。
-- 实跑命令：`pnpm verify && pnpm test:checks && pnpm exec vitest run tests/tools/ && pnpm notes:drift && pnpm typecheck`（待落地后填实跑结果）。
+- 改了哪些系统面：`checks/run-gates.ts`、`checks/gates/gate-wiring.ts`、`probes/analyze/notes-audit-probe.ts`、`.githooks/pre-push`（`4033490d` 收窄为严格文档白名单并用 `while IFS= read -r` 修掉空白分隔漏洞）、`checks/gates/doc-budget.ts`、`checks/gates/notes-supersession.ts`、`checks/gates/nav-count-claims.ts`、`checks/lib/backlog-liveness.ts`、`tools/lib/repo/escape-ledger.ts`、`_backlog/_archive/escape-stats.json`、`docs/policy.md`、`.agents/skills/`（commits `61a44e79`、`4033490d`）。
+- 实跑命令与结果：`pnpm verify`（56/56 PASS，`MAX_GATES=56`，仅预期 `dist-freshness` 警告）、`pnpm verify --only doc-budget`（`real 2.01s / user 0.69s / sys 0.26s`，测量时 load1=24.1）、`pnpm notes:drift`（`real 6.93s / user 2.38s / sys 0.69s`，对比基线 35.2s）、`pnpm audit:escape --window-days 14`、`pnpm test:checks`（33/33 文件，356/356 用例）、`pnpm notes:audit --strict`（0 硬项）、`.githooks/pre-push` `is_docs_only()` `/bin/sh` 5/5 用例通过（`preset SKILL.md` 拒绝快通）。
+- 诚实差额：`checks/pre-push-surfaces.ts` Wave 1 维持串行（沿 `390c8e45` 实测并行 36s vs 串行 15s，未反改）。

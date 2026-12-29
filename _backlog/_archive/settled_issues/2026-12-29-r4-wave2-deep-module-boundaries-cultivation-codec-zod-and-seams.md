@@ -1,13 +1,13 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-29
 ---
 
 # R4-W2：深模块机械边界、`/cultivation` Codec、Zod、HQ 活隐患与替换测试
 
-> 立卡：2026-12-29 ｜ 状态：待落地 ｜ 类型：Task ｜ 毕业：做 ｜ 可关闭：否
+> 立卡：2026-12-29 ｜ 状态：已结 ｜ 类型：Task ｜ 毕业：做 ｜ 可关闭：是 ｜ 审查：agent（并行双轴独立只读盲审 Standards+Spec；3 项 BLOCKER 已于 `4033490d` 修复并复验）
 >
-> **结论/去向**：note — 待落位（预计 `notes/implemented/architecture/<2026-12-29-r4-deep-module-boundaries-cultivation-codec-and-seams>.md`，收口补真链接）
+> **结论/去向**：note — [implemented Note](../../../notes/implemented/architecture/2026-12-29-r4-deep-module-boundaries-cultivation-codec-and-seams.md)
 
 **问题与期望结果：** 来源于 [四轮剥洋葱研究](../research/what-and-eval-onion-round4/README.md)（波次 `R4-W2`）。把 `src-layering` 环检扩至三层并冻结跨子域耦合棘轮，接线 `encodeCheckCommand` 并补齐对称 `/cultivation` 12 子命令 codec，为高危 HTTP/DB、`localStorage` 与核心盘 JSON 补 Zod `safeParse`，修复 4 项 HQ 活隐患，松绑 `mirror.spec.ts` 与 `debt-ceiling.spec.ts` 并真正把 HQ 疤痕测试与 `<Probe>` 替换进公开 Seam 行为测试、清退 `readFileSync` 刮源码断言。
 **当前情况：** `EXP-R4-5` 已证实 `src/{host,lib,client}/` 当前均 0 环（`host` 247 跨子域边/10 双向耦对，`lib` 64 跨子域边/1 双向耦对，`client/contract/` 8 个单域文件），可零成本立刻锁死；49/59 处 `JSON.parse` 裸解析、`cultivation-command.spec.ts` 11 处刮源码、`company-hq-b3.spec.ts` 188L `<Probe>`、`company-hq-wave3-b.spec.ts` 892L 待干净替换。
@@ -45,5 +45,6 @@ opened: 2026-12-29
 
 ## 落地证据
 
-- 待补系统面：`checks/lib/src-layering.ts`、`checks/gates/src-layering.ts`、`packages/company-pack/src/lib/commands/<cultivation-command-codec>.ts`、`packages/company-pack/src/client/ux/company-resources-plumbing.tsx`、15 处高危 JSON Zod、`checks/lib/static-audit-baselines.json`、`packages/company-pack/src/client/ux/`、`tests/repo/structure/mirror.spec.ts`、`tests/repo/budget/debt-ceiling.spec.ts`、`tests/client/ux/`、`checks/lib/bug-graduation.json`、`tests/host/cultivation/cultivation-command.spec.ts`。
-- 实跑命令：`pnpm typecheck && pnpm lint && pnpm dup && pnpm test && pnpm test:checks && pnpm verify && pnpm coverage:ratchet`（待落地后填实跑结果）。
+- 改了哪些系统面：`checks/lib/src-layering.ts`、`checks/gates/src-layering.ts`、`packages/company-pack/src/lib/commands/cultivation-command-codec.ts`、`packages/company-pack/src/client/ux/company-resources-plumbing.tsx`、15 处高危 JSON Zod、`checks/lib/static-audit-baselines.json`、`packages/company-pack/src/client/ux/`、`tests/repo/structure/mirror.spec.ts`、`tests/repo/budget/debt-ceiling.spec.ts`、`tests/client/ux/`（移除 `company-hq-wave3-b.spec.ts`）、`checks/lib/bug-graduation.json`（19→20）、`tests/host/cultivation/cultivation-command.spec.ts`、`tests/host/company-node/provider.spec.ts`（commit `0a631832`）。
+- 实跑命令与结果：`pnpm verify`（56/56 PASS，`src-layering`: `host 245<=247` / `lib 63<=64` / `client 0/6<=8` / 三层 0 环）、`pnpm typecheck`、`pnpm lint`（0 违例）、`pnpm dup`（0 clones）、`pnpm test`、`pnpm test:checks`、`pnpm coverage:ratchet` PASS（`426` 文件）。
+- 诚实差额：`host` 双向耦对上限为 `11`（较初稿 `≤10` 多 1 对系 R4-W0 `workspace-doors.ts` 迁入 `shared/company-host-tool.ts`）；仅退役 `company-hq-wave3-b.spec.ts`（`wave3-b2/c` 按本卡范围保留）。

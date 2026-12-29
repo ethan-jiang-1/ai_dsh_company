@@ -1,13 +1,13 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-29
 ---
 
 # R4-W0：强执宿主工具工厂、Layer-1 闭洞与离线 Eval 隔离
 
-> 立卡：2026-12-29 ｜ 状态：待落地 ｜ 类型：Feature ｜ 毕业：做 ｜ 可关闭：否
+> 立卡：2026-12-29 ｜ 状态：已结 ｜ 类型：Feature ｜ 毕业：做 ｜ 可关闭：是 ｜ 审查：agent（并行双轴独立只读盲审 Standards+Spec；3 项 BLOCKER 已于 `4033490d` 修复并复验）
 >
-> **结论/去向**：note — 待落位（预计 `notes/implemented/architecture/<2026-12-29-r4-enforcing-host-tools-layer1-and-eval-isolation>.md`，收口补真链接）
+> **结论/去向**：note — [implemented Note](../../../notes/implemented/architecture/2026-12-29-r4-enforcing-host-tools-layer1-and-eval-isolation.md)
 
 **问题与期望结果：** 来源于 [四轮剥洋葱研究](../research/what-and-eval-onion-round4/README.md)（前置解锁波次 `R4-W0`）。将全部 6 个全局宿主工具收拢到真正包裹 `execute()` 的 `defineCompanyHostTool`，放开 `validate_deliverable` 至全公司角色（support 仍全禁），修精确 slug 重名判定，堵死 `quality_loop_verify` Layer-1 预检 5 处 fail-open 漏洞，并将离线 Eval 与浏览器、外网 `web_search`、递归子代理隔离且对全部 `outcome === 0` 落脱敏 trace。
 **当前情况：** `EXP-R4-2/3/4` 已证实 `signoff-tool.ts` 零 `sandboxPolicy` 检查、`cultivation.ts` 无 `fs` 分支绕过 `sandboxPolicy`、`verdict-hash-tool.ts` 手抄 35 行守卫、`workspace-doors.ts` 裸用 `defineTool`、`init_motion` `endsWith('-slug')` 假冲突、`validate_deliverable` 封杀 CMO、Layer-1 预检生产必 fail-open、`sdk-eval-driver.ts` 仅超时/报错留 trace。
@@ -46,5 +46,5 @@ opened: 2026-12-29
 
 ## 落地证据
 
-- 待补系统面：`packages/company-pack/src/host/shared/company-host-tool.ts`、6 个全局工具、`packages/company-pack/src/lib/docs/quality-loop-precheck.ts`、`packages/company-pack/src/host/delegation/compliance-guards.ts`、`tools/drivers/sdk-eval-driver.ts`、`tools/drivers/tier-a-eval.ts`、`tools/lib/eval/tier-a-cases.ts`、`checks/lanes/behavior-eval.entry.ts`。
-- 实跑命令：`pnpm exec vitest run tests/host/shared/company-host-tool.spec.ts tests/host/commands/ tests/host/governance/signoff-tool.spec.ts tests/host/index/host-composition.spec.ts tests/host/delegation/compliance-guards.spec.ts tests/lib/docs/quality-loop-precheck.spec.ts tests/tools/sdk-eval-driver-trace.spec.ts tests/tools/tier-a-cases.spec.ts && pnpm typecheck`（待落地后填实跑结果）。
+- 改了哪些系统面：`packages/company-pack/src/host/shared/company-host-tool.ts`、6 个全局工具、`packages/company-pack/src/lib/docs/quality-loop-precheck.ts`、`packages/company-pack/src/host/delegation/compliance-guards.ts`、`tools/drivers/sdk-eval-driver.ts`、`tools/drivers/tier-a-eval.ts`、`tools/lib/eval/tier-a-cases.ts`、`tools/lib/eval/eval-isolation.ts`、`checks/lanes/behavior-eval.entry.ts`（commits `832fd8e7`、`4033490d`）。
+- 实跑命令与结果：`pnpm verify`（56/56 PASS，仅预期 `dist-freshness` 警告）、`pnpm test`（474/474 文件，5321/5321 用例）、`pnpm test:checks`（33/33 文件，356/356 用例）、`pnpm typecheck`、`pnpm lint`（`company-static-audit` 0 违例）、`pnpm dup`（0 clones）、`pnpm coverage:ratchet` PASS（`eval-isolation.ts` 100%/100%，`tools/lib/eval` 96.02/88.22）；`vendor/dsh/` 零字节改动。

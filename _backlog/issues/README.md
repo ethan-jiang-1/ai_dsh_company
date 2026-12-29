@@ -8,10 +8,6 @@ issue 是「这一回要做这个」的显性化（Feature 或流程要求）：
 
 | 问题卡 | 状态 | 类型 | 毕业 | 摘要 |
 |---|---|---|---|---|
-| [2026-12-29-r4-wave0-enforcing-host-tools-layer1-and-eval-isolation](./2026-12-29-r4-wave0-enforcing-host-tools-layer1-and-eval-isolation.md) | 待落地 | Feature | 做 | R4-W0：强执 `defineCompanyHostTool`（6/6 工具）、放开 `validate_deliverable`、Layer-1 五洞闭死与离线 Eval 隔离 |
-| [2026-12-29-r4-wave1-tight-loop-telemetry-doc-relief-and-what-gate](./2026-12-29-r4-wave1-tight-loop-telemetry-doc-relief-and-what-gate.md) | 待落地 | Task | 做 | R4-W1：惰性门禁加载、单遍 `notes:drift`、57→56 门、`doc-budget` 解窒、遥测修复、`What 契约` 门与去矛盾 |
-| [2026-12-29-r4-wave2-deep-module-boundaries-cultivation-codec-zod-and-seams](./2026-12-29-r4-wave2-deep-module-boundaries-cultivation-codec-zod-and-seams.md) | 待落地 | Task | 做 | R4-W2：三层零环与耦合棘轮、`/cultivation` codec、高危 Zod、HQ 活隐患修复与测试替换 |
-| [2026-12-29-r4-wave3-close-motion-prompt-coherence-and-3layer-eval](./2026-12-29-r4-wave3-close-motion-prompt-coherence-and-3layer-eval.md) | 待落地 | Feature | 做 | R4-W3：宿主 `close_motion`、全角色预设去内战、校准集接 Layer-1 与真模型 Tier-A/B 验证 |
 
 > 本页仅登记活跃问题卡与写卡规范（受 `doc-budget` 活跃索引上限约束，不再堆叠已结卡摘要或近期归档墙）。已结卡片与 L1 冷账索引见 [`_archive/settled_issues/`](../_archive/settled_issues/README.md)，叫停问题见 [`_archive/suspended_issues/`](../_archive/suspended_issues/README.md)，已剪枝 L2 原文按需运行 `pnpm backlog:history -- <stem>`；现行决策与合同索引见 [`docs/`](../../docs/README.md)。
 
