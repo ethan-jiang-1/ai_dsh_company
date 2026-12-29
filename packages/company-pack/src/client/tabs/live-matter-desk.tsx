@@ -34,7 +34,8 @@ import { useScopedAsyncLoad } from '../contract/use-scoped-async-load.ts'
 import type { CompanyT } from '../locales.ts'
 import { presenceRoleText, roleText } from '../roles.ts'
 import { ROLE_MARK } from '../contract/RoleBadge.tsx'
-import { formatElapsedTimer, reconcilePulseDelegations } from '../contract/huddle-helpers.ts'
+import { effectiveHuddleFailedCount, formatElapsedTimer, reconcilePulseDelegations } from '../contract/huddle-helpers.ts'
+import { motionSlugMatches } from '../contract/motion-resource-text.ts'
 import { AttentionTab } from './AttentionTab.tsx'
 import { BoardPanel, DagPanel, StateNote, StreamErrorNotice, activityText } from './company-panels.tsx'
 import { DelegationFlowPanel, inspectDelegationFlowNode } from './DelegationFlowPanel.tsx'
@@ -95,14 +96,20 @@ export async function listRecentMotionDraftsBounded(
   leadOf: (sessionId: SessionId) => SessionId,
   sessionId: SessionId,
   signal: AbortSignal,
+  options?: { readonly allowedSlugs?: readonly string[] | undefined },
 ): Promise<LiveDraftList> {
+  if (options?.allowedSlugs !== undefined && options.allowedSlugs.length === 0) {
+    return emptyBounded<LiveDraftEntry>()
+  }
   const leadId = leadOf(sessionId)
   const rootRes = await workspaceFiles.list(leadId, RUN_BUNDLE_PATHS.deliverables, signal)
   if (!rootRes.ok || signal.aborted) return emptyBounded<LiveDraftEntry>()
+  const allowedSlugs = options?.allowedSlugs
   const dirNames = (rootRes.value.entries ?? [])
     .filter(entry => entry.type === 'directory')
     .map(entry => entry.name)
     .filter(name => name !== '' && !name.startsWith('.') && name !== 'archive')
+    .filter(name => allowedSlugs === undefined || allowedSlugs.some(slug => motionSlugMatches(name, slug)))
     // BUG-863：日期动议优先，不再让 alpha/beta/gamma 等无日期目录的字典序把 2026-* 活跃草稿挤出前 3。
     .sort((a, b) => {
       const aDated = /^\d{4}[-_]/.test(a)
@@ -530,8 +537,12 @@ export function LiveMatterDesk(props: OpsHubTabProps & { readonly t: CompanyT })
   const reconciled = reconcilePulseDelegations(pulse, byId, String(leadSessionId), projectionsBySession)
   const runningSeatCount = seats.filter(seat => seat.status === 'running').length
   const doneCount = seats.filter(seat => seat.status === 'done').length
-  const failedCount = seats.filter(seat => seat.status === 'failed').length
+  const rawFailedCount = seats.filter(seat => seat.status === 'failed').length
   const unknownCount = seats.filter(seat => seat.status === 'unknown').length
+  const isDelivered = (pulse?.presentedCount ?? 0) > 0
+  const effectiveFailedCount = isDelivered
+    ? effectiveHuddleFailedCount(pulse, reconciled, byId, String(leadSessionId), projectionsBySession)
+    : rawFailedCount
   // BUG-1242：seats 非空也不是唯一事实——activeDelegations 可能包含 wf:* / 尚无 seat 的在跑工作流。
   // BUG-583 护栏：只扣「pulse 还报 running、权威树已判 failed」的 stale 部分；真 failed seat 不抵消仍在跑的 wf。
   const treeById = new Map(tree.nodes.map(node => [node.id, node]))
@@ -544,14 +555,26 @@ export function LiveMatterDesk(props: OpsHubTabProps & { readonly t: CompanyT })
   const activeSince = activeCount > 0 ? pulse?.activeSince : undefined
 
   const pulseRev = pulse?.revision ?? 0
+  const pulseMotionSlugs = pulse?.motionSlugs
+  const hasPulse = pulse !== undefined
+  const motionSlugsKey = hasPulse ? (pulseMotionSlugs ?? []).join('\0') : '*'
+  const allowedMotionSlugs = useMemo(
+    () => (motionSlugsKey === '*' ? undefined : motionSlugsKey === '' ? [] : motionSlugsKey.split('\0')),
+    [motionSlugsKey],
+  )
   const loadDrafts = useCallback(async (signal: AbortSignal): Promise<{
     readonly drafts: readonly LiveDraftEntry[]
     readonly capped: number
     readonly ceoDraftText: string | null
   }> => {
     if (listDrafts === undefined) return EMPTY_LIVE_DRAFT_DATA
-    const draftList = await listDrafts(props.sessionId, signal)
-    const items = draftList.items
+    if (allowedMotionSlugs !== undefined && allowedMotionSlugs.length === 0) {
+      return EMPTY_LIVE_DRAFT_DATA
+    }
+    const draftList = await listDrafts(props.sessionId, signal, allowedMotionSlugs)
+    const items = allowedMotionSlugs === undefined
+      ? draftList.items
+      : draftList.items.filter(entry => allowedMotionSlugs.some(slug => motionSlugMatches(entry.slug, slug)))
     const ceoDraft = items.find(entry => entry.fileName.toLowerCase() === 'ceo.md')
     let ceoText: string | null = null
     if (ceoDraft !== undefined && readDraftText !== undefined) {
@@ -565,12 +588,13 @@ export function LiveMatterDesk(props: OpsHubTabProps & { readonly t: CompanyT })
         })
     }
     return { drafts: items, capped: draftList.capped, ceoDraftText: ceoText }
-  }, [listDrafts, readDraftText, props.sessionId])
+  }, [listDrafts, readDraftText, props.sessionId, allowedMotionSlugs])
+  const [draftRetryNonce, setDraftRetryNonce] = useState(0)
   const draftLoad = useScopedAsyncLoad({
     scopeKey: String(props.sessionId),
     enabled: listDrafts !== undefined,
     fallbackData: EMPTY_LIVE_DRAFT_DATA,
-    refreshKey: pulseRev,
+    refreshKey: `${String(pulseRev)}:${motionSlugsKey}:${String(draftRetryNonce)}`,
     keepDataOnRefresh: true,
     load: loadDrafts,
     onError: (error) => { warnUnlessAbort('company:ops draft-scan', error) },
@@ -618,18 +642,61 @@ export function LiveMatterDesk(props: OpsHubTabProps & { readonly t: CompanyT })
     }
   }, [hubSection, opsRequestNonce, opsFocusPending, consumeOpsFocus])
   const [redrawKey, setRedrawKey] = useState(0)
+  const inspectDagAssignee = useCallback((ownerLabel: string): boolean => {
+    if (openMemberAside === undefined) return false
+    const roleId = toRoleIdOrNull(ownerLabel)
+    const needle = ownerLabel.trim().toLowerCase()
+    const statusRank = (status: LiveExecutiveSeat['status']): number => (
+      status === 'running' ? 0 : status === 'done' ? 1 : status === 'failed' ? 2 : 3
+    )
+    const matchingSeats = seats
+      .filter(seat => seat.childSessionId !== null && (
+        (roleId !== null && seat.roleId === roleId)
+        || seat.id === ownerLabel
+        || seat.displayName.toLowerCase() === needle
+      ))
+      .sort((a, b) => statusRank(a.status) - statusRank(b.status))
+    const matchedSeat = matchingSeats[0]
+    if (matchedSeat !== undefined && matchedSeat.childSessionId !== null) {
+      openMemberAside(props.sessionId, matchedSeat.childSessionId, {
+        parentId: matchedSeat.parentId ?? leadSessionId,
+        mode: matchedSeat.mode,
+      })
+      return true
+    }
+    const matchedNode = tree.nodes.find(node =>
+      node.depth > 0
+      && !node.missing
+      && node.mode !== 'external'
+      && (
+        (roleId !== null && toRoleIdOrNull(node.preset) === roleId)
+        || node.id === ownerLabel
+        || node.label.toLowerCase() === needle
+      ))
+    if (matchedNode !== undefined) {
+      openMemberAside(props.sessionId, matchedNode.id, {
+        parentId: matchedNode.parentId ?? leadSessionId,
+        mode: matchedNode.mode,
+      })
+      return true
+    }
+    return false
+  }, [leadSessionId, openMemberAside, props.sessionId, seats, tree.nodes])
 
+  const doneHeadline = doneCount === 1 ? t('ops.statusDoneOne') : t('ops.statusDone', { done: doneCount })
   const statusHeadline = activeCount > 0
-    ? (failedCount > 0 || unknownCount > 0
-      ? t('ops.statusActiveIssues', { active: activeCount, done: doneCount, failed: failedCount, unknown: unknownCount })
+    ? (effectiveFailedCount > 0 || unknownCount > 0
+      ? t('ops.statusActiveIssues', { active: activeCount, done: doneCount, failed: effectiveFailedCount, unknown: unknownCount })
       : t('ops.statusActive', { active: activeCount, done: doneCount }))
-    : failedCount > 0
-      ? t('ops.statusFailed', { failed: failedCount, done: doneCount })
+    : effectiveFailedCount > 0
+      ? t('ops.statusFailed', { failed: effectiveFailedCount, done: doneCount })
       : unknownCount > 0
         ? t('ops.statusUnknown', { unknown: unknownCount, done: doneCount })
         : doneCount > 0
-          ? t('ops.statusDone', { done: doneCount })
-          : t('ops.statusIdle')
+          ? doneHeadline
+          : isDelivered
+            ? t('ops.statusDelivered')
+            : t('ops.statusIdle')
 
   return (
     <div
@@ -642,7 +709,7 @@ export function LiveMatterDesk(props: OpsHubTabProps & { readonly t: CompanyT })
         <div className={cx(s['wk-ops-head-copy'])}>
           <div className={cx(s['wk-ops-title'])}>{t('ops.liveDeskTitle')}</div>
           <div className={cx(s['wk-ops-status-line'])}>
-            <StateDot state={activeCount > 0 ? 'ongoing' : (failedCount > 0 || unknownCount > 0) ? 'warning' : 'idle'} />
+            <StateDot state={activeCount > 0 ? 'ongoing' : (effectiveFailedCount > 0 || unknownCount > 0) ? 'warning' : 'idle'} />
             <span>{statusHeadline}</span>
             {activeCount > 0 ? <LiveElapsedClock activeSince={activeSince} t={t} /> : null}
           </div>
@@ -835,7 +902,10 @@ export function LiveMatterDesk(props: OpsHubTabProps & { readonly t: CompanyT })
             </div>
           ) : draftsError ? (
             <div className={cx(primitivesCss['wk-error'])} role="alert" data-ops-drafts-error="">
-              {t('ops.draftsError')}
+              <span>{t('ops.draftsError')}</span>
+              <Button size="sm" variant="outline" data-ops-drafts-retry="" onClick={() => { setDraftRetryNonce(n => n + 1) }}>
+                {t('common.retry')}
+              </Button>
             </div>
           ) : drafts.length === 0 ? (
             <StateNote text={t('ops.draftsEmpty')} />
@@ -891,6 +961,7 @@ export function LiveMatterDesk(props: OpsHubTabProps & { readonly t: CompanyT })
                   key={`${props.sessionId}:${String(redrawKey)}`}
                   layout={data.dag}
                   roleLabel={boardRoleLabel(t)}
+                  onInspectAssignee={openMemberAside === undefined ? undefined : inspectDagAssignee}
                   t={t}
                 />
               </div>

@@ -5,13 +5,13 @@
  *    彻底淘汰手写聊天气泡、`<textarea>` 与全局输入框 CSS 隐藏 hack。
  */
 import '../contract/session-source.ts'
-import { useCallback, useEffect, useMemo, useReducer, useRef, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react'
 import type { ObservableSnapshot } from '@deepseek-ai/dsh-client-store'
 import type { HqFocusIntent, HqSection } from './hq-section-store.ts'
 import { COMPANY_HQ_PANEL_ID, COMPANY_HQ_CULTIVATION_SLOT } from './company-hq-slots.tsx'
 export { COMPANY_HQ_PANEL_ID, COMPANY_HQ_CULTIVATION_SLOT, CompanyHqIcon, FixedChatConversationView, HqCultivationConversationSlot, type HqCultivationConversationSlotProps } from './company-hq-slots.tsx'
 export { createHqSectionStore, type HqFocusIntent, type HqFocusTarget, type HqSection, type HqSectionStore } from './hq-section-store.ts'
-import { Button } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { Button, SegmentedTabs } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type {
   InjectFace,
   PropsLocale,
@@ -251,11 +251,36 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
     rulesFeedback,
     bucketAction,
     bucketFeedback,
+    bucketFeedbackTone,
+    bucketFeedbackScope,
     intentTick,
   } = uiState
+  const [outcomesSubTab, setOutcomesSubTab] = useState<'deliverables' | 'ledger'>('deliverables')
+  useEffect(() => {
+    if (deliverablesFocusStore === undefined) return
+    const syncFocusTab = (): void => {
+      if (deliverablesFocusStore.get() !== null) setOutcomesSubTab('deliverables')
+    }
+    syncFocusTab()
+    return deliverablesFocusStore.subscribe(syncFocusTab)
+  }, [deliverablesFocusStore])
   const createdCultivationIdsRef = useRef<Set<string>>(new Set())
   const pinnedSessionIdRef = useRef<SessionId | undefined>(undefined)
-  const rawKnownCultivationIds = readKnownCultivationIds(createdCultivationIdsRef.current, byId)
+  const [storageTick, setStorageTick] = useState(0)
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    const onStorage = (): void => { setStorageTick(v => v + 1) }
+    window.addEventListener('storage', onStorage)
+    return () => { window.removeEventListener('storage', onStorage) }
+  }, [])
+  const rawKnownCultivationIds = useMemo(
+    () => {
+      void createdCount
+      void storageTick
+      return readKnownCultivationIds(createdCultivationIdsRef.current, byId)
+    },
+    [byId, createdCount, storageTick],
+  )
   const knownCultivationIdsKey = [...rawKnownCultivationIds].sort().join('\n')
   const knownCultivationIds = useMemo(
     () => new Set(knownCultivationIdsKey === '' ? [] : knownCultivationIdsKey.split('\n')),
@@ -508,10 +533,10 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
     [livePendingItems, byId, primaryCwd, mainViewCwd, excludedSessionIds],
   )
   const hqPendingBounded = deriveHqPendingBounded(effectiveHistoryBoundary, effectiveHistoryLoading, historyWorkspaceUnknown)
-  const triggerCeoStarter = useCallback((prompt: string): void => {
+  const triggerCeoStarter = useCallback((prompt: string, source: 'day0' | 'starter' = 'starter'): void => {
     const scopeOpts = primaryWorkspaceId === undefined ? undefined : { workspaceId: primaryWorkspaceId }
     if (startStarterMotion?.(viewerSeats.primarySeat, prompt, scopeOpts) === 'draft-blocked') {
-      dispatchUi({ type: 'set-starter-conflict', conflict: { roleId: viewerSeats.primarySeat, prompt, ...scopeOpts } })
+      dispatchUi({ type: 'set-starter-conflict', conflict: { roleId: viewerSeats.primarySeat, prompt, source, ...scopeOpts } })
     }
   }, [primaryWorkspaceId, startStarterMotion, viewerSeats.primarySeat])
   const onCultivationSessionCreated = useCallback((createdId: SessionId) => {
@@ -579,13 +604,14 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                   return (
                     <div className={cx(uxSharedCss['wk-hq-overview-stack'])} data-hq-space="briefing">
                       {charterView.charter?.isSample === true ? (
-                        <HqDay0Banner t={t} onAskCeo={() => { triggerCeoStarter(t('hq.day0.askCeoPrompt')) }} onViewCharter={() => { selectSection('strategy') }} />
+                        <HqDay0Banner t={t} onAskCeo={() => { triggerCeoStarter(t('hq.day0.askCeoPrompt'), 'day0') }} onViewCharter={() => { selectSection('strategy') }} />
                       ) : null}
                       <div className={cx(s['wk-hq-grid'])}>
                         {viewerSeats.mode === 'multi-node' ? (
                           <HqFourBucketsCard
                             t={t}
-                            bucketFeedback={bucketFeedback}
+                            bucketFeedback={bucketFeedbackScope === 'overview' ? bucketFeedback : null}
+                            bucketFeedbackTone={bucketFeedbackTone}
                             inboxProblem={inboxProblem}
                             collaborationLoading={collaborationLoading}
                             historyNotices={historyNotices}
@@ -660,34 +686,69 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                         <h2 className={cx(s['wk-hq-section-title'])}>{t('hq.outcomes.title')}</h2>
                         <p className={cx(s['wk-hq-subtitle'])}>{t('hq.outcomes.subtitle')}</p>
                       </div>
-                      <section className={cx(s['wk-hq-card'])}>
-                        <div className={cx(s['wk-hq-card-title'])}>{t('deliverables.title')}</div>
-                        <DeliverablesTab
-                          sessionId={primarySession.id}
-                          useSessions={useSessions}
-                          useProjection={usePrimaryProjection}
-                          useTabInfo={hqTabInfo}
-                          readCatalog={readCatalog}
-                          openFinal={openFinal}
-                          openMotion={openMotion}
-                          deliverablesFocusStore={deliverablesFocusStore}
-                          compact
-                          t={t}
-                        />
-                      </section>
-                      <section className={cx(s['wk-hq-card'])}>
-                        <div className={cx(s['wk-hq-card-title'])}>{t('ledger.title')}</div>
-                        <LedgerTab
-                          sessionId={primarySession.id}
-                          useSessions={useSessions}
-                          useProjection={usePrimaryProjection}
-                          useTabInfo={hqTabInfo}
-                          readLedger={readLedger}
-                          openMotion={openMotion}
-                          compact
-                          t={t}
-                        />
-                      </section>
+                      <SegmentedTabs<'deliverables' | 'ledger'>
+                        size="sm"
+                        className={cx(s['wk-hq-tabs'])}
+                        label={t('hq.outcomes.title')}
+                        value={outcomesSubTab}
+                        onChange={setOutcomesSubTab}
+                        items={[
+                          {
+                            value: 'deliverables',
+                            label: t('deliverables.title'),
+                            id: 'company-hq-outcomes-segments-deliverables',
+                            panelId: 'company-hq-outcomes-segments-deliverables-panel',
+                          },
+                          {
+                            value: 'ledger',
+                            label: t('ledger.title'),
+                            id: 'company-hq-outcomes-segments-ledger',
+                            panelId: 'company-hq-outcomes-segments-ledger-panel',
+                          },
+                        ]}
+                      />
+                      <SegmentedTabPanels<'deliverables' | 'ledger'>
+                        controlId="company-hq-outcomes-segments"
+                        active={outcomesSubTab}
+                        panels={[
+                          {
+                            id: 'deliverables',
+                            render: () => (
+                              <section className={cx(s['wk-hq-card'])}>
+                                <DeliverablesTab
+                                  sessionId={primarySession.id}
+                                  useSessions={useSessions}
+                                  useProjection={usePrimaryProjection}
+                                  useTabInfo={hqTabInfo}
+                                  readCatalog={readCatalog}
+                                  openFinal={openFinal}
+                                  openMotion={openMotion}
+                                  deliverablesFocusStore={deliverablesFocusStore}
+                                  compact
+                                  t={t}
+                                />
+                              </section>
+                            ),
+                          },
+                          {
+                            id: 'ledger',
+                            render: () => (
+                              <section className={cx(s['wk-hq-card'])}>
+                                <LedgerTab
+                                  sessionId={primarySession.id}
+                                  useSessions={useSessions}
+                                  useProjection={usePrimaryProjection}
+                                  useTabInfo={hqTabInfo}
+                                  readLedger={readLedger}
+                                  openMotion={openMotion}
+                                  compact
+                                  t={t}
+                                />
+                              </section>
+                            ),
+                          },
+                        ]}
+                      />
                     </div>
                   )
                 ),
@@ -743,6 +804,12 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                         verifyingBusy={rulesAction.kind === 'verifying' && rulesAction.busy}
                         setRulesAction={setRulesAction}
                         onTriggerEnact={triggerInlineEnact}
+                        onOpenPendingProposals={() => {
+                          const rolesWithPending = [...rulesSummary.pendingByRole.entries()].filter(([, count]) => count > 0)
+                          const singleRole = rolesWithPending.length === 1 ? rolesWithPending[0]?.[0] : undefined
+                          selectCultivationRole?.(singleRole ?? null)
+                          selectSection('cultivation')
+                        }}
                         onRevokeRule={handleRevokeRule}
                         onVerifyRule={handleVerifyRule}
                       />
@@ -763,7 +830,8 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                     ) : (
                       <HqExecutiveWallSection
                         t={t}
-                        bucketFeedback={bucketFeedback}
+                        bucketFeedback={bucketFeedbackScope === 'cultivation' ? bucketFeedback : null}
+                        bucketFeedbackTone={bucketFeedbackTone}
                         roleStatusMap={roleStatusMap}
                         activeRulesByRole={rulesSummary.activeRulesByRole}
                         pendingByRole={rulesSummary.pendingByRole}
@@ -826,6 +894,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
       <HqStarterConflictModal
         t={t}
         open={starterConflict !== null}
+        conflictSource={starterConflict?.source}
         onCancel={() => { dispatchUi({ type: 'set-starter-conflict', conflict: null }) }}
         onOverwrite={() => {
           const conflict = starterConflict

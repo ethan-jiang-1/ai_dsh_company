@@ -275,6 +275,20 @@ describe('console.error 安装幂等（BUG-363）', () => {
       expect(warnings.some(msg => msg.includes('error-ring restore') && msg.includes('restore boom'))).toBe(true)
       off()
 
+      // UI-06: throwing sessionStorage getter (privacy mode / sandboxed iframe) must not break installErrorCapture
+      const blockedTarget = fakeTarget()
+      Object.defineProperty(blockedTarget.target, 'sessionStorage', {
+        get() { throw new DOMException('denied', 'SecurityError') },
+        configurable: true,
+      })
+      const blockedRing = createErrorRing(5)
+      expect(() => {
+        const offBlocked = installErrorCapture(blockedTarget.target, blockedRing)
+        blockedTarget.emit('error', { error: new Error('still works') })
+        offBlocked()
+      }).not.toThrow()
+      expect(blockedRing.list().map(e => e.message)).toContain('Error: still works')
+
       // Malformed / non-array and mixed sessionStorage payload fails closed without throwing
       const badStore = new Map<string, string>([[ERROR_RING_PERSIST_KEY, '{"not":"array"}']])
       const badTarget = fakeTarget()
@@ -313,5 +327,17 @@ describe('console.error 安装幂等（BUG-363）', () => {
     } finally {
       console.warn = origWarn
     }
+  })
+
+  it('Wave 3 UI-39: filters benign upstream released session reference noise from ring while forwarding console.error', () => {
+    const ring = createErrorRing()
+    const { target, consoleError } = fakeTarget()
+    const uninstall = installErrorCapture(target, ring)
+    const msg = 'Sidebar Session opening failed: Error: Session reference "s-fast-switch" is released'
+    ;(target.console as { error: (...args: unknown[]) => void }).error(msg)
+    ;(target.console as { error: (...args: unknown[]) => void }).error('Real sidebar failure: boom')
+    expect(consoleError).toHaveBeenCalledTimes(2)
+    expect(ring.list().map(entry => entry.message)).toEqual(['Real sidebar failure: boom'])
+    uninstall()
   })
 })

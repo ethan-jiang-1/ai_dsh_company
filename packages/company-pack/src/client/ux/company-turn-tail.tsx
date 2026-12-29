@@ -264,7 +264,7 @@ export function CompanyTurnTailCard({
     <div className={cx(s['wk-turn-tail'])} data-company-turn-tail="" data-turn-tail-compact="false" data-milestone-tone={tone}>
       <div className={cx(s['wk-turn-tail-main'])}>
         <span className={cx(s['wk-turn-tail-tile'])} data-milestone-tone={tone} aria-hidden="true">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
             {tone === 'signoff' ? (
               <path d="M12 3L4 7v6c0 4.5 3.4 7.7 8 9 4.6-1.3 8-4.5 8-9V7l-8-4Zm-1.2 11.4-2.8-2.8 1.2-1.2 1.6 1.6 3.9-3.9 1.2 1.2-5.1 5.1Z" fill="currentColor" />
             ) : (
@@ -283,7 +283,7 @@ export function CompanyTurnTailCard({
         </div>
       </div>
       <div className={cx(s['wk-turn-tail-actions'])}>
-        <Button size="sm" variant="outline" onClick={openOps}>
+        <Button size="sm" variant="ghost" onClick={openOps}>
           {t('turnTail.openOps')}
         </Button>
         <Button size="sm" variant="ghost" onClick={openArchive}>

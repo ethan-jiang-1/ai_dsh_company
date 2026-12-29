@@ -3,7 +3,7 @@
  * 只读 board 状态；控件/文案/错误原话与拆前逐字一致。
  */
 import { joinList } from '../contract/list-separator.ts'
-import { Button, PathLabel, Tag } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { Button, MarkdownText, PathLabel, Tag, type MarkdownLabels } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { isInSessionSource, roleLabel as defaultRoleLabel, type CultivationRecord } from '../../lib/cultivation/cultivation.ts'
 import {
   adoptLine,
@@ -18,6 +18,8 @@ import { BODY_PREVIEW_LINES, type CultivationBoardState } from './use-cultivatio
 import { cx } from '../contract/cx.ts'
 import { isImeComposing } from '../contract/ime.ts'
 import { localizeJournalTitle } from '../contract/cultivation-language.ts'
+import { formatContextMeta } from '../contract/cultivation-context-data.ts'
+import { ledgerInline } from '../contract/ledger-helpers.tsx'
 import primitivesCss from '../contract/primitives.module.css'
 import s from './cultivation.module.css'
 
@@ -56,6 +58,10 @@ export function CultivationInbox({ board, roleLabel = defaultRoleLabel, readOnly
 }) {
   const lang = useCultivationLanguage()
   const CULTIVATION_COPY = cultivationCopyFor(lang)
+  const markdownLabels: MarkdownLabels = {
+    code: { copyLabel: CULTIVATION_COPY.markdownCopy, copiedLabel: CULTIVATION_COPY.markdownCopied },
+    footnotes: CULTIVATION_COPY.markdownFootnotes,
+  }
   const {
     inbox,
     actions,
@@ -67,7 +73,7 @@ export function CultivationInbox({ board, roleLabel = defaultRoleLabel, readOnly
     pendingIds,
     rejectingId,
     expandedContexts,
-    openingContextId,
+    openingContextIds,
     contextOutcomes,
     reason,
     reasonProblem,
@@ -152,7 +158,11 @@ export function CultivationInbox({ board, roleLabel = defaultRoleLabel, readOnly
                         {highlightId === record.id && <Tag tone="success">{CULTIVATION_COPY.justSaved}</Tag>}
                       </span>
                       {/* 首句只在正文**没显示**时当摘要用；正文在下面就地展开时不再重复（走查抓到的重复行）。 */}
-                      {record.body === '' && (record.contexts?.length ?? 0) === 0 && <span className={cx(primitivesCss['wk-row-task'], s['wk-cultivation-row-task'])}>{localizeJournalTitle(record.title, CULTIVATION_COPY)}</span>}
+                      {record.body === '' && (record.contexts?.length ?? 0) === 0 && (
+                        <span className={cx(primitivesCss['wk-row-task'], s['wk-cultivation-row-task'])}>
+                          {ledgerInline(localizeJournalTitle(record.title, CULTIVATION_COPY))}
+                        </span>
+                      )}
                       {record.body === '' && (record.contexts?.length ?? 0) > 0 && (
                         <span className={cx(primitivesCss['wk-meta'])}>{CULTIVATION_COPY.bodyEmptyWithContext}</span>
                       )}
@@ -209,11 +219,12 @@ export function CultivationInbox({ board, roleLabel = defaultRoleLabel, readOnly
                             <div className={cx(s['wk-cultivation-context-card-head'])}>
                               <strong>{background.title}</strong>
                               <span className={cx(primitivesCss['wk-meta'])}>
-                                {[
-                                  background.role === undefined ? '' : roleLabel(background.role),
-                                  background.subtitle === undefined ? '' : background.subtitle,
-                                  background.turn === undefined ? '' : CULTIVATION_COPY.inboxTurn(background.turn),
-                                ].filter(part => part !== '').join(' · ')}
+                                {formatContextMeta(
+                                  background.role,
+                                  background.subtitle,
+                                  background.turn === undefined ? undefined : CULTIVATION_COPY.inboxTurn(background.turn),
+                                  roleLabel,
+                                )}
                               </span>
                             </div>
                             <div className={cx(s['wk-cultivation-context-excerpt'])} style={{ whiteSpace: 'pre-wrap' }}>
@@ -226,9 +237,9 @@ export function CultivationInbox({ board, roleLabel = defaultRoleLabel, readOnly
                                 {open ? CULTIVATION_COPY.contextCollapse : CULTIVATION_COPY.contextExpand}
                               </Button>
                               {openContext !== undefined && (
-                                <Button size="sm" variant="ghost" disabled={openingContextId === record.id}
+                                <Button size="sm" variant="ghost" disabled={openingContextIds.has(record.id)}
                                   onClick={() => { void openContextOf(record.id, background) }}>
-                                  {openingContextId === record.id ? CULTIVATION_COPY.contextLoading : openLabel}
+                                  {openingContextIds.has(record.id) ? CULTIVATION_COPY.contextLoading : openLabel}
                                 </Button>
                               )}
                             </div>
@@ -247,9 +258,10 @@ export function CultivationInbox({ board, roleLabel = defaultRoleLabel, readOnly
                         const lines = record.body.split('\n')
                         const clipped = lines.length > BODY_PREVIEW_LINES
                         const expanded = expandedBodies[record.id] === true
+                        const visibleBody = expanded || !clipped ? record.body : `${lines.slice(0, BODY_PREVIEW_LINES).join('\n')}\n…`
                         return (
                           <div className={cx(s['wk-cultivation-body'])}>
-                            {expanded || !clipped ? record.body : `${lines.slice(0, BODY_PREVIEW_LINES).join('\n')}\n…`}
+                            <MarkdownText text={visibleBody} variant="compact" labels={markdownLabels} />
                             {clipped && (
                               <div className={cx(s['wk-cultivation-actions'])}>
                                 <Button
@@ -276,7 +288,7 @@ export function CultivationInbox({ board, roleLabel = defaultRoleLabel, readOnly
                             <Button
                               variant="primary"
                               disabled={pendingIds.has(record.id)}
-                              onClick={() => { void run(record.id, adoptLine(record.id)) }}
+                              onClick={() => { void run(record.id, adoptLine(record.id, lang, board.actionRole)) }}
                             >
                               {pendingIds.has(record.id) ? CULTIVATION_COPY.running : CULTIVATION_COPY.adopt}
                             </Button>
@@ -301,6 +313,7 @@ export function CultivationInbox({ board, roleLabel = defaultRoleLabel, readOnly
                             // Escape 取消（不落盘）、Enter 确认（空理由仍走既有校验）。
                             onKeyDown={(event) => {
                               if (event.key === 'Escape') {
+                                if (pendingIds.has(record.id) || isImeComposing(event)) return
                                 event.preventDefault()
                                 setRejectingId(null)
                                 setReasonProblem(null)
@@ -319,7 +332,12 @@ export function CultivationInbox({ board, roleLabel = defaultRoleLabel, readOnly
                           >
                             {CULTIVATION_COPY.rejectConfirm}
                           </Button>
-                          <Button onClick={() => { setRejectingId(null); setReasonProblem(null) }}>{CULTIVATION_COPY.cancel}</Button>
+                          <Button
+                            disabled={pendingIds.has(record.id)}
+                            onClick={() => { setRejectingId(null); setReasonProblem(null) }}
+                          >
+                            {CULTIVATION_COPY.cancel}
+                          </Button>
                           {reasonProblem !== null && (
                             <div className={cx(primitivesCss['wk-meta'], s['wk-cultivation-problem'])}>{resolveDraftProblem(reasonProblem, lang)}</div>
                           )}

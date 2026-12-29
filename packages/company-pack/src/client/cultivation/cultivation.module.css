@@ -18,6 +18,11 @@
 }
 .wk-cultivation-body-input { width: 100%; box-sizing: border-box; resize: vertical; font-size: 12px; line-height: 1.5; }
 .wk-cultivation-reason { flex: 1; min-width: 12rem; font-size: 12px; }
+.wk-cultivation-body-input:focus-visible,
+.wk-cultivation-reason:focus-visible {
+  outline: 2px solid var(--dsw-alias-brand-primary);
+  outline-offset: 1px;
+}
 .wk-cultivation-body {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -26,6 +31,9 @@
   line-height: 1.5;
   border-left: 2px solid var(--dsw-alias-border-l2);
   padding-left: 8px;
+}
+.wk-cultivation-body [data-markdown-variant='compact'] {
+  color: var(--dsw-alias-label-secondary);
 }
 .wk-cultivation-role-hint { color: var(--dsw-alias-label-secondary); }
 .wk-cultivation-preview {
@@ -128,6 +136,10 @@
 .wk-cultivation-source > :nth-child(2) {
   min-width: 0;
   max-width: 100%;
+  color: var(--dsw-alias-label-secondary);
+}
+.wk-cultivation-source > :nth-child(2) span:not(:last-child) {
+  color: var(--dsw-alias-label-secondary);
 }
 .wk-cultivation-source-note {
   color: var(--dsw-alias-label-secondary);

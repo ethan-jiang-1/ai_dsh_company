@@ -510,8 +510,15 @@ function BoardDecisionCardBody({ matched, t }: BoardDecisionComposerProps): Reac
     sentViaRef.current = channel === 'waterfall' ? 'waterfall' : null
     try {
       await matched.dismiss()
-      // BUG-990：waterfall dismiss 仅暂离面板，保留草稿以便恢复；仅非 waterfall 才清草稿。
-      if (channel !== 'waterfall') clearPersistedBoardDraft(matched.key)
+      // BUG-990：waterfall dismiss 仅暂离面板，保留草稿以便恢复；仅非 waterfall 才清草稿并复位提交锁。
+      if (channel !== 'waterfall') {
+        clearPersistedBoardDraft(matched.key)
+        if (activeRef.current) {
+          sentViaRef.current = null
+          waitingRef.current = false
+          setSubmission({ kind: 'idle', showUnansweredHint: false })
+        }
+      }
     } catch (error) {
       if (!activeRef.current) return
       sentViaRef.current = null
@@ -553,12 +560,13 @@ function BoardDecisionCardBody({ matched, t }: BoardDecisionComposerProps): Reac
         clearPersistedBoardDraft(matched.key)
       }
       if (!activeRef.current) return
-      // 对齐上游 QuestionComposer：timed 超时续行（channel === 'rpc'）提交后不会自动退场，须显式 dismiss 交还输入框。
-      if (channel === 'rpc') {
+      // 对齐上游 QuestionComposer：非 waterfall 通道（rpc/none/undefined）提交后立即解锁，避免永久卡在提交中；
+      // timed 超时续行（channel === 'rpc'）不会自动退场，还须显式 dismiss 交还输入框。
+      if (channel !== 'waterfall') {
         sentViaRef.current = null
         waitingRef.current = false
         setSubmission({ kind: 'idle', showUnansweredHint: false })
-        if (matched.dismiss !== undefined) {
+        if (channel === 'rpc' && matched.dismiss !== undefined) {
           void Promise.resolve(matched.dismiss()).catch((error: unknown) => {
             // intentional-fallback: rpc 回答已提交，退场失败不再反复重发。
             if (!isAbortError(error)) {

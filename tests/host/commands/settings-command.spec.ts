@@ -194,6 +194,8 @@ describe('workspace 权威：会话 cwd ≠ boot workspace', () => {
 
     const show = await def.handler({ rawInput: 'show', agent })
     expect(show.text).toContain('deliveryMode=project-services')
+    // UI-13：wiki=auto 仅出现一次，不重复输出
+    expect(show.text.match(/wiki=/g)).toHaveLength(1)
   })
 
   it('子目录会话锚回盘根写；v99 子目录仍被停写拦截；盘外项目不建 .dsh-company', async () => {

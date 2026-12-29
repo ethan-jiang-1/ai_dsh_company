@@ -4,6 +4,7 @@ import { Button } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { TabId } from '@deepseek-ai/dsh-client-ui-dockkit/client'
 import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { defaultCompanyT, type CompanyT } from '../locales.ts'
+import { warnUnlessStorageBlocked } from '../../lib/shared/error-message.ts'
 import { clampRect, loadFloatRect, type FloatRectLike } from './float-geometry.ts'
 import { cx } from './cx.ts'
 import primitivesCss from './primitives.module.css'
@@ -58,7 +59,14 @@ export function PanelFrame({ title, tabProps, action, children, refreshLabel, co
               title={t('panel.floatTitle')}
               onClick={() => {
                 const tabKey = info.tab.contentId !== '' ? info.tab.contentId : info.tab.id
-                const saved = loadFloatRect(window.localStorage, tabKey)
+                let saved: ReturnType<typeof loadFloatRect> = null
+                try {
+                  saved = loadFloatRect(window.localStorage, tabKey)
+                } catch (error: unknown) {
+                  // intentional-fallback: sandboxed localStorage getter may throw SecurityError
+                  warnUnlessStorageBlocked('company:panel-frame float', error)
+                  saved = null
+                }
                 floatTab(info.tab.id, saved === null ? undefined : clampRect(saved, window.innerWidth, window.innerHeight))
               }}
             >

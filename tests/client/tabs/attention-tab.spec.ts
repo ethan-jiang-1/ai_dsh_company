@@ -37,8 +37,9 @@ import { createAttentionRegistry } from '../../../packages/company-pack/src/clie
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
 /** 工作区已就绪的会话桩：本会话有 cwd ⇒ 跨会话扫描不被 fail-closed 拦。 */
-const resolvedSessions = () => makeSessionsHook([
+const resolvedSessions = (extraIds: readonly string[] = []) => makeSessionsHook([
   makeSessionSummary({ id: 'session-lead', cwd: '/ws', updatedAt: 9 }),
+  ...extraIds.map((id, idx) => makeSessionSummary({ id, cwd: '/ws', displayTitle: '', updatedAt: 8 - idx })),
 ])
 
 let mounted: Root | null = null
@@ -119,16 +120,19 @@ describe('待办页签：挂起项、空态与断流（R3-10）', () => {
   // 空态必须说清这条边界，否则「没有等你的事」会被读成「公司里没人等你」（跨会话时是假的）。
   // 负例留证 2026-11-21：撤掉 locales 的 attention.emptyWaiting 改动后 `vitest run tests/client/tabs/attention-tab.spec.ts` 1 failed / 5
   // passed；接回后 6/6 绿。BUG-292
-  it('空态说清作用域（BUG-292）：本会话与同工作区其它会话的挂起项都会出现在这里', async () => {
+  it('空态说清作用域（BUG-292）：本会话与同工作区其他会话的挂起项都会出现在这里', async () => {
     const host = await mount(createElement(AttentionTab, props({ useSessions: resolvedSessions() })))
-    expect(host.textContent).toContain('同工作区其它会话')
+    expect(host.textContent).toContain('同工作区其他会话')
   })
 
   it('登记处的挂起项出现在「等你处理」：标签、会话名与正文都在', async () => {
     const registry = createAttentionRegistry()
     registry.begin({ kind: 'approval', sessionId: 'session-vp-eng', what: '签发技术方案', since: Date.now() })
     registry.begin({ kind: 'question', sessionId: 'session-cfo', what: '定价要不要让一步', since: Date.now() })
-    const host = await mount(createElement(AttentionTab, props({ getPending: () => registry.list() })))
+    const host = await mount(createElement(AttentionTab, props({
+      useSessions: resolvedSessions(['session-vp-eng', 'session-cfo']),
+      getPending: () => registry.list(),
+    })))
     expect(host.textContent).toContain('待批审批')
     expect(host.textContent).toContain('签发技术方案')
     expect(host.textContent).toContain('待答问询')
@@ -170,7 +174,11 @@ describe('待办页签：挂起项、空态与断流（R3-10）', () => {
       whatToken: { kind: 'approval', toolName: 'request_signoff', reason: '折扣线' },
       since: oldMs,
     })
-    const host = await mount(createElement(AttentionTab, props({ t: tZh, getPending: () => registry.list() })))
+    const host = await mount(createElement(AttentionTab, props({
+      t: tZh,
+      useSessions: resolvedSessions(['session-abcdef1234']),
+      getPending: () => registry.list(),
+    })))
     expect(host.textContent).toContain('会话 abcdef12')
     expect(host.textContent).toContain(`${zh['attention.tool.requestSignoff']}：折扣线`)
     expect(host.textContent).not.toContain('request_signoff:')
@@ -182,7 +190,11 @@ describe('待办页签：挂起项、空态与断流（R3-10）', () => {
     const openSession = vi.fn()
     const registry = createAttentionRegistry()
     registry.begin({ kind: 'approval', sessionId: 'session-vp-eng', what: '签发技术方案', since: Date.now() })
-    const host = await mount(createElement(AttentionTab, props({ getPending: () => registry.list(), openSession })))
+    const host = await mount(createElement(AttentionTab, props({
+      useSessions: resolvedSessions(['session-vp-eng']),
+      getPending: () => registry.list(),
+      openSession,
+    })))
     const button = [...host.querySelectorAll('button')].find(node => node.textContent?.includes('去处理'))
     expect(button).toBeDefined()
     await act(async () => { button?.click() })
@@ -201,13 +213,21 @@ describe('待办页签：挂起项、空态与断流（R3-10）', () => {
   it('挂起项被销账后下一轮轮询回到空态（登记处是活的，不是一次性快照）', async () => {
     const registry = createAttentionRegistry()
     const release = registry.begin({ kind: 'question', sessionId: 'session-coo', what: '要不要并行', since: Date.now() })
-    const host = await mount(createElement(AttentionTab, props({ getPending: () => registry.list() })))
+    const host = await mount(createElement(AttentionTab, props({
+      useSessions: resolvedSessions(['session-coo']),
+      getPending: () => registry.list(),
+    })))
     expect(host.textContent).toContain('要不要并行')
     await act(async () => { release() })
     // 组件 2s 轮询；直接触发一次 React 更新不等真实定时器：remount 以新快照渲染
     mounted?.unmount()
     mounted = createRoot(host)
-    await act(async () => { mounted?.render(createElement(AttentionTab, props({ getPending: () => registry.list() }))) })
+    await act(async () => {
+      mounted?.render(createElement(AttentionTab, props({
+        useSessions: resolvedSessions(['session-coo']),
+        getPending: () => registry.list(),
+      })))
+    })
     expect(host.textContent).not.toContain('要不要并行')
   })
 })
@@ -244,7 +264,7 @@ describe('待办页签：跨会话挂起项（BUG-292）', () => {
     const host = await mount(createElement(AttentionTab, props({ useSessions: useSessionsStub })))
     await flushMicrotasks(6)
     expect(host.textContent).toContain(zh['attention.emptyWaiting'])
-    expect(host.textContent).toContain('同工作区其它会话')
+    expect(host.textContent).toContain('同工作区其他会话')
   })
 })
 
@@ -516,7 +536,8 @@ describe('AttentionTab · 边界组合矩阵（BUG-328）', () => {
     const host = await mount(createElement(AttentionTab, props({
       t: tEn,
       useSessions: makeSessionsHook([
-        makeSessionSummary({ id: 's-blank-title', displayTitle: '   ' }),
+        makeSessionSummary({ id: 'session-lead', cwd: '/ws', updatedAt: 9 }),
+        makeSessionSummary({ id: 's-blank-title', cwd: '/ws', displayTitle: '   ', updatedAt: 8 }),
       ]),
       getPending: () => [{
         kind: 'approval' as const,
@@ -584,10 +605,10 @@ describe('AttentionTab i18n（空态 / 边界态 / 多源 token 填充态）', (
     const multiQ = buildQuestionCopy(['First question', 'Second question'])
     const missingQ = buildQuestionCopy([])
     const live: LivePending[] = [
-      { kind: 'approval', sessionId: 's-missing', what: missingTool.what, whatToken: missingTool.whatToken, since: 1_000 },
-      { kind: 'approval', sessionId: 's-bash', what: approvalReason.what, whatToken: approvalReason.whatToken, ...(approvalReason.detail === undefined ? {} : { detail: approvalReason.detail }), since: 2_000 },
-      { kind: 'question', sessionId: 's-multi', what: multiQ.what, ...(multiQ.whatToken === undefined ? {} : { whatToken: multiQ.whatToken }), ...(multiQ.detail === undefined ? {} : { detail: multiQ.detail }), since: 3_000 },
-      { kind: 'question', sessionId: 's-q0', what: missingQ.what, ...(missingQ.whatToken === undefined ? {} : { whatToken: missingQ.whatToken }), since: 4_000 },
+      { kind: 'approval', sessionId: 'session-lead', what: missingTool.what, whatToken: missingTool.whatToken, since: 1_000 },
+      { kind: 'approval', sessionId: 'session-lead', what: approvalReason.what, whatToken: approvalReason.whatToken, ...(approvalReason.detail === undefined ? {} : { detail: approvalReason.detail }), since: 2_000 },
+      { kind: 'question', sessionId: 'session-lead', what: multiQ.what, ...(multiQ.whatToken === undefined ? {} : { whatToken: multiQ.whatToken }), ...(multiQ.detail === undefined ? {} : { detail: multiQ.detail }), since: 3_000 },
+      { kind: 'question', sessionId: 'session-lead', what: missingQ.what, ...(missingQ.whatToken === undefined ? {} : { whatToken: missingQ.whatToken }), since: 4_000 },
     ]
     const unresolvedSessions = makeSessionsHook([])
     const hostEn = await mount(createElement(AttentionTab, props({ t: tEn, getPending: () => live, useSessions: unresolvedSessions })))
@@ -1442,6 +1463,38 @@ describe('AttentionTab · sharedHistory（W4）', () => {
     const host = await mount(createElement(AttentionTab, props({ pageHistory, useSessions: useSessionsStub, sharedHistory })))
     await waitUntil(() => { expect(host.textContent).toContain('共享快照审批') })
     expect(pageHistory).not.toHaveBeenCalled()
+  })
+
+  it('UI-25：hostCwd 未解析时 fail-closed 过滤非本会话挂起项，且完成通知使用实际发起角色而非硬编码 CEO', async () => {
+    const unresolved = makeSessionsHook([])
+    const live: LivePending[] = [
+      { kind: 'approval', sessionId: 's-other-ws', what: '他盘审批不应泄漏', since: 2_000 },
+      { kind: 'question', sessionId: 'session-lead', what: '本会话问询保留', since: 3_000 },
+    ]
+    const hostCold = await mount(createElement(AttentionTab, props({ useSessions: unresolved, getPending: () => live })))
+    expect(hostCold.textContent).toContain('本会话问询保留')
+    expect(hostCold.textContent).not.toContain('他盘审批不应泄漏')
+
+    const cfoSessions = makeSessionsHook([
+      makeSessionSummary({ id: 'session-lead', cwd: '/ws', updatedAt: 9, projectionValues: { agentPreset: 'cfo' } }),
+    ])
+    const hostRole = await mount(createElement(AttentionTab, props({
+      useSessions: cfoSessions,
+      follow: async function* () {
+        yield {
+          kind: 'history' as const,
+          events: [{
+            type: 'tool/call',
+            time: Date.now() - 10_000,
+            seq: 42,
+            data: { name: PRESENT_TOOL_NAME, arguments: '{"title":"现金流预测表"}' },
+          }],
+        }
+      },
+    })))
+    expect(hostRole.textContent).toContain('现金流预测表')
+    expect(hostRole.textContent).toContain('CFO')
+    expect(hostRole.textContent).not.toContain('CEO')
   })
 
   it('sharedHistory 旧快照 boundary 缺 subagentsCapped → ?? 0 回退不崩', async () => {

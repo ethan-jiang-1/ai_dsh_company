@@ -327,6 +327,16 @@ function SignoffComposerCardBody({ matched, resolveReason, prefillAfterReject, t
       || activeWithin?.closest(selector) !== null && activeWithin?.closest(selector) !== undefined
     if (matchesAny('input, textarea, select, [contenteditable="true"], [contenteditable=""]')) return
     if (event.key !== 'Enter' && event.key !== 'Escape') return
+    if (event.key === 'Escape') {
+      const openDetails = targetElement?.closest('details[open]') ?? activeWithin?.closest('details[open]') ?? null
+      if (openDetails !== null) {
+        event.preventDefault()
+        event.stopPropagation()
+        openDetails.removeAttribute('open')
+        return
+      }
+      if (matchesAny('button, a[href], [role="button"], summary')) return
+    }
     if (event.key === 'Enter' && matchesAny('button, a[href], [role="button"], summary')) return
     if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return
     event.preventDefault()

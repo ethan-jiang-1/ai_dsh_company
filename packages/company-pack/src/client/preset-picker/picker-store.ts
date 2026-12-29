@@ -32,6 +32,11 @@ const INITIAL_SEAT_STATE: CuratedPresetSeatState = {
   current: '',
   error: null,
   busy: false,
+  selectable: false,
+}
+
+function isSessionSelectable(session: CuratedPresetSessionLike | undefined): boolean {
+  return session === undefined || session.blank === true || session.projectionValues?.agentPresetSelectable === true
 }
 
 const INITIAL_SETTINGS_STATE: CuratedPresetSettingsState = {
@@ -199,6 +204,7 @@ export class CuratedPresetSeatController {
       options,
       allById,
       current: this.staged.id ?? (session === undefined ? this.fallback : this.presetOfSession(session) ?? ''),
+      selectable: isSessionSelectable(session),
       error: typeof currentError === 'object' && currentError !== null ? currentError : null,
     })
     await this.apply()
@@ -255,10 +261,12 @@ export class CuratedPresetSeatController {
     if (this.store.getSnapshot().busy) return UNCHANGED
     const stagedId = this.staged.id
     const session = this.currentSession()
+    const selectable = isSessionSelectable(session)
     if (stagedId === undefined) {
       const current = session === undefined ? this.fallback : this.presetOfSession(session) ?? ''
-      if (current !== this.store.getSnapshot().current) {
-        this.set({ current })
+      const snapshot = this.store.getSnapshot()
+      if (current !== snapshot.current || selectable !== snapshot.selectable) {
+        this.set({ current, selectable })
       }
       return UNCHANGED
     }
@@ -267,6 +275,9 @@ export class CuratedPresetSeatController {
     }
     if (session.blank !== true || this.presetOfSession(session) === stagedId) {
       this.clearStage()
+      if (selectable !== this.store.getSnapshot().selectable) {
+        this.set({ selectable })
+      }
       return UNCHANGED
     }
     this.clearStage()

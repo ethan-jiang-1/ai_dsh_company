@@ -85,6 +85,17 @@ function presetFromSnapshot(
     ?? summary.projectionValues?.agentPreset
 }
 
+function liveProjectionValuesOf(
+  snapshot: {
+    readonly projectionsBySession?: Readonly<Record<string, {
+      readonly values?: { readonly agentPreset?: unknown; readonly agentPresetSelectable?: unknown }
+    } | undefined>>
+  },
+  sessionId: SessionId,
+): { readonly agentPreset?: unknown; readonly agentPresetSelectable?: unknown } | undefined {
+  return snapshot.projectionsBySession?.[sessionId]?.values
+}
+
 function isMainBlankSession(
   scoped: ClientContext,
   sessionId: SessionId,
@@ -96,16 +107,19 @@ function isMainBlankSession(
     ?? summary.retainedBy.mainView
     ?? 0
   if (retainedMain <= 0) return undefined
+  const liveValues = liveProjectionValuesOf(snapshot, sessionId)
   const agentPreset = presetFromSnapshot(snapshot, summary, sessionId)
-  return agentPreset === undefined
-    ? summary
-    : {
-      ...summary,
-      projectionValues: {
-        ...summary.projectionValues,
-        agentPreset,
-      },
-    }
+  const agentPresetSelectable = liveValues?.agentPresetSelectable
+    ?? (summary.projectionValues as { readonly agentPresetSelectable?: unknown } | undefined)?.agentPresetSelectable
+  if (agentPreset === undefined && agentPresetSelectable === undefined) return summary
+  return {
+    ...summary,
+    projectionValues: {
+      ...summary.projectionValues,
+      ...(agentPreset === undefined ? {} : { agentPreset }),
+      ...(agentPresetSelectable === undefined ? {} : { agentPresetSelectable }),
+    },
+  }
 }
 
 /** Create a display resolver backed by the reactive company locale translator. */

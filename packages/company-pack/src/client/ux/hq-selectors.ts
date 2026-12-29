@@ -149,8 +149,13 @@ export function deriveActiveRulesSummary<T extends HqRuleSummaryLike>(
 export function deriveFormalSessionEntries(
   sessionList: readonly HqSessionSummaryRow[],
   projectionsBySession: Readonly<Record<string, { readonly values?: ProjectionBag } | undefined>> | undefined,
-): { readonly entries: HqFormalSessionEntry[]; readonly hiddenCasual: number } {
+): {
+  readonly entries: HqFormalSessionEntry[]
+  readonly hiddenCasual: number
+  readonly casualEntries: HqFormalSessionEntry[]
+} {
   const entries: HqFormalSessionEntry[] = []
+  const casualEntries: HqFormalSessionEntry[] = []
   let hiddenCasual = 0
   for (const item of sessionList) {
     if (item.blank === true) continue
@@ -162,9 +167,10 @@ export function deriveFormalSessionEntries(
       entries.push({ item, stage })
     } else {
       hiddenCasual += 1
+      casualEntries.push({ item, stage })
     }
   }
-  return { entries, hiddenCasual }
+  return { entries, hiddenCasual, casualEntries }
 }
 
 export function deriveSessionRowDisplayLabel(

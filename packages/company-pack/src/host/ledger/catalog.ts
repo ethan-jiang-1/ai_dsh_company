@@ -17,6 +17,7 @@ import { join } from 'node:path'
 import {
   buildDeliverablesCatalog,
   deliverableSlug,
+  extractDeliverableTitle,
   CATALOG_ROOTS,
   ledgerSlugsFromText,
   normalizeRel,
@@ -85,14 +86,18 @@ export function scanCatalogEntries(
       const finalPath = join(dir, item.name, 'final.md')
       const finalProblem = plainFileProblem(companyHome, finalPath)
       let final = finalProblem === null
+      let finalTitle: string | undefined
       if (finalProblem !== null && finalProblem !== 'missing') warnings.push(tr(`${finalPath} ${labelOfProblem(finalProblem, lang)}，按无 final 处理`, `${finalPath} ${labelOfProblem(finalProblem, lang)}; treated as no final`))
       // BUG-239：路径存在 ≠ 可读；不可读的 final 不能冒充可展示成品。
-      // BUG-275：非零字节 ≠ 有内容；空白也按无 final。一次读同时判「可读」与「非空白」。
+      // BUG-275：非零字节 ≠ 有内容；空白也按无 final。一次读同时判「可读」与「非空白」并提取首个 H1 标题（UX-04）。
       if (final) {
         try {
-          if (readHostTextStrict(finalPath).trim() === '') {
+          const finalText = readHostTextStrict(finalPath)
+          if (finalText.trim() === '') {
             warnings.push(tr(`${finalPath} 为空，按无 final 处理`, `${finalPath} is empty; treated as no final`))
             final = false
+          } else {
+            finalTitle = extractDeliverableTitle(finalText)
           }
         } catch {
           warnings.push(tr(`${finalPath} 不可读，按无 final 处理`, `${finalPath} is unreadable; treated as no final`))
@@ -124,6 +129,7 @@ export function scanCatalogEntries(
         root,
         dir: item.name,
         fields,
+        ...(finalTitle === undefined ? {} : { title: finalTitle }),
         problems: parsedMeta.problems,
         final,
         // true 可按 path/slug 延续（present 过就是背书）；false 只认精确 path——

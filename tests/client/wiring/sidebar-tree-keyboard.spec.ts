@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 // 负例留证 2026-12-05：撤掉 `installSidebarTreeKeyboard` 的安装（或 `treeKeyAction` 的 ArrowDown 分支）⇒ 本文件 BUG-570 的用例红。BUG-570
 /** 侧栏工作区/会话树与搜索结果的键盘导航（roving tabindex；包内降级，vendor 零改动）。 */
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { COMPANY_GLOBAL_STYLE_ID, COMPANY_PLUGIN_ID, installGlobalStyles } from '../../../packages/company-pack/src/client/contract/global-style-mount.ts'
 import { readClientGlobalCss } from '../../support/client-css-sources.ts'
 import {
@@ -335,5 +335,30 @@ describe('B6 · 侧栏树键盘方向键与 dispose', () => {
     expect(rows.every(row => !row.hasAttribute('data-company-kbd-row'))).toBe(true)
     expect(tree.hasAttribute('data-company-kbd-tree')).toBe(false)
     document.body.innerHTML = ''
+  })
+
+  it('Wave 3 UI-30: ignores streaming chat mutations outside [role="tree"]', async () => {
+    document.body.innerHTML = ''
+    const { tree, rows } = buildTree()
+    const chatArea = document.createElement('div')
+    document.body.append(chatArea)
+    const styleSpy = vi.spyOn(window, 'getComputedStyle')
+    const dispose = installSidebarTreeKeyboard(document)
+    try {
+      styleSpy.mockClear()
+      chatArea.textContent = 'streaming token...'
+      const span = document.createElement('span')
+      span.textContent = 'more text'
+      chatArea.append(span)
+      await Promise.resolve()
+      await new Promise((resolve) => { window.setTimeout(resolve, 0) })
+      expect(styleSpy).not.toHaveBeenCalled()
+      expect(rows[0]!.hasAttribute('data-company-kbd-row')).toBe(true)
+      expect(tree.hasAttribute('data-company-kbd-tree')).toBe(true)
+    } finally {
+      styleSpy.mockRestore()
+      dispose()
+      document.body.innerHTML = ''
+    }
   })
 })

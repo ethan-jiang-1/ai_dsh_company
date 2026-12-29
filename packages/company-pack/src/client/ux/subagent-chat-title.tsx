@@ -106,11 +106,11 @@ export function subagentChatTitleFromSnapshot(address: string, snapshot: unknown
   if (!address.includes('?')) {
     return usableDisplay ?? nonEmpty(field(row, 'title')) ?? fallback
   }
-  const own = nonEmpty(field(field(row, 'projectionValues'), 'subagent') === undefined
-    ? undefined
-    : field(field(field(row, 'projectionValues'), 'subagent'), 'label'))
-  if (own !== undefined) return own
   const parents = field(snapshot, 'projectionsBySession')
+  const hotOwn = nonEmpty(field(field(field(field(parents, String(childId)), 'values'), 'subagent'), 'label'))
+  const coldOwn = nonEmpty(field(field(field(row, 'projectionValues'), 'subagent'), 'label'))
+  const own = hotOwn ?? coldOwn
+  if (own !== undefined) return own
   // BUG-1109：显式 ?parent= 时只查指定父会话（热 projectionsBySession → 冷 byId[parent].projectionValues），防跨父抢先命中。
   const parentId = subagentChatParentId(address)
   if (parentId !== undefined) {

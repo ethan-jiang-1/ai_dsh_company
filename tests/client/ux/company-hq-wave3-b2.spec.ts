@@ -395,10 +395,15 @@ describe('Wave S3 CompanyHqPage · B2（Day-0 / 工坊会话 / 规矩库 / V6.5 
       root.render(createElement(CompanyHqPage, renderProps()))
       await Promise.resolve()
     })
-    // 培养卡 S2（走查修正）：显式选角色 ⇒ 自动起
+    // UX-01（方案 A）：显式选角色不自动建会话，点「启动培养对话」才惰性发起 create
     hqStore.selectCultivationRole('ceo')
     await act(async () => {
       root.render(createElement(CompanyHqPage, renderProps()))
+      await Promise.resolve()
+    })
+    expect(create).not.toHaveBeenCalled()
+    await act(async () => {
+      (host.querySelector('[data-hq-cultivation-start]') as HTMLButtonElement).click()
       for (let i = 0; i < 6; i++) await Promise.resolve()
     })
     expect(create).toHaveBeenCalledTimes(1)
@@ -958,6 +963,8 @@ describe('Wave S3 CompanyHqPage · B2（Day-0 / 工坊会话 / 规矩库 / V6.5 
 
     // 点 CMO 的「培养」⇒ selectCultivationRole('cmo')；随后专页渲染：标题 + 返回，卡墙与药丸退场
     const cultivateBtn = host.querySelector('[data-hq-cultivate="cmo"]') as HTMLButtonElement
+    // UI-09: executive wall cards allow at most 1 primary CTA (start session); cultivate button is demoted to outline
+    expect(cultivateBtn.className).not.toMatch(/\bprimary\b/)
     await act(async () => { cultivateBtn.click() })
     await renderBench('cmo')
     expect(host.querySelector('[data-hq-cultivation-detail]')).not.toBeNull()

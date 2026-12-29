@@ -106,4 +106,31 @@ describe('CompanyCommandView · /req /prd /delivery 结构化卡片', () => {
     expect(container.textContent).toContain(zh['cmdCard.reqTitle'])
     expect(container.textContent).toContain(zh['cmdCard.status.pending'])
   })
+
+  it('UX-11 / UI-18：用法提示使用中性 usage 状态并剥离摘要里的 .dsh-company/ 路径（保留原文 pre）', () => {
+    const rawUsage = '用法：/req check <slug>（读取 .dsh-company/deliverables/<slug>/mrd.md）'
+    expect(parseCheckCommandOutput({ kind: 'error', text: rawUsage })).toMatchObject({
+      status: 'usage',
+      headline: '用法：/req check <slug>',
+      rawText: rawUsage,
+    })
+    const { container } = mountDom(createElement(CompanyCommandView, {
+      node: {
+        kind: 'command',
+        seq: 4,
+        time: 4,
+        commandId: 'c4',
+        name: 'req',
+        args: '',
+        outcome: { kind: 'error', text: rawUsage },
+      },
+      t: makeT(zh),
+    } as ComponentProps<typeof CompanyCommandView>))
+    expect(container.querySelector('[data-company-commandview="req"]')?.getAttribute('data-status')).toBe('usage')
+    expect(container.textContent).toContain(zh['cmdCard.status.usage'])
+    expect(container.textContent).not.toContain('.dsh-company/')
+    const toggleBtn = [...container.querySelectorAll('button')].find(b => b.textContent === zh['cmdCard.toggleRaw'])!
+    act(() => { toggleBtn.click() })
+    expect(container.querySelector('pre')?.textContent).toContain('.dsh-company/')
+  })
 })

@@ -33,7 +33,7 @@ function taskTone(status: TaskRow['status']): 'success' | 'info' | 'outline' {
 /** SVG 文本宽度估算：CJK 记 1em、其余记 0.55em（卡内手动排版用，不引测量 API）。 */
 function textWidth(text: string, fontSize: number): number {
   let width = 0
-  for (const ch of text) width += fontSize * (/[\u2E80-\u9FFF\uF900-\uFAFF\uFF00-\uFFEF]/.test(ch) ? 1 : 0.55)
+  for (const ch of text) width += fontSize * (/[\u2E80-\u9FFF\uF900-\uFAFF\uFF00-\uFFEF]/.test(ch) ? 1 : 0.62)
   return width
 }
 
@@ -263,7 +263,7 @@ export function DagPanel({
   if (!hasNodes) return <StateNote text={t('dag.empty')} />
   const scale = availableWidth === 0 ? 1 : fitScale(availableWidth, layout.width)
   return (
-    <div className={cx('wk-dag-fit')} ref={fitRef}>
+    <div className={cx('wk-dag-fit', s['wk-dag-fit'])} ref={fitRef}>
       <div style={{ width: `${String(Math.round(layout.width * scale))}px`, height: `${String(Math.round(layout.height * scale))}px` }}>
         <svg
           className={cx(s['wk-dag-svg'])}
@@ -271,7 +271,7 @@ export function DagPanel({
           height={layout.height}
           viewBox={`0 0 ${String(layout.width)} ${String(layout.height)}`}
           style={{ transform: `scale(${String(scale)})`, transformOrigin: 'top left' }}
-          role="img"
+          role="group"
           aria-label={t('dag.aria')}
         >
           <defs>

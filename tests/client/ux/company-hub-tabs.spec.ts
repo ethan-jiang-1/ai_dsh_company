@@ -7,7 +7,7 @@ import { act, createElement, type ComponentProps } from 'react'
 import { createRoot } from 'react-dom/client'
 import { describe, expect, it, vi } from 'vitest'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import { zh, type CompanyKey } from '../../../packages/company-pack/src/client/locales.ts'
+import { en, zh, type CompanyKey } from '../../../packages/company-pack/src/client/locales.ts'
 import { ArchiveHubTab, CompanyTabMenuItems, OpsHubTab } from '../../../packages/company-pack/src/client/tabs/company-hub-tabs.tsx'
 import liveMatterCss from '../../../packages/company-pack/src/client/tabs/live-matter-desk.module.css'
 import { cancelPendingLeadDelivery, listRecentMotionDraftsBounded, mergeExecutiveSeats, prefillPromptToMain, relayMentionToMain } from '../../../packages/company-pack/src/client/tabs/live-matter-desk.tsx'
@@ -102,6 +102,7 @@ describe('Wave W1 cohesive 2-hub tabs & tab menu actions', () => {
               activeDelegations: 1,
               delegationCount: 2,
               activeSince: Date.now() - 15_000,
+              motionSlugs: ['m-1'],
               seats: [
                 { id: 'child-cfo', childSessionId: 'child-cfo', roleId: 'cfo', label: '财务测算', status: 'running', mode: 'continuable' },
                 { id: 'child-eng', childSessionId: 'child-eng', roleId: 'vp-eng', label: '技术可行性', status: 'done', mode: 'one-shot' },
@@ -513,6 +514,7 @@ describe('Wave W1 cohesive 2-hub tabs & tab menu actions', () => {
               delegationCount: 1,
               signoffCount: 0,
               presentedCount: 0,
+              motionSlugs: ['2026-12-06-x'],
               seats: [
                 { id: 'c-fail-1', childSessionId: 'c-fail-1', roleId: 'vp-eng', label: '技术方案评估', status: 'failed', mode: 'continuable' },
               ],
@@ -1334,6 +1336,188 @@ describe('B5 · 本案现场状态汇总与草稿边界', () => {
       })
       expect(host.querySelector('[data-ops-drafts-error]')).not.toBeNull()
       expect(host.textContent).not.toContain('高管产出过程草稿后将实时出现在这里')
+    } finally {
+      act(() => { root.unmount() }); host.remove()
+    }
+  })
+
+  it('UX-14 / UX-09 / UI-21：草稿与 pending-sources 仅限定本会话 motionSlugs；已交付含历史失败态语气平静；EN 单数语法正确', async () => {
+    const rt = baseRuntime()
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    const useSessionsScoped = (sel: (s: unknown) => unknown) => sel({
+      byId: {
+        's-scoped': { id: 's-scoped', cwd: '/ws', updatedAt: 1, running: false, blank: false, projectionValues: { agentPreset: 'ceo' } },
+      },
+      projectionsBySession: {
+        's-scoped': {
+          values: {
+            agentPreset: 'ceo',
+            companySessionPulse: {
+              revision: 4,
+              presentedCount: 1,
+              postDeliveryFailedCount: 0,
+              delegationCount: 2,
+              motionSlugs: ['m-bound'],
+              seats: [
+                { id: 'c-old', childSessionId: 'c-old', roleId: 'cfo', status: 'failed', mode: 'one-shot' },
+                { id: 'c-ok', childSessionId: 'c-ok', roleId: 'vp-eng', status: 'done', mode: 'one-shot' },
+              ],
+            },
+          },
+        },
+      },
+    })
+    const listDrafts = vi.fn(async () => ({
+      items: [
+        { path: `${RUN_BUNDLE_PATHS.deliverables}/m-bound/drafts/mrd.md`, slug: 'm-bound', fileName: 'mrd.md' },
+        { path: `${RUN_BUNDLE_PATHS.deliverables}/m-other/drafts/ceo.md`, slug: 'm-other', fileName: 'ceo.md' },
+      ],
+      total: 2,
+      capped: 0,
+      truncated: false,
+    }))
+    const readDraftText = vi.fn(async (_sid: SessionId, path: string) => (
+      path.includes('m-other')
+        ? 'ASSIGN｜T9｜vp-sales｜无关动议｜deps: none｜status: pending-sources｜assumption: leak'
+        : '# bound draft'
+    ))
+    try {
+      await act(async () => {
+        root.render(createElement(OpsHubTab, opsProps(rt, {
+          sessionId: 's-scoped',
+          useSessions: useSessionsScoped,
+          listDrafts,
+          readDraftText,
+        })))
+        await Promise.resolve()
+        await Promise.resolve()
+      })
+      expect(listDrafts).toHaveBeenCalledTimes(1)
+      expect(host.querySelector(`[data-ops-draft="${RUN_BUNDLE_PATHS.deliverables}/m-bound/drafts/mrd.md"]`)).not.toBeNull()
+      expect(host.querySelector(`[data-ops-draft="${RUN_BUNDLE_PATHS.deliverables}/m-other/drafts/ceo.md"]`)).toBeNull()
+      expect(host.querySelector('[data-pending-sources-recovery]')).toBeNull()
+      expect(readDraftText).not.toHaveBeenCalledWith(expect.anything(), expect.stringContaining('m-other'))
+      expect(host.textContent).toContain(zh['ops.statusDoneOne'])
+      expect(host.textContent).not.toContain('位高管遇阻')
+
+      // EN singular for 1 completed executive seat
+      const useSessionsEnOne = (sel: (s: unknown) => unknown) => sel({
+        byId: {
+          's-en-one': { id: 's-en-one', cwd: '/ws', updatedAt: 1, running: false, blank: false, projectionValues: { agentPreset: 'ceo' } },
+        },
+        projectionsBySession: {
+          's-en-one': {
+            values: {
+              agentPreset: 'ceo',
+              companySessionPulse: {
+                revision: 2,
+                presentedCount: 0,
+                delegationCount: 1,
+                seats: [{ id: 'c-1', childSessionId: 'c-1', roleId: 'cfo', status: 'done', mode: 'one-shot' }],
+              },
+            },
+          },
+        },
+      })
+      const tEn = ((key: CompanyKey, params?: Record<string, string | number>) => {
+        const raw = en[key]
+        return params === undefined
+          ? raw
+          : raw.replace(/\{(\w+)\}/g, (_m, k: string) => String(params[k] ?? ''))
+      }) as ComponentProps<typeof OpsHubTab>['t']
+      await act(async () => {
+        root.render(createElement(OpsHubTab, opsProps(rt, {
+          sessionId: 's-en-one',
+          useSessions: useSessionsEnOne,
+          t: tEn,
+        })))
+        await Promise.resolve()
+      })
+      expect(host.textContent).toContain('1 executive output ready')
+    } finally {
+      act(() => { root.unmount() }); host.remove()
+    }
+  })
+
+  it('Wave 3 UI-23/UI-31: LiveMatterDesk wires DagPanel.onInspectAssignee and retries failed draft scans', async () => {
+    const rt = baseRuntime()
+    const openMemberAside = vi.fn()
+    let draftCalls = 0
+    const listDrafts = vi.fn(async () => {
+      draftCalls += 1
+      if (draftCalls === 1) throw new Error('draft scan down')
+      return { items: [], capped: 0 }
+    })
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    try {
+      const useSessions = ((sel: (s: unknown) => unknown) => sel({
+        byId: {
+          's-dag-w3': {
+            id: 's-dag-w3',
+            running: true,
+            projectionValues: {
+              agentPreset: 'ceo',
+              agentTeam: {
+                members: [{ name: 'cfo', agentType: 'cfo', status: 'active' }],
+                tasks: [{ id: 'T1', subject: 'Audit margin', ownerName: 'cfo', status: 'in_progress', blockedBy: [] }],
+              },
+              subagentCatalog: [{ id: 'child-cfo', label: 'cfo', mode: 'continuable' }],
+            },
+          },
+          'child-cfo': {
+            id: 'child-cfo',
+            parentId: 's-dag-w3',
+            origin: 'subagent',
+            running: true,
+            projectionValues: { agentPreset: 'cfo' },
+          },
+        },
+        projectionsBySession: {
+          's-dag-w3': {
+            values: {
+              agentPreset: 'ceo',
+              agentTeam: {
+                members: [{ name: 'cfo', agentType: 'cfo', status: 'active' }],
+                tasks: [{ id: 'T1', subject: 'Audit margin', ownerName: 'cfo', status: 'in_progress', blockedBy: [] }],
+              },
+              subagentCatalog: [{ id: 'child-cfo', label: 'cfo', mode: 'continuable' }],
+            },
+          },
+          'child-cfo': { values: { agentPreset: 'cfo' } },
+        },
+      })) as ComponentProps<typeof OpsHubTab>['useSessions']
+      await act(async () => {
+        root.render(createElement(OpsHubTab, opsProps(rt, {
+          sessionId: 's-dag-w3',
+          useSessions,
+          openMemberAside,
+          listDrafts,
+          t,
+        })))
+        await new Promise(resolve => setTimeout(resolve, 10))
+      })
+      const retryBtn = host.querySelector('[data-ops-drafts-retry]') as HTMLButtonElement | null
+      expect(retryBtn).not.toBeNull()
+      await act(async () => { retryBtn!.click(); await new Promise(resolve => setTimeout(resolve, 10)) })
+      expect(draftCalls).toBe(2)
+
+      const details = host.querySelector('[data-ops-details="tasks-dag"]') as HTMLDetailsElement
+      await act(async () => {
+        details.open = true
+        details.dispatchEvent(new Event('toggle'))
+        await Promise.resolve()
+      })
+      const node = host.querySelector('[data-task-id="T1"]') as SVGGElement | null
+      expect(node).not.toBeNull()
+      await act(async () => { node!.dispatchEvent(new MouseEvent('click', { bubbles: true })); await Promise.resolve() })
+      const inspectBtn = host.querySelector('[data-dag-inspect-owner]') as HTMLButtonElement | null
+      expect(inspectBtn).not.toBeNull()
+      await act(async () => { inspectBtn!.click() })
+      expect(openMemberAside).toHaveBeenCalledWith('s-dag-w3', 'child-cfo', expect.objectContaining({ parentId: 's-dag-w3' }))
     } finally {
       act(() => { root.unmount() }); host.remove()
     }

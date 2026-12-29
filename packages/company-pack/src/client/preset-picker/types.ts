@@ -127,6 +127,7 @@ export interface CuratedPresetSeatState {
   /** Selection refusal (`{ preset, reason }`) or roster-read error string. */
   readonly error: string | { readonly preset: AgentPresetRowLike; readonly reason: string } | null
   readonly busy: boolean
+  readonly selectable?: boolean
 }
 
 /** Outcome of staging/applying a preset to the current blank session. */

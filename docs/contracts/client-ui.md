@@ -6,7 +6,9 @@
 > [hero](../../notes/implemented/feature/2026-12-03-hero-headline-brand-customization.md) ·
 > [w3](../../notes/implemented/architecture/2026-12-05-defense-wave3-world-matrix-client-seams-and-dual-engine.md) ·
 > [dom](../../notes/implemented/architecture/2026-12-11-upstream-dom-anchors-single-home.md) ·
-> [w1](../../notes/implemented/architecture/2026-12-28-wave1-client-host-seam-deepening.md) · [r3-w2](../../notes/implemented/architecture/2026-12-29-r3-deep-seams-and-invariant-tests.md)。
+> [w1](../../notes/implemented/architecture/2026-12-28-wave1-client-host-seam-deepening.md) ·
+> [r3-w2](../../notes/implemented/architecture/2026-12-29-r3-deep-seams-and-invariant-tests.md) ·
+> [ui-ux](../../notes/implemented/feature/2026-12-30-ui-ux-surface-remediation-and-contrast-guards.md)。
 
 ## 1. 装配、作用域与槽位
 
@@ -18,9 +20,9 @@
 - **0s · Hero/净化/选角**：`brand.*` 接管 3 槽（禁 `ui-brand-official`），`hero.options` 留白；`cordis.patch.yml` 关 30 项工程面；`surface-purification.ts` 遮 2 入口；`preset-picker/` 独占选角。
 - **10s · 主对话流**：`company-user-text` 染 `@role`/`REQ-###`；委派/团队卡收 1 行胶囊；`huddle-ribbon` 互斥 32px 丝带；`board-decision-card`（`-1`）与 `signoff-card`（`0`）可折叠；`turn-tail` 含交付收单行。
 - **30s · 右栏与左栏**：`live-matter-desk` 单纵轴「本案现场」+ `ArchiveHubTab`；`company-guide`「今日案头」；`company-resources` 阅卷溯源/修订；`RoleBadge` 静默常态。
-- **60s · 总部 HQ 与立规矩**：`company-hq.tsx` 挂 `sidebar.panellist` + `main` 四空间；「高管班子」页 = 卡墙（每卡「培养」+ 待批数）↔
-  下钻培养专页（工坊随所选角色，动作经该会话过 host 闸，无「只读视角」）。
-  划选/消息下按钮经 `inline-coaching-overlay.tsx` 调 `/cultivation enact`、Toast 撤销；选区动作与官方引用同槽共存
+- **60s · 总部 HQ 与立规矩**：`company-hq.tsx` 挂 `sidebar.panellist` + `main` 四空间；「高管班子」页卡墙 ↔
+  培养专页（惰性工坊；动作 `--role=<target>` 走主会话，受 `remoteSeatGateError` 守卫）。
+  划选/消息按钮经 `inline-coaching-overlay.tsx` 调 `/cultivation enact`（Toast 撤销）；与官方引用共存
   （[drilldown](../../notes/implemented/feature/2026-12-09-cultivation-drilldown-and-scene-bubble.md) · [共存](../../notes/implemented/feature/2026-12-13-text-interaction-quote-cultivate-coexistence.md)）。
 
 ## 3. 安全红线、平台红区外挂登记与设计语言守卫

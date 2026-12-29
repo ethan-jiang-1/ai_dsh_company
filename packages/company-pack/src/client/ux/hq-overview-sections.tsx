@@ -4,7 +4,7 @@
  * Pure prop-driven JSX sections preserving every `data-*`, ARIA attribute,
  * CSS module class, and `t(...)` key verbatim. Zero CJK literals and zero type escapes.
  */
-import type { Dispatch, ReactNode, SetStateAction } from 'react'
+import { useState, type Dispatch, type ReactNode, type SetStateAction } from 'react'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { Button, Input, Modal, SegmentedTabs, Tag } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { deriveFourBuckets } from '../../lib/company/collaboration-inbox.ts'
@@ -33,6 +33,7 @@ import {
   resetActionState,
   STARTER_MOTIONS,
   updateBucketDraft,
+  type BucketFeedbackTone,
   type CollaborationBucketActionState,
   type HqSessionListSnapshot,
 } from './hq-state.ts'
@@ -123,9 +124,21 @@ export function HqHistoryNotices({
   )
 }
 
+function localizeSignoffDecision(raw: string | undefined, t: CompanyT): string {
+  switch (raw) {
+    case 'allowed-once': return t('hq.fourBuckets.decision.allowedOnce')
+    case 'allowed-always': return t('hq.fourBuckets.decision.allowedAlways')
+    case 'approved': return t('hq.fourBuckets.decision.approved')
+    case 'denied': return t('hq.fourBuckets.decision.denied')
+    case 'rejected': return t('hq.fourBuckets.decision.rejected')
+    default: return raw ?? ''
+  }
+}
+
 export function HqFourBucketsCard({
   t,
   bucketFeedback,
+  bucketFeedbackTone = 'error',
   inboxProblem,
   collaborationLoading = false,
   historyNotices,
@@ -151,6 +164,7 @@ export function HqFourBucketsCard({
 }: {
   readonly t: CompanyT
   readonly bucketFeedback: string | null
+  readonly bucketFeedbackTone?: BucketFeedbackTone | undefined
   readonly inboxProblem: 'truncated' | 'unreadable' | 'malformed' | null
   readonly collaborationLoading?: boolean | undefined
   readonly historyNotices: ReactNode
@@ -178,7 +192,7 @@ export function HqFourBucketsCard({
     <section className={cx(s['wk-hq-card'])} data-hq-pending="" data-hq-four-buckets="">
       <div className={cx(s['wk-hq-card-title'])}>{t('hq.fourBuckets.title')}</div>
       {bucketFeedback !== null ? (
-        <p className={cx(uxSharedCss['wk-signoff-error'])} role="status">{bucketFeedback}</p>
+        <p className={cx(bucketFeedbackTone === 'info' ? s['wk-hq-feedback-ok'] : uxSharedCss['wk-signoff-error'])} role="status">{bucketFeedback}</p>
       ) : null}
       {inboxProblem !== null ? (
         <p className={cx(uxSharedCss['wk-signoff-error'])} role="alert" data-hq-inbox-problem={inboxProblem}>
@@ -245,8 +259,8 @@ export function HqFourBucketsCard({
                         ? 'hq.fourBuckets.bucket2Status.failed'
                         : 'hq.fourBuckets.bucket2Status.tier1'
                   const summary = item.status === 'failed'
-                    ? item.replySummary || item.promptSummary || item.dutySessionId
-                    : item.promptSummary || item.replySummary || item.dutySessionId
+                    ? item.replySummary || item.promptSummary || t('hq.fourBuckets.bucket2Fallback')
+                    : item.promptSummary || item.replySummary || t('hq.fourBuckets.bucket2Fallback')
                   return (
                     <div key={item.consultId} className={cx(s['wk-hq-rule-entry'])}>
                       <div className={cx(s['wk-hq-row'])}>
@@ -458,9 +472,8 @@ export function HqFourBucketsCard({
                         <Tag tone="outline">{toLabel}</Tag>
                         <span className={cx(s['wk-hq-row-label'])} title={base}>{base}</span>
                         {item.status === 'decided' ? (
-                          <span className={cx(primitivesCss['wk-meta'])}>
-                            {t('hq.fourBuckets.outboundSignoffDecided', { decision: item.decision ?? '' })}
-                            {item.signoffPath ? ` · ${item.signoffPath}` : ''}
+                          <span className={cx(primitivesCss['wk-meta'])} title={item.signoffPath || undefined}>
+                            {t('hq.fourBuckets.outboundSignoffDecided', { decision: localizeSignoffDecision(item.decision, t) })}
                           </span>
                         ) : (
                           <Tag tone="info">{t('hq.fourBuckets.outboundSignoffSent')}</Tag>
@@ -574,6 +587,35 @@ export function HqSinglePendingCard({
   )
 }
 
+function renderInitiativeSessionRow(
+  id: SessionId,
+  rolePreset: string | null,
+  displayLabel: string,
+  statusTone: 'success' | 'warning' | 'info' | 'outline',
+  statusLabel: string,
+  dataAttrs: Readonly<Record<string, string>>,
+  openSession: (id: SessionId) => void,
+  t: CompanyT,
+): ReactNode {
+  return (
+    <div key={id} className={cx(s['wk-hq-row'])} {...dataAttrs}>
+      {rolePreset !== null ? (
+        <span className={cx(roleBadgeCss['wk-role-badge'])} data-wk-role={rolePreset} aria-hidden="true">{ROLE_MARK[rolePreset]}</span>
+      ) : null}
+      <span className={cx(s['wk-hq-row-label'])} title={displayLabel}>{displayLabel}</span>
+      <Tag tone={statusTone}>{statusLabel}</Tag>
+      <Button
+        size="sm"
+        variant="ghost"
+        aria-label={`${t('hq.openSession')}: ${displayLabel}`}
+        onClick={() => { openSession(id) }}
+      >
+        {t('hq.openSession')}
+      </Button>
+    </div>
+  )
+}
+
 export function HqInitiativesCard({
   t,
   formalSessionEntries,
@@ -581,20 +623,37 @@ export function HqInitiativesCard({
   openSession,
 }: {
   readonly t: CompanyT
-  readonly formalSessionEntries: { readonly entries: readonly HqFormalSessionEntry[]; readonly hiddenCasual: number }
+  readonly formalSessionEntries: {
+    readonly entries: readonly HqFormalSessionEntry[]
+    readonly hiddenCasual: number
+    readonly casualEntries?: readonly HqFormalSessionEntry[] | undefined
+  }
   readonly projectionsBySession: Readonly<Record<string, { readonly values?: ProjectionBag } | undefined>> | undefined
   readonly openSession: (target: AttentionOpenTarget) => void
 }): ReactNode {
+  const [showCasual, setShowCasual] = useState(false)
+  const casualEntries = formalSessionEntries.casualEntries ?? []
+  const hiddenLabel = formalSessionEntries.hiddenCasual === 1
+    ? t('hq.sessionsHiddenCasualOne')
+    : t('hq.sessionsHiddenCasual', { count: formalSessionEntries.hiddenCasual })
   return (
     <section className={cx(s['wk-hq-card'])} data-hq-initiatives="">
       <div className={cx(s['wk-hq-card-head'])}>
         <div className={cx(s['wk-hq-card-title'])}>{t('hq.sessionsHeading')}</div>
         {formalSessionEntries.hiddenCasual > 0 ? (
-          <span className={cx(primitivesCss['wk-meta'])}>
-            {formalSessionEntries.hiddenCasual === 1
-              ? t('hq.sessionsHiddenCasualOne')
-              : t('hq.sessionsHiddenCasual', { count: formalSessionEntries.hiddenCasual })}
-          </span>
+          casualEntries.length > 0 ? (
+            <Button
+              size="sm"
+              variant="ghost"
+              data-hq-toggle-casual=""
+              aria-expanded={showCasual}
+              onClick={() => { setShowCasual(prev => !prev) }}
+            >
+              {showCasual ? t('hq.sessionsHideCasual') : hiddenLabel}
+            </Button>
+          ) : (
+            <span className={cx(primitivesCss['wk-meta'])}>{hiddenLabel}</span>
+          )
         ) : null}
       </div>
       {formalSessionEntries.entries.length === 0 ? (
@@ -609,26 +668,18 @@ export function HqInitiativesCard({
               : item.running === true
                 ? t('hq.execStatusRunning')
                 : t('sessionStage.initiative')
-            return (
-              <div key={item.id} className={cx(s['wk-hq-row'])} data-hq-initiative-stage={stage}>
-                {rolePreset !== null ? (
-                  <span className={cx(roleBadgeCss['wk-role-badge'])} data-wk-role={rolePreset} aria-hidden="true">{ROLE_MARK[rolePreset]}</span>
-                ) : null}
-                <span className={cx(s['wk-hq-row-label'])} title={displayLabel}>{displayLabel}</span>
-                <Tag tone={statusTone}>{statusLabel}</Tag>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  aria-label={`${t('hq.openSession')}: ${displayLabel}`}
-                  onClick={() => { openSession(item.id) }}
-                >
-                  {t('hq.openSession')}
-                </Button>
-              </div>
-            )
+            return renderInitiativeSessionRow(item.id, rolePreset, displayLabel, statusTone, statusLabel, { 'data-hq-initiative-stage': stage }, openSession, t)
           })}
         </div>
       )}
+      {showCasual && casualEntries.length > 0 ? (
+        <div className={cx(s['wk-hq-list'])} data-hq-casual-list="">
+          {casualEntries.map(({ item }) => {
+            const { rolePreset, displayLabel } = deriveSessionRowDisplayLabel(item, projectionsBySession, t)
+            return renderInitiativeSessionRow(item.id, rolePreset, displayLabel, 'outline', t('hq.sessionsCasualTag'), { 'data-hq-casual-row': item.id }, openSession, t)
+          })}
+        </div>
+      ) : null}
     </section>
   )
 }
@@ -733,19 +784,22 @@ export function HqHeader({
 export function HqStarterConflictModal({
   t,
   open,
+  conflictSource,
   onCancel,
   onOverwrite,
 }: {
   readonly t: CompanyT
   readonly open: boolean
+  readonly conflictSource?: 'day0' | 'starter' | undefined
   readonly onCancel: () => void
   readonly onOverwrite: () => void
 }): ReactNode {
+  const isDay0 = conflictSource === 'day0'
   return (
     <Modal
       open={open}
       onClose={onCancel}
-      title={t('hq.starterDraftTitle')}
+      title={isDay0 ? t('hq.day0DraftTitle') : t('hq.starterDraftTitle')}
       closeLabel={t('hq.starterDraftCancel')}
       footer={(
         <div className={cx(uxSharedCss['wk-resource-actions'])}>
@@ -753,12 +807,12 @@ export function HqStarterConflictModal({
             {t('hq.starterDraftCancel')}
           </Button>
           <Button size="sm" variant="primary" data-starter-draft-overwrite="" onClick={onOverwrite}>
-            {t('hq.starterDraftOverwrite')}
+            {isDay0 ? t('hq.day0DraftOverwrite') : t('hq.starterDraftOverwrite')}
           </Button>
         </div>
       )}
     >
-      <p className={cx(uxSharedCss['wk-resource-summary'])}>{t('hq.starterDraftBody')}</p>
+      <p className={cx(uxSharedCss['wk-resource-summary'])}>{isDay0 ? t('hq.day0DraftBody') : t('hq.starterDraftBody')}</p>
     </Modal>
   )
 }

@@ -14,6 +14,7 @@ import {
 import inlineCoachingCss from '../../../packages/company-pack/src/client/ux/inline-coaching-overlay.module.css'
 import { registerWaveS1Ux } from '../../../packages/company-pack/src/client/ux/register-s1-ux.ts'
 import { createAttentionRegistry } from '../../../packages/company-pack/src/client/contract/attention-registry.ts'
+import { zh } from '../../../packages/company-pack/src/client/locales.ts'
 import { createCompanySlotRuntime } from '../../support/company-slot-runtime.ts'
 import { assertEnglishUiClean } from '../../support/i18n-assertions.ts'
 
@@ -411,6 +412,7 @@ describe('长选区可提交（BUG-692）', () => {
     expect(clipped).toHaveLength(2000)
     expect(clipped.startsWith('AAA')).toBe(true)
     expect(clipCoachingScene('  short  ')).toBe('short')
+    expect(clipCoachingScene(`${'A'.repeat(1999)}😀B`)).toHaveLength(1999)
   })
 })
 
@@ -612,6 +614,178 @@ describe('S1 浮层：子代理命令归并与长选区（BUG-691/692）', () =>
         await Promise.resolve()
       })
       expect(call).toBe(3)
+    } finally {
+      await rt.dispose()
+    }
+  })
+
+  it('Wave 3 UI-29: detail textarea carries aria-label and role pills disable while submitting', async () => {
+    const rt = await createCompanySlotRuntime('zh')
+    try {
+      await rt.runtime.declare({ 'shell.overlay': { kind: 'list', scope: 'root' } })
+      let resolveExec!: () => void
+      const commandsRemote = {
+        execute: vi.fn(() => new Promise<{
+          ok: true
+          value: { result: { kind: 'success'; text: string } }
+        }>((resolve) => {
+          resolveExec = () => { resolve({ ok: true, value: { result: { kind: 'success', text: 'ok' } } }) }
+        })),
+      }
+      Reflect.set(rt.remote, 'commands', commandsRemote)
+      ;(rt.ctx as { provide(name: string, impl: object): void }).provide('remote.commands', commandsRemote)
+      const coachingStore = createInlineCoachingStore()
+      await rt.mountPlugin((ctx) => {
+        registerWaveS1Ux(ctx, {
+          attention: createAttentionRegistry(),
+          inlineCoachingStore: coachingStore,
+          toastSource: createCompanyToastSource(),
+        })
+      })
+      rt.runtime.renderSlot('shell.overlay', {})
+      await act(async () => { coachingStore.open({ sessionId: 's-1' as SessionId, defaultRole: 'ceo' }) })
+      const textarea = document.body.querySelector('[data-coaching-detail]') as HTMLTextAreaElement
+      expect(textarea.getAttribute('aria-label')).toBe(zh['coaching.detailToggle'])
+      const input = document.body.querySelector('[data-coaching-expectation]') as HTMLInputElement
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, 'Test rule')
+        input.dispatchEvent(new Event('input', { bubbles: true }))
+      })
+      await act(async () => {
+        (document.body.querySelector('[data-coaching-submit]') as HTMLButtonElement).click()
+        await Promise.resolve()
+      })
+      const rolePills = [...document.body.querySelectorAll<HTMLButtonElement>('[data-coaching-role]')]
+      expect(rolePills.length).toBeGreaterThan(0)
+      expect(rolePills.every(pill => pill.disabled)).toBe(true)
+      await act(async () => { resolveExec(); await Promise.resolve(); await Promise.resolve() })
+    } finally {
+      await rt.dispose()
+    }
+  })
+
+  it('默认席位回退、filePath/work 出处、IME Enter 守卫、revoke 业务错误提示、enact 抛错清错与带草稿跳培养工坊', async () => {
+    const rt = await createCompanySlotRuntime('zh')
+    try {
+      await rt.runtime.declare({ 'shell.overlay': { kind: 'list', scope: 'root' } })
+      const executed: string[] = []
+      let mode: 'enact-undo-err' | 'enact-throw' = 'enact-undo-err'
+      const commandsRemote = {
+        execute: vi.fn(async (_sid: SessionId, line: string) => {
+          executed.push(line)
+          if (mode === 'enact-throw') throw new Error('enact rpc boom')
+          if (line.startsWith('/cultivation enact')) {
+            return {
+              ok: true as const,
+              value: {
+                result: {
+                  kind: 'success' as const,
+                  text: '已立规矩，撤销：/cultivation revoke slug-fail',
+                },
+              },
+            }
+          }
+          return {
+            ok: true as const,
+            value: { result: { kind: 'error' as const, text: 'revoke rejected' } },
+          }
+        }),
+      }
+      Reflect.set(rt.remote, 'commands', commandsRemote)
+      ;(rt.ctx as { provide(name: string, impl: object): void }).provide('remote.commands', commandsRemote)
+      const coachingStore = createInlineCoachingStore()
+      const toastSource = createCompanyToastSource()
+      const openHq = vi.fn()
+      await rt.mountPlugin((ctx) => {
+        registerWaveS1Ux(ctx, {
+          attention: createAttentionRegistry(),
+          inlineCoachingStore: coachingStore,
+          toastSource,
+          openHq,
+        })
+      })
+      rt.runtime.renderSlot('shell.overlay', {})
+
+      // 1. defaultRole: undefined falls back to primarySeat, filePath -> --work=, IME Enter ignored, plain Enter submits
+      await act(async () => {
+        coachingStore.open({ sessionId: 's-1' as SessionId, filePath: 'deliverables/mrd.md' })
+      })
+      const detail = document.body.querySelector('[data-coaching-detail]') as HTMLTextAreaElement
+      const input = document.body.querySelector('[data-coaching-expectation]') as HTMLInputElement
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set?.call(detail, '补充背景细节')
+        detail.dispatchEvent(new Event('input', { bubbles: true }))
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, '先给结论再展开')
+        input.dispatchEvent(new Event('input', { bubbles: true }))
+        input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', isComposing: true, bubbles: true }))
+      })
+      expect(executed).toHaveLength(0)
+      await act(async () => {
+        input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+        await Promise.resolve()
+        await Promise.resolve()
+      })
+      expect(executed).toHaveLength(1)
+      expect(executed[0]).toContain('/cultivation enact ceo --work=deliverables%2Fmrd.md ')
+      expect(executed[0]).toContain('先给结论再展开')
+      expect(executed[0]).toContain('补充背景细节')
+
+      // Toast undo business failure surfaces failure toast
+      const undoAction = toastSource.store.getSnapshot()?.actions?.[0]
+      expect(undoAction).toBeDefined()
+      await act(async () => {
+        undoAction!.onClick()
+        await Promise.resolve()
+        await Promise.resolve()
+      })
+      expect(toastSource.store.getSnapshot()?.text).toContain('revoke rejected')
+
+      // 2. explicit work + enact RPC rejection surfaces error, then editing expectation clears error
+      mode = 'enact-throw'
+      await act(async () => {
+        coachingStore.open({ sessionId: 's-1' as SessionId, defaultRole: 'cfo', work: 'explicit-work' })
+      })
+      const input2 = document.body.querySelector('[data-coaching-expectation]') as HTMLInputElement
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input2, '触发抛错')
+        input2.dispatchEvent(new Event('input', { bubbles: true }))
+      })
+      await act(async () => {
+        (document.body.querySelector('[data-coaching-submit]') as HTMLButtonElement).click()
+        await Promise.resolve()
+        await Promise.resolve()
+      })
+      expect(executed.at(-1)).toContain('--work=explicit-work')
+      expect(document.body.querySelector('[data-coaching-error]')?.textContent).toContain('enact rpc boom')
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input2, '修改后清错')
+        input2.dispatchEvent(new Event('input', { bubbles: true }))
+      })
+      expect(document.body.querySelector('[data-coaching-error]')).toBeNull()
+
+      // 3. openWorkshop draft-building branches with sceneText, filePath, messageId, expectation, and detail
+      await act(async () => {
+        coachingStore.open({
+          sessionId: 's-1' as SessionId,
+          defaultRole: 'cfo',
+          sceneText: 'quoted scene',
+          filePath: 'drafts/cfo.md',
+          messageId: 'm-1',
+        })
+      })
+      const detail3 = document.body.querySelector('[data-coaching-detail]') as HTMLTextAreaElement
+      const input3 = document.body.querySelector('[data-coaching-expectation]') as HTMLInputElement
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set?.call(detail3, '工坊细节')
+        detail3.dispatchEvent(new Event('input', { bubbles: true }))
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input3, '工坊规矩')
+        input3.dispatchEvent(new Event('input', { bubbles: true }))
+      })
+      await act(async () => {
+        (document.body.querySelector('[data-coaching-open-workshop]') as HTMLButtonElement).click()
+      })
+      expect(openHq).toHaveBeenCalledWith('cultivation', { cultivationRole: 'cfo' })
+      expect(coachingStore.store.getSnapshot()).toBeNull()
     } finally {
       await rt.dispose()
     }

@@ -350,15 +350,25 @@ describe('DelegationFlowPanel（只读树、BUG-337、BUG-397、BUG-418 键盘�
     expect(rows[0]!.getAttribute('tabindex')).toBeNull()
     expect(host.querySelector('[role="status"]')?.textContent).toBeTruthy()
 
-    await act(async () => { rows[1]!.click() })
+    expect(rows[0]!.getAttribute('title')).toBe('CEO')
+
+    const childBtn = rows[1]!.querySelector('button') as HTMLButtonElement
+    expect(childBtn).not.toBeNull()
+    expect(rows[1]!.getAttribute('role')).toBeNull()
+    expect(rows[1]!.getAttribute('tabindex')).toBeNull()
+    expect(childBtn.getAttribute('aria-pressed')).toBe('false')
+    await act(async () => { childBtn.click() })
     expect(onInspectNode).toHaveBeenCalledWith(expect.objectContaining({ id: 'child-1' }))
-    expect(rows[1]!.getAttribute('tabindex')).toBe('0')
-    expect(rows[1]!.getAttribute('role')).toBe('button')
+    expect(childBtn.getAttribute('aria-pressed')).toBe('true')
     expect(host.querySelector('[role="status"]')).toBeNull()
-    await act(async () => {
-      rows[1]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
-    })
+    // UI-29：再次点击取消选中不再重复打开侧栏
+    await act(async () => { childBtn.click() })
+    expect(onInspectNode).toHaveBeenCalledTimes(1)
+    expect(childBtn.getAttribute('aria-pressed')).toBe('false')
+    // 重新选中再次触发 onInspectNode
+    await act(async () => { childBtn.click() })
     expect(onInspectNode).toHaveBeenCalledTimes(2)
+    expect(childBtn.getAttribute('aria-pressed')).toBe('true')
 
     await act(async () => { rows[2]!.click() })
     expect(host.querySelector('[role="status"]')?.textContent).toBeTruthy()

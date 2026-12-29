@@ -780,4 +780,40 @@ describe('CompanyGuideHub edge branches', () => {
       host.remove()
     }
   })
+
+  it('Wave 3 UX-10/UX-13: openSplit closes guide tab and footer renders raw-files hint + quick docs', async () => {
+    const openTab = vi.fn()
+    const close = vi.fn()
+    const openSplit = vi.fn()
+    const openResource = vi.fn()
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    try {
+      await act(async () => {
+        root.render(createElement(CompanyGuideHub, baseProps({
+          sessionId: 's-guide-w3',
+          useSessions: sel => sel({ projectionsBySession: { 's-guide-w3': { values: { agentPreset: 'ceo' } } } }),
+          useTabInfo: () => ({ tab: { id: 'guide-w3', contentId: 'guide', actions: { openTab, close, openResource } } }),
+          useGuideEntries: sel => sel([{ providerId: 'upstream/files', id: 'files', kind: 'files', order: 1, title: () => 'Files' }]),
+          openSplit,
+          readCatalog: async () => ({ ok: true as const, text: '{"schema":1,"entries":[]}', eof: true }),
+        })))
+        await Promise.resolve()
+      })
+      const opsSplitBtn = [...host.querySelectorAll('button')].find(b => b.textContent?.trim() === zh['layout.splitOps'])!
+      await act(async () => { opsSplitBtn.click() })
+      expect(openSplit).toHaveBeenCalledWith('ops')
+      expect(close).toHaveBeenCalledTimes(1)
+
+      expect(host.querySelector('[data-guide-raw-files-hint]')?.textContent).toBe(zh['guide.rawFilesHint'])
+      const docBtn = host.querySelector('[data-guide-quick-doc=".dsh-company/kb/company.md"]') as HTMLButtonElement
+      expect(docBtn).not.toBeNull()
+      await act(async () => { docBtn.click() })
+      expect(openResource).toHaveBeenCalledWith(expect.stringContaining('.dsh-company/kb/company.md'), { replaceTab: true })
+    } finally {
+      act(() => { root.unmount() })
+      host.remove()
+    }
+  })
 })

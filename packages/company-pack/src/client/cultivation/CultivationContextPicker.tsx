@@ -16,6 +16,7 @@ import {
   type CultivationContextSources,
 } from '../contract/cultivation-context-data.ts'
 import { cx } from '../contract/cx.ts'
+import { isImeComposing } from '../contract/ime.ts'
 import primitivesCss from '../contract/primitives.module.css'
 import s from './cultivation.module.css'
 
@@ -55,6 +56,11 @@ export function CultivationContextPicker(props: CultivationContextPickerProps) {
   const panel = useRef<HTMLDivElement>(null)
   const lang = useCultivationLanguage()
   const CULTIVATION_COPY = cultivationCopyFor(lang)
+  useEffect(() => {
+    if (typeof panel.current?.scrollIntoView === 'function') {
+      panel.current.scrollIntoView({ block: 'nearest' })
+    }
+  }, [])
   const sessionsResult = props.sources.listSessions(props.currentSessionId, props.targetRole)
   // BUG-340：边界字段 capped 必须跟着结果一起消费（会话路径不产 skipped）。
   // BUG-366：未知 cwd 的 ok:false 原因必须露出来，不能折成「没有候选」。
@@ -123,6 +129,7 @@ export function CultivationContextPicker(props: CultivationContextPickerProps) {
       role="group"
       aria-label={CULTIVATION_COPY.contextPickTitle}
       onKeyDown={(event) => {
+        if (isImeComposing(event)) return
         if (event.key === 'Escape') { event.preventDefault(); props.onCancel(); return }
         const inInput = event.target instanceof HTMLInputElement
         if (event.key === 'ArrowDown') {

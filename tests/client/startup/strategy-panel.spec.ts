@@ -941,6 +941,192 @@ describe('StrategyButton', () => {
       assertEnglishUiClean(enLabel, `startup option ${value} en`)
     }
   })
+
+  it('StrategyButton 就地 Popover：切换产品/交付模式、恢复自动、重置、更多设置、失败告警、缺省 reset 与切会话竞态守卫', async () => {
+    const tZh = translator(zh)
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const sid = asSessionId('s-pop')
+    const sid2 = asSessionId('s-pop-2')
+    type StrategySessionsState = Parameters<Parameters<NonNullable<Parameters<typeof StrategyButton>[0]['useSessions']>>[0]>[0]
+    const makeSessionsState = (activeSid: string): Partial<StrategySessionsState> => ({
+      ids: [activeSid as StrategyButtonPropsSid],
+      phase: 'ready',
+      projectionsBySession: Object.fromEntries([[
+        activeSid,
+        { state: 'ready' as const, error: null, values: { agentPreset: 'ceo', companySessionPulse: { delegationCount: 1, presentedCount: 0 } } },
+      ]]),
+    })
+    type StrategyButtonPropsSid = Parameters<typeof StrategyButton>[0]['sessionId']
+    const store = createStartupStore()
+    const baseState = {
+      loaded: true,
+      settings: { ...EMPTY_STARTUP_SETTINGS, productType: 'business-software', deliveryMode: 'productized' },
+      options: {
+        ...EMPTY_STARTUP_OPTIONS,
+        productTypes: ['business-software'],
+        deliveryModes: ['productized'],
+      },
+    }
+    store.set(baseState, sid)
+    store.set(baseState, sid2)
+
+    const load = vi.fn(async (_s: StrategyButtonPropsSid, _signal: AbortSignal) => {})
+    const save = vi.fn(async (_s: StrategyButtonPropsSid, _f: 'productType' | 'deliveryMode' | 'wiki', _v: string | null): Promise<SaveResult> => ({ ok: true }))
+    const reset = vi.fn(async (_s: StrategyButtonPropsSid): Promise<SaveResult> => ({ ok: true }))
+    const open = vi.fn()
+
+    const host = document.createElement('div')
+    document.body.append(host)
+    mounted = createRoot(host)
+    const renderBtn = async (
+      targetSid: StrategyButtonPropsSid,
+      overrides: Partial<Parameters<typeof StrategyButton>[0]> = {},
+    ): Promise<void> => {
+      await act(async () => {
+        mounted?.render(createElement(StrategyButton, {
+          sessionId: targetSid,
+          store,
+          load,
+          save,
+          reset,
+          open,
+          useSessions: sel => sel(makeSessionsState(targetSid) as StrategySessionsState),
+          t: tZh,
+          ...overrides,
+        }))
+        await Promise.resolve()
+      })
+    }
+    const trigger = (): HTMLButtonElement => host.querySelector('[data-strategy-button]') as HTMLButtonElement
+    const findMenuItem = (text: string, index = 0): HTMLElement => {
+      const matches = [...document.body.querySelectorAll<HTMLElement>('[role="menuitem"]')]
+        .filter(el => el.textContent?.includes(text))
+      const found = matches[index]
+      if (found === undefined) throw new Error(`menuitem not found: ${text}[${String(index)}]`)
+      return found
+    }
+
+    try {
+      await renderBtn(sid)
+      const loadCallsAfterMount = load.mock.calls.length
+      expect(trigger().getAttribute('aria-haspopup')).toBe('menu')
+      expect(trigger().getAttribute('aria-expanded')).toBe('false')
+
+      // Expand & dismiss via Escape (exercises Menu onClose)
+      await act(async () => { trigger().click() })
+      expect(trigger().getAttribute('aria-expanded')).toBe('true')
+      await act(async () => {
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+      })
+      expect(trigger().getAttribute('aria-expanded')).toBe('false')
+
+      // 1. productType:business-software
+      await act(async () => { trigger().click() })
+      await act(async () => {
+        findMenuItem(formatStartupOptionLabel('business-software', tZh)).click()
+        await Promise.resolve(); await Promise.resolve()
+      })
+      expect(save).toHaveBeenLastCalledWith(sid, 'productType', 'business-software')
+      expect(load).toHaveBeenCalledTimes(loadCallsAfterMount + 1)
+
+      // 2. productType:__auto__
+      await act(async () => { trigger().click() })
+      await act(async () => {
+        findMenuItem(zh['strategy.auto'], 0).click()
+        await Promise.resolve(); await Promise.resolve()
+      })
+      expect(save).toHaveBeenLastCalledWith(sid, 'productType', null)
+      expect(load).toHaveBeenCalledTimes(loadCallsAfterMount + 2)
+
+      // 3. deliveryMode:productized
+      await act(async () => { trigger().click() })
+      await act(async () => {
+        findMenuItem(formatStartupOptionLabel('productized', tZh)).click()
+        await Promise.resolve(); await Promise.resolve()
+      })
+      expect(save).toHaveBeenLastCalledWith(sid, 'deliveryMode', 'productized')
+      expect(load).toHaveBeenCalledTimes(loadCallsAfterMount + 3)
+
+      // 4. deliveryMode:__auto__
+      await act(async () => { trigger().click() })
+      await act(async () => {
+        findMenuItem(zh['strategy.auto'], 1).click()
+        await Promise.resolve(); await Promise.resolve()
+      })
+      expect(save).toHaveBeenLastCalledWith(sid, 'deliveryMode', null)
+      expect(load).toHaveBeenCalledTimes(loadCallsAfterMount + 4)
+
+      // 5. __reset__
+      await act(async () => { trigger().click() })
+      await act(async () => {
+        findMenuItem(zh['strategy.reset']).click()
+        await Promise.resolve(); await Promise.resolve()
+      })
+      expect(reset).toHaveBeenCalledWith(sid)
+      expect(load).toHaveBeenCalledTimes(loadCallsAfterMount + 5)
+
+      // 6. __more__
+      await act(async () => { trigger().click() })
+      await act(async () => { findMenuItem(zh['strategy.popover.moreSettings']).click() })
+      expect(open).toHaveBeenCalledTimes(1)
+
+      // Failure result ({ ok: false }) warns, skips load, and re-enables button
+      const callsBeforeFail = load.mock.calls.length
+      save.mockResolvedValueOnce({ ok: false, message: 'denied' })
+      await act(async () => { trigger().click() })
+      await act(async () => {
+        findMenuItem(formatStartupOptionLabel('business-software', tZh)).click()
+        await Promise.resolve(); await Promise.resolve()
+      })
+      expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('denied'))
+      expect(load).toHaveBeenCalledTimes(callsBeforeFail)
+      expect(trigger().disabled).toBe(false)
+
+      // Save rejection is caught cleanly and re-enables button
+      save.mockRejectedValueOnce(new Error('save boom'))
+      await act(async () => { trigger().click() })
+      await act(async () => {
+        findMenuItem(formatStartupOptionLabel('business-software', tZh)).click()
+        await Promise.resolve(); await Promise.resolve()
+      })
+      expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('save boom'))
+      expect(trigger().disabled).toBe(false)
+
+      // Initial load rejection on mount is caught cleanly
+      const failingLoad = vi.fn(async () => { throw new Error('load boom') })
+      await renderBtn(sid, { load: failingLoad, reset: undefined })
+      expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('load boom'))
+
+      // reset: undefined omits reset menuitem
+      await act(async () => { trigger().click() })
+      expect([...document.body.querySelectorAll('[role="menuitem"]')].some(el => el.textContent?.includes(zh['strategy.reset']))).toBe(false)
+      await act(async () => {
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+      })
+
+      // Session-switch race guard: stale save resolving after switch must NOT trigger load
+      let resolveStale!: (value: SaveResult) => void
+      const deferredSave = vi.fn(() => new Promise<SaveResult>((resolve) => { resolveStale = resolve }))
+      const raceLoad = vi.fn(async () => {})
+      await renderBtn(sid, { save: deferredSave, load: raceLoad, reset })
+      await act(async () => { trigger().click() })
+      await act(async () => {
+        findMenuItem(formatStartupOptionLabel('business-software', tZh)).click()
+      })
+      expect(deferredSave).toHaveBeenCalledTimes(1)
+      const raceLoadBeforeSwitch = raceLoad.mock.calls.length
+      await renderBtn(sid2, { save: deferredSave, load: raceLoad, reset })
+      const raceLoadAfterSwitch = raceLoad.mock.calls.length
+      expect(raceLoadAfterSwitch).toBeGreaterThanOrEqual(raceLoadBeforeSwitch)
+      await act(async () => {
+        resolveStale({ ok: true })
+        await Promise.resolve(); await Promise.resolve()
+      })
+      expect(raceLoad).toHaveBeenCalledTimes(raceLoadAfterSwitch)
+    } finally {
+      warnSpy.mockRestore()
+    }
+  })
 })
 
 // 负例留证 2026-12-27：wiki blur autosave 同步 setBusy(true) 把同级 select disabled → 第一次点击被吞，BUG-1192 用例红；select 不再 disabled + 选中排队后绿。BUG-1192
@@ -1173,6 +1359,82 @@ describe('B4 · StrategyPanel 交互状态机（BUG-1192 / BUG-1211）', () => {
     expect(html).toContain(zh['strategy.loading'])
     expect(html).not.toContain(zh['strategy.noOptions'])
     expect(html).not.toContain('data-field="wiki"')
+  })
+
+  it('Wave 3 UI-27/29/31: IME Escape guard, aria-labelledby includes valueId, load failure shows retry', async () => {
+    const store = createStartupStore({
+      loaded: true,
+      settings: { ...EMPTY_STARTUP_SETTINGS, wiki: '/base/wiki', productType: 'b2b' },
+      options: {
+        productTypes: ['b2b'],
+        deliveryModes: ['productized'],
+        wikiTemplate: '',
+        wikiCheck: { ok: true, value: null, problem: null, location: null, checkedAt: null },
+      },
+    })
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    await act(async () => {
+      root.render(createElement(StrategyPanel, {
+        sessionId: asSessionId('session-1'),
+        store,
+        floatTab: () => {},
+        unfloatTab: () => {},
+        useTabInfo: () => makeSidebarTabInfo('dsh-company-pack/strategy', { tabId: 'tab1' }),
+        load: async () => {},
+        save: async () => ({ ok: true as const }),
+        reset: async () => ({ ok: true as const }),
+        t: translator(zh),
+      }))
+    })
+    const selectBtn = host.querySelector('[data-strategy-select="productType"]') as HTMLButtonElement
+    const labelledBy = (selectBtn.getAttribute('aria-labelledby') ?? '').split(/\s+/).filter(Boolean)
+    expect(labelledBy.length).toBe(2)
+    expect(document.getElementById(labelledBy[1]!)?.textContent?.trim()).toBeTruthy()
+
+    const input = host.querySelector('input')!
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, '/ime/draft')
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', isComposing: true, bubbles: true }))
+    })
+    expect(input.value).toBe('/ime/draft')
+    act(() => { root.unmount() })
+    host.remove()
+
+    // Load rejection surfaces error + retry button instead of infinite loading
+    const unloaded = createStartupStore()
+    let loadCalls = 0
+    const retryHost = document.createElement('div')
+    document.body.append(retryHost)
+    const retryRoot = createRoot(retryHost)
+    await act(async () => {
+      retryRoot.render(createElement(StrategyPanel, {
+        sessionId: asSessionId('s-retry'),
+        store: unloaded,
+        floatTab: () => {},
+        unfloatTab: () => {},
+        useTabInfo: () => makeSidebarTabInfo('dsh-company-pack/strategy', { tabId: 'tab-retry' }),
+        load: async (sid) => {
+          loadCalls += 1
+          if (loadCalls === 1) throw new Error('disk timeout')
+          unloaded.set({ loaded: true, settings: EMPTY_STARTUP_SETTINGS, options: EMPTY_STARTUP_OPTIONS }, sid)
+        },
+        save: async () => ({ ok: true as const }),
+        reset: async () => ({ ok: true as const }),
+        t: translator(zh),
+      }))
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    expect(retryHost.querySelector('[data-strategy-load-error]')?.textContent).toContain('disk timeout')
+    const retryBtn = retryHost.querySelector('[data-strategy-retry]') as HTMLButtonElement
+    await act(async () => { retryBtn.click(); await Promise.resolve(); await Promise.resolve() })
+    expect(loadCalls).toBe(2)
+    expect(retryHost.querySelector('[data-strategy-load-error]')).toBeNull()
+    act(() => { retryRoot.unmount() })
+    retryHost.remove()
   })
 
 })

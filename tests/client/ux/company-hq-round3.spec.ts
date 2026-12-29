@@ -293,9 +293,14 @@ describe('HQ Round 3 property invariants and mounted journey', () => {
         expect(host.querySelector('[data-hq-interface-truncated="ceo"]')).not.toBeNull()
         expect(hqPageReducer({ ...INITIAL_HQ_PAGE_STATE, rulesFilterRole: 'cfo', bucketFeedback: 'stale' }, { type: 'scope-changed' }).rulesFilterRole).toBe('all')
 
-        // BUG-1230: drilling into non-viewer role page routes contextSources through workshop seat session
+        // BUG-1230 + UX-01: lazy workshop routes contextSources via mainSessionId before start, then workshop seat session after start
         contextSourcesMock.mockClear()
         await act(async () => { root.render(createElement(CompanyHqPage, renderProps('cfo', true))); await new Promise(r => setTimeout(r, 15)) })
+        expect(contextSourcesMock.mock.calls.map(call => call[0])).toContain('lead-a')
+        const startBtn = host.querySelector('[data-hq-cultivation-start]') as HTMLButtonElement | null
+        expect(startBtn).not.toBeNull()
+        contextSourcesMock.mockClear()
+        await act(async () => { startBtn!.click(); await new Promise(r => setTimeout(r, 15)) })
         expect(contextSourcesMock.mock.calls.map(call => call[0])).toContain('cult-cfo-x')
       } finally {
         await act(async () => { root.unmount() })
@@ -361,10 +366,16 @@ describe('HQ Round 3 property invariants and mounted journey', () => {
       const { host, root } = await mountHq(createElement(CompanyHqPage, renderProps()))
       try {
         expect(readCatalog).toHaveBeenCalledTimes(1)
-        expect(readLedger).toHaveBeenCalledTimes(1)
+        expect(readLedger).toHaveBeenCalledTimes(0)
         pulse = { revision: 2, presentedCount: 2, pendingSignoffs: 0, activeDelegations: 0 }
         await act(async () => { root.render(createElement(CompanyHqPage, renderProps())); await Promise.resolve() })
         expect(readCatalog).toHaveBeenCalledTimes(2)
+        const ledgerTab = host.querySelector('#company-hq-outcomes-segments-ledger') as HTMLButtonElement | null
+        expect(ledgerTab).not.toBeNull()
+        await act(async () => { ledgerTab!.click(); await Promise.resolve() })
+        expect(readLedger).toHaveBeenCalledTimes(1)
+        pulse = { revision: 3, presentedCount: 3, pendingSignoffs: 0, activeDelegations: 0 }
+        await act(async () => { root.render(createElement(CompanyHqPage, renderProps())); await Promise.resolve() })
         expect(readLedger).toHaveBeenCalledTimes(2)
       } finally {
         await act(async () => { root.unmount() })

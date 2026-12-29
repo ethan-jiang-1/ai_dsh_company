@@ -23,7 +23,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-@container (max-width: 540px) {
+@container (max-width: 360px) {
   .wk-preset-header-label {
     padding: 0 4px;
   }

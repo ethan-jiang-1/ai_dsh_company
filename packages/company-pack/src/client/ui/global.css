@@ -84,3 +84,105 @@ html[data-input-modality='keyboard'] [data-company-kbd-tree] [role='treeitem']:f
 [data-conversation-content]:has([data-company-preset-seat] [data-wk-role]) [data-composer-card] button[aria-haspopup='menu'] > span[class*='_triggerEffort'] {
   display: none;
 }
+/* Wave 1/4 (UI-03/UI-41)：公司面板内 Tag 文本在浅/深双主题下均达 WCAG AA (>= 4.5:1)，不触碰上游非公司面或深底悬停卡。
+ * 使用 `span[data-tone=...]` 抬升至 (0,2,1)，稳压 vendor `Tag.module.css` 的 `.tag[data-tone=...]` (0,2,0)（无 `!important`、零 hash 耦合）。 */
+:is(
+  [data-company-hq],
+  [data-company-hub],
+  [data-company-tab],
+  [data-company-resource],
+  [data-company-turn-tail],
+  [data-company-huddle-ribbon],
+  [data-company-guide],
+  [data-company-header-attention],
+  [data-company-footer-action],
+  [data-company-commandview],
+  [data-company-signoff-tool],
+  [data-company-signoff-composer],
+  [data-company-board-decision],
+  [data-company-toast],
+  [data-delegation-capsule],
+  [data-team-tier='focus']
+) span[data-tone='warning'] {
+  color: color-mix(in srgb, var(--dsw-alias-state-warn-primary) 55%, var(--dsw-alias-label-primary));
+}
+:is(
+  [data-company-hq],
+  [data-company-hub],
+  [data-company-tab],
+  [data-company-resource],
+  [data-company-turn-tail],
+  [data-company-huddle-ribbon],
+  [data-company-guide],
+  [data-company-header-attention],
+  [data-company-footer-action],
+  [data-company-commandview],
+  [data-company-signoff-tool],
+  [data-company-signoff-composer],
+  [data-company-board-decision],
+  [data-company-toast],
+  [data-delegation-capsule],
+  [data-team-tier='focus']
+) span[data-tone='success'] {
+  color: color-mix(in srgb, var(--dsw-alias-state-success-primary) 55%, var(--dsw-alias-label-primary));
+}
+:is(
+  [data-company-hq],
+  [data-company-hub],
+  [data-company-tab],
+  [data-company-resource],
+  [data-company-turn-tail],
+  [data-company-huddle-ribbon],
+  [data-company-guide],
+  [data-company-header-attention],
+  [data-company-footer-action],
+  [data-company-commandview],
+  [data-company-signoff-tool],
+  [data-company-signoff-composer],
+  [data-company-board-decision],
+  [data-company-toast],
+  [data-delegation-capsule],
+  [data-team-tier='focus']
+) span[data-tone='info'] {
+  color: color-mix(in srgb, var(--dsw-alias-state-business-primary) 65%, var(--dsw-alias-label-primary));
+}
+:is(
+  [data-company-hq],
+  [data-company-hub],
+  [data-company-tab],
+  [data-company-resource],
+  [data-company-turn-tail],
+  [data-company-huddle-ribbon],
+  [data-company-guide],
+  [data-company-header-attention],
+  [data-company-footer-action],
+  [data-company-commandview],
+  [data-company-signoff-tool],
+  [data-company-signoff-composer],
+  [data-company-board-decision],
+  [data-company-toast],
+  [data-delegation-capsule],
+  [data-team-tier='focus']
+) span[data-tone='danger'] {
+  color: color-mix(in srgb, var(--dsw-alias-state-error-primary) 65%, var(--dsw-alias-label-primary));
+}
+:is(
+  [data-company-hq],
+  [data-company-hub],
+  [data-company-tab],
+  [data-company-resource],
+  [data-company-turn-tail],
+  [data-company-huddle-ribbon],
+  [data-company-guide],
+  [data-company-header-attention],
+  [data-company-footer-action],
+  [data-company-commandview],
+  [data-company-signoff-tool],
+  [data-company-signoff-composer],
+  [data-company-board-decision],
+  [data-company-toast],
+  [data-delegation-capsule],
+  [data-team-tier='focus']
+) span:is([data-tone='outline'], [data-tone='quiet']) {
+  color: var(--dsw-alias-label-secondary);
+}

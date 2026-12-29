@@ -1155,4 +1155,68 @@ describe('curated preset picker — 边界补测（BUG-1104）', () => {
       expect(idleController.store.getSnapshot().saving).toBe(false)
     })
   })
+
+  it('Wave 3 UI-28: selectable stays true when current is empty, chip shows placeholder, and menu closes on sessionId switch', async () => {
+    const remote: PresetRosterRemoteLike = {
+      list: async () => ({ ok: true as const, value: { presets: ALL_15_PRESETS } }),
+      select: async (_sid, id) => ({ ok: true as const, value: id }),
+    }
+    const controller = new CuratedPresetSeatController(
+      remote,
+      COMPANY_PRESET_PICKER_CONFIG,
+      () => ({ id: 's-no-preset', blank: false, projectionValues: { agentPresetSelectable: true } }),
+    )
+    await controller.load()
+    expect(controller.store.getSnapshot().current).toBe('')
+    expect(controller.store.getSnapshot().selectable).toBe(true)
+
+    const harness = await createCompanySlotRuntime('zh')
+    harness.remote.provideNamespaces({ agentPresets: remote })
+    await harness.runtime.declare({
+      'conversation.hero.agentPreset': { kind: 'single', scope: 'session-maybe' },
+    })
+    const handle = await harness.mountPlugin({
+      inject: ['slots', 'sessions', 'remote', 'remote.agentPresets'],
+      apply(ctx) {
+        registerCuratedPresetPicker(ctx, COMPANY_PRESET_PICKER_CONFIG)
+      },
+    })
+    await flushMicrotasks()
+
+    const s1 = SessionId('started-selectable-1')
+    await harness.sessions.add({ id: s1, summary: { blank: false } })
+    const ref1 = harness.sessions.retain(s1, { source: 'mainView' })
+    await harness.setSessionProjection(s1, { agentPresetSelectable: true })
+
+    const s2 = SessionId('blank-other-2')
+    await harness.sessions.add({ id: s2, summary: { blank: true } })
+    const ref2 = harness.sessions.retain(s2, { source: 'mainView' })
+    await harness.setSessionProjection(s2, { agentPreset: 'ceo' })
+
+    try {
+      const view = harness.runtime.renderSlot('conversation.hero.agentPreset', {}, { session: ref1 })
+      await vi.waitFor(() => {
+        expect(view.container.querySelector('[data-company-preset-seat]')).not.toBeNull()
+      })
+      const seat1 = view.container.querySelector('[data-company-preset-seat]') as HTMLButtonElement
+      expect(seat1.textContent).toContain(zh['presetPicker.selectPlaceholder'])
+
+      await act(async () => { seat1.click() })
+      await vi.waitFor(() => {
+        expect(seat1.getAttribute('aria-expanded')).toBe('true')
+      })
+
+      await act(async () => {
+        view.update({}, { session: ref2 })
+        await flushMicrotasks()
+      })
+      const seat2 = view.container.querySelector('[data-company-preset-seat]') as HTMLButtonElement
+      expect(seat2.getAttribute('aria-expanded')).toBe('false')
+    } finally {
+      ref1.release()
+      ref2.release()
+      await handle.dispose()
+      await harness.dispose()
+    }
+  })
 })

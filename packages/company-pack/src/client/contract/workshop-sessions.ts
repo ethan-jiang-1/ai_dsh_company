@@ -16,7 +16,7 @@ const WORKSHOP_TITLE_PREFIXES: readonly string[] = [
 ]
 const WORKSHOP_HIDE_STYLE_ID = 'wk-hidden-workshop-rows'
 
-const embeddedWorkshopSessions = new Set<string>()
+const embeddedWorkshopSessions = new Map<string, number>()
 const workshopListeners = new Set<() => void>()
 
 function notifyWorkshopListeners(): void {
@@ -71,9 +71,9 @@ function renderHiddenWorkshopStyle(): void {
 
 /** 从 localStorage 读取已知 HQ 培养工坊 sessionId（供关闭 HQ 卸载后根生命周期样式继续隐藏，BUG-449）。 */
 export function readStoredWorkshopSessionIds(): readonly string[] {
-  if (typeof localStorage === 'undefined') return []
   const out: string[] = []
   try {
+    if (typeof localStorage === 'undefined') return []
     for (let i = 0; i < localStorage.length; i += 1) {
       const key = localStorage.key(i)
       if (key === null || !key.startsWith('dsh-company-hq-cultivation:')) continue
@@ -104,14 +104,22 @@ export function clearHiddenWorkshopSidebarRows(owner = 'hq'): void {
   renderHiddenWorkshopStyle()
 }
 
-/** 登记/注销某个 HQ 内嵌培养工坊正在挂载的 sessionId。 */
+/** 登记/注销某个 HQ 内嵌培养工坊正在挂载的 sessionId（引用计数防双挂早删）。 */
 export function registerEmbeddedWorkshopSession(sessionId: SessionId): () => void {
   const key = String(sessionId)
-  const added = !embeddedWorkshopSessions.has(key)
-  embeddedWorkshopSessions.add(key)
-  if (added) notifyWorkshopListeners()
+  const prev = embeddedWorkshopSessions.get(key) ?? 0
+  embeddedWorkshopSessions.set(key, prev + 1)
+  if (prev === 0) notifyWorkshopListeners()
+  let released = false
   return () => {
-    if (embeddedWorkshopSessions.delete(key)) notifyWorkshopListeners()
+    if (released) return
+    released = true
+    const current = embeddedWorkshopSessions.get(key) ?? 0
+    if (current <= 1) {
+      if (embeddedWorkshopSessions.delete(key)) notifyWorkshopListeners()
+    } else {
+      embeddedWorkshopSessions.set(key, current - 1)
+    }
   }
 }
 
@@ -124,7 +132,7 @@ export function subscribeEmbeddedWorkshopSessions(listener: () => void): () => v
 /** 判断某 sessionId 当前是否作为 HQ 内嵌培养工坊运行。 */
 export function isEmbeddedWorkshopSession(sessionId: SessionId | undefined): boolean {
   if (sessionId === undefined) return false
-  return embeddedWorkshopSessions.has(String(sessionId))
+  return (embeddedWorkshopSessions.get(String(sessionId)) ?? 0) > 0
 }
 
 /** 响应式订阅某 sessionId 是否作为 HQ 内嵌培养工坊挂载。 */

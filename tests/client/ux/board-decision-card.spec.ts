@@ -881,4 +881,36 @@ describe('B4 · BoardDecisionCard 回看与反馈状态', () => {
       host.remove()
     }
   })
+
+  it('Wave 3 UI-26: non-waterfall answer/dismiss unlocks submitting immediately instead of hanging', async () => {
+    window.localStorage.removeItem('dsh.company.board-decision.drafts.v1')
+    const base = makeBoardPending()
+    const answer = vi.fn(async () => {})
+    const dismiss = vi.fn(async () => {})
+    const pending = makeBoardPending({
+      key: 'board:non-waterfall-unlock',
+      answer,
+      dismiss,
+      dismissal: 'cancel',
+      snapshot: () => ({ closed: false }),
+      questions: base.questions,
+    })
+    const { host, root } = await mountCard(pending)
+    try {
+      const optionBtns = [...host.querySelectorAll(`.${boardDecisionCss['wk-decision-option-btn']}`)] as HTMLButtonElement[]
+      await act(async () => { optionBtns[0]?.click() })
+      const submitBtn = host.querySelector('[data-board-decision-submit]') as HTMLButtonElement
+      await act(async () => { submitBtn.click(); await Promise.resolve(); await Promise.resolve() })
+      expect(answer).toHaveBeenCalledTimes(1)
+      expect(submitBtn.disabled).toBe(false)
+
+      const dismissBtn = host.querySelector('[data-board-decision-dismiss]') as HTMLButtonElement
+      await act(async () => { dismissBtn.click(); await Promise.resolve(); await Promise.resolve() })
+      expect(dismiss).toHaveBeenCalledTimes(1)
+      expect(dismissBtn.disabled).toBe(false)
+    } finally {
+      await act(async () => { root.unmount() })
+      host.remove()
+    }
+  })
 })

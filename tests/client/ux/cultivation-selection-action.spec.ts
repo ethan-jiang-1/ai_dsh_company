@@ -319,5 +319,14 @@ describe('选区作用域（BUG-693）', () => {
     expect(selectionTouchesUserOrReasoning()).toBe(true)
     select('assistant')
     expect(selectionTouchesUserOrReasoning()).toBe(false)
+
+    // UI-29: selection starting in assistant reply but ending inside user bubble (focusNode) must be blocked
+    const range = document.createRange()
+    range.setStart(document.getElementById('assistant')!.firstChild!, 0)
+    range.setEnd(document.getElementById('user')!.firstChild!, 1)
+    const selection = window.getSelection()
+    selection?.removeAllRanges()
+    selection?.addRange(range)
+    expect(selectionTouchesUserOrReasoning()).toBe(true)
   })
 })

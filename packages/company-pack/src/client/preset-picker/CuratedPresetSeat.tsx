@@ -63,14 +63,14 @@ export function CuratedPresetSeat({
 
   useEffect(() => {
     setOpen(false)
-  }, [state.options.length])
+  }, [state.options.length, sessionId])
 
   if (!main) return null
 
   const currentHostRow = Object.hasOwn(state.allById, state.current) ? state.allById[state.current] : undefined
   const currentDisplay = state.current === '' ? undefined : resolveDisplay(state.current, currentHostRow)
-  const label = currentDisplay?.name ?? state.current
-  const ready = state.options.length > 0 && state.current !== ''
+  const label = currentDisplay?.name ?? (state.current !== '' ? state.current : t('presetPicker.selectPlaceholder'))
+  const ready = state.options.length > 0 && (state.current !== '' || state.selectable === true)
 
   const hasPrimary = state.options.some(option => option.group === 'primary')
   const hasSecondary = state.options.some(option => option.group === 'secondary')
@@ -131,8 +131,11 @@ export function CuratedPresetSeat({
             void select(id)
           }}
           align="start"
+          side="bottom"
+          dense
           portal
           className={cx(s['wk-preset-menu-anchor'])}
+          listClassName={cx(s['wk-preset-menu-list'])}
           anchor={(
             <button
               ref={seatRef}

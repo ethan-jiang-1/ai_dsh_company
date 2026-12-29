@@ -260,12 +260,13 @@ describe('registerWaveS1Ux 边界补测', () => {
         assistant.openCultivation({ sessionId: '', messageId: 'msg-empty' })
         const intent = composeIntentStore.get()
         expect(intent?.messageId).toBe('msg-empty')
-        expect(openHq).toHaveBeenCalledWith('cultivation')
+        expect(openHq).toHaveBeenCalledWith('cultivation', { cultivationRole: 'ceo' })
         composeIntentStore.reportOutcome?.({ id: 999, ok: true, messageId: 'msg-empty' })
         expect(toastSource.store.getSnapshot()).toBeNull()
         composeIntentStore.reportOutcome?.({ id: intent!.id, ok: true, messageId: 'msg-empty' })
         expect(toastSource.store.getSnapshot()?.tone).toBe('success')
-        expect(toastSource.store.getSnapshot()?.text).toContain('msg-empty')
+        expect(toastSource.store.getSnapshot()?.text).toBe(zh['toast.cultivationDraftReady'])
+        expect(toastSource.store.getSnapshot()?.text).not.toContain('msg-empty')
 
         const docEntry = harness.slotEntries('sidebar.right.tab.document.actions')
           .find(entry => entry.options.id === S1_CLIENT_SURFACE_IDS.docFinalActions)
@@ -274,6 +275,67 @@ describe('registerWaveS1Ux 边界补测', () => {
         expect(toastSource.store.getSnapshot()?.text).toBe(zh['toast.cultivationDraftReady'])
         docInjected.openCultivation({ filePath: '/' })
         expect(toastSource.store.getSnapshot()?.text).toContain('/')
+      } finally {
+        await handle.dispose()
+      }
+    } finally {
+      await harness.dispose()
+    }
+  })
+
+  it('UX-03：交付前复核发布 motionCheckIntentStore 并直开动议卷宗；无活跃动议时诚实回落；核对草稿携带 sessionId', async () => {
+    const { createMotionCheckIntentStore } = await import('../../../packages/company-pack/src/client/contract/motion-check-intent-store.ts')
+    const { companyMotionAddress } = await import('../../../packages/company-pack/src/client/contract/resource-addresses.ts')
+    const harness = await createCompanySlotRuntime('zh')
+    try {
+      await harness.runtime.declare({
+        'shell.overlay': { kind: 'list', scope: 'root' },
+        'conversation.input.left': { kind: 'list', scope: 'session' },
+        'sidebar.right.tab.document.actions': { kind: 'list', scope: 'session' },
+      })
+      const openedResources: string[] = []
+      const openedTabs: string[] = []
+      harness.provideSidebarRight({
+        initialMounted: 's-ux03' as SessionId,
+        onOpenResource: (addr: string) => { openedResources.push(addr) },
+        onOpenTab: (tabId: string) => { openedTabs.push(tabId) },
+      })
+      const toastSource = createCompanyToastSource()
+      const motionCheckIntentStore = createMotionCheckIntentStore()
+      const handle = await harness.mountPlugin((ctx) => {
+        registerWaveS1Ux(ctx, {
+          attention: createAttentionRegistry(),
+          toastSource,
+          motionCheckIntentStore,
+        })
+      })
+      try {
+        await harness.sessions.add({ id: 's-ux03' })
+        await harness.setSessionProjection('s-ux03', {
+          agentPreset: 'ceo',
+          companySessionPulse: { revision: 2, activeMotionSlug: '2026-12-30-launch' },
+        })
+        const dockEntry = harness.slotEntries('conversation.input.left')
+          .find(entry => entry.options.id === S1_CLIENT_SURFACE_IDS.motionDock)
+        const dockInjected = dockEntry?.inject?.('s-ux03') as { onRunPreDeliveryCheck: () => void }
+        dockInjected.onRunPreDeliveryCheck()
+        expect(motionCheckIntentStore.get()).toMatchObject({ sessionId: 's-ux03', slug: '2026-12-30-launch' })
+        expect(openedResources).toContain(companyMotionAddress('s-ux03' as SessionId, '2026-12-30-launch'))
+
+        // 文档动作「核对草稿」直接传入 sessionId 并打开对应动议卷宗
+        const docEntry = harness.slotEntries('sidebar.right.tab.document.actions')
+          .find(entry => entry.options.id === S1_CLIENT_SURFACE_IDS.docFinalActions)
+        const docInjected = docEntry?.inject?.('s-ux03') as { openDeliverables: (p?: string) => void }
+        docInjected.openDeliverables('.dsh-company/deliverables/2026-12-30-launch/drafts/mrd.md')
+        expect(openedResources.at(-1)).toBe(companyMotionAddress('s-ux03' as SessionId, '2026-12-30-launch'))
+
+        // 无活跃动议时诚实回落到 deliverables 页签并提示
+        await harness.sessions.add({ id: 's-no-motion' })
+        await harness.setSessionProjection('s-no-motion', { agentPreset: 'ceo' })
+        const dockNoMotion = dockEntry?.inject?.('s-no-motion') as { onRunPreDeliveryCheck: () => void }
+        dockNoMotion.onRunPreDeliveryCheck()
+        expect(openedTabs).toContain('company-archive')
+        expect(toastSource.store.getSnapshot()?.text).toBe(zh['toast.preDeliveryNoActiveMotion'])
       } finally {
         await handle.dispose()
       }

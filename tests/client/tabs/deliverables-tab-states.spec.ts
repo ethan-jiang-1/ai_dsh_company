@@ -944,4 +944,51 @@ describe('BUG-1199：highlightedTarget 只滚一次，无关重渲染不重滚',
       else Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
     }
   })
+
+  it('UX-04 & UI-24：主标题优先展示 H1 title（slug 退居次行），切会话不抹除跨会话聚焦意图', async () => {
+    const focusStore = createDeliverablesFocusStore()
+    focusStore.publish('pricing-v2')
+    const catalog = {
+      schema: 1 as const,
+      generatedAt: '2026-12-30T00:00:00Z',
+      skipped: 0,
+      entries: [{
+        slug: 'pricing-v2',
+        title: '年度渠道定价终稿',
+        kickoff: '2026-12-30',
+        type: 'decision',
+        result: 'accepted',
+        summary: '确定三档折扣线',
+        root: RUN_BUNDLE_PATHS.deliverables,
+        dir: '2026-12-30-pricing-v2',
+        path: `${RUN_BUNDLE_PATHS.deliverables}/2026-12-30-pricing-v2/final.md`,
+        ledgered: true,
+        presented: true,
+        metaProblem: null,
+      }],
+    }
+    const host = await mount(createElement(DeliverablesView, {
+      catalog,
+      sessionId: asSessionId('session-a'),
+      openFinal: () => {},
+      focusStore,
+      t,
+    }))
+    expect(host.textContent).toContain('年度渠道定价终稿')
+    expect(host.textContent).toContain('pricing-v2')
+    expect(host.querySelector('[data-highlighted="true"]')).not.toBeNull()
+
+    await act(async () => {
+      focusStore.publish('pricing-v2')
+      mounted?.render(createElement(DeliverablesView, {
+        catalog,
+        sessionId: asSessionId('session-b'),
+        openFinal: () => {},
+        focusStore,
+        t,
+      }))
+    })
+    expect(host.querySelector('[data-highlighted="true"]')).not.toBeNull()
+    expect(host.textContent).toContain('年度渠道定价终稿')
+  })
 })

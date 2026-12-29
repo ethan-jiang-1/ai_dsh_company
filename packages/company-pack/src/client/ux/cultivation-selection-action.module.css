@@ -22,6 +22,8 @@
 
 .wk-quote-selection:focus-visible {
   background: var(--dsw-alias-button-floating-hover);
+  outline: 2px solid var(--dsw-alias-brand-primary);
+  outline-offset: 2px;
 }
 
 @media (hover: hover) {

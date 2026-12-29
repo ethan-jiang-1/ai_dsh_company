@@ -203,17 +203,17 @@ describe('LedgerSummary（长短摘要首屏、内联加粗与全文/收起交�
     expect(renderToStaticMarkup(createElement(LedgerSummary, { summary: '单边记号 ** 后面还有正文' }))).toContain('后面还有正文')
   })
 
-  it('长摘要给「全文」入口，点开变「收起」并切换 aria-expanded；短摘要不给入口', async () => {
+  it('长摘要给「展开摘要」入口，点开变「收起摘要」并切换 aria-expanded；短摘要不给入口', async () => {
     const findToggle = (root: HTMLElement): HTMLButtonElement | undefined =>
-      [...root.querySelectorAll('button')].find(node => node.textContent?.includes('全文') || node.textContent?.includes('收起'))
+      [...root.querySelectorAll('button')].find(node => node.textContent?.includes('展开摘要') || node.textContent?.includes('收起摘要'))
     const host = await mount(createElement(LedgerSummary, { summary: '这是一条超过一百二十字的摘要。'.repeat(12) }))
     const open = findToggle(host)
     expect(open).toBeDefined()
-    expect(open?.textContent).toContain('全文')
+    expect(open?.textContent).toContain('展开摘要')
     expect(open?.getAttribute('aria-expanded')).toBe('false')
     await act(async () => { open?.click() })
     const close = findToggle(host)
-    expect(close?.textContent).toContain('收起')
+    expect(close?.textContent).toContain('收起摘要')
     expect(close?.getAttribute('aria-expanded')).toBe('true')
 
     const shortHost = await mount(createElement(LedgerSummary, { summary: '短摘要' }))
@@ -224,12 +224,12 @@ describe('LedgerSummary（长短摘要首屏、内联加粗与全文/收起交�
 describe('LedgerTab & LedgerSummary i18n', () => {
   const tEn = translateWith(en)
 
-  it('en：LedgerSummary 长结论给 Full text / View the full conclusion，零中文', () => {
+  it('en：LedgerSummary 长结论给 Full summary / View the full conclusion，零中文', () => {
     const html = renderToStaticMarkup(createElement(LedgerSummary, {
       summary: 'A long summary sentence to trigger expansion. '.repeat(8),
       t: tEn,
     }))
-    expect(html).toContain('Full text')
+    expect(html).toContain('Full summary')
     expect(html).toContain('View the full conclusion')
     expect(html).not.toContain('收起')
     assertEnglishUiClean(html, 'LedgerSummary en')
@@ -267,5 +267,64 @@ describe('LedgerTab & LedgerSummary i18n', () => {
       }),
     })))
     expect(customHost.textContent).toContain('bespoke')
+  })
+
+  it('UI-16 / UI-17 / UI-21：按日期倒序展示，顶栏不露墙钟未记（收进维护折叠），EN 单复数语法正确', async () => {
+    const tEn = translateWith(en)
+    const unsorted = [
+      '| slug | date | type | participants | wallClock | deliverable | summary |',
+      '|---|---|---|---|---|---|---|',
+      '| old-m | 2026-09-01 | decision | CEO | — | — | Old |',
+      '| new-m | 2026-12-28 | decision | CEO | 5m | ✅ | New |',
+    ].join('\n')
+    const hostZh = await mount(createElement(LedgerTab, props({
+      readLedger: async () => ({ ok: true as const, eof: true, text: unsorted }),
+    })))
+    const textZh = hostZh.textContent ?? ''
+    expect(textZh.indexOf('new-m')).toBeGreaterThanOrEqual(0)
+    expect(textZh.indexOf('old-m')).toBeGreaterThan(textZh.indexOf('new-m'))
+    const summaryText = hostZh.querySelector('[data-ledger-summary]')?.textContent ?? textZh
+    expect(summaryText).not.toContain('墙钟未记')
+    const detailsText = hostZh.querySelector('details')?.textContent ?? ''
+    expect(detailsText).toContain('未记')
+
+    const singleEn = [
+      '| slug | date | type | participants | wallClock | deliverable | summary |',
+      '|---|---|---|---|---|---|---|',
+      '| solo-m | 2026-12-28 | decision | CEO | 5m | ✅ | Solo |',
+    ].join('\n')
+    const hostEn = await mount(createElement(LedgerTab, props({
+      t: tEn,
+      readLedger: async () => ({ ok: true as const, eof: true, text: singleEn }),
+    })))
+    expect(hostEn.textContent).toContain('1 motion')
+    expect(hostEn.textContent).not.toContain('1 motions')
+    expect(hostEn.textContent).toContain('1 deliverable')
+    expect(hostEn.textContent).not.toContain('1 deliverables')
+  })
+
+  it('Wave 3 UI-31: unreadable banner renders a retry button that re-invokes readLedger', async () => {
+    let calls = 0
+    const host = await mount(createElement(LedgerTab, props({
+      readLedger: async () => {
+        calls += 1
+        return calls === 1
+          ? { ok: false as const, reason: 'EIO' }
+          : {
+            ok: true as const,
+            eof: true,
+            text: '| slug | 日期 | 类型 | 参与 | 墙钟 | 成品 | 一句话结论 |\n|---|---|---|---|---|---|---|\n| recovered | 2026-12-29 | 决策 | CEO | 1m | ✅ | Recovered |',
+          }
+      },
+    })))
+    const retryBtn = host.querySelector('[data-ledger-retry]') as HTMLButtonElement | null
+    expect(retryBtn).not.toBeNull()
+    await act(async () => {
+      retryBtn!.click()
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    expect(calls).toBe(2)
+    expect(host.textContent).toContain('recovered')
   })
 })

@@ -286,8 +286,40 @@ export function installSidebarTreeKeyboard(doc: Document, deps: Partial<SidebarT
     if (clock === undefined) run()
     else timer = clock.setTimeout(run, 0)
   }
+  const rowKey = UPSTREAM_DOM_ANCHORS.rowKey
+  const searchFrag = `_${UPSTREAM_CLIENT_CSS_FRAGMENTS.searchResultRow}`
+  const isRelevantNode = (node: Node): boolean => {
+    if (!(node instanceof Element)) return false
+    if (node.id === 'wk-hidden-workshop-rows') return true
+    if (node.matches('[role="tree"], [role="treeitem"]')) return true
+    if (node.matches(`[${rowKey}^="workspace:"], [${rowKey}^="session:"]`)) return true
+    return node.querySelector(`[role="tree"], [role="treeitem"], [${rowKey}^="workspace:"], [${rowKey}^="session:"], [class*="${searchFrag}"]`) !== null
+  }
+  const touchesTree = (records: readonly MutationRecord[]): boolean => {
+    for (const record of records) {
+      const target = record.target
+      if (record.type === 'attributes') {
+        if (target instanceof Element && (target.matches('[role="tree"], [role="treeitem"]') || target.closest('[role="tree"]') !== null)) {
+          return true
+        }
+        continue
+      }
+      if (target instanceof Element && (target.id === 'wk-hidden-workshop-rows' || target.closest('[role="tree"]') !== null)) {
+        return true
+      }
+      for (const node of record.addedNodes) {
+        if (isRelevantNode(node)) return true
+      }
+      for (const node of record.removedNodes) {
+        if (isRelevantNode(node)) return true
+      }
+    }
+    return false
+  }
   sync()
-  const mutations = clock === undefined ? undefined : new clock.MutationObserver(schedule)
+  const mutations = clock === undefined ? undefined : new clock.MutationObserver((records) => {
+    if (touchesTree(records)) schedule()
+  })
   mutations?.observe(doc.body, {
     childList: true,
     subtree: true,

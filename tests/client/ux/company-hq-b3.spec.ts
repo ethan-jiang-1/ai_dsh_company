@@ -257,6 +257,19 @@ describe('B3 HQ cross-scope invariants, error boundaries, and seat routing', () 
       else Reflect.deleteProperty(globalThis, 'localStorage')
     }
 
+    // UI-06: throwing globalThis.localStorage getter itself must return [] without throwing
+    Object.defineProperty(globalThis, 'localStorage', {
+      get() { throw new DOMException('denied', 'SecurityError') },
+      configurable: true,
+    })
+    try {
+      expect(() => readStoredWorkshopSessionIds()).not.toThrow()
+      expect(readStoredWorkshopSessionIds()).toEqual([])
+    } finally {
+      if (origDesc !== undefined) Object.defineProperty(globalThis, 'localStorage', origDesc)
+      else Reflect.deleteProperty(globalThis, 'localStorage')
+    }
+
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation((...args: unknown[]) => { warnings.push(args.map(String).join(' ')) })
     const historySpy = vi.spyOn(attentionHistoryModule, 'readPendingAcrossSessions').mockRejectedValueOnce(new Error('history boom'))
     const hqStore = createHqSectionStore()

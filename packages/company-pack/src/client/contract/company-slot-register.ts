@@ -10,9 +10,10 @@
  *    unloading, and provides `withCompanySessionGuard` for session-scoped chrome components.
  */
 import { createElement, type ComponentType, type ReactNode } from 'react'
+import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { COMPANY_NS } from '../locales.ts'
 import { isNonCompanyPreset } from './workspace-text.ts'
-import { isEmbeddedWorkshopSession } from './workshop-sessions.ts'
+import { useIsEmbeddedWorkshop } from './workshop-sessions.ts'
 
 /** Compile-time guard: `inject()` may NEVER return a static `t` key that would clobber reactive `kit.t` (BUG-483). */
 export type InjectWithoutStaticT<R extends object> = R & { readonly t?: never }
@@ -59,10 +60,9 @@ export function withCompanySessionGuard<P extends CompanyGuardedSlotProps>(
       return state.projectionsBySession?.[sid]?.values?.agentPreset
         ?? state.byId[sid]?.projectionValues?.agentPreset
     })
+    const embedded = useIsEmbeddedWorkshop(suppressInWorkshop ? (sid as SessionId | undefined) : undefined)
     if (isNonCompanyPreset(preset)) return null
-    if (suppressInWorkshop && sid !== undefined && isEmbeddedWorkshopSession(sid as Parameters<typeof isEmbeddedWorkshopSession>[0])) {
-      return null
-    }
+    if (suppressInWorkshop && embedded) return null
     return createElement(Component, props)
   }
   GuardedCompanySlot.displayName = `CompanySessionGuarded(${slotComponentLabel(Component)})`

@@ -128,6 +128,10 @@
   line-height: 17px;
   color: var(--dsw-alias-label-secondary);
   overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 .wk-guide-footer {
   margin-top: auto;

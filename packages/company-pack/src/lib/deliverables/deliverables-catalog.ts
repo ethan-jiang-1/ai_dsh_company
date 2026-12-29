@@ -146,8 +146,38 @@ export function normalizeRel(path: string): string {
   return path.replace(/\\/g, '/').replace(/^\.\//, '').replace(/\/{2,}/g, '/')
 }
 
+const TITLE_MAX_CHARS = 120
+
+function stripInlineMarkdown(raw: string): string {
+  return raw
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+    .replace(/`([^`]+)`/g, '$1')
+    .replace(/\*\*([^*]+)\*\*/g, '$1')
+    .replace(/__([^_]+)__/g, '$1')
+    .replace(/\*([^*]+)\*/g, '$1')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+/** 从终稿 `final.md` 首个结构化 H1 标题提取人话标题（跳过 frontmatter/围栏代码块）。 */
+export function extractDeliverableTitle(markdown: string): string | undefined {
+  if (typeof markdown !== 'string' || markdown.trim() === '') return undefined
+  const scan = scanDocumentDetailed(markdown)
+  for (const [index, entry] of scan.lines.entries()) {
+    const isFrontmatter = scan.frontmatterEndOffset !== undefined && index > 0 && index < scan.frontmatterEndOffset
+    if (isFrontmatter || !entry.structural) continue
+    const match = /^#\s+(.+)$/.exec(entry.text.trim())
+    if (match === null) continue
+    const cleaned = stripInlineMarkdown(String(match[1]))
+    if (cleaned === '') continue
+    return cleaned.length > TITLE_MAX_CHARS ? `${cleaned.slice(0, TITLE_MAX_CHARS - 1)}…` : cleaned
+  }
+  return undefined
+}
+
 export interface CatalogEntry {
   readonly slug: string
+  readonly title?: string
   readonly kickoff: string
   readonly type: string
   readonly result: string
@@ -183,6 +213,8 @@ export interface CatalogScanEntry {
   readonly root: CatalogRoot
   readonly dir: string
   readonly fields: ReadonlyMap<string, string>
+  /** 可选：自 `final.md` 首个 H1 提取的标题（UX-04，零额外 I/O）。 */
+  readonly title?: string | undefined
   /** BUG-1159：parseMeta 的标量 problems（坏形状 slug 不得当身份键）。 */
   readonly problems?: readonly string[] | undefined
   readonly final: boolean
@@ -245,8 +277,10 @@ export function buildDeliverablesCatalog(input: {
     if (!entry.final) continue
     const slug = deliverableSlug(entry.fields, entry.dir, entry.problems)
     const metaProblems = metaProblemsOf(entry.fields)
+    const title = (entry.title ?? metaFieldOf(entry.fields, 'title')).trim()
     rows.push({
       slug,
+      ...(title === '' ? {} : { title }),
       kickoff: metaFieldOf(entry.fields, 'kickoff'),
       type: normalizeMetaType(metaFieldOf(entry.fields, 'type')),
       result: normalizeMetaResult(metaFieldOf(entry.fields, 'result')),
@@ -310,6 +344,7 @@ const catalogEntrySchema = z.object({
   ledgered: z.boolean().optional(),
   presented: z.boolean().nullable().optional(),
   slug: z.string().optional(),
+  title: z.string().optional(),
   path: z.string().optional(),
   kickoff: z.string().optional(),
   type: z.string().optional(),
@@ -340,11 +375,13 @@ export function parseCatalog(text: string): ParsedDeliverablesCatalog | null {
     const item = parsedItem.data
     const root: CatalogRoot = item.root === RUN_BUNDLE_PATHS.archive ? RUN_BUNDLE_PATHS.archive : RUN_BUNDLE_PATHS.deliverables
     const slug = (item.slug ?? '').trim()
+    const title = (item.title ?? '').trim()
     const path = (item.path ?? '').trim()
     const dir = (item.dir ?? '').trim()
     if (slug === '' || path === '' || !isSafeCatalogRelPath(path) || !isSafeCatalogDir(dir)) { skipped += 1; continue }
     entries.push({
       slug,
+      ...(title === '' ? {} : { title }),
       kickoff: item.kickoff ?? '',
       type: item.type ?? '',
       result: item.result ?? '',

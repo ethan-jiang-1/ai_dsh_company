@@ -232,4 +232,17 @@ describe('背景选择面板（R5-27）', () => {
     expect(host.textContent).toContain('ws-b unreadable')
     expect(host.textContent).not.toContain(deliverable.slug)
   })
+
+  it('Wave 3 UI-27: ignores Escape and ArrowDown while IME composition is active', async () => {
+    const onCancel = vi.fn()
+    const host = await mount(createElement(CultivationContextPicker, props({ onCancel })))
+    const input = host.querySelector('input')!
+    input.focus()
+    await act(async () => {
+      input.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', isComposing: true, bubbles: true }))
+      input.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowDown', isComposing: true, bubbles: true }))
+    })
+    expect(onCancel).not.toHaveBeenCalled()
+    expect(document.activeElement).toBe(input)
+  })
 })

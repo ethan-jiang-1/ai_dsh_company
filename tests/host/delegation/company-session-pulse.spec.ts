@@ -218,7 +218,7 @@ describe('companySessionPulse projection (W4)', () => {
       lastTurnEnd: 'completed',
     })
     expect(view.seats?.length).toBeLessThanOrEqual(12)
-    expect(companySessionPulseDefinition.stateVersion).toBe(6)
+    expect(companySessionPulseDefinition.stateVersion).toBe(7)
     expect(() => companySessionPulseDefinition.stateSchema.parse(state)).not.toThrow()
     expect(() => companySessionPulseDefinition.wire.viewSchema.parse(view)).not.toThrow()
   })
@@ -1008,5 +1008,78 @@ describe('BUG-980 & BUG-981 & BUG-982：retry 失败终态、bgwf 隔离与 sign
     expect(companySessionPulseDefinition.wire.view(state).signoffCount).toBe(1)
     state = companySessionPulseDefinition.apply(state, { type: 'approval/decided', data: { id: 'a1', outcome: 'unavailable' } })
     expect(companySessionPulseDefinition.wire.view(state).signoffCount).toBe(0)
+  })
+
+  it('UX-14 & UX-09：绑定成功动议 slug、拒绝失败调用污染、deliverables/presented 重置并追踪交付后新增失败', async () => {
+    const { parseCompanySessionPulse } = await import('../../../packages/company-pack/src/lib/company/session-pulse.ts')
+    let state = companySessionPulseDefinition.init()
+    state = companySessionPulseDefinition.apply(state, {
+      type: 'tool/call', data: { callId: 'm-init', name: 'init_motion', arguments: JSON.stringify({ slug: '2026-12-30-alpha' }) },
+    })
+    state = companySessionPulseDefinition.apply(state, {
+      type: 'tool/result', data: { message: { toolCallId: 'm-init', isError: false } },
+    })
+    state = companySessionPulseDefinition.apply(state, {
+      type: 'tool/call', data: { callId: 'm-bad', name: 'write', arguments: JSON.stringify({ path: '.dsh-company/deliverables/bad-motion/drafts/a.md' }) },
+    })
+    state = companySessionPulseDefinition.apply(state, {
+      type: 'tool/result', data: { message: { toolCallId: 'm-bad', isError: true } },
+    })
+    state = companySessionPulseDefinition.apply(state, {
+      type: 'tool/call', data: { callId: 'm-write', name: 'write', arguments: JSON.stringify({ path: '.dsh-company/deliverables/beta/drafts/mrd.md' }) },
+    })
+    state = companySessionPulseDefinition.apply(state, {
+      type: 'tool/result', data: { message: { toolCallId: 'm-write', isError: false } },
+    })
+    state = companySessionPulseDefinition.apply(state, {
+      type: 'tool/call', data: { callId: 'm-sign', name: 'request_signoff', arguments: JSON.stringify({ slug: 'gamma' }) },
+    })
+    state = companySessionPulseDefinition.apply(state, {
+      type: 'tool/result',
+      data: {
+        message: {
+          toolCallId: 'm-sign',
+          isError: false,
+          content: [{ type: 'text', text: JSON.stringify({ ok: true, deliverableSlug: 'gamma' }) }],
+        },
+      },
+    })
+    state = companySessionPulseDefinition.apply(state, {
+      type: 'deliverables/presented', data: { files: [{ path: '.dsh-company/deliverables/beta/final.md' }] },
+    })
+    // Pre-delivery failed seat cleared on deliverables/presented; post-delivery failure increments count
+    state = {
+      ...state,
+      seats: [
+        ...state.seats,
+        { id: 'pre-fail', roleId: 'cfo', status: 'failed', mode: 'one-shot' },
+      ],
+    }
+    state = companySessionPulseDefinition.apply(state, {
+      type: 'deliverables/presented', data: { files: [{ path: '.dsh-company/deliverables/beta/final.md' }] },
+    })
+    const afterPresent = companySessionPulseDefinition.wire.view(state)
+    expect(afterPresent.motionSlugs).toEqual(expect.arrayContaining(['alpha', 'beta', 'gamma']))
+    expect(afterPresent.motionSlugs).not.toContain('bad-motion')
+    expect(afterPresent.activeMotionSlug).toBe('beta')
+    expect(afterPresent.presentedAtRevision).toBe(afterPresent.revision)
+    expect(afterPresent.postDeliveryFailedCount ?? 0).toBe(0)
+
+    state = companySessionPulseDefinition.apply(state, {
+      type: 'team/member', data: { member: { id: 'post-fail', name: 'vp-eng', phase: 'active' } },
+    })
+    state = companySessionPulseDefinition.apply(state, {
+      type: 'team/member', data: { member: { id: 'post-fail', name: 'vp-eng', phase: 'failed' } },
+    })
+    const afterPostFail = companySessionPulseDefinition.wire.view(state)
+    expect(afterPostFail.postDeliveryFailedCount).toBe(1)
+    expect(parseCompanySessionPulse(afterPostFail)).toMatchObject({
+      activeMotionSlug: 'beta',
+      presentedAtRevision: afterPresent.presentedAtRevision,
+      postDeliveryFailedCount: 1,
+    })
+    expect(parseCompanySessionPulse({ activeMotionSlug: '' })).toBeUndefined()
+    expect(parseCompanySessionPulse({ motionSlugs: ['ok', ''] })).toBeUndefined()
+    expect(parseCompanySessionPulse({ postDeliveryFailedCount: -1 })).toBeUndefined()
   })
 })

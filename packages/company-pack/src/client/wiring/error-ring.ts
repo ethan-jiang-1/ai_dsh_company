@@ -143,6 +143,12 @@ const BENIGN_ERROR_NOTICES = [
   'ResizeObserver loop limit exceeded',
 ]
 
+/** 精确过滤上游快速切换侧栏引发的良性引用释放提示（UI-39），保留所有真实异常。 */
+function isBenignConsoleError(message: string): boolean {
+  return message.includes('Sidebar Session opening failed:')
+    && /Session reference "[^"]+" is released/.test(message)
+}
+
 function stackOf(value: unknown): string | undefined {
   if (value instanceof Error && typeof value.stack === 'string') {
     return value.stack.split('\n').slice(0, 4).join('\n').slice(0, 1200)
@@ -182,7 +188,14 @@ const ringCaptureStacks = new WeakMap<object, Array<{ readonly capture: ErrorRin
  * @param ring - 环（由调用方持有，探针从 `target[ERROR_RING_KEY]` 读同一份）。
  */
 export function installErrorCapture(target: ErrorCaptureTarget, ring?: ErrorRing, onEntry?: ClientErrorReporter): () => void {
-  const storage = target.sessionStorage
+  let storage: ErrorCaptureTarget['sessionStorage']
+  try {
+    storage = target.sessionStorage
+  } catch (error: unknown) {
+    // intentional-fallback: sandboxed/privacy-mode sessionStorage getter throws SecurityError
+    warnUnlessStorageBlocked('company:error-ring storage', error)
+    storage = undefined
+  }
   const persist = (entries: readonly ClientErrorEntry[]): void => {
     if (storage === undefined) return
     try {
@@ -257,8 +270,11 @@ export function installErrorCapture(target: ErrorCaptureTarget, ring?: ErrorRing
       const original = consoleFace.error
       const stack: ErrorRing[] = []
       const wrapper = (...args: unknown[]): void => {
-        const top = stack[stack.length - 1]
-        top?.push({ kind: 'console', message: redactTokenUrls(args.map(item => textOf(item)).join(' ').slice(0, 500)), at: Date.now() })
+        const message = redactTokenUrls(args.map(item => textOf(item)).join(' ').slice(0, 500))
+        if (!isBenignConsoleError(message)) {
+          const top = stack[stack.length - 1]
+          top?.push({ kind: 'console', message, at: Date.now() })
+        }
         original.apply(consoleFace, args)
       }
       state = { consoleFace, original, stack, wrapper }

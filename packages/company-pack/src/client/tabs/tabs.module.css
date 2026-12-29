@@ -68,6 +68,11 @@
    （company-panels.tsx 按容器实测宽算系数，0.75 触底后内盒超宽由容器横向滚动接管）。
    ⚠ 不用 CSS 宽度缩放（max-width:100%）：Safari/WebKit 里 foreignObject 内的 HTML 不跟
    SVG 的 CSS 宽度缩放走——卡片和线缩了、节点文字留在原位堆向左上角（用户实测事故）。 */
+.wk-dag-fit {
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+}
 .wk-dag-svg { display: block; }
 /* 依赖图节点卡：纯 SVG 内容（2026-09-28 第三轮定稿，foreignObject 已移除——
    Safari/WebKit 下 HTML 不跟 SVG 缩放、文字堆左上角）。文字 fill 走令牌。 */
@@ -95,8 +100,8 @@
    opacity:1 会把这里的 0.55 吃掉（与 2026-09-25 transform 覆盖定位同类的坑，已实测两次）。
    故一律落在**不被动画的子元素**上。 */
 .wk-node[data-status='in_progress'] .wk-dag-card { stroke: var(--dsw-alias-state-business-primary); stroke-width: 1.5; }
-.wk-node[data-status='completed'] .wk-dag-card,
-.wk-node[data-status='completed'] .wk-dag-node { opacity: 0.55; }
+.wk-node[data-status='completed'] .wk-dag-card { opacity: 0.72; }
+.wk-node[data-status='completed'] .wk-dag-node { opacity: 0.78; }
 .wk-row-head { color: var(--dsw-alias-label-secondary); font-size: 12px; border-bottom: 0; }
 .wk-row-head > span { white-space: nowrap; }
 .wk-presence-head {

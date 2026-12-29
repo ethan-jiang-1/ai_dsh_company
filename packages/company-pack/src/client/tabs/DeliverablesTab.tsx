@@ -64,7 +64,7 @@ function rowAria(entry: DeliverablesCatalogEntry, t: CompanyT): string {
   if (!entry.ledgered) tags.push(t('deliverables.unledgeredTag'))
   if (entry.presented === false) tags.push(t('deliverables.notPresentedTag'))
   if (entry.presented === null) tags.push(t('deliverables.presentUnknownTag'))
-  return joinList([`${entry.kickoff || t('deliverables.dateMissing')} ${entry.slug}`, type, result, ...tags], listSeparator(t))
+  return joinList([`${entry.kickoff || t('deliverables.dateMissing')} ${entry.title ?? entry.slug}`, type, result, ...tags], listSeparator(t))
 }
 
 function isRequirementRef(target: string): boolean {
@@ -76,6 +76,7 @@ function matchesFocusTarget(entry: DeliverablesCatalogEntry, target: string): bo
   if (!isRequirementRef(target)) return false
   const needle = target.trim().toLowerCase()
   return entry.slug.toLowerCase().includes(needle)
+    || (entry.title ?? '').toLowerCase().includes(needle)
     || entry.summary.toLowerCase().includes(needle)
     || entry.dir.toLowerCase().includes(needle)
     || entry.path.toLowerCase().includes(needle)
@@ -112,32 +113,37 @@ export function DeliverablesView({ catalog, sessionId, openFinal, openMotion, on
   })
   // BUG-1199：滚动是一次性动作（focus 请求的 nonce），与高亮样式解耦——否则每次无关重渲染都会重滚。
   const [scrollRequest, setScrollRequest] = useState(0)
+  const [focusTick, setFocusTick] = useState(0)
   const listRef = useRef<HTMLDivElement | null>(null)
   const prevSessionRef = useRef(sessionId)
   const markdownLabels = useMemo(() => companyMarkdownLabels(t), [t])
   useEffect(() => {
     if (prevSessionRef.current !== sessionId) {
       prevSessionRef.current = sessionId
-      setFilter('all')
-      setSearchQuery('')
-      setHighlightedTarget(null)
+      // UI-24：若切会话同时携带着待消费的跨会话聚焦请求，保留聚焦状态以免竞态抹除。
+      if (focusStore?.get() == null) {
+        setFilter('all')
+        setSearchQuery('')
+        setHighlightedTarget(null)
+        setScrollRequest(0)
+      }
     }
-  }, [sessionId])
+  }, [sessionId, focusStore])
   useEffect(() => {
     if (focusStore === undefined) return
-    const applyFocus = (): void => {
-      const focus = focusStore.get()
-      if (focus === null) return
-      setHighlightedTarget(focus.target)
-      setScrollRequest(value => value + 1)
-      if (isRequirementRef(focus.target)) setSearchQuery(focus.target)
-      else setSearchQuery('')
-      setFilter('all')
-      focusStore.consume(focus.id)
-    }
-    applyFocus()
-    return focusStore.subscribe(applyFocus)
+    return focusStore.subscribe(() => { setFocusTick(tick => tick + 1) })
   }, [focusStore])
+  useEffect(() => {
+    if (focusStore === undefined) return
+    const focus = focusStore.get()
+    if (focus === null) return
+    setHighlightedTarget(focus.target)
+    setScrollRequest(value => value + 1)
+    if (isRequirementRef(focus.target)) setSearchQuery(focus.target)
+    else setSearchQuery('')
+    setFilter('all')
+    focusStore.consume(focus.id)
+  }, [focusStore, sessionId, focusTick])
   const entries = catalog.entries
   const counts = useMemo(() => ({
     total: entries.length,
@@ -173,6 +179,7 @@ export function DeliverablesView({ catalog, sessionId, openFinal, openMotion, on
     ? filteredByTag
     : filteredByTag.filter(entry =>
       entry.slug.toLowerCase().includes(trimmedSearch)
+        || (entry.title ?? '').toLowerCase().includes(trimmedSearch)
         || entry.dir.toLowerCase().includes(trimmedSearch)
         || entry.path.toLowerCase().includes(trimmedSearch)
         || entry.summary.toLowerCase().includes(trimmedSearch)
@@ -282,9 +289,11 @@ export function DeliverablesView({ catalog, sessionId, openFinal, openMotion, on
                   <div className={cx(primitivesCss['wk-section-title'])}>{t('deliverables.monthCount', { month, count: rows.length })}</div>
                   {rows.map((entry) => {
                     const isHighlighted = highlightedTarget !== null && matchesFocusTarget(entry, highlightedTarget)
-                    const previewMd = `**${entry.slug}**\n\n${entry.summary || t('deliverables.summaryMissing')}`
+                    const displayTitle = entry.title ?? entry.slug
+                    const hasSeparateSlug = entry.title !== undefined && entry.title !== entry.slug
+                    const previewMd = `**${displayTitle}**\n\n${entry.summary || t('deliverables.summaryMissing')}`
                     const slugEl = openMotion === undefined ? (
-                      <span className={cx(s['wk-deliverable-slug'])}>{entry.slug}</span>
+                      <span className={cx(s['wk-deliverable-slug'])}>{displayTitle}</span>
                     ) : (
                       <button
                         type="button"
@@ -292,9 +301,14 @@ export function DeliverablesView({ catalog, sessionId, openFinal, openMotion, on
                         aria-label={t('ledger.openDossier', { slug: entry.slug })}
                         onClick={() => { openMotion(sessionId, entry.slug) }}
                       >
-                        {entry.slug}
+                        {displayTitle}
                       </button>
                     )
+                    const metaParts = [
+                      entry.kickoff || t('deliverables.dateMissing'),
+                      entry.type === '' ? t('deliverables.untyped') : catalogTypeLabel(entry.type, t),
+                      ...(hasSeparateSlug ? [entry.slug] : []),
+                    ]
                     return (
                       <div
                         key={entry.path}
@@ -321,7 +335,7 @@ export function DeliverablesView({ catalog, sessionId, openFinal, openMotion, on
                           {entry.presented === false && <Tag tone="warning">{t('deliverables.notPresentedTag')}</Tag>}
                           {entry.presented === null && <Tag tone="outline">{t('deliverables.presentUnknownTag')}</Tag>}
                           {entry.metaProblem !== null && <span title={entry.metaProblem}><Tag tone="warning">{t('deliverables.metaShape')}</Tag></span>}
-                          <span className={cx(s['wk-deliverable-meta'])}>{entry.kickoff || t('deliverables.dateMissing')} · {entry.type === '' ? t('deliverables.untyped') : catalogTypeLabel(entry.type, t)}</span>
+                          <span className={cx(s['wk-deliverable-meta'])}>{metaParts.join(' · ')}</span>
                         </span>
                         <LedgerSummary summary={entry.summary || t('deliverables.summaryMissing')} t={t} />
                         <Button

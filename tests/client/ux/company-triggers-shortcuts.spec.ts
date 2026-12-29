@@ -434,4 +434,31 @@ describe('Wave S2 triggers, deep links, split presets, and shortcuts', () => {
     expect(openTab).toHaveBeenCalledWith('company-ops')
     dispose()
   })
+
+  it('Wave 3 UX-18: Alt+Shift+2 routes to openHq("overview") when provided', () => {
+    let listener: ((input: ShortcutFixedInput) => void) | null = null
+    const openHq = vi.fn()
+    const dispose = registerCompanyShortcuts(
+      {
+        registerFixed: () => () => {},
+        observeFixedInput: (fn) => { listener = fn; return () => { listener = null } },
+      },
+      {
+        sidebarRight: { mounted: { getSnapshot: () => 's-active', subscribe: () => () => {} }, openTab: vi.fn() },
+        hubStore: createHubSubViewStore(),
+        openHq,
+        t,
+      },
+    )
+    const consume = vi.fn()
+    listener!({
+      type: 'keydown',
+      gesture: { code: 'Digit2', control: false, alt: true, shift: true, meta: false, repeat: false, composing: false, defaultPrevented: false },
+      context: { region: 'page', modal: null, target: null },
+      consume,
+    })
+    expect(consume).toHaveBeenCalledOnce()
+    expect(openHq).toHaveBeenCalledWith('overview')
+    dispose()
+  })
 })

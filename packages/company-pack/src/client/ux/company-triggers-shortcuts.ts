@@ -135,7 +135,7 @@ export function createCompanyRoleTriggerSource(
   return {
     trigger: '@',
     name: 'company-roles',
-    order: 20,
+    order: -10,
     showGroupTitle: true,
     candidates(session, req): Promise<readonly InputTriggerCandidate[]> {
       // BUG-549：上游按会话解析补全源；非公司会话直接空集，不弹「公司角色」分组。
@@ -196,6 +196,7 @@ export function registerCompanyShortcuts(
     readonly t: CompanyT
     readonly returnToMain?: () => void
     readonly canOpen?: () => boolean
+    readonly openHq?: ((section?: 'overview') => void) | undefined
   },
 ): () => void {
   const keysFor = (code: 'Digit1' | 'Digit2' | 'Digit3', fallbackDigit: '1' | '2' | '3'): readonly string[] => {
@@ -226,6 +227,7 @@ export function registerCompanyShortcuts(
     }),
     shortcuts.observeFixedInput((input: ShortcutFixedInput) => {
       if (input.type !== 'keydown') return
+      // Keep editable-region guard intact so macOS Option+Shift+Digit typing is never swallowed.
       if (input.context.modal !== null || input.context.region === 'terminal' || input.context.region === 'editable') return
       const { gesture } = input
       if (gesture.composing || gesture.defaultPrevented || gesture.repeat) return
@@ -237,7 +239,11 @@ export function registerCompanyShortcuts(
         safeOpenHubFromShortcut(deps.sidebarRight, deps.hubStore, 'ops-presence', deps.returnToMain)
       } else if (gesture.code === 'Digit2') {
         input.consume()
-        safeOpenHubFromShortcut(deps.sidebarRight, deps.hubStore, 'ops-attention', deps.returnToMain)
+        if (deps.openHq !== undefined) {
+          deps.openHq('overview')
+        } else {
+          safeOpenHubFromShortcut(deps.sidebarRight, deps.hubStore, 'ops-attention', deps.returnToMain)
+        }
       } else {
         input.consume()
         safeOpenHubFromShortcut(deps.sidebarRight, deps.hubStore, 'archive-deliverables', deps.returnToMain)

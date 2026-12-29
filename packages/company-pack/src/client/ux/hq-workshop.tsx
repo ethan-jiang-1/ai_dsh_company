@@ -168,21 +168,25 @@ export function HqCultivationWorkshop({
   const started = mainSessionId !== undefined && hasCwd && workshopRoleId !== null && startedSession === startScopeKey
   const rawStoredId = key === null ? null : safeStorageGet(key)
   const hasStoredKey = rawStoredId !== null && rawStoredId !== ''
-  const [autoStartArmed, setAutoStartArmed] = useState(requestedRole !== null && requestedRole !== undefined)
-  useEffect(() => { setAutoStartArmed(requestedRole !== null && requestedRole !== undefined) }, [requestedRole])
-  const explicitRole = autoStartArmed
+  // UX-01 方案 A：浏览培养专页不再自动创建持久化幽灵工坊会话；仅当已存在未归档工坊会话或用户显式启动时才连接。
   const shouldConnect = workshopRoleId !== null
-    && (started || (hasCwd && hasStoredKey && !archivedSet.has(rawStoredId)) || (hasCwd && explicitRole))
+    && (started || (hasCwd && hasStoredKey && !archivedSet.has(rawStoredId)))
   const workshopReady = workshop.status === 'ready' && workshop.scopeKey === effectScopeKey
   const seatSessionId: SessionId | undefined = workshopReady
     ? workshop.sessionId
-    : effectiveRole !== null && effectiveRole === viewerRole
+    : hasMainSession
       ? effectiveSessionId
       : undefined
   const actions = useMemo(
     () => (seatSessionId === undefined ? undefined : cultivationActions(seatSessionId)),
     [cultivationActions, seatSessionId],
   )
+  const actionRole = !workshopReady && effectiveRoleId !== null && effectiveRoleId !== viewerRole
+    ? effectiveRoleId
+    : undefined
+  const callerRole = workshopReady
+    ? (effectiveRoleId ?? undefined)
+    : (viewerRole ?? undefined)
   // BUG-1230：背景源/选择器/提交必须与动作的 caller 同一会话（非 viewer 角色专页的动作走 seat 工坊会话，
   // 不能拿 mainSessionId 的目录去列/提交——host 会按 caller 拒掉不同 parent 的子会话。
   const contextSessionId = seatSessionId ?? effectiveSessionId
@@ -220,7 +224,6 @@ export function HqCultivationWorkshop({
     let releaseEmbedded: (() => void) | undefined
     const mountedRefs = mountedRefsRef.current
     const storageKey = workshopStorageKey(mainSessionId, workshopRoleId)
-    setAutoStartArmed(false)
     setStartedSession(startScopeKey)
     setWorkshop({ status: 'creating' })
 
@@ -398,6 +401,9 @@ export function HqCultivationWorkshop({
               intentScope="hq"
               defaultCollapseJournal
               viewerRole={effectiveRole}
+              actionRole={actionRole}
+              callerRole={callerRole}
+              composeKey={`${mainSessionId}:${effectiveRole ?? ''}`}
               viewerLabel={effectiveRole === null ? null : roleText(effectiveRole, 'label', t, roleLabel(effectiveRole))}
               workspaceLabel={workspaceLabelOf(cwd)}
               recordsProblem={panelData.recordsProblem}
@@ -450,16 +456,24 @@ export function HqCultivationWorkshop({
         ) : workshop.status === 'error' ? (
           <div className={cx(s['wk-hq-cultivation-empty'])}>
             <p className={cx(primitivesCss['wk-error'])}>{workshop.message}</p>
-            <Button size="sm" variant="outline" onClick={() => { setAutoStartArmed(true); setRetryNonce(n => n + 1) }}>
+            <Button size="sm" variant="outline" onClick={() => { setStartedSession(startScopeKey); setRetryNonce(n => n + 1) }}>
               {t('hq.cultivationStart')}
             </Button>
           </div>
         ) : (
           <div className={cx(s['wk-hq-cultivation-empty'])}>
             <span className={cx(uxSharedCss['wk-role-avatar'])} data-role={workshopRoleId}>{roleText(workshopRoleId, 'short', t)}</span>
-            <div className={cx(s['wk-hq-card-title'])}>{t('hq.cultivationWorkshopTitle')}</div>
+            <div className={cx(s['wk-hq-card-title'])}>{roleText(workshopRoleId, 'label', t)}</div>
             <p className={cx(s['wk-hq-subtitle'])}>{t('hq.cultivationWorkshopHint')}</p>
-            <Button size="sm" variant="primary" onClick={() => { setStartedSession(startScopeKey) }}>
+            <div className={cx(s['wk-hq-cultivation-samples'])} data-hq-cultivation-samples="">
+              <span className={cx(primitivesCss['wk-meta'])}>{t('hq.cultivationWorkshopSamplesTitle')}</span>
+              <ul>
+                <li>{t('hq.cultivationWorkshopSample1')}</li>
+                <li>{t('hq.cultivationWorkshopSample2')}</li>
+                <li>{t('hq.cultivationWorkshopSample3')}</li>
+              </ul>
+            </div>
+            <Button size="sm" variant="primary" data-hq-cultivation-start="" onClick={() => { setStartedSession(startScopeKey) }}>
               {t('hq.cultivationStart')}
             </Button>
           </div>

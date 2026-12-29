@@ -80,10 +80,11 @@ export function CultivationBoard(props: CultivationBoardProps) {
 
       {viewer !== null && actions !== undefined && (
         <CultivationCompose
-          // BUG-350：按「会话 + 视角」重建表单——否则切角色后旧 targetRole 会把
+          // BUG-350：按「会话 + 视角」重建表单（或由工坊提供稳定 composeKey）——否则切角色后旧 targetRole 会把
           // 自我纠正静默翻成跨角色建议，背景摘录与草稿也会跨会话串味。
-          key={`${props.currentSessionId ?? ''}:${viewer}`}
+          key={props.composeKey ?? `${props.currentSessionId ?? ''}:${viewer}`}
           viewerRole={viewer}
+          callerRole={props.callerRole}
           actions={actions}
           onRefresh={props.onRefresh}
           onSubmitted={setHighlightId}
@@ -109,7 +110,12 @@ export function CultivationBoard(props: CultivationBoardProps) {
 
       <CultivationAdopted key={`adopted:${props.currentSessionId ?? ''}:${viewer ?? ''}`} board={board} records={board.records} recordsProblem={props.recordsProblem ?? null} roleLabel={roleLabel} readOnlyRole={readOnlyInspection} />
 
-      <CultivationJournal rows={props.journalRows} roleLabel={roleLabel} defaultCollapsed={props.defaultCollapseJournal} />
+      <CultivationJournal
+        rows={props.journalRows}
+        roleLabel={roleLabel}
+        viewerRole={viewer}
+        defaultCollapsed={props.defaultCollapseJournal}
+      />
 
       {!readOnlyInspection && (
         <CultivationFeedback feedback={props.feedback} reachable={props.feedbackReachable} />

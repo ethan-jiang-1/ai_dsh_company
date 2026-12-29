@@ -162,9 +162,13 @@
   flex-direction: column;
   gap: 10px;
   margin-top: 10px;
+  min-width: 0;
+  max-width: 100%;
 }
 .wk-ops-dag-block {
   display: flex;
   flex-direction: column;
   gap: 6px;
+  min-width: 0;
+  max-width: 100%;
 }

@@ -256,6 +256,7 @@ describe('Wave W2 session row hover pulse & menu actions', () => {
       }))
     })
     expect(host.textContent).toContain(zh['sessionMenu.openHq'])
+    expect(host.querySelector('[role="menuitem"] svg')).not.toBeNull()
     await act(async () => { (host.querySelector('[role="menuitem"]') as HTMLButtonElement).click() })
     expect(setOpen).toHaveBeenCalledWith(false)
     expect(openHq).toHaveBeenCalledWith('s-ceo')
@@ -430,7 +431,7 @@ describe('Wave W2 session row hover pulse & menu actions', () => {
       }))
     })
     expect(host.querySelector('[data-company-session-pulse]')).not.toBeNull()
-    expect(host.textContent).toContain('1/1')
+    expect(host.textContent).toContain('进行中 1 · 已完成 0/1')
 
     await act(async () => {
       root.render(hqMenuEl({
@@ -550,6 +551,75 @@ it('BUG-1256：1 条 completion 不计入待拍板且不让 CEO 普通会话 hov
       }))
     })
     expect(host.querySelector('[data-company-session-pulse]')).not.toBeNull()
+  } finally {
+    act(() => { root.unmount() })
+    host.remove()
+  }
+})
+
+it('UX-09：已交付且零进行中任务时隐藏冗余任务胶囊，未交付空闲态显示「已完成 X/Y」', async () => {
+  type SessionsState = Parameters<Parameters<ComponentProps<typeof SessionRowPulseHover>['useSessions']>[0]>[0]
+  const state: Partial<SessionsState> = {
+    ids: [],
+    phase: 'ready',
+    byId: {
+      's-delivered': {
+        id: 's-delivered',
+        running: false,
+        projectionValues: {
+          agentPreset: 'ceo',
+          companySessionPulse: { delegationCount: 7, presentedCount: 1 },
+          agentTeam: { tasks: Array.from({ length: 7 }, (_, i) => ({ id: `t${String(i)}`, status: 'completed' })) },
+        },
+      },
+      's-idle-tasks': {
+        id: 's-idle-tasks',
+        running: false,
+        projectionValues: {
+          agentPreset: 'ceo',
+          companySessionPulse: { delegationCount: 5, presentedCount: 0 },
+          agentTeam: {
+            tasks: [
+              { id: 't1', status: 'completed' },
+              { id: 't2', status: 'completed' },
+              { id: 't3', status: 'completed' },
+              { id: 't4', status: 'pending' },
+              { id: 't5', status: 'pending' },
+            ],
+          },
+        },
+      },
+    } as SessionsState['byId'],
+    projectionsBySession: {},
+  }
+  const useSessions: ComponentProps<typeof SessionRowPulseHover>['useSessions'] = sel => sel(state as SessionsState)
+  const host = document.createElement('div')
+  document.body.append(host)
+  const root = createRoot(host)
+  try {
+    await act(async () => {
+      root.render(pulseEl({
+        sessionId: asSessionId('s-delivered'),
+        useSessions,
+        useWorkspaces: emptyWorkspaces,
+        useAttentionItems: makeAttentionItemsHook([]),
+        t: makeT(zh),
+      }))
+    })
+    expect(host.textContent).toContain(zh['sessionStage.delivered'])
+    expect(host.textContent).not.toContain('0/7')
+    expect(host.textContent).not.toContain('7/7')
+
+    await act(async () => {
+      root.render(pulseEl({
+        sessionId: asSessionId('s-idle-tasks'),
+        useSessions,
+        useWorkspaces: emptyWorkspaces,
+        useAttentionItems: makeAttentionItemsHook([]),
+        t: makeT(zh),
+      }))
+    })
+    expect(host.textContent).toContain('已完成 3/5')
   } finally {
     act(() => { root.unmount() })
     host.remove()

@@ -80,3 +80,26 @@
   font-size: 9px;
   line-height: 14px;
 }
+.wk-role-dot {
+  flex: none;
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--dsw-alias-brand-primary);
+}
+.wk-role-dot[data-wk-role='cfo'] {
+  background: var(--dsw-static-blue-600);
+}
+.wk-role-dot[data-wk-role='coo'] {
+  background: var(--dsw-static-green-500);
+}
+.wk-role-dot[data-wk-role='vp-eng'] {
+  background: var(--dsw-static-amber-500);
+}
+.wk-role-dot[data-wk-role='vp-sales'] {
+  background: var(--dsw-static-red-600);
+}
+.wk-role-dot[data-wk-role='cmo'] {
+  background: var(--dsw-static-deepseek-600);
+}

@@ -87,6 +87,7 @@ import { companyRoleAddress } from './contract/resource-addresses.ts'
 import { makeMotionCheckRunner, makeMotionResourceReaders, registerCompanyResources } from './ux/company-resources.tsx'
 import { registerSessionChrome } from './ux/session-chrome.tsx'
 import { createDeliverablesFocusStore, type DeliverablesFocusStore } from './contract/deliverables-focus-store.ts'
+import { createMotionCheckIntentStore, type MotionCheckIntentStore } from './contract/motion-check-intent-store.ts'
 import { openOnSessionSurface } from './contract/sidebar-right-guard.ts'
 import { sessionFileAddress } from '../lib/deliverables/deliverables-address.ts'
 import { createComposeIntentStore, type ComposeIntentStore } from './contract/compose-intent-store.ts'
@@ -226,6 +227,7 @@ export function apply(ctx: ClientContext): Promise<void> {
   const identityStore = createCompanyIdentityStore()
   const viewerSeatsStore = createViewerSeatsStore()
   const deliverablesFocusStore = createDeliverablesFocusStore()
+  const motionCheckIntentStore = createMotionCheckIntentStore()
   const composeIntentStore = createComposeIntentStore()
   // 全局 Toast 由 S1 与 S3 共享（S3 的 565 引导/打开失败回执与 S1 同一条通道）。
   const s1ToastSource = createCompanyToastSource()
@@ -380,6 +382,7 @@ export function apply(ctx: ClientContext): Promise<void> {
     hubStore,
     composeIntentStore,
     deliverablesFocusStore,
+    motionCheckIntentStore,
     inlineCoachingStore,
     viewerSeatsStore,
     toastSource: s1ToastSource,
@@ -416,6 +419,7 @@ export function apply(ctx: ClientContext): Promise<void> {
   registerWaveW2Showcase(ctx, {
     hubStore,
     deliverablesFocusStore,
+    motionCheckIntentStore,
     composeIntentStore,
     toastSource: s1ToastSource,
     attentionObservable: switchableAttention,
@@ -455,6 +459,7 @@ function registerWaveW2Showcase(
   deps: {
     readonly hubStore: HubSubViewStore
     readonly deliverablesFocusStore: DeliverablesFocusStore
+    readonly motionCheckIntentStore: MotionCheckIntentStore
     readonly composeIntentStore: ComposeIntentStore
     readonly toastSource: CompanyToastSource
     readonly attentionObservable: ReturnType<typeof createSwitchableAttentionObservable>
@@ -503,6 +508,8 @@ function registerWaveW2Showcase(
       ...makeMotionResourceReaders(scoped.remote.workspaceFiles, leadOf),
       runCheck: makeMotionCheckRunner(scoped.remote.commands, leadOf),
       requestRevision,
+      motionCheckIntentStore: deps.motionCheckIntentStore,
+      closeRightbar: () => { openSplitPreset(scoped.sidebarRight, deps.hubStore, 'quiet') },
       currentSessionId: () => {
         const snapshot = scoped.sessions.list.getSnapshot() as {
           readonly byId: Readonly<Record<string, TargetSessionRowLike | undefined>>
@@ -651,8 +658,14 @@ function registerCompanyTabsWiring(
         ...tabsComposerBridge,
       })
     }
-    const listDrafts = (sessionId: SessionId, signal: AbortSignal) =>
-      listRecentMotionDraftsBounded(scoped.remote.workspaceFiles, leadOf, sessionId, signal)
+    const listDrafts = (sessionId: SessionId, signal: AbortSignal, allowedSlugs?: readonly string[]) =>
+      listRecentMotionDraftsBounded(
+        scoped.remote.workspaceFiles,
+        leadOf,
+        sessionId,
+        signal,
+        allowedSlugs === undefined ? undefined : { allowedSlugs },
+      )
     const { readFilePreview: readDraftText } = makeMotionResourceReaders(scoped.remote.workspaceFiles, leadOf)
     const openDraft = (sessionId: SessionId, path: string): void => {
       void openOnSessionSurface(scoped.sidebarRight, returnToMainFn, () => {
@@ -661,7 +674,7 @@ function registerCompanyTabsWiring(
     }
 
     // 启动策略：读走 workspaceFiles，点击直接定位至总部 HQ 的策略配置区（唯一主入口）。
-    const { loadStartup } = createStartupHandlers({
+    const { loadStartup, saveStartup, resetStartup } = createStartupHandlers({
       remote: scoped.remote,
       leadOf,
       readWorkspaceText,
@@ -707,6 +720,8 @@ function registerCompanyTabsWiring(
           sessionId,
           store: startupStore,
           load: loadStartup,
+          save: saveStartup,
+          reset: resetStartup,
           open: openHqStrategy,
         }),
       },

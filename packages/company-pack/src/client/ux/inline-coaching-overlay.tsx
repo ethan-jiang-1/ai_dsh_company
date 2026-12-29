@@ -76,12 +76,22 @@ export function createInlineCoachingStore(): InlineCoachingStore {
   }
 }
 
+export interface InlineCoachingWorkshopDraft {
+  readonly expectation?: string | undefined
+  readonly body?: string | undefined
+  readonly work?: string | undefined
+  readonly sceneText?: string | undefined
+  readonly filePath?: string | undefined
+  readonly messageId?: string | undefined
+  readonly sessionId?: SessionId | undefined
+}
+
 export interface InlineCoachingOverlayInjected {
   readonly hooks: { readonly coachingRequest: ObservableSnapshot<InlineCoachingRequest | null> }
   readonly close: () => void
   readonly cultivationActions: CultivationActionsFactory
   readonly toastSource: CompanyToastSource
-  readonly openWorkshop?: ((roleId: RoleId) => void) | undefined
+  readonly openWorkshop?: ((roleId: RoleId, draft?: InlineCoachingWorkshopDraft) => void) | undefined
   readonly viewerSeatsStore?: ViewerSeatsStore | undefined
   readonly leadOf?: ((sessionId: SessionId) => SessionId) | undefined
 }
@@ -356,8 +366,16 @@ function InlineCoachingOverlayBody({
                   data-coaching-open-workshop=""
                   onClick={() => {
                     const chosen = role
+                    const draft: InlineCoachingWorkshopDraft = {
+                      ...(expectation.trim() === '' ? {} : { expectation: expectation.trim() }),
+                      ...(detail.trim() === '' ? {} : { body: detail.trim() }),
+                      ...(scene !== undefined && scene.trim() !== '' ? { work: scene.trim(), sceneText: scene.trim() } : {}),
+                      ...(request.filePath === undefined ? {} : { filePath: request.filePath }),
+                      ...(request.messageId === undefined ? {} : { messageId: request.messageId }),
+                      sessionId: request.sessionId,
+                    }
                     close()
-                    openWorkshop(chosen)
+                    openWorkshop(chosen, draft)
                   }}
                 >
                   {t('coaching.openWorkshop')}
@@ -407,6 +425,7 @@ function InlineCoachingOverlayBody({
                   key={roleId}
                   active={role === roleId}
                   aria-pressed={role === roleId}
+                  disabled={submitting}
                   data-coaching-role={roleId}
                   onClick={() => { if (!submitting) setRole(roleId) }}
                 >
@@ -444,6 +463,7 @@ function InlineCoachingOverlayBody({
               className={cx(uxSharedCss['wk-decision-custom-input'])}
               rows={2}
               disabled={submitting}
+              aria-label={t('coaching.detailToggle')}
               placeholder={t('coaching.detailPlaceholder')}
               data-coaching-detail=""
               value={detail}

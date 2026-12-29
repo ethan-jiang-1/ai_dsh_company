@@ -47,14 +47,14 @@
   align-items: center;
   gap: 6px;
 }
-/* 角标沿用上游 Tag warning 的配色，保证与 Pill 内的字号/对比度同一口径。 */
+/* 角标沿用上游 Tag warning 的底色，并混入标签墨色以满足浅/深双主题 WCAG AA (>= 4.5:1)。 */
 .wk-hq-tab-badge {
   min-width: 16px;
   height: 16px;
   padding: 0 5px;
   border-radius: 999px;
   background: color-mix(in srgb, var(--dsw-alias-state-warn-primary) 12%, transparent);
-  color: var(--dsw-alias-state-warn-primary);
+  color: color-mix(in srgb, var(--dsw-alias-state-warn-primary) 55%, var(--dsw-alias-label-primary));
   font-size: 11px;
   font-weight: 500;
   line-height: 16px;
@@ -98,6 +98,7 @@
 .wk-hq-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  align-items: start;
   gap: 14px;
 }
 .wk-hq-card {
@@ -244,7 +245,8 @@
   }
   .wk-hq-cultivation-chat {
     position: static;
-    max-height: none;
+    height: auto;
+    max-height: 480px;
     min-height: 320px;
   }
 }
@@ -273,6 +275,7 @@
 .wk-hq-section-head {
   display: flex;
   flex-direction: column;
+  align-items: flex-start;
   gap: 2px;
 }
 .wk-hq-section-title {
@@ -523,4 +526,32 @@
 .wk-hq-rule-verify-form > :first-child {
   flex: 1 1 140px;
   min-width: 0;
+}
+.wk-hq-feedback-ok {
+  margin: 0;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-secondary);
+}
+.wk-hq-cultivation-samples {
+  width: 100%;
+  max-width: 340px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 0.5px solid var(--dsw-alias-border-l1);
+  border-radius: var(--dsw-radius-md);
+  background: var(--dsw-alias-bg-base);
+  text-align: left;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-secondary);
+}
+.wk-hq-cultivation-samples ul {
+  margin: 0;
+  padding-left: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
 }

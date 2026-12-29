@@ -545,7 +545,7 @@ describe('时间感（场景轮 S9：此前行内没有任何时间信息）', (
   it('非时间戳 id（测试/手写）不猜日期，提出者仍正常显示', () => {
     const { container } = mount({ records: [record({ id: 'r-1' })] })
     expect(container.textContent).not.toContain('提出时间：')
-    expect(container.textContent).toContain('提出者：CEO 分身（Agent）')
+    expect(container.textContent).toContain('提出者：CEO（Agent）')
   })
 })
 
@@ -817,14 +817,18 @@ describe('渲染入口自检', () => {
       ],
     })
     // Collapsed by default: list hidden, summary toggle visible
-    expect(container.querySelector('[aria-label="培养待审收件箱"]')).toBeNull()
+    expect(container.querySelector('[aria-label="工作笔记素材列表"]')).toBeNull()
     const toggle = container.querySelector('[data-journal-toggle]') as HTMLButtonElement | null
     expect(toggle).not.toBeNull()
     expect(toggle?.getAttribute('aria-expanded')).toBe('false')
     await click(toggle!)
     const ctxExpand = [...container.querySelectorAll('button')].find(b => b.textContent === CULTIVATION_COPY.contextExpand)
     if (ctxExpand !== undefined) await click(ctxExpand)
-    expect(container.querySelector('[aria-label="培养待审收件箱"]')).not.toBeNull()
+    expect(container.querySelector('[aria-label="工作笔记素材列表"]')).not.toBeNull()
+    expect(container.textContent).not.toContain('毛利底线复盘')
+    const showAllBtn = container.querySelector('[data-journal-show-all-roles]') as HTMLButtonElement | null
+    expect(showAllBtn).not.toBeNull()
+    await click(showAllBtn!)
     expect(container.textContent).toContain('毛利底线复盘')
 
     // 负例留证 2026-11-28：CultivationJournal / CultivationFeedback 漏挂 wk-cultivation-list 且 CultivationMine 长标签无 wk-tag-wrap ⇒
@@ -1024,5 +1028,102 @@ describe('B3-c · 跨角色 suggestion 提交后的「刚记下」高亮（BUG-1
     rerender({ records: [rec] })
     expect(container.textContent).toContain('给 CFO 的建议')
     expect(container.textContent).toContain(CULTIVATION_COPY.justSaved)
+  })
+
+  it('UX-16：已撤回方法收进折叠区、正文按 Markdown 渲染不露裸星号，且上下文重复「第 1 轮」自动去重', () => {
+    const { container } = mount({
+      records: [
+        record({
+          id: 'r-active-md',
+          status: 'adopted',
+          methodSlug: 'active-method',
+          expectation: '先列假设再给结论',
+          body: '请务必**先核底稿**再报价。',
+        }),
+        record({
+          id: 'r-revoked',
+          status: 'adopted',
+          methodSlug: 'old-method',
+          expectation: '已淘汰旧规则',
+          revokedAt: '2026-12-20T00:00:00Z',
+        }),
+        record({
+          id: 'r-dup-ctx',
+          status: 'open',
+          contexts: [{
+            kind: 'session',
+            ref: 's-dup',
+            role: 'cfo',
+            subtitle: 'CFO · 第 1 轮',
+            turn: 1,
+            title: '重复轮次片段',
+            excerpt: '**重点**',
+          }],
+        }),
+      ],
+    })
+    expect(container.textContent).toContain('先列假设再给结论')
+    expect(container.querySelector('strong')?.textContent).toBeTruthy()
+    expect(container.textContent).not.toContain('**先核底稿**')
+    const revokedGroup = container.querySelector<HTMLDetailsElement>('[data-cultivation-revoked-group]')
+    expect(revokedGroup).not.toBeNull()
+    expect(revokedGroup!.open).toBe(false)
+    expect(revokedGroup!.textContent).toContain('已淘汰旧规则')
+    // Inbox context subtitle should not repeat 第 1 轮 twice
+    const inboxText = container.querySelector('[aria-label="工作笔记素材列表"]')?.textContent ?? ''
+    expect(inboxText).not.toContain('第 1 轮 · 第 1 轮')
+    expect(inboxText).not.toContain('**重点**')
+  })
+
+  it('Wave 3 UI-27: revoke modal targets active record by id when duplicate methodSlug exists', async () => {
+    const { actions, lines } = stubActions()
+    const { container } = mount({
+      actions,
+      records: [
+        record({
+          id: 'r-old-revoked',
+          status: 'adopted',
+          methodSlug: 'dup-rule',
+          expectation: 'Old revoked rule',
+          revokedAt: '2026-12-01T00:00:00.000Z',
+        }),
+        record({
+          id: 'r-active',
+          status: 'adopted',
+          methodSlug: 'dup-rule',
+          expectation: 'Active re-adopted rule',
+        }),
+      ],
+    })
+    const revokeBtn = button(container, CULTIVATION_COPY.revoke)
+    expect(revokeBtn).not.toBeUndefined()
+    await click(revokeBtn!)
+    const confirmBtn = button(document.body, CULTIVATION_COPY.revokeConfirm)
+    expect(confirmBtn).not.toBeUndefined()
+    await click(confirmBtn!)
+    expect(lines).toEqual(['/cultivation revoke dup-rule'])
+  })
+
+  it('Wave 4 live-proof: CultivationMine renders paired markdown bold in title and body without raw asterisks', () => {
+    const { container } = mount({
+      records: [
+        record({
+          id: 'r-mine-bold',
+          status: 'rejected',
+          targetRole: 'ceo',
+          proposerRole: 'ceo',
+          proposerKind: 'human',
+          title: '**做法（先方法论，后证据）**',
+          body: '**补充依据**说明',
+          reason: '暂缓',
+        }),
+      ],
+    })
+    const mine = container.querySelector('[aria-label="提案与处理回执"]')
+    expect(mine).not.toBeNull()
+    expect(mine?.textContent).not.toContain('**')
+    const strongTexts = [...(mine?.querySelectorAll('strong') ?? [])].map(el => el.textContent)
+    expect(strongTexts).toContain('做法（先方法论，后证据）')
+    expect(strongTexts).toContain('补充依据')
   })
 })

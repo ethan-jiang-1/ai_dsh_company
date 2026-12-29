@@ -8,6 +8,7 @@ import type { RoleId } from '../../lib/shared/role-copy.ts'
 import { COMPANY_NS, type CompanyKey } from '../locales.ts'
 import { roleText } from '../roles.ts'
 import { cx } from '../contract/cx.ts'
+import { isFloatingPaneInfo } from '../contract/PanelFrame.tsx'
 import { parseCompanyRoleTarget } from '../contract/resource-addresses.ts'
 import { ledgerInline } from '../contract/ledger-helpers.tsx'
 import primitivesCss from '../contract/primitives.module.css'
@@ -22,6 +23,7 @@ export interface RoleProfileInjected {
   readonly openCultivation: (roleId?: RoleId) => void
   readonly openMotion: (sessionId: SessionId, slug: string) => void
   readonly reloadResource?: ((address: string, signal: AbortSignal) => Promise<ResourceSnapshot<CompanyRoleResourceData>>) | undefined
+  readonly closeRightbar?: (() => void) | undefined
 }
 
 export type RoleProfileTabProps =
@@ -46,6 +48,7 @@ export function RoleProfileTab({
   openCultivation,
   openMotion,
   reloadResource,
+  closeRightbar,
   t,
 }: RoleProfileTabProps): ReactNode {
   const info = useTabInfo()
@@ -75,17 +78,29 @@ export function RoleProfileTab({
   const roleFailure = snap.status === 'failed'
     ? translateResourceFailure(snap.failure, t, 'resource.role.notFound')
     : null
+  const label = roleText(roleId, 'label', t)
+  const full = roleText(roleId, 'full', t)
   const recentMotions = snap.value?.recentMotions ?? []
-  const rolePartialWarning = renderPartialWarning(snap.value?.partialWarnings, snap.value?.partialWarning, t)
+  const truncationTokens = (snap.value?.partialWarnings ?? []).filter(tok => tok.key === 'resource.role.recentTruncated')
+  const errorTokens = (snap.value?.partialWarnings ?? []).filter(tok => tok.key !== 'resource.role.recentTruncated')
+  const roleTruncatedNote = renderPartialWarning(truncationTokens, undefined, t)
+  const roleErrorWarning = renderPartialWarning(errorTokens, truncationTokens.length > 0 ? undefined : snap.value?.partialWarning, t)
   return (
     <div className={cx(s['wk-resource-pane'])} data-company-resource="role" data-role={roleId}>
       <header className={cx(s['wk-resource-header'])}>
         <div className={cx(s['wk-resource-title-row'])}>
           <span className={cx(uxSharedCss['wk-role-avatar'])} data-role={roleId}>{roleText(roleId, 'short', t)}</span>
           <div>
-            <h3 className={cx(s['wk-resource-title'])}>{roleText(roleId, 'label', t)}</h3>
-            <div className={cx(primitivesCss['wk-meta'])}>{roleText(roleId, 'full', t)}</div>
+            <h3 className={cx(s['wk-resource-title'])}>{label}</h3>
+            {full !== '' && !label.includes(full) ? (
+              <div className={cx(primitivesCss['wk-meta'])}>{full}</div>
+            ) : null}
           </div>
+          {!isFloatingPaneInfo(info) && info.sidebar.fullscreen && closeRightbar !== undefined ? (
+            <Button size="sm" variant="outline" data-company-narrow-close="" onClick={closeRightbar}>
+              {t('layout.closeRightbar')}
+            </Button>
+          ) : null}
         </div>
         {roleFailure !== null ? <div className={cx(primitivesCss['wk-error'])} role="status">{roleFailure}</div> : null}
         <div className={cx(uxSharedCss['wk-resource-actions'])}>
@@ -120,8 +135,11 @@ export function RoleProfileTab({
 
       <section className={cx(s['wk-resource-section'])}>
         <div className={cx(primitivesCss['wk-section-title'])}>{t('resource.role.recentHeading')}</div>
-        {rolePartialWarning !== null ? (
-          <div className={cx(primitivesCss['wk-error'])} role="status">{rolePartialWarning}</div>
+        {roleErrorWarning !== null ? (
+          <div className={cx(primitivesCss['wk-error'])} role="status">{roleErrorWarning}</div>
+        ) : null}
+        {roleTruncatedNote !== null ? (
+          <div className={cx(primitivesCss['wk-meta'])} role="status" data-role-recent-truncated="">{roleTruncatedNote}</div>
         ) : null}
         {isLoading ? (
           <div className={cx(primitivesCss['wk-meta'], primitivesCss['wk-loading'])}>{t('resource.role.loading')}</div>

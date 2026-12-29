@@ -14,13 +14,24 @@ export const COMPANY_COMMAND_VIEW_KEYS = ['req', 'prd', 'delivery'] as const
 export type CompanyCommandName = (typeof COMPANY_COMMAND_VIEW_KEYS)[number]
 
 export interface ParsedCheckCommand {
-  readonly status: 'success' | 'error' | 'pending'
+  readonly status: 'success' | 'error' | 'usage' | 'pending'
   readonly headline: string
   readonly bullets: readonly string[]
   readonly rawText: string
 }
 
-/** 将 Host 返回的纯文本/多行回执解析为结构化摘要与条目列表。 */
+const INTERNAL_PATH_PAREN_RE = /[（(][^()（）]*\.dsh-company[^()（）]*[)）]/g
+const INTERNAL_PATH_INLINE_RE = /\.dsh-company\/[^\s,;，；）)]+/g
+
+function stripInternalPathsForCard(text: string): string {
+  return text
+    .replace(INTERNAL_PATH_PAREN_RE, '')
+    .replace(INTERNAL_PATH_INLINE_RE, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim()
+}
+
+/** 将 Host 返回的纯文本/多行回执解析为结构化摘要与条目列表（UX-11：无参用法中性化并隐去内部点目录路径）。 */
 export function parseCheckCommandOutput(
   outcome: { readonly kind: 'success' | 'error'; readonly text?: string } | null | undefined,
 ): ParsedCheckCommand {
@@ -29,10 +40,12 @@ export function parseCheckCommandOutput(
   }
   const rawText = (outcome.text ?? '').trim()
   const lines = rawText.split(/\r?\n/).map(line => line.trim()).filter(line => line !== '')
-  const headline = lines[0] ?? ''
-  const bullets = lines.slice(1).map(line => (line.startsWith('- ') ? line.slice(2).trim() : line))
+  const rawHeadline = lines[0] ?? ''
+  const isUsage = outcome.kind === 'error' && /^(?:用法：|Usage:)/i.test(rawHeadline)
+  const headline = stripInternalPathsForCard(rawHeadline)
+  const bullets = lines.slice(1).map(line => stripInternalPathsForCard(line.startsWith('- ') ? line.slice(2).trim() : line)).filter(Boolean)
   return {
-    status: outcome.kind,
+    status: isUsage ? 'usage' : outcome.kind,
     headline,
     bullets,
     rawText,
@@ -65,7 +78,9 @@ export function CompanyCommandView({ node, t, openDeliverables }: CompanyCommand
     ? 'cmdCard.status.ok'
     : parsed.status === 'error'
       ? 'cmdCard.status.error'
-      : 'cmdCard.status.pending'
+      : parsed.status === 'usage'
+        ? 'cmdCard.status.usage'
+        : 'cmdCard.status.pending'
 
   return (
     <div className={cx(uxSharedCss['wk-cmd-card'])} data-company-commandview={node.name ?? ''} data-status={parsed.status}>

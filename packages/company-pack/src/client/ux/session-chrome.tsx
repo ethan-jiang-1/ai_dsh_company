@@ -8,7 +8,7 @@
 import type { Context as ClientContext } from '@deepseek-ai/cordis'
 import type { ReactNode } from 'react'
 import type { ObservableSnapshot } from '@deepseek-ai/dsh-client-store'
-import { MenuItemButton, Tag } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { IconLayersOutlineRegular, MenuItemButton, Tag } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type {} from '@deepseek-ai/dsh-api-session-controller/client'
@@ -97,10 +97,11 @@ export function SessionRowPulseHover({
   const stage = deriveCompanySessionStage(values)
   if (roleId === 'ceo' && stage === 'normal' && pendingForSession === 0) return null
 
-  const { active: activeCount, total: totalCount } = countLiveTeamTasks(values?.agentTeam)
+  const { active: activeCount, completed: completedCount, total: totalCount } = countLiveTeamTasks(values?.agentTeam)
   const pulse = readCompanyPulse(values)
   const delegationCount = pulse?.delegationCount ?? pulse?.activeDelegations ?? 0
   const badgeMark = ROLE_MARK[roleId]
+  const showTaskCount = totalCount > 0 && !(stage === 'delivered' && activeCount === 0)
 
   return (
     <div className={cx(s['wk-session-pulse'])} data-company-session-pulse="" data-role={roleId} data-stage={stage}>
@@ -121,12 +122,14 @@ export function SessionRowPulseHover({
               : t('sessionStage.initiative')}
           </Tag>
         ) : null}
-        {totalCount > 0 ? (
+        {showTaskCount ? (
           <Tag
             tone={activeCount > 0 ? 'info' : 'outline'}
             className={activeCount > 0 ? undefined : cx(s['wk-session-pulse-tag-outline'])}
           >
-            {t('sessionPulse.tasks', { active: activeCount, total: totalCount })}
+            {activeCount > 0
+              ? t('sessionPulse.tasksActive', { active: activeCount, completed: completedCount, total: totalCount })
+              : t('sessionPulse.tasks', { completed: completedCount, total: totalCount })}
           </Tag>
         ) : null}
         {pendingForSession > 0 ? (
@@ -178,6 +181,7 @@ export function SessionRowHqMenuItem({
   return (
     <MenuItemButton
       separatorBefore
+      icon={<IconLayersOutlineRegular size={14} />}
       onSelect={() => {
         setOpen(false)
         openHq(sessionId)

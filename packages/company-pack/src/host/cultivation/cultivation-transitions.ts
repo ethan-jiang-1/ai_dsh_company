@@ -130,15 +130,67 @@ export function parseRevokeArgs(
   return { ok: false, code: 'usage' }
 }
 
-export type ShareArgsResult =
-  | { readonly ok: true; readonly id: string; readonly publicTitle: boolean }
+export type AdoptArgsResult =
+  | { readonly ok: true; readonly id: string; readonly slug?: string; readonly explicitRole?: string }
   | { readonly ok: false; readonly code: 'usage' }
+  | { readonly ok: false; readonly code: 'unknown-role'; readonly role: string }
+  | { readonly ok: false; readonly code: 'invalid-slug'; readonly slug: string }
 
-export function parseShareArgs(tokens: readonly string[]): ShareArgsResult {
-  const decoded = decodeCultivationCommand(tokens.join(' '))
-  if (decoded.ok && decoded.command.sub === 'share') {
-    return { ok: true, id: decoded.command.id, publicTitle: decoded.command.publicTitle }
+export function parseAdoptArgs(tokens: readonly string[], roster: ReadonlySet<string>, slugRe: RegExp): AdoptArgsResult {
+  const decoded = decodeCultivationCommand(tokens.join(' '), { roles: roster, slugRe })
+  if (decoded.ok && decoded.command.sub === 'adopt') {
+    const cmd = decoded.command
+    return {
+      ok: true,
+      id: cmd.id,
+      ...(cmd.slug === undefined ? {} : { slug: cmd.slug }),
+      ...(cmd.role === undefined ? {} : { explicitRole: cmd.role }),
+    }
   }
+  if (!decoded.ok && decoded.code === 'unknown-role') return { ok: false, code: 'unknown-role', role: decoded.detail }
+  if (!decoded.ok && decoded.code === 'invalid-slug') return { ok: false, code: 'invalid-slug', slug: decoded.detail }
+  return { ok: false, code: 'usage' }
+}
+
+export type RejectArgsResult =
+  | { readonly ok: true; readonly id: string; readonly reason: string; readonly explicitRole?: string }
+  | { readonly ok: false; readonly code: 'usage' }
+  | { readonly ok: false; readonly code: 'unknown-role'; readonly role: string }
+  | { readonly ok: false; readonly code: 'reason-empty' }
+
+export function parseRejectArgs(tokens: readonly string[], body: string, roster: ReadonlySet<string>): RejectArgsResult {
+  const raw = body.trim() === '' ? tokens.join(' ') : `${tokens.join(' ')} :: ${body}`
+  const decoded = decodeCultivationCommand(raw, { roles: roster })
+  if (decoded.ok && decoded.command.sub === 'reject') {
+    const cmd = decoded.command
+    return {
+      ok: true,
+      id: cmd.id,
+      reason: cmd.reason,
+      ...(cmd.role === undefined ? {} : { explicitRole: cmd.role }),
+    }
+  }
+  if (!decoded.ok && decoded.code === 'unknown-role') return { ok: false, code: 'unknown-role', role: decoded.detail }
+  if (!decoded.ok && decoded.code === 'reason-empty') return { ok: false, code: 'reason-empty' }
+  return { ok: false, code: 'usage' }
+}
+
+export type ShareArgsResult =
+  | { readonly ok: true; readonly id: string; readonly publicTitle: boolean; readonly explicitRole?: string }
+  | { readonly ok: false; readonly code: 'usage' }
+  | { readonly ok: false; readonly code: 'unknown-role'; readonly role: string }
+
+export function parseShareArgs(tokens: readonly string[], roster?: ReadonlySet<string>): ShareArgsResult {
+  const decoded = decodeCultivationCommand(tokens.join(' '), roster === undefined ? {} : { roles: roster })
+  if (decoded.ok && decoded.command.sub === 'share') {
+    return {
+      ok: true,
+      id: decoded.command.id,
+      publicTitle: decoded.command.publicTitle,
+      ...(decoded.command.role === undefined ? {} : { explicitRole: decoded.command.role }),
+    }
+  }
+  if (!decoded.ok && decoded.code === 'unknown-role') return { ok: false, code: 'unknown-role', role: decoded.detail }
   return { ok: false, code: 'usage' }
 }
 

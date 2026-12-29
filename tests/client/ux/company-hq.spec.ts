@@ -293,9 +293,12 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
     hqStore.select('cultivation')
     hqStore.selectCultivationRole('ceo')
     await renderPage()
-    // 培养卡 S2（走查修正）：显式选角色 ⇒ 工坊自动起（启动按钮只在错误重试态出现）
-    hqStore.selectCultivationRole('ceo')
-    await act(async () => { for (let i = 0; i < 6; i++) await Promise.resolve() })
+    // UX-01（方案 A）：显式选角色不自动建会话，点「启动培养对话」才惰性连接工坊会话
+    expect(create).not.toHaveBeenCalled()
+    await act(async () => {
+      (host.querySelector('[data-hq-cultivation-start]') as HTMLButtonElement).click()
+      for (let i = 0; i < 6; i++) await Promise.resolve()
+    })
     expect(create).toHaveBeenCalledOnce()
     expect(retain).toHaveBeenCalledWith('cult-s-1', { source: 'companyCultivation' })
     expect(renderSlot).toHaveBeenCalledWith(COMPANY_HQ_CULTIVATION_SLOT, {})
@@ -761,8 +764,12 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
       root.render(renderCurrent())
     })
 
-    // 培养卡 S2（走查修正）：显式选角色 ⇒ 工坊自动起
-    await act(async () => { for (let i = 0; i < 10; i++) await Promise.resolve() })
+    // UX-01（方案 A）：显式选角色不自动建会话，点「启动培养对话」才创建
+    expect(create).not.toHaveBeenCalled()
+    await act(async () => {
+      (host.querySelector('[data-hq-cultivation-start]') as HTMLButtonElement).click()
+      for (let i = 0; i < 10; i++) await Promise.resolve()
+    })
 
     expect(create).toHaveBeenCalledTimes(1)
     expect(retain).toHaveBeenCalledWith('cult-new-1', { source: 'companyCultivation' })
@@ -834,7 +841,7 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
     await renderWithLang(en)
     await act(async () => { await Promise.resolve(); await Promise.resolve() })
     const boardText = host.querySelector('#company-hq-segments-cultivation-panel')?.textContent ?? host.textContent ?? ''
-    expect(boardText).toContain('My double')
+    expect(boardText).toContain('CEO · Methods & Rules')
     expect(boardText).toContain('Needs me')
     expect(boardText).not.toMatch(/[\u3400-\u9fff]/u)
     const openCtxBtn = [...host.querySelectorAll('button')].find(btn => btn.textContent?.includes('Open session'))
@@ -844,8 +851,9 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
 
     await renderWithLang(zh)
     const boardTextZh = host.querySelector('#company-hq-segments-cultivation-panel')?.textContent ?? host.textContent ?? ''
-    expect(boardTextZh).toContain('我的分身')
+    expect(boardTextZh).toContain('培养与方法')
     expect(boardTextZh).toContain('需要我处理')
+    expect(host.querySelector('[data-hq-cultivation-samples]')).not.toBeNull()
 
     act(() => { root.unmount() })
     host.remove()
@@ -1000,8 +1008,12 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
     }))
 
     await act(async () => { root.render(renderNode()) })
-    // 培养卡 S2（走查修正）：显式选角色 ⇒ 自动起并撞注入的 create 失败 → 错误态
-    await act(async () => { for (let i = 0; i < 10; i++) await Promise.resolve() })
+    // UX-01（方案 A）：惰性工坊——点「启动培养对话」才发起 create 并撞注入失败 → 错误态
+    expect(createFn).not.toHaveBeenCalled()
+    await act(async () => {
+      (host.querySelector('[data-hq-cultivation-start]') as HTMLButtonElement).click()
+      for (let i = 0; i < 10; i++) await Promise.resolve()
+    })
     expect(createFn).toHaveBeenCalledTimes(1)
     expect(host.textContent).toContain('boom-create-failed')
 

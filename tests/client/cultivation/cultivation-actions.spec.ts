@@ -190,7 +190,7 @@ describe('结果折算：host 原话必须到人眼前，命令面缺席要明�
 
   it('文案表是唯一家：动作与撤回确认的用词从表里取（改文案不动逻辑）', () => {
     expect(CULTIVATION_COPY.adopt).toBe('采纳')
-    expect(CULTIVATION_COPY.verifyPass).toBe('这条有用')
+    expect(CULTIVATION_COPY.verifyPass).toBe('这条有效')
     expect(CULTIVATION_COPY.revokeConfirm).toBe('确认撤回')
   })
 })

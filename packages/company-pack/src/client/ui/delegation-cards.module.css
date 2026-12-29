@@ -56,7 +56,9 @@
 }
 .wk-delegation-capsule {
   padding: 5px 10px;
-  border-width: 0.5px;
+  border-top-width: 0.5px;
+  border-right-width: 0.5px;
+  border-bottom-width: 0.5px;
   border-radius: var(--dsw-radius-md);
 }
 .wk-delegation-capsule .wk-delegation-head {

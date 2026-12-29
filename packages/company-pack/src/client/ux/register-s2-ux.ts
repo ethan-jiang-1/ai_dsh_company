@@ -108,6 +108,7 @@ export function registerWaveS2Ux(ctx: ClientContext, deps: WaveS2Deps): void {
         t,
         returnToMain,
         canOpen,
+        ...(deps.openHq === undefined ? {} : { openHq: deps.openHq }),
       }),
       'company-pack: fixed shortcuts',
     )

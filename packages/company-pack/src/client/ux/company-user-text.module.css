@@ -4,13 +4,8 @@
   gap: 4px;
   vertical-align: baseline;
 }
-.wk-role-chip-wrap::before {
-  content: '';
-  width: 6px;
-  height: 6px;
-  border-radius: 9999px;
-  background: var(--wk-chip-accent, var(--dsw-alias-brand-primary));
-  flex: none;
+.wk-role-chip-wrap svg {
+  color: var(--wk-chip-accent, var(--dsw-alias-brand-primary));
 }
 .wk-role-chip-wrap[data-role="ceo"] { --wk-chip-accent: var(--dsw-alias-brand-primary); }
 .wk-role-chip-wrap[data-role="vp-eng"] { --wk-chip-accent: var(--dsw-static-amber-500); }

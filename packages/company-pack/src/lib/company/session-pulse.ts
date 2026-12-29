@@ -29,6 +29,10 @@ export interface CompanySessionPulseSnapshot {
   readonly lastTurnEnd?: string
   readonly seats?: readonly CompanySessionPulseSeatSnapshot[]
   readonly activeSince?: number
+  readonly activeMotionSlug?: string
+  readonly motionSlugs?: readonly string[]
+  readonly presentedAtRevision?: number
+  readonly postDeliveryFailedCount?: number
 }
 
 const VALID_SEAT_STATUS = new Set<string>(['running', 'done', 'failed'])
@@ -141,6 +145,39 @@ export function parseCompanySessionPulse(value: unknown): CompanySessionPulseSna
     matched = true
   }
 
+  let activeMotionSlug: string | undefined
+  if (Object.hasOwn(value, 'activeMotionSlug') && value.activeMotionSlug !== undefined) {
+    if (typeof value.activeMotionSlug !== 'string' || value.activeMotionSlug.trim() === '') return undefined
+    activeMotionSlug = value.activeMotionSlug
+    matched = true
+  }
+
+  let motionSlugs: string[] | undefined
+  if (Object.hasOwn(value, 'motionSlugs') && value.motionSlugs !== undefined) {
+    if (!Array.isArray(value.motionSlugs)) return undefined
+    const parsedSlugs: string[] = []
+    for (const item of value.motionSlugs) {
+      if (typeof item !== 'string' || item.trim() === '') return undefined
+      parsedSlugs.push(item)
+    }
+    motionSlugs = parsedSlugs
+    matched = true
+  }
+
+  let presentedAtRevision: number | undefined
+  if (Object.hasOwn(value, 'presentedAtRevision') && value.presentedAtRevision !== undefined) {
+    if (!isNonNegativeSafeInt(value.presentedAtRevision)) return undefined
+    presentedAtRevision = value.presentedAtRevision
+    matched = true
+  }
+
+  let postDeliveryFailedCount: number | undefined
+  if (Object.hasOwn(value, 'postDeliveryFailedCount') && value.postDeliveryFailedCount !== undefined) {
+    if (!isNonNegativeSafeInt(value.postDeliveryFailedCount)) return undefined
+    postDeliveryFailedCount = value.postDeliveryFailedCount
+    matched = true
+  }
+
   if (!matched) return undefined
 
   return {
@@ -153,5 +190,9 @@ export function parseCompanySessionPulse(value: unknown): CompanySessionPulseSna
     ...(lastTurnEnd === undefined ? {} : { lastTurnEnd }),
     ...(seats === undefined ? {} : { seats }),
     ...(activeSince === undefined ? {} : { activeSince }),
+    ...(activeMotionSlug === undefined ? {} : { activeMotionSlug }),
+    ...(motionSlugs === undefined ? {} : { motionSlugs }),
+    ...(presentedAtRevision === undefined ? {} : { presentedAtRevision }),
+    ...(postDeliveryFailedCount === undefined ? {} : { postDeliveryFailedCount }),
   }
 }

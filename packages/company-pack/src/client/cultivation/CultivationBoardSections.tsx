@@ -2,7 +2,7 @@
  * 培养面板的三个只读/半只读块（2026-10-28 R4-P3 自 CultivationBoard 抽出）：
  * 我提交的 · 已采纳 · journal · 赞踩。状态仍由 `useCultivationBoard` 持有，本文件只渲染。
  */
-import { Button, Modal, PathLabel, Tag } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { Button, MarkdownText, Modal, PathLabel, Tag, type MarkdownLabels } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { useState, type ReactNode } from 'react'
 import { isInSessionSource, roleLabel as defaultRoleLabel, timeParts, VERIFICATION_EVIDENCE_LIMIT, type CultivationRecord, type CultivationRow, type CultivationVerification, type FeedbackItem } from '../../lib/cultivation/cultivation.ts'
 import { localizeJournalTitle, formatCultivationReadReason } from '../contract/cultivation-language.ts'
@@ -21,6 +21,7 @@ import {
 import { splitSourcePathAndNote } from './CultivationInbox.tsx'
 import type { CultivationBoardState } from './use-cultivation-board.tsx'
 import { cx } from '../contract/cx.ts'
+import { ledgerInline } from '../contract/ledger-helpers.tsx'
 import primitivesCss from '../contract/primitives.module.css'
 import s from './cultivation.module.css'
 
@@ -119,12 +120,14 @@ export function CultivationMine({ inbox, roleLabel = defaultRoleLabel, capList, 
                     ? (
                       <>
                         {/* BUG-1228：被拒的「我提交的」也要看得到原文（title/body/reason），不能只剩 reason。 */}
-                        <span>{localizeJournalTitle(record.title, CULTIVATION_COPY)}</span>
-                        {record.body !== '' && <span className={cx(primitivesCss['wk-meta'])}> · {record.body}</span>}
+                        <span>{ledgerInline(localizeJournalTitle(record.title, CULTIVATION_COPY))}</span>
+                        {record.body !== '' && <span className={cx(primitivesCss['wk-meta'])}> · {ledgerInline(record.body)}</span>}
                         <span className={cx(primitivesCss['wk-meta'])}> · {CULTIVATION_COPY.mineReason(record.reason ?? CULTIVATION_COPY.inboxNoReason)}</span>
                       </>
                     )
-                    : record.body === '' && record.contexts?.[0] !== undefined ? record.contexts[0].title : localizeJournalTitle(record.title, CULTIVATION_COPY)}
+                    : record.body === '' && record.contexts?.[0] !== undefined
+                      ? record.contexts[0].title
+                      : ledgerInline(localizeJournalTitle(record.title, CULTIVATION_COPY))}
                 </span>
                 {record.work !== undefined && record.work !== '' && <span className={cx(primitivesCss['wk-meta'])}>{CULTIVATION_COPY.mineWork(record.work)}</span>}
                 {record.contexts?.[0] !== undefined && (
@@ -151,14 +154,38 @@ export function CultivationAdopted({ board, records, recordsProblem = null, role
 }) {
   const lang = useCultivationLanguage()
   const CULTIVATION_COPY = cultivationCopyFor(lang)
-  const { inbox, actions, pendingIds, revokingSlug, capList, capControl, stampOf, now, run, outcomeOf, setRevokingSlug } = board
+  const {
+    inbox,
+    actions,
+    pendingIds,
+    revokingSlug,
+    revokingRecordId,
+    capList,
+    capControl,
+    stampOf,
+    now,
+    run,
+    outcomeOf,
+    setRevokingSlug,
+    setRevokingRecordId,
+  } = board
   const [verifyingId, setVerifyingId] = useState<string | null>(null)
   const [verificationOutcome, setVerificationOutcome] = useState<'pass' | 'fail'>('pass')
   const [verificationEvidence, setVerificationEvidence] = useState('')
   const [verificationProblem, setVerificationProblem] = useState<'required' | null>(null)
   const [expandedEvidence, setExpandedEvidence] = useState<Readonly<Record<string, boolean>>>({})
-  const startVerification = (recordId: string, outcome: 'pass' | 'fail'): void => {
+  const markdownLabels: MarkdownLabels = {
+    code: { copyLabel: CULTIVATION_COPY.markdownCopy, copiedLabel: CULTIVATION_COPY.markdownCopied },
+    footnotes: CULTIVATION_COPY.markdownFootnotes,
+  }
+  const activeAdopted = inbox.adoptedForViewer.filter(r => r.revokedAt === undefined)
+  const revokedAdopted = inbox.adoptedForViewer.filter(r => r.revokedAt !== undefined)
+  const clearRevoke = (): void => {
     setRevokingSlug(null)
+    setRevokingRecordId(null)
+  }
+  const startVerification = (recordId: string, outcome: 'pass' | 'fail'): void => {
+    clearRevoke()
     setVerifyingId(recordId)
     setVerificationOutcome(outcome)
     setVerificationEvidence('')
@@ -170,16 +197,181 @@ export function CultivationAdopted({ board, records, recordsProblem = null, role
       setVerificationProblem('required')
       return
     }
-    void run(recordId, verifyLine(recordId, verificationOutcome, evidence), () => {
+    void run(recordId, verifyLine(recordId, verificationOutcome, evidence, board.actionRole, lang), () => {
       setVerifyingId(null)
       setVerificationEvidence('')
       setVerificationProblem(null)
     })
   }
-  const revokingRecord = revokingSlug === null
-    ? null
-    : (inbox.adoptedForViewer.find(r => (r.methodSlug ?? r.id) === revokingSlug) ?? null)
+  const revokingRecord = revokingRecordId !== null
+    ? (inbox.adoptedForViewer.find(r => r.id === revokingRecordId) ?? null)
+    : (revokingSlug === null
+      ? null
+      : (inbox.adoptedForViewer.find(r => r.revokedAt === undefined && (r.methodSlug ?? r.id) === revokingSlug) ?? null))
   const revokeOutcome = revokingRecord === null ? undefined : outcomeOf(revokingRecord.id)
+  const renderAdoptedRow = (record: CultivationRecord) => {
+    const slug = record.methodSlug ?? record.id
+    const outcome = outcomeOf(record.id)
+    const revoked = record.revokedAt !== undefined
+    return (
+      <div key={record.id} role="listitem" className={cx(primitivesCss['wk-row'], s['wk-cultivation-row'])} aria-label={CULTIVATION_COPY.adoptedRowAria(slug)}>
+        <span className={cx(primitivesCss['wk-row-name'], s['wk-cultivation-row-name'])}>
+          {record.expectation}
+          {revoked ? <Tag tone="warning">{CULTIVATION_COPY.adoptedRevoked}</Tag> : <Tag tone="info">{CULTIVATION_COPY.adoptedBadge}</Tag>}
+          {!revoked && (() => {
+            const v = verificationTag(record, CULTIVATION_COPY)
+            return <Tag tone={v.tone}>{v.text}</Tag>
+          })()}
+        </span>
+        <span className={cx(primitivesCss['wk-meta'])}>
+          {slug}
+          {revoked ? CULTIVATION_COPY.adoptedRevokedSuffix : CULTIVATION_COPY.adoptedActiveSuffix}
+        </span>
+        <span className={cx(primitivesCss['wk-meta'])}>
+          {CULTIVATION_COPY.adoptedProvenance(record.proposerKind === 'agent' ? CULTIVATION_COPY.adoptedProposerAgent(roleLabel(record.proposerRole)) : CULTIVATION_COPY.adoptedProposerHuman(roleLabel(record.proposerRole)), roleLabel(record.targetRole))}
+        </span>
+        {record.work !== undefined && record.work !== '' && <span className={cx(primitivesCss['wk-row-task'], s['wk-cultivation-row-task'])}>{CULTIVATION_COPY.adoptedWork(record.work)}</span>}
+        {(() => {
+          const basisContext = record.contexts?.[0]
+          if (basisContext !== undefined) {
+            return <span className={cx(primitivesCss['wk-meta'])}>{CULTIVATION_COPY.adoptedBasisContext(basisContext.title)}</span>
+          }
+          return isInSessionSource(record.source)
+            ? <span className={cx(primitivesCss['wk-meta'])}>{CULTIVATION_COPY.adoptedSourceSession}</span>
+            : record.source !== ''
+              ? (record.source.includes('/') || record.source.includes('\\')
+                ? (() => {
+                  const { path, note } = splitSourcePathAndNote(record.source)
+                  return (
+                    <span className={cx(primitivesCss['wk-meta'], s['wk-cultivation-source'])}>
+                      <span>{CULTIVATION_COPY.adoptedSourcePrefix}</span>
+                      <PathLabel path={path} />
+                      {note !== null && <span className={cx(s['wk-cultivation-source-note'])}>{note}</span>}
+                    </span>
+                  )
+                })()
+                : <span className={cx(primitivesCss['wk-meta'])}>{CULTIVATION_COPY.adoptedSourceRecorded(record.source)}</span>)
+              : <span className={cx(primitivesCss['wk-meta'])}>{CULTIVATION_COPY.adoptedSourceMissing}</span>
+        })()}
+        {stampOf(record.id) !== null && <span className={cx(primitivesCss['wk-meta'])}>{CULTIVATION_COPY.adoptedRaisedAt(String(stampOf(record.id)))}</span>}
+        {record.decidedAt !== undefined && <span className={cx(primitivesCss['wk-meta'])} title={record.decidedAt}>{CULTIVATION_COPY.adoptedDecidedAt(decidedTime(record.decidedAt, Date.now(), lang))}</span>}
+        {record.contextProblem != null && <span className={cx(primitivesCss['wk-meta'], s['wk-cultivation-problem'])}>{CULTIVATION_COPY.contextCorrupt}</span>}
+        {record.body !== '' && (() => {
+          const expanded = expandedEvidence[record.id] === true
+          const bodyText = expanded || record.body.length <= 360 ? record.body : `${record.body.slice(0, 360)}…`
+          return (
+            <div className={cx(s['wk-cultivation-body'])}>
+              <MarkdownText text={bodyText} variant="compact" labels={markdownLabels} />
+              {record.body.length > 360 && <Button size="sm" onClick={() => { setExpandedEvidence(previous => ({ ...previous, [record.id]: !expanded })) }}>{expanded ? CULTIVATION_COPY.adoptedCollapseEvidence : CULTIVATION_COPY.adoptedExpandEvidence}</Button>}
+            </div>
+          )
+        })()}
+        {record.bodyTruncated === true && <span className={cx(primitivesCss['wk-meta'])}>{CULTIVATION_COPY.adoptedEvidenceTruncated}</span>}
+        {record.verificationHistoryProblem !== null && record.verificationHistoryProblem !== undefined && <span className={cx(primitivesCss['wk-meta'], s['wk-cultivation-problem'])}>{CULTIVATION_COPY.verificationHistoryCorrupt}</span>}
+        {record.verification !== undefined && (record.verificationHistory?.length ?? 0) === 0 && record.verificationHistoryProblem == null && <span className={cx(primitivesCss['wk-meta'])}>{CULTIVATION_COPY.adoptedHistoryNotRecorded}</span>}
+        {(record.verificationHistory?.length ?? 0) > 0 && (() => {
+          const history = record.verificationHistory ?? []
+          const expanded = expandedEvidence[`history:${record.id}`] === true
+          const visible = expanded ? history : history.slice(-MAX_VISIBLE_VERIFICATIONS)
+          return (
+            <div className={cx(s['wk-cultivation-verification-history'])} aria-label={CULTIVATION_COPY.adoptedHistoryAria}>
+              <span className={cx(primitivesCss['wk-meta'])}>{CULTIVATION_COPY.adoptedHistoryCount(history.length)}</span>
+              {visible.map((entry, index) => (
+                <div key={`${entry.at}:${index}`} className={cx(s['wk-cultivation-observation'])}>
+                  <div className={cx(s['wk-cultivation-observation-head'])}>
+                    <Tag tone={entry.outcome === 'pass' ? 'success' : 'warning'}>{entry.outcome === 'pass' ? CULTIVATION_COPY.adoptedPass : CULTIVATION_COPY.adoptedFail}</Tag>
+                    <span className={cx(primitivesCss['wk-meta'])} title={entry.at}>{verificationTime(entry, now, lang)}</span>
+                  </div>
+                  <div className={cx(s['wk-cultivation-observation-evidence'])}>{entry.evidence}</div>
+                </div>
+              ))}
+              {!expanded && history.length > MAX_VISIBLE_VERIFICATIONS && (
+                <div className={cx(s['wk-cultivation-actions'])}>
+                  <Button size="sm" onClick={() => { setExpandedEvidence(previous => ({ ...previous, [`history:${record.id}`]: true })) }}>{CULTIVATION_COPY.adoptedShowAll(history.length)}</Button>
+                </div>
+              )}
+              {expanded && history.length > MAX_VISIBLE_VERIFICATIONS && (
+                <div className={cx(s['wk-cultivation-actions'])}>
+                  <Button size="sm" onClick={() => { setExpandedEvidence(previous => ({ ...previous, [`history:${record.id}`]: false })) }}>{CULTIVATION_COPY.adoptedShowRecent(MAX_VISIBLE_VERIFICATIONS)}</Button>
+                </div>
+              )}
+            </div>
+          )
+        })()}
+        {!revoked && actions !== undefined && (
+          <div className={cx(s['wk-cultivation-actions'])}>
+            {verifyingId === record.id
+              ? (
+                <div className={cx('wk-cultivation-verification-form')}>
+                  <label className={cx(s['wk-cultivation-field'])}>
+                    <span className={cx(primitivesCss['wk-meta'])}>{CULTIVATION_COPY.verificationEvidenceLabel}</span>
+                    <textarea
+                      className={cx(s['wk-cultivation-body-input'])}
+                      rows={3}
+                      maxLength={VERIFICATION_EVIDENCE_LIMIT}
+                      disabled={pendingIds.has(record.id)}
+                      value={verificationEvidence}
+                      placeholder={CULTIVATION_COPY.verificationEvidencePlaceholder}
+                      onChange={(event) => { setVerificationEvidence(event.target.value); setVerificationProblem(null) }}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Escape' && !pendingIds.has(record.id)) {
+                          event.preventDefault()
+                          setVerifyingId(null)
+                          setVerificationEvidence('')
+                          setVerificationProblem(null)
+                        }
+                      }}
+                    />
+                  </label>
+                  <span className={cx(primitivesCss['wk-meta'])}>{CULTIVATION_COPY.verificationEvidenceHint}</span>
+                  {verificationProblem !== null && (
+                    <span className={cx(primitivesCss['wk-meta'], s['wk-cultivation-problem'])}>{CULTIVATION_COPY.verificationEvidenceRequired}</span>
+                  )}
+                  <div className={cx(s['wk-cultivation-actions'])}>
+                    <Button variant="primary" disabled={pendingIds.has(record.id)} onClick={() => { confirmVerification(record.id) }}>
+                      {verificationOutcome === 'pass' ? CULTIVATION_COPY.verifyPassConfirm : CULTIVATION_COPY.verifyFailConfirm}
+                    </Button>
+                    <Button disabled={pendingIds.has(record.id)} onClick={() => { setVerifyingId(null); setVerificationEvidence(''); setVerificationProblem(null) }}>{CULTIVATION_COPY.cancel}</Button>
+                  </div>
+                </div>
+              )
+              : (
+                <>
+                  <Button variant="primary" disabled={pendingIds.has(record.id)} onClick={() => { startVerification(record.id, 'pass') }}>{CULTIVATION_COPY.verifyPass}</Button>
+                  <Button disabled={pendingIds.has(record.id)} onClick={() => { startVerification(record.id, 'fail') }}>{CULTIVATION_COPY.verifyFail}</Button>
+                </>
+              )}
+            <Button
+              disabled={pendingIds.has(record.id)}
+              aria-pressed={record.publicTitle === true}
+              data-cultivation-share={record.id}
+              title={CULTIVATION_COPY.shareTitleHint}
+              onClick={() => { void run(record.id, shareLine(record.id, record.publicTitle !== true, lang, board.actionRole)) }}
+            >
+              {record.publicTitle === true ? CULTIVATION_COPY.shareTitleOn : CULTIVATION_COPY.shareTitleOff}
+            </Button>
+            <Button
+              disabled={pendingIds.has(record.id)}
+              onClick={() => {
+                setVerifyingId(null)
+                setVerificationEvidence('')
+                setVerificationProblem(null)
+                setRevokingRecordId(record.id)
+                setRevokingSlug(slug)
+              }}
+            >
+              {CULTIVATION_COPY.revoke}
+            </Button>
+          </div>
+        )}
+        {outcome !== undefined && (
+          <div className={outcome.ok ? cx(primitivesCss['wk-meta'], s['wk-cultivation-outcome']) : cx(primitivesCss['wk-meta'], s['wk-cultivation-problem'])}>
+            {outcome.text}
+          </div>
+        )}
+      </div>
+    )
+  }
   return (
     <div className={cx(primitivesCss['wk-activity-block'])} aria-label={CULTIVATION_COPY.adoptedAria}>
       <strong>{CULTIVATION_COPY.adoptedTitle}</strong>
@@ -194,175 +386,29 @@ export function CultivationAdopted({ board, records, recordsProblem = null, role
         : inbox.adoptedForViewer.length === 0
           ? <div className={cx(primitivesCss['wk-meta'])}>{readOnlyRole ? CULTIVATION_COPY.adoptedEmptyReadOnly : CULTIVATION_COPY.adoptedEmpty}</div>
           : (
-            <div role="list" aria-label={CULTIVATION_COPY.adoptedAria} className={cx(primitivesCss['wk-list'], s['wk-cultivation-list'])}>
-              {capList('adopted', inbox.adoptedForViewer).map((record) => {
-                const slug = record.methodSlug ?? record.id
-                const outcome = outcomeOf(record.id)
-                const revoked = record.revokedAt !== undefined
-                return (
-                  <div key={record.id} role="listitem" className={cx(primitivesCss['wk-row'], s['wk-cultivation-row'])} aria-label={CULTIVATION_COPY.adoptedRowAria(slug)}>
-                    <span className={cx(primitivesCss['wk-row-name'], s['wk-cultivation-row-name'])}>
-                      {slug}
-                      {revoked ? <Tag tone="warning">{CULTIVATION_COPY.adoptedRevoked}</Tag> : <Tag tone="info">{CULTIVATION_COPY.adoptedBadge}</Tag>}
-                      {!revoked && (() => {
-                        const v = verificationTag(record, CULTIVATION_COPY)
-                        return <Tag tone={v.tone}>{v.text}</Tag>
-                      })()}
-                    </span>
-                    <span className={cx(primitivesCss['wk-row-task'], s['wk-cultivation-row-task'])}>
-                      {record.expectation}
-                      {revoked ? CULTIVATION_COPY.adoptedRevokedSuffix : CULTIVATION_COPY.adoptedActiveSuffix}
-                    </span>
-                    <span className={cx(primitivesCss['wk-meta'])}>
-                      {CULTIVATION_COPY.adoptedProvenance(record.proposerKind === 'agent' ? CULTIVATION_COPY.adoptedProposerAgent(roleLabel(record.proposerRole)) : CULTIVATION_COPY.adoptedProposerHuman(roleLabel(record.proposerRole)), roleLabel(record.targetRole))}
-                    </span>
-                    {record.work !== undefined && record.work !== '' && <span className={cx(primitivesCss['wk-row-task'], s['wk-cultivation-row-task'])}>{CULTIVATION_COPY.adoptedWork(record.work)}</span>}
-                    {(() => {
-                      const basisContext = record.contexts?.[0]
-                      if (basisContext !== undefined) {
-                        return <span className={cx(primitivesCss['wk-meta'])}>{CULTIVATION_COPY.adoptedBasisContext(basisContext.title)}</span>
-                      }
-                      return isInSessionSource(record.source)
-                        ? <span className={cx(primitivesCss['wk-meta'])}>{CULTIVATION_COPY.adoptedSourceSession}</span>
-                        : record.source !== ''
-                          ? (record.source.includes('/') || record.source.includes('\\')
-                            ? (() => {
-                              const { path, note } = splitSourcePathAndNote(record.source)
-                              return (
-                                <span className={cx(primitivesCss['wk-meta'], s['wk-cultivation-source'])}>
-                                  <span>{CULTIVATION_COPY.adoptedSourcePrefix}</span>
-                                  <PathLabel path={path} />
-                                  {note !== null && <span className={cx(s['wk-cultivation-source-note'])}>{note}</span>}
-                                </span>
-                              )
-                            })()
-                            : <span className={cx(primitivesCss['wk-meta'])}>{CULTIVATION_COPY.adoptedSourceRecorded(record.source)}</span>)
-                          : <span className={cx(primitivesCss['wk-meta'])}>{CULTIVATION_COPY.adoptedSourceMissing}</span>
-                    })()}
-                    {stampOf(record.id) !== null && <span className={cx(primitivesCss['wk-meta'])}>{CULTIVATION_COPY.adoptedRaisedAt(String(stampOf(record.id)))}</span>}
-                    {record.decidedAt !== undefined && <span className={cx(primitivesCss['wk-meta'])} title={record.decidedAt}>{CULTIVATION_COPY.adoptedDecidedAt(decidedTime(record.decidedAt, Date.now(), lang))}</span>}
-                    {record.contextProblem != null && <span className={cx(primitivesCss['wk-meta'], s['wk-cultivation-problem'])}>{CULTIVATION_COPY.contextCorrupt}</span>}
-                    {record.body !== '' && (() => {
-                      const expanded = expandedEvidence[record.id] === true
-                      return (
-                        <div className={cx(s['wk-cultivation-body'])}>
-                          {expanded || record.body.length <= 360 ? record.body : `${record.body.slice(0, 360)}…`}
-                          {record.body.length > 360 && <Button size="sm" onClick={() => { setExpandedEvidence(previous => ({ ...previous, [record.id]: !expanded })) }}>{expanded ? CULTIVATION_COPY.adoptedCollapseEvidence : CULTIVATION_COPY.adoptedExpandEvidence}</Button>}
-                        </div>
-                      )
-                    })()}
-                    {record.bodyTruncated === true && <span className={cx(primitivesCss['wk-meta'])}>{CULTIVATION_COPY.adoptedEvidenceTruncated}</span>}
-                    {record.verificationHistoryProblem !== null && record.verificationHistoryProblem !== undefined && <span className={cx(primitivesCss['wk-meta'], s['wk-cultivation-problem'])}>{CULTIVATION_COPY.verificationHistoryCorrupt}</span>}
-                    {record.verification !== undefined && (record.verificationHistory?.length ?? 0) === 0 && record.verificationHistoryProblem == null && <span className={cx(primitivesCss['wk-meta'])}>{CULTIVATION_COPY.adoptedHistoryNotRecorded}</span>}
-                    {(record.verificationHistory?.length ?? 0) > 0 && (() => {
-                      const history = record.verificationHistory ?? []
-                      const expanded = expandedEvidence[`history:${record.id}`] === true
-                      const visible = expanded ? history : history.slice(-MAX_VISIBLE_VERIFICATIONS)
-                      return (
-                        <div className={cx(s['wk-cultivation-verification-history'])} aria-label={CULTIVATION_COPY.adoptedHistoryAria}>
-                          <span className={cx(primitivesCss['wk-meta'])}>{CULTIVATION_COPY.adoptedHistoryCount(history.length)}</span>
-                          {visible.map((entry, index) => (
-                            <div key={`${entry.at}:${index}`} className={cx(s['wk-cultivation-observation'])}>
-                              <div className={cx(s['wk-cultivation-observation-head'])}>
-                                <Tag tone={entry.outcome === 'pass' ? 'success' : 'warning'}>{entry.outcome === 'pass' ? CULTIVATION_COPY.adoptedPass : CULTIVATION_COPY.adoptedFail}</Tag>
-                                <span className={cx(primitivesCss['wk-meta'])} title={entry.at}>{verificationTime(entry, now, lang)}</span>
-                              </div>
-                              <div className={cx(s['wk-cultivation-observation-evidence'])}>{entry.evidence}</div>
-                            </div>
-                          ))}
-                          {!expanded && history.length > MAX_VISIBLE_VERIFICATIONS && (
-                            <div className={cx(s['wk-cultivation-actions'])}>
-                              <Button size="sm" onClick={() => { setExpandedEvidence(previous => ({ ...previous, [`history:${record.id}`]: true })) }}>{CULTIVATION_COPY.adoptedShowAll(history.length)}</Button>
-                            </div>
-                          )}
-                          {expanded && history.length > MAX_VISIBLE_VERIFICATIONS && (
-                            <div className={cx(s['wk-cultivation-actions'])}>
-                              <Button size="sm" onClick={() => { setExpandedEvidence(previous => ({ ...previous, [`history:${record.id}`]: false })) }}>{CULTIVATION_COPY.adoptedShowRecent(MAX_VISIBLE_VERIFICATIONS)}</Button>
-                            </div>
-                          )}
-                        </div>
-                      )
-                    })()}
-                    {!revoked && actions !== undefined && (
-                      <div className={cx(s['wk-cultivation-actions'])}>
-                        {verifyingId === record.id
-                          ? (
-                            <div className={cx('wk-cultivation-verification-form')}>
-                              <label className={cx(s['wk-cultivation-field'])}>
-                                <span className={cx(primitivesCss['wk-meta'])}>{CULTIVATION_COPY.verificationEvidenceLabel}</span>
-                                <textarea
-                                  className={cx(s['wk-cultivation-body-input'])}
-                                  rows={3}
-                                  maxLength={VERIFICATION_EVIDENCE_LIMIT}
-                                  disabled={pendingIds.has(record.id)}
-                                  value={verificationEvidence}
-                                  placeholder={CULTIVATION_COPY.verificationEvidencePlaceholder}
-                                  onChange={(event) => { setVerificationEvidence(event.target.value); setVerificationProblem(null) }}
-                                  onKeyDown={(event) => {
-                                    if (event.key === 'Escape' && !pendingIds.has(record.id)) {
-                                      event.preventDefault()
-                                      setVerifyingId(null)
-                                      setVerificationEvidence('')
-                                      setVerificationProblem(null)
-                                    }
-                                  }}
-                                />
-                              </label>
-                              <span className={cx(primitivesCss['wk-meta'])}>{CULTIVATION_COPY.verificationEvidenceHint}</span>
-                              {verificationProblem !== null && (
-                                <span className={cx(primitivesCss['wk-meta'], s['wk-cultivation-problem'])}>{CULTIVATION_COPY.verificationEvidenceRequired}</span>
-                              )}
-                              <div className={cx(s['wk-cultivation-actions'])}>
-                                <Button variant="primary" disabled={pendingIds.has(record.id)} onClick={() => { confirmVerification(record.id) }}>
-                                  {verificationOutcome === 'pass' ? CULTIVATION_COPY.verifyPassConfirm : CULTIVATION_COPY.verifyFailConfirm}
-                                </Button>
-                                <Button disabled={pendingIds.has(record.id)} onClick={() => { setVerifyingId(null); setVerificationEvidence(''); setVerificationProblem(null) }}>{CULTIVATION_COPY.cancel}</Button>
-                              </div>
-                            </div>
-                          )
-                          : (
-                            <>
-                              <Button variant="primary" disabled={pendingIds.has(record.id)} onClick={() => { startVerification(record.id, 'pass') }}>{CULTIVATION_COPY.verifyPass}</Button>
-                              <Button disabled={pendingIds.has(record.id)} onClick={() => { startVerification(record.id, 'fail') }}>{CULTIVATION_COPY.verifyFail}</Button>
-                            </>
-                          )}
-                        <Button
-                          disabled={pendingIds.has(record.id)}
-                          aria-pressed={record.publicTitle === true}
-                          data-cultivation-share={record.id}
-                          title={CULTIVATION_COPY.shareTitleHint}
-                          onClick={() => { void run(record.id, shareLine(record.id, record.publicTitle !== true)) }}
-                        >
-                          {record.publicTitle === true ? CULTIVATION_COPY.shareTitleOn : CULTIVATION_COPY.shareTitleOff}
-                        </Button>
-                        <Button
-                          disabled={pendingIds.has(record.id)}
-                          onClick={() => {
-                            setVerifyingId(null)
-                            setVerificationEvidence('')
-                            setVerificationProblem(null)
-                            setRevokingSlug(slug)
-                          }}
-                        >
-                          {CULTIVATION_COPY.revoke}
-                        </Button>
-                      </div>
-                    )}
-                    {outcome !== undefined && (
-                      <div className={outcome.ok ? cx(primitivesCss['wk-meta'], s['wk-cultivation-outcome']) : cx(primitivesCss['wk-meta'], s['wk-cultivation-problem'])}>
-                        {outcome.text}
-                      </div>
-                    )}
+            <>
+              {activeAdopted.length === 0 ? (
+                <div className={cx(primitivesCss['wk-meta'])}>{readOnlyRole ? CULTIVATION_COPY.adoptedEmptyReadOnly : CULTIVATION_COPY.adoptedEmpty}</div>
+              ) : (
+                <div role="list" aria-label={CULTIVATION_COPY.adoptedAria} className={cx(primitivesCss['wk-list'], s['wk-cultivation-list'])}>
+                  {capList('adopted', activeAdopted).map(renderAdoptedRow)}
+                </div>
+              )}
+              {capControl('adopted', activeAdopted.length)}
+              {revokedAdopted.length > 0 && (
+                <details className={cx(primitivesCss['wk-diag-details'])} data-cultivation-revoked-group="">
+                  <summary>{CULTIVATION_COPY.adoptedRevokedGroup(revokedAdopted.length)}</summary>
+                  <div role="list" aria-label={CULTIVATION_COPY.adoptedRevokedGroup(revokedAdopted.length)} className={cx(primitivesCss['wk-list'], s['wk-cultivation-list'])}>
+                    {revokedAdopted.map(renderAdoptedRow)}
                   </div>
-                )
-              })}
-            </div>
+                </details>
+              )}
+            </>
           )}
-      {capControl('adopted', inbox.adoptedForViewer.length)}
       {revokingRecord !== null && revokingSlug !== null && (
         <Modal
           open
-          onClose={() => { if (!pendingIds.has(revokingRecord.id)) setRevokingSlug(null) }}
+          onClose={() => { if (!pendingIds.has(revokingRecord.id)) clearRevoke() }}
           title={CULTIVATION_COPY.revokeModalTitle}
           closeLabel={CULTIVATION_COPY.cancel}
           footer={(
@@ -370,14 +416,16 @@ export function CultivationAdopted({ board, records, recordsProblem = null, role
               <Button
                 variant="outline"
                 disabled={pendingIds.has(revokingRecord.id)}
-                onClick={() => { setRevokingSlug(null) }}
+                onClick={clearRevoke}
               >
                 {CULTIVATION_COPY.cancel}
               </Button>
               <Button
                 variant="primary"
                 disabled={pendingIds.has(revokingRecord.id)}
-                onClick={() => { void run(revokingRecord.id, revokeLine(revokingSlug), () => { setRevokingSlug(null) }) }}
+                onClick={() => {
+                  void run(revokingRecord.id, revokeLine(revokingSlug, board.actionRole, lang), clearRevoke)
+                }}
               >
                 {pendingIds.has(revokingRecord.id) ? CULTIVATION_COPY.running : CULTIVATION_COPY.revokeConfirm}
               </Button>
@@ -395,17 +443,25 @@ export function CultivationAdopted({ board, records, recordsProblem = null, role
   )
 }
 
-export function CultivationJournal({ rows, roleLabel, defaultCollapsed = false }: {
+export function CultivationJournal({ rows, roleLabel, viewerRole = null, defaultCollapsed = false }: {
   readonly rows: readonly CultivationRow[] | null
   readonly roleLabel?: ((role: string) => string) | undefined
+  readonly viewerRole?: string | null | undefined
   readonly defaultCollapsed?: boolean | undefined
 }) {
   const lang = useCultivationLanguage()
   const CULTIVATION_COPY = cultivationCopyFor(lang)
   const [expanded, setExpanded] = useState(false)
+  const [showAllRoles, setShowAllRoles] = useState(false)
+  const visibleRows = (() => {
+    if (rows === null || showAllRoles || viewerRole === null || !rows.some(row => row.role === viewerRole)) {
+      return rows
+    }
+    return rows.filter(row => row.role === viewerRole || row.reach === 'unreachable')
+  })()
+  const hasHiddenRoles = rows !== null && visibleRows !== null && rows.length > visibleRows.length
   const hasUnreachable = rows?.some(row => row.reach === 'unreachable') === true
-  const hasHighPending = rows?.some(row => row.count > 5) === true
-  const pendingTotal = rows?.reduce((sum, row) => sum + row.count, 0) ?? 0
+  const pendingTotal = (visibleRows ?? rows)?.reduce((sum, row) => sum + row.count, 0) ?? 0
   const collapsible = defaultCollapsed && !hasUnreachable
   const open = !collapsible || expanded
   return (
@@ -417,7 +473,7 @@ export function CultivationJournal({ rows, roleLabel, defaultCollapsed = false }
             {rows === null
               ? <span className={cx(primitivesCss['wk-meta'])}>{CULTIVATION_COPY.journalLoading}</span>
               : pendingTotal > 0
-                ? <Tag tone={hasHighPending ? 'warning' : 'info'}>{CULTIVATION_COPY.journalPending(pendingTotal)}</Tag>
+                ? <Tag tone="outline">{CULTIVATION_COPY.journalPending(pendingTotal)}</Tag>
                 : <Tag tone="outline">{CULTIVATION_COPY.journalNone}</Tag>}
             <Button
               size="sm"
@@ -433,11 +489,11 @@ export function CultivationJournal({ rows, roleLabel, defaultCollapsed = false }
       </div>
       {open ? (
         <>
-          {rows === null
+          {visibleRows === null
             ? <div className={cx(primitivesCss['wk-meta'])}>{CULTIVATION_COPY.journalLoading}</div>
             : (
               <div role="list" aria-label={CULTIVATION_COPY.journalListAria} className={cx(primitivesCss['wk-list'], s['wk-cultivation-list'])}>
-                {rows.map((row) => {
+                {visibleRows.map((row) => {
                   const displayRole = roleLabel === undefined ? row.label : roleLabel(row.role)
                   return (
                     <div key={row.role} role="listitem" className={cx(primitivesCss['wk-row'], s['wk-cultivation-row'])} aria-label={CULTIVATION_COPY.journalRowAria(displayRole, row.count)}>
@@ -446,7 +502,7 @@ export function CultivationJournal({ rows, roleLabel, defaultCollapsed = false }
                         {row.reach === 'unreachable'
                           ? <Tag tone="warning">{CULTIVATION_COPY.journalUnreachable}</Tag>
                           : row.count > 0
-                            ? <Tag tone={row.count > 5 ? 'warning' : 'info'}>{CULTIVATION_COPY.journalPending(row.count)}</Tag>
+                            ? <Tag tone="outline">{CULTIVATION_COPY.journalPending(row.count)}</Tag>
                             : <Tag tone="outline">{CULTIVATION_COPY.journalNone}</Tag>}
                       </span>
                       <span className={cx(primitivesCss['wk-row-task'], s['wk-cultivation-row-task'])}>
@@ -464,6 +520,20 @@ export function CultivationJournal({ rows, roleLabel, defaultCollapsed = false }
                 })}
               </div>
             )}
+          {hasHiddenRoles && (
+            <div className={cx(s['wk-cultivation-actions'])}>
+              <Button size="sm" variant="ghost" data-journal-show-all-roles="" onClick={() => { setShowAllRoles(true) }}>
+                {CULTIVATION_COPY.journalShowAllRoles(rows.length)}
+              </Button>
+            </div>
+          )}
+          {showAllRoles && viewerRole !== null && rows !== null && rows.length > 1 && (
+            <div className={cx(s['wk-cultivation-actions'])}>
+              <Button size="sm" variant="ghost" onClick={() => { setShowAllRoles(false) }}>
+                {CULTIVATION_COPY.listShowLess}
+              </Button>
+            </div>
+          )}
           <div className={cx(primitivesCss['wk-meta'])}>
             {CULTIVATION_COPY.journalNote}
           </div>

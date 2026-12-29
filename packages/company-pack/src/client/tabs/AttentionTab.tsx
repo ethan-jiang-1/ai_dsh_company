@@ -31,12 +31,15 @@ import {
   type LivePending,
 } from '../../lib/presence/attention.ts'
 import { shortSessionId } from '../../lib/shared/text.ts'
+import { isDutySessionId } from '../../lib/company/duty-session.ts'
+import { resolveSessionDisplayRole } from '../../lib/delegation/delegation-tree.ts'
+import { isRoleId } from '../../lib/shared/role-copy.ts'
 import { isWorkshopSessionTitle, readStoredWorkshopSessionIds } from '../contract/workshop-sessions.ts'
 import { collectNonCompanySessionIds, expandArchivedSessionIds, sessionCwdOf, useArchivedSessionSet } from '../contract/workspace-text.ts'
 import { PanelFrame, type PanelFrameProps } from '../contract/PanelFrame.tsx'
 import { ATTENTION_KEYS, formatAttentionWhat } from '../contract/attention-format.ts'
 import { useSharedHistorySnapshot } from '../contract/shared-history.ts'
-
+import { memberRoleText, roleText } from '../roles.ts'
 export { ATTENTION_KEYS, formatAttentionWhat }
 import {
   HISTORY_PAGE_MESSAGES,
@@ -53,7 +56,6 @@ import {
 import type { FloatRectLike } from '../contract/float-geometry.ts'
 import type { CompanyDataInjected } from '../contract/use-company-data.ts'
 import { defaultCompanyT, type CompanyT } from '../locales.ts'
-import { memberRoleText } from '../roles.ts'
 import { cx } from '../contract/cx.ts'
 import primitivesCss from '../contract/primitives.module.css'
 
@@ -161,16 +163,20 @@ export function AttentionTab(props: AttentionTabProps) {
     [byId, projectionsBySession],
   )
   const scopedLive = useMemo(
-    // 冷启动尚未解析出宿主 cwd 时保留本会话活体条目；已知 cwd 时与 items 共用同一 fail-closed 父链判据。
+    // UI-25：冷启动尚未解析出宿主 cwd 时 fail-closed，仅留本会话子树与值班会话，不跨盘泄漏。
     () => (typeof hostCwd !== 'string'
-      ? live
+      ? live.filter(item =>
+        item.sessionId === String(sessionId)
+        || item.sessionId === String(leadId)
+        || catalogParents.get(item.sessionId) === String(leadId)
+        || isDutySessionId(item.sessionId))
       : live.filter(item => isAttentionItemInWorkspace(
         { byId, projectionsBySession },
         { kind: item.kind, jumpTo: item.sessionId },
         hostCwd,
         catalogParents,
       ))),
-    [live, byId, projectionsBySession, hostCwd, catalogParents],
+    [live, byId, projectionsBySession, hostCwd, catalogParents, sessionId, leadId],
   )
 
   // 挂起项：有 subscribePending 时走事件推送（0 轮询）；缺席（旧测试桩）降级为仅可见态 2s 快照。
@@ -303,8 +309,11 @@ export function AttentionTab(props: AttentionTabProps) {
   // BUG-931（复核 BUG-922 的修法）：生产 follow(sessionId) 经 leadOf 归并到 lead，收到的是 lead 的事件流——
   // ownAsks 的 jumpTo 必须用 leadId（与 :277 的 streamAttention 同归属）；用 sessionId 会把 lead 的挂起审批错标成子代理。
   const ownAsks = useMemo(() => pendingAsks(events, leadId), [events, leadId])
+  // UI-19：按真实 Lead 角色解析完成通知的 who，不再硬编码 'CEO'。
+  const leadRoleRaw = resolveSessionDisplayRole(String(leadId), { byId, projectionsBySession })
+  const leadWho = typeof leadRoleRaw === 'string' && isRoleId(leadRoleRaw) ? roleText(leadRoleRaw, 'short', t) : 'CEO'
   // BUG-1217：stream 条目的每类上限要带 capped 值进边界，不能静默 slice。
-  const stream = useMemo(() => streamAttentionBounded(events, leadId, 'CEO'), [events, leadId])
+  const stream = useMemo(() => streamAttentionBounded(events, leadId, leadWho), [events, leadId, leadWho])
   // **单一**边界对象（BUG-327/328/330）：一处算、一处渲染、一处决定空态。
   const boundaries: AttentionBoundaries = useMemo(() => useSharedHistory ? ({
     eventsTruncated,
@@ -345,6 +354,18 @@ export function AttentionTab(props: AttentionTabProps) {
   }, [scopedLive, ownAsks, stream.items, hist, excludedSet, hostCwd, byId, projectionsBySession, catalogParents])
   const waiting = items.filter(item => item.kind !== 'completion')
   const completions = items.filter(item => item.kind === 'completion')
+
+  // UI-25：事件推送模式下无 2s 轮询，补低频 60s 可见性时钟让「刚刚」随时间自然推进。
+  const [, setClockTick] = useState(0)
+  useEffect(() => {
+    if (items.length === 0) return
+    const timer = setInterval(() => {
+      if (typeof document === 'undefined' || document.visibilityState === 'visible') {
+        setClockTick(tick => tick + 1)
+      }
+    }, 60_000)
+    return () => { clearInterval(timer) }
+  }, [items.length])
 
   /** 问询/审批的 who 是 sessionId 占位 → displayTitle / 子代理 label 解析；升级按角色本地化；完成自带 who。 */
   const whoOf = (item: AttentionItem): string => {

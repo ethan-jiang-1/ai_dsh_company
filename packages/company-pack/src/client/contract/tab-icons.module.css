@@ -15,21 +15,28 @@
 .wk-tab-title svg {
   flex: none;
 }
-.wk-tone-attention { color: var(--dsw-static-amber-500); }
+.wk-guide-entry-icon {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--dsw-alias-label-secondary);
+}
+.wk-tone-attention { color: color-mix(in srgb, var(--dsw-static-amber-500) 75%, var(--dsw-alias-label-primary)); }
 /* 待办：注意·要人（橙·中） */
-.wk-tone-burn { color: var(--dsw-static-amber-400); }
+.wk-tone-burn { color: color-mix(in srgb, var(--dsw-static-amber-600) 80%, var(--dsw-alias-label-primary)); }
 /* 用量：注意·消耗（橙·亮） */
-.wk-tone-overview { color: var(--dsw-static-blue-600); }
+.wk-tone-overview { color: color-mix(in srgb, var(--dsw-static-blue-600) 80%, var(--dsw-alias-label-primary)); }
 /* 看板：执行·总览（正蓝锚点） */
-.wk-tone-work { color: var(--dsw-static-blue-800); }
-/* 任务板：执行·工作台（藏青——与看板深浅分明） */
-.wk-tone-structure { color: var(--dsw-static-deepseek-400); }
+.wk-tone-work { color: color-mix(in srgb, var(--dsw-static-blue-500) 80%, var(--dsw-alias-label-primary)); }
+/* 任务板：执行·工作台（明蓝——浅/深均满足非文本 >= 3:1） */
+.wk-tone-structure { color: color-mix(in srgb, var(--dsw-static-deepseek-500) 80%, var(--dsw-alias-label-primary)); }
 /* 依赖图：机制·结构（淡紫蓝——与正蓝拉开明度） */
-.wk-tone-archive { color: var(--dsw-static-amber-600); }
+.wk-tone-archive { color: color-mix(in srgb, var(--dsw-static-amber-600) 75%, var(--dsw-alias-label-primary)); }
 /* 台账：账（赭色——移出蓝系，账本皮革色） */
-.wk-tone-people { color: var(--dsw-static-green-500); }
+.wk-tone-people { color: color-mix(in srgb, var(--dsw-static-green-500) 75%, var(--dsw-alias-label-primary)); }
 /* 在场：人·在线 */
-.wk-tone-growth { color: var(--dsw-static-green-400); }
+.wk-tone-growth { color: color-mix(in srgb, var(--dsw-static-green-500) 70%, var(--dsw-alias-label-primary)); }
 .wk-guide-entry:focus-visible {
   outline: 2px solid var(--dsw-alias-brand-primary);
   outline-offset: 1px;
@@ -51,13 +58,6 @@
   .wk-guide-entry:hover {
     background: var(--dsw-alias-interactive-bg-hover);
   }
-}
-.wk-guide-entry-icon {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--dsw-alias-label-secondary);
 }
 .wk-guide-entry-text {
   display: flex;

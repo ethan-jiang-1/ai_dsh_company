@@ -133,4 +133,21 @@ describe('BUG-1188 / BUG-1205：台账基名匹配与列表式 meta', () => {
     expect(metaProblemsOf(parseMeta('kickoff: 2026-12-08\ntype: decision\n').fields)).toEqual([])
     expect(parseMeta('events:\nevents: ok-event\n').events).toEqual(['ok-event'])
   })
+
+  it('UX-04：extractDeliverableTitle 跳过 frontmatter/围栏并剥离行内 Markdown', async () => {
+    const { extractDeliverableTitle } = await import('../../../packages/company-pack/src/lib/deliverables/deliverables-catalog.ts')
+    const md = [
+      '---',
+      'slug: demo',
+      '# frontmatter fake heading',
+      '---',
+      '```md',
+      '# fenced fake heading',
+      '```',
+      '',
+      '# **核心方案**与[路线图](https://example.com) `v2`',
+    ].join('\n')
+    expect(extractDeliverableTitle(md)).toBe('核心方案与路线图 v2')
+    expect(extractDeliverableTitle('   \n')).toBeUndefined()
+  })
 })

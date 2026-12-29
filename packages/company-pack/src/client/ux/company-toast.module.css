@@ -1,0 +1,78 @@
+.wk-company-toast {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 950;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: max-content;
+  max-width: min(640px, calc(100vw - 48px));
+  padding: 10px 16px;
+  border-radius: var(--dsw-radius-lg);
+  background: var(--dsw-alias-toast-bg);
+  color: var(--dsw-alias-toast-label);
+  font-size: 13.5px;
+  line-height: 20px;
+  box-shadow: var(--dsw-shadow-lv3);
+  animation:
+    wk-toast-in 160ms ease-out,
+    wk-toast-fade 1000ms ease var(--wk-toast-hold, 3000ms) forwards;
+}
+.wk-company-toast-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  color: var(--dsw-alias-state-warn-label);
+}
+.wk-company-toast-icon-success {
+  color: var(--dsw-alias-state-success-primary);
+}
+.wk-company-toast-text {
+  min-width: 0;
+}
+.wk-company-toast-action {
+  display: inline;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--dsw-alias-toast-action);
+  font: inherit;
+  cursor: pointer;
+  margin-inline: 3px;
+  pointer-events: auto;
+}
+@media (hover: hover) {
+  .wk-company-toast-action:hover {
+    opacity: 0.8;
+  }
+}
+.wk-company-toast-action:focus-visible {
+  outline: 2px solid var(--dsw-alias-toast-action);
+  outline-offset: 2px;
+  border-radius: var(--dsw-radius-xs);
+}
+@keyframes wk-toast-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 6px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+@keyframes wk-toast-fade {
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wk-company-toast {
+    transition: none !important;
+    animation: none !important;
+  }
+}

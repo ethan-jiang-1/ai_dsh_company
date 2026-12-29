@@ -88,6 +88,27 @@ describe('PanelFrame 浮出接线（真实 SidebarRightTabInfo 契约）', () =>
     expect(tabProps.floatTab).toHaveBeenCalledWith('tab-fallback', undefined)
   })
 
+  it('UI-06：window.localStorage getter 抛 SecurityError 时浮出动作不崩溃并回落 undefined rect', async () => {
+    const floatTab = vi.fn()
+    const origDesc = Object.getOwnPropertyDescriptor(window, 'localStorage')
+    Object.defineProperty(window, 'localStorage', {
+      get() { throw new DOMException('denied', 'SecurityError') },
+      configurable: true,
+    })
+    try {
+      const root = await mount(createElement(PanelFrame, {
+        title: '作战板',
+        tone: 'overview',
+        tabProps: { useTabInfo: () => realTabInfo('tab-sec', 'dsh-company-pack/ops'), floatTab },
+        children: createElement('div', null, 'panel body'),
+      }))
+      await act(async () => { buttonByText(root, '浮出').click() })
+      expect(floatTab).toHaveBeenCalledWith('tab-sec', undefined)
+    } finally {
+      if (origDesc !== undefined) Object.defineProperty(window, 'localStorage', origDesc)
+    }
+  })
+
   it('未传 floatTab（如 HQ 内嵌容器）时不渲染死「浮出」按钮（BUG-391）', async () => {
     const root = await mount(createElement(PanelFrame, {
       title: '台账',

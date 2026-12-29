@@ -26,6 +26,7 @@
 }
 .wk-strategy-select {
   display: inline-flex; align-items: center; justify-content: space-between; gap: 8px;
+  max-width: 360px;
 }
 .wk-strategy-select-value { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wk-strategy-select-caret { color: var(--dsw-alias-label-secondary); flex: none; }

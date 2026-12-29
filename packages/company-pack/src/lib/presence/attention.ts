@@ -304,7 +304,24 @@ function collectStreamAttention(
       })
     }
   }
-  return { escalations, completions }
+  // UI-19：同会话同具名交付标签重复出现时保留最新一条（按原顺序去重），避免「刚完成」连刷两条相同通知；
+  // 无标签兜底（label === null）彼此独立，不去重。
+  const dedupedCompletions: AttentionItem[] = []
+  const seenCompletionKeys = new Set<string>()
+  for (let i = completions.length - 1; i >= 0; i -= 1) {
+    const item = completions[i]
+    if (item === undefined) continue
+    const rawLabel = item.whatToken?.kind === 'completion' ? item.whatToken.label : item.what
+    const normalizedLabel = typeof rawLabel === 'string' ? rawLabel.trim() : ''
+    if (normalizedLabel !== '') {
+      const key = `${item.jumpTo}\0${normalizedLabel}`
+      if (seenCompletionKeys.has(key)) continue
+      seenCompletionKeys.add(key)
+    }
+    dedupedCompletions.push(item)
+  }
+  dedupedCompletions.reverse()
+  return { escalations, completions: dedupedCompletions }
 }
 
 export type StreamAttentionResult = Bounded<AttentionItem>

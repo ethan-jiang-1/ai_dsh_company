@@ -48,7 +48,7 @@ type MotionProps = ComponentProps<typeof MotionDossierTab>
 type RoleProps = ComponentProps<typeof RoleProfileTab>
 const motionEl = (
   p: Pick<MotionProps, 'sessionId' | 'useTabInfo' | 'openFinal' | 'openCultivation' | 't'>
-    & Partial<Pick<MotionProps, 'runCheck' | 'readDraftPreview' | 'requestRevision' | 'onCopyBrief' | 'reloadResource'>>
+    & Partial<Pick<MotionProps, 'runCheck' | 'readDraftPreview' | 'requestRevision' | 'onCopyBrief' | 'reloadResource' | 'motionCheckIntentStore'>>
     & { readonly useResource: (uri: string) => TestResourceSnapshot<CompanyMotionResourceData> },
 ) => {
   const useResource = makeProtocolResourceHook(p.useResource)
@@ -349,6 +349,33 @@ describe('Wave W2 company resource URIs & views', () => {
     })
     expect(host.textContent).toContain('ledger warn')
     expect(host.textContent).toContain(zh['resource.role.recentEmpty'])
+
+    // UI-11: deduplicate redundant subtitle (`CEO · 首席执行官` vs `首席执行官`) and render recentTruncated in wk-meta (not wk-error)
+    await act(async () => {
+      root.render(roleEl({
+        sessionId: asSessionId('s-1'),
+        useTabInfo: () => makeSidebarTabInfo(companyRoleAddress('ceo'), { tabId: 'tab-r4' }),
+        useResource: () => ({
+          status: 'live' as const,
+          value: {
+            roleId: 'ceo' as const,
+            recentMotions: [{ slug: 'm-1', date: '2026-12-01', summary: 'Summary' }],
+            partialWarnings: [{ key: 'resource.role.recentTruncated' as const, params: { shown: 8, total: 57 } }],
+          },
+          failure: undefined,
+        }),
+        startRoleSession: vi.fn(),
+        openCultivation: vi.fn(),
+        openMotion: vi.fn(),
+        t: makeT(zh),
+      }))
+    })
+    const roleHeader = host.querySelector('header')
+    expect(roleHeader?.textContent?.match(/首席执行官/g)?.length).toBe(1)
+    const truncatedEl = host.querySelector('[data-role-recent-truncated]')
+    expect(truncatedEl?.textContent).toContain('57')
+    expect(truncatedEl?.className).toContain('wk-meta')
+    expect(truncatedEl?.className).not.toContain('wk-error')
 
     act(() => { root.unmount() })
     host.remove()
@@ -1976,6 +2003,147 @@ describe('Wave W2 company resource URIs & views', () => {
       expect(val.partialWarning).toContain('10')
     } finally {
       await mounted.harness.dispose()
+    }
+  })
+
+  it('UX-03 & UX-17：motionCheckIntentStore 自动触发一次合一复核；无 #section 引用不重复渲染 <pre>，有 #section 渲染 Markdown 摘录', async () => {
+    const { createMotionCheckIntentStore } = await import('../../../packages/company-pack/src/client/contract/motion-check-intent-store.ts')
+    const store = createMotionCheckIntentStore()
+    const runCheck = vi.fn(async () => ({ ok: true, text: 'ok' }))
+    const address = companyMotionAddress('s-1' as SessionId, 'ux03-motion')
+    const snapshot: TestResourceSnapshot<CompanyMotionResourceData> = {
+      status: 'live',
+      value: {
+        sessionId: 's-1' as SessionId,
+        slug: 'ux03-motion',
+        dir: '2026-12-30-ux03-motion',
+        kickoff: '2026-12-30',
+        type: 'decision',
+        result: 'accepted',
+        summary: 'Summary',
+        finalPath: '.dsh-company/deliverables/2026-12-30-ux03-motion/final.md',
+        finalPreview: 'See cfo.md and cfo.md#毛利底线',
+        drafts: [{ name: 'cfo.md', path: '.dsh-company/deliverables/2026-12-30-ux03-motion/drafts/cfo.md' }],
+        presented: true,
+        ledgered: true,
+        archived: false,
+        participants: 'CFO',
+        wallClock: '2m',
+      },
+      failure: undefined,
+    }
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    try {
+      store.publish({ sessionId: 's-1' as SessionId, slug: 'ux03-motion' })
+      await act(async () => {
+        root.render(motionEl({
+          sessionId: asSessionId('s-1'),
+          useTabInfo: () => makeSidebarTabInfo(address, { tabId: 'tab-ux03' }),
+          useResource: () => snapshot,
+          openFinal: vi.fn(),
+          openCultivation: vi.fn(),
+          runCheck,
+          readDraftPreview: async () => '## 毛利底线\n\n**毛利不得低于 60%**',
+          motionCheckIntentStore: store,
+          t: makeT(zh),
+        }))
+        await Promise.resolve()
+        await Promise.resolve()
+      })
+      expect(runCheck).toHaveBeenCalledTimes(3)
+      expect(store.get()).toBeNull()
+
+      const isolated = createMotionCheckIntentStore()
+      const pending = isolated.publish({ sessionId: 's-1' as SessionId, slug: 'ux03-motion' })
+      isolated.consume(pending.id + 999)
+      expect(isolated.get()?.id).toBe(pending.id)
+      isolated.clear()
+      expect(isolated.get()).toBeNull()
+
+      const citations = [...host.querySelectorAll<HTMLButtonElement>('[data-motion-citation]')]
+      const noSectionBtn = citations.find(b => b.textContent?.trim() === 'cfo.md')
+      const withSectionBtn = citations.find(b => b.textContent?.includes('毛利底线'))
+      expect(noSectionBtn).toBeDefined()
+      expect(withSectionBtn).toBeDefined()
+
+      await act(async () => { noSectionBtn!.click(); await Promise.resolve(); await Promise.resolve() })
+      expect(host.querySelector('[data-motion-citation-highlight]')).toBeNull()
+
+      await act(async () => { withSectionBtn!.click(); await Promise.resolve(); await Promise.resolve() })
+      const excerpt = host.querySelector('[data-motion-citation-highlight]')
+      expect(excerpt).not.toBeNull()
+      expect(excerpt?.querySelector('pre')).toBeNull()
+      expect(excerpt?.querySelector('strong')?.textContent).toBe('毛利不得低于 60%')
+    } finally {
+      act(() => { root.unmount() })
+      host.remove()
+    }
+  })
+
+  it('Wave 4 UX-07: unifies draft preview & open-in-tab controls into one row and exposes archived badge/title', async () => {
+    const address = companyMotionAddress('lead-1' as SessionId, '2026-12-01-archived-check')
+    const snap: TestResourceSnapshot<CompanyMotionResourceData> = {
+      status: 'live',
+      value: {
+        sessionId: 'lead-1' as SessionId,
+        slug: '2026-12-01-archived-check',
+        dir: '.dsh-company/deliverables-archive/2026-12-01-archived-check',
+        kickoff: '2026-12-01',
+        type: 'decision',
+        result: 'go',
+        summary: 'Archived dossier',
+        finalPath: '.dsh-company/deliverables-archive/2026-12-01-archived-check/final.md',
+        finalPreview: '# Archived',
+        drafts: [
+          { name: 'ceo.md', path: '.dsh-company/deliverables-archive/2026-12-01-archived-check/drafts/ceo.md' },
+          { name: 'cfo.md', path: '.dsh-company/deliverables-archive/2026-12-01-archived-check/drafts/cfo.md' },
+        ],
+        presented: true,
+        ledgered: true,
+        archived: true,
+        participants: 'CEO, CFO',
+        wallClock: '3m',
+      },
+      failure: undefined,
+    }
+    const openFinal = vi.fn()
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const root = createRoot(host)
+    try {
+      await act(async () => {
+        root.render(motionEl({
+          sessionId: asSessionId('lead-1'),
+          useTabInfo: () => makeSidebarTabInfo(address, { tabId: 'tab-ux07' }),
+          useResource: () => snap,
+          openFinal,
+          openCultivation: vi.fn(),
+          runCheck: vi.fn(),
+          readDraftPreview: async () => 'draft text',
+          t: makeT(zh),
+        }))
+        await Promise.resolve()
+      })
+      const switcher = host.querySelector('[data-motion-doc-switcher]')
+      expect(switcher).not.toBeNull()
+      expect(host.querySelector(`.${companyResourcesCss['wk-resource-drafts']}`)).toBeNull()
+      const ceoView = switcher?.querySelector<HTMLButtonElement>('[data-motion-view-doc="ceo.md"]')
+      const ceoOpen = switcher?.querySelector<HTMLButtonElement>('[data-motion-draft="ceo.md"]')
+      expect(ceoView).not.toBeNull()
+      expect(ceoOpen).not.toBeNull()
+      expect(ceoOpen?.textContent?.trim()).toBe('')
+      expect(ceoOpen?.getAttribute('aria-label')).toContain('ceo.md')
+      await act(async () => { ceoOpen!.click() })
+      expect(openFinal).toHaveBeenCalledWith('lead-1', '.dsh-company/deliverables-archive/2026-12-01-archived-check/drafts/ceo.md')
+      expect(host.querySelector('[data-motion-archived-badge]')?.textContent).toContain('已归档')
+      const unifiedBtn = host.querySelector<HTMLButtonElement>('[data-motion-unified-check]')
+      expect(unifiedBtn?.disabled).toBe(true)
+      expect(unifiedBtn?.getAttribute('title')).toContain('归档')
+    } finally {
+      act(() => { root.unmount() })
+      host.remove()
     }
   })
 

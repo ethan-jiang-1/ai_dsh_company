@@ -5,7 +5,7 @@ import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import { zh } from '../../../packages/company-pack/src/client/locales.ts'
+import { cultivationCopyEn, en, zh } from '../../../packages/company-pack/src/client/locales.ts'
 import { createStartupStore } from '../../../packages/company-pack/src/client/contract/startup-store.ts'
 import { createViewerSeatsStore } from '../../../packages/company-pack/src/client/contract/viewer-seats.ts'
 import { CompanyHqPage, createHqSectionStore, type HqFocusIntent, type HqSection } from '../../../packages/company-pack/src/client/ux/company-hq.tsx'
@@ -196,7 +196,8 @@ describe('2B-2 四桶分支补全', () => {
     }
     try {
       await render()
-      expect(host.querySelector('[data-hq-bucket="duty-answered"]')?.textContent).toContain('duty-owner-1')
+      expect(host.querySelector('[data-hq-bucket="duty-answered"]')?.textContent).toContain('值班代答记录')
+      expect(host.querySelector('[data-hq-bucket="duty-answered"]')?.textContent).not.toContain('duty-owner-1')
       expect(host.querySelector('[data-hq-bucket="duty-answered"]')?.textContent).toContain('Correct me')
       expect(host.querySelector('[data-hq-bucket="pending-questions"]')?.textContent).toContain('Need owner')
 
@@ -251,9 +252,11 @@ describe('2B-2 四桶分支补全', () => {
       run.mockResolvedValueOnce({ ok: false as const, text: 'ERR-SIGNOFF' })
       await click(host.querySelector('[data-hq-request-signoff-send="ceo"]'))
       expect(run).toHaveBeenLastCalledWith('/deliverables request-signoff ceo Margin :: Approve')
+      expect(host.querySelector('#company-hq-segments-cultivation-panel')?.textContent).toContain('ERR-SIGNOFF')
       hqStore.select('overview')
       await render()
-      expect(host.textContent).toContain('ERR-SIGNOFF')
+      expect(host.querySelector('#company-hq-segments-overview-panel')?.textContent).not.toContain('ERR-SIGNOFF')
+      expect(host.querySelector('#company-hq-segments-cultivation-panel')?.hasAttribute('hidden')).toBe(true)
     } finally {
       await act(async () => { root.unmount() })
       host.remove()
@@ -334,8 +337,9 @@ describe('2B round1 UI — BUG-776/794/795/781', () => {
     try {
       await render()
       const outboundSignoff = host.querySelector('[data-hq-outbound-signoff="req-out"]')
-      expect(outboundSignoff?.textContent).toContain('已签：allowed-once')
-      expect(outboundSignoff?.textContent).toContain('.dsh-company/deliverables/alpha/signoffs/ceo.md')
+      expect(outboundSignoff?.textContent).toContain('已签：已批准（本次）')
+      expect(outboundSignoff?.textContent).not.toContain('.dsh-company/deliverables/alpha/signoffs/ceo.md')
+      expect(outboundSignoff?.querySelector('[title=".dsh-company/deliverables/alpha/signoffs/ceo.md"]')).not.toBeNull()
 
       hqStore.select('cultivation')
       await render()
@@ -741,7 +745,10 @@ describe('BUG-864：Bucket 3 路由到 self 席位', () => {
           SessionProvider: passthroughSessionProvider,
         })))
       })
-      await act(async () => { await new Promise(resolve => setTimeout(resolve, 20)) })
+      await act(async () => {
+        (host.querySelector('[data-hq-cultivation-start]') as HTMLButtonElement).click()
+        await new Promise(resolve => setTimeout(resolve, 20))
+      })
       expect(retain).toHaveBeenCalledTimes(1)
       expect(release).toHaveBeenCalledTimes(1)
     } finally {
@@ -1287,6 +1294,38 @@ describe('BUG-1197：HQ 的 workspace-unknown 边界不得压成绝对 0', () =>
       await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)) })
       expect(host.textContent).toContain(zh['hq.pendingEmpty'])
       expect(host.textContent).not.toContain(zh['attention.historyWorkspaceUnknown'])
+    } finally {
+      await act(async () => { root.unmount() })
+      host.remove()
+    }
+  })
+
+  it('UI-18 / UI-21：底牌红线脱敏 request_signoff，EN 词条自然干净且 ZH 零「其它」错别字', async () => {
+    expect(cultivationCopyEn.boardMyDouble('CEO')).toBe('CEO · Methods & Rules')
+    expect(en['deliverables.loading']).toBe('Loading deliverables…')
+    expect(Object.values(en).some(v => v === 'From CEO')).toBe(false)
+    expect(Object.values(zh).some(v => v.includes('其它'))).toBe(false)
+
+    const { HqCharterAndPolicyCards } = await import('../../../packages/company-pack/src/client/ux/hq-governance-sections.tsx')
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    try {
+      await act(async () => {
+        root.render(createElement(HqCharterAndPolicyCards, {
+          t: makeT(zh),
+          sessionId: 's-gov' as SessionId,
+          charterLoaded: true,
+          activeCharter: { company: 'Acme', productName: 'Widget', productType: '', timeZone: 'UTC', isSample: false },
+          activeCharterTruncated: false,
+          activePolicyLines: [{ label: '折扣审批', detail: '低于 8 折须走 `request_signoff` 双签' }],
+          activePolicyFileTruncated: false,
+          activePolicyItemsTruncated: false,
+          onTriggerStarter: vi.fn(),
+        }))
+      })
+      expect(host.textContent).not.toContain('request_signoff')
+      expect(host.textContent).toContain(zh['attention.tool.requestSignoff'])
     } finally {
       await act(async () => { root.unmount() })
       host.remove()

@@ -984,4 +984,14 @@ describe('catalog 扫描与停写边界补钉', () => {
     expect(blocked.catalog).toBeNull()
     expect(existsSync(`${catalogPath(root)}.bak`)).toBe(false)
   })
+
+  it('UX-04：scanCatalogEntries 从 final.md 提取 H1 title，并保持 schema: 1 兼容', () => {
+    const root = workspace()
+    const item = deliverable(root)
+    writeFileSync(join(item, 'final.md'), '---\nname: x\n---\n# 渠道定价策略方案\n\n正文\n', 'utf8')
+    const result = regenerateCatalog(root)
+    expect(result.catalog?.schema).toBe(1)
+    expect(result.catalog?.entries[0]?.title).toBe('渠道定价策略方案')
+    expect(result.catalog?.entries[0]?.slug).toBe('alpha')
+  })
 })

@@ -20,7 +20,7 @@ import {
   useSessionProjectionValues,
 } from '../contract/workspace-text.ts'
 import type { COMPANY_NS } from '../locales.ts'
-import { formatElapsedTimer, reconcilePulseDelegations } from '../contract/huddle-helpers.ts'
+import { effectiveHuddleFailedCount, formatElapsedTimer, reconcilePulseDelegations } from '../contract/huddle-helpers.ts'
 import { elementInDocument, UPSTREAM_DOM_ANCHORS } from '../contract/dom-anchors.ts'
 import { syncConversationPaneRole } from '../contract/pane-role.ts'
 import { useIsEmbeddedWorkshop } from '../contract/workshop-sessions.ts'
@@ -88,7 +88,33 @@ export function createRightSidebarExpandedObservable(
     }
     const docBody = (doc as { readonly body?: HTMLElement | null } | null | undefined)?.body
     if (docBody !== undefined && docBody !== null && typeof MutationObserver !== 'undefined') {
-      observer = new MutationObserver(() => { emit() })
+      const sidebarSel = `[${UPSTREAM_DOM_ANCHORS.sidebarRightSession}], [${UPSTREAM_DOM_ANCHORS.sidebarRightOpen}]`
+      const structuralSel = `[${UPSTREAM_DOM_ANCHORS.sidebarRightOpen}], [${UPSTREAM_DOM_ANCHORS.sidebarRightSession}], [${UPSTREAM_DOM_ANCHORS.rightbarCollapsed}], [${UPSTREAM_DOM_ANCHORS.rightbarFullscreen}]`
+      const touchesRightbar = (records: readonly MutationRecord[]): boolean => {
+        for (const record of records) {
+          const target = record.target
+          if (record.type === 'attributes') {
+            if (record.attributeName !== 'hidden') return true
+            if (target instanceof Element && (target.matches(sidebarSel) || target.querySelector(sidebarSel) !== null)) {
+              return true
+            }
+            continue
+          }
+          if (target instanceof Element && (target.matches(`[${UPSTREAM_DOM_ANCHORS.sidebarRightSession}]`) || target.closest(`[${UPSTREAM_DOM_ANCHORS.sidebarRightSession}]`) !== null)) {
+            return true
+          }
+          for (const node of record.addedNodes) {
+            if (node instanceof Element && (node.matches(structuralSel) || node.querySelector(structuralSel) !== null)) return true
+          }
+          for (const node of record.removedNodes) {
+            if (node instanceof Element && (node.matches(structuralSel) || node.querySelector(structuralSel) !== null)) return true
+          }
+        }
+        return false
+      }
+      observer = new MutationObserver((records) => {
+        if (touchesRightbar(records)) emit()
+      })
       observer.observe(docBody, {
         attributes: true,
         attributeFilter: [
@@ -173,7 +199,9 @@ export function HuddleRibbon({
   const pulse = readCompanyPulse(values)
   const stage = deriveCompanySessionStage(values)
 
-  const { activeCount, failedCount } = reconcilePulseDelegations(pulse, byId, String(sessionId), projectionsBySession)
+  const reconciled = reconcilePulseDelegations(pulse, byId, String(sessionId), projectionsBySession)
+  const { activeCount } = reconciled
+  const failedCount = effectiveHuddleFailedCount(pulse, reconciled, byId, String(sessionId), projectionsBySession)
   const pendingCount = pulse?.pendingSignoffs ?? 0
   const activeSince = activeCount > 0 ? pulse?.activeSince : undefined
 

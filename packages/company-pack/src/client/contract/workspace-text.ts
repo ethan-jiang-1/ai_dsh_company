@@ -77,14 +77,15 @@ interface TeamProjectionTasksLike {
   readonly tasks?: ReadonlyArray<{ readonly status?: string }> | undefined
 }
 
-/** 从会话投影值中提取非删除团队任务计数。 */
-export function countLiveTeamTasks(agentTeam: unknown): { readonly active: number; readonly total: number } {
+/** 从会话投影值中提取非删除团队任务计数（含已完成计数，消除 `0/7` 误导）。 */
+export function countLiveTeamTasks(agentTeam: unknown): { readonly active: number; readonly completed: number; readonly total: number } {
   const raw = agentTeam as TeamProjectionTasksLike | undefined
   const tasks = safeTypedArray(raw?.tasks)
-  if (tasks.length === 0) return { active: 0, total: 0 }
+  if (tasks.length === 0) return { active: 0, completed: 0, total: 0 }
   const live = tasks.filter(task => isRecord(task) && task.status !== 'deleted')
   return {
     active: live.filter(task => task.status === 'in_progress').length,
+    completed: live.filter(task => task.status === 'completed').length,
     total: live.length,
   }
 }

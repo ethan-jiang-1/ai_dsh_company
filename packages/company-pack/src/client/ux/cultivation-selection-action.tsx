@@ -56,10 +56,12 @@ export type CultivationSelectionActionProps =
  */
 export function selectionTouchesUserOrReasoning(): boolean {
   const selection = globalThis.getSelection()
-  const anchor = selection?.anchorNode ?? null
-  if (anchor === null) return false
-  const element = anchor.nodeType === 1 ? (anchor as Element) : anchor.parentElement
-  return isUserBubbleOrReasoning(element)
+  const nodes = [selection?.anchorNode ?? null, selection?.focusNode ?? null]
+  return nodes.some((node) => {
+    if (node === null) return false
+    const element = node.nodeType === 1 ? (node as Element) : node.parentElement
+    return isUserBubbleOrReasoning(element)
+  })
 }
 
 /** 选区动作共用的会话角色解析：非公司角色 / 内嵌培养工坊帧 / 用户气泡或推理块 / 未接浮层仓 ⇒ undefined。 */

@@ -79,9 +79,10 @@ export function DelegationFlowPanel({
       setNotice('noAside')
       return
     }
-    setSelectedId(prev => prev === node.id ? null : node.id)
+    const nextSelected = selectedId === node.id ? null : node.id
+    setSelectedId(nextSelected)
     setNotice(null)
-    onInspectNode(node)
+    if (nextSelected !== null) onInspectNode(node)
   }
   return (
     <section className={cx(s['wk-delegation-flow'])} aria-label={t('delegationFlow.aria')} data-company-delegation="flow">
@@ -99,29 +100,8 @@ export function DelegationFlowPanel({
       <ol className={cx(s['wk-delegation-flow-list'])}>
         {tree.nodes.map((node) => {
           const canInspect = onInspectNode !== undefined && node.depth > 0 && !node.missing && node.mode !== 'external'
-          return (
-            <li
-              className={cx(s['wk-delegation-flow-row'])}
-              key={node.id}
-              data-depth={node.depth}
-              data-status={node.status}
-              data-selected={canInspect && selectedId === node.id ? 'true' : undefined}
-              data-clickable={canInspect ? 'true' : undefined}
-              role={canInspect ? 'button' : undefined}
-              tabIndex={canInspect ? 0 : undefined}
-              aria-pressed={canInspect ? selectedId === node.id : undefined}
-              aria-label={canInspect ? t('delegationFlow.openAside', { label: node.label }) : undefined}
-              title={canInspect ? t('delegationFlow.openAside', { label: node.label }) : node.id}
-              onClick={onInspectNode === undefined ? undefined : () => { handleSelect(node, canInspect) }}
-              onKeyDown={canInspect
-                ? (event) => {
-                  if (event.key === 'Enter' || event.key === ' ') {
-                    event.preventDefault()
-                    handleSelect(node, canInspect)
-                  }
-                }
-                : undefined}
-            >
+          const rowContent = (
+            <>
               {Array.from({ length: node.depth }, (_, index) => (
                 <span
                   key={`branch-${String(index)}`}
@@ -143,6 +123,31 @@ export function DelegationFlowPanel({
               {node.terminal === 'refusal' && <Tag tone="danger">{t('delegationFlow.terminal.refusal')}</Tag>}
               {node.terminal === 'lost' && <Tag tone="danger">{t('delegationFlow.terminal.lost')}</Tag>}
               {node.missing && <Tag tone="warning">{t('delegationFlow.missing')}</Tag>}
+            </>
+          )
+          return (
+            <li
+              className={cx(s['wk-delegation-flow-row'])}
+              key={node.id}
+              data-depth={node.depth}
+              data-status={node.status}
+              data-selected={canInspect && selectedId === node.id ? 'true' : undefined}
+              data-clickable={canInspect ? 'true' : undefined}
+              title={canInspect ? t('delegationFlow.openAside', { label: node.label }) : node.label}
+              onClick={onInspectNode === undefined || canInspect ? undefined : () => { handleSelect(node, false) }}
+            >
+              {canInspect ? (
+                <button
+                  type="button"
+                  className={cx(s['wk-delegation-flow-btn'])}
+                  aria-pressed={selectedId === node.id}
+                  aria-label={t('delegationFlow.openAside', { label: node.label })}
+                  title={t('delegationFlow.openAside', { label: node.label })}
+                  onClick={() => { handleSelect(node, true) }}
+                >
+                  {rowContent}
+                </button>
+              ) : rowContent}
             </li>
           )
         })}

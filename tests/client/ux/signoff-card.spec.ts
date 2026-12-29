@@ -769,4 +769,35 @@ describe('BUG-1193：空本地化 displayReason 不遮住 en fallback', () => {
       host.remove()
     }
   })
+
+  it('Wave 3 UI-26: Escape collapses open <details> or ignores button focus without rejecting approval', async () => {
+    const answer = vi.fn(async () => {})
+    const { container } = mountDom(createElement(SignoffComposerCard, signoffComposerProps({
+      matched: {
+        kind: 'approval' as const,
+        key: 'approval:esc-details',
+        toolName: 'request_signoff' as const,
+        reason: '毛利线双签：年度续约（备选 A / 备选 B）',
+        answerable: true,
+        answer,
+      },
+      sessionId: 's-esc' as SessionId,
+      t: makeT(zh),
+    })))
+    const details = container.querySelector('details') as HTMLDetailsElement
+    const summary = details.querySelector('summary') as HTMLElement
+    await act(async () => { details.open = true; summary.focus() })
+    await act(async () => {
+      summary.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+    })
+    expect(details.open).toBe(false)
+    expect(answer).not.toHaveBeenCalled()
+
+    const approveBtn = [...container.querySelectorAll('button')].find(b => b.textContent?.includes(zh['signoff.approve'])) as HTMLButtonElement
+    await act(async () => { approveBtn.focus() })
+    await act(async () => {
+      approveBtn.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+    })
+    expect(answer).not.toHaveBeenCalled()
+  })
 })

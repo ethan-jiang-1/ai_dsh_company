@@ -51,6 +51,7 @@ export interface CultivationBoardStateProps {
   ) | undefined
   readonly onRefresh?: (() => void) | undefined
   readonly language: CultivationLanguage
+  readonly actionRole?: string | undefined
 }
 
 export type CultivationBoardState = ReturnType<typeof useCultivationBoard>
@@ -103,8 +104,9 @@ export function useCultivationBoard(props: CultivationBoardStateProps) {
   const openingContextId = openingContextIds.values().next().value ?? null
   const [reason, setReason] = useState('')
   const [reasonProblem, setReasonProblem] = useState<DraftProblem | null>(null)
-  /** 正在确认撤回的方法 slug（两步：先讲后果再确认）。 */
+  /** 正在确认撤回的方法 slug 与记录 id（按 id 精确锁定，避免重采纳同名 slug 命中旧已撤回记录）。 */
   const [revokingSlug, setRevokingSlug] = useState<string | null>(null)
+  const [revokingRecordId, setRevokingRecordId] = useState<string | null>(null)
   /** 刚创作提交、待高亮的记录 id。 */
   const [highlightId, setHighlightId] = useState<string | null>(null)
   /** 哪些列表被展开（默认按 {@link LIST_CAPS} 截断）。 */
@@ -132,6 +134,7 @@ export function useCultivationBoard(props: CultivationBoardStateProps) {
     setReason('')
     setReasonProblem(null)
     setRevokingSlug(null)
+    setRevokingRecordId(null)
     setOutcomes({})
     setContextOutcomes({})
     setOpeningContextIds(new Set())
@@ -208,7 +211,7 @@ export function useCultivationBoard(props: CultivationBoardStateProps) {
   }
 
   const confirmReject = async (id: string): Promise<void> => {
-    const draft = rejectLine(id, reason, lang)
+    const draft = rejectLine(id, reason, lang, props.actionRole)
     if (!draft.ok) {
       setReasonProblem(draft.problem)
       return
@@ -220,6 +223,7 @@ export function useCultivationBoard(props: CultivationBoardStateProps) {
 
   return {
     viewer,
+    actionRole: props.actionRole,
     actions,
     inbox,
     pendingIds,
@@ -227,10 +231,12 @@ export function useCultivationBoard(props: CultivationBoardStateProps) {
     rejectingId,
     expandedContexts,
     openingContextId,
+    openingContextIds,
     contextOutcomes,
     reason,
     reasonProblem,
     revokingSlug,
+    revokingRecordId,
     highlightId,
     expandedLists,
     expandedBodies,
@@ -248,6 +254,7 @@ export function useCultivationBoard(props: CultivationBoardStateProps) {
     setReason,
     setReasonProblem,
     setRevokingSlug,
+    setRevokingRecordId,
     setHighlightId,
     setExpandedBodies,
     capList,

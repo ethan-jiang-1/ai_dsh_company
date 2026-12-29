@@ -250,4 +250,24 @@ describe('cultivation-command-codec (all 12 subcommands)', () => {
     expect(decodeCultivationCommand('check --bad', OPTS)).toEqual({ ok: false, code: 'usage' })
     expect(decodeCultivationCommand('check --role=ghost', OPTS)).toEqual({ ok: false, code: 'unknown-role', detail: 'ghost' })
   })
+
+  it('Wave 3 UX-01 Path A: round-trips optional --role on adopt/reject/share and rejects unknown roles', () => {
+    const cases: readonly CultivationCommand[] = [
+      { sub: 'adopt', id: 'r-1', role: 'cfo' },
+      { sub: 'adopt', id: 'r-2', slug: 'margin-floor', role: 'vp-eng' },
+      { sub: 'reject', id: 'r-3', reason: 'too vague', role: 'cmo' },
+      { sub: 'share', id: 'r-4', publicTitle: true, role: 'coo' },
+    ]
+    for (const cmd of cases) {
+      const encoded = encodeCultivationCommand(cmd, OPTS)
+      expect(encoded.ok).toBe(true)
+      if (!encoded.ok) continue
+      const decoded = decodeCultivationCommand(encoded.line, OPTS)
+      expect(decoded).toEqual({ ok: true, command: cmd })
+    }
+    expect(encodeCultivationCommand({ sub: 'adopt', id: 'r-1', role: 'ghost' }, OPTS)).toEqual({ ok: false, code: 'unknown-role' })
+    expect(decodeCultivationCommand('adopt --role=ghost r-1', OPTS)).toEqual({ ok: false, code: 'unknown-role', detail: 'ghost' })
+    expect(decodeCultivationCommand('reject --role=ghost r-1 :: why', OPTS)).toEqual({ ok: false, code: 'unknown-role', detail: 'ghost' })
+    expect(decodeCultivationCommand('share --role=ghost r-1 on', OPTS)).toEqual({ ok: false, code: 'unknown-role', detail: 'ghost' })
+  })
 })

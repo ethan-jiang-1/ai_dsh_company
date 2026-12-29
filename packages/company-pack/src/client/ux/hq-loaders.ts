@@ -71,6 +71,8 @@ import {
   resolveBucketActionTarget,
   setBucketActionBusy,
   setVerifyBusy,
+  type BucketFeedbackScope,
+  type BucketFeedbackTone,
   type CharterLoadState,
   type CollaborationBucketActionState,
   type HqHistoryScanState,
@@ -431,7 +433,17 @@ export function useHqActionControllers({
     setRulesAction: (next: RulesActionState | ((v: RulesActionState) => RulesActionState)) => { dispatchUi({ type: 'set-rules-action', next }) },
     setRulesFeedback: (next: string | null | ((v: string | null) => string | null)) => { dispatchUi({ type: 'set-rules-feedback', next }) },
     setBucketAction: (next: CollaborationBucketActionState | ((v: CollaborationBucketActionState) => CollaborationBucketActionState)) => { dispatchUi({ type: 'set-bucket-action', next }) },
-    setBucketFeedback: (next: string | null | ((v: string | null) => string | null)) => { dispatchUi({ type: 'set-bucket-feedback', next }) },
+    setBucketFeedback: (
+      next: string | null | ((v: string | null) => string | null),
+      opts?: { readonly tone?: BucketFeedbackTone; readonly scope?: BucketFeedbackScope },
+    ) => {
+      dispatchUi({
+        type: 'set-bucket-feedback',
+        next,
+        ...(opts?.tone === undefined ? {} : { tone: opts.tone }),
+        ...(opts?.scope === undefined ? {} : { scope: opts.scope }),
+      })
+    },
   }), [dispatchUi])
 
   useEffect(() => {
@@ -532,6 +544,7 @@ export function useHqActionControllers({
     key: string,
     command: string,
     explicitTargetSessionId?: SessionId,
+    scope: 'overview' | 'cultivation' = 'overview',
   ): Promise<Awaited<ReturnType<ReturnType<CultivationActionsFactory>['run']>> | undefined> => {
     const target = resolveBucketActionTarget({
       mode: viewerMode,
@@ -540,7 +553,9 @@ export function useHqActionControllers({
       explicitTargetSessionId,
     })
     if (!target.ok) {
-      if (target.reason === 'need-self-session') setters.setBucketFeedback(t('toast.cultivationNeedSession'))
+      if (target.reason === 'need-self-session') {
+        setters.setBucketFeedback(t('toast.cultivationNeedSession'), { tone: 'error', scope })
+      }
       return undefined
     }
     if (bucketBusyRef.current || bucketBusyKey !== null) return undefined
@@ -553,7 +568,7 @@ export function useHqActionControllers({
       return !mountedRef.current || !isCurrentScopeEpoch(scopeEpochRef.current, capturedEpoch) ? undefined : outcome
     } catch (error) {
       if (mountedRef.current && isCurrentScopeEpoch(scopeEpochRef.current, capturedEpoch)) {
-        setters.setBucketFeedback(error instanceof Error ? error.message : String(error))
+        setters.setBucketFeedback(error instanceof Error ? error.message : String(error), { tone: 'error', scope })
       }
       return undefined
     } finally {
@@ -570,37 +585,40 @@ export function useHqActionControllers({
     if (text === '') return
     const lang = t('meta.language') === 'en' ? 'en' : 'zh'
     const draft = dutyCorrectLine(consultId, text, lang)
-    if (!draft.ok) { setters.setBucketFeedback(resolveDraftProblem(draft.problem, lang)); return }
+    if (!draft.ok) {
+      setters.setBucketFeedback(resolveDraftProblem(draft.problem, lang), { tone: 'error', scope: 'overview' })
+      return
+    }
     const outcome = await runBucketAction(`correct:${consultId}`, draft.line)
     if (outcome === undefined) return
-    if (!outcome.ok) { setters.setBucketFeedback(outcome.text); return }
+    if (!outcome.ok) { setters.setBucketFeedback(outcome.text, { tone: 'error', scope: 'overview' }); return }
     setters.setBucketAction(cur => clearCompletedBucketAction(cur, { kind: 'correcting', consultId }))
-    setters.setBucketFeedback(t('hq.fourBuckets.correctSent'))
+    setters.setBucketFeedback(t('hq.fourBuckets.correctSent'), { tone: 'info', scope: 'overview' })
     setters.setInterfaceRefreshTick(v => v + 1)
   }, [bucketAction, bucketBusyKey, primaryId, runBucketAction, setters, t])
 
   const handleSuggestionAdopt = useCallback(async (recordId: string): Promise<void> => {
     const target = resolveBucketActionTarget({ mode: viewerMode, selfSessionId, primaryId })
-    if (!target.ok) { setters.setBucketFeedback(t('toast.cultivationNeedSession')); return }
+    if (!target.ok) { setters.setBucketFeedback(t('toast.cultivationNeedSession'), { tone: 'error', scope: 'overview' }); return }
     const lang = t('meta.language') === 'en' ? 'en' : 'zh'
     const draft = adoptLine(recordId, lang)
-    if (!draft.ok) { setters.setBucketFeedback(resolveDraftProblem(draft.problem, lang)); return }
+    if (!draft.ok) { setters.setBucketFeedback(resolveDraftProblem(draft.problem, lang), { tone: 'error', scope: 'overview' }); return }
     const outcome = await runBucketAction(`adopt:${recordId}`, draft.line, target.sessionId)
     if (outcome === undefined) return
-    setters.setBucketFeedback(outcome.text)
+    setters.setBucketFeedback(outcome.text, { tone: outcome.ok ? 'info' : 'error', scope: 'overview' })
     if (outcome.ok) setters.setInterfaceRefreshTick(v => v + 1)
   }, [primaryId, runBucketAction, selfSessionId, setters, t, viewerMode])
 
   const handleSuggestionReject = useCallback(async (recordId: string): Promise<void> => {
     if (bucketBusyRef.current || bucketBusyKey !== null) return
     const target = resolveBucketActionTarget({ mode: viewerMode, selfSessionId, primaryId })
-    if (!target.ok) { setters.setBucketFeedback(t('toast.cultivationNeedSession')); return }
+    if (!target.ok) { setters.setBucketFeedback(t('toast.cultivationNeedSession'), { tone: 'error', scope: 'overview' }); return }
     const lang = t('meta.language') === 'en' ? 'en' : 'zh'
     const draft = rejectLine(recordId, bucketAction.kind === 'rejecting' ? bucketAction.draft : '', lang)
-    if (!draft.ok) { setters.setBucketFeedback(draft.problem.message); return }
+    if (!draft.ok) { setters.setBucketFeedback(draft.problem.message, { tone: 'error', scope: 'overview' }); return }
     const outcome = await runBucketAction(`reject:${recordId}`, draft.line, target.sessionId)
     if (outcome === undefined) return
-    if (!outcome.ok) { setters.setBucketFeedback(outcome.text); return }
+    if (!outcome.ok) { setters.setBucketFeedback(outcome.text, { tone: 'error', scope: 'overview' }); return }
     setters.setBucketAction(cur => clearCompletedBucketAction(cur, { kind: 'rejecting', suggestionId: recordId }))
     setters.setInterfaceRefreshTick(v => v + 1)
   }, [bucketAction, bucketBusyKey, primaryId, runBucketAction, selfSessionId, setters, t, viewerMode])
@@ -619,19 +637,22 @@ export function useHqActionControllers({
       ...(slug === '' ? {} : { deliverableSlug: slug }),
     })
     if (!encoded.ok) {
-      setters.setBucketFeedback(encoded.code === 'invalid-slug' ? t('hq.requestSignoff.invalidSlug') : t('hq.requestSignoff.invalidLine'))
+      setters.setBucketFeedback(
+        encoded.code === 'invalid-slug' ? t('hq.requestSignoff.invalidSlug') : t('hq.requestSignoff.invalidLine'),
+        { tone: 'error', scope: 'cultivation' },
+      )
       return
     }
-    const outcome = await runBucketAction(`signoff:${roleId}`, encoded.line)
+    const outcome = await runBucketAction(`signoff:${roleId}`, encoded.line, undefined, 'cultivation')
     if (outcome === undefined) return
-    setters.setBucketFeedback(outcome.text)
+    setters.setBucketFeedback(outcome.text, { tone: outcome.ok ? 'info' : 'error', scope: 'cultivation' })
     if (outcome.ok) setters.setBucketAction(cur => clearCompletedBucketAction(cur, { kind: 'requesting-signoff', role: roleId }))
   }, [bucketAction, bucketBusyKey, primaryId, runBucketAction, setters, t])
 
   const handleTogglePulse = useCallback(async (enabled: boolean): Promise<void> => {
     const outcome = await runBucketAction('pulse-toggle', `/company-settings ${encodeSettingsCommand({ kind: 'pulse', enabled })}`)
     if (outcome === undefined) return
-    setters.setBucketFeedback(outcome.text)
+    setters.setBucketFeedback(outcome.text, { tone: outcome.ok ? 'info' : 'error', scope: 'overview' })
     if (outcome.ok) setters.setInterfaceRefreshTick(v => v + 1)
   }, [runBucketAction, setters])
 

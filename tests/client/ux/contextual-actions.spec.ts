@@ -470,7 +470,8 @@ describe('DeliverableFinalDocActions & AssistantCultivateAction', () => {
       openCult?.({ sessionId: 'sub-vp', parentSessionId: 'lead-ceo', mode: 'continuable', roleId: 'vp-eng', messageId: 'msg-vp-2' })
       composeIntentStore.reportOutcome?.({ id: composeIntentStore.get()!.id, ok: true, messageId: 'msg-vp-2' })
       expect(getToast()?.tone).toBe('success')
-      expect(getToast()?.text).toContain('msg-vp-2')
+      expect(getToast()?.text).toBe(zh['toast.cultivationDraftReady'])
+      expect(getToast()?.text).not.toContain('msg-vp-2')
 
       // 同步失败（已挂载 CultivationCompose 消费 intent 时当场 reportOutcome）同样不得丢失 Toast
       const offSync = composeIntentStore.subscribe(() => {

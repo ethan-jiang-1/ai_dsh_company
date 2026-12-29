@@ -416,3 +416,28 @@ export function contextSessionLabel(
   if (row.role === undefined) return row.title
   return row.member ? cultivationCopyFor(language).memberBadge(row.role) : roleLabel(row.role)
 }
+
+/** 去重拼接背景卡片副标题（角色 / 子标题段 / 轮次），避免大小写重复段与多余分隔符。 */
+export function formatContextMeta(
+  role: string | undefined,
+  subtitle: string | undefined,
+  turnLabel: string | undefined,
+  roleLabel: (role: string) => string = defaultRoleLabel,
+): string {
+  const rawParts = [
+    role === undefined ? '' : roleLabel(role),
+    ...(subtitle === undefined ? [] : subtitle.split(/\s*·\s*/)),
+    turnLabel ?? '',
+  ]
+  const seen = new Set<string>()
+  return rawParts
+    .map(part => part.trim())
+    .filter((part) => {
+      if (part === '') return false
+      const key = part.toLowerCase()
+      if (seen.has(key)) return false
+      seen.add(key)
+      return true
+    })
+    .join(' · ')
+}

@@ -382,4 +382,36 @@ describe('2B-1 host seat gate + /cultivation share + interface.md', () => {
     expect(res.kind).toBe('success')
     expect(res.text).toContain('collaboration inbox')
   })
+
+  it('Wave 3 UX-01 Path A: local adopt/reject/share --role=<target> works while remote seat gate fails closed', async () => {
+    const local = setup({ multiNode: false })
+    const s1 = await local.run('ceo', 'suggest cfo Check burn :: Detail')
+    const id1 = /20\d{6}-[a-z0-9-]+/.exec(s1.text)?.[0]
+    expect(id1).toBeDefined()
+    const adoptLocal = await local.run('ceo', `adopt --role=cfo ${id1!}`)
+    expect(adoptLocal.kind).toBe('success')
+    const shareLocal = await local.run('ceo', `share --role=cfo ${id1!} on`)
+    expect(shareLocal.kind).toBe('success')
+
+    const s2 = await local.run('ceo', 'suggest cfo Second rule :: Detail')
+    const id2 = /20\d{6}-[a-z0-9-]+/.exec(s2.text)?.[0]
+    expect(id2).toBeDefined()
+    const rejectLocal = await local.run('ceo', `reject --role=cfo ${id2!} :: Not now`)
+    expect(rejectLocal.kind).toBe('success')
+
+    const remote = setup({ multiNode: true, self: 'ceo' })
+    const remoteRecords = join(remote.workspace, '.dsh-company', 'cultivation', 'records')
+    const rid = nodeCultivationStorage.writeRecord(remoteRecords, {
+      kind: 'suggestion',
+      targetRole: 'cfo',
+      proposerRole: 'ceo',
+      proposerKind: 'human',
+      source: 'test',
+      expectation: 'Remote guarded',
+      body: 'Body',
+    })
+    expect((await remote.run('ceo', `adopt --role=cfo ${rid}`)).kind).toBe('error')
+    expect((await remote.run('ceo', `reject --role=cfo ${rid} :: Nope`)).kind).toBe('error')
+    expect((await remote.run('ceo', `share --role=cfo ${rid} on`)).kind).toBe('error')
+  })
 })

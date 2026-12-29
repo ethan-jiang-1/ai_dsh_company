@@ -40,6 +40,9 @@ export interface CultivationBoardProps {
   readonly composeIntentStore?: ComposeIntentStore | undefined
   readonly defaultCollapseJournal?: boolean | undefined
   readonly readOnlyRole?: boolean | undefined
+  readonly actionRole?: string | undefined
+  readonly callerRole?: string | undefined
+  readonly composeKey?: string | undefined
 }
 
 /** 成品目录页签注入面。 */

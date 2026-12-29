@@ -32,6 +32,8 @@ import {
 } from '../contract/cultivation-actions.ts'
 import type { ComposeIntentStore, ComposeIntentTarget } from '../contract/compose-intent-store.ts'
 import { extractDeliverableRelativePath, extractDeliverableTarget } from '../contract/deliverables-focus-store.ts'
+import roleBadgeCss from '../contract/RoleBadge.module.css'
+import { formatContextMeta } from '../contract/cultivation-context-data.ts'
 import { CultivationContextPicker, type ContextPickerPick } from './CultivationContextPicker.tsx'
 import type { ContextDeliverableRow, ContextSessionRow, CultivationContextSources } from '../contract/cultivation-context-data.ts'
 import { cx } from '../contract/cx.ts'
@@ -53,6 +55,8 @@ export interface ComposeContextCard {
 export interface CultivationComposeProps {
   /** 当前会话角色（纠正的目标 = 它；建议不得指向它）。 */
   readonly viewerRole: string
+  /** 实际发起命令的会话角色（惰性培养专页下可能不同于 viewerRole，UX-01 方案 A）。 */
+  readonly callerRole?: string | undefined
   /** 人侧动作面（同治理按钮）。 */
   readonly actions: CultivationActions
   /** 提交成功后重读数据。 */
@@ -259,13 +263,17 @@ export function CultivationCompose(props: CultivationComposeProps) {
         ? intent.roleId
         : props.viewerRole
       setTargetRole(nextTargetRole)
+      setWork(intent.work ?? intent.sceneText ?? '')
+      setExpectation(intent.expectation ?? '')
+      setBody(intent.body ?? '')
       if (intent.filePath !== undefined) {
         const relPath = extractDeliverableRelativePath(intent.filePath)
         const slug = extractDeliverableTarget(intent.filePath) ?? intent.filePath
         const safeLabel = clipContextLabel(slug)
-        setContextState(relPath === null
-          ? { kind: 'empty' }
-          : {
+        if (relPath === null) {
+          setContextState({ kind: 'error', message: CULTIVATION_COPY.contextPathInvalid, previous: null })
+        } else {
+          setContextState({
             kind: 'ready',
             card: {
               ref: { kind: 'deliverable', ref: relPath, ...(safeLabel === '' ? {} : { label: safeLabel }) },
@@ -273,6 +281,7 @@ export function CultivationCompose(props: CultivationComposeProps) {
               excerpt: relPath,
             },
           })
+        }
         return
       }
       setContextState({ kind: 'empty' })
@@ -338,9 +347,19 @@ export function CultivationCompose(props: CultivationComposeProps) {
     }
     applyIntent()
     return store.subscribe(applyIntent)
-  }, [props.intentStore, props.viewerRole, props.intentScope, sources, currentSessionId, pickSession, CULTIVATION_COPY.contextCwdUnknown])
+  }, [
+    props.intentStore,
+    props.viewerRole,
+    props.intentScope,
+    sources,
+    currentSessionId,
+    pickSession,
+    CULTIVATION_COPY.contextCwdUnknown,
+    CULTIVATION_COPY.contextPathInvalid,
+  ])
   // 纠正/建议由目标角色推导：人先说工作，类型不是选择题。
-  const isSuggest = targetRole !== props.viewerRole
+  const effectiveCallerRole = props.callerRole ?? props.viewerRole
+  const isSuggest = targetRole !== effectiveCallerRole
 
   const resetContext = (): void => {
     seq.current += 1
@@ -415,7 +434,7 @@ export function CultivationCompose(props: CultivationComposeProps) {
     // work 是可选字段：空串 = 没填（不是"填了但为空"），不触发必填校验。
     const workText = work.trim() === '' ? undefined : work
     const draft = isSuggest
-      ? suggestLine(targetRole, expectation, body, props.viewerRole, token, workText, lang)
+      ? suggestLine(targetRole, expectation, body, effectiveCallerRole, token, workText, lang)
       : correctLine(expectation, body, token, workText, lang)
     if (!draft.ok) {
       setProblem(draft.problem)
@@ -469,6 +488,7 @@ export function CultivationCompose(props: CultivationComposeProps) {
                 className={cx(s['wk-cultivation-body-input'])}
                 value={work}
                 rows={2}
+                disabled={pending}
                 placeholder={CULTIVATION_COPY.workPlaceholder}
                 onChange={(event) => { setWork(event.target.value); setProblem(null) }}
               />
@@ -477,6 +497,7 @@ export function CultivationCompose(props: CultivationComposeProps) {
               <span className={cx(primitivesCss['wk-meta'])}>{CULTIVATION_COPY.expectationLabel}</span>
               <Input
                 value={expectation}
+                disabled={pending}
                 placeholder={CULTIVATION_COPY.expectationPlaceholder}
                 onChange={(event) => { setExpectation(event.target.value); setProblem(null) }}
               />
@@ -489,8 +510,10 @@ export function CultivationCompose(props: CultivationComposeProps) {
                     key={role}
                     active={role === targetRole}
                     aria-pressed={role === targetRole}
+                    disabled={pending}
                     onClick={() => { setTargetRole(role); setProblem(null) }}
                   >
+                    <span className={cx(roleBadgeCss['wk-role-dot'])} data-wk-role={role} aria-hidden="true" />
                     {roleLabel(role)}
                   </Pill>
                 ))}
@@ -505,6 +528,7 @@ export function CultivationCompose(props: CultivationComposeProps) {
                 className={cx(s['wk-cultivation-body-input'])}
                 value={body}
                 rows={4}
+                disabled={pending}
                 onChange={(event) => { setBody(event.target.value); setProblem(null) }}
               />
               <span className={cx(primitivesCss['wk-meta'], s['wk-cultivation-hint'])}>
@@ -515,8 +539,8 @@ export function CultivationCompose(props: CultivationComposeProps) {
               <div className={cx(s['wk-cultivation-context'])}>
                 <div className={cx(s['wk-cultivation-context-head'])}>
                   <span className={cx(primitivesCss['wk-meta'])}>{CULTIVATION_COPY.contextLabel}</span>
-                  {context === null && contextStatus === 'idle' && (
-                    <Button size="sm" aria-expanded={pickerOpen} aria-controls={pickerOpen ? pickerId : undefined}
+                  {context === null && contextStatus === 'idle' && contextProblem === null && (
+                    <Button size="sm" disabled={pending} aria-expanded={pickerOpen} aria-controls={pickerOpen ? pickerId : undefined}
                       onClick={(event) => { togglePicker(event.currentTarget) }}>
                       {CULTIVATION_COPY.contextAdd}
                     </Button>
@@ -526,7 +550,7 @@ export function CultivationCompose(props: CultivationComposeProps) {
                 {contextProblem !== null && (
                   <div className={cx(primitivesCss['wk-meta'], s['wk-cultivation-problem'])}>
                     {contextProblem}
-                    <Button size="sm" variant="ghost" aria-expanded={pickerOpen}
+                    <Button size="sm" variant="ghost" disabled={pending} aria-expanded={pickerOpen}
                       onClick={(event) => { togglePicker(event.currentTarget) }}>{CULTIVATION_COPY.contextAdd}</Button>
                   </div>
                 )}
@@ -538,11 +562,12 @@ export function CultivationCompose(props: CultivationComposeProps) {
                       <div className={cx(s['wk-cultivation-context-card-head'])}>
                         <strong>{context.title}</strong>
                         <span className={cx(primitivesCss['wk-meta'])}>
-                          {[
-                            context.role === undefined ? '' : roleLabel(context.role),
-                            context.subtitle === undefined ? '' : context.subtitle,
-                            context.turn === undefined ? '' : CULTIVATION_COPY.composeTurn(context.turn),
-                          ].filter(part => part !== '').join(' · ')}
+                          {formatContextMeta(
+                            context.role,
+                            context.subtitle,
+                            context.turn === undefined ? undefined : CULTIVATION_COPY.composeTurn(context.turn),
+                            roleLabel,
+                          )}
                         </span>
                       </div>
                       <div className={cx(s['wk-cultivation-context-excerpt'])} style={{ whiteSpace: 'pre-wrap' }}>
@@ -561,10 +586,10 @@ export function CultivationCompose(props: CultivationComposeProps) {
                             {expanded ? CULTIVATION_COPY.contextCollapse : CULTIVATION_COPY.contextExpand}
                           </Button>
                         )}
-                        <Button size="sm" variant="ghost" aria-expanded={pickerOpen} onClick={(event) => { togglePicker(event.currentTarget) }}>
+                        <Button size="sm" variant="ghost" disabled={pending} aria-expanded={pickerOpen} onClick={(event) => { togglePicker(event.currentTarget) }}>
                           {CULTIVATION_COPY.contextChange}
                         </Button>
-                        <Button size="sm" variant="ghost" onClick={removeContext}>{CULTIVATION_COPY.contextRemove}</Button>
+                        <Button size="sm" variant="ghost" disabled={pending} onClick={removeContext}>{CULTIVATION_COPY.contextRemove}</Button>
                       </div>
                     </div>
                   )

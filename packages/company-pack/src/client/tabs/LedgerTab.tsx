@@ -13,7 +13,7 @@ import { LEDGER_KIND_CANONICAL, ledgerStats, parseMotionLedger } from '../../lib
 import { StateNote } from './company-panels.tsx'
 import { PanelFrame, type PanelFrameProps } from '../contract/PanelFrame.tsx'
 import { useLeadCompanySessionPulse, useWorkspaceText } from '../contract/workspace-text.ts'
-import { ledgerInline } from '../contract/ledger-helpers.tsx'
+import { compareLedgerDateDesc, ledgerInline } from '../contract/ledger-helpers.tsx'
 import type { LedgerTabInjected, LedgerTabProps } from '../contract/hq-views.ts'
 import { defaultCompanyT, type CompanyKey, type CompanyT } from '../locales.ts'
 import { cx } from '../contract/cx.ts'
@@ -120,9 +120,10 @@ export function LedgerTab(props: LedgerTabProps) {
     setQuery('')
   }, [props.sessionId])
   const pulse = useLeadCompanySessionPulse(props.sessionId, props.useProjection, props.useSessions, props.leadOf)
-  const { state } = useWorkspaceText(props.readLedger, props.sessionId, { refreshMs: REFRESH_MS, invalidationKey: pulse?.revision })
+  const { state, reload } = useWorkspaceText(props.readLedger, props.sessionId, { refreshMs: REFRESH_MS, invalidationKey: pulse?.revision })
   const parsed = state.status === 'ready' ? parseMotionLedger(state.text) : null
-  const allRows = parsed === null ? null : [...parsed.rows]
+  // UI-17：与成品/高管档案同口径按 YYYY-MM-DD 降序（最新在前，无日期/date-pending 垫底）。
+  const allRows = parsed === null ? null : [...parsed.rows].sort(compareLedgerDateDesc)
   const trimmedQuery = query.trim().toLowerCase()
   const rows = allRows === null || trimmedQuery === ''
     ? allRows
@@ -145,7 +146,16 @@ export function LedgerTab(props: LedgerTabProps) {
       compact={props.compact === true}
       refreshLabel={pulse !== undefined ? t('panel.projected') : t('ledger.refresh', { seconds: REFRESH_MS / 1000 })}
     >
-      {error !== null && <div className={cx(primitivesCss['wk-error'])}>{error}</div>}
+      {error !== null && (
+        <div className={cx(primitivesCss['wk-error'])}>
+          <span>{error}</span>
+          {state.status === 'unreadable' ? (
+            <Button size="sm" variant="outline" data-ledger-retry="" onClick={reload}>
+              {t('common.retry')}
+            </Button>
+          ) : null}
+        </div>
+      )}
       {/* 表头不符必须可见（BUG-311）：否则「共 0 场」会被读成「台账是空的」。 */}
       {parsed !== null && !parsed.headerOk && <div className={cx(primitivesCss['wk-error'])}>{t('ledger.headerMismatch')}</div>}
       {/* 坏行必须可见（BUG-303）：4 行文件声称 2 场动议 = 台账少报。 */}
@@ -155,7 +165,16 @@ export function LedgerTab(props: LedgerTabProps) {
       {stats !== null && stats.total > 0 && (
         <>
           <div className={cx(primitivesCss['wk-meta'])} aria-label={t('ledger.statsAria')}>
-            {t('ledger.stats', { total: stats.total, finals: stats.finals, untimed: stats.untimed })}
+            {t(
+              stats.total === 1 && stats.finals === 1
+                ? 'ledger.statsOneOne'
+                : stats.total === 1
+                  ? 'ledger.statsOne'
+                  : stats.finals === 1
+                    ? 'ledger.statsFinalOne'
+                    : 'ledger.stats',
+              { total: stats.total, finals: stats.finals },
+            )}
           </div>
           <div className={cx(s['wk-search-bar'])}>
             <Input
@@ -211,6 +230,11 @@ export function LedgerTab(props: LedgerTabProps) {
       <details className={cx(primitivesCss['wk-diag-details'])}>
         <summary>{t('ledger.maintainSummary')}</summary>
         <div className={cx(primitivesCss['wk-meta'])}>{t('ledger.maintain')}</div>
+        {stats !== null && stats.untimed > 0 ? (
+          <div className={cx(primitivesCss['wk-meta'])} data-ledger-untimed-note="">
+            {t('ledger.untimedNote', { untimed: stats.untimed })}
+          </div>
+        ) : null}
       </details>
     </PanelFrame>
   )

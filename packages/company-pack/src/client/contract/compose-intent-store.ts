@@ -14,6 +14,10 @@ export interface ComposeIntent {
   readonly roleId?: string
   readonly messageId?: string
   readonly filePath?: string
+  readonly expectation?: string
+  readonly body?: string
+  readonly work?: string
+  readonly sceneText?: string
   readonly target?: ComposeIntentTarget
 }
 
@@ -21,16 +25,10 @@ export type ComposeIntentOutcome =
   | { readonly id: number; readonly ok: true; readonly messageId?: string }
   | { readonly id: number; readonly ok: false; readonly messageId?: string; readonly problem: string }
 
+export type ComposeIntentPayload = Omit<ComposeIntent, 'id'>
+
 export interface ComposeIntentStore {
-  publish(context?: {
-    readonly sessionId?: string
-    readonly parentSessionId?: string
-    readonly mode?: 'continuable' | 'one-shot' | 'unknown'
-    readonly roleId?: string
-    readonly messageId?: string
-    readonly filePath?: string
-    readonly target?: ComposeIntentTarget
-  }): ComposeIntent
+  publish(context?: ComposeIntentPayload): ComposeIntent
   get(): ComposeIntent | null
   peekNextId?(): number
   consume(id: number): void
@@ -60,6 +58,10 @@ export function createComposeIntentStore(): ComposeIntentStore {
       const roleId = cleanText(context?.roleId)
       const messageId = cleanText(context?.messageId)
       const filePath = cleanText(context?.filePath)
+      const expectation = cleanText(context?.expectation)
+      const body = cleanText(context?.body)
+      const work = cleanText(context?.work)
+      const sceneText = cleanText(context?.sceneText)
       const next: ComposeIntent = {
         id: ++seq,
         ...(sessionId === undefined ? {} : { sessionId }),
@@ -68,6 +70,10 @@ export function createComposeIntentStore(): ComposeIntentStore {
         ...(roleId === undefined ? {} : { roleId }),
         ...(messageId === undefined ? {} : { messageId }),
         ...(filePath === undefined ? {} : { filePath }),
+        ...(expectation === undefined ? {} : { expectation }),
+        ...(body === undefined ? {} : { body }),
+        ...(work === undefined ? {} : { work }),
+        ...(sceneText === undefined ? {} : { sceneText }),
         ...(context?.target === undefined ? {} : { target: context.target }),
       }
       current = next

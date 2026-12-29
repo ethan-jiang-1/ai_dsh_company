@@ -8,6 +8,7 @@ import type { CompanyKey } from '../locales.ts'
 import { COMPANY_NS } from '../locales.ts'
 import { warnUnlessAbort } from '../../lib/shared/error-message.ts'
 import { cx } from '../contract/cx.ts'
+import { isFloatingPaneInfo } from '../contract/PanelFrame.tsx'
 import { ledgerInline } from '../contract/ledger-helpers.tsx'
 import primitivesCss from '../contract/primitives.module.css'
 import uxSharedCss from './ux-shared.module.css'
@@ -18,7 +19,8 @@ import { emptyBounded } from '../../lib/shared/bounded.ts'
 import { collectPendingSources } from '../../lib/presence/pending-sources.ts'
 import { catalogResultLabel, catalogTypeLabel, resultTone } from '../contract/deliverables-index.ts'
 import { companyMarkdownLabels } from '../contract/resource-addresses.ts'
-import { normalizeMotionDir, motionSlugBase, extractDraftCitations, findCitedExcerpt, formatBusinessBrief, type CompanyMotionDraftEntry, type MotionDraftCitation, type CompanyMotionResourceData, type MotionCheckKind, type MotionCheckOutcome } from '../contract/motion-resource-text.ts'
+import { normalizeMotionDir, motionSlugBase, motionSlugMatches, extractDraftCitations, findCitedExcerpt, formatBusinessBrief, type CompanyMotionDraftEntry, type MotionDraftCitation, type CompanyMotionResourceData, type MotionCheckKind, type MotionCheckOutcome } from '../contract/motion-resource-text.ts'
+import type { MotionCheckIntentStore } from '../contract/motion-check-intent-store.ts'
 
 export interface MotionDossierInjected {
   readonly openFinal: (sessionId: SessionId, path: string) => void
@@ -28,6 +30,8 @@ export interface MotionDossierInjected {
   readonly requestRevision?: ((sessionId: SessionId, prompt: string) => void) | undefined
   readonly onCopyBrief?: ((text: string) => Promise<void> | void) | undefined
   readonly reloadResource?: ((address: string, signal: AbortSignal) => Promise<ResourceSnapshot<CompanyMotionResourceData>>) | undefined
+  readonly motionCheckIntentStore?: MotionCheckIntentStore | undefined
+  readonly closeRightbar?: (() => void) | undefined
 }
 
 export type MotionDossierTabProps =
@@ -58,6 +62,8 @@ export function MotionDossierTab({
   requestRevision,
   onCopyBrief,
   reloadResource,
+  motionCheckIntentStore,
+  closeRightbar,
   t,
 }: MotionDossierTabProps): ReactNode {
   const info = useTabInfo()
@@ -72,6 +78,7 @@ export function MotionDossierTab({
   const [loadingDraftPath, setLoadingDraftPath] = useState<string | null>(null)
   const [activeCitation, setActiveCitation] = useState<MotionDraftCitation | null>(null)
   const [copyFeedback, setCopyFeedback] = useState<'idle' | 'copied' | 'failed'>('idle')
+  const [intentTick, setIntentTick] = useState(0)
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const draftCacheRef = useRef<Readonly<Record<string, string | null>>>({})
   const failedDraftPathsRef = useRef<Set<string>>(new Set())
@@ -202,6 +209,48 @@ export function MotionDossierTab({
     return () => { controller.abort() }
   }, [activeDocPath, data, readDraftPreview, refreshTick, mountedRef])
 
+  const executeUnifiedCheck = useCallback((targetSessionId: SessionId, checkDirArg: string, isArchivedArg: boolean) => {
+    if (typeof runCheck !== 'function' || runningCheck !== null || isArchivedArg) return
+    const runId = ++runSeqRef.current
+    setRunningCheck('all')
+    setUnifiedChecks(null)
+    void (async () => {
+      const results: UnifiedCheckItem[] = []
+      for (const item of MOTION_CHECKS) {
+        try {
+          const outcome = await runCheck(targetSessionId, item.kind, checkDirArg)
+          results.push({ kind: item.kind, outcome })
+        } catch (error) {
+          results.push({
+            kind: item.kind,
+            outcome: { ok: false, text: error instanceof Error ? error.message : String(error) },
+          })
+        }
+        if (!mountedRef.current || runId !== runSeqRef.current) return
+      }
+      setUnifiedChecks(results)
+      const firstFail = results.find(entry => !entry.outcome.ok)
+      const lead = firstFail ?? results.at(-1)
+      if (lead !== undefined) setCheckState(lead)
+      setRunningCheck(null)
+    })()
+  }, [runCheck, runningCheck, mountedRef])
+
+  useEffect(() => {
+    if (motionCheckIntentStore === undefined) return
+    return motionCheckIntentStore.subscribe(() => { setIntentTick(tick => tick + 1) })
+  }, [motionCheckIntentStore])
+
+  useEffect(() => {
+    if (motionCheckIntentStore === undefined || data === undefined || runCheck === undefined) return
+    if (data.archived === true || runningCheck !== null) return
+    const intent = motionCheckIntentStore.get()
+    if (intent === null) return
+    if (data.sessionId !== intent.sessionId || !motionSlugMatches(data.slug, intent.slug)) return
+    motionCheckIntentStore.consume(intent.id)
+    executeUnifiedCheck(data.sessionId, normalizeMotionDir(data.dir, data.slug), false)
+  }, [motionCheckIntentStore, intentTick, data, runCheck, runningCheck, executeUnifiedCheck])
+
   if (snap.status === 'loading' || snap.status === 'none') {
     return (
       <div className={cx(s['wk-resource-pane'])} data-company-resource="motion">
@@ -243,30 +292,7 @@ export function MotionDossierTab({
   }
 
   const triggerUnifiedCheck = (): void => {
-    if (typeof runCheck !== 'function' || runningCheck !== null || isArchived) return
-    const runId = ++runSeqRef.current
-    setRunningCheck('all')
-    setUnifiedChecks(null)
-    void (async () => {
-      const results: UnifiedCheckItem[] = []
-      for (const item of MOTION_CHECKS) {
-        try {
-          const outcome = await runCheck(data.sessionId, item.kind, checkDir)
-          results.push({ kind: item.kind, outcome })
-        } catch (error) {
-          results.push({
-            kind: item.kind,
-            outcome: { ok: false, text: error instanceof Error ? error.message : String(error) },
-          })
-        }
-        if (!mountedRef.current || runId !== runSeqRef.current) return
-      }
-      setUnifiedChecks(results)
-      const firstFail = results.find(entry => !entry.outcome.ok)
-      const lead = firstFail ?? results.at(-1)
-      if (lead !== undefined) setCheckState(lead)
-      setRunningCheck(null)
-    })()
+    executeUnifiedCheck(data.sessionId, checkDir, isArchived)
   }
 
   const handleCopyBrief = (): void => {
@@ -315,7 +341,9 @@ export function MotionDossierTab({
   const currentPreviewText = activeDoc === 'final'
     ? data.finalPreview
     : (draftCache[activeDoc.path] ?? null)
-  const citedExcerpt = activeCitation !== null && activeDoc !== 'final' && activeDoc.path === activeCitation.draftPath
+  // UX-17：仅在引用带显式 section 时渲染高亮摘录（无 section 不再重复渲染整份草稿），且用 MarkdownText 呈现。
+  const hasCitationSection = activeCitation?.section !== undefined && activeCitation.section.trim() !== ''
+  const citedExcerpt = hasCitationSection && activeDoc !== 'final' && activeDoc.path === activeCitation.draftPath
     ? findCitedExcerpt(currentPreviewText, activeCitation.section)
     : null
   const unifiedAllPassed = unifiedChecks !== null && unifiedChecks.every(item => item.outcome.ok)
@@ -329,6 +357,12 @@ export function MotionDossierTab({
             {data.result !== '' ? <Tag tone={resultTone(data.result)}>{catalogResultLabel(data.result, t)}</Tag> : null}
             {data.presented === true ? <Tag tone="success">{t('resource.motion.presented')}</Tag> : null}
             {data.presented === false ? <Tag tone="warning">{t('resource.motion.notPresented')}</Tag> : null}
+            {isArchived ? <span data-motion-archived-badge=""><Tag tone="outline">{t('resource.motion.archivedReadOnly')}</Tag></span> : null}
+            {!isFloatingPaneInfo(info) && info.sidebar.fullscreen && closeRightbar !== undefined ? (
+              <Button size="sm" variant="outline" data-company-narrow-close="" onClick={closeRightbar}>
+                {t('layout.closeRightbar')}
+              </Button>
+            ) : null}
           </div>
         </div>
         {data.summary !== '' ? (
@@ -370,6 +404,7 @@ export function MotionDossierTab({
               size="sm"
               variant="outline"
               disabled={isArchived || runningCheck !== null}
+              title={isArchived ? t('resource.motion.archivedChecksNote') : undefined}
               data-motion-unified-check=""
               onClick={triggerUnifiedCheck}
             >
@@ -485,6 +520,7 @@ export function MotionDossierTab({
                 key={citation.id}
                 size="sm"
                 variant={activeCitation?.id === citation.id ? 'primary' : 'outline'}
+                title={t('resource.motion.citationTooltip', { name: citation.draftName })}
                 data-motion-citation={citation.draftName}
                 onClick={() => { handleSelectCitation(citation) }}
               >
@@ -516,39 +552,63 @@ export function MotionDossierTab({
               </Button>
               {data.drafts.map((draft) => {
                 const isSelected = activeDoc !== 'final' && activeDoc.path === draft.path
+                const openLabel = t('resource.motion.openDraftTab', { name: draft.name })
                 return (
-                  <Button
-                    key={`view:${draft.path}`}
-                    size="sm"
-                    variant={isSelected ? 'primary' : 'ghost'}
-                    aria-pressed={isSelected}
-                    data-motion-view-doc={draft.name}
-                    onClick={() => { setSelectedDoc(draft); setActiveCitation(null) }}
-                  >
-                    {draft.name}
-                  </Button>
+                  <span key={draft.path} className={cx(s['wk-resource-draft-chip'])}>
+                    <Button
+                      size="sm"
+                      variant={isSelected ? 'primary' : 'ghost'}
+                      aria-pressed={isSelected}
+                      data-motion-view-doc={draft.name}
+                      onClick={() => { setSelectedDoc(draft); setActiveCitation(null) }}
+                    >
+                      {draft.name}
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className={cx(s['wk-resource-draft-open'])}
+                      data-motion-draft={draft.name}
+                      aria-label={openLabel}
+                      title={openLabel}
+                      onClick={() => { openFinal(data.sessionId, draft.path) }}
+                    >
+                      <svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                        <path d="M9.5 2.5H13.5V6.5" stroke="currentColor" strokeWidth="1.35" strokeLinecap="round" strokeLinejoin="round" />
+                        <path d="M13.2 2.8L7.5 8.5" stroke="currentColor" strokeWidth="1.35" strokeLinecap="round" />
+                        <path
+                          d="M12.5 9.5V12.5A1 1 0 0 1 11.5 13.5H3.5A1 1 0 0 1 2.5 12.5V4.5A1 1 0 0 1 3.5 3.5H6.5"
+                          stroke="currentColor"
+                          strokeWidth="1.35"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        />
+                      </svg>
+                    </Button>
+                  </span>
                 )
               })}
             </div>
-          ) : null}
-          <div className={cx(s['wk-resource-drafts'])}>
-            {data.drafts.map(draft => (
-              <Button
-                key={draft.path}
-                size="sm"
-                variant="outline"
-                className={cx(s['wk-resource-draft-btn'])}
-                data-motion-draft={draft.name}
-                onClick={() => { openFinal(data.sessionId, draft.path) }}
-              >
-                <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                  <path d="M4 2.5h5.5L12.5 5.5v8H4v-11Z" stroke="currentColor" strokeWidth="1.25" strokeLinejoin="round" />
-                  <path d="M9.5 2.5v3h3" stroke="currentColor" strokeWidth="1.25" strokeLinejoin="round" />
-                </svg>
-                <span>{draft.name}</span>
-              </Button>
-            ))}
-          </div>
+          ) : (
+            <div className={cx(s['wk-resource-drafts'])}>
+              {data.drafts.map(draft => (
+                <Button
+                  key={draft.path}
+                  size="sm"
+                  variant="outline"
+                  className={cx(s['wk-resource-draft-btn'])}
+                  data-motion-draft={draft.name}
+                  onClick={() => { openFinal(data.sessionId, draft.path) }}
+                >
+                  <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                    <path d="M4 2.5h5.5L12.5 5.5v8H4v-11Z" stroke="currentColor" strokeWidth="1.25" strokeLinejoin="round" />
+                    <path d="M9.5 2.5v3h3" stroke="currentColor" strokeWidth="1.25" strokeLinejoin="round" />
+                  </svg>
+                  <span>{draft.name}</span>
+                </Button>
+              ))}
+            </div>
+          )}
         </section>
       ) : null}
 
@@ -557,7 +617,9 @@ export function MotionDossierTab({
           <div className={cx(primitivesCss['wk-section-title'])}>
             {t('resource.motion.citationHighlightTitle', { label: activeCitation?.label ?? activeDocLabel })}
           </div>
-          <pre className={cx(s['wk-dossier-citation-excerpt'])}>{citedExcerpt}</pre>
+          <div className={cx(s['wk-dossier-citation-excerpt'])}>
+            <MarkdownText text={citedExcerpt} variant="compact" labels={labels} />
+          </div>
         </div>
       ) : null}
 

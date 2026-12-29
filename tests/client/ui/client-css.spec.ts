@@ -23,7 +23,7 @@ import { join } from 'node:path'
 import ts from 'typescript'
 import { describe, expect, it } from 'vitest'
 import { clearConversationPaneRoles, syncConversationPaneRole } from '../../../packages/company-pack/src/client/contract/pane-role.ts'
-import { readAllClientCss } from '../../support/client-css-sources.ts'
+import { readAllClientCss, readClientGlobalCss } from '../../support/client-css-sources.ts'
 
 const CLIENT_SRC = join(ROOT, 'packages', 'company-pack', 'src', 'client')
 const STYLES = readAllClientCss()
@@ -840,11 +840,11 @@ describe('客户端 CSS 与原语标尺反回归守卫（W1/W2）', () => {
     const css = STYLES.replace(/\/\*[\s\S]*?\*\//g, '')
     const parsed = rules(STYLES)
 
-    // BUG-588: @container (max-width: 540px) only collapses .wk-preset-header-text, NOT .wk-preset-header-label
-    const c540Match = /@container\s*\(max-width:\s*540px\)\s*\{([\s\S]*?)\n\}/.exec(css)
-    expect(c540Match, '缺少 @container (max-width: 540px) 规则').not.toBeNull()
-    expect(c540Match![1]).not.toMatch(/\.wk-preset-header-label\s*\{[^}]*display:\s*none/)
-    expect(c540Match![1]).toMatch(/\.wk-preset-header-text\s*\{[^}]*display:\s*none/)
+    // BUG-588 / Wave 1 UI-33: @container (max-width: 360px) only collapses .wk-preset-header-text, NOT .wk-preset-header-label
+    const c360Match = /@container\s*\(max-width:\s*360px\)\s*\{([\s\S]*?)\n\}/.exec(css)
+    expect(c360Match, '缺少 @container (max-width: 360px) 规则').not.toBeNull()
+    expect(c360Match![1]).not.toMatch(/\.wk-preset-header-label\s*\{[^}]*display:\s*none/)
+    expect(c360Match![1]).toMatch(/\.wk-preset-header-text\s*\{[^}]*display:\s*none/)
 
     // BUG-590: .wk-turn-tail container-type + non-wrapping action buttons + narrow container collapse
     const turnTail = parsed.find(r => r.selector === '.wk-turn-tail')
@@ -933,5 +933,74 @@ describe('客户端 CSS 与原语标尺反回归守卫（W1/W2）', () => {
     // Exercise default typeof document === 'undefined' fallback branches in pure Node environment
     syncConversationPaneRole('node-s1', 'ceo')
     clearConversationPaneRoles()
+  })
+
+  it('Wave 1 UI/CSS 防回归守卫：对比度 recipes、级联顺序、布局对齐、窄屏高度与底部 Toast', () => {
+    const parsed = rules(STYLES)
+    const stripped = STYLES.replace(/\/\*[\s\S]*?\*\//g, '')
+
+    // UI-01 / UI-43: CuratedPresetSeat description uses secondary label (not caption)
+    const presetDesc = parsed.find(r => r.selector === '.wk-preset-menu-item-desc')
+    expect(presetDesc?.body).toContain('--dsw-alias-label-secondary')
+    expect(presetDesc?.body).not.toContain('--dsw-alias-label-caption')
+
+    // UI-02: HQ badge mixes warn token with label-primary for AA contrast
+    const hqBadge = parsed.find(r => r.selector === '.wk-hq-tab-badge')
+    expect(hqBadge?.body).toContain('color-mix(')
+
+    // UI-03 / UI-41: global.css scopes AA Tag tone overrides to company surfaces
+    const globalCss = readClientGlobalCss().replace(/\/\*[\s\S]*?\*\//g, '')
+    for (const tone of ['warning', 'success', 'info', 'danger']) {
+      expect(globalCss).toMatch(new RegExp(`span\\[data-tone='${tone}'\\]\\s*\\{[^}]*color-mix\\(`))
+    }
+
+    // UI-04: .wk-empty and .wk-loading do not dim secondary text with opacity
+    const emptyRule = parsed.find(r => r.selector === '.wk-empty')
+    const loadingRule = parsed.find(r => r.selector === '.wk-loading')
+    expect(emptyRule?.body).not.toMatch(/\bopacity\s*:/)
+    expect(loadingRule?.body).not.toMatch(/\bopacity\s*:/)
+
+    // UI-07 / UI-08: HQ section head & grid alignment
+    const sectionHead = parsed.find(r => r.selector === '.wk-hq-section-head')
+    expect(sectionHead?.body).toContain('align-items: flex-start')
+    const hqGrid = parsed.find(r => r.selector === '.wk-hq-grid')
+    expect(hqGrid?.body).toContain('align-items: start')
+
+    // UI-15 / UI-36: <=820px overrides cultivation chat height to auto (with max-height cap)
+    const media820 = [...stripped.matchAll(/@media\s*\(\s*max-width:\s*820px\s*\)\s*\{/g)].map((m) => {
+      const open = (m.index ?? 0) + m[0].length - 1
+      let depth = 0
+      for (let i = open; i < stripped.length; i += 1) {
+        if (stripped[i] === '{') depth += 1
+        else if (stripped[i] === '}') {
+          depth -= 1
+          if (depth === 0) return stripped.slice(open + 1, i)
+        }
+      }
+      return ''
+    }).join('\n')
+    expect(media820).toMatch(/\.wk-hq-cultivation-chat\s*\{[^}]*height:\s*auto/)
+
+    // UI-12: 3 CSS cascade self-overrides fixed
+    const capsule = parsed.find(r => r.selector === '.wk-delegation-capsule')
+    expect(capsule?.body).not.toMatch(/\bborder-width\s*:/)
+    expect(stripped.indexOf('.wk-guide-entry-icon')).toBeGreaterThan(-1)
+    expect(stripped.indexOf('.wk-guide-entry-icon')).toBeLessThan(stripped.indexOf('.wk-tone-attention'))
+    expect(stripped.indexOf('.wk-pane-compact')).toBeGreaterThan(stripped.indexOf('.wk-pane {'))
+
+    // UI-32: DAG container clips/scrolls horizontally inside narrow split panes
+    const dagFit = parsed.find(r => r.selector === '.wk-dag-fit')
+    expect(dagFit?.body).toContain('overflow-x: auto')
+
+    // UI-42: @role chip removes redundant ::before dot while still consuming --wk-chip-accent
+    expect(stripped).not.toContain('.wk-role-chip-wrap::before')
+    expect(stripped).toContain('var(--wk-chip-accent')
+
+    // UI-38: bottom-anchored company toast below Modal z-index ceiling
+    const toastRule = parsed.find(r => r.selector === '.wk-company-toast')
+    expect(toastRule?.body).toContain('bottom:')
+    const zMatch = /\bz-index:\s*(\d+)/.exec(toastRule?.body ?? '')
+    expect(zMatch).not.toBeNull()
+    expect(Number(zMatch![1])).toBeLessThan(1000)
   })
 })

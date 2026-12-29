@@ -303,3 +303,196 @@ describe('BUG-666：parseCssColor 的现代颜色语法分支', () => {
     expect(parseCssColor('not-a-color')).toBeNull()
   })
 })
+
+// 负例留证 2026-12-30：Wave 4A —— 修复 browser-audit.ts 五大对比度盲区：
+// ① 忽略祖先/自身 CSS opacity < 1；② 一刀切跳过所有可见 aria-hidden="true" 徽标；
+// ③ 公司作用域内的 [data-tone] 标签被误判为 upstreamTagTelemetry；④ 死选择器与漏扫 HQ/Modal/Toast。
+// 还原任一修复都会让对应负例从 issues 静默漏检。
+describe('Wave 4A：buildContrastAuditScript 五大盲区守卫', () => {
+  it('清理死选择器并覆盖 HQ / Hub / Resource / Signoff / Toast / Portal 与 wk-hq-body', () => {
+    expect(COMPANY_CONTRAST_ROOT_SELECTORS).not.toContain('[data-company-role-chip]')
+    expect(COMPANY_CONTRAST_ROOT_SELECTORS).not.toContain('[data-company-req-chip]')
+    expect(COMPANY_CONTRAST_ROOT_SELECTORS).not.toContain('[data-company-signoff]')
+    for (const sel of [
+      '[data-company-hq]',
+      '[data-company-hub]',
+      '[data-company-resource]',
+      '[data-company-signoff-tool]',
+      '[data-company-signoff-composer]',
+      '[data-company-toast]',
+      '[data-delegation-capsule]',
+      '[role="dialog"][class*="wk-"]',
+      '[role="menu"] [class*="wk-"]',
+    ]) {
+      expect(COMPANY_CONTRAST_ROOT_SELECTORS).toContain(sel)
+    }
+    const scrollSrc = buildVerticalScrollTrapAuditScript()
+    expect(scrollSrc).toContain(JSON.stringify('[class*="wk-hq-body"]'))
+    expect(scrollSrc).not.toContain('wk-view-body')
+  })
+
+  it('精确合成 CSS opacity < 1、审计可见公司 aria-hidden 徽标、并拦截公司作用域 [data-tone]', () => {
+    const contrastSrc = buildContrastAuditScript({ themeName: 'light', minRatio: 4.5 })
+    expect(() => new vm.Script(`(${contrastSrc})`)).not.toThrow()
+
+    interface MockEl {
+      className: string
+      textContent: string
+      childNodes: Array<{ nodeType: number; textContent: string }>
+      children: MockEl[]
+      parentElement: MockEl | null
+      _fg: string
+      _bg: string
+      _op: string
+      _attrs: Record<string, string>
+      _scopeMatch?: boolean | undefined
+      _inertHidden?: boolean | undefined
+      getBoundingClientRect: () => { width: number; height: number }
+      getAttribute: (name: string) => string | null
+      hasAttribute: (name: string) => boolean
+      closest: (sel: string) => MockEl | null
+      querySelectorAll: () => MockEl[]
+    }
+
+    const mk = (opts: {
+      className: string
+      text: string
+      fg?: string
+      bg?: string
+      op?: string
+      attrs?: Record<string, string>
+      parentElement?: MockEl | null
+      scopeMatch?: boolean
+      inertHidden?: boolean
+    }): MockEl => {
+      const attrs = opts.attrs ?? {}
+      const el: MockEl = {
+        className: opts.className,
+        textContent: opts.text,
+        childNodes: [{ nodeType: 3, textContent: opts.text }],
+        children: [],
+        parentElement: opts.parentElement ?? null,
+        _fg: opts.fg ?? 'rgb(20, 20, 20)',
+        _bg: opts.bg ?? 'transparent',
+        _op: opts.op ?? '1',
+        _attrs: attrs,
+        _scopeMatch: opts.scopeMatch,
+        _inertHidden: opts.inertHidden,
+        getBoundingClientRect: () => ({ width: 60, height: 20 }),
+        getAttribute: (name: string) => (Object.hasOwn(attrs, name) ? attrs[name] ?? null : null),
+        hasAttribute: (name: string) => Object.hasOwn(attrs, name),
+        closest: (sel: string): MockEl | null => {
+          if (sel.includes('[inert]') && el._inertHidden) return el
+          if (sel === '[aria-hidden="true"]') {
+            let cur: MockEl | null = el
+            while (cur) {
+              if (cur._attrs['aria-hidden'] === 'true') return cur
+              cur = cur.parentElement
+            }
+            return null
+          }
+          if (sel.includes('[data-tone]')) {
+            let cur: MockEl | null = el
+            while (cur) {
+              if (Object.hasOwn(cur._attrs, 'data-tone')) return cur
+              cur = cur.parentElement
+            }
+            return null
+          }
+          if (sel.includes('[data-company-hq]')) {
+            let cur: MockEl | null = el
+            while (cur) {
+              if (cur._scopeMatch || /(?:^|[\s_])wk-/.test(cur.className)) return cur
+              cur = cur.parentElement
+            }
+            return null
+          }
+          return null
+        },
+        querySelectorAll: () => [],
+      }
+      return el
+    }
+
+    // 1. opacity: 0.75 on #5c6066 over white => ~3.37:1 (< 4.5) must fail; opacity: 1 passes; ancestor opacity: 0 skips
+    const fadedMeta = mk({ className: 'wk-meta', text: 'Faded', fg: 'rgb(92, 96, 102)', bg: 'rgb(255, 255, 255)', op: '0.75' })
+    const solidMeta = mk({ className: 'wk-meta', text: 'Solid', fg: 'rgb(92, 96, 102)', bg: 'rgb(255, 255, 255)', op: '1' })
+    const hiddenParent = mk({ className: 'wk-wrap', text: '', op: '0' })
+    const underHidden = mk({ className: 'wk-meta', text: 'Hidden', fg: 'rgb(200, 200, 200)', bg: 'rgb(255, 255, 255)', parentElement: hiddenParent })
+
+    // 2. visible aria-hidden company badge fails; generic aria-hidden or badge under aria-hidden modal parent skips
+    const badBadge = mk({
+      className: 'abc_wk-hq-tab-badge',
+      text: '3',
+      fg: 'rgb(255, 255, 255)',
+      bg: 'rgb(255, 190, 90)',
+      attrs: { 'aria-hidden': 'true', 'data-hq-pending-badge': '' },
+    })
+    const genericAriaHidden = mk({
+      className: 'wk-decor',
+      text: 'X',
+      fg: 'rgb(220, 220, 220)',
+      bg: 'rgb(255, 255, 255)',
+      attrs: { 'aria-hidden': 'true' },
+    })
+    const modalAriaHidden = mk({ className: 'modal-bg', text: '', attrs: { 'aria-hidden': 'true' } })
+    const badgeUnderInertModal = mk({
+      className: 'abc_wk-hq-tab-badge',
+      text: '2',
+      fg: 'rgb(255, 255, 255)',
+      bg: 'rgb(255, 190, 90)',
+      attrs: { 'aria-hidden': 'true', 'data-hq-pending-badge': '' },
+      parentElement: modalAriaHidden,
+    })
+
+    // 3. [data-tone] inside company HQ scope hits issues (not upstreamTagTelemetry); standalone upstream stays telemetry
+    const hqRoot = mk({ className: 'hq-root', text: '', bg: 'rgb(255, 255, 255)', scopeMatch: true })
+    const companyToneTag = mk({
+      className: 'dsh_tag_raw',
+      text: 'Rejected',
+      fg: 'rgb(220, 120, 120)',
+      bg: 'rgb(255, 255, 255)',
+      attrs: { 'data-tone': 'danger' },
+      parentElement: hqRoot,
+    })
+    const standaloneUpstreamTag = mk({
+      className: 'dsh_tag_raw',
+      text: 'Info',
+      fg: 'rgb(180, 180, 180)',
+      bg: 'rgb(255, 255, 255)',
+      attrs: { 'data-tone': 'info' },
+    })
+
+    const res = vm.runInNewContext(`(${contrastSrc})`, {
+      Element: Object,
+      window: {},
+      document: {
+        body: { offsetHeight: 1 },
+        documentElement: {},
+        getAnimations: () => [],
+        createElement: () => ({ style: {}, getContext: () => null }),
+        querySelectorAll: (sel: string) => {
+          if (sel === '[class*="wk-"]') return [fadedMeta, solidMeta, underHidden, badBadge, genericAriaHidden, badgeUnderInertModal]
+          if (sel === '[data-company-hq]') return [companyToneTag, standaloneUpstreamTag]
+          return []
+        },
+      },
+      getComputedStyle: (el: MockEl) => ({
+        display: 'inline',
+        visibility: 'visible',
+        opacity: el._op,
+        color: el._fg,
+        backgroundColor: el._bg,
+      }),
+    }) as {
+      issues: Array<{ text: string; contrast: number }>
+      upstreamTagTelemetry: Array<{ text: string; tone: string }>
+    }
+
+    expect(res.issues.map(i => i.text)).toEqual(['Faded', '3', 'Rejected'])
+    const fadedIssue = res.issues.find(i => i.text === 'Faded')
+    expect(fadedIssue?.contrast).toBeLessThan(4.5)
+    expect(fadedIssue?.contrast).toBeGreaterThan(3.0)
+    expect(res.upstreamTagTelemetry.map(t => t.text)).toEqual(['Info'])
+  })
+})

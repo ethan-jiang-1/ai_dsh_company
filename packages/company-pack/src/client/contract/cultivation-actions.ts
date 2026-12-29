@@ -161,22 +161,46 @@ function mapCodecError(code: CultivationCodecErrorCode, language: CultivationLan
 
 const CODEC_OPTS = { roles: CULTIVATION_ROLES, workLimit: WORK_TEXT_LIMIT } as const
 
-/** `adopt <记录id>`：id 由读模型发下，可信；脏 id 返回 DraftResult 失败（BUG-1165）。 */
-export function adoptLine(id: string, language: CultivationLanguage = 'zh'): DraftResult {
-  const res = encodeCultivationCommand({ sub: 'adopt', id }, CODEC_OPTS)
+function encodeRoleScoped(
+  role: string | undefined,
+  language: CultivationLanguage,
+  build: (trimmedRole: string | undefined) => Parameters<typeof encodeCultivationCommand>[0],
+): DraftResult {
+  const roleTrimmed = typeof role === 'string' && role.trim() !== '' ? role.trim() : undefined
+  if (roleTrimmed !== undefined && !isSafeCultivationToken(roleTrimmed)) {
+    return mapCodecError('unsafe-token', language)
+  }
+  const res = encodeCultivationCommand(build(roleTrimmed), CODEC_OPTS)
   return res.ok ? res : mapCodecError(res.code, language)
 }
 
-/** `reject <记录id> :: <理由>`：理由非空且压成一行。 */
-export function rejectLine(id: string, reason: string, language: CultivationLanguage = 'zh'): DraftResult {
-  const res = encodeCultivationCommand({ sub: 'reject', id, reason }, CODEC_OPTS)
-  return res.ok ? res : mapCodecError(res.code, language)
+/** `adopt [--role=<角色>] <记录id>`：id 由读模型发下，可信；脏 id/role 返回 DraftResult 失败（BUG-1165）。 */
+export function adoptLine(id: string, language: CultivationLanguage = 'zh', role?: string): DraftResult {
+  return encodeRoleScoped(role, language, trimmedRole => ({
+    sub: 'adopt',
+    id,
+    ...(trimmedRole === undefined ? {} : { role: trimmedRole }),
+  }))
 }
 
-/** `share <记录id> <on|off>`：控制是否将已采纳规矩的标题公开到 `kb/<role>/interface.md`。 */
-export function shareLine(id: string, publicTitle: boolean, language: CultivationLanguage = 'zh'): DraftResult {
-  const res = encodeCultivationCommand({ sub: 'share', id, publicTitle }, CODEC_OPTS)
-  return res.ok ? res : mapCodecError(res.code, language)
+/** `reject [--role=<角色>] <记录id> :: <理由>`：理由非空且压成一行。 */
+export function rejectLine(id: string, reason: string, language: CultivationLanguage = 'zh', role?: string): DraftResult {
+  return encodeRoleScoped(role, language, trimmedRole => ({
+    sub: 'reject',
+    id,
+    reason,
+    ...(trimmedRole === undefined ? {} : { role: trimmedRole }),
+  }))
+}
+
+/** `share [--role=<角色>] <记录id> <on|off>`：控制是否将已采纳规矩的标题公开到 `kb/<role>/interface.md`。 */
+export function shareLine(id: string, publicTitle: boolean, language: CultivationLanguage = 'zh', role?: string): DraftResult {
+  return encodeRoleScoped(role, language, trimmedRole => ({
+    sub: 'share',
+    id,
+    publicTitle,
+    ...(trimmedRole === undefined ? {} : { role: trimmedRole }),
+  }))
 }
 
 /** `duty-correct <值班会话id> :: <更正说明>`：仅发送非唤醒更正通知。 */

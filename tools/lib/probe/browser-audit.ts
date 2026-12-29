@@ -10,18 +10,25 @@ import { existsSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { readHomeInstanceLedgers, windowStatePath } from '../core/dev-instance.ts'
 
-/** 公司插件前端可读根元素与 Markdown 预览容器选择器闭集（覆盖泛化 `.wk-*` 与专用属性）。 */
+/** 公司插件前端可读根元素与 Markdown 预览容器选择器闭集（覆盖泛化 `.wk-*`、HQ/Hub/Resource/Portal 与专用属性）。 */
 export const COMPANY_CONTRAST_ROOT_SELECTORS = [
   '[class*="wk-"]',
   '[class*="wk-resource-preview"]',
   '[class*="wk-hover-preview"]',
+  '[data-company-hq]',
+  '[data-company-hub]',
+  '[data-company-resource]',
   '[data-company-turn-tail]',
   '[data-company-huddle-ribbon]',
   '[data-company-guide]',
   '[data-company-board-decision]',
-  '[data-company-role-chip]',
-  '[data-company-req-chip]',
+  '[data-company-signoff-tool]',
+  '[data-company-signoff-composer]',
+  '[data-company-toast]',
+  '[data-delegation-capsule]',
   '[data-company-preset-seat]',
+  '[role="dialog"][class*="wk-"]',
+  '[role="menu"] [class*="wk-"]',
 ]
 
 /** DSH 0.2.2 Web 运行态控制台绊线正交规则（含 Loader slot entry crashed）。 */
@@ -242,17 +249,46 @@ export function buildContrastAuditScript({
       }
       return null;
     };
-    const effectiveBg = (el) => {
-      const chain = [];
+    const sourceOver = (top, bottom) => {
+      const outA = top.a + bottom.a * (1 - top.a);
+      if (outA <= 0) return { r: 0, g: 0, b: 0, a: 0 };
+      return {
+        r: (top.r * top.a + bottom.r * bottom.a * (1 - top.a)) / outA,
+        g: (top.g * top.a + bottom.g * bottom.a * (1 - top.a)) / outA,
+        b: (top.b * top.a + bottom.b * bottom.a * (1 - top.a)) / outA,
+        a: outA,
+      };
+    };
+    const compositeForegroundAndBackground = (el, rawFg) => {
+      const layers = [];
       let cur = el;
       while (cur) {
-        const bg = parseColor(getComputedStyle(cur).backgroundColor);
-        if (bg && bg.a > 0) chain.push(bg);
+        const curStyle = getComputedStyle(cur);
+        const rawOp = curStyle.opacity === undefined || curStyle.opacity === '' ? 1 : Number(curStyle.opacity);
+        const op = Number.isFinite(rawOp) ? Math.max(0, Math.min(1, rawOp)) : 1;
+        if (curStyle.display === 'none' || curStyle.visibility === 'hidden' || op <= 0) return null;
+        const bg = parseColor(curStyle.backgroundColor);
+        layers.push({ bg, op });
         cur = cur.parentElement;
       }
-      let acc = isDark ? { r: 24, g: 24, b: 27, a: 1 } : { r: 255, g: 255, b: 255, a: 1 };
-      for (let i = chain.length - 1; i >= 0; i -= 1) acc = blendRgba(chain[i], acc);
-      return acc;
+      let fgAcc = rawFg;
+      let bgAcc = { r: 0, g: 0, b: 0, a: 0 };
+      for (let i = 0; i < layers.length; i += 1) {
+        const layer = layers[i];
+        if (layer.bg && layer.bg.a > 0) {
+          fgAcc = sourceOver(fgAcc, layer.bg);
+          bgAcc = sourceOver(bgAcc, layer.bg);
+        }
+        if (layer.op < 1) {
+          fgAcc = { r: fgAcc.r, g: fgAcc.g, b: fgAcc.b, a: fgAcc.a * layer.op };
+          bgAcc = { r: bgAcc.r, g: bgAcc.g, b: bgAcc.b, a: bgAcc.a * layer.op };
+        }
+      }
+      const canvasBase = isDark ? { r: 24, g: 24, b: 27, a: 1 } : { r: 255, g: 255, b: 255, a: 1 };
+      return {
+        fg: blendRgba(fgAcc, canvasBase),
+        bg: blendRgba(bgAcc, canvasBase),
+      };
     };
     void document.body.offsetHeight;
     try {
@@ -284,7 +320,21 @@ export function buildContrastAuditScript({
     const inspectElement = (el, selectorLabel) => {
       if (seen.has(el)) return;
       seen.add(el);
-      if (el.closest('svg, [aria-hidden="true"], button:disabled, [aria-disabled="true"]') !== null) return;
+      if (el.closest('svg, [hidden], [inert], button:disabled, [aria-disabled="true"]') !== null) return;
+      const ariaHiddenHost = el.closest('[aria-hidden="true"]');
+      if (ariaHiddenHost !== null) {
+        const ahCls = typeof ariaHiddenHost.className === 'string' ? ariaHiddenHost.className : '';
+        const isCompanyBadge = /(?:^|[\\s_])wk-(?:hq-tab-badge|role-badge|role-chip-mini|huddle-elapsed)/.test(ahCls)
+          || (typeof ariaHiddenHost.hasAttribute === 'function' && (
+            ariaHiddenHost.hasAttribute('data-hq-pending-badge')
+            || ariaHiddenHost.hasAttribute('data-wk-role')
+            || ariaHiddenHost.hasAttribute('data-huddle-elapsed')
+          ));
+        const ancestorAlsoAriaHidden = ariaHiddenHost.parentElement !== null
+          && typeof ariaHiddenHost.parentElement.closest === 'function'
+          && ariaHiddenHost.parentElement.closest('[aria-hidden="true"]') !== null;
+        if (!isCompanyBadge || ancestorAlsoAriaHidden) return;
+      }
       const rect = el.getBoundingClientRect();
       const text = (el.textContent ?? '').trim();
       if (rect.width <= 0 || rect.height <= 0 || text === '') return;
@@ -297,8 +347,9 @@ export function buildContrastAuditScript({
         return;
       }
       if (rawFg.a === 0) return;
-      const bg = effectiveBg(el);
-      const fg = rawFg.a < 1 ? blendRgba(rawFg, bg) : rawFg;
+      const composited = compositeForegroundAndBackground(el, rawFg);
+      if (composited === null) return;
+      const { fg, bg } = composited;
       const c = Number(contrastRatio(fg, bg).toFixed(2));
       const upstreamEl = el.closest('[data-tone], [data-ref-chip], [data-disclosure-row]');
       if (upstreamEl !== null) {
@@ -306,7 +357,13 @@ export function buildContrastAuditScript({
           ?? (upstreamEl.hasAttribute('data-ref-chip') ? \`ref-chip:\${upstreamEl.getAttribute('data-ref-chip') ?? ''}\` : 'disclosure-row');
         const elCls = typeof el.className === 'string' ? el.className : '';
         const upCls = typeof upstreamEl.className === 'string' ? upstreamEl.className : '';
-        const companyStyled = /(?:^|[\\s_])wk-/.test(elCls) || /(?:^|[\\s_])wk-/.test(upCls);
+        const companyScopeSel = '[data-company-hq], [data-company-hub], [data-company-tab], [data-company-resource], [data-company-turn-tail], [data-company-huddle-ribbon], [data-company-guide], [data-company-header-attention], [data-company-footer-action], [data-company-commandview], [data-company-signoff-tool], [data-company-signoff-composer], [data-company-board-decision], [data-company-toast], [data-delegation-capsule], [data-team-tier="focus"], [class*="wk-"]';
+        const companyAncestorTone = typeof upstreamEl.hasAttribute === 'function'
+          && upstreamEl.hasAttribute('data-tone')
+          && upstreamEl.parentElement !== null
+          && typeof upstreamEl.parentElement.closest === 'function'
+          && upstreamEl.parentElement.closest(companyScopeSel) !== null;
+        const companyStyled = /(?:^|[\\s_])wk-/.test(elCls) || /(?:^|[\\s_])wk-/.test(upCls) || companyAncestorTone;
         if (!companyStyled) {
           if (c < minRatio) {
             upstreamTagTelemetry.push({
@@ -471,7 +528,7 @@ export const DEFAULT_VERTICAL_SCROLL_SELECTORS = [
   '[class*="wk-resource-pane"]',
   '[class*="wk-guide-hub"]',
   '[class*="wk-hub-body"]',
-  '[class*="wk-view-body"]',
+  '[class*="wk-hq-body"]',
   "[role='dialog'][class*='wk-coaching-modal'] [class*='wk-coaching-modal-content']",
   '[class*="wk-signoff-body"]',
 ]

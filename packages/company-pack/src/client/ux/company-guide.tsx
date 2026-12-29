@@ -12,6 +12,7 @@ import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-cli
 import type { SidebarRightGuideBox } from '@deepseek-ai/dsh-client-ui-sidebar-right/client'
 import { pendingDecisionCount, type AttentionItem } from '../../lib/presence/attention.ts'
 import { asOptional } from '../../lib/shared/guards.ts'
+import { RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
 import { sessionFileAddress } from '../../lib/deliverables/deliverables-address.ts'
 import type { WorkspaceTextRead } from '../contract/cultivation-data.ts'
 import type { CompanyIdentity } from '../contract/company-identity.ts'
@@ -406,9 +407,9 @@ function CompanyGuideBody({
                     }
                   }}
                 >
-                  <span className={cx(s['wk-guide-deliverable-slug'])}>{item.slug}</span>
+                  <span className={cx(s['wk-guide-deliverable-slug'])}>{item.title ?? item.slug}</span>
                   {item.summary !== '' ? (
-                    <span className={cx(s['wk-guide-deliverable-summary'])}>{item.summary}</span>
+                    <span className={cx(s['wk-guide-deliverable-summary'])} title={item.summary}>{item.summary}</span>
                   ) : null}
                 </button>
               ))}
@@ -419,10 +420,10 @@ function CompanyGuideBody({
 
       <div className={cx(s['wk-guide-actions'])}>
         <span className={cx(s['wk-guide-actions-label'])}>{t('guide.splitLayout')}</span>
-        <Button size="sm" variant="ghost" onClick={() => { openSplit('ops') }}>
+        <Button size="sm" variant="ghost" onClick={() => { openSplit('ops'); safeCloseTab(tab) }}>
           {t('layout.splitOps')}
         </Button>
-        <Button size="sm" variant="ghost" onClick={() => { openSplit('review') }}>
+        <Button size="sm" variant="ghost" onClick={() => { openSplit('review'); safeCloseTab(tab) }}>
           {t('layout.splitReview')}
         </Button>
         <Button size="sm" variant="ghost" onClick={() => { openSplit('quiet') }}>
@@ -450,6 +451,36 @@ function CompanyGuideBody({
               )
             })}
           </div>
+          <div className={cx(primitivesCss['wk-meta'])} data-guide-raw-files-hint="">
+            {t('guide.rawFilesHint')}
+          </div>
+          {sessionId !== undefined && (typeof tab.actions.openResource === 'function' || openFinal !== undefined) ? (
+            <div className={cx(s['wk-guide-tools'])} data-guide-quick-docs="">
+              {([
+                { path: RUN_BUNDLE_PATHS.company, labelKey: 'guide.quickDoc.company' },
+                { path: RUN_BUNDLE_PATHS.policyLines, labelKey: 'guide.quickDoc.policyLines' },
+                { path: RUN_BUNDLE_PATHS.ledger, labelKey: 'guide.quickDoc.ledger' },
+              ] as const).map(doc => (
+                <button
+                  key={doc.path}
+                  type="button"
+                  className={cx(s['wk-guide-tool'], s['wk-guide-tool-muted'])}
+                  data-guide-quick-doc={doc.path}
+                  onClick={() => {
+                    if (typeof tab.actions.openResource === 'function') {
+                      tab.actions.openResource(sessionFileAddress(sessionId, doc.path), { replaceTab: true })
+                      safeCloseTab(tab)
+                    } else if (openFinal !== undefined) {
+                      openFinal(sessionId, doc.path)
+                      safeCloseTab(tab)
+                    }
+                  }}
+                >
+                  <span className={cx('wk-guide-tool-label')}>{t(doc.labelKey)}</span>
+                </button>
+              ))}
+            </div>
+          ) : null}
         </div>
       )}
     </div>

@@ -164,6 +164,7 @@ describe('CultivationBoard：数据诚实与能力呈现（V2/V8/V9）', () => {
     const markup = render({ journalRows: [journalRow({ role: 'cfo', label: 'CFO', reach: 'unreachable', count: 0 })] })
     expect(markup).toContain('目录不可达')
     expect(markup).not.toContain('0 待审')
+    expect(markup).not.toContain('0 条素材')
   })
 
   it('主路径说清今后要做得更好，方法行呈现提案来源、提出者、目标与决定状态', () => {
@@ -180,9 +181,9 @@ describe('CultivationBoard：数据诚实与能力呈现（V2/V8/V9）', () => {
     })] })
     expect(markup).toContain('让角色今后的工作更好')
     expect(markup).toContain('原始工作依据')
-    expect(markup).toContain('VP-Eng 分身')
+    expect(markup).toContain('VP-Eng（Agent）')
     expect(markup).toContain('目标角色：CFO')
-    expect(markup).toContain('目标角色语境下的人已采纳')
+    expect(markup).toContain('已确认采纳')
   })
 
   it('roleLabel 可把培养子块的角色名换成表达层文案', () => {
@@ -202,7 +203,7 @@ describe('CultivationBoard：数据诚实与能力呈现（V2/V8/V9）', () => {
         decidedAt: '2026-10-29T10:00:00.000Z',
       })],
     })
-    expect(markup).toContain('VP-Eng · 工程副总裁 分身（Agent）')
+    expect(markup).toContain('VP-Eng · 工程副总裁（Agent）')
     expect(markup).toContain('目标角色：CFO · 首席财务官')
   })
 
@@ -211,11 +212,11 @@ describe('CultivationBoard：数据诚实与能力呈现（V2/V8/V9）', () => {
       kind: 'suggestion', proposerRole: 'ceo', targetRole: 'cfo', status: 'rejected',
       reason: '缺少后续案例', decidedAt: '2026-10-29T11:20:00.000Z',
     })] })
-    expect(markup).toContain('目标角色语境下的人已拒绝')
+    expect(markup).toContain('已拒绝')
     // 时间口径（BUG-300）：正文是人话相对时间，完整 ISO 只在 title 里（审计要看精确值）。
-    expect(markup).toContain('拒绝时间：')
+    expect(markup).toContain('已拒绝 · ')
     expect(markup).toContain('title="2026-10-29T11:20:00.000Z"')
-    expect(markup).not.toContain('拒绝时间：2026-10-29T11:20:00.000Z')
+    expect(markup).not.toContain('已拒绝 · 2026-10-29T11:20:00.000Z')
   })
 
   it('自纠正的 open 状态说「待我决定」，不再说「待对方处理」', () => {
@@ -510,9 +511,10 @@ describe('CultivationBoard · 跨角色只读巡检计数真相与人称一致�
     expect(markup).toContain('角色方法层：VP-Eng · 工程副总裁')
     expect(markup).toContain('只读查看：VP-Eng · 工程副总裁')
     expect(markup).toContain('待该角色处理')
-    expect(markup).toContain('该角色暂无待处理或已处理记录（工作区其它角色共有 2 条）')
+    expect(markup).toContain('该角色暂无待处理或已处理记录（工作区其他角色共有 2 条）')
     expect(markup).toContain('该角色还没有已采纳的方法')
     expect(markup).not.toContain('我的分身')
+    expect(markup).not.toContain('培养与方法')
     expect(markup).not.toContain('已处理的在下面')
     expect(markup).not.toContain('<strong>需要我处理</strong>')
   })
@@ -539,7 +541,7 @@ describe('CultivationBoard · 跨角色只读巡检计数真相与人称一致�
       journalRows: [],
       records: crossRoleRecords,
     })
-    expect(markup).toContain('当前角色暂无培养记录（工作区其它角色共有 2 条）')
+    expect(markup).toContain('当前角色暂无培养记录（工作区其他角色共有 2 条）')
     expect(markup).not.toContain('已处理的在下面')
   })
 

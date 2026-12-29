@@ -63,8 +63,8 @@ export type CultivationCommand =
     readonly work?: string
     readonly slug?: string
   }
-  | { readonly sub: 'adopt'; readonly id: string; readonly slug?: string }
-  | { readonly sub: 'reject'; readonly id: string; readonly reason: string }
+  | { readonly sub: 'adopt'; readonly id: string; readonly slug?: string; readonly role?: string }
+  | { readonly sub: 'reject'; readonly id: string; readonly reason: string; readonly role?: string }
   | {
     readonly sub: 'verify'
     readonly id: string
@@ -78,7 +78,7 @@ export type CultivationCommand =
     readonly role?: string
     readonly orphan?: boolean
   }
-  | { readonly sub: 'share'; readonly id: string; readonly publicTitle: boolean }
+  | { readonly sub: 'share'; readonly id: string; readonly publicTitle: boolean; readonly role?: string }
   | { readonly sub: 'duty-correct'; readonly dutySessionId: string; readonly correction: string }
   | { readonly sub: 'archive'; readonly days: number }
   | { readonly sub: 'purge'; readonly days: number }
@@ -252,6 +252,36 @@ function validateDays(days: number): boolean {
 }
 
 /** Encode a typed `/cultivation <subcommand> ...` command line (symmetric with `decodeCultivationCommand`). */
+function resolveOptionalRoleFlag(
+  rawRole: string | undefined,
+  options: CultivationCodecOptions,
+): { readonly ok: true; readonly flag: string } | { readonly ok: false; readonly code: 'unsafe-token' | 'unknown-role' } {
+  if (rawRole === undefined || rawRole.trim() === '') return { ok: true, flag: '' }
+  const role = rawRole.trim()
+  if (!isSafeCultivationToken(role)) return { ok: false, code: 'unsafe-token' }
+  if (!hasRole(role, options.roles)) return { ok: false, code: 'unknown-role' }
+  return { ok: true, flag: ` --role=${role}` }
+}
+
+function parseRoleAndPositionals(
+  args: readonly string[],
+  options: CultivationCodecOptions,
+): { readonly ok: true; readonly role: string | undefined; readonly positional: readonly string[] }
+  | { readonly ok: false; readonly code: 'usage' }
+  | { readonly ok: false; readonly code: 'unknown-role'; readonly detail: string } {
+  let role: string | undefined
+  const positional: string[] = []
+  for (const token of args) {
+    if (token.startsWith('--role=')) { role = token.slice('--role='.length); continue }
+    if (token.startsWith('--')) return { ok: false, code: 'usage' }
+    positional.push(token)
+  }
+  if (role !== undefined && !hasRole(role, options.roles)) {
+    return { ok: false, code: 'unknown-role', detail: role }
+  }
+  return { ok: true, role, positional }
+}
+
 export function encodeCultivationCommand(
   command: CultivationCommand,
   options: CultivationCodecOptions = {},
@@ -260,24 +290,30 @@ export function encodeCultivationCommand(
     case 'adopt': {
       const id = command.id.trim()
       if (!isSafeCultivationToken(id)) return { ok: false, code: 'unsafe-token' }
-      if (command.slug === undefined) return { ok: true, line: `/cultivation adopt ${id}` }
+      const roleRes = resolveOptionalRoleFlag(command.role, options)
+      if (!roleRes.ok) return roleRes
+      if (command.slug === undefined) return { ok: true, line: `/cultivation adopt${roleRes.flag} ${id}` }
       const slug = command.slug.trim()
       if (!isSafeCultivationToken(slug) || (options.slugRe !== undefined && !options.slugRe.test(slug))) {
         return { ok: false, code: 'invalid-slug' }
       }
-      return { ok: true, line: `/cultivation adopt ${id} as ${slug}` }
+      return { ok: true, line: `/cultivation adopt${roleRes.flag} ${id} as ${slug}` }
     }
     case 'reject': {
       const id = command.id.trim()
       if (!isSafeCultivationToken(id)) return { ok: false, code: 'unsafe-token' }
+      const roleRes = resolveOptionalRoleFlag(command.role, options)
+      if (!roleRes.ok) return roleRes
       const reason = flattenSingleLineReason(command.reason)
       if (reason === '') return { ok: false, code: 'reason-empty' }
-      return { ok: true, line: `/cultivation reject ${id} :: ${reason}` }
+      return { ok: true, line: `/cultivation reject${roleRes.flag} ${id} :: ${reason}` }
     }
     case 'share': {
       const id = command.id.trim()
       if (!isSafeCultivationToken(id)) return { ok: false, code: 'unsafe-token' }
-      return { ok: true, line: `/cultivation share ${id} ${command.publicTitle ? 'on' : 'off'}` }
+      const roleRes = resolveOptionalRoleFlag(command.role, options)
+      if (!roleRes.ok) return roleRes
+      return { ok: true, line: `/cultivation share${roleRes.flag} ${id} ${command.publicTitle ? 'on' : 'off'}` }
     }
     case 'duty-correct': {
       const dutySessionId = command.dutySessionId.trim()
@@ -288,13 +324,8 @@ export function encodeCultivationCommand(
     case 'verify': {
       const id = command.id.trim()
       if (!isSafeCultivationToken(id)) return { ok: false, code: 'unsafe-token' }
-      let roleFlag = ''
-      if (command.role !== undefined && command.role.trim() !== '') {
-        const role = command.role.trim()
-        if (!isSafeCultivationToken(role)) return { ok: false, code: 'unsafe-token' }
-        if (!hasRole(role, options.roles)) return { ok: false, code: 'unknown-role' }
-        roleFlag = ` --role=${role}`
-      }
+      const roleRes = resolveOptionalRoleFlag(command.role, options)
+      if (!roleRes.ok) return roleRes
       const evidence = command.evidence?.trim() ?? ''
       if (options.requireEvidence && evidence === '') return { ok: false, code: 'empty-evidence' }
       if (options.evidenceLimit !== undefined && evidence.length > options.evidenceLimit) {
@@ -303,22 +334,17 @@ export function encodeCultivationCommand(
       return {
         ok: true,
         line: evidence === ''
-          ? `/cultivation verify${roleFlag} ${id} ${command.outcome}`
-          : `/cultivation verify${roleFlag} ${id} ${command.outcome} :: ${evidence}`,
+          ? `/cultivation verify${roleRes.flag} ${id} ${command.outcome}`
+          : `/cultivation verify${roleRes.flag} ${id} ${command.outcome} :: ${evidence}`,
       }
     }
     case 'revoke': {
       const slug = command.slug.trim()
       if (!isSafeCultivationToken(slug)) return { ok: false, code: 'unsafe-token' }
       if (options.slugRe !== undefined && !options.slugRe.test(slug)) return { ok: false, code: 'invalid-slug' }
-      const parts: string[] = ['/cultivation revoke']
-      if (command.role !== undefined && command.role.trim() !== '') {
-        const role = command.role.trim()
-        if (!isSafeCultivationToken(role)) return { ok: false, code: 'unsafe-token' }
-        if (!hasRole(role, options.roles)) return { ok: false, code: 'unknown-role' }
-        parts.push(`--role=${role}`)
-      }
-      parts.push(slug)
+      const roleRes = resolveOptionalRoleFlag(command.role, options)
+      if (!roleRes.ok) return roleRes
+      const parts: string[] = [`/cultivation revoke${roleRes.flag}`, slug]
       if (command.orphan === true) parts.push('--orphan')
       return { ok: true, line: parts.join(' ') }
     }
@@ -493,37 +519,38 @@ export function decodeCultivationCommand(
       }
     }
     case 'adopt': {
-      const id = tokens[1]
+      const parsed = parseRoleAndPositionals(tokens.slice(1), options)
+      if (!parsed.ok) return parsed
+      const { role, positional } = parsed
+      const id = positional[0]
       if (id === undefined || !isSafeCultivationToken(id)) return { ok: false, code: 'usage' }
-      const rest = tokens.slice(2)
-      if (rest.length === 0) return { ok: true, command: { sub: 'adopt', id } }
+      const rest = positional.slice(1)
+      if (rest.length === 0) {
+        return { ok: true, command: { sub: 'adopt', id, ...(role === undefined ? {} : { role }) } }
+      }
       if (rest.length === 2 && rest[0] === 'as' && (rest[1] ?? '') !== '') {
         const slug = String(rest[1])
         if (!isSafeCultivationToken(slug) || (options.slugRe !== undefined && !options.slugRe.test(slug))) {
           return { ok: false, code: 'invalid-slug', detail: slug }
         }
-        return { ok: true, command: { sub: 'adopt', id, slug } }
+        return { ok: true, command: { sub: 'adopt', id, slug, ...(role === undefined ? {} : { role }) } }
       }
       return { ok: false, code: 'usage' }
     }
     case 'reject': {
-      const id = tokens[1]
-      if (tokens.length !== 2 || id === undefined || !isSafeCultivationToken(id)) return { ok: false, code: 'usage' }
+      const parsed = parseRoleAndPositionals(tokens.slice(1), options)
+      if (!parsed.ok) return parsed
+      const { role, positional } = parsed
+      const id = positional[0]
+      if (positional.length !== 1 || id === undefined || !isSafeCultivationToken(id)) return { ok: false, code: 'usage' }
       const reason = flattenSingleLineReason(body)
       if (reason === '') return { ok: false, code: 'reason-empty' }
-      return { ok: true, command: { sub: 'reject', id, reason } }
+      return { ok: true, command: { sub: 'reject', id, reason, ...(role === undefined ? {} : { role }) } }
     }
     case 'verify': {
-      let role: string | undefined
-      const positional: string[] = []
-      for (const token of tokens.slice(1)) {
-        if (token.startsWith('--role=')) { role = token.slice('--role='.length); continue }
-        if (token.startsWith('--')) return { ok: false, code: 'usage' }
-        positional.push(token)
-      }
-      if (role !== undefined && !hasRole(role, options.roles)) {
-        return { ok: false, code: 'unknown-role', detail: role }
-      }
+      const parsed = parseRoleAndPositionals(tokens.slice(1), options)
+      if (!parsed.ok) return parsed
+      const { role, positional } = parsed
       const id = positional[0]
       const outcome = positional[1]
       if (positional.length !== 2 || id === undefined || !isSafeCultivationToken(id) || (outcome !== 'pass' && outcome !== 'fail')) {
@@ -573,12 +600,15 @@ export function decodeCultivationCommand(
       }
     }
     case 'share': {
-      const id = tokens[1]
-      const mode = tokens[2]
-      if (tokens.length !== 3 || id === undefined || !isSafeCultivationToken(id) || (mode !== 'on' && mode !== 'off')) {
+      const parsed = parseRoleAndPositionals(tokens.slice(1), options)
+      if (!parsed.ok) return parsed
+      const { role, positional } = parsed
+      const id = positional[0]
+      const mode = positional[1]
+      if (positional.length !== 2 || id === undefined || !isSafeCultivationToken(id) || (mode !== 'on' && mode !== 'off')) {
         return { ok: false, code: 'usage' }
       }
-      return { ok: true, command: { sub: 'share', id, publicTitle: mode === 'on' } }
+      return { ok: true, command: { sub: 'share', id, publicTitle: mode === 'on', ...(role === undefined ? {} : { role }) } }
     }
     case 'duty-correct': {
       const dutySessionId = tokens[1]

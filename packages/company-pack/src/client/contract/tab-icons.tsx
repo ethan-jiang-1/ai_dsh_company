@@ -16,7 +16,7 @@ import { Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { isRoleId } from '../../lib/shared/role-copy.ts'
 import { resolveSessionDisplayRole, type DelegationSessionStoreLike } from '../../lib/delegation/delegation-tree.ts'
-import { isEmbeddedWorkshopSession } from './workshop-sessions.ts'
+import { useIsEmbeddedWorkshop } from './workshop-sessions.ts'
 import { tabCopyFor, type FaceKey } from './tab-copy.ts'
 import type { CompanyT } from '../locales.ts'
 import { cx } from './cx.ts'
@@ -322,8 +322,9 @@ function GuideEntry({ tone, glyph, label, description, tooltip, kind, sessionId,
 }): ReactNode {
   const sessionsHook = typeof useSessions === 'function' ? useSessions : NOOP_GUIDE_SESSIONS
   const preset = sessionsHook(state => (sessionId === undefined ? undefined : resolveSessionDisplayRole(sessionId, state)))
+  const embedded = useIsEmbeddedWorkshop(sessionId as SessionId | undefined)
   const isNonCompany = sessionId !== undefined
-    && (isEmbeddedWorkshopSession(sessionId as SessionId) || (typeof preset === 'string' && preset !== '' && !isRoleId(preset)))
+    && (embedded || (typeof preset === 'string' && preset !== '' && !isRoleId(preset)))
   if (isNonCompany) {
     return <span data-company-guide-entry-hidden={kind} hidden />
   }

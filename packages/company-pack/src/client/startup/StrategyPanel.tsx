@@ -23,7 +23,7 @@ import type { StartupFace, StartupStore } from '../contract/startup-store.ts'
 import { cx } from '../contract/cx.ts'
 import { isImeComposing } from '../contract/ime.ts'
 import s from './StrategyPanel.module.css'
-import { errorMessage } from '../../lib/shared/error-message.ts'
+import { errorMessage, warnUnlessAbort } from '../../lib/shared/error-message.ts'
 import {
   beginOrQueueStrategyCommit,
   completeStrategyCommit,
@@ -101,6 +101,7 @@ function StrategyRow({ row, t, onPick, onWiki, busy, wikiCheck, checkCurrent, te
   const label = t(FIELD_LABEL[row.field])
   const inputId = useId()
   const labelId = `${inputId}-label`
+  const valueId = `${inputId}-value`
   const options = optionsFor(row)
   // wiki 输入必须受控（BUG-301）：值来自 store，重置/保存生效时输入框要跟着变；
   // 非受控时「恢复自动」只在盘上生效，输入框仍显示旧值，碰一下失焦还会把旧值写回去。
@@ -171,7 +172,7 @@ function StrategyRow({ row, t, onPick, onWiki, busy, wikiCheck, checkCurrent, te
                     event.currentTarget.blur()
                     return
                   }
-                  if (event.key === 'Escape') {
+                  if (event.key === 'Escape' && !isImeComposing(event)) {
                     event.preventDefault()
                     skipBlurRef.current = false
                     setDraft(row.value ?? '')
@@ -214,7 +215,6 @@ function StrategyRow({ row, t, onPick, onWiki, busy, wikiCheck, checkCurrent, te
                 setMenuOpen(false)
                 onPick(row.field, picked === '__auto__' ? null : picked)
               }}
-              minWidthFromAnchor
               portal
               anchor={(
                 <Button
@@ -224,11 +224,11 @@ function StrategyRow({ row, t, onPick, onWiki, busy, wikiCheck, checkCurrent, te
                   className={cx(s['wk-strategy-select'])}
                   aria-haspopup="menu"
                   aria-expanded={menuOpen}
-                  aria-labelledby={labelId}
+                  aria-labelledby={`${labelId} ${valueId}`}
                   data-strategy-select={row.field}
                   onClick={() => { setMenuOpen(prev => !prev) }}
                 >
-                  <span className={cx(s['wk-strategy-select-value'])}>
+                  <span id={valueId} className={cx(s['wk-strategy-select-value'])}>
                     {row.value === null ? t('strategy.auto') : formatStartupOptionLabel(row.value, t)}
                   </span>
                   <span className={cx(s['wk-strategy-select-caret'])} aria-hidden="true">▾</span>
@@ -276,6 +276,12 @@ export function StrategyPanel(props: StrategyPanelProps): ReactNode {
   const reloadControllerRef = useRef<AbortController | null>(null)
   const skipBlurRef = useRef(false)
   const [resetNonce, setResetNonce] = useState(0)
+  const [loadError, setLoadError] = useState<string | null>(null)
+  const [reloadNonce, setReloadNonce] = useState(0)
+  const handleRetry = useCallback((): void => {
+    setLoadError(null)
+    setReloadNonce(value => value + 1)
+  }, [])
 
   const syncMutation = useCallback((next: StrategyMutationState<() => Promise<SaveResult>>): void => {
     mutationRef.current = next
@@ -300,7 +306,12 @@ export function StrategyPanel(props: StrategyPanelProps): ReactNode {
     const controller = new AbortController()
     reloadControllerRef.current?.abort()
     reloadControllerRef.current = controller
-    void reload(controller.signal)
+    setLoadError(null)
+    void reload(controller.signal).catch((cause: unknown) => {
+      if (controller.signal.aborted || !mountedRef.current) return
+      warnUnlessAbort('company:strategy-panel load', cause)
+      setLoadError(errorMessage(cause))
+    })
     return () => {
       controller.abort()
       if (reloadControllerRef.current === controller) reloadControllerRef.current = null
@@ -308,7 +319,7 @@ export function StrategyPanel(props: StrategyPanelProps): ReactNode {
       // BUG-1211：切走/重载即作废旧 epoch 的 finally 与排队动作（A→B→A 的旧 save 不得解新 save 的 busy）。
       syncMutation(invalidateStrategySession(mutationRef.current))
     }
-  }, [reload, syncMutation])
+  }, [reload, reloadNonce, syncMutation])
 
   const runCommit = useCallback(async (
     targetSession: SessionId,
@@ -375,7 +386,18 @@ export function StrategyPanel(props: StrategyPanelProps): ReactNode {
         <div className={cx(s['wk-strategy-panel'])}>
           <h2 className={cx(s['wk-strategy-heading'])}>{t('strategy.title')}</h2>
           <p className={cx(s['wk-strategy-sub'])}>{t('strategy.subtitle')}</p>
-          <p className={cx(s['wk-strategy-empty'])} data-strategy-loading="">{t('strategy.loading')}</p>
+          {loadError !== null ? (
+            <>
+              <p className={cx(s['wk-strategy-error'])} role="alert" data-strategy-load-error="">
+                {loadError}
+              </p>
+              <Button size="sm" variant="outline" data-strategy-retry="" onClick={handleRetry}>
+                {t('common.retry')}
+              </Button>
+            </>
+          ) : (
+            <p className={cx(s['wk-strategy-empty'])} data-strategy-loading="">{t('strategy.loading')}</p>
+          )}
         </div>
       </PanelFrame>
     )
@@ -388,9 +410,26 @@ export function StrategyPanel(props: StrategyPanelProps): ReactNode {
         <p className={cx(s['wk-strategy-sub'])}>{t('strategy.subtitle')}</p>
         {error === null ? null : <p className={cx(s['wk-strategy-error'])} role="status">{t('strategy.saveFailed', { message: error })}</p>}
         {optionsUnreadable ? <p className={cx(s['wk-strategy-error'])} role="status">{t('strategy.optionsUnreadable')}</p> : null}
-        {settingsProblem === 'corrupt' ? <p className={cx(s['wk-strategy-error'])} role="status">{face.settingsField === undefined ? t('strategy.settingsCorrupt') : t('strategy.settingsFieldCorrupt', { field: face.settingsField })}</p> : null}
+        {settingsProblem === 'corrupt' ? (
+          <p className={cx(s['wk-strategy-error'])} role="status">
+            {face.settingsField === undefined
+              ? t('strategy.settingsCorrupt')
+              : t('strategy.settingsFieldCorrupt', {
+                field: face.settingsField === 'productType'
+                  ? t('strategy.field.productType')
+                  : face.settingsField === 'deliveryMode'
+                    ? t('strategy.field.deliveryMode')
+                    : t('strategy.field.wiki'),
+              })}
+          </p>
+        ) : null}
         {settingsProblem === 'unsupported' ? <p className={cx(s['wk-strategy-error'])} role="status">{t('strategy.settingsUnsupported')}</p> : null}
         {settingsProblem === 'unreadable' ? <p className={cx(s['wk-strategy-error'])} role="status">{t('strategy.settingsUnreadable')}</p> : null}
+        {(optionsUnreadable || settingsProblem !== null) ? (
+          <Button size="sm" variant="outline" data-strategy-retry="" disabled={busy} onClick={handleRetry}>
+            {t('common.retry')}
+          </Button>
+        ) : null}
         {nothingToPick ? <p className={cx(s['wk-strategy-empty'])}>{t('strategy.noOptions')}</p> : null}
         {rows.map(row => (
           <StrategyRow

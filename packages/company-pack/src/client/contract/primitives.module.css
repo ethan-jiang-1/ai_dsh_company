@@ -23,9 +23,6 @@
 }
 .wk-activity { margin: 4px 0 0; padding-left: 18px; color: var(--dsw-alias-label-secondary); font-size: 12px; overflow-wrap: anywhere; }
 .wk-activity li { margin: 2px 0; }
-.wk-pane-compact {
-  padding: 6px 12px 10px;
-}
 .wk-diag-details {
   margin-top: 10px;
   font-size: 11.5px;
@@ -41,6 +38,9 @@
 }
 /* 右栏驾驶舱（Company 页签）：在场板 + 动态流 */
 .wk-pane { padding: 8px 12px; font-size: 13px; line-height: 1.5; text-align: left; color: var(--dsw-alias-label-primary); }
+.wk-pane-compact {
+  padding: 6px 12px 10px;
+}
 /* 内容区横向滚动（UX 走查 2026-09-28）：窄浮窗（最小 220px 钳制）下任务板表格横向溢出、
    overflow:visible 会把内容裁到够不着——滚动而不是裁切。 */
 .wk-pane-body { overflow-x: auto; }
@@ -86,8 +86,8 @@
 .wk-activity li:first-child { animation: wk-slide-in var(--ds-transition-duration) var(--ds-ease-in-out) both; }
 /* ── 视觉打磨（条目 ③）：空态/加载态统一 + 内联样式收口 ── */
 /* 空态 / 加载态：一处定义（StateNote 组件用），避免各面板各写各的 */
-.wk-empty { opacity: 0.75; }
-.wk-loading { opacity: 0.75; font-style: normal; }
+.wk-empty { color: var(--dsw-alias-label-secondary); }
+.wk-loading { color: var(--dsw-alias-label-secondary); font-style: normal; }
 @media (prefers-reduced-motion: reduce) {
   .wk-activity li:first-child {
     transition: none !important;

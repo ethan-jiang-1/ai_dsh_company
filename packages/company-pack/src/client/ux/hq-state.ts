@@ -558,7 +558,11 @@ export interface HqStarterConflict {
   readonly roleId: RoleId
   readonly prompt: string
   readonly workspaceId?: string
+  readonly source?: 'day0' | 'starter'
 }
+
+export type BucketFeedbackTone = 'info' | 'error'
+export type BucketFeedbackScope = 'overview' | 'cultivation'
 
 export interface HqPageState {
   readonly rulesFilterRole: RoleId | 'all'
@@ -566,6 +570,8 @@ export interface HqPageState {
   readonly rulesFeedback: string | null
   readonly bucketAction: CollaborationBucketActionState
   readonly bucketFeedback: string | null
+  readonly bucketFeedbackTone: BucketFeedbackTone
+  readonly bucketFeedbackScope: BucketFeedbackScope
   readonly starterConflict: HqStarterConflict | null
   readonly interfaceRefreshTick: number
   readonly createdCount: number
@@ -578,6 +584,8 @@ export const INITIAL_HQ_PAGE_STATE: HqPageState = {
   rulesFeedback: null,
   bucketAction: { kind: 'idle' },
   bucketFeedback: null,
+  bucketFeedbackTone: 'error',
+  bucketFeedbackScope: 'overview',
   starterConflict: null,
   interfaceRefreshTick: 0,
   createdCount: 0,
@@ -596,7 +604,12 @@ export type HqPageAction =
   | { readonly type: 'set-rules-action'; readonly next: StateUpdater<RulesActionState> }
   | { readonly type: 'set-rules-feedback'; readonly next: StateUpdater<string | null> }
   | { readonly type: 'set-bucket-action'; readonly next: StateUpdater<CollaborationBucketActionState> }
-  | { readonly type: 'set-bucket-feedback'; readonly next: StateUpdater<string | null> }
+  | {
+    readonly type: 'set-bucket-feedback'
+    readonly next: StateUpdater<string | null>
+    readonly tone?: BucketFeedbackTone | undefined
+    readonly scope?: BucketFeedbackScope | undefined
+  }
   | { readonly type: 'set-starter-conflict'; readonly conflict: HqStarterConflict | null }
   | { readonly type: 'bump-interface-refresh'; readonly next?: StateUpdater<number> }
   | { readonly type: 'bump-created-count' }
@@ -613,6 +626,8 @@ export function hqPageReducer(state: HqPageState, action: HqPageAction): HqPageS
         rulesFeedback: null,
         bucketAction: resetActionState(),
         bucketFeedback: null,
+        bucketFeedbackTone: 'error',
+        bucketFeedbackScope: 'overview',
       }
     case 'set-rules-filter':
       return { ...state, rulesFilterRole: applyUpdater(state.rulesFilterRole, action.next) }
@@ -623,7 +638,12 @@ export function hqPageReducer(state: HqPageState, action: HqPageAction): HqPageS
     case 'set-bucket-action':
       return { ...state, bucketAction: applyUpdater(state.bucketAction, action.next) }
     case 'set-bucket-feedback':
-      return { ...state, bucketFeedback: applyUpdater(state.bucketFeedback, action.next) }
+      return {
+        ...state,
+        bucketFeedback: applyUpdater(state.bucketFeedback, action.next),
+        ...(action.tone === undefined ? {} : { bucketFeedbackTone: action.tone }),
+        ...(action.scope === undefined ? {} : { bucketFeedbackScope: action.scope }),
+      }
     case 'set-starter-conflict':
       return { ...state, starterConflict: action.conflict }
     case 'bump-interface-refresh':

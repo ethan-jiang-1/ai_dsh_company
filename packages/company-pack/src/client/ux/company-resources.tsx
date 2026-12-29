@@ -15,6 +15,7 @@ import { warnUnlessAbort } from '../../lib/shared/error-message.ts'
 import { takeBounded } from '../../lib/shared/bounded.ts'
 import { RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
 import { parseMotionLedger } from '../../lib/accounting/ledger.ts'
+import { compareLedgerDateDesc, LEDGER_DATE_RE } from '../contract/ledger-helpers.tsx'
 import { parseCatalog } from '../contract/deliverables-index.ts'
 import { CATALOG_READ_LIMIT, LEDGER_READ_LIMIT, MOTION_FINAL_CITATIONS_READ_LIMIT } from '../contract/read-limits.ts'
 import { COMPANY_MOTION_PROTOCOL, COMPANY_ROLE_PROTOCOL, MOTION_TAB_ID, ROLE_TAB_ID, companyMarkdownLabels, companyMotionAddress, companyRoleAddress, parseCompanyMotionAddress, parseCompanyRoleAddress, parseCompanyRoleTarget } from '../contract/resource-addresses.ts'
@@ -41,7 +42,6 @@ const ALL_FIVE_ROLES_LABEL = String.fromCharCode(0x5168, 0x5458, 0x4e94, 0x4eba)
 /** 「全员」类历史写法（如 全员+交叉核对）与「全职能」旧标签（五角色时代）。 */
 const ALL_HANDS_PREFIX = String.fromCharCode(0x5168, 0x5458)
 const ALL_FUNCTIONS_LABEL = String.fromCharCode(0x5168, 0x804c, 0x80fd)
-const LEDGER_DATE_RE = /^\d{4}-\d{2}-\d{2}$/
 
 
 export {
@@ -333,13 +333,7 @@ export function registerCompanyResources(ctx: ClientContext, deps: CompanyResour
                 })
                 // BUG-1207：ledger 文件序不是日期序——按 date 降序取最近 8 条（同日期稳定保留文件序）。
                 // BUG-1219：date-pending 占位符比 '2026-…' 大，会排到第一挤掉真日期——无日期一律排最后。
-                .sort((left, right) => {
-                  const leftDated = LEDGER_DATE_RE.test(left.date)
-                  const rightDated = LEDGER_DATE_RE.test(right.date)
-                  if (leftDated !== rightDated) return leftDated ? -1 : 1
-                  if (!leftDated) return 0
-                  return right.date.localeCompare(left.date)
-                })
+                .sort(compareLedgerDateDesc)
               const boundedMotions = takeBounded(matchingRows, 8)
               if (boundedMotions.truncated) {
                 warningTokens.push({
@@ -418,6 +412,8 @@ export function registerCompanyResources(ctx: ClientContext, deps: CompanyResour
           readDraftPreview: deps.readFilePreview,
           reloadResource: async (addr, signal) => toSnapshot(await loadMotionFrame(addr, signal)),
           ...(deps.requestRevision === undefined ? {} : { requestRevision: deps.requestRevision }),
+          ...(deps.motionCheckIntentStore === undefined ? {} : { motionCheckIntentStore: deps.motionCheckIntentStore }),
+          ...(deps.closeRightbar === undefined ? {} : { closeRightbar: deps.closeRightbar }),
         }),
       }, MotionDossierTab),
       registerCompanySlotEntry(slotRegistry, {
@@ -428,6 +424,7 @@ export function registerCompanyResources(ctx: ClientContext, deps: CompanyResour
           openCultivation: (roleId?: RoleId) => { deps.openCultivation(roleId === undefined ? undefined : { roleId }) },
           openMotion,
           reloadResource: async (addr, signal) => toSnapshot(await loadRoleFrame(addr, signal)),
+          ...(deps.closeRightbar === undefined ? {} : { closeRightbar: deps.closeRightbar }),
         }),
       }, RoleProfileTab),
     ])

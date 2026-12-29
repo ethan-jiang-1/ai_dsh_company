@@ -55,6 +55,18 @@
   align-items: center;
   gap: 6px;
 }
+.wk-resource-draft-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  border: 0.5px solid var(--dsw-alias-border-l1);
+  border-radius: var(--dsw-radius-sm);
+  padding-inline-end: 2px;
+}
+.wk-resource-draft-open {
+  padding-inline: 4px;
+  min-width: 24px;
+}
 .wk-role-motions {
   gap: 6px;
 }

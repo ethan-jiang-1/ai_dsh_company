@@ -26,9 +26,10 @@ import { parseCultivationCommandFlags, splitBody } from './cultivation-command-p
 import {
   classifyArchiveCandidate,
   isActiveAdoptedRecord,
-  parseAdoptSlug,
+  parseAdoptArgs,
   parseArchivePurgeDays,
   parseCheckArgs,
+  parseRejectArgs,
   parseRevokeArgs,
   parseShareArgs,
   parseVerifyArgs,
@@ -1038,29 +1039,31 @@ function commandRevoke(command: CultivationCommandContext, tokens: readonly stri
 
 async function commandAdopt(command: CultivationCommandContext, tokens: readonly string[]): Promise<CultivationCommandResult> {
   const { face, root, recordsDir, config, storage, t } = command
-  const id = tokens[1]
-  if (id === undefined) return { kind: 'error' as const, text: t('用法：adopt <记录id> [as <方法slug>]。', 'Usage: adopt <record-id> [as <method-slug>].') }
+  const parsed = parseAdoptArgs(tokens, ROSTER, SLUG_RE)
+  if (!parsed.ok) {
+    if (parsed.code === 'unknown-role') return unknownRoleError(parsed.role, t)
+    if (parsed.code === 'invalid-slug') return invalidSlugError(parsed.slug, t)
+    return { kind: 'error' as const, text: t('用法：adopt [--role=<角色>] <记录id> [as <方法slug>]（as 后必须恰好一个 slug）。', 'Usage: adopt [--role=<role>] <record-id> [as <method-slug>] (exactly one slug after as).') }
+  }
+  const { id, slug: explicitSlug, explicitRole } = parsed
   const found = storage.readRecord(recordsDir, id)
   if (found === null) return { kind: 'error' as const, text: t(`记录 ${id} 不存在（cultivation/records/ 里没有 ${id}.md）。`, `Record ${id} does not exist (no ${id}.md under cultivation/records/).`) }
   const { text } = found
   const record = parseRecord(id, text)
   if (record === null) return recordBrokenError(id, t)
-  const transition = validateAdoptTransition(record, face.role)
+  const effectiveRole = explicitRole ?? face.role
+  const transition = validateAdoptTransition(record, effectiveRole)
   const seatBlock = remoteSeatGateError(root, record.targetRole, command.roleLabel, t)
+  if (seatBlock !== null) return seatBlock
   if (!transition.ok && transition.code === 'already-processed') {
     return { kind: 'error' as const, text: t(`记录 ${id} 已是 ${transition.status === 'adopted' ? '已采纳' : '已拒绝'}，不重复处理。`, `Record ${id} is already ${transition.status === 'adopted' ? 'adopted' : 'rejected'}; it is not processed twice.`) }
   }
-  if (seatBlock !== null) return seatBlock
   if (!transition.ok) {
     return { kind: 'error' as const, text: t(`仅建议权：${record.id} 的培养对象是 ${command.roleLabel(record.targetRole)}，请在 ${command.roleLabel(record.targetRole)} 的会话里采纳。`, `Suggestion power only: ${record.id} targets ${command.roleLabel(record.targetRole)}; adopt it in a ${command.roleLabel(record.targetRole)} session.`) }
   }
   if (config.cultivationRoot === undefined) return missingCultivationRootError(t)
-  const parsedSlug = parseAdoptSlug(tokens.slice(2), id, SLUG_RE)
-  if (!parsedSlug.ok) {
-    if (parsedSlug.code === 'invalid-slug') return invalidSlugError(parsedSlug.slug, t)
-    return { kind: 'error' as const, text: t('用法：adopt <记录id> [as <方法slug>]（as 后必须恰好一个 slug）。', 'Usage: adopt <record-id> [as <method-slug>] (exactly one slug after as).') }
-  }
-  const { slug } = parsedSlug
+  const slug = explicitSlug ?? `method-${id}`
+  if (!SLUG_RE.test(slug)) return invalidSlugError(slug, t)
   const proposalBody = recordBody(text)
   if (proposalBody === null) return recordBrokenError(id, t)
   const deployFailure = deploySkillAndMarkAdopted(command, {
@@ -1083,7 +1086,7 @@ async function commandAdopt(command: CultivationCommandContext, tokens: readonly
   }
   return {
     kind: 'success' as const,
-    text: `${t(`已采纳 ${id}：方法 ${slug} 部署到 ${command.roleLabel(record.targetRole)} 方法层。新开的 ${command.roleLabel(record.targetRole)} 会话会带着它开工；已经在跑的会话也会随技能目录刷新看到它（下一步就可能用上）。见效后在培养面板点「这条有用」回填，不灵了点「撤回…」（命令行：/cultivation verify ${id} pass|fail、/cultivation revoke ${slug}）。`, `Adopted ${id}: method ${slug} deployed to the ${command.roleLabel(record.targetRole)} method layer. New ${command.roleLabel(record.targetRole)} sessions start with it; running sessions also see it on their next skill-directory refresh (so it may apply on the next step). After it works, record "This helped" in the cultivation panel; if it stops working, use "Revoke…" (command line: /cultivation verify ${id} pass|fail, /cultivation revoke ${slug}).`)}${inboxWarning}`,
+    text: `${t(`已采纳 ${id}：方法 ${slug} 部署到 ${command.roleLabel(record.targetRole)} 方法层。新开的 ${command.roleLabel(record.targetRole)} 会话会带着它开工；已经在跑的会话也会随技能目录刷新看到它（下一步就可能用上）。见效后在培养面板点「这条有效」回填，不灵了点「撤回…」。`, `Adopted ${id}: method ${slug} deployed to the ${command.roleLabel(record.targetRole)} method layer. New ${command.roleLabel(record.targetRole)} sessions start with it; running sessions also see it on their next skill-directory refresh (so it may apply on the next step). After it works, record "This helped" in the cultivation panel; if it stops working, use "Revoke…".`)}${inboxWarning}`,
   }
 
 }
@@ -1099,28 +1102,43 @@ function hubDispatchContext(command: CultivationCommandContext): CultivationDisp
   }
 }
 
+function loadExistingRecord(
+  command: CultivationCommandContext,
+  id: string,
+): { readonly ok: true; readonly found: NonNullable<ReturnType<CultivationCommandContext['storage']['readRecord']>>; readonly record: CultivationRecord }
+  | { readonly ok: false; readonly error: CultivationCommandResult } {
+  const found = command.storage.readRecord(command.recordsDir, id)
+  if (found === null) return { ok: false, error: recordNotFoundError(id, command.t) }
+  const record = parseRecord(id, found.text)
+  if (record === null) return { ok: false, error: recordBrokenError(id, command.t) }
+  return { ok: true, found, record }
+}
+
 async function commandReject(
   command: CultivationCommandContext,
   tokens: readonly string[],
   body: string,
 ): Promise<CultivationCommandResult> {
   const { face, root, recordsDir, storage, t } = command
-  const id = tokens[1]
-  if (id === undefined || body === '') return { kind: 'error' as const, text: t('用法：reject <记录id> :: <一句话理由>。', 'Usage: reject <record-id> :: <one-line reason>.') }
-  const found = storage.readRecord(recordsDir, id)
-  if (found === null) return recordNotFoundError(id, t)
-  const record = parseRecord(id, found.text)
-  if (record === null) return recordBrokenError(id, t)
-  const transition = validateRejectTransition(record, face.role)
+  const parsed = parseRejectArgs(tokens, body, ROSTER)
+  if (!parsed.ok) {
+    if (parsed.code === 'unknown-role') return unknownRoleError(parsed.role, t)
+    return { kind: 'error' as const, text: t('用法：reject [--role=<角色>] <记录id> :: <一句话理由>。', 'Usage: reject [--role=<role>] <record-id> :: <one-line reason>.') }
+  }
+  const { id, reason: reasonLine, explicitRole } = parsed
+  const loaded = loadExistingRecord(command, id)
+  if (!loaded.ok) return loaded.error
+  const { found, record } = loaded
+  const effectiveRole = explicitRole ?? face.role
+  const transition = validateRejectTransition(record, effectiveRole)
+  const seatBlock = remoteSeatGateError(root, record.targetRole, command.roleLabel, t)
+  if (seatBlock !== null) return seatBlock
   if (!transition.ok && transition.code === 'already-processed') {
     return { kind: 'error' as const, text: t(`记录 ${id} 已处理过（${transition.status}）。`, `Record ${id} was already processed (${transition.status}).`) }
   }
-  const seatBlock = remoteSeatGateError(root, record.targetRole, command.roleLabel, t)
-  if (seatBlock !== null) return seatBlock
   if (!transition.ok) {
     return { kind: 'error' as const, text: t(`${record.id} 的培养对象是 ${command.roleLabel(record.targetRole)}，请在该角色会话里处理。`, `${record.id} targets ${command.roleLabel(record.targetRole)}; handle it in that role's session.`) }
   }
-  const reasonLine = (body.split(/\r?\n/)[0] ?? '').replace(/\r/g, '').trim()
   // BUG-1162：写侧做 YAML 标量编码（含 # / 块标量指示符 / 引号时加引号转义），读回逐字一致。
   if (!storage.updateRecord(recordsDir, id, { status: 'rejected', reason: encodeYamlScalar(reasonLine), decidedAt: new Date().toISOString() }, found.text)) {
     return { kind: 'error' as const, text: t(`记录 ${id} 在读取后被改过，拒绝未写；请重试。`, `Record ${id} changed after it was read; the rejection was not written. Retry.`) }
@@ -1150,12 +1168,13 @@ function commandVerify(command: CultivationCommandContext, tokens: readonly stri
     return { kind: 'error', text: t(VERIFY_USAGE_ZH, 'Usage: verify <record-id> <pass|fail> :: <concrete evidence from later similar work>.') }
   }
   const { id, outcome, evidence: normalizedEvidence, explicitRole } = parsed
-  const found = storage.readRecord(recordsDir, id)
-  if (found === null) return recordNotFoundError(id, t)
-  const record = parseRecord(id, found.text)
-  if (record === null) return recordBrokenError(id, t)
+  const loaded = loadExistingRecord(command, id)
+  if (!loaded.ok) return loaded.error
+  const { found, record } = loaded
   const effectiveRole = explicitRole ?? face.role
   const transition = validateVerifyTransition(record, effectiveRole)
+  const seatBlock = remoteSeatGateError(root, record.targetRole, command.roleLabel, t)
+  if (seatBlock !== null) return seatBlock
   if (!transition.ok && transition.code === 'not-adopted') {
     return { kind: 'error', text: t(`只有已采纳的方法才能回填验证（${id} 现为 ${record.status}）。`, `Only adopted methods can be verified (${id} is currently ${record.status}).`) }
   }
@@ -1172,8 +1191,6 @@ function commandVerify(command: CultivationCommandContext, tokens: readonly stri
       ),
     }
   }
-  const seatBlock = remoteSeatGateError(root, record.targetRole, command.roleLabel, t)
-  if (seatBlock !== null) return seatBlock
   if (!transition.ok) {
     return { kind: 'error', text: t(`${record.id} 归 ${command.roleLabel(record.targetRole)}，请在该角色会话里回填。`, `${record.id} belongs to ${command.roleLabel(record.targetRole)}; record the verification in that role's session.`) }
   }
@@ -1194,19 +1211,20 @@ function commandVerify(command: CultivationCommandContext, tokens: readonly stri
 
 function commandShare(command: CultivationCommandContext, tokens: readonly string[]): CultivationCommandResult {
   const { face, root, recordsDir, storage, t } = command
-  const parsed = parseShareArgs(tokens)
+  const parsed = parseShareArgs(tokens, ROSTER)
   if (!parsed.ok) {
+    if (parsed.code === 'unknown-role') return unknownRoleError(parsed.role, t)
     const pair = shareUsagePair()
     return { kind: 'error', text: t(pair.zh, pair.en) }
   }
-  const { id, publicTitle } = parsed
+  const { id, publicTitle, explicitRole } = parsed
   const found = storage.readRecord(recordsDir, id)
   if (found === null) return recordNotFoundError(id, t)
   const record = parseRecord(id, found.text)
   if (record === null) return recordBrokenError(id, t)
   const seatBlock = remoteSeatGateError(root, record.targetRole, command.roleLabel, t)
   if (seatBlock !== null) return seatBlock
-  const transition = validateShareTransition(record, face.role)
+  const transition = validateShareTransition(record, explicitRole ?? face.role)
   if (!transition.ok && transition.code === 'wrong-role') {
     const pair = shareOwnerOnlyPair(command.roleLabel(record.targetRole), record.targetRole)
     return { kind: 'error', text: t(pair.zh, pair.en) }

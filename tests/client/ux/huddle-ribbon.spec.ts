@@ -642,4 +642,77 @@ describe('V6.5 Slice 2 HuddleRibbon (conversation.input.dock)', () => {
     expect(elapsed!.getAttribute('aria-hidden')).toBe('true')
   })
 
+  it('UX-09：已交付且仅含交付前历史重试失败时 effectiveHuddleFailedCount 归零，交付后新失败与实时升级失败仍告警', async () => {
+    const { effectiveHuddleFailedCount } = await import('../../../packages/company-pack/src/client/contract/huddle-helpers.ts')
+    const deliveredPreRetry = {
+      presentedCount: 1,
+      postDeliveryFailedCount: 0,
+      seats: [
+        { id: 'c-old', childSessionId: 'c-old', roleId: 'cfo', status: 'failed' as const, mode: 'one-shot' as const },
+        { id: 'c-ok', childSessionId: 'c-ok', roleId: 'vp-eng', status: 'done' as const, mode: 'one-shot' as const },
+      ],
+    }
+    expect(effectiveHuddleFailedCount(deliveredPreRetry, { activeCount: 0, failedCount: 1 }, {}, 'lead-1')).toBe(0)
+    // 交付后新增失败仍告警
+    expect(effectiveHuddleFailedCount(
+      { ...deliveredPreRetry, postDeliveryFailedCount: 2 },
+      { activeCount: 0, failedCount: 1 },
+      {},
+      'lead-1',
+    )).toBe(2)
+    // 实时升级失败（BUG-598）仍告警
+    const liveFailedById = {
+      'c-ok': {
+        origin: 'subagent',
+        parentId: 'lead-1',
+        running: false,
+        projectionValues: { companyDelegationTerminal: { lastTurnEnd: 'error' } },
+      },
+    }
+    expect(effectiveHuddleFailedCount(deliveredPreRetry, { activeCount: 0, failedCount: 1 }, liveFailedById, 'lead-1')).toBe(1)
+
+    // 丝带在已交付 + 仅交付前重试失败下保持静音返回 null
+    const expanded = makeSnapshot(false)
+    const { harness } = await createRibbonHarness(expanded, vi.fn())
+    const rt = harness.runtime
+    const sQuiet = SessionId('s-ribbon-ux09')
+    const ref = await seedTestSession(rt, sQuiet, {
+      blank: false,
+      title: 'delivered quiet',
+      preset: 'ceo',
+      pulse: {
+        revision: 5,
+        activeDelegations: 0,
+        delegationCount: 2,
+        presentedCount: 1,
+        postDeliveryFailedCount: 0,
+        seats: [
+          { id: 'c-old', roleId: 'cfo', status: 'failed', mode: 'one-shot' },
+          { id: 'c-ok', roleId: 'vp-eng', status: 'done', mode: 'one-shot' },
+        ],
+      },
+    })
+    const view = rt.renderSlot('conversation.input.dock', makeInputZone(rt, sQuiet), { session: ref })
+    expect(view.container.querySelector('[data-company-huddle-ribbon]')).toBeNull()
+  })
+
+  it('Wave 3 UI-30: unrelated chat mutations outside right sidebar do not trigger isExpanded reads', async () => {
+    const isExpanded = vi.fn(() => false)
+    const handle = createRightSidebarExpandedObservable({ isExpanded }, document)
+    const chatNode = document.createElement('div')
+    document.body.append(chatNode)
+    const unsub = handle.observable.subscribe(() => {})
+    try {
+      isExpanded.mockClear()
+      chatNode.textContent = 'streaming chat delta'
+      chatNode.setAttribute('hidden', '')
+      await Promise.resolve()
+      await new Promise(resolve => setTimeout(resolve, 0))
+      expect(isExpanded).not.toHaveBeenCalled()
+    } finally {
+      unsub()
+      handle.dispose()
+      chatNode.remove()
+    }
+  })
 })

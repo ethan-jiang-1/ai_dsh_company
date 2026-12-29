@@ -30,6 +30,7 @@ import {
   resetActionState,
   updateSignoffDraft,
   updateVerifyEvidence,
+  type BucketFeedbackTone,
   type CollaborationBucketActionState,
   type RulesActionState,
 } from './hq-state.ts'
@@ -37,6 +38,11 @@ import type { HqRoleStatus } from './hq-selectors.ts'
 
 function isPlainEnterKey(event: { readonly key: string; readonly nativeEvent: KeyboardEvent }): boolean {
   return event.key === 'Enter' && !isImeComposing(event)
+}
+
+function sanitizePolicyDetail(detail: string, t: CompanyT): string {
+  const replacement = t('attention.tool.requestSignoff')
+  return detail.replace(/`?request_signoff`?/g, replacement)
 }
 
 export interface HqRuleRecordRow {
@@ -171,7 +177,7 @@ export function HqCharterAndPolicyCards({
             {activePolicyLines.map((line, idx) => (
               <li key={`${line.label}:${String(idx)}`} className={cx(s['wk-hq-policy-item'])}>
                 <span className={cx(s['wk-hq-policy-label'])}>{line.label}</span>
-                <span className={cx(s['wk-hq-policy-detail'])}>{line.detail}</span>
+                <span className={cx(s['wk-hq-policy-detail'])}>{sanitizePolicyDetail(line.detail, t)}</span>
               </li>
             ))}
           </ul>
@@ -200,6 +206,7 @@ export function HqRulesLibraryCard({
   verifyingBusy,
   setRulesAction,
   onTriggerEnact,
+  onOpenPendingProposals,
   onRevokeRule,
   onVerifyRule,
 }: {
@@ -221,6 +228,7 @@ export function HqRulesLibraryCard({
   readonly verifyingBusy: boolean
   readonly setRulesAction: Dispatch<SetStateAction<RulesActionState>>
   readonly onTriggerEnact: (defaultRole?: RoleId) => void
+  readonly onOpenPendingProposals?: (() => void) | undefined
   readonly onRevokeRule: (roleId: string, slug: string) => Promise<void>
   readonly onVerifyRule: (recordId: string, roleId: string, evidence: string) => Promise<void>
 }): ReactNode {
@@ -268,9 +276,22 @@ export function HqRulesLibraryCard({
         <p className={cx(uxSharedCss['wk-signoff-error'])} role="alert">{rulesFeedback}</p>
       ) : null}
       {openRuleProposalsCount > 0 ? (
-        <div className={cx(primitivesCss['wk-meta'])}>
-          {t('hq.rules.pendingCount', { count: openRuleProposalsCount })}
-        </div>
+        onOpenPendingProposals !== undefined ? (
+          <div>
+            <Button
+              size="sm"
+              variant="ghost"
+              data-hq-rules-open-pending=""
+              onClick={onOpenPendingProposals}
+            >
+              {t('hq.rules.pendingCount', { count: openRuleProposalsCount })}
+            </Button>
+          </div>
+        ) : (
+          <div className={cx(primitivesCss['wk-meta'])}>
+            {t('hq.rules.pendingCount', { count: openRuleProposalsCount })}
+          </div>
+        )
       ) : null}
       {rulesLoading ? (
         <div className={cx(s['wk-hq-empty'])} data-hq-rules-loading="">{t('hq.rules.loading')}</div>
@@ -377,6 +398,7 @@ export function HqRulesLibraryCard({
 export function HqExecutiveWallSection({
   t,
   bucketFeedback,
+  bucketFeedbackTone = 'error',
   roleStatusMap,
   activeRulesByRole,
   pendingByRole,
@@ -403,6 +425,7 @@ export function HqExecutiveWallSection({
 }: {
   readonly t: CompanyT
   readonly bucketFeedback: string | null
+  readonly bucketFeedbackTone?: BucketFeedbackTone | undefined
   readonly roleStatusMap: ReadonlyMap<RoleId, HqRoleStatus>
   readonly activeRulesByRole: ReadonlyMap<RoleId, number>
   readonly pendingByRole: ReadonlyMap<RoleId, number>
@@ -434,7 +457,7 @@ export function HqExecutiveWallSection({
         <p className={cx(s['wk-hq-subtitle'])}>{t('hq.execWallSubtitle')}</p>
       </div>
       {bucketFeedback !== null ? (
-        <p className={cx(uxSharedCss['wk-signoff-error'])} role="status" data-hq-signoff-feedback="">
+        <p className={cx(bucketFeedbackTone === 'info' ? s['wk-hq-feedback-ok'] : uxSharedCss['wk-signoff-error'])} role="status" data-hq-signoff-feedback="">
           {bucketFeedback}
         </p>
       ) : null}
@@ -575,7 +598,7 @@ export function HqExecutiveWallSection({
                 {primaryId !== undefined && !localOnly ? (
                   <Button
                     size="sm"
-                    variant="primary"
+                    variant="outline"
                     data-hq-cultivate={roleId}
                     onClick={() => { selectCultivationRole?.(roleId) }}
                   >

@@ -17,6 +17,7 @@ import { isAbortError, warnUnlessAbort, warnUnlessMissingFile } from '../../lib/
 
 export type ResourceFailure = NonNullable<ResourceSnapshot<unknown>['failure']>
 import type { MotionCheckKind, MotionCheckOutcome, CompanyMotionDraftEntry, ResourceWarningToken } from '../contract/motion-resource-text.ts'
+import type { MotionCheckIntentStore } from '../contract/motion-check-intent-store.ts'
 
 export function renderPartialWarning(
   tokens: readonly ResourceWarningToken[] | undefined,
@@ -104,6 +105,8 @@ export interface CompanyResourcesDeps {
   readonly startRoleSession: (roleId: RoleId, sessionId?: SessionId) => void
   readonly runCheck?: ((sessionId: SessionId, kind: MotionCheckKind, dir: string) => Promise<MotionCheckOutcome>) | undefined
   readonly requestRevision?: ((sessionId: SessionId, prompt: string) => void) | undefined
+  readonly motionCheckIntentStore?: MotionCheckIntentStore | undefined
+  readonly closeRightbar?: (() => void) | undefined
 }
 
 export interface MotionResourceWorkspaceFiles {

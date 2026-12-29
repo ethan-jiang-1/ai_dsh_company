@@ -111,3 +111,43 @@ export function reconcilePulseDelegations(
     failedCount: 0,
   }
 }
+
+/**
+ * 结合交付态与实时子会话状态收敛有效遇阻计数（UX-09 / UI-16）：
+ * - 未交付会话沿用 `reconciled.failedCount`；
+ * - 已交付会话忽略交付前的历史重试失败，仅保留交付后新失败（`postDeliveryFailedCount`）
+ *   或实时状态相对 pulse 滞后升级为失败的席位（保留 BUG-598）。
+ */
+export function effectiveHuddleFailedCount(
+  pulse: CompanySessionPulseSnapshot | undefined,
+  reconciled: { readonly activeCount: number; readonly failedCount: number },
+  byId: Readonly<Record<string, ReconcileChildSummaryLike | undefined>> | undefined,
+  sessionId: string,
+  projectionsBySession?: Readonly<Record<string, { readonly values?: ProjectionBag } | undefined>>,
+): number {
+  if ((pulse?.presentedCount ?? 0) === 0) return reconciled.failedCount
+  const parentSummary = byId?.[sessionId]
+  const parentEndedInFailure = parentSummary !== undefined
+    && parentSummary.running !== true
+    && isFailureTerminal(pulse?.lastTurnEnd)
+  const pulseSeats = pulse?.seats ?? []
+  if (pulseSeats.length === 0) {
+    return parentEndedInFailure ? reconciled.failedCount : (pulse?.postDeliveryFailedCount ?? 0)
+  }
+  let liveEscalatedFailed = 0
+  for (const seat of pulseSeats) {
+    if (seat.status === 'failed') continue
+    const lookupId = seat.childSessionId ?? seat.id
+    const child = byId?.[lookupId]
+    const childStatus = child === undefined
+      ? undefined
+      : seatStatusFromByIdChild(child, projectionsBySession?.[lookupId]?.values)
+    const derivedFailed = childStatus === undefined
+      ? (seat.status === 'running' && parentEndedInFailure)
+      : childStatus === 'unknown'
+        ? (seat.status === 'running' && parentEndedInFailure)
+        : childStatus === 'failed'
+    if (derivedFailed) liveEscalatedFailed += 1
+  }
+  return (pulse?.postDeliveryFailedCount ?? 0) + liveEscalatedFailed
+}

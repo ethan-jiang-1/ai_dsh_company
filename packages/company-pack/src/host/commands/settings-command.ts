@@ -78,9 +78,10 @@ export interface SettingsCommandOptions {
   }
 }
 
-/** 一行「字段 = 值」。 */
-function describe(settings: StartupSettings): string {
+/** 一行「字段 = 值」（show 时排除 wiki，避免与独立的 wikiLine 重复打印 wiki=auto，UX-11）。 */
+function describeNonWiki(settings: StartupSettings): string {
   return STARTUP_FIELDS
+    .filter(field => field !== 'wiki')
     .map(field => `${field}=${settings[field] ?? 'auto'}`)
     .join(', ')
 }
@@ -221,8 +222,8 @@ export function registerSettingsCommand(ctx: Context, options: SettingsCommandOp
         return {
           kind: 'success' as const,
           text: text(
-            `${problemNote}当前：${describe(current)}\n${wikiLine}\n可选 产品类型：${available.productTypes.join(' / ') || '（无）'}\n可选 交付模式：${available.deliveryModes.join(' / ') || '（无）'}`,
-            `${problemNote}Current: ${describe(current)}\n${wikiLine}\nProduct types: ${available.productTypes.join(' / ') || '(none)'}\nDelivery modes: ${available.deliveryModes.join(' / ') || '(none)'}`,
+            `${problemNote}当前：${describeNonWiki(current)}\n${wikiLine}\n可选 产品类型：${available.productTypes.join(' / ') || '（无）'}\n可选 交付模式：${available.deliveryModes.join(' / ') || '（无）'}`,
+            `${problemNote}Current: ${describeNonWiki(current)}\n${wikiLine}\nProduct types: ${available.productTypes.join(' / ') || '(none)'}\nDelivery modes: ${available.deliveryModes.join(' / ') || '(none)'}`,
           ),
         }
       }

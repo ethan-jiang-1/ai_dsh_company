@@ -284,4 +284,18 @@ describe('BUG-1252：根会话地址按 displayTitle 显示，不冒充成员对
     }
     expect(subagentChatTitle(childAddress, childSnap, defaultCompanyT)).toBe('Child Display')
   })
+
+  it('Wave 3 UI-28: prefers hot projectionsBySession[childId].values.subagent.label over cold row metadata', () => {
+    const addr = 'dsh-resource://subagentchat/session/child-hot?parent=p1&mode=continuable'
+    const snap = {
+      getSnapshot: () => ({
+        byId: { 'child-hot': { title: 'Cold Row', projectionValues: { subagent: { label: 'Cold Subagent Label' } } } },
+        projectionsBySession: {
+          'child-hot': { values: { subagent: { label: 'Hot Subagent Label' } } },
+          p1: { values: { subagentCatalog: [{ id: 'child-hot', label: 'Parent Catalog Label' }] } },
+        },
+      }),
+    }
+    expect(subagentChatTitle(addr, snap, defaultCompanyT)).toBe('Hot Subagent Label')
+  })
 })

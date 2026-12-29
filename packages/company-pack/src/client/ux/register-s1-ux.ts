@@ -25,7 +25,9 @@ import type { AttentionRegistry } from '../contract/attention-registry.ts'
 import { openOnSessionSurface, trackReturnToMain } from '../contract/sidebar-right-guard.ts'
 import { registerCompanySlot, type CompanySlotRegistryLike } from '../contract/company-slot-register.ts'
 import type { ComposeIntentStore } from '../contract/compose-intent-store.ts'
-import type { DeliverablesFocusStore } from '../contract/deliverables-focus-store.ts'
+import { extractDeliverableTarget, type DeliverablesFocusStore } from '../contract/deliverables-focus-store.ts'
+import type { MotionCheckIntentStore } from '../contract/motion-check-intent-store.ts'
+import { companyMotionAddress, normalizeSafeSegment } from '../contract/resource-addresses.ts'
 import {
   HeaderAttentionUtility,
   MotionCommandDock,
@@ -41,6 +43,7 @@ import {
   INLINE_COACHING_OVERLAY_ID,
   InlineCoachingOverlay,
   type InlineCoachingStore,
+  type InlineCoachingWorkshopDraft,
 } from './inline-coaching-overlay.tsx'
 import { makeCultivationActions } from '../contract/cultivation-actions.ts'
 import { AssistantCultivateAction, DeliverableFinalDocActions } from './contextual-actions.tsx'
@@ -55,7 +58,15 @@ import {
 } from './signoff-card.tsx'
 
 import type { HqSection } from './company-hq.tsx'
-import { archivedSessionIdsFromContext, hasActiveCompanySession } from '../contract/workspace-text.ts'
+import {
+  archivedSessionIdsFromContext,
+  hasActiveCompanySession,
+  pickCompanySessionTarget,
+  readCompanyPulse,
+  readSessionProjectionValues,
+  type ProjectionBag,
+  type TargetSessionRowLike,
+} from '../contract/workspace-text.ts'
 import { readPresetOf } from '../contract/RoleBadge.tsx'
 
 export const S1_CLIENT_SURFACE_IDS = {
@@ -82,6 +93,7 @@ export interface WaveS1Deps {
   readonly openHq?: (section?: HqSection, options?: { readonly cultivationRole?: RoleId }) => void
   readonly composeIntentStore?: ComposeIntentStore | undefined
   readonly deliverablesFocusStore?: DeliverablesFocusStore | undefined
+  readonly motionCheckIntentStore?: MotionCheckIntentStore | undefined
   readonly inlineCoachingStore?: InlineCoachingStore | undefined
   readonly viewerSeatsStore?: ViewerSeatsStore | undefined
   readonly toastSource?: CompanyToastSource | undefined
@@ -217,7 +229,20 @@ export function registerWaveS1Ux(ctx: ClientContext, deps: WaveS1Deps): void {
             viewerSeatsStore: deps.viewerSeatsStore,
             openWorkshop: deps.openHq === undefined
               ? undefined
-              : (roleId: RoleId) => { deps.openHq?.('cultivation', { cultivationRole: roleId }) },
+              : (roleId: RoleId, draft?: InlineCoachingWorkshopDraft) => {
+                deps.composeIntentStore?.publish({
+                  roleId,
+                  target: 'hq',
+                  ...(draft?.sessionId === undefined ? {} : { sessionId: String(draft.sessionId) }),
+                  ...(draft?.expectation === undefined ? {} : { expectation: draft.expectation }),
+                  ...(draft?.body === undefined ? {} : { body: draft.body }),
+                  ...(draft?.work === undefined ? {} : { work: draft.work }),
+                  ...(draft?.sceneText === undefined ? {} : { sceneText: draft.sceneText }),
+                  ...(draft?.filePath === undefined ? {} : { filePath: draft.filePath }),
+                  ...(draft?.messageId === undefined ? {} : { messageId: draft.messageId }),
+                })
+                deps.openHq?.('cultivation', { cultivationRole: roleId })
+              },
           }),
         },
         InlineCoachingOverlay,
@@ -256,9 +281,6 @@ export function registerWaveS1Ux(ctx: ClientContext, deps: WaveS1Deps): void {
     }
 
     const formatContextRef = (context?: { readonly messageId?: string; readonly filePath?: string }): string | null => {
-      if (context?.messageId !== undefined && context.messageId.trim() !== '') {
-        return context.messageId.trim()
-      }
       if (context?.filePath !== undefined && context.filePath.trim() !== '') {
         const parts = context.filePath.trim().split(/[\\/]/).filter(part => part !== '')
         const leaf = parts.at(-1)
@@ -322,6 +344,18 @@ export function registerWaveS1Ux(ctx: ClientContext, deps: WaveS1Deps): void {
       }
       const ref = formatContextRef(context)
       const intentStore = deps.composeIntentStore
+      const activePreset = (() => {
+        const snap = scoped.sessions.list.getSnapshot() as {
+          readonly byId: Readonly<Record<string, TargetSessionRowLike | undefined>>
+          readonly projectionsBySession?: Readonly<Record<string, { readonly values?: ProjectionBag } | undefined>>
+        }
+        const picked = pickCompanySessionTarget(snap, undefined)
+        const preset = picked === undefined ? undefined : readSessionProjectionValues(snap, picked.id)?.agentPreset
+        return typeof preset === 'string' && isRoleId(preset) ? preset : undefined
+      })()
+      const targetRole: RoleId = context?.roleId !== undefined && isRoleId(context.roleId)
+        ? context.roleId
+        : (activePreset ?? deps.viewerSeatsStore?.get().primarySeat ?? 'ceo')
       if (
         intentStore !== undefined
         && typeof intentStore.subscribeOutcome === 'function'
@@ -346,9 +380,10 @@ export function registerWaveS1Ux(ctx: ClientContext, deps: WaveS1Deps): void {
         })
         deps.composeIntentStore?.publish({
           ...context,
+          roleId: targetRole,
           target: 'hq',
         })
-        deps.openHq?.('cultivation')
+        deps.openHq?.('cultivation', { cultivationRole: targetRole })
         if (!state.settled) {
           stopOutcome = unsub
         } else {
@@ -358,16 +393,48 @@ export function registerWaveS1Ux(ctx: ClientContext, deps: WaveS1Deps): void {
       }
       deps.composeIntentStore?.publish({
         ...context,
+        roleId: targetRole,
         target: 'hq',
       })
-      deps.openHq?.('cultivation')
+      deps.openHq?.('cultivation', { cultivationRole: targetRole })
       toastSource.notify(
         ref === null ? t('toast.cultivationDraftReady') : t('toast.cultivationDraftContext', { ref }),
         'success',
       )
     }
 
-    const openDeliverables = (filePath?: string): void => {
+    const leadOf = createLeadLookup(scoped.sessions)
+
+    const openMotionResource = (targetSessionId: SessionId, safeSlug: string, successText: string): void => {
+      void openOnSessionSurface(
+        scoped.sidebarRight,
+        returnToMain,
+        () => {
+          scoped.sidebarRight.openResource(companyMotionAddress(targetSessionId, safeSlug))
+        },
+        (error) => {
+          toastSource.notify(error instanceof Error ? error.message : String(error))
+        },
+        () => {
+          toastSource.notify(successText, 'success')
+        },
+      )
+    }
+
+    const openDeliverables = (filePath?: string, explicitSessionId?: SessionId): void => {
+      const rawTarget = filePath === undefined ? null : extractDeliverableTarget(filePath)
+      const safeSlug = rawTarget === null ? null : normalizeSafeSegment(rawTarget)
+      if (safeSlug !== null) {
+        const snap = scoped.sessions.list.getSnapshot() as {
+          readonly byId: Readonly<Record<string, TargetSessionRowLike | undefined>>
+          readonly projectionsBySession?: Readonly<Record<string, { readonly values?: ProjectionBag } | undefined>>
+        }
+        const candidateSession = explicitSessionId ?? (pickCompanySessionTarget(snap, undefined)?.id as SessionId | undefined)
+        if (candidateSession !== undefined) {
+          openMotionResource(leadOf(candidateSession), safeSlug, t('toast.reviewOpened'))
+          return
+        }
+      }
       if (filePath !== undefined) deps.deliverablesFocusStore?.publish(filePath)
       safeOpenTab('company-deliverables', () => {
         toastSource.notify(t('toast.reviewOpened'), 'success')
@@ -426,8 +493,18 @@ export function registerWaveS1Ux(ctx: ClientContext, deps: WaveS1Deps): void {
             binding?.ctx.get('conversation')?.input.for(binding.ctx).focus()
           },
           onRunPreDeliveryCheck: () => {
+            const targetSessionId = leadOf(sessionId)
+            const snap = scoped.sessions.list.getSnapshot()
+            const pulse = readCompanyPulse(readSessionProjectionValues(snap, String(targetSessionId)))
+            const rawSlug = pulse?.activeMotionSlug
+            const safeSlug = rawSlug === undefined ? null : normalizeSafeSegment(rawSlug)
+            if (safeSlug !== null) {
+              deps.motionCheckIntentStore?.publish({ sessionId: targetSessionId, slug: safeSlug })
+              openMotionResource(targetSessionId, safeSlug, t('toast.preDeliveryStarted', { slug: safeSlug }))
+              return
+            }
             safeOpenTab('company-deliverables', () => {
-              toastSource.notify(t('toast.preDeliveryOpened'), 'success')
+              toastSource.notify(t('toast.preDeliveryNoActiveMotion'))
             })
           },
         }),
@@ -494,7 +571,10 @@ export function registerWaveS1Ux(ctx: ClientContext, deps: WaveS1Deps): void {
         name: 'sidebar.right.tab.document.actions',
         id: S1_CLIENT_SURFACE_IDS.docFinalActions,
         order: 20,
-        inject: () => ({ openDeliverables, openCultivation }),
+        inject: (sessionId: SessionId) => ({
+          openDeliverables: (filePath?: string) => { openDeliverables(filePath, sessionId) },
+          openCultivation,
+        }),
       },
       DeliverableFinalDocActions,
     )

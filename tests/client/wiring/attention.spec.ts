@@ -932,3 +932,16 @@ describe('B1-b · streamAttention 每类上限带 capped 边界（BUG-1217）', 
     expect(hasBoundary(boundaries)).toBe(true)
   })
 })
+
+describe('UI-19：streamAttention 具名交付去重保留最新条', () => {
+  it('同会话重复具名 present 调用仅保留最新一条', () => {
+    const items = streamAttentionBounded([
+      { ...toolCallEvent(PRESENT_TOOL_NAME, '{"files":[{"path":"out/org-atlas.html"}]}', 1_000), seq: 1 },
+      { ...toolCallEvent(PRESENT_TOOL_NAME, '{"files":[{"path":"out/summary.md"}]}', 1_500), seq: 2 },
+      { ...toolCallEvent(PRESENT_TOOL_NAME, '{"files":[{"path":"out/org-atlas.html"}]}', 2_000), seq: 3 },
+    ], 'lead-1', 'CEO').items
+    expect(items).toHaveLength(2)
+    expect(items[0]).toMatchObject({ eventKey: 2, whatToken: { kind: 'completion', label: 'summary.md' } })
+    expect(items[1]).toMatchObject({ eventKey: 3, whatToken: { kind: 'completion', label: 'org-atlas.html' } })
+  })
+})
