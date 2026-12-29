@@ -43,5 +43,9 @@ describe('company-settings codec (W4 typed symmetric encode/decode)', () => {
       const decoded = decodeSettingsCommand(encodeSettingsCommand({ kind: 'set', field: 'wiki', value: bad }))
       expect(decoded.kind).toBe('error')
     }
+    // malformed quoted JSON falls back to raw string; JSON-escaped newline still blocked
+    expect(decodeSettingsCommand('set wiki "unclosed')).toEqual({ kind: 'set', field: 'wiki', value: '"unclosed' })
+    expect(decodeSettingsCommand('set wiki "a"b"')).toEqual({ kind: 'set', field: 'wiki', value: '"a"b"' })
+    expect(decodeSettingsCommand('set wiki "a\\nb"').kind).toBe('error')
   })
 })

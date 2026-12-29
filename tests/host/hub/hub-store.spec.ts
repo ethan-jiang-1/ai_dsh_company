@@ -457,4 +457,27 @@ describe('seqWatermarkPath 原子写、零 .tmp 残留与结果畸形载荷拒�
       rmSync(dir, { recursive: true, force: true })
     }
   })
+
+  it('rejects empty seat credentials, bad seatEpoch, unknown pulse role, and tolerates corrupt watermark JSON', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'hub-store-zod-'))
+    const dbPath = join(dir, 'hub.sqlite')
+    const wmPath = `${dbPath}.seq.json`
+    try {
+      writeFileSync(wmPath, '{not-json')
+      const store = new HubStore({ dbPath, companyId: 'co' })
+      try {
+        expect(() => store.registerSeat({ seat: '', nodeId: 'n', token: 't' })).toThrow(/required/)
+        expect(() => store.registerSeat({ seat: 'ceo', nodeId: 'n', token: 't', seatEpoch: 0 })).toThrow(/positive integer/)
+        expect(() => { store.setPulseOptIn('ghost-role', true) }).toThrow(/unknown company role/)
+        expect(() => { store.setPulseOptIn('cfo', true) }).toThrow(/not registered/)
+        store.registerSeat({ seat: 'cfo', nodeId: 'n1', token: 'tok1' })
+        store.setPulseOptIn('cfo', false)
+        expect(store.effectivePulseSeats(new Set(['cfo', 'ceo'])).has('cfo')).toBe(false)
+      } finally {
+        store.close()
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
 })

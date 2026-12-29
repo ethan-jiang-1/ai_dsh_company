@@ -2,7 +2,7 @@
 // `revoking` 与 `verifying` / `correcting` 与 `rejecting` 等互斥态并存，本测试立即红。
 // 负例留证 2026-12-27：若 `beginHistoryScan` 在 `idsKey` 变化时仍保留旧 `lastKnown` 或 `isHistoryScanInFlight` 忽略 `ready` 态，BUG-1212 用例立即红。
 /** Unit tests for the discriminated-union state machines in `hq-state.ts`. */
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import {
   activeBucketBusyKey,
   beginBucketBusy,
@@ -194,5 +194,74 @@ describe('scope epoch (W4 ABA)', () => {
     expect(e.epoch).toBe(2)
     expect(isCurrentScopeEpoch(e, a0)).toBe(false)
     expect(isCurrentScopeEpoch(e, e)).toBe(true)
+  })
+})
+
+describe('hq-state bucket drafts, busy transitions, storage guards and page reducer', () => {
+  it('updates drafts, toggles busy flags, and handles safeStorage + hqPageReducer transitions', async () => {
+    const hq = await import('../../../packages/company-pack/src/client/ux/hq-state.ts')
+    expect(hq.updateBucketDraft({ kind: 'idle' }, 'x')).toEqual({ kind: 'idle' })
+    expect(hq.updateBucketDraft({ kind: 'correcting', consultId: 'c1', draft: '', busy: false }, 'fix')).toMatchObject({ draft: 'fix' })
+    expect(hq.updateBucketDraft({ kind: 'rejecting', suggestionId: 's1', draft: '', busy: false }, 'no')).toMatchObject({ draft: 'no' })
+    expect(hq.updateSignoffDraft({ kind: 'idle' }, { slug: 'a' })).toEqual({ kind: 'idle' })
+    expect(hq.updateSignoffDraft(
+      { kind: 'requesting-signoff', role: 'cfo', slug: '', line: '', summary: '', busy: false },
+      { slug: 's1', line: 'l1', summary: 'sum1' },
+    )).toMatchObject({ slug: 's1', line: 'l1', summary: 'sum1' })
+
+    // setBucketActionBusy across correcting / rejecting / requesting-signoff / idle
+    const cBusy = hq.setBucketActionBusy({ kind: 'correcting', consultId: 'c1', draft: '', busy: false }, 'correct:c1', true)
+    expect(cBusy).toMatchObject({ kind: 'correcting', busy: true })
+    expect(hq.setBucketActionBusy(cBusy, 'other', true)).toMatchObject({ unrelatedBusyKey: 'other' })
+    expect(hq.setBucketActionBusy(cBusy, 'correct:c1', false)).toMatchObject({ busy: false })
+    const rBusy = hq.setBucketActionBusy({ kind: 'rejecting', suggestionId: 's1', draft: '', busy: false }, 'reject:s1', true)
+    expect(hq.setBucketActionBusy(rBusy, 'reject:s1', false)).toMatchObject({ busy: false })
+    const sBusy = hq.setBucketActionBusy({ kind: 'requesting-signoff', role: 'cfo', slug: '', line: '', summary: '', busy: false }, 'signoff:cfo', true)
+    expect(hq.setBucketActionBusy(sBusy, 'signoff:cfo', false)).toMatchObject({ busy: false })
+    const iBusy = hq.setBucketActionBusy({ kind: 'idle' }, 'k1', true)
+    expect(hq.setBucketActionBusy(iBusy, 'k1', false)).toEqual({ kind: 'idle' })
+
+    // Storage guards when localStorage throws or contains undefined byId entries
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    vi.stubGlobal('localStorage', {
+      length: 1,
+      key: () => { throw new Error('scan-boom') },
+      getItem: () => { throw new Error('get-boom') },
+      setItem: () => { throw new Error('set-boom') },
+      removeItem: () => { throw new Error('rm-boom') },
+    })
+    try {
+      expect(hq.safeStorageGet('k')).toBeNull()
+      hq.safeStorageSet('k', 'v')
+      hq.safeStorageRemove('k')
+      const { zh } = await import('../../../packages/company-pack/src/client/locales.ts')
+      const known = hq.readKnownCultivationIds(new Set(['m1']), { skip: undefined, w1: { title: `${zh['hq.cultivationSessionPrefix']}CEO` } })
+      expect(known.has('m1')).toBe(true)
+      expect(known.has('w1')).toBe(true)
+      expect(warnSpy).toHaveBeenCalled()
+    } finally {
+      vi.unstubAllGlobals()
+      warnSpy.mockRestore()
+    }
+
+    // unrelatedBusyKey branches on rejecting / requesting-signoff
+    expect(hq.setBucketActionBusy(rBusy, 'other-r', true)).toMatchObject({ unrelatedBusyKey: 'other-r' })
+    expect(hq.setBucketActionBusy(sBusy, 'other-s', true)).toMatchObject({ unrelatedBusyKey: 'other-s' })
+    expect(hq.setBucketActionBusy(hq.setBucketActionBusy(rBusy, 'other-r', true), 'other-r', false)).toMatchObject({ unrelatedBusyKey: undefined })
+    expect(hq.setBucketActionBusy(hq.setBucketActionBusy(sBusy, 'other-s', true), 'other-s', false)).toMatchObject({ unrelatedBusyKey: undefined })
+
+    // hqPageReducer transitions including updater functions and scope-changed reset
+    let st = hq.INITIAL_HQ_PAGE_STATE
+    st = hq.hqPageReducer(st, { type: 'set-rules-filter', next: 'cfo' })
+    st = hq.hqPageReducer(st, { type: 'set-rules-feedback', next: prev => `${prev ?? ''}ok` })
+    st = hq.hqPageReducer(st, { type: 'set-bucket-feedback', next: 'b-ok' })
+    st = hq.hqPageReducer(st, { type: 'set-starter-conflict', conflict: { roleId: 'cfo', prompt: 'p' } })
+    st = hq.hqPageReducer(st, { type: 'bump-interface-refresh' })
+    st = hq.hqPageReducer(st, { type: 'bump-interface-refresh', next: n => n + 2 })
+    st = hq.hqPageReducer(st, { type: 'bump-created-count' })
+    st = hq.hqPageReducer(st, { type: 'bump-intent-tick' })
+    expect(st).toMatchObject({ rulesFilterRole: 'cfo', rulesFeedback: 'ok', bucketFeedback: 'b-ok', interfaceRefreshTick: 3, createdCount: 1, intentTick: 1 })
+    st = hq.hqPageReducer(st, { type: 'scope-changed' })
+    expect(st).toMatchObject({ rulesFilterRole: 'all', rulesFeedback: null, bucketFeedback: null })
   })
 })

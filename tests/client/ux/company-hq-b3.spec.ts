@@ -21,6 +21,7 @@ import {
   hqPageReducer,
   INITIAL_HQ_PAGE_STATE,
   resolveBucketActionTarget,
+  type CollaborationBucketActionState,
 } from '../../../packages/company-pack/src/client/ux/hq-state.ts'
 import { parseCollaborationInboxResult } from '../../../packages/company-pack/src/lib/company/collaboration-inbox.ts'
 import { ROLE_IDS } from '../../../packages/company-pack/src/lib/shared/role-copy.ts'
@@ -340,6 +341,119 @@ describe('B3 HQ cross-scope invariants, error boundaries, and seat routing', () 
       expect(host.querySelector('[data-hq-rules-loading]')).not.toBeNull()
       await act(async () => { resolveRules({ ok: false, reason: 'unreadable' }); await Promise.resolve(); await Promise.resolve() })
       expect(host.querySelector('[data-hq-rules-unreadable]')).not.toBeNull()
+    } finally {
+      await act(async () => { root.unmount() })
+      host.remove()
+    }
+  })
+
+  it('exercises useHqActionControllers revoke, verify, and inline enact success/failure/error paths', async () => {
+    const { useHqActionControllers } = await import('../../../packages/company-pack/src/client/ux/hq-loaders.ts')
+    type Ctrl = ReturnType<typeof useHqActionControllers>
+    let ctrl!: Ctrl
+    const dispatched: unknown[] = []
+    const toasts: string[] = []
+    let refreshed = 0
+    const openedCoaching: unknown[] = []
+    const run = vi.fn<() => Promise<{ ok: boolean; text: string }>>()
+    const Probe = ({
+      mode = 'single-host',
+      selfSessionId,
+      bucketAction = { kind: 'idle' },
+    }: {
+      readonly mode?: 'single-host' | 'multi-node'
+      readonly selfSessionId?: SessionId
+      readonly bucketAction?: CollaborationBucketActionState
+    }) => {
+      ctrl = useHqActionControllers({
+        t: makeT(zh),
+        charterScopeKey: 'scope-a',
+        viewerMode: mode,
+        primarySeat: 'ceo',
+        primaryId: 's-ceo' as SessionId,
+        selfSessionId,
+        rulesAction: { kind: 'idle' },
+        bucketAction,
+        bucketBusyKey: null,
+        dispatchUi: (action) => { dispatched.push(action) },
+        cultivationActions: () => ({ run }),
+        refreshRules: () => { refreshed += 1 },
+        toastSource: {
+          store: { getSnapshot: () => ({ seq: 0, text: '' }), subscribe: () => () => {} },
+          notify: (msg) => { toasts.push(msg); return toasts.length },
+          dismiss: () => {},
+        },
+        openInlineCoaching: (req) => { openedCoaching.push(req) },
+        selectCultivationRole: () => {},
+        selectSection: () => {},
+      })
+      return null
+    }
+
+    const { host, root } = await mountHq(createElement(Probe))
+    try {
+      ctrl.triggerInlineEnact('cfo')
+      expect(openedCoaching).toHaveLength(1)
+
+      run.mockResolvedValueOnce({ ok: true, text: 'revoked' })
+      await act(async () => { await ctrl.handleRevokeRule('cfo', 'margin-check') })
+      expect(toasts).toHaveLength(1)
+      expect(refreshed).toBe(0)
+
+      run.mockResolvedValueOnce({ ok: false, text: 'revoke-fail' })
+      await act(async () => { await ctrl.handleRevokeRule('cfo', 'margin-check') })
+
+      run.mockRejectedValueOnce(new Error('revoke-boom'))
+      await act(async () => { await ctrl.handleRevokeRule('cfo', 'margin-check') })
+
+      await act(async () => { await ctrl.handleVerifyRule('r1', 'cfo', '   ') })
+
+      run.mockResolvedValueOnce({ ok: true, text: 'verified' })
+      await act(async () => { await ctrl.handleVerifyRule('r1', 'cfo', 'proof') })
+      expect(toasts).toContain('verified')
+
+      run.mockResolvedValueOnce({ ok: false, text: 'verify-fail' })
+      await act(async () => { await ctrl.handleVerifyRule('r1', 'cfo', 'proof') })
+
+      run.mockRejectedValueOnce(new Error('verify-boom'))
+      await act(async () => { await ctrl.handleVerifyRule('r1', 'cfo', 'proof') })
+
+      await act(async () => { root.render(createElement(Probe, { mode: 'multi-node' })) })
+      ctrl.triggerInlineEnact('cfo')
+      expect(dispatched.length).toBeGreaterThan(0)
+
+      // Exercise bucket actions (adopt / reject / duty-correct) in single-host mode
+      await act(async () => { root.render(createElement(Probe, { mode: 'single-host' })) })
+      run.mockResolvedValueOnce({ ok: true, text: 'adopted' })
+      await act(async () => { await ctrl.handleSuggestionAdopt('20261229-000001-ab12') })
+      run.mockResolvedValueOnce({ ok: false, text: 'reject-fail' })
+      await act(async () => { await ctrl.handleSuggestionReject('20261229-000001-ab12') })
+      run.mockRejectedValueOnce(new Error('bucket-boom'))
+      await act(async () => { await ctrl.handleSuggestionAdopt('20261229-000001-ab13') })
+      await act(async () => { await ctrl.handleDutyCorrect('c-1') })
+      await act(async () => { root.render(createElement(Probe, { mode: 'multi-node' })) })
+      await act(async () => { await ctrl.handleSuggestionAdopt('20261229-000001-ab14') })
+      await act(async () => { await ctrl.handleSuggestionReject('20261229-000001-ab14') })
+
+      // Exercise handleTogglePulse and handleRequestSignoff (invalid slug + happy path)
+      await act(async () => { root.render(createElement(Probe, { mode: 'single-host' })) })
+      run.mockResolvedValueOnce({ ok: true, text: 'pulsed' })
+      await act(async () => { await ctrl.handleTogglePulse(true) })
+      await act(async () => {
+        root.render(createElement(Probe, {
+          mode: 'single-host',
+          bucketAction: { kind: 'requesting-signoff', role: 'cfo', slug: 'BAD/SLUG', line: 'margin', summary: 'ok', busy: false },
+        }))
+      })
+      await act(async () => { await ctrl.handleRequestSignoff('cfo') })
+      await act(async () => {
+        root.render(createElement(Probe, {
+          mode: 'single-host',
+          bucketAction: { kind: 'requesting-signoff', role: 'cfo', slug: 'demo-slug', line: 'margin', summary: 'ok', busy: false },
+        }))
+      })
+      run.mockResolvedValueOnce({ ok: true, text: 'signed' })
+      await act(async () => { await ctrl.handleRequestSignoff('cfo') })
     } finally {
       await act(async () => { root.unmount() })
       host.remove()

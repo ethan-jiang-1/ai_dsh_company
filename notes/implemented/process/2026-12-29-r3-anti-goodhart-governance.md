@@ -14,7 +14,7 @@ Status: implemented
 
 1. **v2 域加权覆盖率 + 安全关键文件单钉**：`checks/lib/coverage-baseline.ts` 升级为 `version: 2`（`domains` 按命中的语句与分支加权聚合 + `SECURITY_PINNED_FILES` 单钉防辛普森悖论），`checks/lib/coverage-baseline.json` 与 `debt-ceiling.spec.ts` 同 diff 迁移；`pre-push` 增量覆盖对非单钉文件仅守域下限与新文件下限，停止倒逼为覆盖率扩宽公开接口。
 2. **归档封存 R2 施工日志并收紧新写收据门**：将 28 篇纯重构/拆分/覆盖率 R2 日志 `git mv` 入 `notes/archived/process/` 并经 `pnpm notes:seal --write` 封存（18 篇真规则/契约/功能决定保留）；`tools/lib/session/notes-audit.ts` 对日期 ≥ `2026-12-29` 的新写 Note 追加拦截中文测试计数与覆盖率百分比收据，避开体积与耗时描述误报。
-3. **合并 `link-debt` 并入 `md-links`（门禁上限 58 → 57）**：删除独立 `checks/gates/link-debt.ts`，在 `md-links.ts` 内复用 `checks/gates/lib/link-debt.json` 基线守住 `moved / live`；同步收紧 `MAX_GATES` 与 `docs/policy.md` §P2，**保留** `spec-duplicates.ts`（因 `.jscpd.json` 忽略 `**/tests/**`）。
+3. **合并 `link-debt` 并入 `md-links`（门禁上限 58 → 57）**：删除独立的 `link-debt.ts` 门禁，在 `md-links.ts` 内复用 `checks/gates/lib/link-debt.json` 基线守住 `moved / live`；同步收紧 `MAX_GATES` 与 `docs/policy.md` §P2，**保留** `spec-duplicates.ts`（因 `.jscpd.json` 忽略 `**/tests/**`）。
 4. **解耦 `_dist/安装手册.md` 易变头字段**：表头改为指向同目录 `<tarball>.sha256` 旁文件（移除易变 sha256 字面量与打包日期），`dist-manual.ts` 在本地 `.tgz` 在场时仍校验 `.sha256` 与字节一致。
 5. **解锁 `PERSONA_MAX_BYTES` 并永久内化规则**：`PERSONA_MAX_BYTES` 从零余量调整为合理余量（`3456B`，总常驻仍由 `ROLE_RESIDENT_MAX_BYTES` 强守）；将禁裸行数/文件数代理 KPI、三档反馈环、先原型后审、纯重构免 Note、宿主 Layer 1 下沉分别固化进 `CODING_STANDARDS.md`、`docs/policy.md`、`docs/guides/dev-loop.md`、`docs/contracts/presets.md`、`.agents/skills/agent-note-definition/SKILL.md` 与 `_backlog/issues/README.md`。
 

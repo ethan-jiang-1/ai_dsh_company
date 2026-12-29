@@ -52,23 +52,25 @@ const STATIC_AUDIT_LIST_CEILINGS = {
 const UNKNOWN_CAST_CEILING = 182
 const COVERAGE_EXEMPTION_CEILING = 4
 /** 覆盖率 v2 域加权地板总和 + 安全关键单钉地板总和下限（2026-12-29 R3 Wave 1 从 414 逐文件迁移至 46 域 + 12 安全单钉，
- *  消除“为凑逐文件地板把私有 helper 导出为新模块”的反激励；安全关键文件单钉防辛普森悖论）。 */
+ *  消除“为凑逐文件地板把私有 helper 导出为新模块”的反激励；安全关键文件单钉防辛普森悖论）。
+ *  2026-12-29 R3：锁定 company-host-tool.ts 为第 13 个安全单钉（98.36/94.38），并收紧全部域与单钉地板总和。 */
 const COVERAGE_DOMAIN_MINIMUMS = {
-  statements: 4360.72,
-  branches: 4147.77,
+  statements: 4368.84,
+  branches: 4156.03,
 } as const
 const COVERAGE_PINNED_MINIMUMS = {
-  statements: 1151.89,
-  branches: 1100.37,
+  statements: 1256.66,
+  branches: 1203.42,
 } as const
-const COVERAGE_MIN_PINNED_FILES = 12
+const COVERAGE_MIN_PINNED_FILES = 13
 const EXPECTED_SKIPS_CEILING = 3
 const JS_MJS_PERMANENT_CEILING = 5
 const SUPPRESSION_CEILINGS = {
   // 2026-12-27 S3：统一 6 处 IME keyCode 229 到 src/client/contract/ime.ts，oxlint-disable-next-line 8->2。
   'oxlint-disable-next-line': 2,
   'eslint-disable-next-line': 4,
-  '@ts-expect-error': 7,
+  // 2026-12-29 R3 Wave 2D：tests/client/locales-params.spec.ts 新增 2 条 StrictCompanyT 参数名/缺参编译期负例，@ts-expect-error 7->9（src/ 仍为 0）。
+  '@ts-expect-error': 9,
   '@ts-ignore': 0,
   // +1（2026-12-14）：verdict 头行解析的审计孪生 `tools/lib/company/quality-loop.ts` 不能 import
   // `src/lib`（keyless seam 禁跨面依赖），只能同语义孪生；三解析器 parity spec 钉死。

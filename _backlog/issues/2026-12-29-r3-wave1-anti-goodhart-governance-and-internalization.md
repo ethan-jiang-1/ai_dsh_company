@@ -16,7 +16,7 @@ opened: 2026-12-29
 
 ## 范围与排除项
 
-- 范围：`checks/lib/coverage-baseline.ts`、`checks/audit/coverage-ratchet.ts`、`checks/lib/coverage-baseline.json`、`checks/pre-push-surfaces.ts`、`checks/gates/{md-links,gate-wiring,handbook-budget,dist-manual,notes-format}.ts`（删除 `checks/gates/link-debt.ts`）、`checks/run-gates.ts`、`tools/lib/{session/notes-audit,release/install-manual,release/readiness}.ts`、28 篇 R2 日志归档封存、`CODING_STANDARDS.md`、`docs/{policy,testing,guides/dev-loop,contracts/presets}.md`、`.agents/skills/agent-note-definition/SKILL.md`、`_backlog/issues/README.md` 及对应测试/生成物。
+- 范围：`checks/lib/coverage-baseline.ts`、`checks/audit/coverage-ratchet.ts`、`checks/lib/coverage-baseline.json`、`checks/pre-push-surfaces.ts`、`checks/gates/{md-links,gate-wiring,handbook-budget,dist-manual,notes-format}.ts`（删除原 `link-debt.ts`）、`checks/run-gates.ts`、`tools/lib/{session/notes-audit,release/install-manual,release/readiness}.ts`、28 篇 R2 日志归档封存、`CODING_STANDARDS.md`、`docs/{policy,testing,guides/dev-loop,contracts/presets}.md`、`.agents/skills/agent-note-definition/SKILL.md`、`_backlog/issues/README.md` 及对应测试/生成物。
 - 排除：保留 `spec-duplicates.ts`；严守 7 份 `notes/rejected/` 护栏（不建中心 Note 索引、不机械删 `src/` `BUG-NNN`、不加第 59 门、不往 `pre-push` 塞 diff-mutation）。
 
 ## What 契约

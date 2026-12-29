@@ -469,4 +469,38 @@ describe('培养记录：frontmatter 非法键 / 坏引号 / recordBody 无 fron
     const good = methodSkillText({ slug: 'm-1', expectation: '正常期望', body: '' })
     expect(methodSkillProblem(good.replace('"正常期望"', '"别的东西"'), 'm-1', '正常期望')).toBe('description-mismatch')
   })
+
+  it('recordStampOf 与 cultivation-context 安全引用边缘分支', async () => {
+    const { recordStampOf } = await import('../../../packages/company-pack/src/lib/cultivation/cultivation-record.ts')
+    const { encodeContextToken, isSafeContextRef } = await import('../../../packages/company-pack/src/lib/cultivation/cultivation-context.ts')
+    expect(recordStampOf('20260230-120000-ab12')).toBeNull()
+    expect(recordStampOf('not-a-timestamp')).toBeNull()
+    expect(isSafeContextRef('deliverable', '../escape')).toBe(false)
+    expect(isSafeContextRef('deliverable', '/abs')).toBe(false)
+    expect(isSafeContextRef('deliverable', 'a\\b')).toBe(false)
+    expect(isSafeContextRef('deliverable', 'dir/file.md')).toBe(true)
+    expect(isSafeContextRef('session', 'bad ref!')).toBe(false)
+    expect(isSafeContextRef('unknown' as 'session', 'x')).toBe(false)
+    const badCmds: unknown[] = [
+      null,
+      { v: 1, mode: 'correct', extra: 1, items: [] },
+      { v: 2, mode: 'correct', items: [] },
+      { v: 1, mode: 'bad', items: [] },
+      { v: 1, mode: 'correct', targetRole: 'ceo', items: [] },
+      { v: 1, mode: 'suggest', targetRole: 'ghost', items: [] },
+      { v: 1, mode: 'correct', items: 'not-array' },
+      { v: 1, mode: 'correct', items: [] },
+      { v: 1, mode: 'correct', items: [null] },
+      { v: 1, mode: 'correct', items: [{ kind: 'bad', ref: 'x' }] },
+      { v: 1, mode: 'correct', items: [{ kind: 'deliverable', ref: 'a/b.md', turn: 0 }] },
+      { v: 1, mode: 'correct', items: [{ kind: 'session', ref: 's1', turn: -1 }] },
+      { v: 1, mode: 'correct', items: [{ kind: 'session', ref: 's1', label: 'a\u0000b' }] },
+      { v: 1, mode: 'correct', items: [{ kind: 'session', ref: 's1', role: 'a\u0000b' }] },
+      { v: 1, mode: 'correct', items: [{ kind: 'session', ref: 's1', parentSessionId: 'p1' }] },
+      { v: 1, mode: 'correct', items: [{ kind: 'deliverable', ref: 'a/b.md', parentSessionId: 'p1', mode: 'one-shot' }] },
+      { v: 1, mode: 'correct', items: [{ kind: 'session', ref: 's1', parentSessionId: 'bad!', mode: 'one-shot' }] },
+      { v: 1, mode: 'correct', items: [{ kind: 'session', ref: 's1', parentSessionId: 'p1', mode: 'weird' }] },
+    ]
+    for (const bad of badCmds) expect(encodeContextToken(bad, 'en').ok).toBe(false)
+  })
 })

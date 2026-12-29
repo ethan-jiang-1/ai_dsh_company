@@ -59,4 +59,4 @@ packages/company-pack/src/index.ts      ← 唯一 host 入口（只导出 apply
 - **不写死用户盘事实**：`content/` 为只读源，`.dsh-company/` 只补缺不覆盖（[bootstrap-payload](../../notes/implemented/architecture/2026-11-20-bootstrap-plan-payload-contract.md)）；方法层与 `presented` 账本留 `$DSH_HOME/company/`（[data-model.md](./data-model.md)）。
 - **无证/坏盘零写入**：无盘时 `dataBlocked` 全阻断；次盘 `bundle.json` 损坏/高版本按[闸门](../../notes/implemented/architecture/2026-12-13-session-root-anchor-and-secondary-write-gate.md)拒写。
 - **公司会话不出区**：读限锚点/白名单（`content/`+`presets/` / 方法 / 附件 / wiki），duty 限锚点+公开面；外置 wiki 逐文件 read，禁目录级 `glob`/`grep`；写/`cd` 限锚点内（[duty](../../notes/implemented/architecture/2026-12-18-duty-session-boundary.md) · [disk](../../notes/implemented/architecture/2026-12-18-company-disk-independence-gate.md)）。
-- **实时重挂**：`injectEachAgent` 随 `tools/change` 重挂（[recompose](../../notes/implemented/architecture/2026-12-05-inject-each-agent-live-recompose.md)）；双编译面 → `lib/index.js`（[bootstrap](../guides/bootstrap.md)）。
+- **实时重挂**：`injectEachAgent` 随工具面变更事件重挂（[recompose](../../notes/implemented/architecture/2026-12-05-inject-each-agent-live-recompose.md)）；双编译面 → `lib/index.js`（[bootstrap](../guides/bootstrap.md)）。

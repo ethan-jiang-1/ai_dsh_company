@@ -677,6 +677,12 @@ describe('BUG-1034/1036：原型键隔离（session-events / presence）', () =>
     expect(se.extractDelegationCallMeta('spawn_teammate', { arguments: JSON.stringify({ name: 'cfo', description: 'audit' }) })).toMatchObject({ roleId: 'cfo', label: 'audit', mode: 'continuable' })
     expect(se.extractDelegationCallMeta('subagent', { arguments: '{bad' })).toEqual({ mode: 'unknown' })
     expect(se.extractDelegationCallMeta('subagent', { arguments: { preset: 'coo', title: 'ops' } })).toMatchObject({ roleId: 'coo', label: 'ops', mode: 'unknown' })
+    expect(se.extractDelegationCallMeta('subagent', { arguments: '[]' })).toEqual({ mode: 'unknown' })
+    expect(se.subagentSettledChildId({ source: { kind: 'subagent-settled' } })).toBe('')
+    expect(se.compactSeatLabel(123)).toBeUndefined()
+    expect(se.normalizeSeatRoleId(123)).toBeUndefined()
+    expect(se.isBackgroundWorkflowCall({ arguments: JSON.stringify({ run_in_background: false }) })).toBe(false)
+    expect(se.teammateActivationMemberId({ message: { content: [{ type: 'text', text: '{}' }] } })).toBe('')
   })
 
   it('W1A：synthesizeTeamViewFromCatalog 与 isFailureTerminal 统一识别 interrupted 与 max-tokens 为失败态', () => {

@@ -3,20 +3,20 @@
   "generatedAt": "2026-12-29",
   "domains": {
     "checks/lib": {
-      "statements": 96.88,
-      "branches": 92.75
+      "statements": 96.93,
+      "branches": 92.76
     },
     "packages/company-pack/src": {
       "statements": 79.68,
       "branches": 75.78
     },
     "packages/company-pack/src/client": {
-      "statements": 91.43,
-      "branches": 78.96
+      "statements": 91.45,
+      "branches": 79.39
     },
     "packages/company-pack/src/client/contract": {
-      "statements": 97.49,
-      "branches": 92.75
+      "statements": 97.52,
+      "branches": 92.86
     },
     "packages/company-pack/src/client/cultivation": {
       "statements": 94.1,
@@ -39,36 +39,36 @@
       "branches": 88.67
     },
     "packages/company-pack/src/client/ux": {
-      "statements": 92.43,
-      "branches": 86.43
+      "statements": 92.69,
+      "branches": 87.13
     },
     "packages/company-pack/src/client/wiring": {
       "statements": 96.77,
       "branches": 90.18
     },
     "packages/company-pack/src/host/commands": {
-      "statements": 97.43,
-      "branches": 91.13
+      "statements": 97.65,
+      "branches": 91.3
     },
     "packages/company-pack/src/host/company-node": {
-      "statements": 89.73,
-      "branches": 81.74
+      "statements": 89.78,
+      "branches": 81.8
     },
     "packages/company-pack/src/host/cultivation": {
       "statements": 86.27,
       "branches": 83.67
     },
     "packages/company-pack/src/host/delegation": {
-      "statements": 96.15,
-      "branches": 88.36
+      "statements": 96.19,
+      "branches": 88.49
     },
     "packages/company-pack/src/host/fs": {
       "statements": 97.14,
       "branches": 92.73
     },
     "packages/company-pack/src/host/hub": {
-      "statements": 87.97,
-      "branches": 81.34
+      "statements": 88.41,
+      "branches": 81.83
     },
     "packages/company-pack/src/host/language": {
       "statements": 100,
@@ -91,32 +91,32 @@
       "branches": 90.31
     },
     "packages/company-pack/src/host/shared": {
-      "statements": 97.01,
-      "branches": 93.22
+      "statements": 97.65,
+      "branches": 93.91
     },
     "packages/company-pack/src/host/startup": {
       "statements": 93.04,
       "branches": 89.06
     },
     "packages/company-pack/src/host/workspace": {
-      "statements": 93.63,
-      "branches": 85.29
+      "statements": 93.65,
+      "branches": 85.4
     },
     "packages/company-pack/src/lib/accounting": {
       "statements": 95.49,
       "branches": 90.26
     },
     "packages/company-pack/src/lib/commands": {
-      "statements": 95.77,
-      "branches": 94.59
+      "statements": 98.06,
+      "branches": 94.93
     },
     "packages/company-pack/src/lib/company": {
-      "statements": 91.57,
-      "branches": 87.66
+      "statements": 92.7,
+      "branches": 88.84
     },
     "packages/company-pack/src/lib/cultivation": {
-      "statements": 93.54,
-      "branches": 91.62
+      "statements": 95.76,
+      "branches": 93.61
     },
     "packages/company-pack/src/lib/delegation": {
       "statements": 100,
@@ -124,15 +124,15 @@
     },
     "packages/company-pack/src/lib/deliverables": {
       "statements": 100,
-      "branches": 99.37
+      "branches": 100
     },
     "packages/company-pack/src/lib/docs": {
-      "statements": 94.64,
-      "branches": 89.1
+      "statements": 95,
+      "branches": 89.15
     },
     "packages/company-pack/src/lib/presence": {
       "statements": 98.6,
-      "branches": 93.04
+      "branches": 93.08
     },
     "packages/company-pack/src/lib/prompt": {
       "statements": 100,
@@ -164,15 +164,15 @@
     },
     "tools/lib/eval": {
       "statements": 95.87,
-      "branches": 87.66
+      "branches": 88.11
     },
     "tools/lib/probe": {
       "statements": 95.87,
       "branches": 85.41
     },
     "tools/lib/release": {
-      "statements": 98.74,
-      "branches": 93.06
+      "statements": 99.08,
+      "branches": 93.47
     },
     "tools/lib/repo": {
       "statements": 95.89,
@@ -180,7 +180,7 @@
     },
     "tools/lib/session": {
       "statements": 96.2,
-      "branches": 87.37
+      "branches": 87.64
     },
     "tools/lib/sim": {
       "statements": 97.82,
@@ -189,8 +189,8 @@
   },
   "pinnedFiles": {
     "packages/company-pack/src/host/commands/init-motion-tool.ts": {
-      "statements": 94.44,
-      "branches": 96.55
+      "statements": 97.91,
+      "branches": 97.56
     },
     "packages/company-pack/src/host/commands/prd-gate.ts": {
       "statements": 97.94,
@@ -201,16 +201,16 @@
       "branches": 100
     },
     "packages/company-pack/src/host/commands/validate-deliverable-tool.ts": {
-      "statements": 84.61,
-      "branches": 72.72
+      "statements": 87.5,
+      "branches": 80
     },
     "packages/company-pack/src/host/commands/verdict-hash-tool.ts": {
       "statements": 98.24,
       "branches": 84
     },
     "packages/company-pack/src/host/delegation/compliance-guards.ts": {
-      "statements": 96.71,
-      "branches": 88.95
+      "statements": 96.77,
+      "branches": 89.32
     },
     "packages/company-pack/src/host/delegation/tool-diet.ts": {
       "statements": 100,
@@ -235,6 +235,10 @@
     "packages/company-pack/src/host/run-bundle/company-root.ts": {
       "statements": 91.18,
       "branches": 90.85
+    },
+    "packages/company-pack/src/host/shared/company-host-tool.ts": {
+      "statements": 98.36,
+      "branches": 94.38
     }
   },
   "exemptions": [

@@ -3,8 +3,10 @@
  * 证明：默认旧单机；合法 collaboration 文本派生 multi-node/primarySeat；坏文本重置回单机（BUG-828）；
  *       curated picker 在 roster 只剩本席位时只列该席位（不新增协议/工具面）。
  */
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
-import { createViewerSeatsStore } from '../../../packages/company-pack/src/client/contract/viewer-seats.ts'
+import { createViewerSeatsStore, useViewerSeats } from '../../../packages/company-pack/src/client/contract/viewer-seats.ts'
 import { filterCuratedOptions } from '../../../packages/company-pack/src/client/preset-picker/picker-store.ts'
 import { COMPANY_PRESET_PICKER_CONFIG } from '../../../packages/company-pack/src/client/preset-picker/register-curated-preset-picker.ts'
 import { LEGACY_VIEWER_SEATS } from '../../../packages/company-pack/src/lib/company/viewer-seats.ts'
@@ -119,5 +121,26 @@ describe('Scenario: client viewerSeats store', () => {
     m2.getLateCb()?.(m2.makeWsScoped([]))
     expect(m2.wsListeners.size).toBe(0)
     expect(m2.getChanges()).toBe(0)
+
+    // 3. 缺 subscribe 的 workspaces 与缺 inject 的 scoped 均安全跳过
+    let mounted = false
+    const cleanNoSub = attachLateWorkspacesSubscription(
+      { inject: (_deps, cb) => { cb({ get: () => ({}) }) } },
+      scope => (scope as { get?(name: string): unknown }).get?.('workspaces') as MockList | undefined,
+      () => { mounted = true },
+      () => { mounted = true },
+      () => false,
+    )
+    expect(mounted).toBe(false)
+    cleanNoSub()
+    attachLateWorkspacesSubscription({}, () => undefined, () => {}, () => {}, () => false)()
+
+    // 4. useViewerSeats SSR snapshot with store vs undefined
+    const Probe = ({ s }: { readonly s?: ReturnType<typeof createViewerSeatsStore> }) =>
+      createElement('span', null, useViewerSeats(s).mode)
+    const store = createViewerSeatsStore()
+    store.applyText(JSON.stringify({ enabled: true, self: 'cfo', seats: {} }))
+    expect(renderToStaticMarkup(createElement(Probe))).toContain('single-host')
+    expect(renderToStaticMarkup(createElement(Probe, { s: store }))).toContain('single-host')
   })
 })

@@ -296,6 +296,8 @@ test('md-links：repo 外目标与 gitignored 目标红；仓库内链接绿', (
   try {
     mkdirSync(join(root, 'docs'), { recursive: true })
     mkdirSync(join(root, 'lib'), { recursive: true })
+    mkdirSync(join(root, 'checks/gates/lib'), { recursive: true })
+    writeFileSync(join(root, 'checks/gates/lib/link-debt.json'), '{"moved":0,"live":0}\n')
     writeFileSync(join(root, '.gitignore'), 'lib/\n')
     writeFileSync(join(root, 'lib/out.js'), 'x\n')
     spawnSync('git', ['init', '-q'], { cwd: root })
@@ -1597,10 +1599,12 @@ test('repo-closed 双态等价（S1）：bare-path / md-links / retired-path / l
     // 5. 去掉坏指针后，双态（干净态 + 残留态）都必须全绿（retired-path 在最小夹具仅有手工退役表现行家缺失一项，配置与注释面均零问题）
     rmSync(join(root, 'docs/bad.md'))
     rmSync(join(root, 'tools/live/bad-ref.ts'))
+    mkdirSync(join(root, 'checks/gates/lib'), { recursive: true })
+    writeFileSync(join(root, 'checks/gates/lib/link-debt.json'), '{"moved":0,"live":0}\n')
     writeFileSync(join(root, '.github/workflows/ci.yml'), 'jobs:\n  test:\n    steps:\n      - run: echo tools/live/ok.ts\n')
     writeFileSync(
       join(root, 'AGENTS.md'),
-      '# AGENTS\n\n## 布局\n\n| 目录 | 用途 |\n|---|---|\n| [`docs/`](./docs/) | 文档 |\n| [`runtime/`](./runtime/) | 运行态 |\n| [`tools/`](./tools/) | 工具 |\n| [`vendor/dsh/`](./vendor/dsh/) | 上游 |\n| [`.github/`](./.github/) | CI |\n',
+      '# AGENTS\n\n## 布局\n\n| 目录 | 用途 |\n|---|---|\n| [`checks/`](./checks/) | 门禁 |\n| [`docs/`](./docs/) | 文档 |\n| `runtime/` | 运行态 |\n| [`tools/`](./tools/) | 工具 |\n| [`vendor/dsh/`](./vendor/dsh/) | 上游 |\n| [`.github/`](./.github/) | CI |\n',
     )
     const assertCleanVerdicts = (label: string): void => {
       const fails = [barePath, mdLinks, layoutBlock].flatMap(g => run(g, root).filter(m => m.startsWith('FAIL')))

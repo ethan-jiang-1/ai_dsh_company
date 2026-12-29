@@ -242,8 +242,8 @@ function artifactCheck(): ArtifactMeta {
   const text = readFileSync(manual, 'utf8')
   const manualVersion = /\|\s*版本\s*\|\s*([^|]+?)\s*\|/.exec(text)?.[1]?.trim()
   if (manualVersion !== version) errors.push(`手册版本 ${String(manualVersion)} ≠ package ${version}`)
-  const manualSha = /\|\s*校验（sha256）\s*\|\s*`([0-9a-f]{64})`/.exec(text)?.[1]
-  if (manualSha !== actual) errors.push(`手册 sha256 ${String(manualSha)} ≠ tgz ${actual}`)
+  const sidecarName = `dsh-company-pack-${version}.tgz.sha256`
+  if (!text.includes(sidecarName)) errors.push(`手册缺少校验旁文件指针 ${sidecarName}`)
   // BUG-280：手册是**生成物**，必须逐字节等于当前模板用同一批字段渲染的结果（手改/旧模板都红）。
   const productProblem = manualProductProblem({ manual: text, version, expectedTag })
   if (productProblem !== undefined) errors.push(`${productProblem}——重跑 --prepare（手册不手改）`)

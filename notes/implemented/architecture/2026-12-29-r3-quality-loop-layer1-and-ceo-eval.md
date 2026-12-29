@@ -21,7 +21,7 @@ Status: implemented
 
 - **在 `compliance-guards.ts` 复制一份 Layer-1 正则**：否决。产生影子正则与生产/评测口径分叉；统一沉入 `src/lib/docs/quality-loop-precheck.ts`。
 - **继续保留 `cases.json` 对 `motion-ledger.md` 的 `Mb=1` 禁写**：否决。与公司手册收口职责互搏，迫使守规矩的 CEO 被评测误杀。
-- **新建根部 `tools/eval/` 目录**：否决。遵循既有布局与 `layering.spec.ts`，纯定义放 `tools/lib/eval/`、CLI 驱动放 `tools/drivers/`。
+- **新建根部 eval 目录**：否决。遵循既有布局与 `layering.spec.ts`，纯定义放 `tools/lib/eval/`、CLI 驱动放 `tools/drivers/`。
 
 ## 后果
 

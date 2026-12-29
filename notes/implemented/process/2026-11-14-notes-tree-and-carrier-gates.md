@@ -48,7 +48,7 @@ Status: implemented
 ## 未覆盖轴
 
 - [unprovable] **目录门牌注入后的上下文 token 占比**：两份 8 行门牌只进动该层的会话，`doc-budget` 管行数不管 token → `notes/implemented/AGENTS.md`、`notes/archived/AGENTS.md`
-- [policy] **冻结层链接容忍度双轨**：`.md` 断链零容忍与历史证据天花板按职责分立 → `checks/gates/link-debt.ts`、`checks/gates/link-debt.ts`
+- [policy] **冻结层链接容忍度双轨**：`.md` 断链零容忍与历史证据天花板按职责分立 → `checks/gates/md-links.ts`（原 `link-debt.ts` 已并入）
 - [policy] **Note 论证散文质量**：`## 输掉的方案` / `## 验证` 深度归完成定义与独立盲审，不做词面门禁 → `.agents/skills/agent-note-definition/SKILL.md`
 - [unprovable] **“该写 Note 却没建文件”的存在性判断**：静态门只判已存在文件形状，漏写归收尾盲审 → `checks/gates/notes-tree.ts`、`.agents/skills/close-out-definition/SKILL.md`
 - [policy] **非 `.md` 归档证据件命名**：JSON 等附件不套 Note 日期命名规则 → `checks/gates/notes-tree.ts`

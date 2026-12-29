@@ -109,6 +109,11 @@ describe('就绪判据（BUG-282）', () => {
     expect(readinessProblems({ manifest: { ...manifest, sourceFingerprint: 'x' }, ...expected }).join()).toContain('源码面')
     expect(readinessProblems({ manifest: { ...manifest, pipelineFingerprint: 'x' }, ...expected }).join()).toContain('发布管线')
     expect(readinessProblems({ manifest: { ...manifest, artifact: { sha256: 'x' } }, ...expected }).join()).toContain('sha256')
+    expect(readinessProblems({ manifest: null, ...expected }).join()).toContain('缺 release-manifest.json')
+    expect(readinessProblems({ manifest: { ...manifest, checks: { verify: 'pass', test: 'pass' } }, ...expected }).join()).toContain('缺发布 smoke')
+    expect(readinessProblems({ manifest: { ...manifest, checks: { ...manifest.checks, extra: 'fail' } }, ...expected }).join()).toContain('extra=fail')
+    expect(manualProductProblem({ manual: 123, version: '0.0.0', expectedTag: 'dsh-v0.3.0-rc.4' })).toContain('表头缺版本')
+    expect(manualProductProblem({ manual: '| 版本 | 9.9.9 |\n| 安装包 | `x.tgz` |\n', version: '0.0.0', expectedTag: 'dsh-v0.3.0-rc.4' })).toContain('9.9.9')
   })
 
   it('stamp/check/verify 共用一份判据（BUG-282）', () => {

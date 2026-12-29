@@ -64,5 +64,93 @@ describe('quality-loop-precheck (production Layer-1)', () => {
       artifactPath: 'deliverables/design-spec.md',
       baselinePaths: ['baseline/PRD-2026-Q4.md', 'baseline/SyRS-01.md'],
     })
+    expect(extractQualityLoopPromptPaths([
+      '- artifact=deliverables/notes.txt',
+      '- baseline=baseline/a.md, baseline/a.md, baseline/skip.txt',
+    ].join('\n'))).toEqual({
+      baselinePaths: ['baseline/a.md'],
+    })
+  })
+
+  it('covers interface empty blocks, pure-software Out rows, and vv-plan duplicate/count branches', () => {
+    const sa = runQualityLoopLayer1Precheck({
+      methodPack: 'system-architecture@1.0.0',
+      artifact: [
+        'Pure software product',
+        '| Firmware | Out |',
+        '| Electrical | In |',
+        'Software Firmware Electrical Mechanical System test',
+        'System level Subsystem level Interface level',
+        '- **IF-EMPTY-01**',
+        '- **IF-FULL-03**',
+        '  direction: inbound',
+        '  medium: http',
+        '  protocol: json',
+        '  frequency: 1Hz',
+        '  failure: retry',
+        '- **IF-BAD-02**',
+        '  direction: outbound',
+        '## Trade-off',
+        'PRD-REQ-01',
+      ].join('\n'),
+      baseline: 'PRD-REQ-01 IF-EMPTY-01 IF-FULL-03 IF-BAD-02',
+    })
+    expect(sa.map(f => f.checkId)).toEqual(['SA-P05', 'SA-P02'])
+
+    const vvNoCount = runQualityLoopLayer1Precheck({
+      methodPack: 'vv-plan@1.0.0',
+      artifact: [
+        'L1 L2 L3 L4',
+        '| TC-01 | a | b | c | d | 10ms |',
+        '| TC-01 | a | b | c | d | 20ms |',
+      ].join('\n'),
+      baseline: '',
+    })
+    expect(vvNoCount.map(f => f.checkId)).toEqual(['VV-P02'])
+
+    const vvBadCount = runQualityLoopLayer1Precheck({
+      methodPack: 'vv-plan@1.0.0',
+      artifact: [
+        'L1 L2 L3 L4',
+        'Count: 3',
+        '| TC-01 | a | b | c | d | fast |',
+      ].join('\n'),
+      baseline: '',
+    })
+    expect(vvBadCount.map(f => f.checkId)).toEqual(['VV-P06', 'VV-P03'])
+
+    const vvOkCount = runQualityLoopLayer1Precheck({
+      methodPack: 'vv-plan@1.0.0',
+      artifact: [
+        'L1 L2 L3 L4',
+        'Count: 1',
+        '| TC-01 | a | b | c | d | 10ms |',
+      ].join('\n'),
+      baseline: '',
+    })
+    expect(vvOkCount).toEqual([])
+
+    const saColon = runQualityLoopLayer1Precheck({
+      methodPack: 'system-architecture@1.0.0',
+      artifact: [
+        'Pure software product',
+        '| Firmware | Out |',
+        'Software Firmware Electrical Mechanical System test',
+        'System level Subsystem level Interface level',
+        '- IF-COLON-04: desc',
+        '  direction: in',
+        '## Trade-off',
+        'PRD-REQ-01',
+      ].join('\n'),
+      baseline: 'PRD-REQ-01 IF-COLON-04',
+    })
+    expect(saColon.map(f => f.checkId)).toEqual(['SA-P05'])
+
+    const vvShortRow = runQualityLoopLayer1Precheck({
+      methodPack: 'vv-plan@1.0.0',
+      artifact: 'L1 L2 L3 L4\n| TC-01 | short |\n',
+      baseline: '',
+    })
+    expect(vvShortRow.map(f => f.checkId)).toEqual(['VV-P03'])
   })
 })

@@ -463,6 +463,11 @@ describe('BUG-976：acked+ok:false 与直连 ok:false 返回 error', () => {
       expect(remoteRes.stopReason).toBe('error')
       expect(remoteRes.diagnostic).toBe('company-node: consult to cfo failed')
       expect(warnings.some(msg => msg.includes('company-node:consultRemote:cfo'))).toBe(true)
+
+      const badDepth = await (await remoteProvider.start(makeRequest({ maxDepth: -1 }))).result
+      expect(badDepth.diagnostic).toContain('maxDepth is required')
+      const emptyPrompt = await (await remoteProvider.start(makeRequest({ prompt: [] }))).result
+      expect(emptyPrompt.diagnostic).toContain('prompt contains no text')
     } finally {
       warnSpy.mockRestore()
     }

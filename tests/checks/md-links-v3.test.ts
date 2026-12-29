@@ -3,6 +3,7 @@
 //
 // 证明什么：md-links 扫 v3 `company-workspace/.dsh-company/kb`；该目录里的断链会红；
 //   旧 `company-workspace/kb` 路径不再被当成公司文档源。
+import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -11,7 +12,10 @@ import { run } from '../../checks/gates/md-links.ts'
 
 function makeRoot(): string {
   const root = mkdtempSync(join(tmpdir(), 'md-links-v3-'))
+  execFileSync('git', ['init', '-q'], { cwd: root })
   writeFileSync(join(root, 'README.md'), '# root\n')
+  mkdirSync(join(root, 'checks/gates/lib'), { recursive: true })
+  writeFileSync(join(root, 'checks/gates/lib/link-debt.json'), '{"moved":0,"live":0}\n')
   return root
 }
 

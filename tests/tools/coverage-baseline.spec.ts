@@ -292,6 +292,9 @@ describe('v2 域加权覆盖率 + 安全关键文件单钉（R3 Wave 1 / I2）',
     expect(domainOf('packages/company-pack/src/index.ts')).toBe('packages/company-pack/src')
     expect(domainOf('tools/lib/eval/verifier-layer1.ts')).toBe('tools/lib/eval')
     expect(domainOf('checks/lib/coverage-baseline.ts')).toBe('checks/lib')
+    expect(domainOf('probes/lib/session-drive.ts')).toBe('probes/lib')
+    expect(domainOf('standalone.ts')).toBe('root')
+    expect(domainOf('scripts/helper.ts')).toBe('scripts')
     expect(SECURITY_PINNED_FILES.length).toBeGreaterThanOrEqual(12)
 
     const pinnedPath = 'packages/company-pack/src/host/commands/init-motion-tool.ts'
@@ -335,6 +338,29 @@ describe('v2 域加权覆盖率 + 安全关键文件单钉（R3 Wave 1 / I2）',
       [pinnedPath, siblingPath],
     )
     expect(inc.violations.map(v => v.path)).toEqual([pinnedPath])
+    const incBranches = checkIncrementalCoverage(
+      {
+        [pinnedPath]: { statements: 95, branches: 85 },
+        [siblingPath]: { statements: 70, branches: 60 },
+        'tools/lib/brand-new/b.ts': { statements: 70, branches: 60 },
+      },
+      base,
+      [pinnedPath, siblingPath, 'tools/lib/brand-new/b.ts'],
+    )
+    expect(incBranches.violations.map(v => v.kind)).toEqual(['regressed', 'below-domain-floor', 'new-below-floor'])
+    // zero-total counts yield 100% cleanly
+    const zeroCounts = indexCoverageWithCounts({
+      '/r/tools/lib/zero/z.ts': { statements: { total: 0, covered: 0, pct: 100 }, branches: { total: 0, covered: 0, pct: 100 } },
+    }, '/r')
+    expect(aggregateDomainCoverage(zeroCounts.counts)['tools/lib/zero']).toEqual({ statements: 100, branches: 100 })
+    // v2 pinned branch regression and domain branch regression
+    const branchReg = indexCoverageWithCounts({
+      [`/r/${pinnedPath}`]: { statements: { total: 100, covered: 95, pct: 95 }, branches: { total: 50, covered: 40, pct: 80 } },
+      [`/r/${siblingPath}`]: { statements: { total: 100, covered: 85, pct: 85 }, branches: { total: 50, covered: 30, pct: 60 } },
+    }, '/r')
+    const branchViolations = compareCoverageV2(branchReg.files, branchReg.counts, base).violations
+    expect(branchViolations.some(v => v.kind === 'domain-regressed' && v.detail.includes('branches'))).toBe(true)
+    expect(branchViolations.some(v => v.kind === 'regressed' && v.path === pinnedPath && v.detail.includes('branches'))).toBe(true)
 
     const missingApprover = validateExemptionRecord(
       'x',
@@ -346,6 +372,47 @@ describe('v2 域加权覆盖率 + 安全关键文件单钉（R3 Wave 1 / I2）',
     expect(validateExemptionRecord('x', null, '2026-12-24')[0]).toContain('缺豁免元数据')
     expect(validateExemptionRecord('x', {}, '2026-12-24')).toHaveLength(3)
     expect(validateExemptionRecord('x', { reason: 'ab', expiresAt: '2026-02-30' }, '2026-12-24')).toHaveLength(3)
+
+    // v2 缺域 / 缺安全单钉 / --drop / 变好 note / 新域低于下限 / 已知空洞 / 过期豁免
+    const missingDom = compareCoverageV2({}, {}, base)
+    expect(missingDom.violations.some(v => v.kind === 'missing-domain')).toBe(true)
+    expect(missingDom.violations.some(v => v.kind === 'missing-pinned' && v.path === pinnedPath)).toBe(true)
+    const droppedAll = compareCoverageV2({}, {}, base, {
+      drops: ['packages/company-pack/src/host/commands', pinnedPath],
+    })
+    expect(droppedAll.violations).toEqual([])
+
+    const improvedAndNew = indexCoverageWithCounts({
+      [`/r/${pinnedPath}`]: { statements: { total: 100, covered: 99, pct: 99 }, branches: { total: 50, covered: 49, pct: 98 } },
+      [`/r/${siblingPath}`]: { statements: { total: 100, covered: 90, pct: 90 }, branches: { total: 50, covered: 40, pct: 80 } },
+      '/r/tools/lib/brand-new/x.ts': { statements: { total: 100, covered: 40, pct: 40 }, branches: { total: 50, covered: 20, pct: 40 } },
+    }, '/r')
+    const baseWithEx = {
+      ...base,
+      exemptions: [{
+        path: 'packages/company-pack/src/host/commands/gone.ts',
+        reason: 'old hole',
+        removeWhen: 'later',
+        expiresAt: '2026-01-01',
+        approver: 'maintainer',
+      }],
+    }
+    const v2Res = compareCoverageV2(improvedAndNew.files, improvedAndNew.counts, baseWithEx, { today: '2026-12-29' })
+    expect(v2Res.notes.some(n => n.includes('域 ') && n.includes('变好'))).toBe(true)
+    expect(v2Res.notes.some(n => n.includes('安全单钉') && n.includes('变好'))).toBe(true)
+    expect(v2Res.violations.some(v => v.kind === 'new-below-floor' && v.path === 'tools/lib/brand-new/x.ts')).toBe(true)
+    expect(v2Res.violations.some(v => v.kind === 'hole' && v.path === 'tools/lib/brand-new/x.ts')).toBe(true)
+    expect(v2Res.violations.some(v => v.kind === 'stale-exemption')).toBe(true)
+
+    const nextV2 = nextBaselineV2({}, {}, baseWithEx, '2026-12-29')
+    expect(nextV2.domains['packages/company-pack/src/host/commands']).toBeDefined()
+    expect(nextV2.pinnedFiles[pinnedPath]).toBeDefined()
+    expect(nextV2.exemptions).toEqual([])
+    const droppedV2 = nextBaselineV2({}, {}, baseWithEx, '2026-12-29', {
+      drops: ['packages/company-pack/src/host/commands', pinnedPath],
+    })
+    expect(droppedV2.domains['packages/company-pack/src/host/commands']).toBeUndefined()
+    expect(droppedV2.pinnedFiles[pinnedPath]).toBeUndefined()
   })
 })
 

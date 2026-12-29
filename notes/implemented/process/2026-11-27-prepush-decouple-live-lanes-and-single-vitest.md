@@ -27,7 +27,7 @@ Status: implemented
    - 保证每次 `git push` **最多启动一次 Vitest**：小改动合并进单次 `vitest related --run --passWithNoTests ...merged`（实证同时运行关联 spec 与显式 spec 且天然去重），改动面超阈值直接回退单次全量 `vitest run`（~29–38s 封顶，彻底消除双轮冷启 84.8s 倒挂全测 29.6s）。
 4. **轻量检查保持遇红即停串行，`verify` 与 `preset.entry.mjs` 自身提速**：
    - 实测将 `typecheck` / `lint`（10 线程 oxlint）/ `dup` / `smoke:fast` / `test:checks`（3 并发）再包一层并发 3 反而因 CPU/IO 争抢从 ~15s 膨胀至 36.3s，故 Wave 1 保持干净串行遇红即停；
-   - `tools/lib/core/markdown-links.ts` 将 `MAX_AST_CACHE_ENTRIES` 提至 `4096` 并给 `checks/gates/link-debt.ts` 补路径存在性缓存；`checks/gates/security-scan.ts` 用原生 `crypto` git blob SHA-1 替代 34 次 `git hash-object` 子进程，并以 6 路异步并发替代 46 次串行自测/扫描子进程（`checks/run-gates.ts` `await securityScan.run(ctx)`）；
+   - `tools/lib/core/markdown-links.ts` 将 `MAX_AST_CACHE_ENTRIES` 提至 `4096` 并给 `checks/gates/md-links.ts`（原 `link-debt.ts` 已并入）补路径存在性缓存；`checks/gates/security-scan.ts` 用原生 `crypto` git blob SHA-1 替代 34 次 `git hash-object` 子进程，并以 6 路异步并发替代 46 次串行自测/扫描子进程（`checks/run-gates.ts` `await securityScan.run(ctx)`）；
    - `checks/lanes/preset.entry.ts` 将 11 次 `session/create` 与 6 次 `skills/list` 改为 `Promise.all` 并发（保留「并发两会话创建不串」专测与稳定顺序日志输出），实测独立耗时由 10.80s 降至 **5.45s**。
 
 ## 备选方案

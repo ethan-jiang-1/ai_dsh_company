@@ -131,5 +131,6 @@ describe('BUG-1188 / BUG-1205：台账基名匹配与列表式 meta', () => {
     // 正常 line 解析不受影响
     expect(parseMeta('kickoff: 2026-12-08\ntype: decision\n').fields.get('type')).toBe('decision')
     expect(metaProblemsOf(parseMeta('kickoff: 2026-12-08\ntype: decision\n').fields)).toEqual([])
+    expect(parseMeta('events:\nevents: ok-event\n').events).toEqual(['ok-event'])
   })
 })

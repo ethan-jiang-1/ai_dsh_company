@@ -315,10 +315,13 @@ test('BUG-1169：coverage-ratchet 拒绝用 --summary 跳过测试或用无出�
   const dir = mkdtempSync(join(tmpdir(), 'r8-cov-summary-'))
   try {
     const baseline = JSON.parse(readFileSync(join(ROOT, 'checks/lib/coverage-baseline.json'), 'utf8')) as {
-      files: Record<string, { statements: number; branches: number }>
+      version?: number
+      files?: Record<string, { statements: number; branches: number }>
+      pinnedFiles?: Record<string, { statements: number; branches: number }>
     }
+    const sourceMap = baseline.pinnedFiles ?? baseline.files ?? {}
     const summary: Record<string, unknown> = { total: { statements: { pct: 100 }, branches: { pct: 100 } } }
-    for (const [rel, m] of Object.entries(baseline.files)) {
+    for (const [rel, m] of Object.entries(sourceMap)) {
       summary[join(ROOT, rel)] = { statements: { pct: m.statements }, branches: { pct: m.branches } }
     }
     const fakePath = join(dir, 'coverage-summary.json')

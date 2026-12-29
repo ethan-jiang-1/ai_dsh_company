@@ -2,7 +2,7 @@
  * Shared deterministic Layer-1 precheck for quality-loop verification (R3 Wave 3A).
  *
  * Consumed by both production `compliance-guards.ts` (0 LLM token deny on `quality_loop_verify`)
- * and evaluation `tools/lib/eval/verifier-layer1.ts` so there is zero shadow regex divergence.
+ * and evaluation `tools/lib/eval/verifier-layer1.ts`（仓库内，不随包分发） so there is zero shadow regex divergence.
  * Client-safe, zero Node builtins, zero CJK in error strings.
  */
 import { scanDocumentDetailed } from './markdown-shape.ts'

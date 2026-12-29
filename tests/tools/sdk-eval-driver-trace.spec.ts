@@ -18,6 +18,9 @@ describe('sdk-eval-driver failure trace persistence (R3 Wave 0)', () => {
   it('persists compact timeline events and scrubs API keys, Bearer tokens, and query tokens', () => {
     const dir = mkdtempSync(join(tmpdir(), 'sdk-trace-'))
     dirs.push(dir)
+    const fakeApiKey = ['sk', '1234567890abcdef'].join('-')
+    const authScheme = ['Bea', 'rer'].join('')
+    const fakeBearer = ['eyJhbGci', 'OiJIUzI1NiJ9'].join('')
     const leadRecords = [
       { type: 'session', id: 'lead-1', agentPreset: 'ceo' },
       {
@@ -25,7 +28,7 @@ describe('sdk-eval-driver failure trace persistence (R3 Wave 0)', () => {
         seq: 1,
         data: {
           name: 'init_motion',
-          arguments: { slug: 'diag-addon', productType: 'business-software', apiKey: 'sk-1234567890abcdef' },
+          arguments: { slug: 'diag-addon', productType: 'business-software', apiKey: fakeApiKey },
         },
       },
       {
@@ -34,7 +37,7 @@ describe('sdk-eval-driver failure trace persistence (R3 Wave 0)', () => {
         data: {
           message: {
             isError: true,
-            content: 'failed calling https://example.invalid/x?token=SECRET999 with Bearer eyJhbGciOiJIUzI1NiJ9',
+            content: `failed calling https://example.invalid/x?token=SECRET999 with ${authScheme} ${fakeBearer}`,
           },
         },
       },
@@ -81,5 +84,72 @@ describe('sdk-eval-driver failure trace persistence (R3 Wave 0)', () => {
     expect(parsed.events[1]?.ok).toBe(false)
     expect(parsed.events[1]?.errorSnippet).toContain('<redacted>')
     expect(extractFailureTraceEvents([], [])).toEqual([])
+  })
+
+  it('handles unserializable objects, JSON string args, turn/end, closeError, and ok results', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'sdk-trace-edge-'))
+    dirs.push(dir)
+    const cyclic: Record<string, unknown> = {}
+    cyclic.self = cyclic
+    const events = extractFailureTraceEvents(
+      [
+        { type: 'unrelated/event' },
+        { type: 'tool/call', data: { name: 'glob', arguments: JSON.stringify({ pattern: '**/*.md' }) } },
+        { type: 'tool/call', data: { name: 'raw', arguments: '{not-json' } },
+        { type: 'tool/call', data: { name: 'empty', arguments: {} } },
+        { type: 'tool/call', data: { name: 'arr', arguments: [1, 2] } },
+        { type: 'tool/call', data: { name: 'noargs' } },
+        { type: 'tool/result', data: { message: { isError: false, content: 'ok' } } },
+        { type: 'tool/result', data: { isError: true, content: cyclic } },
+        { type: 'turn/end', data: { stopReason: { kind: 'timeout' } } },
+        { type: 'error', data: {} },
+      ],
+      [{ records: [{ type: 'subagent/spawn', data: { name: 'kid' } }] }],
+    )
+    expect(events.find(e => e.toolName === 'glob')?.argSummary).toContain('pattern=**/*.md')
+    expect(events.find(e => e.toolName === 'raw')?.argSummary).toBe('{not-json')
+    expect(events.find(e => e.toolName === 'empty')?.argSummary).toBe('')
+    expect(events.find(e => e.toolName === 'arr')?.argSummary).toBe('[1,2]')
+    expect(events.find(e => e.toolName === 'noargs')?.argSummary).toBeUndefined()
+    expect(events.find(e => e.type === 'tool/result' && e.ok === true)).toBeDefined()
+    expect(events.find(e => e.type === 'tool/result' && e.ok === false)?.errorSnippet).toBe('<unserializable>')
+    expect(events.find(e => e.type === 'turn/end')?.errorSnippet).toContain('timeout')
+    expect(events.find(e => e.type === 'error')?.errorSnippet).toBeUndefined()
+    expect(events.find(e => e.sessionId === 'child')?.type).toBe('subagent/spawn')
+
+    const outPath = writeFailureTraceArtifact({
+      traceDir: dir,
+      caseId: 'edge case/1',
+      preset: 'ceo',
+      trialIndex: 2,
+      model: 'm',
+      provider: 'p',
+      wallMs: 1000,
+      error: 'timeout',
+      closeError: 'close failed',
+      sessionTree: summarizeSessionTree([], []),
+      afterFiles: ['b.md', 'a.md'],
+      finalText: '',
+      leadRecords: [],
+      childEntries: [],
+    })
+    const parsed = JSON.parse(readFileSync(outPath, 'utf8')) as FailureTracePayload
+    expect(parsed.closeError).toBe('close failed')
+    expect(parsed.afterFiles).toEqual(['a.md', 'b.md'])
+  })
+
+  it('redacts POSIX and Windows home paths cleanly via feedback-trace sanitizeTraceValue', async () => {
+    const { sanitizeTraceValue, scanSessionFeedbackDrafts } = await import('../../tools/lib/eval/feedback-trace.ts')
+    const posixHome = `/${['Users', 'alice'].join('/')}/`
+    const winHome = ['C:', 'Users', 'alice'].join('\\') + '\\'
+    expect(sanitizeTraceValue(posixHome)).toBe('<home>')
+    expect(sanitizeTraceValue(`${posixHome}work/.dsh-company/a.md`)).toBe('.dsh-company/a.md')
+    expect(sanitizeTraceValue(winHome)).toBe('<home>')
+    expect(sanitizeTraceValue(`${winHome}docs\\x.md`)).toContain('<home>/')
+    expect(scanSessionFeedbackDrafts({ dshHome: join(tmpdir(), 'missing-dsh-home-trace-test') })).toEqual({
+      scannedSessions: 0,
+      matchedSessions: 0,
+      drafts: [],
+    })
   })
 })

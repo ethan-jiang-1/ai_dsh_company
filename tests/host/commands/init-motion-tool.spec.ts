@@ -9,6 +9,7 @@ import { provideTypedService } from '../../support/typed-host-fixtures.ts'
 
 interface ToolDef {
   readonly name: string
+  readonly output?: { render?(args: Record<string, unknown>, value: { ok: boolean; errorCode?: string; dir?: string }): unknown }
   execute(args: Record<string, unknown>, exec: unknown): Promise<{ ok: boolean; errorCode?: string; dir?: string }>
 }
 
@@ -169,5 +170,20 @@ describe('init_motion tool — 分支补全', () => {
     expect(okRes.ok).toBe(true)
     const briefPath = join(layerWs, '.dsh-company/deliverables/2026-12-29-with-brief/drafts/ceo.md')
     expect(readFileSync(briefPath, 'utf8')).toContain('Ship diagnostic addon.')
+    expect(tool.output?.render?.({}, okRes)).toEqual([{ type: 'text', text: JSON.stringify(okRes) }])
+
+    // 缺失 requirements-model.md 的 productType 配 layers → resolveProductTypeFromTexts 返回 error（INVALID_LAYERS）
+    const emptyContent = mkdtempSync(join(tmpdir(), 'init-motion-content-'))
+    dirs.push(emptyContent)
+    mkdirSync(join(emptyContent, 'product-types/stub'), { recursive: true })
+    let stubTool: ToolDef | undefined
+    const stubCtx = new Context()
+    Object.assign(stubCtx, { tools: { register(def: ToolDef) { if (def.name === 'init_motion') stubTool = def; return () => {} } } })
+    registerInitMotionTool(stubCtx, { contentDir: emptyContent })
+    const stubRes = await stubTool!.execute(
+      { slug: 'stub-err', type: 'production', productType: 'stub', layers: ['MRD'] },
+      { agent: { session: { id: 'ceo-1', header: { cwd: layerWs } } } },
+    )
+    expect(stubRes.errorCode).toBe('INVALID_LAYERS')
   })
 })

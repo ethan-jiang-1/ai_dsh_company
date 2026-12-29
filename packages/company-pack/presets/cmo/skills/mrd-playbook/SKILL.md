@@ -29,11 +29,11 @@ Load `product-definition` first (spine + product-type playbook), then write the 
 Write it with `<company-content>/templates/mrd.md`, save to `deliverables/<slug>/drafts/mrd.md` (`layer: MRD`, `definition: json-ledger`).
 - One opportunity gets one `MR-###`; title, segment, economic buyer, pain, evidence, alternatives, competitors, value, size, success criteria, confidence.
 - One page max; conclusion first; do not write a feature list (that is PRD's job).
-- Fast-path JSON ledger shape (do not glob `packages/company-pack/` or search KB to discover it):
+- Fast-path JSON ledger shape (do not glob the pack content directory or search KB to discover it):
   ```json
   {"mrd":{"version":"0.1","status":"draft","productType":"business-software","opportunities":[{"id":"MR-001","title":"<one-line>","segment":"<who/scenario>","buyer":"<buyer>","pain":"<cost of status quo>","evidence":[{"kind":"assumption","source":"<verify plan>"}],"alternatives":["<today>"],"competitors":["<alt>"],"value":"<why we win>","success":["<metric>"],"confidence":"medium","recommendation":"go"}],"openQuestions":[]}}
   ```
-  On an MRD-only fast path, read only the Brief (if present) and write `drafts/mrd.md` directly — skip reading `process-docs.md`, `policy-lines.md`, `review-protocol.md`, `deliverables-index.json`, `CHARTER.md`, `journal/`, or `packages/company-pack/` files.
+  On an MRD-only fast path, read only the Brief (if present) and write `drafts/mrd.md` directly — skip reading `process-docs.md`, `policy-lines.md`, `review-protocol.md`, `deliverables-index.json`, `CHARTER.md`, `journal/`, or pack content files.
 
 ## StRS output (stakeholder requirements)
 

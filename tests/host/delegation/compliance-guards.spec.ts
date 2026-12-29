@@ -2148,6 +2148,47 @@ describe('compliance-guards quality_loop_verify Layer-1 mechanical precheck (R3 
       } finally {
         rmSync(outsideFile, { force: true })
       }
+
+      // Missing method, missing artifact path, unreadable artifact, blank cwd, and vv-plan block
+      expect(evaluateCompanyComplianceGuard('vp-eng', {
+        name: 'quality_loop_verify',
+        arguments: { name: 'arch-checker', prompt: 'artifact: deliverables/bad.md' },
+      }, { cwd: ws })).toContain('method:')
+      expect(evaluateCompanyComplianceGuard('vp-eng', {
+        name: 'quality_loop_verify',
+        arguments: { name: 'arch-checker', prompt: 'method: system-architecture@1.0.0' },
+      }, { cwd: ws })).toBeUndefined()
+      expect(evaluateCompanyComplianceGuard('vp-eng', {
+        name: 'quality_loop_verify',
+        arguments: { name: 'arch-checker', prompt: 'method: system-architecture@1.0.0\nartifact: deliverables/missing.md' },
+      }, { cwd: ws })).toBeUndefined()
+      expect(evaluateCompanyComplianceGuard('vp-eng', {
+        name: 'quality_loop_verify',
+        arguments: { name: 'arch-checker', prompt: 'method: system-architecture@1.0.0\nartifact: deliverables/bad.md' },
+      }, { cwd: '   ' })).toBeUndefined()
+      writeFileSync(join(ws, 'deliverables/vv-bad.md'), 'Count: 5\n| TC-01 | a | b | c | d | fast |\n')
+      const vvBlock = evaluateCompanyComplianceGuard('vp-eng', {
+        name: 'quality_loop_verify',
+        arguments: { name: 'vv-checker', prompt: 'method: vv-plan@1.0.0\nartifact: deliverables/vv-bad.md' },
+      }, { cwd: ws })
+      expect(vvBlock).toContain('VV-P06')
+      expect(vvBlock).toContain('VV-P03')
+      // Dangerous root cwd returns undefined safely (never crashes or escapes)
+      expect(evaluateCompanyComplianceGuard('vp-eng', {
+        name: 'quality_loop_verify',
+        arguments: { name: 'arch-checker', prompt: 'method: system-architecture@1.0.0\nartifact: deliverables/bad.md' },
+      }, { cwd: '/' })).toBeUndefined()
+      // Unreadable via deps.readText fallback still runs Layer-1 when file absent from readFileInsideState
+      expect(evaluateCompanyComplianceGuard('vp-eng', {
+        name: 'quality_loop_verify',
+        arguments: { name: 'vv-checker', prompt: 'method: vv-plan@1.0.0\nartifact: deliverables/mem.md' },
+      }, { cwd: ws, bootWorkspace: ws, readText: p => (p.endsWith('mem.md') ? 'L1 L2 L3 L4\nCount: 2\n| TC-01 | a | b | c | d | 10ms |\n' : undefined) }))
+        .toContain('VV-P06')
+      // Blank bootWorkspace is safely ignored
+      expect(evaluateCompanyComplianceGuard('vp-eng', {
+        name: 'quality_loop_verify',
+        arguments: { name: 'vv-checker', prompt: 'method: vv-plan@1.0.0\nartifact: deliverables/missing.md' },
+      }, { cwd: ws, bootWorkspace: '   ' })).toBeUndefined()
     } finally {
       rmSync(ws, { recursive: true, force: true })
     }

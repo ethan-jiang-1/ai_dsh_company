@@ -983,6 +983,9 @@ function isTraceableToolRegisterArg(arg: ts.Expression, factories: ReadonlySet<s
     return resolved !== undefined && isDefineToolCall(resolved.expr)
   }
   if (ts.isCallExpression(unwrapped) && ts.isIdentifier(unwrapped.expression)) {
+    if (unwrapped.expression.text === 'defineCompanyHostTool' && unwrapped.arguments[1] !== undefined) {
+      return isTraceableToolRegisterArg(unwrapped.arguments[1], factories)
+    }
     return factories.has(unwrapped.expression.text)
   }
   return false
