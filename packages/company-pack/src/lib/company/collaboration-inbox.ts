@@ -3,6 +3,7 @@
  * (`.dsh-company/collaboration-inbox.json`), and four-bucket view derivation.
  * Pure, client-safe, zero Node builtins, zero CJK literals.
  */
+import { z } from 'zod'
 import { asRecord, type UnknownRecord } from '../shared/guards.ts'
 import type {
   DutyAnsweredEntry,
@@ -112,15 +113,170 @@ function asObj(value: unknown): JsonRecord | null {
   return asRecord(value) ?? null
 }
 
-function optStr(obj: JsonRecord, key: string): string | undefined {
-  const val = obj[key]
-  return typeof val === 'string' ? val : undefined
-}
+const nonEmptyStr = z.string().refine(v => v.trim() !== '')
+const safeNonNegInt = z.number().int().nonnegative().refine(Number.isSafeInteger)
 
-function reqStr(obj: JsonRecord, key: string): string | undefined {
-  const val = obj[key]
-  return typeof val === 'string' && val.trim() !== '' ? val : undefined
-}
+const hubNoticePayloadSchema = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('owner-answer'),
+    text: nonEmptyStr,
+    consultId: z.string().optional(),
+    dutySessionId: z.string().optional(),
+  }),
+  z.object({
+    kind: z.literal('suggestion'),
+    suggestionId: nonEmptyStr,
+    expectation: nonEmptyStr,
+    body: z.string(),
+    work: z.string().optional(),
+    chairmanPinned: z.boolean().optional(),
+  }),
+  z.object({
+    kind: z.literal('suggestion-receipt'),
+    suggestionId: nonEmptyStr,
+    localRecordId: z.string().optional(),
+    outcome: z.enum(['adopted', 'rejected']),
+    methodSlug: z.string().optional(),
+    reason: z.string().optional(),
+    decidedAt: nonEmptyStr,
+  }),
+  z.object({
+    kind: z.literal('signoff-request'),
+    requestId: nonEmptyStr,
+    line: nonEmptyStr,
+    summary: nonEmptyStr,
+    detail: z.string().optional(),
+    deliverableSlug: z.string().optional(),
+    requesterSessionId: z.string().optional(),
+  }),
+  z.object({
+    kind: z.literal('signoff-receipt'),
+    requestId: z.string().optional(),
+    deliverableSlug: z.string().optional(),
+    role: nonEmptyStr,
+    decision: nonEmptyStr,
+    path: nonEmptyStr,
+    decidedAt: nonEmptyStr,
+  }),
+  z.object({
+    kind: z.literal('duty-correction'),
+    consultId: z.string().optional(),
+    dutySessionId: nonEmptyStr,
+    text: nonEmptyStr,
+  }),
+])
+
+const dutyAnsweredEntrySchema = z.object({
+  consultId: nonEmptyStr,
+  dutySessionId: nonEmptyStr,
+  fromSeat: nonEmptyStr,
+  threadKey: nonEmptyStr,
+  promptSummary: z.string(),
+  replySummary: z.string(),
+  status: z.enum(['tier1-answered', 'needs-owner', 'owner-answered', 'corrected', 'failed']),
+  updatedAt: nonEmptyStr,
+  correctionText: z.string().optional(),
+})
+
+const incomingSuggestionEntrySchema = z.object({
+  hubMessageId: nonEmptyStr,
+  suggestionId: nonEmptyStr,
+  fromSeat: nonEmptyStr,
+  expectation: nonEmptyStr,
+  body: z.string(),
+  chairmanPinned: z.boolean().optional(),
+  localRecordId: nonEmptyStr,
+  status: z.enum(['open', 'adopted', 'rejected']),
+  createdAt: nonEmptyStr,
+  work: z.string().optional(),
+  methodSlug: z.string().optional(),
+  reason: z.string().optional(),
+  decidedAt: z.string().optional(),
+})
+
+const outboundSuggestionEntrySchema = z.object({
+  suggestionId: nonEmptyStr,
+  toSeat: nonEmptyStr,
+  localRecordId: nonEmptyStr,
+  expectation: nonEmptyStr,
+  chairmanPinned: z.boolean().optional(),
+  status: z.enum(['sent', 'adopted', 'rejected']),
+  createdAt: nonEmptyStr,
+  methodSlug: z.string().optional(),
+  reason: z.string().optional(),
+  decidedAt: z.string().optional(),
+})
+
+const signoffRequestEntrySchema = z.object({
+  hubMessageId: nonEmptyStr,
+  requestId: nonEmptyStr,
+  fromSeat: nonEmptyStr,
+  line: nonEmptyStr,
+  summary: nonEmptyStr,
+  status: z.enum(['open', 'decided']),
+  createdAt: nonEmptyStr,
+  detail: z.string().optional(),
+  deliverableSlug: z.string().optional(),
+  requesterSessionId: z.string().optional(),
+  decision: z.string().optional(),
+  signoffPath: z.string().optional(),
+  decidedAt: z.string().optional(),
+})
+
+const outboundSignoffEntrySchema = z.object({
+  requestId: nonEmptyStr,
+  toSeat: nonEmptyStr,
+  line: nonEmptyStr,
+  summary: nonEmptyStr,
+  status: z.enum(['sent', 'decided']),
+  createdAt: nonEmptyStr,
+  deliverableSlug: z.string().optional(),
+  decision: z.string().optional(),
+  signoffPath: z.string().optional(),
+  decidedAt: z.string().optional(),
+})
+
+const dutyCorrectionEntrySchema = z.object({
+  hubMessageId: nonEmptyStr,
+  fromSeat: nonEmptyStr,
+  dutySessionId: nonEmptyStr,
+  text: nonEmptyStr,
+  receivedAt: nonEmptyStr,
+  consultId: z.string().optional(),
+})
+
+const pendingOwnerAnswerEntrySchema = z.object({
+  hubMessageId: nonEmptyStr,
+  seq: safeNonNegInt,
+  fromSeat: nonEmptyStr,
+  threadKey: nonEmptyStr,
+  text: nonEmptyStr,
+  receivedAt: nonEmptyStr,
+  consultId: z.string().optional(),
+  dutySessionId: z.string().optional(),
+})
+
+const outboundConsultEntrySchema = z.object({
+  consultId: nonEmptyStr,
+  toSeat: nonEmptyStr,
+  threadKey: nonEmptyStr,
+  createdAt: nonEmptyStr,
+})
+
+const inboxEnvelopeSchema = z.object({
+  v: z.literal(1),
+  lastNoticeSeq: safeNonNegInt.optional(),
+  dutyAnswered: z.unknown().optional(),
+  suggestions: z.unknown().optional(),
+  outboundSuggestions: z.unknown().optional(),
+  signoffRequests: z.unknown().optional(),
+  outboundSignoffs: z.unknown().optional(),
+  corrections: z.unknown().optional(),
+  pendingOwnerAnswers: z.unknown().optional(),
+  seenNoticeIds: z.unknown().optional(),
+  outboundConsults: z.unknown().optional(),
+  hubInstanceId: z.string().optional(),
+})
 
 /** Decode structured Hub notice envelope; reject raw plain text without envelope prefix (BUG-807). */
 export function decodeHubNoticePayload(raw: string): HubNoticePayload {
@@ -134,108 +290,73 @@ export function decodeHubNoticePayload(raw: string): HubNoticePayload {
   } catch {
     return { kind: 'ignored-invalid', reason: 'malformed-json' }
   }
-  const obj = asObj(parsed)
-  if (obj === null) return { kind: 'ignored-invalid', reason: 'non-object' }
-  const kind = optStr(obj, 'kind')
-  if (kind === 'owner-answer') {
-    const text = reqStr(obj, 'text')
-    if (text === undefined) return { kind: 'ignored-invalid', reason: 'missing-owner-answer-text' }
-    const consultId = optStr(obj, 'consultId')
-    const dutySessionId = optStr(obj, 'dutySessionId')
+  if (asObj(parsed) === null) return { kind: 'ignored-invalid', reason: 'non-object' }
+  const obj = parsed as JsonRecord
+  if (obj.kind === 'owner-answer' && !(typeof obj.text === 'string' && obj.text.trim() !== '')) {
+    return { kind: 'ignored-invalid', reason: 'missing-owner-answer-text' }
+  }
+  const validated = hubNoticePayloadSchema.safeParse(parsed)
+  if (!validated.success) {
+    return { kind: 'ignored-invalid', reason: 'unknown-or-invalid-envelope' }
+  }
+  const data = validated.data
+  if (data.kind === 'owner-answer') {
     return {
       kind: 'owner-answer',
-      text,
-      ...(consultId !== undefined ? { consultId } : {}),
-      ...(dutySessionId !== undefined ? { dutySessionId } : {}),
+      text: data.text,
+      ...(data.consultId !== undefined ? { consultId: data.consultId } : {}),
+      ...(data.dutySessionId !== undefined ? { dutySessionId: data.dutySessionId } : {}),
     }
   }
-  if (kind === 'suggestion') {
-    const suggestionId = reqStr(obj, 'suggestionId')
-    const expectation = reqStr(obj, 'expectation')
-    const body = optStr(obj, 'body')
-    if (suggestionId !== undefined && expectation !== undefined && body !== undefined) {
-      const work = optStr(obj, 'work')
-      return {
-        kind: 'suggestion',
-        suggestionId,
-        expectation,
-        body,
-        ...(work !== undefined ? { work } : {}),
-        ...(obj.chairmanPinned === true ? { chairmanPinned: true } : { chairmanPinned: false }),
-      }
+  if (data.kind === 'suggestion') {
+    return {
+      kind: 'suggestion',
+      suggestionId: data.suggestionId,
+      expectation: data.expectation,
+      body: data.body,
+      chairmanPinned: data.chairmanPinned === true,
+      ...(data.work !== undefined ? { work: data.work } : {}),
     }
   }
-  if (kind === 'suggestion-receipt') {
-    const suggestionId = reqStr(obj, 'suggestionId')
-    const outcome = optStr(obj, 'outcome')
-    const decidedAt = reqStr(obj, 'decidedAt')
-    if (suggestionId !== undefined && (outcome === 'adopted' || outcome === 'rejected') && decidedAt !== undefined) {
-      const localRecordId = optStr(obj, 'localRecordId')
-      const methodSlug = optStr(obj, 'methodSlug')
-      const reason = optStr(obj, 'reason')
-      return {
-        kind: 'suggestion-receipt',
-        suggestionId,
-        outcome,
-        decidedAt,
-        ...(localRecordId !== undefined ? { localRecordId } : {}),
-        ...(methodSlug !== undefined ? { methodSlug } : {}),
-        ...(reason !== undefined ? { reason } : {}),
-      }
+  if (data.kind === 'suggestion-receipt') {
+    return {
+      kind: 'suggestion-receipt',
+      suggestionId: data.suggestionId,
+      outcome: data.outcome,
+      decidedAt: data.decidedAt,
+      ...(data.localRecordId !== undefined ? { localRecordId: data.localRecordId } : {}),
+      ...(data.methodSlug !== undefined ? { methodSlug: data.methodSlug } : {}),
+      ...(data.reason !== undefined ? { reason: data.reason } : {}),
     }
   }
-  if (kind === 'signoff-request') {
-    const requestId = reqStr(obj, 'requestId')
-    const line = reqStr(obj, 'line')
-    const summary = reqStr(obj, 'summary')
-    if (requestId !== undefined && line !== undefined && summary !== undefined) {
-      const detail = optStr(obj, 'detail')
-      const deliverableSlug = optStr(obj, 'deliverableSlug')
-      const requesterSessionId = optStr(obj, 'requesterSessionId')
-      return {
-        kind: 'signoff-request',
-        requestId,
-        line,
-        summary,
-        ...(detail !== undefined ? { detail } : {}),
-        ...(deliverableSlug !== undefined ? { deliverableSlug } : {}),
-        ...(requesterSessionId !== undefined ? { requesterSessionId } : {}),
-      }
+  if (data.kind === 'signoff-request') {
+    return {
+      kind: 'signoff-request',
+      requestId: data.requestId,
+      line: data.line,
+      summary: data.summary,
+      ...(data.detail !== undefined ? { detail: data.detail } : {}),
+      ...(data.deliverableSlug !== undefined ? { deliverableSlug: data.deliverableSlug } : {}),
+      ...(data.requesterSessionId !== undefined ? { requesterSessionId: data.requesterSessionId } : {}),
     }
   }
-  if (kind === 'signoff-receipt') {
-    const role = reqStr(obj, 'role')
-    const decision = reqStr(obj, 'decision')
-    const path = reqStr(obj, 'path')
-    const decidedAt = reqStr(obj, 'decidedAt')
-    if (role !== undefined && decision !== undefined && path !== undefined && decidedAt !== undefined) {
-      const requestId = optStr(obj, 'requestId')
-      const deliverableSlug = optStr(obj, 'deliverableSlug')
-      return {
-        kind: 'signoff-receipt',
-        role,
-        decision,
-        path,
-        decidedAt,
-        ...(requestId !== undefined ? { requestId } : {}),
-        ...(deliverableSlug !== undefined ? { deliverableSlug } : {}),
-      }
+  if (data.kind === 'signoff-receipt') {
+    return {
+      kind: 'signoff-receipt',
+      role: data.role,
+      decision: data.decision,
+      path: data.path,
+      decidedAt: data.decidedAt,
+      ...(data.requestId !== undefined ? { requestId: data.requestId } : {}),
+      ...(data.deliverableSlug !== undefined ? { deliverableSlug: data.deliverableSlug } : {}),
     }
   }
-  if (kind === 'duty-correction') {
-    const dutySessionId = reqStr(obj, 'dutySessionId')
-    const text = reqStr(obj, 'text')
-    if (dutySessionId !== undefined && text !== undefined) {
-      const consultId = optStr(obj, 'consultId')
-      return {
-        kind: 'duty-correction',
-        dutySessionId,
-        text,
-        ...(consultId !== undefined ? { consultId } : {}),
-      }
-    }
+  return {
+    kind: 'duty-correction',
+    dutySessionId: data.dutySessionId,
+    text: data.text,
+    ...(data.consultId !== undefined ? { consultId: data.consultId } : {}),
   }
-  return { kind: 'ignored-invalid', reason: 'unknown-or-invalid-envelope' }
 }
 
 function capRecent<T>(items: readonly T[]): readonly T[] {
@@ -597,17 +718,20 @@ export function parseCollaborationInboxResult(raw: string | null | undefined): C
   if (obj.lastNoticeSeq !== undefined && (typeof obj.lastNoticeSeq !== 'number' || !Number.isSafeInteger(obj.lastNoticeSeq) || obj.lastNoticeSeq < 0)) {
     return { ok: false, reason: 'bad-last-notice-seq' }
   }
-  const lastNoticeSeq = obj.lastNoticeSeq ?? 0
-  const dutyAnswered = parseDutyAnsweredList(obj.dutyAnswered)
-  const suggestions = parseSuggestionsList(obj.suggestions)
-  const outboundSuggestions = parseOutboundList(obj.outboundSuggestions)
-  const signoffRequests = parseSignoffList(obj.signoffRequests)
-  const outboundSignoffs = parseOutboundSignoffList(obj.outboundSignoffs)
-  const corrections = parseCorrectionsList(obj.corrections)
-  const pendingOwnerAnswers = parsePendingOwnerAnswersList(obj.pendingOwnerAnswers)
-  const seenNoticeIds = parseSeenNoticeIds(obj.seenNoticeIds)
-  const outboundConsults = parseOutboundConsultsList(obj.outboundConsults)
-  const hubInstanceId = typeof obj.hubInstanceId === 'string' && obj.hubInstanceId !== '' ? obj.hubInstanceId : undefined
+  const envelope = inboxEnvelopeSchema.safeParse(parsed)
+  if (!envelope.success) return { ok: false, reason: 'bad-shape' }
+  const data = envelope.data
+  const lastNoticeSeq = data.lastNoticeSeq ?? 0
+  const dutyAnswered = parseDutyAnsweredList(data.dutyAnswered)
+  const suggestions = parseSuggestionsList(data.suggestions)
+  const outboundSuggestions = parseOutboundList(data.outboundSuggestions)
+  const signoffRequests = parseSignoffList(data.signoffRequests)
+  const outboundSignoffs = parseOutboundSignoffList(data.outboundSignoffs)
+  const corrections = parseCorrectionsList(data.corrections)
+  const pendingOwnerAnswers = parsePendingOwnerAnswersList(data.pendingOwnerAnswers)
+  const seenNoticeIds = parseSeenNoticeIds(data.seenNoticeIds)
+  const outboundConsults = parseOutboundConsultsList(data.outboundConsults)
+  const hubInstanceId = typeof data.hubInstanceId === 'string' && data.hubInstanceId !== '' ? data.hubInstanceId : undefined
   return {
     ok: true,
     snapshot: boundCollaborationInbox({
@@ -627,23 +751,18 @@ export function parseCollaborationInboxResult(raw: string | null | undefined): C
   }
 }
 
-function parseOutboundConsultsList(raw: unknown): readonly OutboundConsultEntry[] {
+function parseWithItemSchema<T>(raw: unknown, schema: z.ZodType<T>): T[] {
   if (!Array.isArray(raw)) return []
-  const out: OutboundConsultEntry[] = []
+  const out: T[] = []
   for (const item of raw) {
-    const obj = asObj(item)
-    if (obj === null) continue
-    const consultId = reqStr(obj, 'consultId')
-    if (consultId === undefined) continue
-    const toSeat = reqStr(obj, 'toSeat')
-    if (toSeat === undefined) continue
-    const threadKey = reqStr(obj, 'threadKey')
-    if (threadKey === undefined) continue
-    const createdAt = reqStr(obj, 'createdAt')
-    if (createdAt === undefined) continue
-    out.push({ consultId, toSeat, threadKey, createdAt })
+    const parsed = schema.safeParse(item)
+    if (parsed.success) out.push(parsed.data)
   }
   return out
+}
+
+function parseOutboundConsultsList(raw: unknown): readonly OutboundConsultEntry[] {
+  return parseWithItemSchema(raw, outboundConsultEntrySchema)
 }
 
 export function parseCollaborationInbox(raw: string | null | undefined): CollaborationInboxSnapshot {
@@ -652,214 +771,111 @@ export function parseCollaborationInbox(raw: string | null | undefined): Collabo
 }
 
 function parseDutyAnsweredList(raw: unknown): readonly DutyAnsweredEntry[] {
-  if (!Array.isArray(raw)) return []
-  const out: DutyAnsweredEntry[] = []
-  for (const item of raw) {
-    const obj = asObj(item)
-    if (obj === null) continue
-    const consultId = reqStr(obj, 'consultId')
-    const dutySessionId = reqStr(obj, 'dutySessionId')
-    const fromSeat = reqStr(obj, 'fromSeat')
-    const threadKey = reqStr(obj, 'threadKey')
-    const promptSummary = optStr(obj, 'promptSummary')
-    const replySummary = optStr(obj, 'replySummary')
-    const status = optStr(obj, 'status')
-    const updatedAt = reqStr(obj, 'updatedAt')
-    if (
-      !consultId || !dutySessionId || !fromSeat || !threadKey || typeof promptSummary !== 'string'
-      || typeof replySummary !== 'string' || !updatedAt
-      || (status !== 'tier1-answered' && status !== 'needs-owner' && status !== 'owner-answered' && status !== 'corrected' && status !== 'failed')
-    ) continue
-    const correctionText = optStr(obj, 'correctionText')
-    out.push({
-      consultId,
-      dutySessionId,
-      fromSeat,
-      threadKey,
-      promptSummary,
-      replySummary,
-      status,
-      updatedAt,
-      ...(correctionText !== undefined ? { correctionText } : {}),
-    })
+  return capRecent(parseWithItemSchema(raw, dutyAnsweredEntrySchema).map(d => ({
+    consultId: d.consultId,
+    dutySessionId: d.dutySessionId,
+    fromSeat: d.fromSeat,
+    threadKey: d.threadKey,
+    promptSummary: d.promptSummary,
+    replySummary: d.replySummary,
+    status: d.status,
+    updatedAt: d.updatedAt,
+    ...(d.correctionText !== undefined ? { correctionText: d.correctionText } : {}),
+  })))
+}
+
+function pickSuggestionOutcome(d: {
+  readonly methodSlug?: string | undefined
+  readonly reason?: string | undefined
+  readonly decidedAt?: string | undefined
+}) {
+  return {
+    ...(d.methodSlug !== undefined ? { methodSlug: d.methodSlug } : {}),
+    ...(d.reason !== undefined ? { reason: d.reason } : {}),
+    ...(d.decidedAt !== undefined ? { decidedAt: d.decidedAt } : {}),
   }
-  return capRecent(out)
+}
+
+function pickSignoffOutcome(d: {
+  readonly deliverableSlug?: string | undefined
+  readonly decision?: string | undefined
+  readonly signoffPath?: string | undefined
+  readonly decidedAt?: string | undefined
+}) {
+  return {
+    ...(d.deliverableSlug !== undefined ? { deliverableSlug: d.deliverableSlug } : {}),
+    ...(d.decision !== undefined ? { decision: d.decision } : {}),
+    ...(d.signoffPath !== undefined ? { signoffPath: d.signoffPath } : {}),
+    ...(d.decidedAt !== undefined ? { decidedAt: d.decidedAt } : {}),
+  }
 }
 
 function parseSuggestionsList(raw: unknown): readonly IncomingSuggestionEntry[] {
-  if (!Array.isArray(raw)) return []
-  const out: IncomingSuggestionEntry[] = []
-  for (const item of raw) {
-    const obj = asObj(item)
-    if (obj === null) continue
-    const hubMessageId = reqStr(obj, 'hubMessageId')
-    const suggestionId = reqStr(obj, 'suggestionId')
-    const fromSeat = reqStr(obj, 'fromSeat')
-    const expectation = reqStr(obj, 'expectation')
-    const body = optStr(obj, 'body')
-    const localRecordId = reqStr(obj, 'localRecordId')
-    const status = optStr(obj, 'status')
-    const createdAt = reqStr(obj, 'createdAt')
-    if (
-      !hubMessageId || !suggestionId || !fromSeat || !expectation || body === undefined
-      || !localRecordId || !createdAt || (status !== 'open' && status !== 'adopted' && status !== 'rejected')
-    ) continue
-    const work = optStr(obj, 'work')
-    const methodSlug = optStr(obj, 'methodSlug')
-    const reason = optStr(obj, 'reason')
-    const decidedAt = optStr(obj, 'decidedAt')
-    out.push({
-      hubMessageId,
-      suggestionId,
-      fromSeat,
-      expectation,
-      body,
-      chairmanPinned: obj.chairmanPinned === true,
-      localRecordId,
-      status,
-      createdAt,
-      ...(work !== undefined ? { work } : {}),
-      ...(methodSlug !== undefined ? { methodSlug } : {}),
-      ...(reason !== undefined ? { reason } : {}),
-      ...(decidedAt !== undefined ? { decidedAt } : {}),
-    })
-  }
-  return capRecent(out)
+  return capRecent(parseWithItemSchema(raw, incomingSuggestionEntrySchema).map(d => ({
+    hubMessageId: d.hubMessageId,
+    suggestionId: d.suggestionId,
+    fromSeat: d.fromSeat,
+    expectation: d.expectation,
+    body: d.body,
+    chairmanPinned: d.chairmanPinned === true,
+    localRecordId: d.localRecordId,
+    status: d.status,
+    createdAt: d.createdAt,
+    ...(d.work !== undefined ? { work: d.work } : {}),
+    ...pickSuggestionOutcome(d),
+  })))
 }
 
 function parseOutboundList(raw: unknown): readonly OutboundSuggestionEntry[] {
-  if (!Array.isArray(raw)) return []
-  const out: OutboundSuggestionEntry[] = []
-  for (const item of raw) {
-    const obj = asObj(item)
-    if (obj === null) continue
-    const suggestionId = reqStr(obj, 'suggestionId')
-    const toSeat = reqStr(obj, 'toSeat')
-    const localRecordId = reqStr(obj, 'localRecordId')
-    const expectation = reqStr(obj, 'expectation')
-    const status = optStr(obj, 'status')
-    const createdAt = reqStr(obj, 'createdAt')
-    if (
-      !suggestionId || !toSeat || !localRecordId || !expectation || !createdAt
-      || (status !== 'sent' && status !== 'adopted' && status !== 'rejected')
-    ) continue
-    const methodSlug = optStr(obj, 'methodSlug')
-    const reason = optStr(obj, 'reason')
-    const decidedAt = optStr(obj, 'decidedAt')
-    out.push({
-      suggestionId,
-      toSeat,
-      localRecordId,
-      expectation,
-      chairmanPinned: obj.chairmanPinned === true,
-      status,
-      createdAt,
-      ...(methodSlug !== undefined ? { methodSlug } : {}),
-      ...(reason !== undefined ? { reason } : {}),
-      ...(decidedAt !== undefined ? { decidedAt } : {}),
-    })
-  }
-  return capRecent(out)
+  return capRecent(parseWithItemSchema(raw, outboundSuggestionEntrySchema).map(d => ({
+    suggestionId: d.suggestionId,
+    toSeat: d.toSeat,
+    localRecordId: d.localRecordId,
+    expectation: d.expectation,
+    chairmanPinned: d.chairmanPinned === true,
+    status: d.status,
+    createdAt: d.createdAt,
+    ...pickSuggestionOutcome(d),
+  })))
 }
 
 function parseSignoffList(raw: unknown): readonly SignoffRequestEntry[] {
-  if (!Array.isArray(raw)) return []
-  const out: SignoffRequestEntry[] = []
-  for (const item of raw) {
-    const obj = asObj(item)
-    if (obj === null) continue
-    const hubMessageId = reqStr(obj, 'hubMessageId')
-    const requestId = reqStr(obj, 'requestId')
-    const fromSeat = reqStr(obj, 'fromSeat')
-    const line = reqStr(obj, 'line')
-    const summary = reqStr(obj, 'summary')
-    const status = optStr(obj, 'status')
-    const createdAt = reqStr(obj, 'createdAt')
-    if (!hubMessageId || !requestId || !fromSeat || !line || !summary || !createdAt || (status !== 'open' && status !== 'decided')) {
-      continue
-    }
-    const detail = optStr(obj, 'detail')
-    const deliverableSlug = optStr(obj, 'deliverableSlug')
-    const requesterSessionId = optStr(obj, 'requesterSessionId')
-    const decision = optStr(obj, 'decision')
-    const signoffPath = optStr(obj, 'signoffPath')
-    const decidedAt = optStr(obj, 'decidedAt')
-    out.push({
-      hubMessageId,
-      requestId,
-      fromSeat,
-      line,
-      summary,
-      status,
-      createdAt,
-      ...(detail !== undefined ? { detail } : {}),
-      ...(deliverableSlug !== undefined ? { deliverableSlug } : {}),
-      ...(requesterSessionId !== undefined ? { requesterSessionId } : {}),
-      ...(decision !== undefined ? { decision } : {}),
-      ...(signoffPath !== undefined ? { signoffPath } : {}),
-      ...(decidedAt !== undefined ? { decidedAt } : {}),
-    })
-  }
   // BUG-872：与写路径 capSignoffRequests 同口径（按 fromSeat 分桶），不能退回全局 capRecent(50)。
-  return capSignoffRequests(out)
+  return capSignoffRequests(parseWithItemSchema(raw, signoffRequestEntrySchema).map(d => ({
+    hubMessageId: d.hubMessageId,
+    requestId: d.requestId,
+    fromSeat: d.fromSeat,
+    line: d.line,
+    summary: d.summary,
+    status: d.status,
+    createdAt: d.createdAt,
+    ...(d.detail !== undefined ? { detail: d.detail } : {}),
+    ...(d.requesterSessionId !== undefined ? { requesterSessionId: d.requesterSessionId } : {}),
+    ...pickSignoffOutcome(d),
+  })))
 }
 
 function parseOutboundSignoffList(raw: unknown): readonly OutboundSignoffEntry[] {
-  if (!Array.isArray(raw)) return []
-  const out: OutboundSignoffEntry[] = []
-  for (const item of raw) {
-    const obj = asObj(item)
-    if (obj === null) continue
-    const requestId = reqStr(obj, 'requestId')
-    const toSeat = reqStr(obj, 'toSeat')
-    const line = reqStr(obj, 'line')
-    const summary = reqStr(obj, 'summary')
-    const status = optStr(obj, 'status')
-    const createdAt = reqStr(obj, 'createdAt')
-    if (!requestId || !toSeat || !line || !summary || !createdAt || (status !== 'sent' && status !== 'decided')) continue
-    const deliverableSlug = optStr(obj, 'deliverableSlug')
-    const decision = optStr(obj, 'decision')
-    const signoffPath = optStr(obj, 'signoffPath')
-    const decidedAt = optStr(obj, 'decidedAt')
-    out.push({
-      requestId,
-      toSeat,
-      line,
-      summary,
-      status,
-      createdAt,
-      ...(deliverableSlug !== undefined ? { deliverableSlug } : {}),
-      ...(decision !== undefined ? { decision } : {}),
-      ...(signoffPath !== undefined ? { signoffPath } : {}),
-      ...(decidedAt !== undefined ? { decidedAt } : {}),
-    })
-  }
-  return capRecent(out)
+  return capRecent(parseWithItemSchema(raw, outboundSignoffEntrySchema).map(d => ({
+    requestId: d.requestId,
+    toSeat: d.toSeat,
+    line: d.line,
+    summary: d.summary,
+    status: d.status,
+    createdAt: d.createdAt,
+    ...pickSignoffOutcome(d),
+  })))
 }
 
 function parseCorrectionsList(raw: unknown): readonly DutyCorrectionEntry[] {
-  if (!Array.isArray(raw)) return []
-  const out: DutyCorrectionEntry[] = []
-  for (const item of raw) {
-    const obj = asObj(item)
-    if (obj === null) continue
-    const hubMessageId = reqStr(obj, 'hubMessageId')
-    const fromSeat = reqStr(obj, 'fromSeat')
-    const dutySessionId = reqStr(obj, 'dutySessionId')
-    const text = reqStr(obj, 'text')
-    const receivedAt = reqStr(obj, 'receivedAt')
-    if (!hubMessageId || !fromSeat || !dutySessionId || !text || !receivedAt) continue
-    const consultId = optStr(obj, 'consultId')
-    out.push({
-      hubMessageId,
-      fromSeat,
-      dutySessionId,
-      text,
-      receivedAt,
-      ...(consultId !== undefined ? { consultId } : {}),
-    })
-  }
-  return capRecent(out)
+  return capRecent(parseWithItemSchema(raw, dutyCorrectionEntrySchema).map(d => ({
+    hubMessageId: d.hubMessageId,
+    fromSeat: d.fromSeat,
+    dutySessionId: d.dutySessionId,
+    text: d.text,
+    receivedAt: d.receivedAt,
+    ...(d.consultId !== undefined ? { consultId: d.consultId } : {}),
+  })))
 }
 
 function parseSeenNoticeIds(raw: unknown): readonly string[] {
@@ -872,29 +888,17 @@ function parseSeenNoticeIds(raw: unknown): readonly string[] {
 }
 
 function parsePendingOwnerAnswersList(raw: unknown): readonly PendingOwnerAnswerEntry[] {
-  if (!Array.isArray(raw)) return []
-  const out: PendingOwnerAnswerEntry[] = []
-  for (const item of raw) {
-    const obj = asObj(item)
-    if (obj === null) continue
-    const hubMessageId = reqStr(obj, 'hubMessageId')
-    const fromSeat = reqStr(obj, 'fromSeat')
-    const threadKey = reqStr(obj, 'threadKey')
-    const text = reqStr(obj, 'text')
-    const receivedAt = reqStr(obj, 'receivedAt')
-    const seq = typeof obj.seq === 'number' && Number.isSafeInteger(obj.seq) && obj.seq >= 0 ? obj.seq : undefined
-    if (!hubMessageId || !fromSeat || !threadKey || !text || !receivedAt) continue
-    if (seq === undefined) continue
-    const consultId = optStr(obj, 'consultId')
-    const dutySessionId = optStr(obj, 'dutySessionId')
-    out.push({
-      hubMessageId, seq, fromSeat, threadKey, text, receivedAt,
-      ...(consultId !== undefined ? { consultId } : {}),
-      ...(dutySessionId !== undefined ? { dutySessionId } : {}),
-    })
-  }
   // BUG-975：读路径与写路径同口径，不得把已落盘的 >50 条未投递 owner-answer 在解析时静默裁掉。
-  return out
+  return parseWithItemSchema(raw, pendingOwnerAnswerEntrySchema).map(d => ({
+    hubMessageId: d.hubMessageId,
+    seq: d.seq,
+    fromSeat: d.fromSeat,
+    threadKey: d.threadKey,
+    text: d.text,
+    receivedAt: d.receivedAt,
+    ...(d.consultId !== undefined ? { consultId: d.consultId } : {}),
+    ...(d.dutySessionId !== undefined ? { dutySessionId: d.dutySessionId } : {}),
+  }))
 }
 
 

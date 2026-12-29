@@ -122,7 +122,6 @@
 | tests/client/contract/catalog-contract.spec.ts | 4 | 324、568、986、1044 |
 | tests/client/cultivation/cultivation-context-picker.spec.ts | 4 | 366、396、400、1101 |
 | tests/client/startup/command-scope-hint.spec.ts | 4 | 290、293、393、400 |
-| tests/client/ux/company-hq-round3.spec.ts | 4 | 1212、1214、1215、1218 |
 | tests/client/ux/delegation-invariants.spec.ts | 4 | 583、584、585、621 |
 | tests/client/ux/huddle-ribbon.spec.ts | 4 | 583、587、598、1254 |
 | tests/client/ux/session-chrome.spec.ts | 4 | 445、581、863、1256 |
@@ -151,6 +150,7 @@
 | tests/client/i18n/locales.spec.ts | 3 | 391、447、1250 |
 | tests/client/startup/strategy-panel-state.spec.ts | 3 | 394、1192、1211 |
 | tests/client/tabs/panel-frame.spec.ts | 3 | 391、398、403 |
+| tests/client/ux/company-hq-round3.spec.ts | 3 | 1214、1215、1218 |
 | tests/client/ux/company-hq-wave3-b.spec.ts | 3 | 409、410、415 |
 | tests/client/ux/company-turn-tail.spec.ts | 3 | 399、417、599 |
 | tests/client/wiring/member-navigation.spec.ts | 3 | 464、602、621 |
@@ -1471,7 +1471,7 @@
 | 1209 | 2026-12-27 | tests/client/preset-picker/curated-preset-picker.spec.ts |
 | 1210 | 2026-12-27 | tests/client/preset-picker/curated-preset-picker.spec.ts |
 | 1211 | 2026-12-27 | tests/client/startup/strategy-panel-state.spec.ts；tests/client/startup/strategy-panel.spec.ts |
-| 1212 | 2026-12-27 | tests/client/ux/company-hq-round3.spec.ts；tests/client/ux/hq-state-machine.spec.ts |
+| 1212 | 2026-12-27 | tests/client/ux/hq-state-machine.spec.ts |
 | 1213 | 2026-12-27 | tests/client/wiring/attention.spec.ts |
 | 1214 | 2026-12-27 | tests/client/ux/company-hq-round3.spec.ts |
 | 1215 | 2026-12-27 | tests/client/ux/company-hq-round3.spec.ts |

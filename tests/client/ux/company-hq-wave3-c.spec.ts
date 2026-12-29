@@ -15,11 +15,11 @@ beforeEach(() => {
   localStorage.clear()
 })
 
-describe('Wave S3 CompanyHqPage · C（BUG-600 起：角色状态/收件箱/签字/页签）', () => {
+describe('Wave S3 CompanyHqPage · C（角色状态/收件箱/签字/页签）', () => {
   // 负例留证 2026-12-07：BUG-600 —— roleStatusMap 未优先解析子代理名册角色且漏按父链 cwd 隔离时，CMO/CEO/CFO 状态断言红；
   // 负例留证 2026-12-07：BUG-601 —— CompanyHqPage 传原始 archivedSet 给 HqCultivationWorkshop 时自动重连已归档父会话子会话红；改传 expandedArchivedSet 后绿。
   // 负例留证 2026-12-07：BUG-607 —— .wk-hq-header 缺失 data-window-drag 属性时本用例红；补齐 data-window-drag="" 后绿。
-  it('BUG-600 & BUG-601 & BUG-607：HQ roleStatusMap 识别子代理真实角色并按工作区隔离运行态，工坊使用 expandedArchivedSet，且顶栏带 data-window-drag', async () => {
+  it('BUG-601：HQ roleStatusMap 识别子代理真实角色并按工作区隔离运行态，工坊使用 expandedArchivedSet，且顶栏带 data-window-drag', async () => {
     const hqStore = createHqSectionStore()
     const startupStore = createStartupStore()
     const retain = vi.fn(() => ({
@@ -173,8 +173,7 @@ describe('Wave S3 CompanyHqPage · C（BUG-600 起：角色状态/收件箱/签�
 
   // 负例留证 2026-12-07：BUG-619 —— HqCultivationWorkshop 在 <SessionProvider> 仍挂载期间同步 reference.release() 抛 is released、
   // 忽略 DSH 0.2.2 openState==='error' 卡死伪 ready、open() 前预写 localStorage 在途中取消后泄漏脏键与未命名会话 ⇒ 三场景红；作用域门控+延迟释放+openState自愈+成功后写缓存后绿。
-  // BUG-619
-  it('BUG-619：按 DSH 0.2.2 SessionReference 契约避免 release 抛错、自愈 openState=error 并防取消写脏缓存', async () => {
+  it('按 DSH 0.2.2 SessionReference 契约避免 release 抛错、自愈 openState=error 并防取消写脏缓存', async () => {
     localStorage.clear()
     const listeners = new Map<string, Set<() => void>>()
     const mkStrictRef = (id: SessionId, opts: {

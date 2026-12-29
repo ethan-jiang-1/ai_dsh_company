@@ -197,8 +197,7 @@ describe('Wave S3 CompanyHqPage · B2（Day-0 / 工坊会话 / 规矩库 / V6.5 
 
   // 负例留证 2026-12-04：① 无 mainSessionId 时 HqCultivationWorkshop 对 'hq-none' 调 useCultivationPanelData/Feedback（BUG-453 红）；
   // ② storage key 未带 viewerRole 且不校 preset/archived（BUG-454 红）；③ 工坊会话未命名且清 localStorage 后重露侧栏/抢主会话（BUG-449 红）。
-  // BUG-453 BUG-454 BUG-449
-  it('BUG-453 & BUG-454 & BUG-449：无主会话零 hq-none 请求；key 按角色隔离并校验 preset；工坊会话改名持久化且隐藏侧栏行', async () => {
+  it('无主会话零 hq-none 请求；key 按角色隔离并校验 preset；工坊会话改名持久化且隐藏侧栏行', async () => {
     localStorage.clear()
     const listJournal = vi.fn(async () => [])
     const listRecords = vi.fn(async () => ({ ok: true as const, names: [] }))
@@ -318,8 +317,7 @@ describe('Wave S3 CompanyHqPage · B2（Day-0 / 工坊会话 / 规矩库 / V6.5 
 
   // 负例留证 2026-12-04：BUG-482 & BUG-484 —— sessions.create 未归期间取消/卸载仍先写 localStorage（BUG-482），
   // 且缺少 ISessions.rename 时跳过 open(created) 的 rename 留下永久「未命名」会话，外加 SegmentedTabPanels 缺 keepAliveVisited（BUG-484）⇒ 本组用例红；修复后绿。
-  // BUG-482 BUG-484
-  it('BUG-482 & BUG-484：切走 HQ 子页签不卸载工坊，且 create 未归期间卸载时不写 localStorage 但仍完成重命名不留未命名会话', async () => {
+  it('BUG-482：切走 HQ 子页签不卸载工坊，且 create 未归期间卸载时不写 localStorage 但仍完成重命名不留未命名会话', async () => {
     localStorage.clear()
     let resolveCreate!: (id: SessionId) => void
     const create = vi.fn(() => new Promise<SessionId>((resolve) => { resolveCreate = resolve }))
@@ -523,8 +521,8 @@ describe('Wave S3 CompanyHqPage · B2（Day-0 / 工坊会话 / 规矩库 / V6.5 
   })
 
   // 负例留证 2026-12-05：BUG-533 & BUG-534 —— ① sessionRename 解构脱靶调用丢 this 导致真实 Session.prototype.rename 抛 TypeError；
-  // ② 失效 key catch 清掉 localStorage 却未 setStartedSession(storageKey) 导致重渲染中断新建并退回空白，红；绑定调用并标记 started 后绿。
-  it('BUG-533 & BUG-534：工坊绑定 this 调用 session.rename；stale key 失败转建新会话期间重渲染不中断也不清空错误', async () => {
+  // ② 失效 key catch 清掉 localStorage 却未 setStartedSession(storageKey) 导致重渲染中断新建并退回空白，红（BUG-534）；绑定调用并标记 started 后绿。
+  it('BUG-533：工坊绑定 this 调用 session.rename；stale key 失败转建新会话期间重渲染不中断也不清空错误', async () => {
     localStorage.clear()
     localStorage.setItem('dsh-company-hq-cultivation:lead-f:ceo', 'dead-stale-workshop')
     const remoteRenameCalls: string[] = []
@@ -798,7 +796,7 @@ describe('Wave S3 CompanyHqPage · B2（Day-0 / 工坊会话 / 规矩库 / V6.5 
   // 负例留证 2026-12-07：BUG-594 —— 从会话工具栏点击 StrategyButton 打开 HQ 时未把 [data-hq-strategy-section] 滚入视口 ⇒ 策略面板被压在底牌与红线卡片之下首屏不可见；本用例红；
   // 补齐 focusTarget 锚点滚动后绿。
   // 负例留证 2026-12-07：BUG-595 —— HqCultivationWorkshop 只读横幅点「新开高管会话」未透传 primaryWorkspaceId ⇒ 多工作区下在错误工作区建会；本用例红；透传 primaryWorkspaceId 后绿。
-  it('BUG-594 & BUG-595：策略入口打开 HQ 自动滚到 [data-hq-strategy-section]，培养工坊新开高管会话透传 primaryWorkspaceId', async () => {
+  it('策略入口打开 HQ 自动滚到 [data-hq-strategy-section]，培养工坊新开高管会话透传 primaryWorkspaceId', async () => {
     const hqStore = createHqSectionStore()
     const startupStore = createStartupStore()
     const startRoleSession = vi.fn()

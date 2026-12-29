@@ -20,10 +20,6 @@
 // 负例留证 2026-12-04：CompanyHqPage sessionSummaryList 未过滤 standard 非公司预设且 HqCultivationWorkshop 把 standard 当可创建目标 ⇒ 普通会话混入 HQ 正式事项或拿
 // standard 建培养会话，BUG-446 用例红；加 isRoleId 守卫后绿。BUG-446
 // 负例留证 2026-12-04：HQ 行内「进入会话」按钮缺区分 aria-label 且 hiddenCasual=1 用复数 ⇒ BUG-447 用例红；补齐单数键与 aria-label 后绿。BUG-447
-// 负例留证 2026-12-27：HQ 要务历史扫描在途不置 loading → 渲染 hq.pendingEmpty 并给 0 角标，BUG-1212 用例红；加 loading 边界后绿。BUG-1212
-// 负例留证 2026-12-27：multi-node self 席位会话缺席时 runBucketAction 回落 primaryId → 命令打到 ceo 会话，BUG-1214 用例红；无 self 会话拒绝后绿。BUG-1214
-// 负例留证 2026-12-27：sessionSummaryList 只按 origin=subagent 过滤 → catalog-only 子代理进入官方清单，BUG-1215 用例红；改用 isSubagentEntry 后绿。BUG-1215
-// 负例留证 2026-12-27：interface.md eof=false 时直接当无名片 → 整张卡消失，BUG-1218 用例红；用前缀渲染 + truncated 提示后绿。BUG-1218
 import { act, createElement, type ReactNode } from 'react'
 import { CULTIVATION_COPY, makeT, HQ_VIEWS, hqIconProps, hqPageProps, hqSlotProps, passthroughSessionProvider, emptyCultivationFiles, emptyContextSources } from './company-hq-harness.ts'
 import { createRoot } from 'react-dom/client'

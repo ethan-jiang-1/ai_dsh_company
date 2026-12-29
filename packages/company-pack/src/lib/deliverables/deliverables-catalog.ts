@@ -6,11 +6,11 @@
  * - 数据面 = 盘上 meta/final；`presented` 由部署 host 的 present 事件投影，未观测 = null（未核）。
  * - `ledgered` = slug 能在 kb/motion-ledger.md 找到。
  */
+import { z } from 'zod'
 import { parseMotionLedger } from '../accounting/ledger.ts'
 import { scanDocumentDetailed } from '../docs/markdown-shape.ts'
 import { isCalendarDate } from '../docs/prd-check.ts'
 import { yamlScalarOrProblem } from '../docs/yaml-scalar.ts'
-import { isRecord } from '../shared/guards.ts'
 import { rethrowUnlessSyntaxError } from '../shared/error-message.ts'
 import { RUN_BUNDLE_PATHS } from '../shared/run-bundle-paths.ts'
 
@@ -297,6 +297,26 @@ function isSafeCatalogDir(dir: string): boolean {
   return dir === '' || isSafeCatalogRelPath(dir)
 }
 
+const catalogEnvelopeSchema = z.object({
+  schema: z.literal(1),
+  generatedAt: z.string().optional(),
+  entries: z.array(z.unknown()),
+})
+
+const catalogEntrySchema = z.object({
+  root: z.union([z.literal(RUN_BUNDLE_PATHS.deliverables), z.literal(RUN_BUNDLE_PATHS.archive)]).optional(),
+  ledgered: z.boolean().optional(),
+  presented: z.boolean().nullable().optional(),
+  slug: z.string().optional(),
+  path: z.string().optional(),
+  kickoff: z.string().optional(),
+  type: z.string().optional(),
+  result: z.string().optional(),
+  summary: z.string().optional(),
+  dir: z.string().optional(),
+  metaProblem: z.string().nullable().optional(),
+})
+
 /**
  * 解析生成索引（唯一家；形状校验 + 字段归一）。坏 JSON / 非 schema 1 返回 null。
  * @param text - 索引文件全文。
@@ -308,35 +328,25 @@ export function parseCatalog(text: string): ParsedDeliverablesCatalog | null {
     rethrowUnlessSyntaxError(error)
     return null
   }
-  if (!isRecord(raw)) return null
-  if (raw.schema !== 1 || !Array.isArray(raw.entries)) return null
-  if (raw.generatedAt !== undefined && typeof raw.generatedAt !== 'string') return null
+  const envelope = catalogEnvelopeSchema.safeParse(raw)
+  if (!envelope.success) return null
   const entries: DeliverablesCatalogEntry[] = []
   let skipped = 0
-  for (const item of raw.entries) {
-    if (!isRecord(item)) { skipped += 1; continue }
-    if (
-      item.root !== undefined
-      && item.root !== RUN_BUNDLE_PATHS.deliverables
-      && item.root !== RUN_BUNDLE_PATHS.archive
-    ) { skipped += 1; continue }
-    if (item.ledgered !== undefined && typeof item.ledgered !== 'boolean') { skipped += 1; continue }
-    if (item.presented !== undefined && item.presented !== null && typeof item.presented !== 'boolean') { skipped += 1; continue }
-    const optionalStringKeys = ['slug', 'path', 'kickoff', 'type', 'result', 'summary', 'dir'] as const
-    if (optionalStringKeys.some(key => item[key] !== undefined && typeof item[key] !== 'string')) { skipped += 1; continue }
-    if (item.metaProblem !== undefined && item.metaProblem !== null && typeof item.metaProblem !== 'string') { skipped += 1; continue }
+  for (const rawItem of envelope.data.entries) {
+    const parsedItem = catalogEntrySchema.safeParse(rawItem)
+    if (!parsedItem.success) { skipped += 1; continue }
+    const item = parsedItem.data
     const root: CatalogRoot = item.root === RUN_BUNDLE_PATHS.archive ? RUN_BUNDLE_PATHS.archive : RUN_BUNDLE_PATHS.deliverables
-    const textOf = (key: (typeof optionalStringKeys)[number]): string => (typeof item[key] === 'string' ? item[key] : '')
-    const slug = textOf('slug').trim()
-    const path = textOf('path').trim()
-    const dir = textOf('dir').trim()
+    const slug = (item.slug ?? '').trim()
+    const path = (item.path ?? '').trim()
+    const dir = (item.dir ?? '').trim()
     if (slug === '' || path === '' || !isSafeCatalogRelPath(path) || !isSafeCatalogDir(dir)) { skipped += 1; continue }
     entries.push({
       slug,
-      kickoff: textOf('kickoff'),
-      type: textOf('type'),
-      result: textOf('result'),
-      summary: textOf('summary'),
+      kickoff: item.kickoff ?? '',
+      type: item.type ?? '',
+      result: item.result ?? '',
+      summary: item.summary ?? '',
       root,
       dir,
       path,
@@ -347,7 +357,7 @@ export function parseCatalog(text: string): ParsedDeliverablesCatalog | null {
   }
   return {
     schema: 1,
-    generatedAt: typeof raw.generatedAt === 'string' ? raw.generatedAt : '',
+    generatedAt: envelope.data.generatedAt ?? '',
     entries,
     skipped,
   }

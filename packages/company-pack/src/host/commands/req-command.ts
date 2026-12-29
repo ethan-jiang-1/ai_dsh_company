@@ -12,6 +12,7 @@ import { join } from 'node:path'
 import { z } from 'zod'
 import { isRecord } from '../../lib/shared/guards.ts'
 import { listContentSubdirs } from './delivery-command.ts'
+import { decodeCheckCommand } from '../../lib/commands/check-command-codec.ts'
 import { checkRequirements, isLayer, metaListField, metaScalarField, REQ_DOCS, type MotionDoc } from '../../lib/docs/requirements-check.ts'
 import { deliveryModeScalarProblem, parseDeliveryMode } from '../../lib/docs/delivery-check.ts'
 import { RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
@@ -36,9 +37,9 @@ export function parseReqCheck(
   rawInput: string,
   text: (zh: string, en: string) => string = zh => zh,
 ): ParsedReqCheck {
-  const tokens = rawInput.trim().split(/\s+/).filter(token => token !== '')
-  if (tokens[0] !== 'check' || tokens.length !== 2) return { ok: false, text: text(REQ_USAGE, REQ_USAGE_EN) }
-  return { ok: true, slug: tokens[1] as string }
+  const decoded = decodeCheckCommand(rawInput)
+  if (!decoded.ok) return { ok: false, text: text(REQ_USAGE, REQ_USAGE_EN) }
+  return { ok: true, slug: decoded.slug }
 }
 
 export interface ReqCommandOptions {

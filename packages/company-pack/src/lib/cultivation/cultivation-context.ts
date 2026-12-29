@@ -9,6 +9,7 @@
  * 因此 base64url 用本文件的字母表实现、UTF-8 用 `TextEncoder`/`TextDecoder`——**不引 `node:`/`Buffer`**。
  * 红证：`tests/client/cultivation/cultivation-context.spec.ts` 在模块存在前 import 即红；「无 Buffer」用例是回归线。
  */
+import { z } from 'zod'
 import { isRecord } from '../shared/guards.ts'
 import { CULTIVATION_ROLES } from '../presence/presence-status.ts'   // 直接依赖词汇层，绕开 barrel 反向边（R3-22）
 
@@ -264,6 +265,17 @@ export function encodeContextToken(command: unknown, lang: ContextLang = 'zh'): 
   return { ok: true, token }
 }
 
+const contextCommandOuterSchema = z.object({
+  v: z.literal(1),
+  mode: z.enum(['correct', 'suggest']),
+  targetRole: z.string().optional(),
+  items: z.array(z.record(z.string(), z.unknown())).length(1),
+}).strict()
+
+const contextCommandSchema = z.custom<CultivationContextCommand>(
+  value => contextCommandOuterSchema.safeParse(value).success,
+)
+
 /** token → 命令；坏输入一律给可读原因，不抛未捕获异常。 */
 export function decodeContextToken(token: string, lang: ContextLang = 'zh'): ContextDecodeResult {
   const t = pickerOf(lang)
@@ -298,7 +310,14 @@ export function decodeContextToken(token: string, lang: ContextLang = 'zh'): Con
   }
   const problem = commandProblem(parsed, t)
   if (problem !== null) return { ok: false, problem: t(`背景格式坏：${problem}。`, `Malformed background context: ${problem}.`) }
-  return { ok: true, command: parsed as CultivationContextCommand }
+  const validated = contextCommandSchema.safeParse(parsed)
+  if (!validated.success) {
+    return {
+      ok: false,
+      problem: t('Malformed background context: invalid command structure.', 'Malformed background context: invalid command structure.'),
+    }
+  }
+  return { ok: true, command: validated.data }
 }
 
 function contextItemProblem(value: unknown, t: PickText): string | null {

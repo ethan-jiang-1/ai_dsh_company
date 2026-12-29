@@ -9,9 +9,12 @@ import type { Context } from '@deepseek-ai/cordis'
 import { commandWorkspace, type CommandAgent } from './command-workspace.ts'
 import { blockedCompanyTextPair } from './blocked-text.ts'
 import { registerLocalizedCommand } from './localized-command.ts'
-import { isValidDeliverableSlug, extractSignoffDeliverableSlug } from '../../lib/accounting/signoff.ts'
+import {
+  decodeDeliverablesAudit,
+  decodeDeliverablesRequestSignoff,
+} from '../../lib/commands/deliverables-command-codec.ts'
 import { encodeHubNoticePayload, upsertOutboundSignoff } from '../../lib/company/collaboration-inbox.ts'
-import { isRoleId, roleLabelFor } from '../../lib/shared/role-copy.ts'
+import { roleLabelFor } from '../../lib/shared/role-copy.ts'
 import {
   auditSeatGatePair,
   auditSeatTableCorruptPair,
@@ -63,47 +66,21 @@ export function parseDeliverablesRequestSignoff(
   rawInput: string,
   text: (zh: string, en: string) => string = zh => zh,
 ): ParsedDeliverablesRequestSignoff {
-  const usage = (): string => {
-    const pair = requestSignoffUsagePair()
-    return text(pair.zh, pair.en)
-  }
-  const trimmed = rawInput.trim()
-  const match = /^request-signoff\s+(\S+)\s+([\s\S]+)$/.exec(trimmed)
-  if (match === null) return { ok: false, text: usage() }
-  const role = match[1] ?? ''
-  if (!isRoleId(role)) return { ok: false, text: usage() }
-  let rest = (match[2] ?? '').trim()
-  let deliverableSlug: string | undefined
-  const sep = rest.indexOf('::')
-  if (sep === -1) return { ok: false, text: usage() }
-  let linePart = rest.slice(0, sep).trim()
-  const summary = rest.slice(sep + 2).trim()
-  if (linePart === '' || summary === '') return { ok: false, text: usage() }
-  const slugMarker = '--slug='
-  const slugAt = linePart.indexOf(slugMarker)
-  if (slugAt !== -1) {
-    const candidate = linePart.slice(slugAt + slugMarker.length).trim()
-    const hasBoundary = slugAt > 0 && /\s/.test(linePart[slugAt - 1] ?? '')
-    if (!hasBoundary || !isValidDeliverableSlug(candidate)) {
-      // The slug value ends at `::` and must be a whole valid slug. The old
-      // prefix form (`--slug=alpha deal Margin :: …`) is therefore rejected as
-      // an invalid slug instead of silently turning `deal Margin` into the line.
-      const pair = requestSignoffInvalidSlugPair(candidate)
+  const decoded = decodeDeliverablesRequestSignoff(rawInput)
+  if (!decoded.ok) {
+    if (decoded.code === 'invalid-slug') {
+      const pair = requestSignoffInvalidSlugPair(decoded.candidate ?? '')
       return { ok: false, text: text(pair.zh, pair.en) }
     }
-    deliverableSlug = candidate
-    linePart = linePart.slice(0, slugAt).trim()
+    const pair = requestSignoffUsagePair()
+    return { ok: false, text: text(pair.zh, pair.en) }
   }
-  const line = linePart
-  if (line === '') return { ok: false, text: usage() }
-  rest = linePart
-  const inferred = deliverableSlug ?? extractSignoffDeliverableSlug(line, summary)
   return {
     ok: true,
-    role,
-    line,
-    summary,
-    ...(inferred === undefined ? {} : { deliverableSlug: inferred }),
+    role: decoded.role,
+    line: decoded.line,
+    summary: decoded.summary,
+    ...(decoded.deliverableSlug === undefined ? {} : { deliverableSlug: decoded.deliverableSlug }),
   }
 }
 
@@ -112,20 +89,15 @@ export function parseDeliverablesAudit(
   rawInput: string,
   text: (zh: string, en: string) => string = zh => zh,
 ): ParsedDeliverablesAudit {
-  const trimmed = rawInput.trim()
-  const usage = (): string => text(DELIVERABLES_USAGE, DELIVERABLES_USAGE_EN)
-  const head = /^audit\s+([\s\S]+)$/.exec(trimmed)
-  if (head === null) return { ok: false, text: usage() }
-  const rest = head[1] as string
-  const last = /\s+(\S+)$/.exec(rest)
-  if (last === null) return { ok: false, text: usage() }
-  const valueToken = last[1] as string
-  if (valueToken !== 'true' && valueToken !== 'false') {
-    return { ok: false, text: text(`审计结论只认 true/false：${valueToken}`, `The audit verdict only accepts true/false: ${valueToken}`) }
+  const decoded = decodeDeliverablesAudit(rawInput)
+  if (!decoded.ok) {
+    if (decoded.code === 'invalid-verdict') {
+      const token = decoded.token ?? ''
+      return { ok: false, text: text(`审计结论只认 true/false：${token}`, `The audit verdict only accepts true/false: ${token}`) }
+    }
+    return { ok: false, text: text(DELIVERABLES_USAGE, DELIVERABLES_USAGE_EN) }
   }
-  const path = rest.slice(0, last.index).trim()
-  if (path === '') return { ok: false, text: usage() }
-  return { ok: true, path, value: valueToken === 'true' }
+  return { ok: true, path: decoded.path, value: decoded.value }
 }
 
 export interface DeliverablesCommandOptions {

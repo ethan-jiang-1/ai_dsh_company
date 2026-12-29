@@ -5,7 +5,7 @@
  *    彻底淘汰手写聊天气泡、`<textarea>` 与全局输入框 CSS 隐藏 hack。
  */
 import '../contract/session-source.ts'
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useReducer, useRef, type ReactNode } from 'react'
 import type { ObservableSnapshot } from '@deepseek-ai/dsh-client-store'
 import type { HqFocusIntent, HqSection } from './hq-section-store.ts'
 import { COMPANY_HQ_PANEL_ID, COMPANY_HQ_CULTIVATION_SLOT } from './company-hq-slots.tsx'
@@ -31,10 +31,19 @@ import { deriveFourBuckets } from '../../lib/company/collaboration-inbox.ts'
 import { mergeAttention, type LivePending } from '../../lib/presence/attention.ts'
 import type { StartupField } from '../../lib/startup/startup-settings.ts'
 import { isRoleId, type RoleId } from '../../lib/shared/role-copy.ts'
-import { isValidDeliverableSlug } from '../../lib/accounting/signoff.ts'
+import {
+  activeBucketBusyKey,
+  charterForScope,
+  deriveHqEffectiveHistory,
+  hqPageReducer,
+  INITIAL_HQ_PAGE_STATE,
+  pickPrimarySession,
+  readKnownCultivationIds,
+  sessionSummaryList,
+  STARTER_MOTIONS,
+} from './hq-state.ts'
 import {
   buildPendingHistoryPlan,
-  readPendingAcrossSessions,
   type AttentionOpenTarget,
   type SessionPageFace,
 } from '../contract/attention-history.ts'
@@ -47,12 +56,6 @@ import {
   syncHiddenWorkshopSidebarRows,
 } from '../contract/workshop-sessions.ts'
 import {
-  adoptLine,
-  dutyCorrectLine,
-  rejectLine,
-  resolveDraftProblem,
-  revokeLine,
-  verifyLine,
   type CultivationActionsFactory,
 } from '../contract/cultivation-actions.ts'
 import type { CompanyToastSource } from './company-toast.tsx'
@@ -85,36 +88,14 @@ import { SegmentedTabPanels } from '../contract/SegmentedTabPanels.tsx'
 import { formatAttentionWhat } from '../contract/attention-format.ts'
 import { readPresetFromSnapshot } from '../contract/RoleBadge.tsx'
 import { cx } from '../contract/cx.ts'
-import { warnUnlessAbort } from '../../lib/shared/error-message.ts'
 import s from './company-hq.module.css'
 import uxSharedCss from './ux-shared.module.css'
 import {
-  beginScopeEpoch,
-  isCurrentScopeEpoch,
-  type ScopeEpoch,
-  activeBucketBusyKey,
-  beginHistoryScan,
-  beginRevokeRule,
-  charterForScope,
-  clearCompletedBucketAction,
-  disableHistoryScan,
-  failHistoryScan,
-  finishHistoryScan,
-  historyDataOf,
-  initialHistoryScanState,
-  isHistoryScanInFlight,
-  isRulesActionBusy,
-  pickPrimarySession,
-  readKnownCultivationIds,
-  resetActionState,
-  sessionSummaryList,
-  setBucketActionBusy,
-  setVerifyBusy,
-  STARTER_MOTIONS,
-  type CollaborationBucketActionState,
-  type HqHistoryScanState,
-  type RulesActionState,
-} from './hq-state.ts'
+  useHqActionControllers,
+  useHqCharterData,
+  useHqCollaborationData,
+  useHqHistoryScan,
+} from './hq-loaders.ts'
 import {
   deriveActiveMainRootId,
   deriveActiveRulesSummary,
@@ -124,7 +105,6 @@ import {
   derivePrimaryWorkspaceId,
   deriveRoleStatusMap,
 } from './hq-selectors.ts'
-import { useHqCharterData, useHqCollaborationData } from './hq-loaders.ts'
 import {
   HQ_HISTORY_SCAN_CAP,
   HqDay0Banner,
@@ -259,12 +239,18 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
     () => expandArchivedSessionIds(archivedSet, byId, projectionsBySession),
     [archivedSet, byId, projectionsBySession],
   )
-  const [createdCount, setCreatedCount] = useState(0)
-  const [starterConflict, setStarterConflict] = useState<{
-    readonly roleId: RoleId
-    readonly prompt: string
-    readonly workspaceId?: string
-  } | null>(null)
+  const [uiState, dispatchUi] = useReducer(hqPageReducer, INITIAL_HQ_PAGE_STATE)
+  const {
+    createdCount,
+    starterConflict,
+    interfaceRefreshTick,
+    rulesFilterRole,
+    rulesAction,
+    rulesFeedback,
+    bucketAction,
+    bucketFeedback,
+    intentTick,
+  } = uiState
   const createdCultivationIdsRef = useRef<Set<string>>(new Set())
   const pinnedSessionIdRef = useRef<SessionId | undefined>(undefined)
   const rawKnownCultivationIds = readKnownCultivationIds(createdCultivationIdsRef.current, byId)
@@ -304,26 +290,42 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
     clearHqFocus?.()
   }, [section, hqFocus?.nonce, hqFocus?.target, primarySession?.id, clearHqFocus])
 
-  const primaryWorkspaceId = useMemo(() => derivePrimaryWorkspaceId(primarySession, workspaceItems), [workspaceItems, primarySession])
-  const mainViewCwd = useMemo(() => deriveMainViewCwd(byId, byIdValues), [byId, byIdValues])
-  const scopedLivePendingItems = useMemo(
-    () => filterLivePendingByWorkspace(livePendingItems, byId, primaryCwd ?? mainViewCwd),
-    [livePendingItems, byId, primaryCwd, mainViewCwd],
+  const setInterfaceRefreshTick = useCallback(
+    (next: number | ((v: number) => number)) => { dispatchUi({ type: 'bump-interface-refresh', next }) },
+    [],
   )
-  const sessionList = useMemo(
-    () => rawSummaryList.filter(item => (
-      !knownCultivationIds.has(item.id)
-      && (primaryCwd === undefined || item.cwd === undefined || item.cwd === primaryCwd)
-    )),
-    [rawSummaryList, knownCultivationIds, primaryCwd],
-  )
-  const roleStatusMap = useMemo(
-    () => deriveRoleStatusMap(byId, byIdValues, projectionsBySession, expandedArchivedSet, knownCultivationIds, primaryCwd),
-    [byId, byIdValues, expandedArchivedSet, knownCultivationIds, primaryCwd, projectionsBySession],
-  )
+  const {
+    primaryWorkspaceId,
+    mainViewCwd,
+    scopedLivePendingItems,
+    sessionList,
+    roleStatusMap,
+  } = useMemo(() => {
+    const resolvedMainViewCwd = deriveMainViewCwd(byId, byIdValues)
+    return {
+      primaryWorkspaceId: derivePrimaryWorkspaceId(primarySession, workspaceItems),
+      mainViewCwd: resolvedMainViewCwd,
+      scopedLivePendingItems: filterLivePendingByWorkspace(livePendingItems, byId, primaryCwd ?? resolvedMainViewCwd),
+      sessionList: rawSummaryList.filter(item => (
+        !knownCultivationIds.has(item.id)
+        && (primaryCwd === undefined || item.cwd === undefined || item.cwd === primaryCwd)
+      )),
+      roleStatusMap: deriveRoleStatusMap(byId, byIdValues, projectionsBySession, expandedArchivedSet, knownCultivationIds, primaryCwd),
+    }
+  }, [
+    byId,
+    byIdValues,
+    expandedArchivedSet,
+    knownCultivationIds,
+    livePendingItems,
+    primaryCwd,
+    primarySession,
+    projectionsBySession,
+    rawSummaryList,
+    workspaceItems,
+  ])
 
   const charterScopeKey = `${String(primaryId ?? '')}::${primaryCwd ?? ''}`
-  const [interfaceRefreshTick, setInterfaceRefreshTick] = useState(0)
   const {
     interfaceCards,
     truncatedInterfaces,
@@ -346,7 +348,6 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
   const charterState = useHqCharterData({ primaryId, charterScopeKey, section, readCompanyDoc, readPolicyLines })
   const charterView = charterForScope(charterState, charterScopeKey)
 
-  const [historyScanState, setHistoryScanState] = useState<HqHistoryScanState>(() => initialHistoryScanState(pageHistory !== undefined))
   const sharedHistorySnap = useSharedHistorySnapshot(sharedHistory)
   const hasUncoveredWorkshopSession = (() => {
     if (createdCultivationIdsRef.current.size === 0) return false
@@ -379,102 +380,41 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
   })
   const rulesSummary = useMemo(() => deriveActiveRulesSummary(hqRulesData.records ?? undefined), [hqRulesData.records])
 
-  const [rulesFilterRole, setRulesFilterRole] = useState<RoleId | 'all'>('all')
-  const [rulesAction, setRulesAction] = useState<RulesActionState>({ kind: 'idle' })
-  const [rulesFeedback, setRulesFeedback] = useState<string | null>(null)
-  const [bucketAction, setBucketAction] = useState<CollaborationBucketActionState>({ kind: 'idle' })
-  const [bucketFeedback, setBucketFeedback] = useState<string | null>(null)
-  const mountedRef = useRef(true)
-  const rulesBusyRef = useRef(false)
-  const bucketBusyRef = useRef(false)
-  const scopeEpochRef = useRef<ScopeEpoch>({ key: charterScopeKey, epoch: 0 })
-  scopeEpochRef.current = beginScopeEpoch(scopeEpochRef.current, charterScopeKey)
-  const rulesBusy = isRulesActionBusy(rulesAction)
   const bucketBusyKey = activeBucketBusyKey(bucketAction)
-
-  useEffect(() => {
-    mountedRef.current = true
-    return () => { mountedRef.current = false }
-  }, [])
-  useEffect(() => {
-    rulesBusyRef.current = false
-    bucketBusyRef.current = false
-    setBucketAction(resetActionState())
-    setBucketFeedback(null)
-    setRulesFeedback(null)
-    setRulesAction(resetActionState())
-    setRulesFilterRole('all')
-  }, [charterScopeKey])
-
-  const triggerInlineEnact = useCallback((defaultRole?: RoleId) => {
-    const targetSessionId = viewerSeats.mode === 'multi-node' ? selfSessionId : primaryId
-    if (targetSessionId === undefined) {
-      if (viewerSeats.mode === 'multi-node') setBucketFeedback(t('toast.cultivationNeedSession'))
-      return
-    }
-    const targetRole = defaultRole ?? viewerSeats.primarySeat
-    if (openInlineCoaching !== undefined) {
-      openInlineCoaching({ sessionId: targetSessionId, defaultRole: targetRole })
-      return
-    }
-    selectCultivationRole?.(targetRole)
-    selectSection('cultivation')
-  }, [openInlineCoaching, primaryId, selectCultivationRole, selectSection, selfSessionId, t, viewerSeats.mode, viewerSeats.primarySeat])
-
-  const handleRevokeRule = useCallback(async (roleId: string, slug: string): Promise<void> => {
-    if (primaryId == null || rulesBusyRef.current || rulesBusy) return
-    const draft = revokeLine(slug, roleId, t('meta.language') === 'en' ? 'en' : 'zh')
-    if (!draft.ok) { setRulesFeedback(resolveDraftProblem(draft.problem, t('meta.language') === 'en' ? 'en' : 'zh')); return }
-    const capturedEpoch = scopeEpochRef.current
-    rulesBusyRef.current = true
-    setRulesAction(beginRevokeRule(`${roleId}:${slug}`))
-    setRulesFeedback(null)
-    try {
-      const outcome = await cultivationActions(primaryId).run(draft.line)
-      if (!mountedRef.current || !isCurrentScopeEpoch(scopeEpochRef.current, capturedEpoch)) return
-      rulesBusyRef.current = false
-      setRulesAction(resetActionState())
-      if (outcome.ok) {
-        if (typeof window === 'undefined') hqRulesData.refresh()
-        toastSource?.notify(t('coaching.undoneToast'), 'success')
-      } else setRulesFeedback(outcome.text)
-    } catch (error) {
-      if (!mountedRef.current || !isCurrentScopeEpoch(scopeEpochRef.current, capturedEpoch)) return
-      rulesBusyRef.current = false
-      setRulesAction(resetActionState())
-      setRulesFeedback(error instanceof Error ? error.message : String(error))
-    }
-  }, [cultivationActions, hqRulesData, primaryId, rulesBusy, t, toastSource])
-
-  const handleVerifyRule = useCallback(async (recordId: string, roleId: string, evidence: string): Promise<void> => {
-    if (primaryId == null || rulesBusyRef.current || rulesBusy) return
-    const trimmed = evidence.trim()
-    if (trimmed === '') { setRulesFeedback(t('hq.rules.verifyEvidenceRequired')); return }
-    const draft = verifyLine(recordId, 'pass', trimmed, roleId, t('meta.language') === 'en' ? 'en' : 'zh')
-    if (!draft.ok) { setRulesFeedback(resolveDraftProblem(draft.problem, t('meta.language') === 'en' ? 'en' : 'zh')); return }
-    const capturedEpoch = scopeEpochRef.current
-    rulesBusyRef.current = true
-    setRulesAction(cur => setVerifyBusy(cur, true))
-    setRulesFeedback(null)
-    try {
-      const outcome = await cultivationActions(primaryId).run(draft.line)
-      if (!mountedRef.current || !isCurrentScopeEpoch(scopeEpochRef.current, capturedEpoch)) return
-      rulesBusyRef.current = false
-      if (outcome.ok) {
-        setRulesAction(resetActionState())
-        if (typeof window === 'undefined') hqRulesData.refresh()
-        toastSource?.notify(outcome.text, 'success')
-      } else {
-        setRulesAction(cur => setVerifyBusy(cur, false))
-        setRulesFeedback(outcome.text)
-      }
-    } catch (error) {
-      if (!mountedRef.current || !isCurrentScopeEpoch(scopeEpochRef.current, capturedEpoch)) return
-      rulesBusyRef.current = false
-      setRulesAction(cur => setVerifyBusy(cur, false))
-      setRulesFeedback(error instanceof Error ? error.message : String(error))
-    }
-  }, [cultivationActions, hqRulesData, primaryId, rulesBusy, t, toastSource])
+  const {
+    setRulesFilterRole,
+    setRulesAction,
+    setRulesFeedback,
+    setBucketAction,
+    rulesBusy,
+    rulesBusyRef,
+    bucketBusyRef,
+    triggerInlineEnact,
+    handleRevokeRule,
+    handleVerifyRule,
+    handleDutyCorrect,
+    handleSuggestionAdopt,
+    handleSuggestionReject,
+    handleRequestSignoff,
+    handleTogglePulse,
+  } = useHqActionControllers({
+    t,
+    charterScopeKey,
+    viewerMode: viewerSeats.mode,
+    primarySeat: viewerSeats.primarySeat,
+    primaryId,
+    selfSessionId,
+    rulesAction,
+    bucketAction,
+    bucketBusyKey,
+    dispatchUi,
+    cultivationActions,
+    refreshRules: hqRulesData.refresh,
+    toastSource,
+    openInlineCoaching,
+    selectCultivationRole,
+    selectSection,
+  })
 
   const prevPrimaryIdRef = useRef<SessionId | undefined>(primaryId)
   useEffect(() => {
@@ -506,43 +446,33 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
     excludedIds: excludedSessionIds,
   }), [byId, primaryId, projectionsOpt, excludedSessionIds])
 
-  useEffect(() => {
-    if (useSharedHistory || isSharedHistoryCovering(sharedHistory?.getSnapshot())) {
-      setHistoryScanState(prev => (prev.kind === 'disabled' ? prev : disableHistoryScan()))
-      return
-    }
-    const targets = historyScan.targets
-    if (targets.length === 0 || pageHistory === undefined) { setHistoryScanState(disableHistoryScan()); return }
-    setHistoryScanState(prev => beginHistoryScan(prev, historyScan.idsKey))
-    const controller = new AbortController()
-    void readPendingAcrossSessions(pageHistory, targets, controller.signal)
-      .then((rebuilt) => { if (!controller.signal.aborted) setHistoryScanState(finishHistoryScan(historyScan.idsKey, rebuilt)) })
-      .catch((error: unknown) => {
-        warnUnlessAbort('company:hq history-scan', error)
-        if (!controller.signal.aborted) setHistoryScanState(failHistoryScan(historyScan.idsKey, targets.length))
-      })
-    return () => { controller.abort() }
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- targets identity is encoded in historyScan.idsKey
-  }, [historyScan.idsKey, historyScan.pulseKey, pageHistory, useSharedHistory, sharedHistory, primaryCwd, hasUncoveredWorkshopSession])
-
-  const historyData = historyDataOf(historyScanState)
-  const effectiveHistoryItems = useSharedHistory ? sharedHistorySnap.items : historyData.items
-  const effectiveHistoryBoundary = useSharedHistory
-    ? sharedHistorySnap.boundary
-    : {
+  const historyScanState = useHqHistoryScan({
+    historyScan,
+    pageHistory,
+    useSharedHistory,
+    sharedHistory,
+    isSharedHistoryCovering,
+    primaryCwd,
+    hasUncoveredWorkshopSession,
+  })
+  const {
+    items: effectiveHistoryItems,
+    boundary: effectiveHistoryBoundary,
+    loading: effectiveHistoryLoading,
+    workspaceUnknown: historyWorkspaceUnknown,
+  } = deriveHqEffectiveHistory({
+    scanState: historyScanState,
+    scanPlan: {
+      targetsCount: historyScan.targets.length,
       candidatesCapped: historyScan.candidatesCapped,
       candidatesTotal: historyScan.candidatesTotal,
-      asksCapped: historyData.asksCapped,
-      failed: historyData.failed,
-      window: historyData.window,
       subagentsCapped: historyScan.subagentsCapped,
-    }
-  const effectiveHistoryLoading = isHistoryScanInFlight(
-    historyScanState,
+      workspaceUnknown: historyScan.workspaceUnknown,
+    },
+    sharedHistorySnap,
     useSharedHistory,
-    historyScan.targets.length > 0 && pageHistory !== undefined,
-  )
-  const historyWorkspaceUnknown = !useSharedHistory && historyScan.workspaceUnknown
+    hasPageHistory: pageHistory !== undefined,
+  })
   const pendingItems = useMemo(
     () => mergeAttention(scopedLivePendingItems, effectiveHistoryItems).filter(item => item.kind !== 'completion' && !excludedSessionIds.has(item.jumpTo)),
     [scopedLivePendingItems, effectiveHistoryItems, excludedSessionIds],
@@ -562,98 +492,6 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
     inbox: collaborationInbox,
   }), [collaborationInbox, pendingItems, t, viewerSeats.mode, viewerSeats.self])
 
-  const runBucketAction = useCallback(async (
-    key: string,
-    command: string,
-    explicitTargetSessionId?: SessionId,
-  ): Promise<Awaited<ReturnType<ReturnType<typeof cultivationActions>['run']>> | undefined> => {
-    const targetSessionId = explicitTargetSessionId ?? (viewerSeats.mode === 'multi-node' ? selfSessionId : primaryId)
-    if (targetSessionId === undefined) {
-      if (viewerSeats.mode === 'multi-node') setBucketFeedback(t('toast.cultivationNeedSession'))
-      return undefined
-    }
-    if (bucketBusyRef.current || bucketBusyKey !== null) return undefined
-    const capturedEpoch = scopeEpochRef.current
-    bucketBusyRef.current = true
-    setBucketAction(cur => setBucketActionBusy(cur, key, true))
-    setBucketFeedback(null)
-    try {
-      const outcome = await cultivationActions(targetSessionId).run(command)
-      return !mountedRef.current || !isCurrentScopeEpoch(scopeEpochRef.current, capturedEpoch) ? undefined : outcome
-    } catch (error) {
-      if (mountedRef.current && isCurrentScopeEpoch(scopeEpochRef.current, capturedEpoch)) {
-        setBucketFeedback(error instanceof Error ? error.message : String(error))
-      }
-      return undefined
-    } finally {
-      if (mountedRef.current && isCurrentScopeEpoch(scopeEpochRef.current, capturedEpoch)) {
-        bucketBusyRef.current = false
-        setBucketAction(cur => setBucketActionBusy(cur, key, false))
-      }
-    }
-  }, [bucketBusyKey, cultivationActions, primaryId, selfSessionId, t, viewerSeats.mode])
-
-  const handleDutyCorrect = useCallback(async (consultId: string): Promise<void> => {
-    if (!primaryId || bucketBusyRef.current || bucketBusyKey !== null) return
-    const text = bucketAction.kind === 'correcting' ? bucketAction.draft.trim() : ''
-    if (text === '') return
-    const draft = dutyCorrectLine(consultId, text, t('meta.language') === 'en' ? 'en' : 'zh')
-    if (!draft.ok) { setBucketFeedback(resolveDraftProblem(draft.problem, t('meta.language') === 'en' ? 'en' : 'zh')); return }
-    const outcome = await runBucketAction(`correct:${consultId}`, draft.line)
-    if (outcome === undefined) return
-    if (!outcome.ok) { setBucketFeedback(outcome.text); return }
-    setBucketAction(cur => clearCompletedBucketAction(cur, { kind: 'correcting', consultId }))
-    setBucketFeedback(t('hq.fourBuckets.correctSent'))
-    setInterfaceRefreshTick(v => v + 1)
-  }, [bucketAction, bucketBusyKey, primaryId, runBucketAction, t])
-
-  const handleSuggestionAdopt = useCallback(async (recordId: string): Promise<void> => {
-    const targetSessionId = viewerSeats.mode === 'multi-node' ? selfSessionId : primaryId
-    if (targetSessionId === undefined) { setBucketFeedback(t('toast.cultivationNeedSession')); return }
-    const draft = adoptLine(recordId, t('meta.language') === 'en' ? 'en' : 'zh')
-    if (!draft.ok) { setBucketFeedback(resolveDraftProblem(draft.problem, t('meta.language') === 'en' ? 'en' : 'zh')); return }
-    const outcome = await runBucketAction(`adopt:${recordId}`, draft.line, targetSessionId)
-    if (outcome === undefined) return
-    setBucketFeedback(outcome.text)
-    if (outcome.ok) setInterfaceRefreshTick(v => v + 1)
-  }, [primaryId, runBucketAction, selfSessionId, t, viewerSeats.mode])
-
-  const handleSuggestionReject = useCallback(async (recordId: string): Promise<void> => {
-    if (bucketBusyRef.current || bucketBusyKey !== null) return
-    const targetSessionId = viewerSeats.mode === 'multi-node' ? selfSessionId : primaryId
-    if (targetSessionId === undefined) { setBucketFeedback(t('toast.cultivationNeedSession')); return }
-    const draft = rejectLine(recordId, bucketAction.kind === 'rejecting' ? bucketAction.draft : '', t('meta.language') === 'en' ? 'en' : 'zh')
-    if (!draft.ok) { setBucketFeedback(draft.problem.message); return }
-    const outcome = await runBucketAction(`reject:${recordId}`, draft.line, targetSessionId)
-    if (outcome === undefined) return
-    if (!outcome.ok) { setBucketFeedback(outcome.text); return }
-    setBucketAction(cur => clearCompletedBucketAction(cur, { kind: 'rejecting', suggestionId: recordId }))
-    setInterfaceRefreshTick(v => v + 1)
-  }, [bucketAction, bucketBusyKey, primaryId, runBucketAction, selfSessionId, t, viewerSeats.mode])
-
-  const handleRequestSignoff = useCallback(async (roleId: RoleId): Promise<void> => {
-    if (!primaryId || bucketBusyRef.current || bucketBusyKey !== null || bucketAction.kind !== 'requesting-signoff') return
-    const line = bucketAction.line.trim()
-    const summary = bucketAction.summary.trim()
-    if (line === '' || summary === '') return
-    if (line.includes('::') || line.includes('--slug=') || /[\r\n\u0000]/.test(line) || /[\r\n\u0000]/.test(summary)) {
-      setBucketFeedback(t('hq.requestSignoff.invalidLine')); return
-    }
-    const slug = bucketAction.slug.trim()
-    if (slug !== '' && !isValidDeliverableSlug(slug)) { setBucketFeedback(t('hq.requestSignoff.invalidSlug')); return }
-    const outcome = await runBucketAction(`signoff:${roleId}`, `/deliverables request-signoff ${roleId} ${line}${slug === '' ? '' : ` --slug=${slug}`} :: ${summary}`)
-    if (outcome === undefined) return
-    setBucketFeedback(outcome.text)
-    if (outcome.ok) setBucketAction(cur => clearCompletedBucketAction(cur, { kind: 'requesting-signoff', role: roleId }))
-  }, [bucketAction, bucketBusyKey, primaryId, runBucketAction, t])
-
-  const handleTogglePulse = useCallback(async (enabled: boolean): Promise<void> => {
-    const outcome = await runBucketAction('pulse-toggle', `/company-settings pulse ${enabled ? 'on' : 'off'}`)
-    if (outcome === undefined) return
-    setBucketFeedback(outcome.text)
-    if (outcome.ok) setInterfaceRefreshTick(v => v + 1)
-  }, [runBucketAction])
-
   const crossWsPending = useMemo(
     () => summarizeCrossWorkspacePending(livePendingItems, byId, primaryCwd ?? mainViewCwd, excludedSessionIds),
     [livePendingItems, byId, primaryCwd, mainViewCwd, excludedSessionIds],
@@ -662,12 +500,12 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
   const triggerCeoStarter = useCallback((prompt: string): void => {
     const scopeOpts = primaryWorkspaceId === undefined ? undefined : { workspaceId: primaryWorkspaceId }
     if (startStarterMotion?.(viewerSeats.primarySeat, prompt, scopeOpts) === 'draft-blocked') {
-      setStarterConflict({ roleId: viewerSeats.primarySeat, prompt, ...scopeOpts })
+      dispatchUi({ type: 'set-starter-conflict', conflict: { roleId: viewerSeats.primarySeat, prompt, ...scopeOpts } })
     }
   }, [primaryWorkspaceId, startStarterMotion, viewerSeats.primarySeat])
   const onCultivationSessionCreated = useCallback((createdId: SessionId) => {
     createdCultivationIdsRef.current.add(String(createdId))
-    setCreatedCount(c => c + 1)
+    dispatchUi({ type: 'bump-created-count' })
   }, [])
   const isKnownCultivationSession = useCallback(
     (id: SessionId) => readKnownCultivationIds(createdCultivationIdsRef.current, byId).has(String(id)),
@@ -679,9 +517,8 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
       ?? (typeof primarySession.projectionValues?.agentPreset === 'string' ? primarySession.projectionValues.agentPreset : null)
     return typeof raw === 'string' && isRoleId(raw) ? raw : null
   })
-  const [intentTick, setIntentTick] = useState(0)
   useEffect(
-    () => (composeIntentStore === undefined ? undefined : composeIntentStore.subscribe(() => { setIntentTick(v => v + 1) })),
+    () => (composeIntentStore === undefined ? undefined : composeIntentStore.subscribe(() => { dispatchUi({ type: 'bump-intent-tick' }) })),
     [composeIntentStore],
   )
   useEffect(() => {
@@ -978,10 +815,10 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
       <HqStarterConflictModal
         t={t}
         open={starterConflict !== null}
-        onCancel={() => { setStarterConflict(null) }}
+        onCancel={() => { dispatchUi({ type: 'set-starter-conflict', conflict: null }) }}
         onOverwrite={() => {
           const conflict = starterConflict
-          setStarterConflict(null)
+          dispatchUi({ type: 'set-starter-conflict', conflict: null })
           if (conflict !== null) {
             void startStarterMotion?.(
               conflict.roleId,

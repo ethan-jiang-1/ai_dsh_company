@@ -9,6 +9,7 @@
  * 这样 `ctx.locale.register(NS, { zh, en })` 和 slot 的 `locale: NS` 都是 typed 的。
  */
 import type { TranslateNS } from '@deepseek-ai/dsh-client-locale/client'
+import type { LocaleKeysOf } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { zh, type CompanyKey } from './locales.zh.ts'
 
 export { zh, cultivationCopyZh, type CompanyKey } from './locales.zh.ts'
@@ -16,8 +17,38 @@ export { en, cultivationCopyEn } from './locales.en.ts'
 
 export const COMPANY_NS = 'company'
 
-/** 公司 locale 的 translate 函数类型（`t` seat / bind 同形）。 */
+/** 公司 locale 的 translate 函数类型（`t` seat / bind 同形，兼容 vendor `PropsLocale<'company'>`）。 */
 export type CompanyT = TranslateNS<'company'>
+
+type ExtractLocaleParams<S extends string> =
+  S extends `${string}{${infer Param}}${infer Rest}`
+    ? Param | ExtractLocaleParams<Rest>
+    : never
+
+/** Placeholder parameter names extracted at compile time from the `zh` source template. */
+export type CompanyLocaleParamNames<K extends CompanyKey> =
+  ExtractLocaleParams<(typeof zh)[K]>
+
+/** Typed parameter map for a `company` locale key (empty when template has zero placeholders). */
+export type CompanyLocaleParams<K extends CompanyKey> =
+  [CompanyLocaleParamNames<K>] extends [never]
+    ? Record<never, never>
+    : Record<CompanyLocaleParamNames<K>, string | number>
+
+/** Strict opt-in view over `CompanyT` that enforces exact `{param}` names at compile time. */
+export type StrictCompanyT = <K extends LocaleKeysOf<'company'>>(
+  key: K,
+  ...args: K extends CompanyKey
+    ? [CompanyLocaleParamNames<K>] extends [never]
+      ? []
+      : [params: Record<CompanyLocaleParamNames<K>, string | number>]
+    : [params?: Parameters<CompanyT>[1]]
+) => string
+
+/** Narrow a `CompanyT` translator into its compile-time `{param}`-checked view. */
+export function strictCompanyT(t: CompanyT): StrictCompanyT {
+  return t
+}
 
 declare module '@deepseek-ai/dsh-client-ui-slots/client' {
   interface LocaleNamespaceMap {

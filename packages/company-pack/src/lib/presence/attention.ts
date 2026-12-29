@@ -12,6 +12,7 @@
  * 纯函数、只依赖文本工具；wire 形状 → 领域形状，UI 只消费 {@link AttentionItem}。
  * keyless 单测 = `tests/client/wiring/attention.spec.ts`。
  */
+import { z } from 'zod'
 import { boundedFromCount, takeBounded, type Bounded } from '../shared/bounded.ts'
 import { isRecord } from '../shared/guards.ts'
 import { rethrowUnlessSyntaxError } from '../shared/error-message.ts'
@@ -138,27 +139,40 @@ const isToolCall = (event: AttentionEventLike):
 const isMessage = (event: AttentionEventLike):
   event is Extract<AttentionEventLike, { type: 'team/message/queued' }> => event.type === 'team/message/queued'
 
+const presentArgsSchema = z.object({
+  title: z.string().optional(),
+  slug: z.string().optional(),
+  path: z.string().optional(),
+  files: z.array(z.unknown()).optional(),
+})
+
+const presentFileEntrySchema = z.object({
+  path: z.string().optional(),
+  description: z.string().optional(),
+})
+
 /** present 调用参数里取可读摘要（旧形状 title/slug/path；vendor 真实形状 files[].path → 基名或 description）。 */
 function presentLabel(argumentsJson: string | undefined): string | null {
   if (argumentsJson === undefined) return null
   try {
     const parsed: unknown = JSON.parse(argumentsJson)
-    if (isRecord(parsed)) {
-      for (const key of ['title', 'slug', 'path']) {
-        const value = parsed[key]
-        if (typeof value === 'string' && value.trim() !== '') return value.trim()
+    const validated = presentArgsSchema.safeParse(parsed)
+    if (validated.success) {
+      const data = validated.data
+      for (const candidate of [data.title, data.slug, data.path]) {
+        if (typeof candidate === 'string' && candidate.trim() !== '') return candidate.trim()
       }
       // vendor tool-present 的参数只有 files[]：{ path, description? }（tool-present/src/index.ts）。
-      const files = parsed.files
-      if (Array.isArray(files)) {
-        for (const rawFile of files) {
-          if (!isRecord(rawFile)) continue
-          const filePath = typeof rawFile.path === 'string' ? rawFile.path.trim() : ''
+      if (data.files !== undefined) {
+        for (const rawFile of data.files) {
+          const parsedFile = presentFileEntrySchema.safeParse(rawFile)
+          if (!parsedFile.success) continue
+          const filePath = parsedFile.data.path?.trim() ?? ''
           if (filePath !== '') {
             const base = filePath.split(/[\\/]/).filter(segment => segment !== '').pop()
             return base !== undefined && base !== '' ? base : filePath
           }
-          const description = typeof rawFile.description === 'string' ? rawFile.description.trim() : ''
+          const description = parsedFile.data.description?.trim() ?? ''
           if (description !== '') return description
         }
       }

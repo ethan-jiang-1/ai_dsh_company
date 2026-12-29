@@ -8,6 +8,7 @@
  * 记录只存关系与决定——它不是第二份 KB（培养卡 §4）。
  */
 
+import { z } from 'zod'
 import { parseContextPayload, contextPayloadText, type CultivationContext } from './cultivation-context.ts'
 import { rethrowUnlessParseError, rethrowUnlessSyntaxError } from '../shared/error-message.ts'
 import { splitFrontmatter } from '../docs/markdown-shape.ts'
@@ -128,22 +129,20 @@ export function encodeVerificationHistory(history: readonly CultivationVerificat
   return encodeURIComponent(JSON.stringify(history))
 }
 
+const verificationEntrySchema = z.object({
+  outcome: z.enum(['pass', 'fail']),
+  evidence: z.string().max(VERIFICATION_EVIDENCE_LIMIT).refine(v => v.trim() !== ''),
+  at: z.string().refine(v => !Number.isNaN(Date.parse(v))),
+})
+
+const verificationHistorySchema = z.array(verificationEntrySchema).max(VERIFICATION_HISTORY_LIMIT)
+
 function parseVerificationHistory(raw: string | undefined): readonly CultivationVerification[] | null {
   if (raw === undefined || raw === '') return []
   try {
     const decoded: unknown = JSON.parse(decodeURIComponent(raw))
-    if (!Array.isArray(decoded) || decoded.length > VERIFICATION_HISTORY_LIMIT) return null
-    const history: CultivationVerification[] = []
-    for (const item of decoded) {
-      if (item === null || typeof item !== 'object') return null
-      const entry = item as Record<string, unknown>
-      if ((entry.outcome !== 'pass' && entry.outcome !== 'fail')
-        || typeof entry.evidence !== 'string' || entry.evidence.trim() === ''
-        || entry.evidence.length > VERIFICATION_EVIDENCE_LIMIT
-        || typeof entry.at !== 'string' || Number.isNaN(Date.parse(entry.at))) return null
-      history.push({ outcome: entry.outcome, evidence: entry.evidence, at: entry.at })
-    }
-    return history
+    const parsed = verificationHistorySchema.safeParse(decoded)
+    return parsed.success ? parsed.data : null
   } catch (error: unknown) {
     rethrowUnlessParseError(error)
     return null

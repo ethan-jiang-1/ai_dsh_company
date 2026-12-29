@@ -15,6 +15,7 @@ import type { CompanyLanguageState } from '../language/company-language.ts'
 import { resolveCommandWorkspaceOrError, type CommandAgent } from './command-workspace.ts'
 import { contentMemberFile, isSafeContentId } from './content-id.ts'
 import { isPlainFileInside, listDirectoryEntries, readBundledFileIfRegular, readFileInsideState } from '../fs/safe-file.ts'
+import { decodeCheckCommand } from '../../lib/commands/check-command-codec.ts'
 import { resolveDeliverablePath } from './deliverable-path.ts'
 import {
   deliveryModeScalarProblem,
@@ -37,9 +38,9 @@ export function parseDeliveryCheck(
   rawInput: string,
   text: (zh: string, en: string) => string = zh => zh,
 ): ParsedDeliveryCheck {
-  const tokens = rawInput.trim().split(/\s+/).filter(token => token !== '')
-  if (tokens[0] !== 'check' || tokens.length !== 2) return { ok: false, text: text(DELIVERY_USAGE, DELIVERY_USAGE_EN) }
-  return { ok: true, slug: tokens[1] as string }
+  const decoded = decodeCheckCommand(rawInput)
+  if (!decoded.ok) return { ok: false, text: text(DELIVERY_USAGE, DELIVERY_USAGE_EN) }
+  return { ok: true, slug: decoded.slug }
 }
 
 export interface DeliveryCommandOptions {

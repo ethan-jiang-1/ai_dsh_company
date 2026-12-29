@@ -373,16 +373,7 @@ export function canReuseCoverageCache({ meta, headSha, dirty, summaryExists, sum
 
 /** coverage-summary.json 的绝对路径键 → 仓库相对路径；跳过 total。 */
 export function indexCoverage(summary: Readonly<Record<string, RawSummaryEntry>>, root: string): Record<string, CoverageMetrics> {
-  const files: Record<string, CoverageMetrics> = {}
-  for (const [key, value] of Object.entries(summary)) {
-    if (key === 'total' || key.endsWith('/total')) continue
-    const rel = key.replace(`${root}/`, '')
-    files[rel] = {
-      statements: value.statements?.pct ?? 0,
-      branches: value.branches?.pct ?? 0,
-    }
-  }
-  return files
+  return indexCoverageWithCounts(summary, root).files
 }
 
 /** Extract per-file percentages AND hit counts from Istanbul `coverage-summary.json` for domain weighting. */
@@ -508,6 +499,17 @@ export function compareCoverageV2(
     }
   }
 
+  checkCoverageExemptions(currentFiles, exemptions, options.today, violations)
+
+  return { violations, notes }
+}
+
+function checkCoverageExemptions(
+  currentFiles: Readonly<Record<string, CoverageMetrics>>,
+  exemptions: readonly CoverageExemption[],
+  today: string | undefined,
+  violations: Violation[],
+): void {
   for (const exemption of exemptions) {
     const value = currentFiles[exemption.path]
     if (!value) {
@@ -520,12 +522,10 @@ export function compareCoverageV2(
     if (!exemption.reason || !exemption.removeWhen) {
       violations.push({ kind: 'stale-exemption', path: exemption.path, detail: '豁免缺 reason 或 removeWhen' })
     }
-    for (const metaProblem of validateExemptionRecord(exemption.path, exemption, options.today)) {
+    for (const metaProblem of validateExemptionRecord(exemption.path, exemption, today)) {
       violations.push({ kind: 'invalid-exemption-meta', path: exemption.path, detail: metaProblem })
     }
   }
-
-  return { violations, notes }
 }
 
 /** Build the next monotonic v2 baseline (domain floors + security-pinned files + live exemptions). */
@@ -656,22 +656,7 @@ export function compareCoverage(
     })
   }
 
-  for (const exemption of exemptions) {
-    const value = current[exemption.path]
-    if (!value) {
-      violations.push({ kind: 'stale-exemption', path: exemption.path, detail: '豁免指向的文件已不存在——删掉这条豁免' })
-      continue
-    }
-    if (value.statements >= HOLE_FLOOR) {
-      violations.push({ kind: 'stale-exemption', path: exemption.path, detail: `已到 ${value.statements}%（≥${HOLE_FLOOR}%）——删掉这条豁免` })
-    }
-    if (!exemption.reason || !exemption.removeWhen) {
-      violations.push({ kind: 'stale-exemption', path: exemption.path, detail: '豁免缺 reason 或 removeWhen' })
-    }
-    for (const metaProblem of validateExemptionRecord(exemption.path, exemption, options.today)) {
-      violations.push({ kind: 'invalid-exemption-meta', path: exemption.path, detail: metaProblem })
-    }
-  }
+  checkCoverageExemptions(current, exemptions, options.today, violations)
 
   for (const [path, base] of Object.entries(baseFiles)) {
     const value = current[path]

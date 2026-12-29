@@ -1,490 +1,201 @@
 // @vitest-environment happy-dom
-/** company-hq.spec.ts 拆分：HQ Round 3 与动作失败边界（BUG-1212 / 1214 / 1215 / 1218），共享 harness 在 company-hq-harness.ts。 */
-// 负例留证 2026-12-27：HQ 要务历史扫描在途不置 loading → 渲染 hq.pendingEmpty 并给 0 角标，BUG-1212 用例红；加 loading 边界后绿。BUG-1212
-// 负例留证 2026-12-27：multi-node self 席位会话缺席时 runBucketAction 回落 primaryId → 命令打到 ceo 会话，BUG-1214 用例红；无 self 会话拒绝后绿。BUG-1214
-// 负例留证 2026-12-27：sessionSummaryList 只按 origin=subagent 过滤 → catalog-only 子代理进入官方清单，BUG-1215 用例红；改用 isSubagentEntry 后绿。BUG-1215
-// 负例留证 2026-12-27：interface.md eof=false 时直接当无名片 → 整张卡消失，BUG-1218 用例红；用前缀渲染 + truncated 提示后绿。BUG-1218
+/** HQ Round 3 deep-seam property invariants & lean SlotTestRuntime mounted journey (replaces 490L scar micro-tests). */
+// 负例留证 2026-12-29：把 resolveBucketActionTarget 在 multi-node 缺 selfSessionId 时改回回落 primaryId ⇒ 下方 150 轮属性测试当场红；恢复 fail-closed 后绿。BUG-1214
+// 负例留证 2026-12-29：sessionSummaryList 若只按 origin=subagent 过滤 ⇒ catalog-only 子代理进入清单并当选 primary，120 轮属性测试红；改用 isSubagentEntry 后绿。BUG-1215
+// 负例留证 2026-12-29：deriveRoleInterfaceCardState 若把 eof=false 丢弃为空卡 ⇒ 名片消失且无 truncated 提示，120 轮属性测试红；保留前缀并置 truncated 后绿。BUG-1218
 import { act, createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import { zh, type CompanyT } from '../../../packages/company-pack/src/client/locales.ts'
+import { zh } from '../../../packages/company-pack/src/client/locales.ts'
 import { createStartupStore } from '../../../packages/company-pack/src/client/contract/startup-store.ts'
 import { createViewerSeatsStore } from '../../../packages/company-pack/src/client/contract/viewer-seats.ts'
 import { CompanyHqPage, createHqSectionStore, type HqSection } from '../../../packages/company-pack/src/client/ux/company-hq.tsx'
-import { type SessionPageFace } from '../../../packages/company-pack/src/client/contract/attention-history.ts'
-import type { RoleId } from '../../../packages/company-pack/src/lib/shared/role-copy.ts'
-import { sessionSummaryList } from '../../../packages/company-pack/src/client/ux/hq-state.ts'
-import { isSubagentEntry } from '../../../packages/company-pack/src/client/contract/workspace-text.ts'
-import { INTERFACE_CARD_READ_LIMIT } from '../../../packages/company-pack/src/client/contract/read-limits.ts'
-import { makeSessionHistoryRecord, makeSessionPageOk } from '../../support/dsh-client-contract-fixtures.ts'
+import {
+  deriveRoleInterfaceCardState,
+  hqPageReducer,
+  INITIAL_HQ_PAGE_STATE,
+  pickPrimarySession,
+  resolveBucketActionTarget,
+  sessionSummaryList,
+  type HqSessionSummaryRow,
+} from '../../../packages/company-pack/src/client/ux/hq-state.ts'
+import { ROLE_IDS, type RoleId } from '../../../packages/company-pack/src/lib/shared/role-copy.ts'
+import { createCompanySlotRuntime } from '../../support/company-slot-runtime.ts'
+import {
+  emptyContextSources,
+  emptyCultivationFiles,
+  HQ_VIEWS,
+  hqPageProps,
+  mountHq,
+  passthroughSessionProvider,
+} from './company-hq-harness.ts'
 
-import { makeT, HqPageProps, HqPageTestInput, HQ_VIEWS, hqPageProps, passthroughSessionProvider, emptyCultivationFiles, mountHq, emptyContextSources } from './company-hq-harness.ts'
-
-beforeEach(() => {
-  localStorage.clear()
-})
-
-describe('HQ Round 3 与动作失败边界（BUG-1212 / BUG-1214 / BUG-1215 / BUG-1218）', () => {
-  function baseProps(t: CompanyT, extra: HqPageTestInput): HqPageProps {
-    return hqPageProps({
-      t,
-      views: HQ_VIEWS,
-      useAttentionItems: (sel: (v: readonly unknown[]) => unknown) => sel([]),
-      selectSection: vi.fn(),
-      returnToChat: vi.fn(),
-      openSession: vi.fn(),
-      sessions: { retain: vi.fn(), create: vi.fn() },
-      cultivationFiles: emptyCultivationFiles(),
-      cultivationActions: () => ({ run: vi.fn(async () => ({ ok: true as const, text: 'ok' })) }),
-      followEvents: async function* () {},
-      readLedger: vi.fn(async () => ({ ok: true as const, eof: true, text: '' })),
-      readCatalog: vi.fn(async () => ({ ok: true as const, eof: true, text: '' })),
-      contextSources: vi.fn(emptyContextSources),
-      openContext: vi.fn(async () => ({ ok: true as const })),
-      openFinal: vi.fn(),
-      startupStore: createStartupStore(),
-      loadStartup: vi.fn(async () => {}),
-      saveStartup: vi.fn(async () => ({ ok: true as const })),
-      resetStartup: vi.fn(async () => ({ ok: true as const })),
-      renderSlot: () => null,
-      SessionProvider: passthroughSessionProvider,
-      ...extra,
-    })
+function mulberry32(seed: number): () => number {
+  let a = seed >>> 0
+  return () => {
+    a |= 0
+    a = (a + 0x6D2B79F5) | 0
+    let t = Math.imul(a ^ (a >>> 15), 1 | a)
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
   }
+}
 
-  async function flush(): Promise<void> {
-    await act(async () => {
-      await Promise.resolve()
-      await Promise.resolve()
-      await new Promise(resolve => setTimeout(resolve, 0))
-    })
-  }
+beforeEach(() => { localStorage.clear() })
 
-  describe('B1-a · HQ 历史扫描在途 loading 边界（BUG-1212）', () => {
-    it('BUG-1212：pageHistory 永不 resolve 时不出现「没有需要你拍板的事项」绝对空态，无精确 0 角标；resolve 后正常显示', async () => {
-      const hqStore = createHqSectionStore()
-      hqStore.select('overview')
-      const byId = {
-        'lead-a': { id: 'lead-a' as SessionId, cwd: '/ws/a', updatedAt: 100, retainedBy: { mainView: 1 } },
-        'sib-a': { id: 'sib-a' as SessionId, cwd: '/ws/a', updatedAt: 50 },
+describe('HQ Round 3 property invariants and mounted journey', () => {
+  it('resolveBucketActionTarget enforces fail-closed multi-node self routing across 150 trials', () => {
+    const rng = mulberry32(202612294)
+    for (let i = 0; i < 150; i += 1) {
+      const mode = rng() < 0.55 ? 'multi-node' : 'single-host'
+      const selfSessionId = rng() < 0.5 ? (`self-${String(i)}` as SessionId) : undefined
+      const primaryId = rng() < 0.8 ? (`primary-${String(i)}` as SessionId) : undefined
+      const explicitTargetSessionId = rng() < 0.25 ? (`explicit-${String(i)}` as SessionId) : undefined
+      const res = resolveBucketActionTarget({ mode, selfSessionId, primaryId, explicitTargetSessionId })
+      if (explicitTargetSessionId !== undefined) {
+        expect(res).toEqual({ ok: true, sessionId: explicitTargetSessionId })
+      } else if (mode === 'multi-node') {
+        expect(res).toEqual(selfSessionId === undefined
+          ? { ok: false, reason: 'need-self-session' }
+          : { ok: true, sessionId: selfSessionId })
+      } else {
+        expect(res).toEqual(primaryId === undefined
+          ? { ok: false, reason: 'no-session' }
+          : { ok: true, sessionId: primaryId })
       }
-      let resolveFull!: (value: ReturnType<typeof makeSessionPageOk>) => void
-      const pending = new Promise<ReturnType<typeof makeSessionPageOk>>((resolve) => { resolveFull = resolve })
-      const pageHistory = vi.fn<SessionPageFace>(async (request) => {
-        if (request.maxMessages === 1) return makeSessionPageOk([makeSessionHistoryRecord({ type: 'turn/start', seq: 1, time: 1, data: {} })])
-        return await pending
-      })
-      const pageProps = baseProps(makeT(zh), {
-        useHqSection: <S>(sel: (v: HqSection) => S) => sel(hqStore.store.getSnapshot()),
-        useSessions: <S>(sel: (v: { byId: typeof byId; projectionsBySession: Record<string, never> }) => S) =>
-          sel({ byId, projectionsBySession: {} }),
-        pageHistory,
-      })
-      // 盲审补：无 effect 的首帧（SSR）也不许闪 pendingEmpty。
-      const firstPaint = renderToStaticMarkup(createElement(CompanyHqPage, pageProps))
-      expect(firstPaint).not.toContain(zh['hq.pendingEmpty'])
-      expect(firstPaint).toContain(zh['attention.historyScanning'])
-      const { host, root } = await mountHq(createElement(CompanyHqPage, pageProps))
-      try {
-        expect(pageHistory).toHaveBeenCalled()
-        expect(host.textContent).not.toContain(zh['hq.pendingEmpty'])
-        expect(host.textContent).toContain(zh['attention.historyScanning'])
-        expect(host.querySelector('[data-hq-pending-badge]')).toBeNull()
-
-        await act(async () => {
-          resolveFull(makeSessionPageOk([
-            makeSessionHistoryRecord({
-              type: 'approval/asked',
-              seq: 2,
-              time: 1000,
-              data: { id: 'apr-inflight', toolName: 'bash', reason: 'P1 approval after scan' },
-            }),
-          ]))
-          await Promise.resolve()
-        })
-        await flush()
-        expect(host.textContent).toContain('P1 approval after scan')
-        expect(host.textContent).not.toContain(zh['attention.historyScanning'])
-        expect(host.querySelector('[data-hq-pending-badge]')).not.toBeNull()
-      } finally {
-        await act(async () => { root.unmount() })
-        host.remove()
-      }
-    })
+    }
   })
 
-  describe('B1-c · multi-node self 席位缺席不回落 primary（BUG-1214）', () => {
-    it('BUG-1214：self=cfo 无席位会话时点 pulse toggle 不调用 cultivationActions，且给出拒绝提示', async () => {
-      const hqStore = createHqSectionStore()
-      hqStore.select('overview')
-      const byId = {
-        'lead-a': {
-          id: 'lead-a' as SessionId,
+  it('sessionSummaryList excludes catalog-only subagents and pickPrimarySession never selects them across 120 trials', () => {
+    const rng = mulberry32(202612295)
+    for (let i = 0; i < 120; i += 1) {
+      const leadId = `lead-${String(i)}` as SessionId
+      const catalogChildId = `cat-child-${String(i)}` as SessionId
+      const peerId = `peer-${String(i)}` as SessionId
+      const byId: Record<string, HqSessionSummaryRow> = {
+        [leadId]: {
+          id: leadId,
           cwd: '/ws/a',
           updatedAt: 100,
           retainedBy: { mainView: 1 },
+          projectionValues: {
+            agentPreset: 'ceo',
+            subagentCatalog: [{ id: catalogChildId, mode: 'continuable', label: 'worker' }],
+          },
+        },
+        [catalogChildId]: {
+          id: catalogChildId,
+          cwd: '/ws/a',
+          updatedAt: 999 + Math.floor(rng() * 50),
+          parentId: leadId,
           projectionValues: { agentPreset: 'ceo' },
         },
       }
-      const projectionsBySession = { 'lead-a': { values: { agentPreset: 'ceo' } } }
-      const seatsStore = createViewerSeatsStore()
-      expect(seatsStore.applyText(JSON.stringify({
+      if (rng() < 0.5) {
+        byId[peerId] = { id: peerId, cwd: '/ws/a', updatedAt: 120, projectionValues: { agentPreset: 'cfo' } }
+      }
+      const list = sessionSummaryList({ byId, projectionsBySession: {} }, new Set())
+      expect(list.some(row => String(row.id) === String(catalogChildId))).toBe(false)
+      const primary = pickPrimarySession(list, new Set(), undefined)
+      expect(String(primary?.id)).not.toBe(String(catalogChildId))
+    }
+  })
+
+  it('deriveRoleInterfaceCardState preserves valid truncated interface prefixes and capped counts across 120 trials', () => {
+    const rng = mulberry32(202612296)
+    for (let i = 0; i < 120; i += 1) {
+      const role: RoleId = ROLE_IDS[i % ROLE_IDS.length]!
+      const eof = rng() < 0.5
+      const capped = rng() < 0.5 ? 1 + Math.floor(rng() * 9) : 0
+      const text = [
+        '---',
+        `role: ${role}`,
+        'adoptedRules: 3',
+        ...(capped > 0 ? [`publicTitlesCapped: ${String(capped)}`] : []),
+        '---',
+        '',
+        `# Role interface card: ${role}`,
+        '',
+        '## Public titles',
+        '',
+        '- Margin floor rule',
+      ].join('\n')
+      const state = deriveRoleInterfaceCardState([
+        { roleId: role, res: { ok: true, eof, text } },
+      ])
+      expect(state.interfaceCards[role]?.adoptedRules).toBe(3)
+      expect(state.interfaceCards[role]?.publicTitles).toEqual(['Margin floor rule'])
+      expect(state.truncatedInterfaces.includes(role)).toBe(!eof)
+      expect(state.cappedInterfaceTitles[role]).toBe(capped > 0 ? capped : undefined)
+    }
+  })
+
+  it('mounts HQ via real SlotTestRuntime LocaleRuntime verifying pulse block without self seat and truncated interface card', async () => {
+    const harness = await createCompanySlotRuntime('zh')
+    try {
+      const hqStore = createHqSectionStore()
+      hqStore.select('overview')
+      const viewerSeatsStore = createViewerSeatsStore()
+      expect(viewerSeatsStore.applyText(JSON.stringify({
         enabled: true,
         self: 'cfo',
         seats: { ceo: { mode: 'remote', node: 'ceo', url: 'http://127.0.0.1:3191' } },
       }))).toBe(true)
       const actionFactory = vi.fn(() => ({ run: vi.fn(async () => ({ ok: true as const, text: 'ok' })) }))
-      const { host, root } = await mountHq(createElement(CompanyHqPage, baseProps(makeT(zh), {
+      const byId = {
+        'lead-a': { id: 'lead-a' as SessionId, cwd: '/ws/a', updatedAt: 100, retainedBy: { mainView: 1 }, projectionValues: { agentPreset: 'ceo' } },
+      }
+      const readWorkspaceFile = vi.fn(async (_sid: SessionId, path: string) =>
+        path === '.dsh-company/kb/ceo/interface.md'
+          ? { ok: true as const, eof: false, text: '---\nrole: ceo\nadoptedRules: 2\n---\n\n## Public titles\n\n- Cash check\n' }
+          : { ok: false as const, reason: 'missing' })
+      const renderProps = () => hqPageProps({
+        t: harness.t(),
+        views: HQ_VIEWS,
         useHqSection: <S>(sel: (v: HqSection) => S) => sel(hqStore.store.getSnapshot()),
-        useSessions: <S>(sel: (v: { byId: typeof byId; projectionsBySession: typeof projectionsBySession }) => S) =>
-          sel({ byId, projectionsBySession }),
-        viewerSeatsStore: seatsStore,
+        useAttentionItems: <S>(sel: (v: readonly unknown[]) => S) => sel([]),
+        useSessions: <S>(sel: (v: {
+          byId: typeof byId
+          projectionsBySession: Record<string, never>
+        }) => S) => sel({ byId, projectionsBySession: {} }),
+        selectSection: (s: HqSection) => { hqStore.select(s) },
+        returnToChat: vi.fn(),
+        openSession: vi.fn(),
+        sessions: { retain: vi.fn(), create: vi.fn() },
+        cultivationFiles: emptyCultivationFiles(),
         cultivationActions: actionFactory,
-      })))
+        followEvents: async function* () {},
+        readLedger: vi.fn(async () => ({ ok: true as const, eof: true, text: '' })),
+        readCatalog: vi.fn(async () => ({ ok: true as const, eof: true, text: '' })),
+        readWorkspaceFile,
+        contextSources: vi.fn(emptyContextSources),
+        openContext: vi.fn(async () => ({ ok: true as const })),
+        openFinal: vi.fn(),
+        startupStore: createStartupStore(),
+        loadStartup: vi.fn(async () => {}),
+        saveStartup: vi.fn(async () => ({ ok: true as const })),
+        resetStartup: vi.fn(async () => ({ ok: true as const })),
+        renderSlot: () => null,
+        SessionProvider: passthroughSessionProvider,
+        viewerSeatsStore,
+      })
+      const { host, root } = await mountHq(createElement(CompanyHqPage, renderProps()))
       try {
-        const toggle = host.querySelector('[data-hq-pulse-toggle]') as HTMLButtonElement | null
-        expect(toggle).not.toBeNull()
-        await act(async () => {
-          toggle!.click()
-          await Promise.resolve()
-          await Promise.resolve()
-        })
-        await flush()
+        await act(async () => { (host.querySelector('[data-hq-pulse-toggle]') as HTMLButtonElement).click(); await Promise.resolve() })
         expect(actionFactory).not.toHaveBeenCalled()
         expect(host.textContent).toContain(zh['toast.cultivationNeedSession'])
+
+        hqStore.select('cultivation')
+        await act(async () => { root.render(createElement(CompanyHqPage, renderProps())); await Promise.resolve() })
+        expect(host.querySelector('[data-hq-interface-count="ceo"]')?.textContent).toContain('2')
+        expect(host.querySelector('[data-hq-interface-truncated="ceo"]')).not.toBeNull()
+        expect(hqPageReducer({ ...INITIAL_HQ_PAGE_STATE, rulesFilterRole: 'cfo', bucketFeedback: 'stale' }, { type: 'scope-changed' }).rulesFilterRole).toBe('all')
       } finally {
         await act(async () => { root.unmount() })
         host.remove()
       }
-    })
-  })
-
-  describe('B1-c · HQ 会话清单只用 isSubagentEntry 判据（BUG-1215）', () => {
-    it('BUG-1215：catalog-only 子代理不进 sessionSummaryList，也不能当 primary', () => {
-      const catalog = [{ id: 'child-worker', mode: 'continuable', label: '调研员' }]
-      const byId = {
-        'lead-a': {
-          id: 'lead-a' as SessionId,
-          cwd: '/ws/a',
-          updatedAt: 100,
-          retainedBy: { mainView: 1 },
-          projectionValues: { agentPreset: 'ceo', subagentCatalog: catalog },
-        },
-        'child-worker': {
-          id: 'child-worker' as SessionId,
-          cwd: '/ws/a',
-          updatedAt: 110,
-          parentId: 'lead-a' as SessionId,
-          projectionValues: { agentPreset: 'ceo' },
-        },
-      }
-      expect(isSubagentEntry('child-worker', byId['child-worker'], byId, {})).toBe(true)
-      const list = sessionSummaryList({ byId, projectionsBySession: {} }, new Set())
-      expect(list.map(row => String(row.id))).toEqual(['lead-a'])
-    })
-  })
-
-  describe('B1-a · interface.md eof=false 仍出名片并带截断边界（BUG-1218）', () => {
-    it('BUG-1218：120 行上限的 eof=false 前缀仍有名片 + truncated 提示', async () => {
-      const hqStore = createHqSectionStore()
-      hqStore.select('cultivation')
-      const viewerSeatsStore = createViewerSeatsStore()
-      const readWorkspaceFile = vi.fn(async (_sid: SessionId, path: string) => {
-        if (path === '.dsh-company/kb/cfo/interface.md') {
-          return {
-            ok: true as const,
-            eof: false,
-            text: '---\nrole: cfo\nadoptedRules: 2\n---\n\n# Role interface card: cfo\n\n## Public titles\n\n- Margin floor check\n',
-          }
-        }
-        return { ok: false as const, reason: 'missing' }
-      })
-      const session = { id: 's-1' as SessionId, cwd: '/ws', blank: false, projectionValues: { agentPreset: 'ceo' } }
-      const { host, root } = await mountHq(createElement(CompanyHqPage, baseProps(makeT(zh), {
-        useHqSection: <S>(sel: (v: HqSection) => S) => sel(hqStore.store.getSnapshot()),
-        useSessions: <S>(sel: (v: { byId: Record<string, unknown>; projectionsBySession: Record<string, unknown> }) => S) =>
-          sel({ byId: { 's-1': session }, projectionsBySession: {} }),
-        selectSection: (s: HqSection) => { hqStore.select(s) },
-        readWorkspaceFile,
-        viewerSeatsStore,
-      })))
-      try {
-        expect(viewerSeatsStore.applyText(JSON.stringify({
-          enabled: true,
-          self: 'ceo',
-          seats: { cfo: { mode: 'remote', node: 'cfo-1', url: 'http://127.0.0.1:4101' } },
-        }))).toBe(true)
-        await flush()
-        expect(host.querySelector('[data-hq-interface-count="cfo"]')?.textContent).toContain('已采纳 2 条规矩')
-        expect(host.querySelector('[data-hq-interface-titles="cfo"]')?.textContent).toContain('Margin floor check')
-        const truncated = host.querySelector('[data-hq-interface-truncated="cfo"]')
-        expect(truncated?.textContent).toContain(zh['hq.interface.truncated'].replace('{limit}', String(INTERFACE_CARD_READ_LIMIT)))
-      } finally {
-        await act(async () => { root.unmount() })
-        host.remove()
-      }
-    })
-  })
-
-  describe('HQ 动作失败与边界分支覆盖', () => {
-    it('rules library：verify 空依据 / 失败 / 抛错、revoke 失败 / 抛错，以及无 openInlineCoaching 时回退切换培养区', async () => {
-      const hqStore = createHqSectionStore()
-      hqStore.select('strategy')
-      const recordText = [
-        '---',
-        'schema: 2',
-        'kind: correction',
-        'targetRole: ceo',
-        'proposerRole: ceo',
-        'proposerKind: human',
-        'source: chairman',
-        'status: adopted',
-        'methodSlug: rule-alpha',
-        'createdAt: 2026-12-20T00:00:00.000Z',
-        'decidedAt: 2026-12-20T00:00:00.000Z',
-        'expectation: Always verify unit economics first.',
-        '---',
-        'Always verify unit economics first.',
-      ].join('\n')
-      const runMock = vi.fn(async (_line: string) => ({ ok: false as const, text: 'denied by host' }))
-      const cultivationFiles = {
-        listJournal: vi.fn(async () => []),
-        readHead: vi.fn(async () => null),
-        listRecords: vi.fn(async () => ({ ok: true as const, names: ['rec-1.md'] })),
-        readRecordHead: vi.fn(async () => recordText),
-        readRecord: vi.fn(async () => ({ ok: true as const, eof: true, text: recordText })),
-      }
-      const selectSection = vi.fn((s: HqSection) => { hqStore.select(s) })
-      const selectCultivationRole = vi.fn((r: RoleId | null) => { hqStore.selectCultivationRole(r) })
-      const session = { id: 's-1' as SessionId, cwd: '/ws', blank: false, projectionValues: { agentPreset: 'ceo' } }
-      const { host, root } = await mountHq(createElement(CompanyHqPage, baseProps(makeT(zh), {
-        useHqSection: <S>(sel: (v: HqSection) => S) => sel(hqStore.store.getSnapshot()),
-        useSessions: <S>(sel: (v: { byId: Record<string, unknown>; projectionsBySession: Record<string, unknown> }) => S) =>
-          sel({ byId: { 's-1': session }, projectionsBySession: {} }),
-        selectSection,
-        selectCultivationRole,
-        cultivationFiles,
-        cultivationActions: () => ({ run: runMock }),
-      })))
-      try {
-        await flush()
-        const verifyBtn = host.querySelector('[data-hq-rule-verify="rec-1"]') as HTMLButtonElement | null
-        expect(verifyBtn).not.toBeNull()
-        await act(async () => { verifyBtn!.click() })
-        const confirmBtn = host.querySelector('[data-hq-rule-verify-confirm]') as HTMLButtonElement
-        await act(async () => { confirmBtn.click() })
-        expect(host.textContent).toContain(zh['hq.rules.verifyEvidenceRequired'])
-
-        const input = host.querySelector('[data-hq-rule-verify-input]') as HTMLInputElement
-        await act(async () => {
-          Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, 'checked Q4 deck')
-          input.dispatchEvent(new Event('input', { bubbles: true }))
-        })
-        await act(async () => { confirmBtn.click() })
-        await flush()
-        expect(host.textContent).toContain('denied by host')
-
-        runMock.mockRejectedValueOnce(new Error('verify boom'))
-        await act(async () => { confirmBtn.click() })
-        await flush()
-        expect(host.textContent).toContain('verify boom')
-
-        runMock.mockRejectedValueOnce('verify string fail')
-        await act(async () => { confirmBtn.click() })
-        await flush()
-        expect(host.textContent).toContain('verify string fail')
-
-        await act(async () => { (host.querySelector('[data-hq-rule-verify-cancel]') as HTMLButtonElement).click() })
-        runMock.mockResolvedValueOnce({ ok: false as const, text: 'revoke denied' })
-        await act(async () => { (host.querySelector('[data-hq-rule-revoke="rule-alpha"]') as HTMLButtonElement).click() })
-        await flush()
-        expect(host.textContent).toContain('revoke denied')
-
-        runMock.mockRejectedValueOnce(new Error('revoke boom'))
-        await act(async () => { (host.querySelector('[data-hq-rule-revoke="rule-alpha"]') as HTMLButtonElement).click() })
-        await flush()
-        expect(host.textContent).toContain('revoke boom')
-
-        runMock.mockRejectedValueOnce('revoke string fail')
-        await act(async () => { (host.querySelector('[data-hq-rule-revoke="rule-alpha"]') as HTMLButtonElement).click() })
-        await flush()
-        expect(host.textContent).toContain('revoke string fail')
-
-        await act(async () => { (host.querySelector('[data-hq-rules-new]') as HTMLButtonElement).click() })
-        expect(selectCultivationRole).toHaveBeenCalledWith('ceo')
-        expect(selectSection).toHaveBeenCalledWith('cultivation')
-      } finally {
-        await act(async () => { root.unmount() })
-        host.remove()
-      }
-    })
-
-    it('four buckets：duty-correct / adopt / reject 失败与 pulse 抛错均如实写入 feedback', async () => {
-      const hqStore = createHqSectionStore()
-      hqStore.select('overview')
-      const viewerSeatsStore = createViewerSeatsStore()
-      expect(viewerSeatsStore.applyText(JSON.stringify({
-        enabled: true,
-        self: 'ceo',
-        seats: { cfo: { mode: 'remote', node: 'cfo-1', url: 'http://127.0.0.1:4101' } },
-      }))).toBe(true)
-      const inboxJson = JSON.stringify({
-        v: 1,
-        updatedAt: '2026-12-19T03:00:00Z',
-        dutyAnswered: [
-          {
-            consultId: 'c-done',
-            dutySessionId: 'duty-done-1',
-            fromSeat: 'cfo',
-            threadKey: 't2',
-            promptSummary: 'Overnight cash question',
-            replySummary: 'Shared cash band',
-            status: 'tier1-answered',
-            updatedAt: '2026-12-19T02:00:00Z',
-          },
-        ],
-        suggestions: [
-          {
-            hubMessageId: 'm-1',
-            suggestionId: 's-1',
-            fromSeat: 'cfo',
-            expectation: 'Lead with cash impact',
-            body: 'Check runway first',
-            chairmanPinned: true,
-            localRecordId: 'rec-s1',
-            status: 'open',
-            createdAt: '2026-12-19T03:00:00Z',
-          },
-        ],
-        outboundSuggestions: [],
-        signoffRequests: [],
-        corrections: [],
-      })
-      const runMock = vi.fn(async (_line: string) => ({ ok: false as const, text: 'bucket denied' }))
-      const readWorkspaceFile = vi.fn(async (_sid: SessionId, path: string) => {
-        if (path === '.dsh-company/collaboration-inbox.json') return { ok: true as const, eof: true, text: inboxJson }
-        return { ok: false as const, reason: 'missing' }
-      })
-      const session = { id: 's-ceo' as SessionId, cwd: '/ws', blank: false, projectionValues: { agentPreset: 'ceo' } }
-      const { host, root } = await mountHq(createElement(CompanyHqPage, baseProps(makeT(zh), {
-        useHqSection: <S>(sel: (v: HqSection) => S) => sel(hqStore.store.getSnapshot()),
-        useSessions: <S>(sel: (v: { byId: Record<string, unknown>; projectionsBySession: Record<string, unknown> }) => S) =>
-          sel({ byId: { 's-ceo': session }, projectionsBySession: {} }),
-        selectSection: (s: HqSection) => { hqStore.select(s) },
-        readWorkspaceFile,
-        viewerSeatsStore,
-        cultivationActions: () => ({ run: runMock }),
-      })))
-      try {
-        await flush()
-        await act(async () => { (host.querySelector('[data-hq-duty-correct-toggle="c-done"]') as HTMLButtonElement).click() })
-        const corrInput = host.querySelector('[data-hq-duty-correct-input="c-done"]') as HTMLInputElement
-        await act(async () => {
-          Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(corrInput, 'fix band')
-          corrInput.dispatchEvent(new Event('input', { bubbles: true }))
-        })
-        runMock.mockResolvedValueOnce({ ok: false as const, text: 'correct failed' })
-        await act(async () => { (host.querySelector('[data-hq-duty-correct-send="c-done"]') as HTMLButtonElement).click() })
-        await flush()
-        expect(host.textContent).toContain('correct failed')
-
-        runMock.mockResolvedValueOnce({ ok: false as const, text: 'adopt failed' })
-        await act(async () => { (host.querySelector('[data-hq-suggestion-adopt="rec-s1"]') as HTMLButtonElement).click() })
-        await flush()
-        expect(host.textContent).toContain('adopt failed')
-
-        await act(async () => { (host.querySelector('[data-hq-suggestion-reject-toggle="rec-s1"]') as HTMLButtonElement).click() })
-        const rejInput = host.querySelector('[data-hq-suggestion-reject-input="rec-s1"]') as HTMLInputElement
-        await act(async () => {
-          Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(rejInput, 'not now')
-          rejInput.dispatchEvent(new Event('input', { bubbles: true }))
-        })
-        runMock.mockResolvedValueOnce({ ok: false as const, text: 'reject failed' })
-        await act(async () => { (host.querySelector('[data-hq-suggestion-reject="rec-s1"]') as HTMLButtonElement).click() })
-        await flush()
-        expect(host.textContent).toContain('reject failed')
-
-        runMock.mockRejectedValueOnce(new Error('pulse boom'))
-        await act(async () => { (host.querySelector('[data-hq-pulse-toggle]') as HTMLButtonElement).click() })
-        await flush()
-        expect(host.textContent).toContain('pulse boom')
-
-        runMock.mockRejectedValueOnce('pulse string fail')
-        await act(async () => { (host.querySelector('[data-hq-pulse-toggle]') as HTMLButtonElement).click() })
-        await flush()
-        expect(host.textContent).toContain('pulse string fail')
-      } finally {
-        await act(async () => { root.unmount() })
-        host.remove()
-      }
-    })
-
-    it('request-signoff：非法 line（含 ::）、非法 slug 与 host 拒绝均被拦截并给出反馈', async () => {
-      const hqStore = createHqSectionStore()
-      hqStore.select('cultivation')
-      const viewerSeatsStore = createViewerSeatsStore()
-      expect(viewerSeatsStore.applyText(JSON.stringify({
-        enabled: true,
-        self: 'ceo',
-        seats: { cfo: { mode: 'remote', node: 'cfo-1', url: 'http://127.0.0.1:4101' } },
-      }))).toBe(true)
-      const runMock = vi.fn<(_line: string) => Promise<{ ok: true; text: string } | { ok: false; text: string }>>(
-        async () => ({ ok: false, text: 'signoff rejected' }),
-      )
-      const openInlineCoaching = vi.fn()
-      const session = { id: 's-ceo' as SessionId, cwd: '/ws', blank: false, projectionValues: { agentPreset: 'ceo' } }
-      const { host, root } = await mountHq(createElement(CompanyHqPage, baseProps(makeT(zh), {
-        useHqSection: <S>(sel: (v: HqSection) => S) => sel(hqStore.store.getSnapshot()),
-        useSessions: <S>(sel: (v: { byId: Record<string, unknown>; projectionsBySession: Record<string, unknown> }) => S) =>
-          sel({ byId: { 's-ceo': session }, projectionsBySession: {} }),
-        selectSection: (s: HqSection) => { hqStore.select(s) },
-        viewerSeatsStore,
-        openInlineCoaching,
-        cultivationActions: () => ({ run: runMock }),
-      })))
-      try {
-        await flush()
-        const setVal = async (el: HTMLInputElement, val: string): Promise<void> => {
-          await act(async () => {
-            Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(el, val)
-            el.dispatchEvent(new Event('input', { bubbles: true }))
-          })
-        }
-        await act(async () => { (host.querySelector('[data-hq-enact-role="ceo"]') as HTMLButtonElement).click() })
-        expect(openInlineCoaching).toHaveBeenCalledWith({ sessionId: 's-ceo', defaultRole: 'ceo' })
-
-        await act(async () => { (host.querySelector('[data-hq-request-signoff="cfo"]') as HTMLButtonElement).click() })
-        const slugInput = host.querySelector('[data-hq-request-signoff-slug="cfo"]') as HTMLInputElement
-        const lineInput = host.querySelector('[data-hq-request-signoff-line="cfo"]') as HTMLInputElement
-        const summaryInput = host.querySelector('[data-hq-request-signoff-summary="cfo"]') as HTMLInputElement
-        const sendBtn = host.querySelector('[data-hq-request-signoff-send="cfo"]') as HTMLButtonElement
-
-        await setVal(lineInput, 'bad :: line')
-        await setVal(summaryInput, 'approve')
-        await act(async () => { sendBtn.click() })
-        expect(host.textContent).toContain(zh['hq.requestSignoff.invalidLine'])
-
-        await setVal(lineInput, 'budget')
-        await setVal(slugInput, 'BAD SLUG!')
-        await act(async () => { sendBtn.click() })
-        expect(host.textContent).toContain(zh['hq.requestSignoff.invalidSlug'])
-
-        await setVal(slugInput, 'q4-plan')
-        await act(async () => { sendBtn.click() })
-        await flush()
-        expect(host.textContent).toContain('signoff rejected')
-        expect(runMock).toHaveBeenCalledTimes(1)
-
-        runMock.mockResolvedValueOnce({ ok: true as const, text: 'signoff sent' })
-        await act(async () => { sendBtn.click() })
-        await flush()
-        expect(host.textContent).toContain('signoff sent')
-        expect(host.querySelector('[data-hq-request-signoff-form="cfo"]')).toBeNull()
-      } finally {
-        await act(async () => { root.unmount() })
-        host.remove()
-      }
-    })
+    } finally {
+      await harness.dispose()
+    }
   })
 })

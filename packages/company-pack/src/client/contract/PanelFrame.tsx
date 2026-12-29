@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { TabId } from '@deepseek-ai/dsh-client-ui-dockkit/client'
 import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
-import { zh, type CompanyKey, type CompanyT } from '../locales.ts'
+import { defaultCompanyT, type CompanyT } from '../locales.ts'
 import { clampRect, loadFloatRect, type FloatRectLike } from './float-geometry.ts'
 import { cx } from './cx.ts'
 import primitivesCss from './primitives.module.css'
@@ -16,7 +16,7 @@ export interface PanelFrameProps {
   readonly t?: CompanyT
 }
 
-const defaultPanelT = ((key: CompanyKey) => zh[key]) as CompanyT
+const defaultPanelT: CompanyT = defaultCompanyT
 
 /** DockKit 浮出窗的 `pane.id` 统一带 `float` 前缀（上游 `minter.next('float')`），用于收敛仅限侧栏的动作。 */
 export function isFloatingPaneInfo(info: { readonly panel?: { readonly id?: string } } | undefined): boolean {

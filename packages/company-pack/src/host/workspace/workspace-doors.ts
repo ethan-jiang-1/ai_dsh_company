@@ -48,9 +48,10 @@ function normDoorCwd(raw: unknown): string {
 }
 
 function projectedPresetOf(
-  projections: { readonly values?: { readonly agentPreset?: unknown } } | undefined,
+  projections: { readonly values?: object } | undefined,
 ): string | undefined {
-  const preset = projections?.values?.agentPreset
+  const values = projections?.values
+  const preset: unknown = values !== undefined ? Reflect.get(values, 'agentPreset') : undefined
   return typeof preset === 'string' && preset !== '' ? preset : undefined
 }
 

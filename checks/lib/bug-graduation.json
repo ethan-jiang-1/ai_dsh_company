@@ -1,4 +1,138 @@
 {
   "schemaVersion": 1,
-  "entries": []
+  "entries": [
+    {
+      "bug": "BUG-1214",
+      "test": "tests/client/ux/company-hq-round3.spec.ts",
+      "testTitle": "resolveBucketActionTarget enforces fail-closed multi-node self routing across 150 trials",
+      "kind": "property",
+      "proof": "150-trial mulberry32 invariant over resolveBucketActionTarget enforces fail-closed need-self-session whenever mode=multi-node lacks selfSessionId."
+    },
+    {
+      "bug": "BUG-1215",
+      "test": "tests/client/ux/company-hq-round3.spec.ts",
+      "testTitle": "sessionSummaryList excludes catalog-only subagents and pickPrimarySession never selects them across 120 trials",
+      "kind": "property",
+      "proof": "120-trial mulberry32 invariant confirms sessionSummaryList and pickPrimarySession exclude catalog-only subagents via isSubagentEntry."
+    },
+    {
+      "bug": "BUG-1218",
+      "test": "tests/client/ux/company-hq-round3.spec.ts",
+      "testTitle": "deriveRoleInterfaceCardState preserves valid truncated interface prefixes and capped counts across 120 trials",
+      "kind": "property",
+      "proof": "120-trial mulberry32 invariant proves truncated (eof=false) interface.md prefix cards remain visible with truncated and capped flags."
+    },
+    {
+      "bug": "BUG-1189",
+      "test": "tests/client/ux/company-hq-b3.spec.ts",
+      "testTitle": "clears stale inbox on scope switch, localizes fromSeat label, and alerts on malformed inbox",
+      "kind": "deep-seam",
+      "proof": "Mounted HQ scope-switch journey verifies stale inbox rows vanish immediately when primary session/workspace changes while new read is in flight."
+    },
+    {
+      "bug": "BUG-1190",
+      "test": "tests/client/ux/company-hq-b3.spec.ts",
+      "testTitle": "surfaces company.md truncation and routes multi-node signoff and suggest to self seat",
+      "kind": "deep-seam",
+      "proof": "Mounted HQ journey asserts data-hq-charter-truncated renders when company.md returns eof=false and clears when eof=true."
+    },
+    {
+      "bug": "BUG-1191",
+      "test": "tests/client/ux/company-hq-b3.spec.ts",
+      "testTitle": "clears stale inbox on scope switch, localizes fromSeat label, and alerts on malformed inbox",
+      "kind": "deep-seam",
+      "proof": "Mounted HQ journey proves multi-node bucket1 renders localized CEO role label instead of raw role id."
+    },
+    {
+      "bug": "BUG-1194",
+      "test": "tests/client/ux/company-hq-b3.spec.ts",
+      "testTitle": "surfaces company.md truncation and routes multi-node signoff and suggest to self seat",
+      "kind": "deep-seam",
+      "proof": "Mounted HQ journey asserts multi-node request-signoff and suggest route to selfSessionId instead of primaryId."
+    },
+    {
+      "bug": "BUG-1195",
+      "test": "tests/client/ux/company-hq-b3.spec.ts",
+      "testTitle": "clears stale inbox on scope switch, localizes fromSeat label, and alerts on malformed inbox",
+      "kind": "deep-seam",
+      "proof": "Mounted HQ journey proves malformed collaboration-inbox.json renders alert state and suppresses empty buckets until valid JSON reloads."
+    },
+    {
+      "bug": "BUG-1198",
+      "test": "tests/client/ux/company-hq-b3.spec.ts",
+      "testTitle": "hqPageReducer scope-changed atomically resets rules filter and action states across 120 trials",
+      "kind": "property",
+      "proof": "120-trial mulberry32 invariant over hqPageReducer confirms scope-changed atomically resets rulesFilterRole to all and clears action/feedback state."
+    },
+    {
+      "bug": "BUG-449",
+      "test": "tests/client/ux/company-hq-wave3-b2.spec.ts",
+      "testTitle": "无主会话零 hq-none 请求；key 按角色隔离并校验 preset；工坊会话改名持久化且隐藏侧栏行",
+      "kind": "deep-seam",
+      "proof": "Verifies workshop session rename persistence, cross-reload title recognition, and shared hidden sidebar stylesheet ref-counting."
+    },
+    {
+      "bug": "BUG-453",
+      "test": "tests/client/ux/company-hq-wave3-b2.spec.ts",
+      "testTitle": "无主会话零 hq-none 请求；key 按角色隔离并校验 preset；工坊会话改名持久化且隐藏侧栏行",
+      "kind": "deep-seam",
+      "proof": "Asserts zero hq-none cultivation file or follow requests when no primary session exists."
+    },
+    {
+      "bug": "BUG-454",
+      "test": "tests/client/ux/company-hq-wave3-b2.spec.ts",
+      "testTitle": "无主会话零 hq-none 请求；key 按角色隔离并校验 preset；工坊会话改名持久化且隐藏侧栏行",
+      "kind": "deep-seam",
+      "proof": "Asserts per-role storage key isolation and rejection of stored workshop sessions with mismatched agentPreset."
+    },
+    {
+      "bug": "BUG-484",
+      "test": "tests/client/ux/company-hq-wave3-b2.spec.ts",
+      "testTitle": "BUG-482：切走 HQ 子页签不卸载工坊，且 create 未归期间卸载时不写 localStorage 但仍完成重命名不留未命名会话",
+      "kind": "deep-seam",
+      "proof": "Verifies keepAliveVisited preserves mounted workshop across HQ sub-tab switches and pending create still completes rename."
+    },
+    {
+      "bug": "BUG-534",
+      "test": "tests/client/ux/company-hq-wave3-b2.spec.ts",
+      "testTitle": "BUG-533：工坊绑定 this 调用 session.rename；stale key 失败转建新会话期间重渲染不中断也不清空错误",
+      "kind": "deep-seam",
+      "proof": "Verifies stale storage-key fallback marks started session so parent rerender mid-create neither aborts nor wipes state."
+    },
+    {
+      "bug": "BUG-594",
+      "test": "tests/client/ux/company-hq-wave3-b2.spec.ts",
+      "testTitle": "策略入口打开 HQ 自动滚到 [data-hq-strategy-section]，培养工坊新开高管会话透传 primaryWorkspaceId",
+      "kind": "deep-seam",
+      "proof": "Verifies strategy-panel focus intent scrolls [data-hq-strategy-section] into view once mounted."
+    },
+    {
+      "bug": "BUG-595",
+      "test": "tests/client/ux/company-hq-wave3-b2.spec.ts",
+      "testTitle": "策略入口打开 HQ 自动滚到 [data-hq-strategy-section]，培养工坊新开高管会话透传 primaryWorkspaceId",
+      "kind": "deep-seam",
+      "proof": "Verifies startRoleSession receives primaryWorkspaceId so multi-workspace sessions open in the active workspace."
+    },
+    {
+      "bug": "BUG-600",
+      "test": "tests/client/ux/company-hq-wave3-c.spec.ts",
+      "testTitle": "BUG-601：HQ roleStatusMap 识别子代理真实角色并按工作区隔离运行态，工坊使用 expandedArchivedSet，且顶栏带 data-window-drag",
+      "kind": "deep-seam",
+      "proof": "Verifies roleStatusMap resolves catalog subagent roles and isolates running state by root workspace cwd."
+    },
+    {
+      "bug": "BUG-607",
+      "test": "tests/client/ux/company-hq-wave3-c.spec.ts",
+      "testTitle": "BUG-601：HQ roleStatusMap 识别子代理真实角色并按工作区隔离运行态，工坊使用 expandedArchivedSet，且顶栏带 data-window-drag",
+      "kind": "architecture",
+      "proof": "Verifies HQ header declares data-window-drag for DSH desktop titlebar integration."
+    },
+    {
+      "bug": "BUG-619",
+      "test": "tests/client/ux/company-hq-wave3-c.spec.ts",
+      "testTitle": "按 DSH 0.2.2 SessionReference 契约避免 release 抛错、自愈 openState=error 并防取消写脏缓存",
+      "kind": "architecture",
+      "proof": "Verifies SessionReference lifecycle avoids synchronous release-while-mounted throws, heals openState=error, and avoids dirty cache writes on abort."
+    }
+  ]
 }

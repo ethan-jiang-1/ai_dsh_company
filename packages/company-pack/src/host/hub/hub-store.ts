@@ -3,11 +3,25 @@
  * The store is synchronous and transport-free; HTTP/auth wrappers live in hub-server.ts.
  */
 import { createHash, randomUUID, timingSafeEqual } from 'node:crypto'
+import { z } from 'zod'
 import { readHostLocalText, writeHostAtomic } from '../fs/safe-file.ts'
 import { DatabaseSync, type SQLOutputValue } from 'node:sqlite'
 import { sharedDocOwner } from '../../lib/company/shared-doc-paths.ts'
 import { isRoleId } from '../../lib/shared/role-copy.ts'
 import { isRecord } from '../../lib/shared/guards.ts'
+
+const seqWatermarkSchema = z.object({
+  instanceId: z.string().optional(),
+  maxSeq: z.number().int().refine(Number.isSafeInteger).optional(),
+})
+
+const seatRegistrationSchema = z.object({
+  seat: z.string().min(1),
+  nodeId: z.string().min(1),
+  token: z.string().min(1),
+  endpoint: z.string().optional(),
+  seatEpoch: z.number().int().positive().refine(Number.isSafeInteger).optional(),
+})
 
 export type HubErrorCode = 'invalid' | 'not-found' | 'forbidden' | 'conflict' | 'state'
 
@@ -185,9 +199,10 @@ export class HubStore {
     let recordedId: unknown
     try {
       const parsed: unknown = JSON.parse(readHostLocalText(path) ?? '')
-      if (isRecord(parsed)) {
-        recordedId = parsed.instanceId
-        if (typeof parsed.maxSeq === 'number' && Number.isSafeInteger(parsed.maxSeq)) recorded = parsed.maxSeq
+      const watermark = seqWatermarkSchema.safeParse(parsed)
+      if (watermark.success) {
+        recordedId = watermark.data.instanceId
+        if (watermark.data.maxSeq !== undefined) recorded = watermark.data.maxSeq
       }
     } catch (error: unknown) {
       // intentional-fallback: no watermark yet (first run / corrupt watermark) — seed from the DB below.
@@ -256,7 +271,13 @@ export class HubStore {
   }
 
   registerSeat(input: SeatRegistration): HubSeatRecord {
-    if (input.seat === '' || input.nodeId === '' || input.token === '') throw new HubError('invalid', 'seat, nodeId and token are required')
+    const validated = seatRegistrationSchema.safeParse(input)
+    if (!validated.success) {
+      if (input.seat === '' || input.nodeId === '' || input.token === '') {
+        throw new HubError('invalid', 'seat, nodeId and token are required')
+      }
+      throw new HubError('invalid', 'seatEpoch must be a positive integer')
+    }
     if (!isRoleId(input.seat)) throw new HubError('invalid', `unknown company role: ${input.seat}`)
     const existing = this.db.prepare(
       'SELECT seat_epoch, endpoint, last_seen FROM seats WHERE company_id = ? AND seat = ?',

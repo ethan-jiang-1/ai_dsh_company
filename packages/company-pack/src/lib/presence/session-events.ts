@@ -9,6 +9,7 @@
  *   的 `source.kind === 'subagent-settled'` + `source.senderSessionId` + `source.stopReason`。
  */
 
+import { z } from 'zod'
 import { isFailureTerminal } from './presence-status.ts'
 
 /**
@@ -91,14 +92,16 @@ function firstTextString(content: readonly EventContentBlockLike[] | undefined):
   return typeof textBlock?.text === 'string' ? textBlock.text : null
 }
 
+const jsonRecordSchema = z.record(z.string(), z.unknown())
+const workflowArgsSchema = z.object({ run_in_background: z.boolean().optional() })
+
 function firstTextJsonRecord(content: readonly EventContentBlockLike[] | undefined): Record<string, unknown> | null {
   const text = firstTextString(content)
   if (text === null) return null
   try {
     const parsed: unknown = JSON.parse(text)
-    return typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)
-      ? (parsed as Record<string, unknown>)
-      : null
+    const validated = jsonRecordSchema.safeParse(parsed)
+    return validated.success ? validated.data : null
   } catch (error: unknown) {
     if (!(error instanceof SyntaxError)) throw error
     return null
@@ -194,17 +197,15 @@ export function isBackgroundWorkflowCall(data: SessionEventDataLike | null | und
   if (typeof args === 'string') {
     try {
       const parsed: unknown = JSON.parse(args)
-      return typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)
-        && (parsed as { readonly run_in_background?: unknown }).run_in_background === true
+      const validated = workflowArgsSchema.safeParse(parsed)
+      return validated.success && validated.data.run_in_background === true
     } catch (error: unknown) {
       if (!(error instanceof SyntaxError)) throw error
       return false
     }
   }
-  if (typeof args === 'object' && args !== null && !Array.isArray(args)) {
-    return (args as { readonly run_in_background?: unknown }).run_in_background === true
-  }
-  return false
+  const validated = workflowArgsSchema.safeParse(args)
+  return validated.success && validated.data.run_in_background === true
 }
 
 /**

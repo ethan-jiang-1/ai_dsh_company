@@ -13,6 +13,7 @@ import { registerLocalizedCommand } from './localized-command.ts'
 import type { CompanyLanguageState } from '../language/company-language.ts'
 import { resolveCommandWorkspaceOrError, type CommandAgent } from './command-workspace.ts'
 import { resolveDeliverablePath } from './deliverable-path.ts'
+import { decodeCheckCommand } from '../../lib/commands/check-command-codec.ts'
 import { validateProductDocs } from '../../lib/docs/prd-check.ts'
 
 export const PRD_USAGE = '用法：/prd check <deliverables 目录名>（读 .dsh-company/deliverables/<name>/drafts/{mrd,prd}.md）'
@@ -27,9 +28,9 @@ export function parsePrdCheck(
   rawInput: string,
   text: (zh: string, en: string) => string = zh => zh,
 ): ParsedPrdCheck {
-  const tokens = rawInput.trim().split(/\s+/).filter(token => token !== '')
-  if (tokens[0] !== 'check' || tokens.length !== 2) return { ok: false, text: text(PRD_USAGE, PRD_USAGE_EN) }
-  return { ok: true, slug: tokens[1] as string }
+  const decoded = decodeCheckCommand(rawInput)
+  if (!decoded.ok) return { ok: false, text: text(PRD_USAGE, PRD_USAGE_EN) }
+  return { ok: true, slug: decoded.slug }
 }
 
 export interface PrdCommandOptions {

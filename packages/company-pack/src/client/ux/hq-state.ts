@@ -7,8 +7,12 @@
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { isDutySessionId } from '../../lib/company/duty-session.ts'
 import type { CompanyCharterInfo, PolicyLineSummary } from '../../lib/company/charter-docs.ts'
+import { parseRoleInterfaceCard, type RoleInterfaceCard } from '../../lib/company/role-interface-card.ts'
+import type { ViewerSeatsMode } from '../../lib/company/viewer-seats.ts'
 import type { RoleId } from '../../lib/shared/role-copy.ts'
 import type { CompanyKey } from '../locales.ts'
+import type { WorkspaceTextRead } from '../contract/cultivation-data.ts'
+import type { SharedHistorySnapshot } from '../contract/attention-source.ts'
 import { isNonCompanyPreset, isSubagentEntry, type ProjectionBag } from '../contract/workspace-text.ts'
 import { isWorkshopSessionTitle } from '../contract/workshop-sessions.ts'
 import type { PendingAcrossSessions } from '../contract/attention-history.ts'
@@ -436,4 +440,202 @@ export function beginScopeEpoch(previous: ScopeEpoch, key: string): ScopeEpoch {
 
 export function isCurrentScopeEpoch(current: ScopeEpoch, captured: ScopeEpoch): boolean {
   return current.epoch === captured.epoch
+}
+
+export type BucketActionTargetResult =
+  | { readonly ok: true; readonly sessionId: SessionId }
+  | { readonly ok: false; readonly reason: 'need-self-session' | 'no-session' }
+
+/**
+ * Single source of truth for routing HQ bucket/cultivation actions.
+ * In `multi-node` mode without `explicitTargetSessionId`, missing `selfSessionId`
+ * fails closed (`need-self-session`) and never falls back to `primaryId`.
+ */
+export function resolveBucketActionTarget(input: {
+  readonly mode: ViewerSeatsMode
+  readonly selfSessionId: SessionId | undefined
+  readonly primaryId: SessionId | undefined
+  readonly explicitTargetSessionId?: SessionId | undefined
+}): BucketActionTargetResult {
+  if (input.explicitTargetSessionId !== undefined) {
+    return { ok: true, sessionId: input.explicitTargetSessionId }
+  }
+  if (input.mode === 'multi-node') {
+    return input.selfSessionId === undefined
+      ? { ok: false, reason: 'need-self-session' }
+      : { ok: true, sessionId: input.selfSessionId }
+  }
+  return input.primaryId === undefined
+    ? { ok: false, reason: 'no-session' }
+    : { ok: true, sessionId: input.primaryId }
+}
+
+export interface RoleInterfaceCardState {
+  readonly interfaceCards: Readonly<Partial<Record<RoleId, RoleInterfaceCard>>>
+  readonly truncatedInterfaces: readonly RoleId[]
+  readonly cappedInterfaceTitles: Readonly<Partial<Record<RoleId, number>>>
+}
+
+/**
+ * Aggregate per-role `interface.md` reads into display cards while preserving truncated
+ * prefixes (`res.ok && !res.eof`) and surfacing `publicTitlesCapped`.
+ */
+export function deriveRoleInterfaceCardState(
+  reads: ReadonlyArray<{ readonly roleId: RoleId; readonly res: WorkspaceTextRead }>,
+): RoleInterfaceCardState {
+  const interfaceCards: Partial<Record<RoleId, RoleInterfaceCard>> = {}
+  const truncatedInterfaces: RoleId[] = []
+  const cappedInterfaceTitles: Partial<Record<RoleId, number>> = {}
+  for (const { roleId, res } of reads) {
+    const card = res.ok ? parseRoleInterfaceCard(res.text) : null
+    if (card === null || !res.ok) continue
+    interfaceCards[roleId] = card
+    if (!res.eof) truncatedInterfaces.push(roleId)
+    const capped = card.publicTitlesCapped ?? 0
+    if (capped > 0) cappedInterfaceTitles[roleId] = capped
+  }
+  return { interfaceCards, truncatedInterfaces, cappedInterfaceTitles }
+}
+
+export interface HqHistoryPlanSummary {
+  readonly targetsCount: number
+  readonly candidatesCapped: number
+  readonly candidatesTotal: number
+  readonly subagentsCapped?: number | undefined
+  readonly workspaceUnknown: boolean
+}
+
+export interface HqEffectiveHistoryView {
+  readonly items: PendingAcrossSessions['items']
+  readonly boundary: {
+    readonly candidatesCapped: number
+    readonly candidatesTotal: number
+    readonly asksCapped: number
+    readonly failed: number
+    readonly window: PendingAcrossSessions['window']
+    readonly subagentsCapped?: number | undefined
+  }
+  readonly loading: boolean
+  readonly workspaceUnknown: boolean
+}
+
+/** Derive the effective pending-history view across shared and fallback local scan states. */
+export function deriveHqEffectiveHistory(input: {
+  readonly scanState: HqHistoryScanState
+  readonly scanPlan: HqHistoryPlanSummary
+  readonly sharedHistorySnap: SharedHistorySnapshot | undefined
+  readonly useSharedHistory: boolean
+  readonly hasPageHistory: boolean
+}): HqEffectiveHistoryView {
+  const historyData = historyDataOf(input.scanState)
+  const items = input.useSharedHistory && input.sharedHistorySnap !== undefined
+    ? input.sharedHistorySnap.items
+    : historyData.items
+  const boundary = input.useSharedHistory && input.sharedHistorySnap !== undefined
+    ? input.sharedHistorySnap.boundary
+    : {
+      candidatesCapped: input.scanPlan.candidatesCapped,
+      candidatesTotal: input.scanPlan.candidatesTotal,
+      asksCapped: historyData.asksCapped,
+      failed: historyData.failed,
+      window: historyData.window,
+      ...(input.scanPlan.subagentsCapped === undefined ? {} : { subagentsCapped: input.scanPlan.subagentsCapped }),
+    }
+  const loading = isHistoryScanInFlight(
+    input.scanState,
+    input.useSharedHistory,
+    input.scanPlan.targetsCount > 0 && input.hasPageHistory,
+  )
+  return {
+    items,
+    boundary,
+    loading,
+    workspaceUnknown: !input.useSharedHistory && input.scanPlan.workspaceUnknown,
+  }
+}
+
+export interface HqStarterConflict {
+  readonly roleId: RoleId
+  readonly prompt: string
+  readonly workspaceId?: string
+}
+
+export interface HqPageState {
+  readonly rulesFilterRole: RoleId | 'all'
+  readonly rulesAction: RulesActionState
+  readonly rulesFeedback: string | null
+  readonly bucketAction: CollaborationBucketActionState
+  readonly bucketFeedback: string | null
+  readonly starterConflict: HqStarterConflict | null
+  readonly interfaceRefreshTick: number
+  readonly createdCount: number
+  readonly intentTick: number
+}
+
+export const INITIAL_HQ_PAGE_STATE: HqPageState = {
+  rulesFilterRole: 'all',
+  rulesAction: { kind: 'idle' },
+  rulesFeedback: null,
+  bucketAction: { kind: 'idle' },
+  bucketFeedback: null,
+  starterConflict: null,
+  interfaceRefreshTick: 0,
+  createdCount: 0,
+  intentTick: 0,
+}
+
+type StateUpdater<T> = T | ((prev: T) => T)
+
+function applyUpdater<T>(prev: T, next: StateUpdater<T>): T {
+  return typeof next === 'function' ? (next as (value: T) => T)(prev) : next
+}
+
+export type HqPageAction =
+  | { readonly type: 'scope-changed' }
+  | { readonly type: 'set-rules-filter'; readonly next: StateUpdater<RoleId | 'all'> }
+  | { readonly type: 'set-rules-action'; readonly next: StateUpdater<RulesActionState> }
+  | { readonly type: 'set-rules-feedback'; readonly next: StateUpdater<string | null> }
+  | { readonly type: 'set-bucket-action'; readonly next: StateUpdater<CollaborationBucketActionState> }
+  | { readonly type: 'set-bucket-feedback'; readonly next: StateUpdater<string | null> }
+  | { readonly type: 'set-starter-conflict'; readonly conflict: HqStarterConflict | null }
+  | { readonly type: 'bump-interface-refresh'; readonly next?: StateUpdater<number> }
+  | { readonly type: 'bump-created-count' }
+  | { readonly type: 'bump-intent-tick' }
+
+/** Pure reducer unifying `CompanyHqPage` interactive state with atomic `scope-changed` reset. */
+export function hqPageReducer(state: HqPageState, action: HqPageAction): HqPageState {
+  switch (action.type) {
+    case 'scope-changed':
+      return {
+        ...state,
+        rulesFilterRole: 'all',
+        rulesAction: resetActionState(),
+        rulesFeedback: null,
+        bucketAction: resetActionState(),
+        bucketFeedback: null,
+      }
+    case 'set-rules-filter':
+      return { ...state, rulesFilterRole: applyUpdater(state.rulesFilterRole, action.next) }
+    case 'set-rules-action':
+      return { ...state, rulesAction: applyUpdater(state.rulesAction, action.next) }
+    case 'set-rules-feedback':
+      return { ...state, rulesFeedback: applyUpdater(state.rulesFeedback, action.next) }
+    case 'set-bucket-action':
+      return { ...state, bucketAction: applyUpdater(state.bucketAction, action.next) }
+    case 'set-bucket-feedback':
+      return { ...state, bucketFeedback: applyUpdater(state.bucketFeedback, action.next) }
+    case 'set-starter-conflict':
+      return { ...state, starterConflict: action.conflict }
+    case 'bump-interface-refresh':
+      return {
+        ...state,
+        interfaceRefreshTick: action.next === undefined
+          ? state.interfaceRefreshTick + 1
+          : applyUpdater(state.interfaceRefreshTick, action.next),
+      }
+    case 'bump-created-count':
+      return { ...state, createdCount: state.createdCount + 1 }
+    case 'bump-intent-tick':
+      return { ...state, intentTick: state.intentTick + 1 }
+  }
 }
