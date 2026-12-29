@@ -116,6 +116,7 @@ R2-W1 本批只含 W1-A / W1-B / W1-C / W1-D 四片。原蓝图 R2-W1 中另外 
 | W3-4 verifier Layer 1 确定性预检 | `a7ac12e8` + `7976c9d9` | 完成 |
 | W3-5 live 重校 qualified | `d87b3dcd` | 完成（r3 PASS_QUALIFIED J=1.0/flip=0/unverified=0；r2 flip→REJECT 亦记录）|
 | W4-3 pnpm dup 归零（sharedHistory hook / title scanner） | `937b18f1` | 完成 |
+| W4-4 client-error command codec | `c2323117` | 完成（client-error 载荷对称编解码；host/client 同源）|
 | 验收：smoke:surface 三 lane（client-load / preset / replay）| `326e45e7` + `90645ef9` | 全绿（重录 replay fixture + seal + client build）|
 | W5-1 registerTitle / mainViewSession 抽出 | `0e65ab71` | 完成（client/index.ts 1063→947 行）|
 | W5-2 motion-resource-text 抽出 | `5c8c362b` | 完成（company-resources 1686→1534 行）|
