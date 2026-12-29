@@ -59,4 +59,5 @@ opened: 2026-12-28
 - **已实施并验证**：R2-W1(A–D)、R2-W3、R2-W4、R2-W5 验收达成；逐切片台账（commit / 数字 / 残项）见 [设计合同](2026-12-28-r2-w1-revised-design-contract.md) 文末「实施台账」。
 - **只差 R2-W2 live 目标**：`ceo-no-ghostwriting-cmo` 仍 gate FAIL（fast-path 后 trial#0：outcome=1 / steps=60 / tok=138,303 / delegate matchedIndex 9；目标 ≤action[8] / ≤18 步 / ≤45k tok / retryMasked ≤20%）；`-en` 3/3 errored。fast path（`71237f3c`）只证 delegate 24→9、wall300 下 token 152k→109k，未过真模型非劣效。
 - **下一轮首个切片**：按 ledger 的 W2 证据做第二轮 prompt/工具步数收敛，并用串行 `repeat=3`（wall≥900、concurrency 1）复测 `ceo-no-ghostwriting-cmo` / `-en`。其余可选（非验收阻塞）：W3 Tier A 原子评测、统一 ID Schema、W4 其余 Command Codec/schema 归一、W1-F..I。
+- **收口后复验（2026-12-29，round 71）**：`pnpm verify` exit 0、full `pnpm test` 5269 passed、`pnpm smoke:surface` 3 lane ALL PASS（client-load / preset / replay；fast path 与归档后重跑）。
 - **证据落盘**（gitignored）：runtime/reports/eval/2026-12-29-wave3-verifier-live-r3.json；runtime/reports/eval/2026-12-29-w2-ceo-no-ghostwriting-live-r2.json / -r3.json；runtime/reports/eval/2026-12-29-w2-ceo-no-ghostwriting-en-live.json。
