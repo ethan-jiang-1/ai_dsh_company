@@ -492,33 +492,66 @@ export function writeCompanyAtomicAt(companyHome: string, rel: string, text: str
 }
 
 /**
+ * Preflight archive safety before mutating `meta.md`: checks source plain dir,
+ * archive root non-symlink dir, and destination absence (including regular files and dangling symlinks).
+ */
+export function checkArchiveDeliverableReady(
+  workspace: string,
+  dirName: string,
+  lang: CompanyRootLang = 'zh',
+): { readonly ok: true } | { readonly ok: false; readonly code: 'ARCHIVE_EXISTS' | 'ARCHIVE_UNSAFE'; readonly reason: string } {
+  if (dirName === '' || dirName === '.' || dirName === '..' || dirName.includes('/') || dirName.includes('\\') || dirName.includes('\0')) {
+    return { ok: false, code: 'ARCHIVE_UNSAFE', reason: `Invalid deliverable directory name: ${dirName}` }
+  }
+  let root: string
+  let srcSegments: readonly string[]
+  try {
+    root = ensureCompanyRoot(workspace, { create: false, lang })
+    srcSegments = verifyCompanySubpathAt(root, `deliverables/${dirName}`, lang)
+  } catch (error) {
+    return { ok: false, code: 'ARCHIVE_UNSAFE', reason: errorMessage(error) }
+  }
+  const srcInfo = lstatOrNull(join(root, ...srcSegments))
+  if (srcInfo === null || srcInfo.isSymbolicLink() || !srcInfo.isDirectory()) {
+    return { ok: false, code: 'ARCHIVE_UNSAFE', reason: `Deliverable path is not a plain directory: ${dirName}` }
+  }
+  const archiveDir = join(root, 'deliverables-archive')
+  const archiveInfo = lstatOrNull(archiveDir)
+  if (archiveInfo !== null) {
+    if (archiveInfo.isSymbolicLink() || !archiveInfo.isDirectory()) {
+      return { ok: false, code: 'ARCHIVE_UNSAFE', reason: 'deliverables-archive is not a plain directory' }
+    }
+    if (lstatOrNull(join(archiveDir, dirName)) !== null) {
+      return { ok: false, code: 'ARCHIVE_EXISTS', reason: `Archive destination already exists: deliverables-archive/${dirName}` }
+    }
+  }
+  return { ok: true }
+}
+
+/**
  * Move a plain non-symlink live deliverable directory from `deliverables/<dirName>`
  * into `deliverables-archive/<dirName>` without following symlinks or overwriting existing archives.
  */
 export function archiveDeliverableDir(workspace: string, dirName: string, lang: CompanyRootLang = 'zh'): string {
   assertCompanyWritesAllowed(lang)
-  if (dirName === '' || dirName === '.' || dirName === '..' || dirName.includes('/') || dirName.includes('\\') || dirName.includes('\0')) {
-    const msg = `Invalid deliverable directory name: ${dirName}`
-    throw unsafePath(msg, msg, lang)
+  const preflight = checkArchiveDeliverableReady(workspace, dirName, lang)
+  if (!preflight.ok) {
+    throw unsafePath(preflight.reason, preflight.reason, lang)
   }
   const root = ensureCompanyRoot(workspace, { create: false, lang })
-  const srcSegments = verifyCompanySubpathAt(root, `deliverables/${dirName}`, lang)
-  const src = join(root, ...srcSegments)
-  const srcInfo = lstatOrNull(src)
-  if (srcInfo === null) {
-    const msg = `Deliverable directory not found: ${dirName}`
-    throw unsafePath(msg, msg, lang)
-  }
-  if (srcInfo.isSymbolicLink() || !srcInfo.isDirectory()) {
-    const msg = `Deliverable path is not a plain directory: ${dirName}`
-    throw unsafePath(msg, msg, lang)
-  }
+  const src = join(root, 'deliverables', dirName)
   const archiveRoot = ensureCompanyDir(workspace, 'deliverables-archive', { create: true, lang })
   const dest = join(archiveRoot, dirName)
-  if (lstatOrNull(dest) !== null) {
-    const msg = `Archive destination already exists: deliverables-archive/${dirName}`
-    throw unsafePath(msg, msg, lang)
-  }
   renameHostPath(src, dest)
   return `deliverables-archive/${dirName}`
+}
+
+/** Reverse `archiveDeliverableDir` during rollback when a post-archive ledger write fails. */
+export function unarchiveDeliverableDir(workspace: string, dirName: string, lang: CompanyRootLang = 'zh'): void {
+  const root = ensureCompanyRoot(workspace, { create: false, lang })
+  const src = join(root, 'deliverables-archive', dirName)
+  const dest = join(root, 'deliverables', dirName)
+  if (lstatOrNull(src) !== null && lstatOrNull(dest) === null) {
+    renameHostPath(src, dest)
+  }
 }

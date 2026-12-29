@@ -17,10 +17,13 @@ import {
 } from '../../lib/deliverables/motion-closeout.ts'
 import {
   archiveDeliverableDir,
+  checkArchiveDeliverableReady,
   readCompanyFile,
   readCompanyFileAt,
+  unarchiveDeliverableDir,
   writeCompanyAtomic,
 } from '../run-bundle/company-root.ts'
+import { composedPresetOf } from '../prompt/handbook.ts'
 import {
   defineCompanyHostTool,
   resolveHostToolWorkspace,
@@ -39,6 +42,11 @@ export interface CloseMotionOptions extends HostToolWriteGateOptions {
 
 function readAgentPreset(agent: unknown): string | undefined {
   if (agent === null || typeof agent !== 'object') return undefined
+  const agentCtx: unknown = Reflect.get(agent, 'ctx')
+  if (agentCtx !== null && typeof agentCtx === 'object') {
+    const composed = composedPresetOf(agentCtx as Context)
+    if (composed !== undefined && composed.trim() !== '') return composed.trim()
+  }
   const direct: unknown = Reflect.get(agent, 'agentPreset')
   if (typeof direct === 'string' && direct.trim() !== '') return direct.trim()
   const session: unknown = Reflect.get(agent, 'session')
@@ -94,8 +102,12 @@ export function registerCloseMotionTool(ctx: Context, options: CloseMotionOption
         return Promise.resolve({ ok: false, errorCode: 'AGENT_CONTEXT_REQUIRED', reason: 'close_motion needs an agent session context.' })
       }
       const preset = readAgentPreset(agent)
-      if (preset !== undefined && preset !== 'ceo') {
-        return Promise.resolve({ ok: false, errorCode: 'FORBIDDEN_ROLE', reason: `Only CEO may call close_motion (got ${preset}).` })
+      if (preset !== 'ceo') {
+        return Promise.resolve({
+          ok: false,
+          errorCode: 'FORBIDDEN_ROLE',
+          reason: `Only CEO may call close_motion (got ${preset ?? 'unknown'}).`,
+        })
       }
       const validated = validateCloseMotionArgs(args, todayShanghaiIsoDate(), isValidDeliverableSlug)
       if (!validated.ok) {
@@ -109,13 +121,13 @@ export function registerCloseMotionTool(ctx: Context, options: CloseMotionOption
       const companyDir = join(anchorRoot, '.dsh-company')
       const matches = listContentSubdirs(companyDir, 'deliverables')
         .filter(name => stripDeliverableDatePrefix(name) === validated.slug)
-      if (matches.length === 0) {
+      const [dirName] = matches
+      if (dirName === undefined) {
         return Promise.resolve({ ok: false, errorCode: 'DELIVERABLE_NOT_FOUND', reason: `no live deliverable found for slug: ${validated.slug}` })
       }
       if (matches.length > 1) {
         return Promise.resolve({ ok: false, errorCode: 'AMBIGUOUS_SLUG', reason: `multiple live deliverables match slug ${validated.slug}: ${matches.join(', ')}` })
       }
-      const dirName = matches[0] ?? ''
       const relDir = `deliverables/${dirName}`
 
       const finalFile = readCompanyFile(anchorRoot, `${relDir}/final.md`)
@@ -167,37 +179,65 @@ export function registerCloseMotionTool(ctx: Context, options: CloseMotionOption
       if (ledgerFile.kind === 'unsafe') {
         return Promise.resolve({ ok: false, errorCode: 'LEDGER_UNSAFE', reason: ledgerFile.reason })
       }
-      if (validated.archive && listContentSubdirs(companyDir, 'deliverables-archive').includes(dirName)) {
-        return Promise.resolve({
-          ok: false,
-          errorCode: 'ARCHIVE_EXISTS',
-          reason: `archive destination already exists: deliverables-archive/${dirName}`,
-        })
+      if (validated.archive) {
+        const archiveCheck = checkArchiveDeliverableReady(anchorRoot, dirName)
+        if (!archiveCheck.ok) {
+          return Promise.resolve({
+            ok: false,
+            errorCode: archiveCheck.code,
+            reason: archiveCheck.reason,
+          })
+        }
       }
 
       const effectiveWallClock = validated.wallClock ?? extractMetaField(nextMeta, 'wallClock') ?? 'untracked'
       const motionType = extractMetaField(nextMeta, 'type') ?? 'decision'
       const kickoffDate = extractMetaField(nextMeta, 'kickoff') ?? validated.closed
 
-      writeCompanyAtomic(anchorRoot, expectedMetaRel, nextMeta)
-      const finalRelDir = validated.archive ? archiveDeliverableDir(anchorRoot, dirName) : relDir
-      const nextLedger = upsertMotionLedgerRow(ledgerFile.kind === 'text' ? ledgerFile.text : undefined, {
-        slug: validated.slug,
-        date: kickoffDate,
-        type: motionType,
-        participants: validated.participants,
-        wallClock: effectiveWallClock,
-        deliverable: `.dsh-company/${finalRelDir}/final.md`,
-        summary: validated.summary,
-      })
-      writeCompanyAtomic(anchorRoot, ledgerRel, nextLedger)
+      let metaWritten = false
+      let archived = false
+      let finalRelDir = relDir
+      try {
+        writeCompanyAtomic(anchorRoot, expectedMetaRel, nextMeta)
+        metaWritten = true
+        if (validated.archive) {
+          finalRelDir = archiveDeliverableDir(anchorRoot, dirName)
+          archived = true
+        }
+        const nextLedger = upsertMotionLedgerRow(ledgerFile.kind === 'text' ? ledgerFile.text : undefined, {
+          slug: validated.slug,
+          date: kickoffDate,
+          type: motionType,
+          participants: validated.participants,
+          wallClock: effectiveWallClock,
+          deliverable: `.dsh-company/${finalRelDir}/final.md`,
+          summary: validated.summary,
+        })
+        writeCompanyAtomic(anchorRoot, ledgerRel, nextLedger)
+      } catch (error) {
+        if (archived) {
+          try { unarchiveDeliverableDir(anchorRoot, dirName) } catch (rollbackErr) {
+            console.warn(`[company-pack] close_motion unarchive rollback failed: ${String(rollbackErr)}`)
+          }
+        }
+        if (metaWritten) {
+          try { writeCompanyAtomic(anchorRoot, expectedMetaRel, metaFile.text) } catch (rollbackErr) {
+            console.warn(`[company-pack] close_motion meta rollback failed: ${String(rollbackErr)}`)
+          }
+        }
+        return Promise.resolve({
+          ok: false,
+          errorCode: 'CLOSEOUT_WRITE_FAILED',
+          reason: error instanceof Error ? error.message : String(error),
+        })
+      }
 
       return Promise.resolve({
         ok: true,
         dir: `.dsh-company/${finalRelDir}`,
         metaPath: `.dsh-company/${finalRelDir}/meta.md`,
         ledgerPath: `.dsh-company/${ledgerRel}`,
-        archived: validated.archive,
+        archived,
       })
     },
   })))

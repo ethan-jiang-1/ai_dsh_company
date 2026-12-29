@@ -27,18 +27,27 @@ describe('motion-closeout pure helpers', () => {
     expect(isIsoCalendarDate('2026-02-29')).toBe(false)
     expect(isIsoCalendarDate('2026-04-31')).toBe(false)
     expect(isIsoCalendarDate('2026-13-01')).toBe(false)
+    expect(isIsoCalendarDate('2026-00-10')).toBe(false)
+    expect(isIsoCalendarDate('2026-01-32')).toBe(false)
     expect(isIsoCalendarDate('2026-1-1')).toBe(false)
   })
 
   it('validates close_motion arguments and rejects placeholders, multiline fields, and invalid dates', () => {
     expect(validateCloseMotionArgs(null, '2026-12-29', isSlug)).toMatchObject({ ok: false, errorCode: 'INVALID_ARGS' })
+    expect(validateCloseMotionArgs({ slug: 123 }, '2026-12-29', isSlug)).toMatchObject({ ok: false, errorCode: 'INVALID_SLUG' })
     expect(validateCloseMotionArgs({ slug: 'BAD' }, '2026-12-29', isSlug)).toMatchObject({ ok: false, errorCode: 'INVALID_SLUG' })
+    expect(validateCloseMotionArgs({ slug: 'ok-1', result: 123 }, '2026-12-29', isSlug))
+      .toMatchObject({ ok: false, errorCode: 'INVALID_RESULT' })
     expect(validateCloseMotionArgs({ slug: 'ok-1', result: 'in-progress' }, '2026-12-29', isSlug))
       .toMatchObject({ ok: false, errorCode: 'INVALID_RESULT' })
+    expect(validateCloseMotionArgs({ slug: 'ok-1', result: 'accepted', participants: 123 }, '2026-12-29', isSlug))
+      .toMatchObject({ ok: false, errorCode: 'INVALID_PARTICIPANTS' })
     expect(validateCloseMotionArgs({ slug: 'ok-1', result: 'accepted', participants: 'CEO+<role>' }, '2026-12-29', isSlug))
       .toMatchObject({ ok: false, errorCode: 'INVALID_PARTICIPANTS' })
     expect(validateCloseMotionArgs({ slug: 'ok-1', result: 'accepted', participants: 'CEO\nCMO' }, '2026-12-29', isSlug))
       .toMatchObject({ ok: false, errorCode: 'INVALID_PARTICIPANTS' })
+    expect(validateCloseMotionArgs({ slug: 'ok-1', result: 'accepted', participants: 'CEO+CMO', summary: 123 }, '2026-12-29', isSlug))
+      .toMatchObject({ ok: false, errorCode: 'INVALID_SUMMARY' })
     expect(validateCloseMotionArgs({ slug: 'ok-1', result: 'accepted', participants: 'CEO+CMO', summary: 'to-fill' }, '2026-12-29', isSlug))
       .toMatchObject({ ok: false, errorCode: 'INVALID_SUMMARY' })
     expect(validateCloseMotionArgs({
@@ -46,8 +55,22 @@ describe('motion-closeout pure helpers', () => {
       result: 'accepted',
       participants: 'CEO+CMO',
       summary: 'Ship Q1 add-on',
+      closed: 20261229,
+    }, '2026-12-29', isSlug)).toMatchObject({ ok: false, errorCode: 'INVALID_CLOSED_DATE' })
+    expect(validateCloseMotionArgs({
+      slug: 'ok-1',
+      result: 'accepted',
+      participants: 'CEO+CMO',
+      summary: 'Ship Q1 add-on',
       closed: '2026-02-30',
     }, '2026-12-29', isSlug)).toMatchObject({ ok: false, errorCode: 'INVALID_CLOSED_DATE' })
+    expect(validateCloseMotionArgs({
+      slug: 'ok-1',
+      result: 'accepted',
+      participants: 'CEO+CMO',
+      summary: 'Ship Q1 add-on',
+      wallClock: 42,
+    }, '2026-12-29', isSlug)).toMatchObject({ ok: false, errorCode: 'INVALID_WALL_CLOCK' })
     expect(validateCloseMotionArgs({
       slug: 'ok-1',
       result: 'accepted',
@@ -74,6 +97,14 @@ describe('motion-closeout pure helpers', () => {
       wallClock: '12m',
       archive: true,
     })
+
+    const noWallClock = validateCloseMotionArgs({
+      slug: 'ok-2',
+      result: 'completed',
+      participants: 'CEO',
+      summary: 'Done without wall clock',
+    }, '2026-12-29', isSlug)
+    expect(noWallClock).toMatchObject({ ok: true, wallClock: undefined, archive: false })
   })
 
   it('extracts and updates meta.md fields while preserving other headers and trailing notes verbatim', () => {
@@ -112,7 +143,7 @@ describe('motion-closeout pure helpers', () => {
     expect(updated).toContain('wallClock: untracked\n')
     expect(updated).toContain('Free-form note kept intact.\n')
 
-    const withExplicitClock = updateMotionMetaText('slug: minimal\n', {
+    const withExplicitClock = updateMotionMetaText('slug: minimal\nwallClock: 6m\n', {
       result: 'completed',
       participants: 'CEO',
       closed: '2026-12-29',
@@ -120,6 +151,33 @@ describe('motion-closeout pure helpers', () => {
       wallClock: '8m',
     })
     expect(withExplicitClock).toContain('wallClock: 8m\n')
+
+    const insertsExplicitClock = updateMotionMetaText('slug: minimal\n', {
+      result: 'completed',
+      participants: 'CEO',
+      closed: '2026-12-29',
+      summary: 'Done',
+      wallClock: '9m',
+    })
+    expect(insertsExplicitClock).toContain('wallClock: 9m\n')
+
+    const keepsExistingClock = updateMotionMetaText('slug: minimal\nwallClock: 6m\n\n\n', {
+      result: 'completed',
+      participants: 'CEO',
+      closed: '2026-12-29',
+      summary: 'Done',
+    })
+    expect(keepsExistingClock).toContain('wallClock: 6m\n')
+    expect(keepsExistingClock.endsWith('\n\n')).toBe(false)
+
+    const allPresent = updateMotionMetaText('result: in-progress\nparticipants: a\nclosed: 2026-01-01\nsummary: s\nwallClock: 5m\n', {
+      result: 'accepted',
+      participants: 'CEO',
+      closed: '2026-12-29',
+      summary: 'All updated',
+    })
+    expect(allPresent).toContain('result: accepted\n')
+    expect(allPresent).toContain('wallClock: 5m\n')
 
     const noHeaders = updateMotionMetaText('just prose\n', {
       result: 'deferred',
@@ -153,13 +211,18 @@ describe('motion-closeout pure helpers', () => {
     expect(appended).toContain('| demo-1 |')
     expect(appended).toContain('| demo-2 |')
 
-    const legacyHeader = '# Ledger\n\n| slug | 日期 | 类型 | 参与 | 墙钟 | 成品 | 一句话结论 |\n| demo-0 | 2026-01-01 | qa | CEO | — | — | Old |\n'
+    const legacyHeader = '# Ledger\n\n| non-header | row |\n| slug | 日期 | 类型 | 参与 | 墙钟 | 成品 | 一句话结论 |\n| malformed-no-closing-pipe\n| demo-0 | 2026-01-01 | qa | CEO | — | — | Old |\n\n'
     const fromLegacy = upsertMotionLedgerRow(legacyHeader, row)
     expect(fromLegacy).toContain('|---|---|---|---|---|---|---|')
     expect(fromLegacy).toContain('| demo-1 |')
+    expect(fromLegacy.endsWith('\n\n')).toBe(false)
 
-    const noHeader = upsertMotionLedgerRow('# Notes only\n', row)
+    const replacedWithTrailing = upsertMotionLedgerRow(`${created}\n\n`, { ...row, summary: 'Again' })
+    expect(replacedWithTrailing.endsWith('\n\n')).toBe(false)
+
+    const noHeader = upsertMotionLedgerRow('# Notes only\n\n', row)
     expect(noHeader).toContain('| slug | date | type | participants | wallClock | deliverable | summary |')
     expect(noHeader).toContain('| demo-1 |')
+    expect(noHeader.endsWith('\n\n')).toBe(false)
   })
 })

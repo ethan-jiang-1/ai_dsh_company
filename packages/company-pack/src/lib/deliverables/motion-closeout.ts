@@ -148,7 +148,8 @@ export function extractMetaField(metaText: string, key: string): string | undefi
   const re = new RegExp(`^${escaped}:[ \\t]*(.*)$`, 'mu')
   const match = re.exec(metaText)
   if (match === null) return undefined
-  const value = (match[1] ?? '').trim()
+  const colonIdx = match[0].indexOf(':')
+  const value = match[0].slice(colonIdx + 1).trim()
   return value === '' ? undefined : value
 }
 
@@ -182,12 +183,13 @@ export function updateMotionMetaText(existingMeta: string, fields: MotionMetaClo
   for (const line of lines) {
     const match = /^([A-Za-z][A-Za-z0-9_-]*):[ \t]*.*$/u.exec(line)
     if (match !== null) {
-      const key = match[1] ?? ''
+      const key = line.slice(0, line.indexOf(':'))
       lastHeaderIndex = output.length
-      if (updates.has(key)) {
+      const nextValue = updates.get(key)
+      if (nextValue !== undefined) {
         if (!seen.has(key)) {
           seen.add(key)
-          output.push(`${key}: ${updates.get(key) ?? ''}`)
+          output.push(`${key}: ${nextValue}`)
         }
         continue
       }
@@ -242,10 +244,8 @@ function formatLedgerRow(row: MotionLedgerRowInput): string {
   ].map(escapeLedgerCell).join(' | ')} |`
 }
 
-function firstCellOfRow(line: string): string | undefined {
-  const trimmed = line.trim()
-  if (!trimmed.startsWith('|')) return undefined
-  const body = trimmed.startsWith('|') ? trimmed.slice(1) : trimmed
+function firstCellOfRow(trimmed: string): string | undefined {
+  const body = trimmed.slice(1)
   const cellEnd = body.indexOf('|')
   if (cellEnd === -1) return undefined
   return body.slice(0, cellEnd).trim()

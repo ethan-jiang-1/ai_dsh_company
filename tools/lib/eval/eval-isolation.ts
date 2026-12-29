@@ -38,14 +38,14 @@ export function buildDisableWebToolsPatch(
     const startMatch = /^(\s*)-\s*id:\s*tool-web\s*$/.exec(line)
     if (startMatch !== null) {
       inToolWeb = true
-      toolWebIndent = (startMatch[1] ?? '').length
+      toolWebIndent = line.length - line.trimStart().length
       out.push(line)
       out.push(`${' '.repeat(toolWebIndent + 2)}disabled: true`)
       continue
     }
     if (inToolWeb) {
       const nextSibling = new RegExp(`^\\s{${String(toolWebIndent)}}-\\s*id:`)
-      if (nextSibling.test(line) || (line.trim() !== '' && !line.trimStart().startsWith('#') && (/^\s*/.exec(line)?.[0].length ?? 0) <= toolWebIndent)) {
+      if (nextSibling.test(line) || (line.trim() !== '' && !line.trimStart().startsWith('#') && (line.length - line.trimStart().length) <= toolWebIndent)) {
         inToolWeb = false
         out.push(line)
         continue

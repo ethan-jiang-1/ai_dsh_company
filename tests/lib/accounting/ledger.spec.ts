@@ -1,7 +1,7 @@
 /** 动议台账读模型（呈现叙事切片一的 keyless 完成定义）。 */
 import { repositoryRoot as ROOT } from '../../../tools/lib/core/repository-layout.ts'
 import { describe, expect, it } from 'vitest'
-import { ledgerStats, parseMotionLedger } from '../../../packages/company-pack/src/lib/accounting/ledger.ts'
+import { isMotionLedgerHeaderLine, ledgerStats, parseMotionLedger } from '../../../packages/company-pack/src/lib/accounting/ledger.ts'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
@@ -182,5 +182,12 @@ describe('parseMotionLedger：表头后直接数据行（无分隔行）', () =>
       badRows: [],
       headerOk: true,
     })
+  })
+
+  it('isMotionLedgerHeaderLine matches canonical and legacy headers and rejects non-table or wrong-column rows', () => {
+    expect(isMotionLedgerHeaderLine('| slug | date | type | participants | wallClock | deliverable | summary |')).toBe(true)
+    expect(isMotionLedgerHeaderLine('| slug | 日期 | 类型 | 参与 | 墙钟 | 成品 | 一句话结论 |')).toBe(true)
+    expect(isMotionLedgerHeaderLine('not a table row')).toBe(false)
+    expect(isMotionLedgerHeaderLine('| slug | date |')).toBe(false)
   })
 })

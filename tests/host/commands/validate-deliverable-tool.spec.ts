@@ -7,6 +7,9 @@ import { registerValidateDeliverableTool } from '../../../packages/company-pack/
 
 interface ToolDef {
   readonly name: string
+  readonly output?: {
+    render(args: unknown, value: { ok: boolean; reason?: string }): readonly { readonly type: string; readonly text: string }[]
+  }
   execute(args: { path: string }, exec: unknown): Promise<{ ok: boolean; reason?: string }>
 }
 
@@ -57,5 +60,21 @@ describe('validate_deliverable tool', () => {
     const denied = await tool.execute({ path: '.dsh-company/deliverables/demo/final.md' }, exec)
     expect(denied.ok).toBe(false)
     expect(denied.reason).toMatch(/交付前校验未过|缺/u)
+
+    expect(await tool.execute({ path: 'a.md' }, {})).toEqual({
+      ok: false,
+      reason: 'validate_deliverable needs an agent session context.',
+    })
+    expect(tool.output?.render({ path: 'a.md' }, { ok: true })).toEqual([{ type: 'text', text: '{"ok":true}' }])
+
+    let enTool: ToolDef | undefined
+    const enCtx = new Context()
+    Object.assign(enCtx, {
+      tools: { register(def: ToolDef) { if (def.name === 'validate_deliverable') enTool = def; return () => {} } },
+    })
+    registerValidateDeliverableTool(enCtx, { language: { text: (_zh, en) => en, subscribe: () => () => {} } })
+    const enDenied = await enTool!.execute({ path: '.dsh-company/deliverables/demo/final.md' }, exec)
+    expect(enDenied.ok).toBe(false)
+    expect(enDenied.reason).toBeTruthy()
   })
 })

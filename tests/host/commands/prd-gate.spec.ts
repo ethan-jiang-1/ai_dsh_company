@@ -19,7 +19,7 @@ import { SessionId } from '@deepseek-ai/dsh-session'
 import { mountAgentLoopTestDependencies, mountAgentLoopTestHarness } from '@deepseek-ai/dsh-agent-loop-testkit'
 import { defineContentToolFixture, executeModelToolFixture } from '@deepseek-ai/dsh-tool-testkit'
 import { ToolCallId } from '../../../vendor/dsh/packages/llm/llm/src/index.ts'
-import { deliverableOf, gateToolCall, registerPrdGate } from '../../../packages/company-pack/src/host/commands/prd-gate.ts'
+import { buildRealPrdGateDeps, deliverableOf, gateToolCall, registerPrdGate } from '../../../packages/company-pack/src/host/commands/prd-gate.ts'
 import { checkRequirements } from '../../../packages/company-pack/src/lib/docs/requirements-check.ts'
 import { readCompanyFileAt } from '../../../packages/company-pack/src/host/run-bundle/company-root.ts'
 import type { CompanyFileRead } from '../../../packages/company-pack/src/host/run-bundle/company-root.ts'
@@ -435,6 +435,15 @@ describe('registerPrdGate（真 ToolRuntime）', () => {
       const emptyCtxGate = new Context()
       expect(() => { registerPrdGate({ on: emptyCtxGate.on.bind(emptyCtxGate) } as never, { readFile: () => ({ kind: 'missing' }) }) }).not.toThrow()
       await emptyCtxGate.fiber.dispose()
+
+      const defaultDeps = buildRealPrdGateDeps()
+      expect(defaultDeps.readFile).toBe(readCompanyFileAt)
+      expect(defaultDeps.text).toBeUndefined()
+      expect(defaultDeps.contentDir).toBeUndefined()
+      const tr = (zh: string): string => zh
+      const customDeps = buildRealPrdGateDeps({ contentDir: '/tmp/content', text: tr, readFile: () => ({ kind: 'missing' }) })
+      expect(customDeps.contentDir).toBe('/tmp/content')
+      expect(customDeps.text).toBe(tr)
     } finally { cleanup() }
   })
 

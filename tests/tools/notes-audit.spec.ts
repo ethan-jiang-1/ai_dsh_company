@@ -381,6 +381,13 @@ describe('形状缺省的兜底（缺字段不炸、也不静默造值）', () =
     expect(report.summary.noSupersedes).toContain('notes/implemented/feature/2026-12-01-bare.md')
   })
 
+  it('noteLinks ignores malformed percent-encoded, empty, absolute, anchor, external, and non-markdown targets without throwing', () => {
+    const sample = '[bad](%E0%A4%A.md) []() [a](/abs.md) [h](#sec) [u](https://example.com/a.md) [t](plain.txt) [ok](2026-12-01-b.md)'
+    expect(noteLinks('notes/implemented/feature/2026-12-01-a.md', sample)).toEqual([
+      'notes/implemented/feature/2026-12-01-b.md',
+    ])
+  })
+
   it('externalDocs 指向不存在的 Note 时忽略（不报错也不计数）', () => {
     const report = auditNotes(
       [{ file: 'notes/implemented/feature/2026-12-01-g.md', text: note('g') }],

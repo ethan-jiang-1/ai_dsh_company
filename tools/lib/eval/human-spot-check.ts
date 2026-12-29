@@ -89,8 +89,9 @@ export function selectHumanSpotCheckSample(
     list.push(item)
     buckets.set(item.stratum, list)
   }
-  const strata = [...buckets.keys()].sort()
-  const shuffledBuckets = strata.map(stratum => shuffleWithRng(buckets.get(stratum) ?? [], rng))
+  const shuffledBuckets = [...buckets.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([, items]) => shuffleWithRng(items, rng))
   const picked: BlindSpotCheckItem[] = []
   let round = 0
   while (picked.length < options.count) {

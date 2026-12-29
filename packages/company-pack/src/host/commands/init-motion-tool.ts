@@ -115,7 +115,7 @@ function validateInitMotionArgs(
   }
   const kickoff = typeof args.kickoff === 'string'
     ? args.kickoff
-    : new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Shanghai' }).format(new Date())
+    : todayShanghaiIsoDate()
   if (!/^\d{4}-\d{2}-\d{2}$/.test(kickoff)) {
     return { ok: false, errorCode: 'INVALID_KICKOFF', reason: 'kickoff must be YYYY-MM-DD' }
   }

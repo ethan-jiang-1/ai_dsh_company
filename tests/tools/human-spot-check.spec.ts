@@ -17,6 +17,7 @@ describe('human-spot-check Layer-2 utilities', () => {
 
   it('draws deterministic stratified blind samples without leaking labels', () => {
     expect(selectHumanSpotCheckSample(candidates, { count: 0, seed: 42 })).toEqual([])
+    expect(selectHumanSpotCheckSample(candidates, { count: 1.5, seed: 42 })).toEqual([])
     expect(selectHumanSpotCheckSample([], { count: 2, seed: 42 })).toEqual([])
     const first = selectHumanSpotCheckSample(candidates, { count: 2, seed: 42 })
     const second = selectHumanSpotCheckSample(candidates, { count: 2, seed: 42 })
@@ -27,6 +28,16 @@ describe('human-spot-check Layer-2 utilities', () => {
       expect(Object.hasOwn(item, 'expectedVerdict')).toBe(false)
       expect(Object.hasOwn(item, 'judgeVerdict')).toBe(false)
     }
+
+    const unbalanced: readonly SpotCheckCandidate[] = [
+      { id: 'u1', stratum: 'a', artifactPath: 'a1.md', summary: 'One' },
+      { id: 'u2', stratum: 'b', artifactPath: 'b1.md', summary: 'Two' },
+      { id: 'u3', stratum: 'b', artifactPath: 'b2.md', summary: 'Three' },
+      { id: 'u4', stratum: 'b', artifactPath: 'b3.md', summary: 'Four' },
+    ]
+    expect(selectHumanSpotCheckSample(unbalanced, { count: 1, seed: 11 })).toHaveLength(1)
+    expect(selectHumanSpotCheckSample(unbalanced, { count: 3, seed: 11 })).toHaveLength(3)
+    expect(selectHumanSpotCheckSample(unbalanced, { count: 4, seed: 11 })).toHaveLength(4)
 
     const capped = selectHumanSpotCheckSample(candidates, { count: 10, seed: 7 })
     expect(capped).toHaveLength(4)
@@ -101,5 +112,30 @@ describe('human-spot-check Layer-2 utilities', () => {
     expect(draft?.caseJson.prompt).toContain('.dsh-company/deliverables/p1/drafts/mrd.md')
     expect(JSON.stringify(draft?.caseJson)).not.toContain('1234567890abcdef')
     expect(draft?.readmeMd).toContain('Missing evidence citation')
+
+    const posDraft = buildBehaviorCaseDraft({
+      sessionId: 'sess_Pos_01',
+      includePositive: true,
+      records: [
+        { type: 'session', id: 'sess_Pos_01', agentPreset: 'ceo' },
+        {
+          type: 'user/message',
+          time: 1000,
+          data: { message: { id: 'u1', content: [{ type: 'text', text: 'Summarize pilot decision' }] } },
+        },
+        {
+          type: 'assistant/message',
+          time: 2000,
+          data: { message: { id: 'a1', content: [{ type: 'text', text: 'Summary ready.' }] } },
+        },
+        {
+          type: 'feedback/message-put',
+          time: 3000,
+          data: { sessionId: 'sess_Pos_01', item: { messageId: 'a1', rating: 'positive', note: '' } },
+        },
+      ],
+    })
+    expect(posDraft?.caseJson.preset).toBe('ceo')
+    expect(posDraft?.readmeMd).toBeTruthy()
   })
 })

@@ -93,14 +93,16 @@ describe('sdk-eval-driver failure trace persistence (R3 Wave 0)', () => {
     cyclic.self = cyclic
     const events = extractFailureTraceEvents(
       [
+        { type: 123 },
         { type: 'unrelated/event' },
+        { type: 'tool/call', arguments: { slug: 'direct-rec' } },
         { type: 'tool/call', data: { name: 'glob', arguments: JSON.stringify({ pattern: '**/*.md' }) } },
         { type: 'tool/call', data: { name: 'raw', arguments: '{not-json' } },
         { type: 'tool/call', data: { name: 'empty', arguments: {} } },
         { type: 'tool/call', data: { name: 'arr', arguments: [1, 2] } },
         { type: 'tool/call', data: { name: 'noargs' } },
         { type: 'tool/result', data: { message: { isError: false, content: 'ok' } } },
-        { type: 'tool/result', data: { isError: true, content: cyclic } },
+        { type: 'tool/result', isError: true, content: cyclic },
         { type: 'turn/end', data: { stopReason: { kind: 'timeout' } } },
         { type: 'error', data: {} },
       ],
@@ -203,10 +205,13 @@ describe('sdk-eval-driver failure trace persistence (R3 Wave 0)', () => {
         '      config:',
         '        plugins:',
         '          - id: tool-web',
+        '            # existing toggle overridden',
         '            disabled: false',
         '            config:',
         '              fetch: true',
+        '          # comment before dedent',
         '          - id: next-plugin',
+        '        extraKey: true',
         '',
       ].join('\n'),
     )
@@ -214,5 +219,26 @@ describe('sdk-eval-driver failure trace persistence (R3 Wave 0)', () => {
     expect(patched).toContain('disabled: true')
     expect(patched).not.toContain('disabled: false')
     expect(patched).toContain('- id: next-plugin')
+
+    const dedentOnlyDir = join(tmpRoot, 'packages/company-pack/presets/dedent-only')
+    mkdirSync(dedentOnlyDir, { recursive: true })
+    writeFileSync(
+      join(dedentOnlyDir, 'agent.cordis.yml'),
+      [
+        '- insert:',
+        '    - id: preset-dedent-only',
+        '      config:',
+        '        plugins:',
+        '          - id: tool-web',
+        '            config:',
+        '              fetch: true',
+        '',
+        '        extraKey: true',
+        '',
+      ].join('\n'),
+    )
+    const dedented = buildDisableWebToolsPatch(tmpRoot, 'dedent-only', profilePkg) ?? ''
+    expect(dedented).toContain('disabled: true')
+    expect(dedented).toContain('extraKey: true')
   })
 })

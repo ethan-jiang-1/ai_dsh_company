@@ -1,10 +1,14 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
 import { afterEach, describe, expect, it } from 'vitest'
 import { registerCloseMotionTool } from '../../../packages/company-pack/src/host/commands/close-motion-tool.ts'
-import { archiveDeliverableDir } from '../../../packages/company-pack/src/host/run-bundle/company-root.ts'
+import {
+  archiveDeliverableDir,
+  checkArchiveDeliverableReady,
+  unarchiveDeliverableDir,
+} from '../../../packages/company-pack/src/host/run-bundle/company-root.ts'
 import { parseMotionLedger } from '../../../packages/company-pack/src/lib/accounting/ledger.ts'
 import { provideTypedService } from '../../support/typed-host-fixtures.ts'
 
@@ -20,6 +24,7 @@ interface CloseToolResult {
 
 interface ToolDef {
   readonly name: string
+  readonly output?: { render(args: unknown, value: CloseToolResult): readonly { readonly type: string; readonly text: string }[] }
   execute(args: unknown, exec: unknown): Promise<CloseToolResult>
 }
 
@@ -107,6 +112,19 @@ describe('close_motion host tool', () => {
     const tool = setup()
     expect((await tool.execute(baseArgs, {})).errorCode).toBe('WORKSPACE_UNRESOLVED')
     expect((await setup({ workspace: ws }).execute(baseArgs, {})).errorCode).toBe('AGENT_CONTEXT_REQUIRED')
+    expect((await setup({ workspace: ws }).execute(baseArgs, { agent: null })).errorCode).toBe('FORBIDDEN_ROLE')
+    expect((await tool.execute(baseArgs, { agent: { ctx: 'not-obj', session: null } })).errorCode)
+      .toBe('WORKSPACE_UNRESOLVED')
+    expect((await setup({ workspace: ws }).execute(baseArgs, { agent: { ctx: 'not-obj', session: null } })).errorCode)
+      .toBe('FORBIDDEN_ROLE')
+    expect((await setup({ workspace: ws }).execute(baseArgs, { agent: { session: { header: null } } })).errorCode)
+      .toBe('FORBIDDEN_ROLE')
+    const emptyCtx = new Context()
+    expect((await tool.execute(baseArgs, { agent: { ctx: emptyCtx, session: { header: { cwd: ws } } } })).errorCode)
+      .toBe('FORBIDDEN_ROLE')
+    await emptyCtx.fiber.dispose()
+    expect((await tool.execute(baseArgs, { agent: { session: { header: { cwd: ws } } } })).errorCode)
+      .toBe('FORBIDDEN_ROLE')
     expect((await tool.execute(baseArgs, { agent: { agentPreset: 'cmo', session: { header: { cwd: ws } } } })).errorCode)
       .toBe('FORBIDDEN_ROLE')
     expect((await tool.execute(baseArgs, { agent: { session: { header: { cwd: ws, agentPreset: 'vp-eng' } } } })).errorCode)
@@ -116,6 +134,19 @@ describe('close_motion host tool', () => {
     expect((await setup({ dataBlocked: true }).execute(baseArgs, { agent: { agentPreset: 'ceo', session: { header: { cwd: ws } } } })).errorCode)
       .toBe('WRITE_PAUSED')
 
+    // composedPresetOf(agent.ctx) takes precedence over untrusted agentPreset field
+    const cmoCtx = new Context()
+    provideTypedService(cmoCtx, 'agentPresets', { composedPreset: () => 'cmo' })
+    expect((await tool.execute(baseArgs, { agent: { ctx: cmoCtx, agentPreset: 'ceo', session: { header: { cwd: ws } } } })).errorCode)
+      .toBe('FORBIDDEN_ROLE')
+    const ceoCtx = new Context()
+    provideTypedService(ceoCtx, 'agentPresets', { composedPreset: () => 'ceo' })
+    expect((await tool.execute({ ...baseArgs, participants: 'to-fill' }, { agent: { ctx: ceoCtx, agentPreset: 'cmo', session: { header: { cwd: ws } } } })).errorCode)
+      .toBe('INVALID_PARTICIPANTS')
+    await cmoCtx.fiber.dispose()
+    await ceoCtx.fiber.dispose()
+
+    expect(tool.output?.render(baseArgs, { ok: true })).toEqual([{ type: 'text', text: '{"ok":true}' }])
     expect(readFileSync(join(dir, 'meta.md'), 'utf8')).toBe(beforeMeta)
     expect(existsSync(join(ws, '.dsh-company/kb/motion-ledger.md'))).toBe(false)
   })
@@ -140,11 +171,31 @@ describe('close_motion host tool', () => {
     rmSync(join(noFinalDir, 'final.md'))
     expect((await tool.execute({ slug: 'no-final', result: 'accepted', participants: 'CEO', summary: 'No final' }, exec)).errorCode)
       .toBe('FINAL_MISSING')
+    writeFileSync(join(noFinalDir, 'final.md'), '   \n')
+    expect((await tool.execute({ slug: 'no-final', result: 'accepted', participants: 'CEO', summary: 'Blank final' }, exec)).errorCode)
+      .toBe('FINAL_MISSING')
+    rmSync(join(noFinalDir, 'final.md'))
+    symlinkSync(join(badDir, 'final.md'), join(noFinalDir, 'final.md'))
+    expect((await tool.execute({ slug: 'no-final', result: 'accepted', participants: 'CEO', summary: 'Symlink final' }, exec)).errorCode)
+      .toBe('FINAL_MISSING')
 
     const noMetaDir = seedReadyMotion(ws, 'no-meta')
     rmSync(join(noMetaDir, 'meta.md'))
     expect((await tool.execute({ slug: 'no-meta', result: 'accepted', participants: 'CEO', summary: 'No meta' }, exec)).errorCode)
       .toBe('META_MISSING')
+    symlinkSync(join(badDir, 'meta.md'), join(noMetaDir, 'meta.md'))
+    expect((await tool.execute({ slug: 'no-meta', result: 'accepted', participants: 'CEO', summary: 'Symlink meta' }, exec)).errorCode)
+      .toBe('META_MISSING')
+
+    // Missing optional type/kickoff/wallClock fields fall back cleanly when closing
+    const minDir = seedReadyMotion(ws, 'minimal-meta')
+    writeFileSync(join(minDir, 'meta.md'), 'slug: minimal-meta\nnumbering: identity\nproductType: business-software\ndeliveryMode: productized\nlayers: MRD\nresult: in-progress\n')
+    const minRes = await tool.execute({ slug: 'minimal-meta', result: 'accepted', participants: 'CEO', summary: 'Defaults used' }, exec)
+    expect(minRes.ok).toBe(true)
+    const minLedger = parseMotionLedger(readFileSync(join(ws, '.dsh-company/kb/motion-ledger.md'), 'utf8'))
+    const minRow = minLedger.rows.find(r => r.slug === 'minimal-meta')
+    expect(minRow?.kind).toBe('decision')
+    expect(minRow?.wallClock).toBe('untracked')
 
     seedReadyMotion(ws, 'dup-slug')
     mkdirSync(join(ws, '.dsh-company/deliverables/2026-12-21-dup-slug'), { recursive: true })
@@ -200,8 +251,46 @@ describe('close_motion host tool', () => {
     expect(collide.errorCode).toBe('ARCHIVE_EXISTS')
     expect(readFileSync(join(dir, 'meta.md'), 'utf8')).toContain('result: accepted')
 
-    // Remove colliding dir and archive cleanly; ledger row is replaced in place
+    // File collision, dangling symlink collision, and symlinked archive root fail closed before mutating meta.md
     rmSync(join(ws, '.dsh-company/deliverables-archive/2026-12-20-pilot-go'), { recursive: true })
+    writeFileSync(join(ws, '.dsh-company/deliverables-archive/2026-12-20-pilot-go'), 'block')
+    const fileCollide = await tool.execute({
+      slug: 'pilot-go',
+      result: 'completed',
+      participants: 'CEO+CMO',
+      summary: 'File collide',
+      archive: true,
+    }, exec)
+    expect(fileCollide.errorCode).toBe('ARCHIVE_EXISTS')
+    expect(readFileSync(join(dir, 'meta.md'), 'utf8')).toContain('result: accepted')
+    rmSync(join(ws, '.dsh-company/deliverables-archive/2026-12-20-pilot-go'))
+
+    symlinkSync(join(ws, 'does-not-exist-target'), join(ws, '.dsh-company/deliverables-archive/2026-12-20-pilot-go'))
+    const symlinkCollide = await tool.execute({
+      slug: 'pilot-go',
+      result: 'completed',
+      participants: 'CEO+CMO',
+      summary: 'Dangling symlink collide',
+      archive: true,
+    }, exec)
+    expect(symlinkCollide.errorCode).toBe('ARCHIVE_EXISTS')
+    expect(readFileSync(join(dir, 'meta.md'), 'utf8')).toContain('result: accepted')
+    rmSync(join(ws, '.dsh-company/deliverables-archive/2026-12-20-pilot-go'))
+
+    rmSync(join(ws, '.dsh-company/deliverables-archive'), { recursive: true })
+    symlinkSync(ws, join(ws, '.dsh-company/deliverables-archive'))
+    const badRoot = await tool.execute({
+      slug: 'pilot-go',
+      result: 'completed',
+      participants: 'CEO+CMO',
+      summary: 'Symlink archive root',
+      archive: true,
+    }, exec)
+    expect(badRoot.errorCode).toBe('ARCHIVE_UNSAFE')
+    expect(readFileSync(join(dir, 'meta.md'), 'utf8')).toContain('result: accepted')
+    rmSync(join(ws, '.dsh-company/deliverables-archive'))
+
+    // Archive cleanly; ledger row is replaced in place
     const archived = await tool.execute({
       slug: 'pilot-go',
       result: 'completed',
@@ -231,6 +320,13 @@ describe('close_motion host tool', () => {
     dirs.push(ws, outside)
     seedReadyMotion(ws, 'safe-one')
 
+    expect(checkArchiveDeliverableReady(ws, '')).toMatchObject({ ok: false, code: 'ARCHIVE_UNSAFE' })
+    expect(checkArchiveDeliverableReady(ws, '.')).toMatchObject({ ok: false, code: 'ARCHIVE_UNSAFE' })
+    expect(checkArchiveDeliverableReady(ws, '..')).toMatchObject({ ok: false, code: 'ARCHIVE_UNSAFE' })
+    expect(checkArchiveDeliverableReady(ws, 'a\\b')).toMatchObject({ ok: false, code: 'ARCHIVE_UNSAFE' })
+    expect(checkArchiveDeliverableReady(ws, 'a\0b')).toMatchObject({ ok: false, code: 'ARCHIVE_UNSAFE' })
+    expect(checkArchiveDeliverableReady(join(outside, 'no-company-root'), '2026-12-20-safe-one'))
+      .toMatchObject({ ok: false, code: 'ARCHIVE_UNSAFE' })
     expect(() => archiveDeliverableDir(ws, '../escape')).toThrow()
     expect(() => archiveDeliverableDir(ws, 'a/b')).toThrow()
     expect(() => archiveDeliverableDir(ws, 'does-not-exist')).toThrow()
@@ -239,6 +335,10 @@ describe('close_motion host tool', () => {
 
     mkdirSync(join(ws, '.dsh-company/deliverables-archive/2026-12-20-safe-one'), { recursive: true })
     expect(() => archiveDeliverableDir(ws, '2026-12-20-safe-one')).toThrow()
+    rmSync(join(ws, '.dsh-company/deliverables-archive'), { recursive: true })
+    writeFileSync(join(ws, '.dsh-company/deliverables-archive'), 'not-a-dir')
+    expect(checkArchiveDeliverableReady(ws, '2026-12-20-safe-one')).toMatchObject({ ok: false, code: 'ARCHIVE_UNSAFE' })
+    rmSync(join(ws, '.dsh-company/deliverables-archive'))
 
     // Unsafe ledger symlink aborts before mutating meta.md
     writeFileSync(join(outside, 'ledger.md'), 'outside')
@@ -248,5 +348,45 @@ describe('close_motion host tool', () => {
     const res = await setup().execute({ slug: 'safe-one', result: 'accepted', participants: 'CEO', summary: 'Blocked ledger' }, exec)
     expect(res.errorCode).toBe('LEDGER_UNSAFE')
     expect(readFileSync(join(ws, '.dsh-company/deliverables/2026-12-20-safe-one/meta.md'), 'utf8')).toBe(beforeMeta)
+
+    // Rollback meta.md + unarchive deliverable when ledger write fails after archive succeeds
+    rmSync(join(ws, '.dsh-company/kb/motion-ledger.md'))
+    const kbDir = join(ws, '.dsh-company/kb')
+    chmodSync(kbDir, 0o555)
+    try {
+      const rollbackRes = await setup().execute({
+        slug: 'safe-one',
+        result: 'completed',
+        participants: 'CEO',
+        summary: 'Rollback expected',
+        archive: true,
+      }, exec)
+      if (process.getuid?.() !== 0) {
+        expect(rollbackRes.ok).toBe(false)
+        expect(rollbackRes.errorCode).toBe('CLOSEOUT_WRITE_FAILED')
+        expect(existsSync(join(ws, '.dsh-company/deliverables/2026-12-20-safe-one/meta.md'))).toBe(true)
+        expect(existsSync(join(ws, '.dsh-company/deliverables-archive/2026-12-20-safe-one'))).toBe(false)
+        expect(readFileSync(join(ws, '.dsh-company/deliverables/2026-12-20-safe-one/meta.md'), 'utf8')).toBe(beforeMeta)
+
+        const nonArchiveRollback = await setup().execute({
+          slug: 'safe-one',
+          result: 'completed',
+          participants: 'CEO',
+          summary: 'Non-archive rollback',
+          archive: false,
+        }, exec)
+        expect(nonArchiveRollback.ok).toBe(false)
+        expect(nonArchiveRollback.errorCode).toBe('CLOSEOUT_WRITE_FAILED')
+        expect(readFileSync(join(ws, '.dsh-company/deliverables/2026-12-20-safe-one/meta.md'), 'utf8')).toBe(beforeMeta)
+      }
+    } finally {
+      chmodSync(kbDir, 0o755)
+    }
+
+    // Direct unarchiveDeliverableDir is idempotent when archive source is absent
+    expect(() => { unarchiveDeliverableDir(ws, '2026-12-20-safe-one') }).not.toThrow()
+    archiveDeliverableDir(ws, '2026-12-20-safe-one')
+    unarchiveDeliverableDir(ws, '2026-12-20-safe-one')
+    expect(existsSync(join(ws, '.dsh-company/deliverables/2026-12-20-safe-one/final.md'))).toBe(true)
   })
 })

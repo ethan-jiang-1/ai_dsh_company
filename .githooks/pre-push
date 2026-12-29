@@ -27,22 +27,28 @@ DOCS_ONLY_GATES='md-utf8,md-links,doc-budget,handbook-budget,doc-taxonomy,bare-p
 is_docs_only() {
   [ -s "$refs_file" ] || return 1
   saw_file=0
+  tmp_files=$(mktemp "${TMPDIR:-/tmp}/dsh-prepush-files.XXXXXX") || return 1
+  trap 'rm -f "$tmp_files"' RETURN 2>/dev/null || true
   while read -r _local_ref local_sha _remote_ref remote_sha; do
     [ -z "$local_sha" ] && continue
     case "$local_sha" in 0000000*) continue ;; esac
     if [ -n "$remote_sha" ] && ! printf '%s' "$remote_sha" | grep -q '^0000000'; then
-      files="$(git diff --name-only "$remote_sha" "$local_sha")" || return 1
+      git diff --name-only "$remote_sha" "$local_sha" > "$tmp_files" || { rm -f "$tmp_files"; return 1; }
     else
-      files="$(git rev-list "$local_sha" --not --remotes | while read -r sha; do git diff-tree --root --no-commit-id --name-only -r "$sha"; done)" || return 1
+      git rev-list "$local_sha" --not --remotes | while read -r sha; do
+        git diff-tree --root --no-commit-id --name-only -r "$sha"
+      done > "$tmp_files" || { rm -f "$tmp_files"; return 1; }
     fi
-    for f in $files; do
+    while IFS= read -r f; do
+      [ -z "$f" ] && continue
       saw_file=1
       case "$f" in
-        *.md|docs/*|notes/*|_backlog/*) ;;
-        *) return 1 ;;
+        AGENTS.md|README.md|GLOSSARY.md|CODING_STANDARDS.md|.agents/skills/*/SKILL.md|docs/*|notes/*|_backlog/*) ;;
+        *) rm -f "$tmp_files"; return 1 ;;
       esac
-    done
+    done < "$tmp_files"
   done < "$refs_file"
+  rm -f "$tmp_files"
   [ "$saw_file" -eq 1 ]
 }
 if is_docs_only; then
