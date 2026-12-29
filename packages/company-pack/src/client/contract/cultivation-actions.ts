@@ -4,7 +4,7 @@
  * 三件事：
  * ① 命令线构造——与人手敲逐字一致的 `/cultivation …`（采纳/拒绝/验证/撤回/纠正/建议）；
  * ② host 结果折算——host 的回执与错误**原话上行**，不吞成"点了没反应"（UX 卡第一号风险）；
- * ③ 文案表见 `./cultivation-copy.ts`（字典单独成件，审计 R2 可查逻辑区）。
+ * ③ 文案表住 `client/locales.zh.ts` / `locales.en.ts` 的 `cultivationCopyZh/En`；语言 Context 与选择器见 `./cultivation-language.ts`。
  *
  * 通道 = 平台原生 `remote.commands.execute`（机制核证见推敲卡：host 一律记 `source: { kind: 'user' }`，
  * 角色闸在 host；客户端隐藏按钮只是 UX，不当授权）。命令面缺席 / 远程报错 / 抛错一律折成
@@ -22,7 +22,7 @@ import {
   cultivationCopyFor,
   type CultivationCopyTable,
   type CultivationLanguage,
-} from './cultivation-copy.ts'
+} from './cultivation-language.ts'
 
 export {
   CultivationLanguageContext,
@@ -34,7 +34,7 @@ export {
   useCultivationLanguage,
   type CultivationCopyTable,
   type CultivationLanguage,
-} from './cultivation-copy.ts'
+} from './cultivation-language.ts'
 
 export type DraftProblemCode =
   | 'expectationEmpty'

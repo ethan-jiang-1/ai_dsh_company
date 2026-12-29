@@ -11,8 +11,8 @@
 import type { TranslateNS } from '@deepseek-ai/dsh-client-locale/client'
 import { zh, type CompanyKey } from './locales.zh.ts'
 
-export { zh, type CompanyKey } from './locales.zh.ts'
-export { en } from './locales.en.ts'
+export { zh, cultivationCopyZh, type CompanyKey } from './locales.zh.ts'
+export { en, cultivationCopyEn } from './locales.en.ts'
 
 export const COMPANY_NS = 'company'
 

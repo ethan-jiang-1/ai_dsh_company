@@ -5,7 +5,7 @@
 import { Button, Modal, PathLabel, Tag } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { useState, type ReactNode } from 'react'
 import { isInSessionSource, roleLabel as defaultRoleLabel, timeParts, VERIFICATION_EVIDENCE_LIMIT, type CultivationRecord, type CultivationRow, type CultivationVerification, type FeedbackItem } from '../../lib/cultivation/cultivation.ts'
-import { localizeJournalTitle, formatCultivationReadReason } from '../contract/cultivation-copy.ts'
+import { localizeJournalTitle, formatCultivationReadReason } from '../contract/cultivation-language.ts'
 import type { CultivationReadProblem } from '../contract/cultivation-data.ts'
 import {
   cultivationClauseSeparator,

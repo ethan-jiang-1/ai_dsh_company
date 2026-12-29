@@ -17,7 +17,7 @@ import {
 import { BODY_PREVIEW_LINES, type CultivationBoardState } from './use-cultivation-board.tsx'
 import { cx } from '../contract/cx.ts'
 import { isImeComposing } from '../contract/ime.ts'
-import { localizeJournalTitle } from '../contract/cultivation-copy.ts'
+import { localizeJournalTitle } from '../contract/cultivation-language.ts'
 import primitivesCss from '../contract/primitives.module.css'
 import s from './cultivation.module.css'
 

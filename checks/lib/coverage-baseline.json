@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-28",
+  "generatedAt": "2026-12-29",
   "files": {
     "checks/lib/authorship.ts": {
       "statements": 100,
@@ -185,13 +185,13 @@
       "statements": 97.76,
       "branches": 97.32
     },
-    "packages/company-pack/src/client/contract/cultivation-copy.ts": {
-      "statements": 100,
-      "branches": 94.93
-    },
     "packages/company-pack/src/client/contract/cultivation-data.ts": {
       "statements": 98.6,
       "branches": 92.85
+    },
+    "packages/company-pack/src/client/contract/cultivation-language.ts": {
+      "statements": 100,
+      "branches": 100
     },
     "packages/company-pack/src/client/contract/cx.ts": {
       "statements": 100,
@@ -627,7 +627,7 @@
     },
     "packages/company-pack/src/host/commands/client-diagnostics.ts": {
       "statements": 93.12,
-      "branches": 85.09
+      "branches": 85.71
     },
     "packages/company-pack/src/host/commands/command-workspace.ts": {
       "statements": 100,
@@ -722,8 +722,8 @@
       "branches": 93.22
     },
     "packages/company-pack/src/host/company-node/hub-docs.ts": {
-      "statements": 92.5,
-      "branches": 88.98
+      "statements": 92.85,
+      "branches": 89.42
     },
     "packages/company-pack/src/host/company-node/hub-duty.ts": {
       "statements": 88.76,
@@ -1044,6 +1044,10 @@
     "packages/company-pack/src/lib/accounting/signoff.ts": {
       "statements": 99.41,
       "branches": 95.69
+    },
+    "packages/company-pack/src/lib/commands/client-error-codec.ts": {
+      "statements": 96,
+      "branches": 90.9
     },
     "packages/company-pack/src/lib/commands/company-settings-codec.ts": {
       "statements": 95.65,

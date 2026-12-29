@@ -408,7 +408,7 @@ describe('BUG-340 · 六条绕过缝隙的负控', () => {
       export const bad = '逻辑区写死的中文'
     `)
     expect(logic.violations.map(v => v.rule)).toContain('R2:no-literal-cjk-or-punct')
-    const dict = runVirtual('packages/company-pack/src/client/contract/cultivation-copy.ts', `
+    const dict = runVirtual('packages/company-pack/src/client/locales.zh.ts', `
       export const zh = { title: '字典里的中文标题' }
     `)
     expect(dict.violations).toEqual([])

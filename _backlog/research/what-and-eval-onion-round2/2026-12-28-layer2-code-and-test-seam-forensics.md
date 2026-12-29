@@ -77,7 +77,7 @@ intent: 用 HEAD 9b4a674a 的精确统计、L0 全量 60 卡根因分桶与源�
 
 | 热点文件 | 当前体量（HEAD `9b4a674a`） | 核心结构债与活缺陷 |
 |---|---|---|
-| `packages/company-pack/src/client/locales.ts` | **1,744L** / 839 键双语平铺（111 提交，45 spec 直引） | 0 编译期 `{param}` 类型检查（`BUG-1250` 类）；9 组手拆 `*One` 单复数；**33 个残留死键**（29 完全无人用 + 4 仅测试用）；另有 **696L 影子字典** `packages/company-pack/src/client/contract/cultivation-copy.ts` |
+| `packages/company-pack/src/client/locales.ts` | **1,744L** / 839 键双语平铺（111 提交，45 spec 直引） | 0 编译期 `{param}` 类型检查（`BUG-1250` 类）；9 组手拆 `*One` 单复数；**33 个残留死键**（29 完全无人用 + 4 仅测试用）；另有 **696L 影子字典**（cultivation-copy；2026-12-29 已并回 locales / cultivation-language） |
 | `packages/company-pack/src/client/ux/company-resources.tsx` | **1,687L**（W1 后反涨！）/ 38 导出 / 27 hooks / 96 正则 | 混装 5 层；`L365` 的 `useRefreshableResource` 对含 `finalFull` 的整对象做 `JSON.stringify(baseSnap)`；`L490-550` 两组手写 `AbortController` + `draftCacheRef`；`L1546` 硬编码日期 `'2026-11-05'`；7 处 `String.fromCharCode` 规避 R2 lint |
 | `packages/company-pack/src/host/cultivation/cultivation.ts` | **1,676L** / 42 函数 / 134 正则（**19 波复发 #1**，W1 零改） | 混装作用域解析（重复 3 处）、12 子命令手写 CLI 解析、无错误码散文结果、两阶段 CAS/journal/Hub 副作用及重复校验 |
 | `packages/company-pack/src/client/index.ts` | **1,061L**（W1 零改，60 本地 import） | 混入 `registerTitle`（直扫 DOM + `MutationObserver`）、`registerSidebarIdentity`（手写异步双文件 loader，重复 `useScopedAsyncLoad`）、`openMemberAside` `Reflect.get` 探测 |

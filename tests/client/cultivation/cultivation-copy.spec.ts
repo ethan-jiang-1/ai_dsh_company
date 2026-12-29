@@ -13,13 +13,13 @@ import {
 import { decidedTime } from '../../../packages/company-pack/src/client/cultivation/CultivationBoardSections.tsx'
 import { timeParts } from '../../../packages/company-pack/src/lib/cultivation/cultivation-record.ts'
 import { assertEnglishUiClean } from '../../support/i18n-assertions.ts'
-import { localizeJournalTitle } from '../../../packages/company-pack/src/client/contract/cultivation-copy.ts'
+import { localizeJournalTitle } from '../../../packages/company-pack/src/client/contract/cultivation-language.ts'
 import { JOURNAL_EMPTY_TITLE } from '../../../packages/company-pack/src/lib/cultivation/cultivation-inbox.ts'
 import {
   cultivationListSeparator as listSepFromCopy,
   cultivationTimeLabel as timeLabelFromCopy,
   CULTIVATION_COPY_ZH_FOR_TEST,
-} from '../../../packages/company-pack/src/client/contract/cultivation-copy.ts'
+} from '../../../packages/company-pack/src/client/contract/cultivation-language.ts'
 
 // 负例留证 2026-12-09：BUG-639。真树把 `record.title` 直接渲染（不过 localizeJournalTitle）时，
 // 英文实例的培养面板在"条目首段为空"的行上显示中文「（空）」；过一层本地化后同行为 `(empty)`。
@@ -139,6 +139,18 @@ describe('cultivation-copy 独立字典面（BUG-340）', () => {
     expect(listSepFromCopy('en')).toBe(', ')
     expect(timeLabelFromCopy({ kind: 'minutes', n: 5 }, 'en')).toContain('5')
     assertEnglishUiClean(timeLabelFromCopy({ kind: 'yesterday', hhmm: '08:00' }, 'en'), 'time yesterday en')
+  })
+})
+
+// 枚举边界（单数 / 空 reason）也是字典分支：占位 sweep 只走通用档，这里补 1 与 ''。
+describe('cultivation-copy 单数与空 reason 分支（coverage）', () => {
+  it('bodyExpand / adoptedShowAll 的单数档与 chatToolFailed 的空 reason', () => {
+    const zhCopy = cultivationCopyFor('zh')
+    const enCopy = cultivationCopyFor('en')
+    expect(zhCopy.chatToolFailed('')).toBe('工具失败')
+    expect(enCopy.chatToolFailed('')).toBe('Tool failed')
+    expect(enCopy.bodyExpand(1)).toBe('Show full text (1 line)')
+    expect(enCopy.adoptedShowAll(1)).toBe('Show all 1 observation')
   })
 })
 
