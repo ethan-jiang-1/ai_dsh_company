@@ -1,13 +1,13 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-29
 ---
 
 # 推敲：R3 Wave 1 — 拆解 Goodhart 激励机与永久内化（I2 / I3 / I4 / I5 / I6）
 
-> 立卡：2026-12-29 ｜ 状态：待落地 ｜ 类型：Task ｜ 毕业：做 ｜ 可关闭：否
+> 立卡：2026-12-29 ｜ 状态：已结 ｜ 类型：Task ｜ 毕业：做 ｜ 可关闭：是 ｜ 审查：agent（并行双轴独立只读盲审 Standards+Spec；Spec BLOCKER=0，Standards 2 处已修绿）
 >
-> **结论/去向**：note — `notes/implemented/process/2026-12-29-r3-anti-goodhart-governance.md`
+> **结论/去向**：note — [implemented Note](../../../notes/implemented/process/2026-12-29-r3-anti-goodhart-governance.md)
 
 **问题与期望结果：** 414 键逐文件覆盖率地板逼出私有 helper 导出、28 篇 R2 纯施工/拆分/覆盖率日志膨胀活跃 Note、`link-debt` 与 `md-links` 重复扫树、`_dist/安装手册.md` 混入易变 sha256/日期、`PERSONA_MAX_BYTES=2,958` 零余量锁死 CEO 瘦身。期望完成治理重塑并把 V1–V3 / I2–I6 永久内化进门禁、准则与合同。
 **当前情况：** EXP-2a/b/c 已验证域加权覆盖率带测零假红/去测真红（抓出 `debt-ceiling.spec.ts` 同步点）、安全可归档 28 篇 R2 日志（`296 → 268`，零 `docs/` 断链）、保留 `spec-duplicates.ts` 仅折入 `link-debt → md-links`（`58 → 57`）、手册解耦须同步 `install-manual.spec.ts` 与 `docs-only.spec.ts`。
@@ -42,8 +42,8 @@ opened: 2026-12-29
 
 ## 落地证据
 
-- 改了哪些系统面（路径）：待实施回填。
-- 实跑命令与结果：`pnpm verify && pnpm coverage:ratchet`（待实施回填真实输出与 commit SHA）。
+- 改了哪些系统面（路径）：`checks/lib/{coverage-baseline.ts,coverage-baseline.json}`、`checks/audit/coverage-ratchet.ts`、`checks/gates/{md-links,gate-wiring,handbook-budget,dist-manual,notes-format}.ts`（删除 `checks/gates/link-debt.ts`，保留 `spec-duplicates.ts`）、`checks/run-gates.ts`、`checks/INDEX.generated.md`、`tools/release/release.ts`、`_dist/安装手册.md`、`notes/archived/manifest.json`（28 篇 R2 施工日志归档封存）、`CODING_STANDARDS.md`、`docs/{policy,testing,guides/dev-loop,contracts/presets}.md`、`.agents/skills/agent-note-definition/SKILL.md`、`tests/repo/budget/debt-ceiling.spec.ts`、`tests/tools/coverage-baseline.spec.ts`、`tests/checks/{audit-scripts,gates-negative,md-links-v3}.test.ts`（commits `a4841ba3`、`7db50ca6`、`1752607e`）。
+- 实跑命令与结果：`pnpm coverage:ratchet --update` 退出 0（469/469 文件、5,290/5,290 用例，46 域 + 13 安全单钉 + 4 豁免），`debt-ceiling.spec.ts` 已锁死新下限；`pnpm verify` 56/57 + `tracked-portability ×1903`（仅 `dist-freshness` 待最终 `release --prepare --force` 重建）且 `MAX_GATES=57`；`pnpm test:checks` 34/34 文件（360/360 用例）绿；并修复 Wave 1 遗留的 `tools/release/release.ts:245` 侧车 sha256 读取漏洞与 `md-links.ts` 非对象 JSON 防护。
 
 ## 关闭条件
 

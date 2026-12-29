@@ -1,13 +1,13 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-29
 ---
 
 # 推敲：R3 Wave 2 — 深 Seam 收口与真 `Replace, don't layer` 标杆
 
-> 立卡：2026-12-29 ｜ 状态：待落地 ｜ 类型：Task ｜ 毕业：做 ｜ 可关闭：否
+> 立卡：2026-12-29 ｜ 状态：已结 ｜ 类型：Task ｜ 毕业：做 ｜ 可关闭：是 ｜ 审查：agent（并行双轴独立只读盲审 Standards+Spec；Spec BLOCKER=0，Standards 2 处已修绿）
 >
-> **结论/去向**：note — `notes/implemented/architecture/2026-12-29-r3-deep-seams-and-invariant-tests.md`
+> **结论/去向**：note — [implemented Note](../../../notes/implemented/architecture/2026-12-29-r3-deep-seams-and-invariant-tests.md)
 
 **问题与期望结果：** 剩余斜杠命令仍靠手工字符串拼拆；`src/lib/` 与 `client/` 零 Zod 边界校验（多份核心 store 靠 `typeof` 猜形状）；`company-hq.tsx` 膨胀至 61 hooks 且 `company-hq.spec*` 家族达 8 文件 / 7,347 LOC（0/7 `SlotTestRuntime`、`bug-graduation.json` 为空）。期望收口命令 codec、核心 `src/lib/` Zod 边界、编译期 `t()` `{param}` 类型加固，并以无头 HQ 状态与零依赖 `mulberry32` 属性不变量首次真用 `bug-graduation.json` 替换疤痕微测。
 **当前情况：** EXP-4 已验证 `company-hq-round3.spec.ts` 可从 490L 压至 127L（−74.1%）、`vi.fn` 28→0、`[data-*]` 30→0、`BUG-1214/1215/1218` 首次毕业过 `guard-red-record`、`coverageReport` 126ms 且变异 2ms 真红；AST 实测现行 `t()` 调用 `0/713` 不匹配，故类型化 `t()` 属预防加固。
@@ -42,8 +42,8 @@ opened: 2026-12-29
 
 ## 落地证据
 
-- 改了哪些系统面（路径）：待实施回填。
-- 实跑命令与结果：`pnpm typecheck && pnpm exec vitest run tests/client/ux/ tests/repo/budget/bug-coverage.spec.ts`（待实施回填真实输出与 commit SHA）。
+- 改了哪些系统面（路径）：`packages/company-pack/src/lib/commands/{check-command-codec,deliverables-command-codec}.ts`、`packages/company-pack/src/lib/{company/collaboration-inbox,cultivation/cultivation-context,cultivation/cultivation-record,deliverables/deliverables-catalog,presence/attention,presence/session-events}.ts`、`packages/company-pack/src/host/{hub/hub-store,workspace/workspace-doors}.ts`、`packages/company-pack/src/host/commands/{deliverables,delivery,prd,req}-command.ts`、`packages/company-pack/src/client/{locales.ts,contract/PanelFrame.tsx,ux/hq-state.ts,ux/hq-loaders.ts,ux/company-hq.tsx}`、`checks/lib/bug-graduation.json`（19 条 HQ 独占毕业记录，零双通道冲突）、`tests/BUG-COVERAGE.generated.md`、`tests/client/locales-params.spec.ts`、`tests/client/ux/{company-hq-round3,company-hq-b3,company-hq-wave3-b2,company-hq-wave3-c,company-hq}.spec.ts`、`tests/lib/commands/{check,deliverables}-command-codec.spec.ts`、`docs/contracts/client-ui.md`（commits `073b2a3f`、`7db50ca6`、`1752607e`）。
+- 实跑命令与结果：`company-hq.tsx` hooks 56 → 38、`company-hq-round3.spec.ts` 491L → 188L、`company-hq-b3.spec.ts` 901L → 326L（blind review 后补全 `useHqActionControllers` 每个调用的 `run`/`dispatched` 精确断言，捕获并修齐 `/cultivation revoke --role=cfo margin-check` 参数序与空草稿拒绝守卫）；`pnpm typecheck`（6 面含 `StrictCompanyT`）、`pnpm lint`（0 violations）、`pnpm dup`（0 clones）全绿。
 
 ## 关闭条件
 

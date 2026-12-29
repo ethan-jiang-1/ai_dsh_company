@@ -5,7 +5,7 @@ intent: 给出经过独立 worktree 原型证伪后的可执行蓝图，把已�
 
 # 根本改观命题、置信度结果与升格路线（HEAD `8092e5d6`）
 
-> 状态更新：已完成 **EXP-1 至 EXP-5** 实证证伪与独立 detached worktree 原型（明细见 [实证证伪与原型结果](./2026-12-29-empirical-falsification-and-prototypes.md)）。**P0 / P1（修正后）/ P2 / P3a 已达 A 级原型已证**；仅 **P3b（CEO/Skill 提示词重写）** 必须等 Wave 0 先修复 [`sdk-eval-driver.ts`](../../../tools/drivers/sdk-eval-driver.ts#L709-L711) 超时现场销毁问题并抓回真实工具调用序列。**获用户授权前仍不改生产代码、不立 `_backlog/issues/` 卡、不启动 `/goal`。**
+> 状态更新：已完成 **EXP-1 至 EXP-5** 实证证伪与独立 detached worktree 原型（明细见 [实证证伪与原型结果](./2026-12-29-empirical-falsification-and-prototypes.md)）。**P0 / P1（修正后）/ P2 / P3a 已达 A 级原型已证**；仅 **P3b（CEO/Skill 提示词重写）** 必须等 Wave 0 先修复 [`sdk-eval-driver.ts`](../../../../tools/drivers/sdk-eval-driver.ts#L709-L711) 超时现场销毁问题并抓回真实工具调用序列。**获用户授权前仍不改生产代码、不立 `_backlog/issues/` 卡、不启动 `/goal`。**
 
 ## 一、三轮零重复总对照
 
@@ -21,26 +21,26 @@ intent: 给出经过独立 worktree 原型证伪后的可执行蓝图，把已�
 
 ### P0 · 即时止血 + 统一底座（**A 级原型已证**）
 
-- **Current → Desired**：只读 preset 可调 `init_motion` 建目录写盘，且漏过 5 道宿主防线；[`sdk-eval-driver.ts`](../../../tools/drivers/sdk-eval-driver.ts#L709-L711) 超时销毁 `trialRoot` 导致 CEO 调试致盲 → 落 `defineCompanyHostTool` + `HOST_TOOL_TIERS` 封堵 `init_motion` / `validate_deliverable`、修正 [`init-motion-tool.spec.ts`](../../../tests/host/commands/init-motion-tool.spec.ts#L73) 非法 `layers: ['L1', 'L2']`，并先给 `sdk-eval-driver.ts` 补失败/超时精简时间线留存。
+- **Current → Desired**：只读 preset 可调 `init_motion` 建目录写盘，且漏过 5 道宿主防线；[`sdk-eval-driver.ts`](../../../../tools/drivers/sdk-eval-driver.ts#L709-L711) 超时销毁 `trialRoot` 导致 CEO 调试致盲 → 落 `defineCompanyHostTool` + `HOST_TOOL_TIERS` 封堵 `init_motion` / `validate_deliverable`、修正 [`init-motion-tool.spec.ts`](../../../../tests/host/commands/init-motion-tool.spec.ts#L73) 非法 `layers: ['L1', 'L2']`，并先给 `sdk-eval-driver.ts` 补失败/超时精简时间线留存。
 - **验收**：EXP-3 已证未改 HEAD **5/5 红**、原型 **33/33 绿（1.52s）**；超时后须留存逐工具调用序列，供 Wave 3b 精准诊断。
 
 ### P1 · 拆掉 Goodhart 激励机器（**A 级原型已证，规模已按实测修正**）
 
 - **Desired**：
-  - `coverage-baseline.ts` 从 414 键逐文件地板改为 **38 域加权地板 + ~12 个安全/边界关键文件单钉**，**同 diff 同步 [`debt-ceiling.spec.ts`](../../../tests/repo/budget/debt-ceiling.spec.ts#L331-L335)** 的 `COVERAGE_FLOOR_MINIMUMS` 总和断言。
+  - `coverage-baseline.ts` 从 414 键逐文件地板改为 **38 域加权地板 + ~12 个安全/边界关键文件单钉**，**同 diff 同步 [`debt-ceiling.spec.ts`](../../../../tests/repo/budget/debt-ceiling.spec.ts#L331-L335)** 的 `COVERAGE_FLOOR_MINIMUMS` 总和断言。
   - 归档 **28 篇 R2 施工/拆分/覆盖率日志 Note**（`docs=false, inNotes=1`，零 `docs/` 断链；活跃 `notes/implemented/` **296 → ~268**，修正原“~79→≤180”乐观估算）；`notes-format.ts` 扩展收据正则前须收窄边界避开 `74.5KB → 40.8KB` / `0.109s` 误报。
   - `handbook-budget.ts` 的 `PERSONA_MAX_BYTES = 2_958` 替换为带合理 headroom 的天花板，解锁 CEO / VP-Eng 正向瘦身与改错。
-  - **门禁合并（58 → 57）**：`link-debt.ts`（`179.6ms`, `moved 0 / live 0`）折入 `md-links.ts`（`1086.7ms`）；**保留 `spec-duplicates.ts`**（[`.jscpd.json`](../../../.jscpd.json) ignore `**/tests/**`）。
-  - **安装手册解耦**：去掉头表 `| 校验（sha256） |` 与 `| 打包日期 |`（附录已有 `.sha256` 校验命令），**同 diff 同步 [`install-manual.spec.ts`](../../../tests/repo/release/install-manual.spec.ts#L29-L34)**。
+  - **门禁合并（58 → 57）**：`link-debt.ts`（`179.6ms`, `moved 0 / live 0`）折入 `md-links.ts`（`1086.7ms`）；**保留 `spec-duplicates.ts`**（[`.jscpd.json`](../../../../.jscpd.json) ignore `**/tests/**`）。
+  - **安装手册解耦**：去掉头表 `| 校验（sha256） |` 与 `| 打包日期 |`（附录已有 `.sha256` 校验命令），**同 diff 同步 [`install-manual.spec.ts`](../../../../tests/repo/release/install-manual.spec.ts#L29-L34)**。
 - **Out of Scope**：严守全部 7 份 `notes/rejected/` 护栏（不建中心 Note `INDEX.md`、不机械删 `src/` `BUG-NNN`、不加第 59 门）。
 
 ### P2 · 4 道真深 Seam 关掉缺陷水龙头（**A 级原型已证**）
 
 - **Desired**：
-  - `defineCompanyHostTool` + `HOST_TOOL_TIERS`（与 P0 同源）+ [`host-composition.spec.ts`](../../../tests/host/index/host-composition.spec.ts) 全工具覆盖与活消费方断言；补齐 `/cultivation`、`/deliverables`、`/req`、`/prd`、`/delivery` 对称命令 codec。
+  - `defineCompanyHostTool` + `HOST_TOOL_TIERS`（与 P0 同源）+ [`host-composition.spec.ts`](../../../../tests/host/index/host-composition.spec.ts) 全工具覆盖与活消费方断言；补齐 `/cultivation`、`/deliverables`、`/req`、`/prd`、`/delivery` 对称命令 codec。
   - `src/lib/` 引入共享 Zod 边界 Schema（`meta.md`、`motion-ledger`、`hub-store`、`collaboration-inbox`、`session-pulse`、`cultivation-record` 与统一需求 ID）。
   - 抽出无头 `CompanyHqController` 状态机（收口 61 hooks）；`locales.{zh,en}.ts` `{param}` 编译期类型校验保留为预防加固（实测现行 `0/713` 不匹配）。
-  - **真 `Replace, don't layer` 标杆**：启用 `checks/lib/bug-graduation.json`（EXP-4 已证 `0→3` 过 `guard-red-record`、`coverageReport` **126ms**），用零依赖 **`mulberry32`** 属性不变量 + `SlotTestRuntime` 旅程替换 7,347L `company-hq.spec*`（并清理 [`company-hq.spec.ts`](../../../tests/client/ux/company-hq.spec.ts#L23-L25) 残留重复负例注释与跳过已由 `hq-state-machine.spec.ts:151` 守住的 `BUG-1212`）。
+  - **真 `Replace, don't layer` 标杆**：启用 `checks/lib/bug-graduation.json`（EXP-4 已证 `0→3` 过 `guard-red-record`、`coverageReport` **126ms**），用零依赖 **`mulberry32`** 属性不变量 + `SlotTestRuntime` 旅程替换 7,347L `company-hq.spec*`（并清理 [`company-hq.spec.ts`](../../../../tests/client/ux/company-hq.spec.ts#L23-L25) 残留重复负例注释与跳过已由 `hq-state-machine.spec.ts:151` 守住的 `BUG-1212`）。
 
 ### P3 · 产品智能体运行态与评测金字塔（**P3a A 级已证；P3b 待 Wave 0 超时 trace**）
 
@@ -56,7 +56,7 @@ intent: 给出经过独立 worktree 原型证伪后的可执行蓝图，把已�
 
 原定 4 项证伪实验已全部跑完并清理临时 worktree，详见 [2026-12-29-empirical-falsification-and-prototypes.md](2026-12-29-empirical-falsification-and-prototypes.md)：
 
-1. **EXP-1（CEO 单跑诊断）**：中英文均在 `240s` 超时（`nodes=2 turns=2 steps=29/37 toolCalls=51/70`），抓出 [`sdk-eval-driver.ts`](../../../tools/drivers/sdk-eval-driver.ts#L709-L711) `finally` 删除 `trialRoot` 致盲根因 → 插入 Wave 0。
+1. **EXP-1（CEO 单跑诊断）**：中英文均在 `240s` 超时（`nodes=2 turns=2 steps=29/37 toolCalls=51/70`），抓出 [`sdk-eval-driver.ts`](../../../../tools/drivers/sdk-eval-driver.ts#L709-L711) `finally` 删除 `trialRoot` 致盲根因 → 插入 Wave 0。
 2. **EXP-2a/b/c（治理原型）**：域地板带测无假红 / 去测真红（抓出 `debt-ceiling.spec.ts` 同步点）；修正 Note 清扫为 **28 篇 R2 日志（296→~268）**；证实 `spec-duplicates.ts` 必须保留、`link-debt → md-links` 可并成 **57 门**（抓出 `install-manual.spec.ts` 同步点）。
 3. **EXP-3（工具工厂与 `init_motion`）**：未改 HEAD **5/5 红** → 原型 `defineCompanyHostTool` + `HOST_TOOL_TIERS` **33/33 绿（1.52s）**（抓出 `init-motion-tool.spec.ts:73` 非法入参）。
 4. **EXP-4（`Replace, don't layer` + `bug-graduation`）**：零依赖 `mulberry32` 替换单文件 **490L→127L（−74.1%）**、`28→0` `vi.fn`、`30→0` `[data-*]`、变异 **2ms 真红**、`guard-red-record` PASS（`3 条 graduation`）、`coverageReport` **126ms**。

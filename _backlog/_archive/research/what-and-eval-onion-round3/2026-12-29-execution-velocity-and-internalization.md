@@ -24,7 +24,7 @@ intent: 正面回答用户「思考清楚如何动手速度快」与「重要经
 
 ### V3 · 三档反馈环纪律（<3s 内环 vs ~15s 切片环 vs 波末全量）
 
-仓库 [`checks/run-gates.ts`](../../../checks/run-gates.ts) 第 34 行早已提供单门重跑参数 `--only <id> --fail-fast`，二轮却几乎全程裸跑全量：
+仓库 [`checks/run-gates.ts`](../../../../checks/run-gates.ts) 第 34 行早已提供单门重跑参数 `--only <id> --fail-fast`，二轮却几乎全程裸跑全量：
 
 | 档位 | 触发时机 | 命令组合 | 目标耗时 |
 |---|---|---|---|
@@ -55,12 +55,12 @@ intent: 正面回答用户「思考清楚如何动手速度快」与「重要经
 
 | # | 要永久消灭的复发失败 | 内化落点（单一 owner） | 强制层级 |
 |---|---|---|---|
-| **I1** | 新宿主工具漏防线（`init_motion` 绕过 read-only/写闸/工作区根/`tool-diet`）或注册后零调用（`validate_deliverable` / `verifier-layer1`） | `defineCompanyHostTool`（必填 `tier`，编译期强绑 `tool-diet` + 内置 5 道防线）；扩展 [`host-composition.spec.ts`](../../../tests/host/index/host-composition.spec.ts) 断言全部注册工具显式入 `tool-diet` 且具活消费方 | 编译期 + 契约族测试 |
-| **I2** | 逐文件覆盖率棘轮倒逼把私有 helper 导出成新模块（`error-text.ts`）或复制 `*-waveN` 拆测 | `checks/lib/coverage-baseline.ts` 升级为域/公开 Seam 地板 + 安全红线文件地板；[`CODING_STANDARDS.md`](../../../CODING_STANDARDS.md) §4 补反例条款 | 棘轮重塑 + 审查准则 |
-| **I3** | 以行数/文件数当代理 KPI 诱导 997L 压线与 `srcIn=1` 浅拆 | `_backlog/issues/README.md` 与 [`docs/policy.md`](../../../docs/policy.md) §P1 `/goal` 段明文禁裸行数/文件数代理 KPI；[`CODING_STANDARDS.md`](../../../CODING_STANDARDS.md) §1 加“单消费者浅抽离必过 Deletion Test” | 模板/政策 + 审查准则 |
-| **I4** | 每切片 1 Note 制造施工日记通胀，且 `notes-format` 漏拦 `77 绿` / `5239 / 467 files` | 收紧 [`docs/guides/dev-loop.md`](../../../docs/guides/dev-loop.md) 与 `.agents/skills/agent-note-definition/SKILL.md`（纯重构/拆并/补覆盖禁建 Note）；增强 [`notes-format.ts`](../../../checks/gates/notes-format.ts) 检出变体计数收据（须收窄边界避开 `74.5KB → 40.8KB` / `0.109s` 误报，见 EXP-2b） | 门禁 + 操作规范 |
-| **I5** | 全程盲跑全量慢环、无原型硬提审、LLM 改动直接上 15 分钟全链路 | [`docs/guides/dev-loop.md`](../../../docs/guides/dev-loop.md) §2 固化 V3 三档反馈环与 V2 先原型后审；沉淀常驻 Tier-A 原子 LLM 评测脚手架 | 操作手册 + 常驻评测基建 |
-| **I6** | T0 persona 0B 余量死锁、T0↔Skill 内战、评测与手册对 `motion-ledger.md` 互相打架 | [`docs/contracts/presets.md`](../../../docs/contracts/presets.md) 固化“文书/校验/收口簿记归宿主 Layer 1，T0/Skill 只留判断与边界、零内战”；[`handbook-budget.ts`](../../../checks/gates/handbook-budget.ts) 改合理天花板；统一 `cases.json` 与手册台账契约 | 产品合同 + 门禁 + 评测源 |
+| **I1** | 新宿主工具漏防线（`init_motion` 绕过 read-only/写闸/工作区根/`tool-diet`）或注册后零调用（`validate_deliverable` / `verifier-layer1`） | `defineCompanyHostTool`（必填 `tier`，编译期强绑 `tool-diet` + 内置 5 道防线）；扩展 [`host-composition.spec.ts`](../../../../tests/host/index/host-composition.spec.ts) 断言全部注册工具显式入 `tool-diet` 且具活消费方 | 编译期 + 契约族测试 |
+| **I2** | 逐文件覆盖率棘轮倒逼把私有 helper 导出成新模块（`error-text.ts`）或复制 `*-waveN` 拆测 | `checks/lib/coverage-baseline.ts` 升级为域/公开 Seam 地板 + 安全红线文件地板；[`CODING_STANDARDS.md`](../../../../CODING_STANDARDS.md) §4 补反例条款 | 棘轮重塑 + 审查准则 |
+| **I3** | 以行数/文件数当代理 KPI 诱导 997L 压线与 `srcIn=1` 浅拆 | `_backlog/issues/README.md` 与 [`docs/policy.md`](../../../../docs/policy.md) §P1 `/goal` 段明文禁裸行数/文件数代理 KPI；[`CODING_STANDARDS.md`](../../../../CODING_STANDARDS.md) §1 加“单消费者浅抽离必过 Deletion Test” | 模板/政策 + 审查准则 |
+| **I4** | 每切片 1 Note 制造施工日记通胀，且 `notes-format` 漏拦 `77 绿` / `5239 / 467 files` | 收紧 [`docs/guides/dev-loop.md`](../../../../docs/guides/dev-loop.md) 与 `.agents/skills/agent-note-definition/SKILL.md`（纯重构/拆并/补覆盖禁建 Note）；增强 [`notes-format.ts`](../../../../checks/gates/notes-format.ts) 检出变体计数收据（须收窄边界避开 `74.5KB → 40.8KB` / `0.109s` 误报，见 EXP-2b） | 门禁 + 操作规范 |
+| **I5** | 全程盲跑全量慢环、无原型硬提审、LLM 改动直接上 15 分钟全链路 | [`docs/guides/dev-loop.md`](../../../../docs/guides/dev-loop.md) §2 固化 V3 三档反馈环与 V2 先原型后审；沉淀常驻 Tier-A 原子 LLM 评测脚手架 | 操作手册 + 常驻评测基建 |
+| **I6** | T0 persona 0B 余量死锁、T0↔Skill 内战、评测与手册对 `motion-ledger.md` 互相打架 | [`docs/contracts/presets.md`](../../../../docs/contracts/presets.md) 固化“文书/校验/收口簿记归宿主 Layer 1，T0/Skill 只留判断与边界、零内战”；[`handbook-budget.ts`](../../../../checks/gates/handbook-budget.ts) 改合理天花板；统一 `cases.json` 与手册台账契约 | 产品合同 + 门禁 + 评测源 |
 
 ## 预期净收益与反退化检验
 

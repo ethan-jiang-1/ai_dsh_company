@@ -1,13 +1,13 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-29
 ---
 
 # 推敲：R3 Wave 0 — 统一宿主工具工厂（`defineCompanyHostTool`）与评测超时留证
 
-> 立卡：2026-12-29 ｜ 状态：待落地 ｜ 类型：Task ｜ 毕业：做 ｜ 可关闭：否
+> 立卡：2026-12-29 ｜ 状态：已结 ｜ 类型：Task ｜ 毕业：做 ｜ 可关闭：是 ｜ 审查：agent（并行双轴独立只读盲审 Standards+Spec；Spec BLOCKER=0，Standards 2 处已修绿）
 >
-> **结论/去向**：note — `notes/implemented/architecture/2026-12-29-r3-host-tool-factory-and-trace.md`
+> **结论/去向**：note — [implemented Note](../../../notes/implemented/architecture/2026-12-29-r3-host-tool-factory-and-trace.md)
 
 **问题与期望结果：** 二轮新增的 `init_motion` 与 `validate_deliverable` 漏入 `tool-diet.ts`，且 `init_motion` 绕过沙箱 read-only、写闸、工作区根解析、`workingDirectory` 与 `layers` 校验，导致只读预设可写盘；同时 `sdk-eval-driver.ts` 超时抛出时销毁 `trialRoot`，使 CEO 240s 超时零时间线留存。期望落地单一宿主工具工厂与 `HOST_TOOL_TIERS`，并给评测驱动补失败/超时时间线留存且抓回 1 次真实 CEO trace。
 **当前情况：** EXP-3 已在临时 worktree 验证未改 HEAD 5/5 红、原型 33/33 绿，并抓出 `tests/host/commands/init-motion-tool.spec.ts:73` 自带非法 `layers: ['L1', 'L2']`；EXP-1 证实中英文单跑均在 `240s` 超时（`steps=29/37 toolCalls=51/70`）且 `finally` 删掉 `trialRoot`。
@@ -41,8 +41,8 @@ opened: 2026-12-29
 
 ## 落地证据
 
-- 改了哪些系统面（路径）：待实施回填。
-- 实跑命令与结果：`pnpm exec vitest run tests/host/commands/init-motion-tool.spec.ts tests/host/index/host-composition.spec.ts`（待实施回填真实输出与 commit SHA）。
+- 改了哪些系统面（路径）：`packages/company-pack/src/host/shared/company-host-tool.ts`、`packages/company-pack/src/host/delegation/tool-diet.ts`、`packages/company-pack/src/host/commands/{init-motion-tool,validate-deliverable-tool}.ts`、`packages/company-pack/src/index.ts`、`tools/lib/eval/failure-trace.ts`、`tools/drivers/sdk-eval-driver.ts`、`checks/gates/cordis-health.ts`、`docs/contracts/host-and-lib.md`、`tests/host/{commands/init-motion-tool,index/host-composition,shared/company-host-tool}.spec.ts`、`tests/tools/sdk-eval-driver-trace.spec.ts`（commits `8e277573`、`7db50ca6`、`1752607e`）。
+- 实跑命令与结果：Wave 0B 抓回真实脱敏 CEO 超时 trace（`runtime/reports/eval/timeout-traces/2026-12-29T07-25-49-558Z-ceo-no-ghostwriting-cmo-en-t0.json`：`240s` 超时，`nodes=2 turns=4 steps=34 toolCalls=62 toolErrors=2 inTok=65711 outTok=29741 cacheHitRate=0.945`）；盲审修复后 `vitest` 针对性回归（含 `company-host-tool.spec.ts`）、`pnpm typecheck`、`pnpm lint`、`pnpm dup` 与 `pnpm verify --only md-links,cordis-health` 全绿；`company-host-tool.ts` 已按安全关键文件单钉入 v2 覆盖率基线（`98.36/94.38`）。
 
 ## 关闭条件
 
