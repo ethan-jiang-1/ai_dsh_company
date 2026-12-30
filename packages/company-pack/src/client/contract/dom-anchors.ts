@@ -283,3 +283,8 @@ export function conversationPanes(doc: Document): HTMLElement[] {
 export function markedConversationPanes(doc: Document): HTMLElement[] {
   return elementsInDocument<HTMLElement>(doc, `[${UPSTREAM_DOM_ANCHORS.conversationContent}][data-company-role]`)
 }
+
+/** 文档内是否存在打开的浮层（菜单/弹窗/告警框），供全局键盘快捷键让行。 */
+export function hasOpenOverlaySurface(doc: Document): boolean {
+  return elementInDocument(doc, '[role="menu"], [role="dialog"], [role="alertdialog"]') !== null
+}

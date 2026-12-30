@@ -258,7 +258,7 @@ describe('Review 02 · HQ whole-screen information architecture', () => {
     }
   })
 
-  it('registers four sidebar entries + four main panels in order, one trailing badge, and a per-panel section', async () => {
+  it('registers three top sidebar entries, one bottom-left footer archive entry, four main panels, and one trailing badge', async () => {
     const harness = await createCompanySlotRuntime('zh')
     try {
       const selectPanel = vi.fn()
@@ -273,6 +273,7 @@ describe('Review 02 · HQ whole-screen information architecture', () => {
       await declareTestSlots(harness.runtime, {
         'sidebar.panellist': { kind: 'list', scope: 'root' },
         'sidebar.panellist.trailing': { kind: 'list', scope: 'root' },
+        'sidebar.footer.action': { kind: 'list', scope: 'root' },
         main: { kind: 'keyed', scope: 'root' },
         'shell.overlay': { kind: 'list', scope: 'root' },
       })
@@ -291,17 +292,18 @@ describe('Review 02 · HQ whole-screen information architecture', () => {
       const nav = harness.slotEntries('sidebar.panellist')
       expect(nav.map(entry => entry.options.id)).toEqual([
         COMPANY_HQ_PANEL_ID,
-        COMPANY_HQ_ARCHIVE_PANEL_ID,
         COMPANY_HQ_ROLES_PANEL_ID,
         COMPANY_HQ_CHARTER_PANEL_ID,
       ])
-      expect(nav.map(entry => entry.options.order)).toEqual([20, 21, 22, 23])
+      expect(nav.map(entry => entry.options.order)).toEqual([20, 21, 22])
       expect(nav.map(entry => entry.options.label?.())).toEqual([
         zh['hq.panel'],
-        zh['hq.panel.archive'],
         zh['hq.panel.roles'],
         zh['hq.panel.charter'],
       ])
+      const footer = harness.slotEntries('sidebar.footer.action')
+      expect(footer.map(entry => entry.options.id)).toEqual([COMPANY_HQ_ARCHIVE_PANEL_ID])
+      expect(footer.map(entry => entry.options.order)).toEqual([20])
 
       const mains = harness.slotEntries('main').filter(entry => typeof entry.options.key === 'string' && entry.options.key.startsWith('dsh-company-pack/'))
       expect(mains.map(entry => entry.options.key)).toEqual([

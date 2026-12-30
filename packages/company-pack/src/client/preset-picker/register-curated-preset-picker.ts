@@ -151,13 +151,21 @@ export function createPresetDisplayResolver(
   }
 }
 
+export interface DefaultRoleBridge {
+  readonly publish: (defaultId: string) => void
+  readonly bindMakeDefault: (fn: ((id: string) => Promise<void>) | undefined) => void
+}
+
 /**
  * Mount the curated preset picker into DSH's official preset slots using `priority: -1`.
  */
 export function registerCuratedPresetPicker(
   ctx: ClientContext,
   config: CuratedPresetPickerConfig = COMPANY_PRESET_PICKER_CONFIG,
-  options?: { readonly onComposedError?: (error: unknown, sessionId: string) => void },
+  options?: {
+    readonly onComposedError?: (error: unknown, sessionId: string) => void
+    readonly defaultRoleBridge?: DefaultRoleBridge | undefined
+  },
 ): void {
   ctx.inject(['slots', 'sessions', 'remote', 'remote.agentPresets'], (scoped) => {
     const t = scoped.locale.bind(COMPANY_NS) as CompanyT
@@ -329,6 +337,27 @@ export function registerCuratedPresetPicker(
         },
         CuratedDefaultRoleSelect,
       )
+
+      const bridge = options?.defaultRoleBridge
+      if (bridge !== undefined) {
+        const makeDefault = async (id: string): Promise<void> => {
+          await settingsController.makeDefault(id, captureBlankSessionSync())
+        }
+        scoped.effect(() => {
+          const syncDefault = (): void => {
+            bridge.publish(settingsController.store.getSnapshot().defaultId)
+          }
+          bridge.bindMakeDefault(makeDefault)
+          syncDefault()
+          void settingsController.load()
+          const stop = settingsController.store.subscribe(syncDefault)
+          return () => {
+            stop()
+            bridge.bindMakeDefault(undefined)
+            bridge.publish('')
+          }
+        }, 'company-preset-picker: default-role bridge')
+      }
     }
   })
 }

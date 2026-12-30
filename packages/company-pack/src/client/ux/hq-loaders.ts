@@ -33,6 +33,7 @@ import {
   COLLABORATION_PULSE_READ_LIMIT,
   INTERFACE_CARD_READ_LIMIT,
 } from '../contract/read-limits.ts'
+import { isSafeCultivationToken } from '../../lib/commands/cultivation-command-codec.ts'
 import { encodeSettingsCommand } from '../../lib/commands/company-settings-codec.ts'
 import { encodeDeliverablesCommand } from '../../lib/commands/deliverables-command-codec.ts'
 import type { CompanyT } from '../locales.ts'
@@ -40,6 +41,7 @@ import {
   adoptLine,
   CULTIVATION_CHANGED_EVENT,
   dutyCorrectLine,
+  parseEnactedSlug,
   rejectLine,
   resolveDraftProblem,
   revokeLine,
@@ -597,17 +599,56 @@ export function useHqActionControllers({
     setters.setInterfaceRefreshTick(v => v + 1)
   }, [bucketAction, bucketBusyKey, primaryId, runBucketAction, setters, t])
 
-  const handleSuggestionAdopt = useCallback(async (recordId: string): Promise<void> => {
+  const handleSuggestionAdopt = useCallback(async (recordId: string, targetRole?: string): Promise<void> => {
     const target = resolveBucketActionTarget({ mode: viewerMode, selfSessionId, primaryId })
     if (!target.ok) { setters.setBucketFeedback(t('toast.cultivationNeedSession'), { tone: 'error', scope: 'overview' }); return }
     const lang = t('meta.language') === 'en' ? 'en' : 'zh'
-    const draft = adoptLine(recordId, lang)
+    const draft = adoptLine(recordId, lang, targetRole)
     if (!draft.ok) { setters.setBucketFeedback(resolveDraftProblem(draft.problem, lang), { tone: 'error', scope: 'overview' }); return }
     const outcome = await runBucketAction(`adopt:${recordId}`, draft.line, target.sessionId)
     if (outcome === undefined) return
     setters.setBucketFeedback(outcome.text, { tone: outcome.ok ? 'info' : 'error', scope: 'overview' })
-    if (outcome.ok) setters.setInterfaceRefreshTick(v => v + 1)
-  }, [primaryId, runBucketAction, selfSessionId, setters, t, viewerMode])
+    if (!outcome.ok) return
+    setters.setInterfaceRefreshTick(v => v + 1)
+    if (toastSource === undefined) return
+    const defaultAdoptSlug = `method-${recordId}`
+    const adoptedSlug = parseEnactedSlug(outcome.text) ?? (isSafeCultivationToken(defaultAdoptSlug) ? defaultAdoptSlug : null)
+    let undoing = false
+    const toastSeq = toastSource.notify(outcome.text, {
+      tone: 'success',
+      holdMs: 8000,
+      ...(adoptedSlug === null ? {} : {
+        actions: [{
+          label: t('coaching.undo'),
+          prefix: ' · ',
+          onClick: () => {
+            if (undoing) return
+            undoing = true
+            toastSource.dismiss(toastSeq)
+            const undoDraft = revokeLine(adoptedSlug, targetRole, lang)
+            if (!undoDraft.ok) {
+              undoing = false
+              toastSource.notify(t('coaching.undoFailed', { message: resolveDraftProblem(undoDraft.problem, lang) }))
+              return
+            }
+            void cultivationActions(target.sessionId).run(undoDraft.line).then((revoked) => {
+              if (revoked.ok) {
+                if (typeof window === 'undefined') refreshRules()
+                setters.setInterfaceRefreshTick(v => v + 1)
+                toastSource.notify(t('coaching.undoneToast'), 'success')
+              } else {
+                undoing = false
+                toastSource.notify(t('coaching.undoFailed', { message: revoked.text }))
+              }
+            }).catch((error: unknown) => {
+              undoing = false
+              toastSource.notify(t('coaching.undoFailed', { message: error instanceof Error ? error.message : String(error) }))
+            })
+          },
+        }],
+      }),
+    })
+  }, [cultivationActions, primaryId, refreshRules, runBucketAction, selfSessionId, setters, t, toastSource, viewerMode])
 
   const handleSuggestionReject = useCallback(async (recordId: string): Promise<void> => {
     if (bucketBusyRef.current || bucketBusyKey !== null) return

@@ -4,7 +4,7 @@ import { act, createElement, type ComponentProps, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { vi } from 'vitest'
 import { type CompanyKey, type CompanyT } from '../../../packages/company-pack/src/client/locales.ts'
-import { CompanyHqIcon, CompanyHqPage, HqCultivationConversationSlot } from '../../../packages/company-pack/src/client/ux/company-hq.tsx'
+import { CompanyHqIcon, CompanyHqPage, HqArchiveFooterAction, HqCultivationConversationSlot } from '../../../packages/company-pack/src/client/ux/company-hq.tsx'
 import { cultivationCopyFor } from '../../../packages/company-pack/src/client/contract/cultivation-actions.ts'
 import { CultivationBoard } from '../../../packages/company-pack/src/client/cultivation/CultivationBoard.tsx'
 import { StrategyPanel } from '../../../packages/company-pack/src/client/startup/StrategyPanel.tsx'
@@ -22,6 +22,7 @@ export const makeT = (dict: Record<CompanyKey, string>): CompanyT =>
   }) as CompanyT
 
 export type HqIconProps = ComponentProps<typeof CompanyHqIcon>
+export type HqFooterProps = ComponentProps<typeof HqArchiveFooterAction>
 export type HqPageProps = ComponentProps<typeof CompanyHqPage>
 export type HqSlotProps = ComponentProps<typeof HqCultivationConversationSlot>
 export type HqLooseKeys =
@@ -40,6 +41,9 @@ export type HqLooseKeys =
 export type HqPageTestInput = { [K in keyof HqPageProps]?: K extends HqLooseKeys ? unknown : HqPageProps[K] }
 export const HQ_VIEWS = { CultivationBoard, StrategyPanel, DeliverablesTab, LedgerTab }
 export const hqIconProps = (p: Partial<HqIconProps>): HqIconProps => p as HqIconProps
+export const hqFooterProps = (p: Partial<Omit<HqFooterProps, 'usePanelInfo'>> & {
+  readonly usePanelInfo?: unknown
+}): HqFooterProps => p as HqFooterProps
 export const hqPageProps = (p: HqPageTestInput): HqPageProps => ({
   usePanelInfo: (selector: (state: { readonly activePanelId: null }) => unknown) => selector({ activePanelId: null }),
   useCompanyScope: (selector: (value: null) => unknown) => selector(null),

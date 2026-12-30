@@ -177,7 +177,8 @@ function companySlotCounts(slots: SlotsLike): Record<string, number> {
     userTextNode: countByKeys('conversation.user.text.node', [COMPANY_ROLE_RULE_ID, COMPANY_REQ_RULE_ID]),
     sessionHover: countByIds('sidebar.session.row.hover', [SESSION_PULSE_HOVER_ID]),
     sessionMenu: countByIds('sidebar.workspaces.session.menu.item', [SESSION_HQ_MENU_ID, SESSION_CULTIVATE_MENU_ID]),
-    hqNav: countByIds('sidebar.panellist', [COMPANY_HQ_PANEL_ID, COMPANY_HQ_ARCHIVE_PANEL_ID, COMPANY_HQ_ROLES_PANEL_ID, COMPANY_HQ_CHARTER_PANEL_ID]),
+    hqNav: countByIds('sidebar.panellist', [COMPANY_HQ_PANEL_ID, COMPANY_HQ_ROLES_PANEL_ID, COMPANY_HQ_CHARTER_PANEL_ID]),
+    hqFooterArchive: countByIds('sidebar.footer.action', [COMPANY_HQ_ARCHIVE_PANEL_ID]),
     hqMain: countByKeys('main', [COMPANY_HQ_PANEL_ID, COMPANY_HQ_ARCHIVE_PANEL_ID, COMPANY_HQ_ROLES_PANEL_ID, COMPANY_HQ_CHARTER_PANEL_ID]),
     hqTrailing: countByIds('sidebar.panellist.trailing', [COMPANY_HQ_PANEL_ID]),
     turnTail: countByIds('conversation.chat.turnTail', [COMPANY_TURN_TAIL_ID]),
@@ -293,7 +294,8 @@ describe('company client runtime surface, HMR unload/reload, and scoped dependen
     expect(beforeTabs).toEqual(['dsh-company-pack/ops', 'dsh-company-pack/archive', MOTION_TAB_ID, ROLE_TAB_ID])
     expect(beforeCounts.userTextNode).toBe(2)
     expect(beforeCounts.sessionMenu).toBe(1)
-    expect(beforeCounts.hqNav).toBe(4)
+    expect(beforeCounts.hqNav).toBe(3)
+    expect(beforeCounts.hqFooterArchive).toBe(1)
     expect(beforeCounts.hqMain).toBe(4)
     expect(beforeCounts.hqTrailing).toBe(1)
     expect(beforeCounts.heroBrandMark).toBe(1)

@@ -35,17 +35,18 @@ import { createCompanyToastSource, type CompanyToastSource } from './company-toa
 import type { InlineCoachingRequest, InlineCoachingStore } from './inline-coaching-overlay.tsx'
 import { companyMotionAddress, companyRoleAddress } from '../contract/resource-addresses.ts'
 import { asAttentionObservable } from './register-s1-ux.ts'
+import { makeMotionResourceReaders } from './company-resources-plumbing.tsx'
 import {
   COMPANY_HQ_ARCHIVE_PANEL_ID,
   COMPANY_HQ_CHARTER_PANEL_ID,
   COMPANY_HQ_CULTIVATION_SLOT,
   COMPANY_HQ_PANEL_ID,
   COMPANY_HQ_ROLES_PANEL_ID,
-  CompanyArchiveIcon,
   CompanyCharterIcon,
   CompanyHqIcon,
   CompanyHqPage,
   CompanyRolesIcon,
+  HqArchiveFooterAction,
   HqSidebarCount,
   createHqSectionStore,
   HqCultivationConversationSlot,
@@ -75,6 +76,9 @@ export interface WaveS3Deps {
   readonly sharePageHistory?: ((raw: SessionPageFace) => SessionPageFace) | undefined
   /** 可选：共享 `createMergedAttentionObservable` 的跨会话历史扫描快照与边界（避免 HQ 冷启动双扫）。 */
   readonly sharedHistory?: ObservableSnapshot<SharedHistorySnapshot> | undefined
+  /** 可选：来自 curated preset picker 的默认角色单源快照与写回调（供角色卡片标「默认」与单页一键设为默认）。 */
+  readonly defaultRoleStore?: ObservableSnapshot<string> | undefined
+  readonly makeDefaultRole?: ((id: string) => Promise<void>) | undefined
 }
 
 export interface WaveS3Handle {
@@ -208,18 +212,8 @@ export function registerWaveS3Ux(ctx: ClientContext, deps: WaveS3Deps): WaveS3Ha
         slotRegistry,
         {
           name: 'sidebar.panellist',
-          id: COMPANY_HQ_ARCHIVE_PANEL_ID,
-          order: 21,
-          label: () => t('hq.panel.archive'),
-        },
-        CompanyArchiveIcon,
-      )
-      registerCompanySlot(
-        slotRegistry,
-        {
-          name: 'sidebar.panellist',
           id: COMPANY_HQ_ROLES_PANEL_ID,
-          order: 22,
+          order: 21,
           label: () => t('hq.panel.roles'),
         },
         CompanyRolesIcon,
@@ -229,10 +223,29 @@ export function registerWaveS3Ux(ctx: ClientContext, deps: WaveS3Deps): WaveS3Ha
         {
           name: 'sidebar.panellist',
           id: COMPANY_HQ_CHARTER_PANEL_ID,
-          order: 23,
+          order: 22,
           label: () => t('hq.panel.charter'),
         },
         CompanyCharterIcon,
+      )
+
+      // 2026-12-31 (hq-full-screen-ux): Archive holds historical deliverables & ledger,
+      // so it lives in the quiet bottom-left footer right above Settings rather than the top rail.
+      registerCompanySlot(
+        slotRegistry,
+        {
+          name: 'sidebar.footer.action',
+          id: COMPANY_HQ_ARCHIVE_PANEL_ID,
+          order: 20,
+          label: () => t('hq.panel.archive'),
+          inject: () => ({
+            selectArchive: () => {
+              hqSectionStore.select('ledger')
+              scoped.layout.selectPanel(COMPANY_HQ_ARCHIVE_PANEL_ID)
+            },
+          }),
+        },
+        HqArchiveFooterAction,
       )
 
       registerCompanySlot(
@@ -245,6 +258,12 @@ export function registerWaveS3Ux(ctx: ClientContext, deps: WaveS3Deps): WaveS3Ha
         HqSidebarCount,
       )
 
+      const motionReaders = makeMotionResourceReaders(scoped.remote.workspaceFiles, leadOf)
+      const emptyDefaultRoleStore: ObservableSnapshot<string> = {
+        getSnapshot: () => '',
+        subscribe: () => () => {},
+      }
+
       const mainPanelInjectFields = () => ({
         hooks: {
           hqSection: hqSectionStore.store,
@@ -252,6 +271,7 @@ export function registerWaveS3Ux(ctx: ClientContext, deps: WaveS3Deps): WaveS3Ha
           hqFocus: hqSectionStore.focusTarget,
           attentionItems: attentionObservable,
           companyScope: hqSectionStore.companyScope,
+          defaultRole: deps.defaultRoleStore ?? emptyDefaultRoleStore,
         },
         selectSection: (next: HqSection) => {
           hqSectionStore.select(next)
@@ -341,6 +361,10 @@ export function registerWaveS3Ux(ctx: ClientContext, deps: WaveS3Deps): WaveS3Ha
         readCatalog,
         readCompanyDoc,
         readPolicyLines,
+        listMotionDrafts: motionReaders.listDrafts,
+        readMotionPreview: motionReaders.readFilePreview,
+        readMotionFinalFull: motionReaders.readFinalFull,
+        ...(deps.makeDefaultRole === undefined ? {} : { makeDefaultRole: deps.makeDefaultRole }),
         readWorkspaceFile: (sessionId: SessionId, path: string, limit: number, signal: AbortSignal) =>
           readWorkspaceText(path, limit)(sessionId, signal),
         workspaceFileExists: (sessionId: SessionId, path: string, signal: AbortSignal) =>

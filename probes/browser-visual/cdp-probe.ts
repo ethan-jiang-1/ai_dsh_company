@@ -635,7 +635,7 @@ try {
   // 壳就绪：冷启动默认进梦之队总部时 composer 不在主区——HQ 或 composer 任一即可继续。
   const shellReady = await waitForCondition(
     'document.querySelector(\'[data-composer-input][contenteditable="true"]\') !== null'
-    + ' || document.querySelector(\'[data-hq-container="960"]\') !== null',
+    + ' || document.querySelector(\'[data-hq-container]\') !== null',
     20_000,
     200,
   )
@@ -643,14 +643,15 @@ try {
   if (shellReady) {
     await dismissOnboardingModals()
     const onHqOnly = await evaluate(`(() => {
-      const hq = document.querySelector('[data-hq-container="960"]') !== null;
+      const hq = document.querySelector('[data-hq-container]') !== null;
       const composer = document.querySelector('[data-composer-input][contenteditable="true"]') !== null;
       return hq && !composer;
     })()`) === true
     if (onHqOnly) {
       await evaluate(`(() => {
-        const back = [...document.querySelectorAll('button')].find(b => /返回对话|Back to chat/i.test(b.textContent ?? ''));
-        if (back !== undefined) back.click();
+        const back = document.querySelector('[data-hq-back]')
+          ?? [...document.querySelectorAll('button')].find(b => /返回对话|回到：|Back to/i.test(b.textContent ?? ''));
+        if (back instanceof HTMLElement) back.click();
       })()`)
     }
     composerReady = await waitForCondition(
@@ -729,17 +730,17 @@ try {
   verdict.brandPresent = await evaluate('/DSH (梦之队|Dream Team)/.test(document.body.innerText)') === true
 
   const ensureHqLanding = async (): Promise<boolean> => {
-    let visible = await waitForCondition('document.querySelector(\'[data-hq-container="960"]\') !== null', 4000, 80)
+    let visible = await waitForCondition('document.querySelector(\'[data-hq-container]\') !== null', 4000, 80)
     if (!visible) {
       await evaluate(`(() => {
         const direct = document.querySelector('button[aria-label="梦之队总部"], button[aria-label="Dream Team HQ"]');
         const btn = direct ?? [...document.querySelectorAll('button')].find(b => /梦之队总部|Dream Team HQ/.test((b.textContent ?? '') + ' ' + (b.getAttribute('aria-label') ?? '')));
         if (btn !== undefined && btn !== null) btn.click();
       })()`)
-      visible = await waitForCondition('document.querySelector(\'[data-hq-container="960"]\') !== null', 5000, 80)
+      visible = await waitForCondition('document.querySelector(\'[data-hq-container]\') !== null', 5000, 80)
     }
     const hasOverview = await evaluate(
-      'document.querySelector(\'[data-hq-space="briefing"]\') !== null && /需要你拍板|Needs your decision|Decisions needed/i.test(document.body.innerText)',
+      'document.querySelector(\'[data-hq-space="briefing"]\') !== null && (document.querySelector(\'[data-hq-dispatch-bar]\') !== null || /需要你拍板|待拍板|Needs your decision|Decisions needed|waiting on you/i.test(document.body.innerText))',
     ) === true
     return visible && hasOverview
   }
@@ -801,8 +802,9 @@ try {
       verdict.tabFailures.push('hq-landing: 梦之队总部总览未就绪')
     }
     await evaluate(`(() => {
-      const back = [...document.querySelectorAll('button')].find(b => /返回对话|Back to chat/i.test(b.textContent ?? ''));
-      if (back !== undefined) back.click();
+      const back = document.querySelector('[data-hq-back]')
+        ?? [...document.querySelectorAll('button')].find(b => /返回对话|回到：|Back to/i.test(b.textContent ?? ''));
+      if (back instanceof HTMLElement) back.click();
     })()`)
     await waitForCondition('document.querySelector(\'[data-composer-input][contenteditable="true"]\') !== null', 4000, 80)
     // 右栏全部公司页签：guide 清点 → 逐个开（Start-chip 回切——开一个页签后 guide 列表被
@@ -1088,16 +1090,17 @@ try {
         btn.click();
         return true;
       })()`) === true
-      if (clicked) await waitForCondition('document.querySelector(\'[data-hq-container="960"]\') !== null', 2000, 80)
+      if (clicked) await waitForCondition('document.querySelector(\'[data-hq-container]\') !== null', 2000, 80)
       return clicked
     }
     const closeHq = async (): Promise<void> => {
       await evaluate(`(() => {
         const root = document.querySelector('[data-company-hq], [class$="wk-hq"], [class*="wk-hq "]') ?? document;
-        const back = [...root.querySelectorAll('button')].find(b => /返回对话|Back to chat/i.test(b.textContent ?? ''));
-        if (back !== undefined) back.click();
+        const back = root.querySelector('[data-hq-back]')
+          ?? [...root.querySelectorAll('button')].find(b => /返回对话|回到：|Back to/i.test(b.textContent ?? ''));
+        if (back instanceof HTMLElement) back.click();
       })()`)
-      await waitForCondition('document.querySelector(\'[data-hq-container="960"]\') === null && document.querySelector(\'[data-composer-input]\') !== null', 2000, 80)
+      await waitForCondition('document.querySelector(\'[data-hq-container]\') === null && document.querySelector(\'[data-composer-input]\') !== null', 2000, 80)
     }
     const measureShell = (): Promise<ShellMetrics | undefined> => evalAs<ShellMetrics | undefined>(`(() => {
       const vw = window.innerWidth;
@@ -1177,7 +1180,7 @@ try {
     const measureHq = (): Promise<HqMetrics | undefined> => evalAs<HqMetrics | undefined>(`(() => {
       const vw = window.innerWidth;
       const docOverflow = document.documentElement.scrollWidth > document.documentElement.clientWidth + 1;
-      const container = document.querySelector('[data-hq-container="960"]');
+      const container = document.querySelector('[data-hq-container]');
       const rect = container ? container.getBoundingClientRect() : null;
       const execCount = document.querySelectorAll('[data-hq-exec-card]').length;
       const starterCount = document.querySelectorAll('[data-hq-starter-card]').length;
@@ -1536,9 +1539,9 @@ try {
         await closeGetStarted()
         const hq = await measureHq()
         layoutChecks.push({ surface: 'hq', viewport: vp.label, theme, openedHq, ...hq })
-        if (!openedHq || hq?.hqPresent !== true) layoutFailures.push(`hq ${vp.label} ${theme}: missing [data-hq-container="960"]`)
+        if (!openedHq || hq?.hqPresent !== true) layoutFailures.push(`hq ${vp.label} ${theme}: missing [data-hq-container]`)
         if (hq?.docOverflow === true) layoutFailures.push(`hq ${vp.label} ${theme}: docOverflow`)
-        if ((hq?.containerWidth ?? 0) > 964) layoutFailures.push(`hq ${vp.label} ${theme}: containerWidth=${String(hq?.containerWidth)} > 964`)
+        if ((hq?.containerWidth ?? 0) > 1124) layoutFailures.push(`hq ${vp.label} ${theme}: containerWidth=${String(hq?.containerWidth)} > 1124`)
         // 2026-12-09：班子卡墙归「高管班子」页（hq-tabs-promise-vs-content）——首屏（要务）不得再有班子卡。
         if (hq?.execCount !== 0) layoutFailures.push(`hq ${vp.label} ${theme}: execCount=${String(hq?.execCount)} !== 0 (bench cards must live in the cultivation tab)`)
         if (hq?.starterCount !== 3) layoutFailures.push(`hq ${vp.label} ${theme}: starterCount=${String(hq?.starterCount)} !== 3`)
@@ -1734,6 +1737,19 @@ try {
             }
           }
 
+          // Review 02: Archive lives at bottom-left footer (`[data-hq-footer-archive]`) below the active top nav rail.
+          const footerArchivePlacement = await evalAs<{ readonly present: boolean; readonly belowTopNav: boolean } | undefined>(`(() => {
+            const hqBtn = document.querySelector('button[aria-label="梦之队总部"], button[aria-label="Dream Team HQ"]');
+            const archiveBtn = document.querySelector('[data-hq-footer-archive]');
+            if (!(hqBtn instanceof HTMLElement) || !(archiveBtn instanceof HTMLElement)) {
+              return { present: archiveBtn !== null, belowTopNav: false };
+            }
+            return { present: true, belowTopNav: archiveBtn.getBoundingClientRect().top > hqBtn.getBoundingClientRect().bottom + 40 };
+          })()`)
+          if (footerArchivePlacement?.present !== true || !footerArchivePlacement.belowTopNav) {
+            layoutFailures.push(`hq-entries ${theme}: footer [data-hq-footer-archive] missing or not placed at bottom-left footer`)
+          }
+
           layoutChecks.push({ surface: 'hq-entries', viewport: vp.label, theme, entries: entryAudit, cultivationComposerVisible })
           for (const entry of entryAudit) {
             if (!entry.hitOk) layoutFailures.push(`hq-entries ${theme} "${entry.label}": elementFromPoint hit-test failed`)
@@ -1851,7 +1867,7 @@ try {
       const openedMobileHq = await openHq()
       const mobileHq = await measureHq()
       layoutChecks.push({ surface: 'hq-mobile', viewport: '390x844', theme, openedHq: openedMobileHq, ...mobileHq })
-      if (!openedMobileHq || mobileHq?.hqPresent !== true) layoutFailures.push(`hq-mobile 390x844 ${theme}: missing [data-hq-container="960"]`)
+      if (!openedMobileHq || mobileHq?.hqPresent !== true) layoutFailures.push(`hq-mobile 390x844 ${theme}: missing [data-hq-container]`)
       if (mobileHq?.docOverflow === true) layoutFailures.push(`hq-mobile 390x844 ${theme}: docOverflow`)
       if ((mobileHq?.containerWidth ?? 0) > 392) layoutFailures.push(`hq-mobile 390x844 ${theme}: containerWidth=${String(mobileHq?.containerWidth)} > 392`)
       const mobileSegments = await measureHqSegments()

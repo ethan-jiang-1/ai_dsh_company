@@ -4,17 +4,22 @@
  * Pure prop-driven JSX sections preserving every `data-*`, ARIA attribute,
  * CSS module class, and `t(...)` key verbatim. Zero CJK literals and zero type escapes.
  */
-import type { Dispatch, ReactNode, SetStateAction } from 'react'
+import { useMemo, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import { Button, Input, Pill, Tag } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { Button, Input, MarkdownText, Pill, Tag } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { CompanyCharterInfo, PolicyLineSummary } from '../../lib/company/charter-docs.ts'
+import { parseMotionLedger } from '../../lib/accounting/ledger.ts'
 import type { RoleInterfaceCard } from '../../lib/company/role-interface-card.ts'
 import type { deriveFourBuckets } from '../../lib/company/collaboration-inbox.ts'
 import { RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
-import { isRoleId, ROLE_IDS, type RoleId } from '../../lib/shared/role-copy.ts'
+import { isRoleId, ROLE_CANONICAL, ROLE_IDS, type RoleId } from '../../lib/shared/role-copy.ts'
 import type { CompanyKey, CompanyT } from '../locales.ts'
 import { isImeComposing } from '../contract/ime.ts'
-import { CHARTER_READ_LIMIT, INTERFACE_CARD_READ_LIMIT, POLICY_LINES_READ_LIMIT } from '../contract/read-limits.ts'
+import { CHARTER_READ_LIMIT, INTERFACE_CARD_READ_LIMIT, LEDGER_READ_LIMIT, POLICY_LINES_READ_LIMIT } from '../contract/read-limits.ts'
+import { companyMarkdownLabels } from '../contract/resource-addresses.ts'
+import { compareLedgerDateDesc, ledgerInline } from '../contract/ledger-helpers.tsx'
+import { useWorkspaceText } from '../contract/workspace-text.ts'
+import type { WorkspaceTextRead } from '../contract/cultivation-data.ts'
 import type { useViewerSeats } from '../contract/viewer-seats.ts'
 import { formatStartupOptionLabel } from '../contract/startup-types.ts'
 import { ROLE_MARK } from '../contract/RoleBadge.tsx'
@@ -53,6 +58,8 @@ export interface HqRuleRecordRow {
 }
 
 
+const CHARTER_BODY_PREVIEW_CHARS = 360
+
 export function HqCharterAndPolicyCards({
   t,
   sessionId,
@@ -76,13 +83,35 @@ export function HqCharterAndPolicyCards({
   readonly openWorkspaceFile?: ((sessionId: SessionId, path: string) => void) | undefined
   readonly onTriggerStarter: (prompt: string) => void
 }): ReactNode {
+  const [bodyExpanded, setBodyExpanded] = useState(false)
+  const [syncedCharterSessionId, setSyncedCharterSessionId] = useState<SessionId>(sessionId)
+  if (syncedCharterSessionId !== sessionId) {
+    setSyncedCharterSessionId(sessionId)
+    setBodyExpanded(false)
+  }
+  const markdownLabels = useMemo(() => companyMarkdownLabels(t), [t])
+  const fullBody = activeCharter?.bodyMarkdown?.trim() ?? ''
+  const bodyTooLong = fullBody.length > CHARTER_BODY_PREVIEW_CHARS
+  const displayedBody = bodyTooLong && !bodyExpanded
+    ? `${fullBody.slice(0, CHARTER_BODY_PREVIEW_CHARS).trimEnd()}…`
+    : fullBody
+  const metaParts = activeCharter === null ? [] : [
+    activeCharter.productName,
+    activeCharter.productType !== '' ? formatStartupOptionLabel(activeCharter.productType, t) : '',
+    activeCharter.timeZone,
+  ].filter(part => part !== '')
+
   return (
-    <div className={cx(s['wk-hq-grid'])}>
-      <section className={cx(s['wk-hq-card'])} data-hq-charter-card="">
+    <div className={cx(s['wk-hq-charter-grid'])}>
+      <section className={cx(s['wk-hq-charter-doc'])} data-hq-charter-card="">
         <div className={cx(s['wk-hq-card-head'])}>
           <div className={cx(s['wk-hq-card-title'])}>{t('hq.charter.title')}</div>
-          {activeCharter?.isSample === true ? (
-            <Tag tone="info">{t('hq.charter.sampleTag')}</Tag>
+          {activeCharter !== null ? (
+            activeCharter.isSample ? (
+              <Tag tone="info">{t('hq.charter.sampleTag')}</Tag>
+            ) : (
+              <Tag tone="success">{t('hq.charter.configuredTag')}</Tag>
+            )
           ) : null}
         </div>
         {activeCharterTruncated ? (
@@ -95,32 +124,59 @@ export function HqCharterAndPolicyCards({
         ) : activeCharter === null ? (
           <div className={cx(s['wk-hq-empty'])}>{t('hq.charter.unreadable')}</div>
         ) : (
-          <dl className={cx(s['wk-hq-kv-list'])}>
-            {activeCharter.company !== '' ? (
-              <div className={cx(s['wk-hq-kv-row'])}>
-                <dt>{t('hq.charter.companyLabel')}</dt>
-                <dd>{activeCharter.company}</dd>
+          <>
+            <div className={cx(s['wk-hq-charter-identity'])}>
+              {activeCharter.company !== '' ? (
+                <div className={cx(s['wk-hq-charter-company'])}>{activeCharter.company}</div>
+              ) : null}
+              {metaParts.length > 0 ? (
+                <div className={cx(primitivesCss['wk-meta'])}>{metaParts.join(' · ')}</div>
+              ) : null}
+            </div>
+            <dl className={cx(s['wk-hq-kv-list'])}>
+              {activeCharter.company !== '' ? (
+                <div className={cx(s['wk-hq-kv-row'])}>
+                  <dt>{t('hq.charter.companyLabel')}</dt>
+                  <dd>{activeCharter.company}</dd>
+                </div>
+              ) : null}
+              {activeCharter.productName !== '' ? (
+                <div className={cx(s['wk-hq-kv-row'])}>
+                  <dt>{t('hq.charter.productNameLabel')}</dt>
+                  <dd>{activeCharter.productName}</dd>
+                </div>
+              ) : null}
+              {activeCharter.productType !== '' ? (
+                <div className={cx(s['wk-hq-kv-row'])}>
+                  <dt>{t('hq.charter.productTypeLabel')}</dt>
+                  <dd>{formatStartupOptionLabel(activeCharter.productType, t)}</dd>
+                </div>
+              ) : null}
+              {activeCharter.timeZone !== '' ? (
+                <div className={cx(s['wk-hq-kv-row'])}>
+                  <dt>{t('hq.charter.timeZoneLabel')}</dt>
+                  <dd>{activeCharter.timeZone}</dd>
+                </div>
+              ) : null}
+            </dl>
+            {displayedBody !== '' ? (
+              <div className={cx(s['wk-hq-charter-prose'])} data-hq-charter-body="">
+                <div className={cx(primitivesCss['wk-meta'])}>{t('hq.charter.bodyHeading')}</div>
+                <MarkdownText text={displayedBody} variant="compact" labels={markdownLabels} />
+                {bodyTooLong ? (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    data-hq-charter-body-toggle=""
+                    aria-expanded={bodyExpanded}
+                    onClick={() => { setBodyExpanded(v => !v) }}
+                  >
+                    {bodyExpanded ? t('hq.charter.collapseBody') : t('hq.charter.expandBody')}
+                  </Button>
+                ) : null}
               </div>
             ) : null}
-            {activeCharter.productName !== '' ? (
-              <div className={cx(s['wk-hq-kv-row'])}>
-                <dt>{t('hq.charter.productNameLabel')}</dt>
-                <dd>{activeCharter.productName}</dd>
-              </div>
-            ) : null}
-            {activeCharter.productType !== '' ? (
-              <div className={cx(s['wk-hq-kv-row'])}>
-                <dt>{t('hq.charter.productTypeLabel')}</dt>
-                <dd>{formatStartupOptionLabel(activeCharter.productType, t)}</dd>
-              </div>
-            ) : null}
-            {activeCharter.timeZone !== '' ? (
-              <div className={cx(s['wk-hq-kv-row'])}>
-                <dt>{t('hq.charter.timeZoneLabel')}</dt>
-                <dd>{activeCharter.timeZone}</dd>
-              </div>
-            ) : null}
-          </dl>
+          </>
         )}
         <div className={cx(s['wk-hq-card-actions'])}>
           {openWorkspaceFile !== undefined ? (
@@ -144,9 +200,14 @@ export function HqCharterAndPolicyCards({
         </div>
       </section>
 
-      <section className={cx(s['wk-hq-card'])} data-hq-policy-lines-card="">
-        <div className={cx(s['wk-hq-card-head'])}>
-          <div className={cx(s['wk-hq-card-title'])}>{t('hq.policy.title')}</div>
+      <section className={cx(s['wk-hq-block'])} data-hq-policy-lines-card="">
+        <div className={cx(s['wk-hq-block-head'])}>
+          <div className={cx(s['wk-hq-block-title'])}>
+            <span>{t('hq.policy.title')}</span>
+            {activePolicyLines.length > 0 ? (
+              <Tag tone="warning" data-hq-policy-count="">{t('hq.policy.countBadge', { count: activePolicyLines.length })}</Tag>
+            ) : null}
+          </div>
           {openWorkspaceFile !== undefined ? (
             <Button
               size="sm"
@@ -173,13 +234,29 @@ export function HqCharterAndPolicyCards({
         ) : activePolicyLines.length === 0 ? (
           <div className={cx(s['wk-hq-empty'])}>{t('hq.policy.empty')}</div>
         ) : (
-          <ul className={cx(s['wk-hq-policy-list'])}>
-            {activePolicyLines.map((line, idx) => (
-              <li key={`${line.label}:${String(idx)}`} className={cx(s['wk-hq-policy-item'])}>
-                <span className={cx(s['wk-hq-policy-label'])}>{line.label}</span>
-                <span className={cx(s['wk-hq-policy-detail'])}>{sanitizePolicyDetail(line.detail, t)}</span>
-              </li>
-            ))}
+          <ul className={cx(s['wk-hq-surface-list'], s['wk-hq-policy-surface'])}>
+            {activePolicyLines.map((line, idx) => {
+              const cleanDetail = sanitizePolicyDetail(line.detail, t)
+              return (
+                <li key={`${line.label}:${String(idx)}`} className={cx(s['wk-hq-hairline-row'], s['wk-hq-accent-warn'])}>
+                  <div className={cx(s['wk-hq-policy-copy'])}>
+                    <span className={cx(s['wk-hq-policy-label'])}>{line.label}</span>
+                    <span className={cx(s['wk-hq-policy-detail'])}>{cleanDetail}</span>
+                  </div>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className={cx(s['wk-hq-hover-reveal'])}
+                    data-hq-policy-adjust={String(idx)}
+                    onClick={() => {
+                      onTriggerStarter(t('hq.policy.adjustPrompt', { line: line.label, detail: cleanDetail }))
+                    }}
+                  >
+                    {t('hq.policy.adjust')}
+                  </Button>
+                </li>
+              )
+            })}
           </ul>
         )}
       </section>
@@ -302,15 +379,15 @@ export function HqRulesLibraryCard({
       ) : filteredRules.length === 0 ? (
         <div className={cx(s['wk-hq-empty'])}>{t('hq.rules.empty')}</div>
       ) : (
-        <div className={cx(s['wk-hq-list'])}>
+        <div className={cx(s['wk-hq-surface-list'])}>
           {filteredRules.map((rec) => {
             const slug = rec.methodSlug
             const roleKey = isRoleId(rec.targetRole) ? rec.targetRole : null
             const busyKey = slug !== undefined ? `${rec.targetRole}:${slug}` : ''
             const isVerifying = verifyingId === rec.id
             return (
-              <div key={rec.id} className={cx(s['wk-hq-rule-entry'])} data-hq-rule-row={rec.id}>
-                <div className={cx(s['wk-hq-row'])}>
+              <div key={rec.id} className={cx(s['wk-hq-rule-entry'], s['wk-hq-hairline-block'])} data-hq-rule-row={rec.id}>
+                <div className={cx(s['wk-hq-hairline-row'])}>
                   {roleKey !== null ? (
                     <span className={cx(roleBadgeCss['wk-role-badge'])} data-wk-role={roleKey} aria-hidden="true">{ROLE_MARK[roleKey]}</span>
                   ) : null}
@@ -318,6 +395,7 @@ export function HqRulesLibraryCard({
                   <Button
                     size="sm"
                     variant="ghost"
+                    className={cx(s['wk-hq-hover-reveal'])}
                     disabled={rulesBusy}
                     data-hq-rule-verify={rec.id}
                     onClick={() => {
@@ -332,6 +410,7 @@ export function HqRulesLibraryCard({
                     <Button
                       size="sm"
                       variant="outline"
+                      className={cx(s['wk-hq-hover-reveal'])}
                       disabled={rulesBusy}
                       data-hq-rule-revoke={slug}
                       onClick={() => { void onRevokeRule(rec.targetRole, slug) }}
@@ -423,6 +502,8 @@ export function HqExecutiveWallSection({
   onTriggerEnact,
   onRequestSignoff,
   onlyRole,
+  defaultRoleId,
+  onMakeDefaultRole,
 }: {
   readonly t: CompanyT
   readonly bucketFeedback: string | null
@@ -450,22 +531,27 @@ export function HqExecutiveWallSection({
   readonly selectCultivationRole?: ((role: RoleId | null) => void) | undefined
   readonly onTriggerEnact: (defaultRole?: RoleId) => void
   readonly onRequestSignoff: (roleId: RoleId) => Promise<void>
-  /** Render one role in detail mode (full actions); omitted = the role wall. */
+  /** Render one role in detail mode (compact hero + full actions); omitted = the 6-role wall. */
   readonly onlyRole?: RoleId | undefined
+  readonly defaultRoleId?: string | undefined
+  readonly onMakeDefaultRole?: ((roleId: RoleId) => void) | undefined
 }): ReactNode {
   const visibleRoles: readonly RoleId[] = onlyRole === undefined ? ROLE_IDS : [onlyRole]
+  const isDetail = onlyRole !== undefined
   return (
-    <section className={cx(s['wk-hq-section'])} data-hq-executives="" data-hq-exec-detail={onlyRole === undefined ? 'false' : 'true'}>
-      <div className={cx(s['wk-hq-section-head'])}>
-        <h2 className={cx(s['wk-hq-section-title'])}>{t('hq.execWallHeading')}</h2>
-        <p className={cx(s['wk-hq-subtitle'])}>{t('hq.execWallSubtitle')}</p>
-      </div>
+    <section className={cx(s['wk-hq-section'])} data-hq-executives="" data-hq-exec-detail={isDetail ? 'true' : 'false'}>
+      {isDetail ? null : (
+        <div className={cx(s['wk-hq-section-head'])}>
+          <h2 className={cx(s['wk-hq-section-title'])}>{t('hq.execWallHeading')}</h2>
+          <p className={cx(s['wk-hq-subtitle'])}>{t('hq.execWallSubtitle')}</p>
+        </div>
+      )}
       {bucketFeedback !== null ? (
         <p className={cx(bucketFeedbackTone === 'info' ? s['wk-hq-feedback-ok'] : uxSharedCss['wk-signoff-error'])} role="status" data-hq-signoff-feedback="">
           {bucketFeedback}
         </p>
       ) : null}
-      <div className={cx(s['wk-hq-exec-grid'])}>
+      <div className={cx(isDetail ? s['wk-hq-exec-hero-wrap'] : s['wk-hq-exec-grid'])}>
         {visibleRoles.map((roleId) => {
           const status = roleStatusMap.get(roleId) ?? 'ready'
           const statusTone = status === 'running' ? 'info' : status === 'active' ? 'success' : 'outline'
@@ -475,6 +561,7 @@ export function HqExecutiveWallSection({
               ? 'hq.execStatusActive'
               : 'hq.execStatusReady'
           const activeRuleCount = activeRulesByRole.get(roleId) ?? 0
+          const isDefault = defaultRoleId === roleId
           const seat = viewerSeats.seats.find(candidate => candidate.role === roleId)
           const seatPosition = seat?.position ?? 'local'
           const localOnly = viewerSeats.mode === 'multi-node' && seatPosition !== 'self'
@@ -489,7 +576,13 @@ export function HqExecutiveWallSection({
             ? (fourBuckets.outboundBySeat[roleId] ?? [])
             : []
           return (
-            <article key={roleId} className={cx(s['wk-hq-exec-card'])} data-hq-exec-card={roleId}>
+            <article
+              key={roleId}
+              className={cx(s['wk-hq-exec-card'], isDetail ? s['wk-hq-exec-hero'] : s['wk-hq-exec-tile'])}
+              data-hq-exec-card={roleId}
+              onClick={isDetail ? undefined : () => { selectCultivationRole?.(roleId) }}
+            >
+              {isDetail ? null : <span className={cx(s['wk-hq-exec-arrow'])} aria-hidden="true">↗</span>}
               <div className={cx(s['wk-hq-exec-head'])}>
                 <span className={cx(uxSharedCss['wk-role-avatar'])} data-role={roleId}>{roleText(roleId, 'short', t)}</span>
                 <div className={cx(s['wk-hq-exec-id'])}>
@@ -497,11 +590,31 @@ export function HqExecutiveWallSection({
                     type="button"
                     className={cx(s['wk-hq-exec-name'], s['wk-hq-exec-name-button'])}
                     data-hq-open-role={roleId}
-                    onClick={() => { selectCultivationRole?.(roleId) }}
+                    onClick={(event) => {
+                      event.stopPropagation()
+                      selectCultivationRole?.(roleId)
+                    }}
                   >
                     {roleText(roleId, 'label', t)}
                   </button>
                   <div className={cx(s['wk-hq-exec-tags'])}>
+                    {isDefault ? (
+                      <span data-hq-role-default-badge={roleId}>
+                        <Tag tone="info">{t('hq.roles.defaultBadge')}</Tag>
+                      </span>
+                    ) : isDetail && onMakeDefaultRole !== undefined ? (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        data-hq-role-set-default={roleId}
+                        onClick={(event) => {
+                          event.stopPropagation()
+                          onMakeDefaultRole(roleId)
+                        }}
+                      >
+                        {t('hq.roles.setDefault')}
+                      </Button>
+                    ) : null}
                     {viewerSeats.mode === 'multi-node' ? (
                       <span data-hq-seat-position={roleId} data-position={seatPosition}>
                         <Tag tone="outline">{t(seatPositionKey)}</Tag>
@@ -525,6 +638,12 @@ export function HqExecutiveWallSection({
                 </div>
               </div>
               <p className={cx(s['wk-hq-exec-charter'])}>{t(`roleProfile.${roleId}.charter`)}</p>
+              {isDetail ? null : (
+                <p className={cx(s['wk-hq-exec-guard'])}>
+                  <strong>{t('hq.roles.redlinePrefix')}</strong>
+                  {t(`roleProfile.${roleId}.redline`)}
+                </p>
+              )}
               {viewerSeats.mode === 'multi-node' && interfaceCards[roleId] !== undefined ? (
                 <div data-hq-interface-card={roleId}>
                   <div className={cx(primitivesCss['wk-meta'], uxSharedCss['wk-tabular'])} data-hq-interface-count={roleId}>
@@ -549,11 +668,11 @@ export function HqExecutiveWallSection({
                   ) : null}
                 </div>
               ) : null}
-              <div className={cx(s['wk-hq-exec-actions'])}>
+              <div className={cx(s['wk-hq-exec-actions'])} onClick={(event) => { event.stopPropagation() }}>
                 {localOnly ? null : (
                   <Button
                     size="sm"
-                    variant="primary"
+                    variant={isDetail ? 'primary' : 'outline'}
                     data-hq-start-role={roleId}
                     onClick={() => { startRoleSession?.(roleId, primaryWorkspaceId) }}
                   >
@@ -618,7 +737,7 @@ export function HqExecutiveWallSection({
                 ) : null}
               </div>
               {primaryId !== undefined && viewerSeats.mode === 'multi-node' && seatPosition === 'remote' && requestingSignoffRole === roleId ? (
-                <div className={cx(s['wk-hq-rule-verify-form'])} data-hq-request-signoff-form={roleId}>
+                <div className={cx(s['wk-hq-rule-verify-form'])} data-hq-request-signoff-form={roleId} onClick={(event) => { event.stopPropagation() }}>
                   <Input
                     value={signoffSlugDraft}
                     onChange={(e) => { setBucketAction(cur => updateSignoffDraft(cur, { slug: e.target.value })) }}
@@ -662,6 +781,102 @@ export function HqExecutiveWallSection({
         })}
       </div>
     </section>
+  )
+}
+
+function rowMentionsRole(rolesText: string, roleId: RoleId): boolean {
+  const lower = rolesText.toLowerCase()
+  const canonical = ROLE_CANONICAL[roleId].toLowerCase()
+  return lower.includes(roleId.toLowerCase()) || lower.includes(canonical)
+}
+
+const EMPTY_LEDGER_READ = (): Promise<WorkspaceTextRead> => Promise.resolve({ ok: true as const, text: '', eof: true })
+
+/** In-place role charter, redline, and recent ledgered motions inside the single-role workbench. */
+export function HqRoleInlineProfile({
+  t,
+  roleId,
+  sessionId,
+  readLedger,
+  onReadMotionInArchive,
+}: {
+  readonly t: CompanyT
+  readonly roleId: RoleId
+  readonly sessionId: SessionId | undefined
+  readonly readLedger: (sessionId: SessionId, signal: AbortSignal) => Promise<WorkspaceTextRead>
+  readonly onReadMotionInArchive: (slug: string) => void
+}): ReactNode {
+  const reader = sessionId === undefined ? EMPTY_LEDGER_READ : readLedger
+  const ledger = useWorkspaceText(reader, (sessionId ?? 'hq-none') as SessionId)
+  const { recentRows, badRowsCount, headerMismatch } = useMemo(() => {
+    if (ledger.state.status !== 'ready') return { recentRows: [], badRowsCount: 0, headerMismatch: false }
+    const parsed = parseMotionLedger(ledger.state.text)
+    if (!parsed.headerOk) return { recentRows: [], badRowsCount: parsed.badRows.length, headerMismatch: ledger.state.text.trim() !== '' }
+    return {
+      recentRows: [...parsed.rows]
+        .sort(compareLedgerDateDesc)
+        .filter(row => rowMentionsRole(row.roles, roleId))
+        .slice(0, 8),
+      badRowsCount: parsed.badRows.length,
+      headerMismatch: false,
+    }
+  }, [ledger.state, roleId])
+
+  return (
+    <div className={cx(s['wk-hq-role-profile-inline'])} data-hq-role-profile-inline={roleId}>
+      <section className={cx(s['wk-hq-charter-doc'])}>
+        <div className={cx(primitivesCss['wk-meta'])}>{t('resource.role.charterHeading')}</div>
+        <p className={cx(s['wk-hq-exec-charter'])}>{t(`roleProfile.${roleId}.charter`)}</p>
+        <div className={cx(primitivesCss['wk-meta'])}>{t('resource.role.redlineHeading')}</div>
+        <div className={cx(s['wk-hq-inline-redline'])}>{t(`roleProfile.${roleId}.redline`)}</div>
+      </section>
+      <section className={cx(s['wk-hq-block'])}>
+        <div className={cx(s['wk-hq-block-head'])}>
+          <div className={cx(s['wk-hq-block-title'])}>{t('resource.role.recentHeading')}</div>
+        </div>
+        {headerMismatch ? <div className={cx(primitivesCss['wk-error'])}>{t('ledger.headerMismatch')}</div> : null}
+        {badRowsCount > 0 ? <div className={cx(primitivesCss['wk-error'])}>{t('ledger.badRows', { count: badRowsCount })}</div> : null}
+        {ledger.state.status === 'ready' && ledger.state.truncated ? (
+          <div className={cx(primitivesCss['wk-meta'])} data-hq-role-ledger-truncated="">
+            {t('ledger.truncated', { limit: LEDGER_READ_LIMIT })}
+          </div>
+        ) : null}
+        {sessionId === undefined ? (
+          <div className={cx(s['wk-hq-empty'])}>{t('hq.roles.recentMotionsEmpty')}</div>
+        ) : ledger.state.status === 'loading' ? (
+          <div className={cx(primitivesCss['wk-meta'])}>{t('resource.role.loading')}</div>
+        ) : ledger.state.status === 'unreadable' ? (
+          <p className={cx(primitivesCss['wk-error'])} role="alert" data-hq-role-ledger-unreadable="">
+            {t('ledger.unreadable')}
+          </p>
+        ) : recentRows.length === 0 ? (
+          <div className={cx(s['wk-hq-empty'])}>{t('hq.roles.recentMotionsEmpty')}</div>
+        ) : (
+          <div className={cx(s['wk-hq-surface-list'])}>
+            {recentRows.map((row, idx) => (
+              <div key={`${row.slug}#${String(idx)}`} className={cx(s['wk-hq-hairline-row'])}>
+                <div className={cx(s['wk-hq-policy-copy'])}>
+                  <span className={cx(s['wk-hq-policy-label'])}>{row.slug}</span>
+                  <span className={cx(s['wk-hq-policy-detail'])}>
+                    {row.date}
+                    {' · '}
+                    {ledgerInline(row.summary)}
+                  </span>
+                </div>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  data-hq-role-recent-open={row.slug}
+                  onClick={() => { onReadMotionInArchive(row.slug) }}
+                >
+                  {t('hq.roles.readMotion')}
+                </Button>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+    </div>
   )
 }
 

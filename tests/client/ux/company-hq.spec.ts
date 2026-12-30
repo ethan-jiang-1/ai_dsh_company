@@ -268,7 +268,9 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
     expect(openSession).toHaveBeenCalledWith('lead-1')
 
     // Return to Chat invokes layout.selectPanel(null)
-    const backBtn = Array.from(host.querySelectorAll('button')).find(b => b.textContent?.trim() === zh['hq.returnToChat'])!
+    const backBtn = host.querySelector('[data-hq-back]') as HTMLButtonElement
+    expect(backBtn).not.toBeNull()
+    expect(backBtn.textContent?.trim()).toContain(zh['hq.returnToSession'].replace('{title}', 'Lead Session'))
     await act(async () => { backBtn.click() })
     expect(returnToChat).toHaveBeenCalledOnce()
 

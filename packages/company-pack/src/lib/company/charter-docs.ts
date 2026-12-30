@@ -20,6 +20,7 @@ export interface CompanyCharterInfo {
   readonly productType: string
   readonly timeZone: string
   readonly isSample: boolean
+  readonly bodyMarkdown?: string | undefined
 }
 
 export interface PolicyLineSummary {
@@ -118,6 +119,50 @@ export function isSampleFlag(raw: string | undefined): boolean {
   return norm === 'true' || norm === LEGACY_YES_TOKEN
 }
 
+function extractCharterBody(trimmedMarkdown: string, hasFrontmatter: boolean): string | undefined {
+  if (hasFrontmatter) {
+    const lines = trimmedMarkdown.split(/\r?\n/)
+    let closeIndex = -1
+    for (let i = 1; i < lines.length; i += 1) {
+      if (lines[i]?.trim() === '---') {
+        closeIndex = i
+        break
+      }
+    }
+    if (closeIndex < 0) return undefined
+    const body = lines.slice(closeIndex + 1).join('\n').trim()
+    return body === '' ? undefined : body
+  }
+  const scan = scanDocumentDetailed(trimmedMarkdown)
+  const strippedKeys = new Set<string>()
+  const remaining: string[] = []
+  for (const entry of scan.lines) {
+    if (entry.structural) {
+      const stripped = entry.text.trim()
+      if (
+        stripped !== ''
+        && !stripped.startsWith('#')
+        && !stripped.startsWith('>')
+        && !stripped.startsWith('-')
+        && !stripped.startsWith('*')
+      ) {
+        const match = LEGACY_CHARTER_LINE_RE.exec(stripped)
+        const canonical = match === null ? undefined : LEGACY_CHARTER_KEY_MAP.get((match[1] ?? '').trim())
+        if (canonical !== undefined && !strippedKeys.has(canonical)) {
+          const cleaned = unwrapPlaceholder(yamlScalar(match?.[2] ?? ''))
+          if (canonical !== 'sample' || isLegacySampleToken(cleaned)) {
+            strippedKeys.add(canonical)
+            continue
+          }
+        }
+      }
+    }
+    remaining.push(entry.text)
+  }
+  const body = remaining.join('\n').trim()
+  return body === '' ? undefined : body
+}
+
 /** 从 `.dsh-company/kb/company.md` 的 YAML frontmatter 或旧版中文键值对解析公司底牌与 `sample: true` 出厂标记（复用仓内唯一 `yamlScalar`）。 */
 export function parseCompanyCharter(markdown: string | null | undefined): CompanyCharterInfo | null {
   if (typeof markdown !== 'string' || markdown.trim() === '') return null
@@ -145,12 +190,14 @@ export function parseCompanyCharter(markdown: string | null | undefined): Compan
   if (company === '' && productName === '' && productType === '' && timeZone === '' && !fields.has('sample')) {
     return null
   }
+  const bodyMarkdown = extractCharterBody(trimmed, parsed.present)
   return {
     company,
     productName,
     productType,
     timeZone,
     isSample,
+    ...(bodyMarkdown === undefined ? {} : { bodyMarkdown }),
   }
 }
 

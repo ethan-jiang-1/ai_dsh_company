@@ -602,11 +602,11 @@ describe('Wave S3 CompanyHqPage · C（角色状态/收件箱/签字/页签）',
         await render(zh)
       }
 
-      // 6) 名 = 页内标题：档案室页的 H2 与入口名逐字一致
+      // 6) 名 = 页内标题：档案室页的 H1 与入口名逐字一致，单行工具条在场（不再渲染重复 H2）
       hqStore.select('ledger')
       await render()
-      const ledgerHeading = host.querySelector('[data-hq-space="outcomes"] h2')
-      expect(ledgerHeading?.textContent).toBe('档案室')
+      expect(pageTitle()).toBe('档案室')
+      expect(host.querySelector('[data-hq-space="outcomes"] [data-hq-archive-toolbar]')).not.toBeNull()
     } finally {
       await act(async () => { root.unmount() })
       host.remove()
@@ -745,9 +745,9 @@ describe('Wave S3 CompanyHqPage · C（角色状态/收件箱/签字/页签）',
       expect(host.querySelector('[role="tablist"]')).toBeNull()
       expect(host.querySelectorAll('[role="tab"]')).toHaveLength(0)
 
-      // 2) 「返回对话」仍是头部左上返回链接，排在标题之前。
+      // 2) 顶栏左上返回链接排在标题之前，有活跃会话时直报回到目标会话名。
       const back = host.querySelector('[data-hq-back]') as HTMLButtonElement
-      expect(back.textContent?.trim()).toBe(zh['hq.returnToChat'])
+      expect(back.textContent?.trim()).toContain(zh['hq.returnToSession'].replace('{title}', 'Alpha Lead'))
       const title = host.querySelector('header h1')!
       expect(back.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
 

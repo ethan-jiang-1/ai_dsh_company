@@ -1,6 +1,6 @@
 # research/ · 归档研究题（L0 热池）
 
-从活跃区迁入的题目录：slug 与题名页原样保留；触发条件与模型见[活跃页](../../research/README.md)。本页独占本目录 L0 题名索引（共 61 题）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- <slug>`。归档总枢见 [`../README.md`](../README.md)。
+从活跃区迁入的题目录：slug 与题名页原样保留；触发条件与模型见[活跃页](../../research/README.md)。本页独占本目录 L0 题名索引（共 62 题）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- <slug>`。归档总枢见 [`../README.md`](../README.md)。
 
 归档是冻结证据，**不是实施授权**；引用归档材料不使研究「复活」。跨卡、长期仍需使用的现行参考不住这里——登记在 [`docs/README.md`](../../../docs/README.md) 与其实际 owner。
 
@@ -14,6 +14,7 @@
 
 | 名头 | 材料 | 历史消费者 | 产出的卡 | 归档 |
 |---|---|---|---|---|
+| [hq-full-screen-ux/](hq-full-screen-ux/README.md) · 总部整屏空间与左栏热冷重构：档案室归左下，四屏按空间重排（Review 02） | 3 份（含 2 份 HTML 原型） | 用户 2026-12-31 迁移后 UX 反馈；[2026-12-31 整屏空间重构 issue](../settled_issues/2026-12-31-hq-full-screen-ux.md) | [同卡](../settled_issues/2026-12-31-hq-full-screen-ux.md)（[Note](../../../notes/implemented/feature/2026-12-31-hq-full-screen-ux.md)） | 2026-12-31 |
 | [hq-information-architecture/](hq-information-architecture/README.md) · 总部信息架构：四个一级入口（Review 02） | 3 份（含 2 份 HTML 原型） | 用户 2026-12-30 界面反馈；[2026-12-30 整屏信息架构 issue](../settled_issues/2026-12-30-hq-whole-screen-ia.md) | [同卡](../settled_issues/2026-12-30-hq-whole-screen-ia.md) | 2026-12-30 |
 | [first-time-user-onboarding-ux/](first-time-user-onboarding-ux/README.md) · 梦之队首次使用用户上手体验（Day 0 心智模型、实盘断点诊断与四层渐进式引导，已按 Owner 授权直接落地） | 1 份 | 用户 2026-12-30 预研与 Owner 落地委托（[onboarding Note](../../../notes/implemented/feature/2026-12-30-first-time-onboarding-ux.md)） | —（直接按 Owner 授权落地） | 2026-12-30 |
 | [full-ui-ux-surface-audit/](full-ui-ux-surface-audit/README.md) · 全界面 UI/UX 扫描与低级错误清查：方法论、全量缺陷台账与修复路线 | 3 份 | 维护者 2026-12-29 实测观察窗后发起的全界面扫描委托；现由活跃问题卡 [2026-12-30-full-ui-ux-surface-remediation.md](../settled_issues/2026-12-30-full-ui-ux-surface-remediation.md) 消费 | [2026-12-30-full-ui-ux-surface-remediation.md](../settled_issues/2026-12-30-full-ui-ux-surface-remediation.md) | 2026-12-29 |

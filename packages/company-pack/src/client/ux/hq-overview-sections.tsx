@@ -10,7 +10,7 @@ import { Button, Input, Menu, Modal, Tag, type MenuEntry } from '@deepseek-ai/ds
 import type { deriveFourBuckets } from '../../lib/company/collaboration-inbox.ts'
 import type { CollaborationPulseSnapshot } from '../../lib/company/collaboration-pulse.ts'
 import { ASKS_CAP, attentionItemKey, type AttentionItem } from '../../lib/presence/attention.ts'
-import { isRoleId } from '../../lib/shared/role-copy.ts'
+import { isRoleId, ROLE_IDS, type RoleId } from '../../lib/shared/role-copy.ts'
 import type { CompanyKey, CompanyT } from '../locales.ts'
 import {
   HISTORY_PAGE_MESSAGES,
@@ -43,6 +43,7 @@ import {
   deriveSessionRowDisplayLabel,
   type HqFormalSessionEntry,
   type HqHistoryBoundaryLike,
+  type HqRoleStatus,
 } from './hq-selectors.ts'
 
 export const HQ_HISTORY_SCAN_CAP = 20
@@ -533,48 +534,213 @@ export function HqFourBucketsCard({
 
 export type HqSectionName = 'overview' | 'ledger' | 'strategy' | 'cultivation'
 
+export interface HqOpenRuleProposalRow {
+  readonly id: string
+  readonly targetRole: string
+  readonly expectation: string
+  readonly title: string
+}
+
+export function HqDispatchBar({
+  t,
+  defaultRole,
+  onDispatch,
+}: {
+  readonly t: CompanyT
+  readonly defaultRole: RoleId
+  readonly onDispatch: (roleId: RoleId, prompt: string) => 'started' | 'draft-blocked' | 'no-workspace' | undefined
+}): ReactNode {
+  const [role, setRole] = useState<RoleId>(defaultRole)
+  const [syncedDefault, setSyncedDefault] = useState<RoleId>(defaultRole)
+  if (defaultRole !== syncedDefault) {
+    setSyncedDefault(defaultRole)
+    setRole(defaultRole)
+  }
+  const [draft, setDraft] = useState('')
+  const [roleMenuOpen, setRoleMenuOpen] = useState(false)
+  const roleItems: readonly MenuEntry[] = ROLE_IDS.map(roleId => ({
+    id: roleId,
+    label: roleText(roleId, 'label', t),
+  }))
+
+  const submit = (): void => {
+    const trimmed = draft.trim()
+    if (trimmed === '') return
+    const result = onDispatch(role, trimmed)
+    if (result === 'started' || result === undefined) setDraft('')
+  }
+
+  return (
+    <div className={cx(s['wk-hq-dispatch-wrap'])} data-hq-dispatch-bar="">
+      <div className={cx(s['wk-hq-dispatch-bar'])}>
+        <Menu
+          open={roleMenuOpen}
+          onClose={() => { setRoleMenuOpen(false) }}
+          items={roleItems}
+          selectedId={role}
+          onSelect={(picked) => {
+            setRoleMenuOpen(false)
+            if (isRoleId(picked)) setRole(picked)
+          }}
+          align="start"
+          side="bottom"
+          dense
+          portal
+          anchor={(
+            <button
+              type="button"
+              className={cx(s['wk-hq-dispatch-role-btn'])}
+              data-hq-dispatch-role=""
+              aria-haspopup="menu"
+              aria-expanded={roleMenuOpen}
+              aria-label={t('hq.dispatch.roleAria')}
+              onClick={() => { setRoleMenuOpen(v => !v) }}
+            >
+              <span>{`@${roleText(role, 'short', t)}`}</span>
+              <span aria-hidden="true">▾</span>
+            </button>
+          )}
+        />
+        <div className={cx(s['wk-hq-dispatch-input-slot'])}>
+          <Input
+            value={draft}
+            onChange={(event) => { setDraft(event.currentTarget.value) }}
+            placeholder={t('hq.dispatch.placeholder', { role: roleText(role, 'short', t) })}
+            aria-label={t('hq.dispatch.placeholder', { role: roleText(role, 'short', t) })}
+            data-hq-dispatch-input=""
+            onKeyDown={(event) => {
+              if (isPlainEnterKey(event)) {
+                event.preventDefault()
+                submit()
+              }
+            }}
+          />
+        </div>
+        <Button
+          size="sm"
+          variant="primary"
+          disabled={draft.trim() === ''}
+          data-hq-dispatch-submit=""
+          onClick={submit}
+        >
+          {t('hq.dispatch.submit')}
+        </Button>
+      </div>
+      {draft.trim() === '' ? (
+        <div className={cx(s['wk-hq-dispatch-chips'])}>
+          <button
+            type="button"
+            className={cx(s['wk-hq-chip-btn'])}
+            data-hq-dispatch-chip="deadline"
+            onClick={() => { setRole('ceo'); setDraft(t('hq.starter.deadline.prompt')) }}
+          >
+            {t('hq.dispatch.chip.deadline')}
+          </button>
+          <button
+            type="button"
+            className={cx(s['wk-hq-chip-btn'])}
+            data-hq-dispatch-chip="signoff"
+            onClick={() => { setRole('ceo'); setDraft(t('hq.starter.signoff.prompt')) }}
+          >
+            {t('hq.dispatch.chip.signoff')}
+          </button>
+          <button
+            type="button"
+            className={cx(s['wk-hq-chip-btn'])}
+            data-hq-dispatch-chip="mrd"
+            onClick={() => { setRole('ceo'); setDraft(t('hq.starter.mrd.prompt')) }}
+          >
+            {t('hq.dispatch.chip.mrd')}
+          </button>
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
 export function HqSinglePendingCard({
   t,
   historyNotices,
   pendingItems,
+  openRuleProposals = [],
   effectiveHistoryLoading,
   hqPendingBounded,
   byId,
   projectionsBySession,
   primaryId,
   openSession,
+  bucketFeedback,
+  bucketFeedbackTone = 'error',
+  bucketBusyKey = null,
+  onAdoptRuleProposal,
+  onOpenRuleProposal,
 }: {
   readonly t: CompanyT
   readonly historyNotices: ReactNode
   readonly pendingItems: readonly AttentionItem[]
+  readonly openRuleProposals?: readonly HqOpenRuleProposalRow[] | undefined
   readonly effectiveHistoryLoading: boolean
   readonly hqPendingBounded: boolean
   readonly byId: HqSessionListSnapshot['byId']
   readonly projectionsBySession: Parameters<typeof resolveAttentionOpenTarget>[2]
   readonly primaryId: SessionId | undefined
   readonly openSession: (target: AttentionOpenTarget) => void
+  readonly bucketFeedback?: string | null | undefined
+  readonly bucketFeedbackTone?: BucketFeedbackTone | undefined
+  readonly bucketBusyKey?: string | null | undefined
+  readonly onAdoptRuleProposal?: ((recordId: string, targetRole: string) => Promise<void>) | undefined
+  readonly onOpenRuleProposal?: ((targetRole: string) => void) | undefined
 }): ReactNode {
+  const totalCount = pendingItems.length + openRuleProposals.length
+  if (totalCount === 0 && !effectiveHistoryLoading && !hqPendingBounded) {
+    return (
+      <section className={cx(s['wk-hq-cleared-strip'])} data-hq-pending="">
+        {bucketFeedback !== undefined && bucketFeedback !== null ? (
+          <p className={cx(bucketFeedbackTone === 'info' ? s['wk-hq-feedback-ok'] : uxSharedCss['wk-signoff-error'])} role="status">{bucketFeedback}</p>
+        ) : null}
+        {historyNotices}
+        <div className={cx(s['wk-hq-cleared-row'])} data-hq-pending-empty="">
+          <span>{t('hq.pendingEmpty')}</span>
+          <Tag tone="success">{t('hq.pending.clearedBadge')}</Tag>
+        </div>
+      </section>
+    )
+  }
   return (
-    <section className={cx(s['wk-hq-card'])} data-hq-pending="">
-      <div className={cx(s['wk-hq-card-title'])}>{t('hq.pendingHeading')}</div>
+    <section className={cx(s['wk-hq-block'])} data-hq-pending="">
+      <div className={cx(s['wk-hq-block-head'])}>
+        <div className={cx(s['wk-hq-block-title'])}>
+          <span>{t('hq.pendingHeading')}</span>
+          {totalCount > 0 ? <Tag tone="warning">{hqPendingBounded ? `${String(totalCount)}+` : String(totalCount)}</Tag> : null}
+        </div>
+        {openRuleProposals.length > 0 ? (
+          <span className={cx(primitivesCss['wk-meta'])}>{t('hq.ruleProposals.inlineHint')}</span>
+        ) : null}
+      </div>
+      {bucketFeedback !== undefined && bucketFeedback !== null ? (
+        <p className={cx(bucketFeedbackTone === 'info' ? s['wk-hq-feedback-ok'] : uxSharedCss['wk-signoff-error'])} role="status">{bucketFeedback}</p>
+      ) : null}
       {historyNotices}
-      {pendingItems.length === 0 ? (
+      {totalCount === 0 ? (
         <div className={cx(s['wk-hq-empty'])} data-hq-pending-empty="">
           {effectiveHistoryLoading
             ? t('attention.historyScanning')
             : hqPendingBounded ? t('attention.emptyWaitingBounded') : t('hq.pendingEmpty')}
         </div>
       ) : (
-        <div className={cx(s['wk-hq-list'])}>
+        <div className={cx(s['wk-hq-surface-list'])}>
           {pendingItems.map(item => (
-            <div key={attentionItemKey(item)} className={cx(s['wk-hq-row'])}>
+            <div
+              key={attentionItemKey(item)}
+              className={cx(s['wk-hq-hairline-row'], item.kind === 'approval' ? s['wk-hq-accent-danger'] : s['wk-hq-accent-warn'])}
+            >
               <Tag tone={item.kind === 'approval' ? 'danger' : 'warning'}>
                 {t(ATTENTION_KEYS[item.kind])}
               </Tag>
               <span className={cx(s['wk-hq-row-label'])} title={formatAttentionWhat(item, t)}>{formatAttentionWhat(item, t)}</span>
               <Button
                 size="sm"
-                variant="ghost"
+                variant={item.kind === 'approval' ? 'primary' : 'ghost'}
                 aria-label={`${t('hq.openSession')}: ${formatAttentionWhat(item, t)}`}
                 onClick={() => {
                   openSession(resolveAttentionOpenTarget(item, byId, projectionsBySession, primaryId))
@@ -584,8 +750,116 @@ export function HqSinglePendingCard({
               </Button>
             </div>
           ))}
+          {openRuleProposals.length > 0 ? (
+            <div data-hq-rule-proposals="">
+              {openRuleProposals.slice(0, 5).map(record => (
+                <div key={record.id} className={cx(s['wk-hq-hairline-row'], s['wk-hq-accent-brand'])} data-hq-rule-proposal={record.id}>
+                  <Tag tone="info">{isRoleId(record.targetRole) ? roleText(record.targetRole, 'short', t) : record.targetRole}</Tag>
+                  <span className={cx(s['wk-hq-row-label'])} title={record.expectation || record.title}>{record.expectation || record.title}</span>
+                  {onAdoptRuleProposal !== undefined ? (
+                    <Button
+                      size="sm"
+                      variant="primary"
+                      disabled={bucketBusyKey !== null}
+                      data-hq-rule-proposal-adopt={record.id}
+                      onClick={() => { void onAdoptRuleProposal(record.id, record.targetRole) }}
+                    >
+                      {t('hq.ruleProposals.adoptInline')}
+                    </Button>
+                  ) : null}
+                  {onOpenRuleProposal !== undefined ? (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      data-hq-rule-proposal-open={record.id}
+                      onClick={() => { onOpenRuleProposal(record.targetRole) }}
+                    >
+                      {t('hq.ruleProposals.detail')}
+                    </Button>
+                  ) : null}
+                </div>
+              ))}
+            </div>
+          ) : null}
         </div>
       )}
+    </section>
+  )
+}
+
+export function HqQuickRolesCard({
+  t,
+  roleStatusMap,
+  activeRulesByRole,
+  defaultRoleId,
+  scopeWorkspaceId,
+  onStartRoleSession,
+  onOpenRole,
+  onOpenAllRoles,
+}: {
+  readonly t: CompanyT
+  readonly roleStatusMap: ReadonlyMap<RoleId, HqRoleStatus>
+  readonly activeRulesByRole: ReadonlyMap<RoleId, number>
+  readonly defaultRoleId?: string | undefined
+  readonly scopeWorkspaceId?: string | undefined
+  readonly onStartRoleSession?: ((roleId: RoleId, workspaceId?: string) => void) | undefined
+  readonly onOpenRole: (roleId: RoleId) => void
+  readonly onOpenAllRoles: () => void
+}): ReactNode {
+  return (
+    <section className={cx(s['wk-hq-block'])} data-hq-quick-roles="">
+      <div className={cx(s['wk-hq-block-head'])}>
+        <div className={cx(s['wk-hq-block-title'])}>{t('hq.quickRoles.title')}</div>
+        <Button size="sm" variant="ghost" onClick={onOpenAllRoles}>
+          {t('hq.quickRoles.manageAll')}
+        </Button>
+      </div>
+      <div className={cx(s['wk-hq-surface-list'], s['wk-hq-surface-tinted'])}>
+        {ROLE_IDS.map((roleId) => {
+          const status = roleStatusMap.get(roleId) ?? 'ready'
+          const statusKey: CompanyKey = status === 'running'
+            ? 'hq.execStatusRunning'
+            : status === 'active'
+              ? 'hq.execStatusActive'
+              : 'hq.execStatusReady'
+          const rulesCount = activeRulesByRole.get(roleId) ?? 0
+          return (
+            <div key={roleId} className={cx(s['wk-hq-hairline-row'], s['wk-hq-quick-role-row'])} data-hq-quick-role={roleId}>
+              <span className={cx(uxSharedCss['wk-role-avatar'], s['wk-hq-avatar-sm'])} data-role={roleId}>
+                {roleText(roleId, 'short', t)}
+              </span>
+              <button
+                type="button"
+                className={cx(s['wk-hq-quick-role-main'])}
+                onClick={() => { onOpenRole(roleId) }}
+              >
+                <span className={cx(s['wk-hq-quick-role-name'])}>
+                  <span>{roleText(roleId, 'short', t)}</span>
+                  <span className={cx(s['wk-hq-status-dot'])} data-status={status} aria-hidden="true" />
+                  <span className={cx(primitivesCss['wk-meta'])}>{t(statusKey)}</span>
+                  {defaultRoleId === roleId ? <Tag tone="info">{t('hq.roles.defaultBadge')}</Tag> : null}
+                </span>
+                <span className={cx(s['wk-hq-quick-role-sub'])}>
+                  {rulesCount > 0
+                    ? `${t('hq.execActiveRules', { count: rulesCount })} · ${t(`roleProfile.${roleId}.charter`)}`
+                    : t(`roleProfile.${roleId}.charter`)}
+                </span>
+              </button>
+              {onStartRoleSession !== undefined ? (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className={cx(s['wk-hq-hover-reveal'])}
+                  data-hq-quick-chat={roleId}
+                  onClick={() => { onStartRoleSession(roleId, scopeWorkspaceId) }}
+                >
+                  {t('hq.quickRoles.openChat')}
+                </Button>
+              ) : null}
+            </div>
+          )
+        })}
+      </div>
     </section>
   )
 }
@@ -599,14 +873,20 @@ function renderInitiativeSessionRow(
   dataAttrs: Readonly<Record<string, string>>,
   openSession: (id: SessionId) => void,
   t: CompanyT,
+  onOpenArchive?: () => void,
 ): ReactNode {
   return (
-    <div key={id} className={cx(s['wk-hq-row'])} {...dataAttrs}>
+    <div key={id} className={cx(s['wk-hq-hairline-row'])} {...dataAttrs}>
       {rolePreset !== null ? (
         <span className={cx(roleBadgeCss['wk-role-badge'])} data-wk-role={rolePreset} aria-hidden="true">{ROLE_MARK[rolePreset]}</span>
       ) : null}
       <span className={cx(s['wk-hq-row-label'])} title={displayLabel}>{displayLabel}</span>
       <Tag tone={statusTone}>{statusLabel}</Tag>
+      {onOpenArchive !== undefined ? (
+        <Button size="sm" variant="ghost" onClick={onOpenArchive}>
+          {t('hq.initiatives.openArchive')}
+        </Button>
+      ) : null}
       <Button
         size="sm"
         variant="ghost"
@@ -624,6 +904,7 @@ export function HqInitiativesCard({
   formalSessionEntries,
   projectionsBySession,
   openSession,
+  onOpenArchive,
 }: {
   readonly t: CompanyT
   readonly formalSessionEntries: {
@@ -633,6 +914,7 @@ export function HqInitiativesCard({
   }
   readonly projectionsBySession: Readonly<Record<string, { readonly values?: ProjectionBag } | undefined>> | undefined
   readonly openSession: (target: AttentionOpenTarget) => void
+  readonly onOpenArchive?: (() => void) | undefined
 }): ReactNode {
   const [showCasual, setShowCasual] = useState(false)
   const casualEntries = formalSessionEntries.casualEntries ?? []
@@ -640,9 +922,9 @@ export function HqInitiativesCard({
     ? t('hq.sessionsHiddenCasualOne')
     : t('hq.sessionsHiddenCasual', { count: formalSessionEntries.hiddenCasual })
   return (
-    <section className={cx(s['wk-hq-card'])} data-hq-initiatives="">
-      <div className={cx(s['wk-hq-card-head'])}>
-        <div className={cx(s['wk-hq-card-title'])}>{t('hq.sessionsHeading')}</div>
+    <section className={cx(s['wk-hq-block'])} data-hq-initiatives="">
+      <div className={cx(s['wk-hq-block-head'])}>
+        <div className={cx(s['wk-hq-block-title'])}>{t('hq.sessionsHeading')}</div>
         {formalSessionEntries.hiddenCasual > 0 ? (
           casualEntries.length > 0 ? (
             <Button
@@ -662,7 +944,7 @@ export function HqInitiativesCard({
       {formalSessionEntries.entries.length === 0 ? (
         <div className={cx(s['wk-hq-empty'])}>{t('hq.sessionsEmpty')}</div>
       ) : (
-        <div className={cx(s['wk-hq-list'])}>
+        <div className={cx(s['wk-hq-surface-list'])}>
           {formalSessionEntries.entries.map(({ item, stage }) => {
             const { rolePreset, displayLabel } = deriveSessionRowDisplayLabel(item, projectionsBySession, t)
             const statusTone = stage === 'delivered' ? 'success' : item.running === true ? 'warning' : 'info'
@@ -671,12 +953,22 @@ export function HqInitiativesCard({
               : item.running === true
                 ? t('hq.execStatusRunning')
                 : t('sessionStage.initiative')
-            return renderInitiativeSessionRow(item.id, rolePreset, displayLabel, statusTone, statusLabel, { 'data-hq-initiative-stage': stage }, openSession, t)
+            return renderInitiativeSessionRow(
+              item.id,
+              rolePreset,
+              displayLabel,
+              statusTone,
+              statusLabel,
+              { 'data-hq-initiative-stage': stage },
+              openSession,
+              t,
+              stage === 'delivered' ? onOpenArchive : undefined,
+            )
           })}
         </div>
       )}
       {showCasual && casualEntries.length > 0 ? (
-        <div className={cx(s['wk-hq-list'])} data-hq-casual-list="">
+        <div className={cx(s['wk-hq-surface-list'])} data-hq-casual-list="">
           {casualEntries.map(({ item }) => {
             const { rolePreset, displayLabel } = deriveSessionRowDisplayLabel(item, projectionsBySession, t)
             return renderInitiativeSessionRow(item.id, rolePreset, displayLabel, 'outline', t('hq.sessionsCasualTag'), { 'data-hq-casual-row': item.id }, openSession, t)
@@ -911,6 +1203,12 @@ export function HqHeader({
   section,
   title,
   subtitle,
+  briefLine,
+  headerActions,
+  topLeftExtra,
+  backSessionTitle,
+  wide = false,
+  compactTitle = false,
   returnToChat,
   onOpenQuickGuide,
 }: {
@@ -920,40 +1218,73 @@ export function HqHeader({
   readonly section: HqSectionName
   readonly title: string
   readonly subtitle: string
+  readonly briefLine?: ReactNode
+  readonly headerActions?: ReactNode
+  readonly topLeftExtra?: ReactNode
+  readonly backSessionTitle?: string | undefined
+  readonly wide?: boolean | undefined
+  readonly compactTitle?: boolean | undefined
   readonly returnToChat: () => void
   readonly onOpenQuickGuide?: (() => void) | undefined
 }): ReactNode {
+  const backText = backSessionTitle !== undefined && backSessionTitle.trim() !== ''
+    ? t('hq.returnToSession', { title: backSessionTitle })
+    : t('hq.returnToChat')
   return (
-    <header className={cx(s['wk-hq-header'])} data-window-drag="" data-hq-section={section}>
-      <div className={cx(s['wk-hq-header-inner'])}>
-        <div className={cx(s['wk-hq-header-nav'])}>
-          <Button size="sm" variant="ghost" className={cx(s['wk-hq-back'])} data-hq-back="" onClick={returnToChat}>
-            {t('hq.returnToChat')}
+    <header className={cx(s['wk-hq-header'], wide && s['wk-hq-header-wide'])} data-window-drag="" data-hq-section={section}>
+      <div className={cx(s['wk-hq-top-crumb'])}>
+        <div className={cx(s['wk-hq-top-crumb-left'])}>
+          <Button size="sm" variant="ghost" className={cx(s['wk-hq-back'])} data-hq-back="" onClick={returnToChat} title={backText}>
+            <span className={cx(s['wk-hq-back-text'])}>{`← ${backText}`}</span>
           </Button>
+          {topLeftExtra}
+        </div>
+        <div className={cx(s['wk-hq-top-crumb-right'])}>
+          {crossWsPending.pendingCount > 0 ? (
+            <span data-hq-cross-ws-notice="">
+              <Tag tone="warning">
+                {t('hq.crossWsPending', {
+                  workspaces: crossWsPending.otherWorkspaces,
+                  count: crossWsPending.pendingCount,
+                })}
+              </Tag>
+            </span>
+          ) : null}
+          {scopeControl}
           {onOpenQuickGuide === undefined ? null : (
-            <Button size="sm" variant="ghost" className={cx(s['wk-hq-back'])} data-hq-quick-guide-open="" onClick={onOpenQuickGuide}>
-              {t('hq.quickGuide.button')}
+            <Button
+              size="sm"
+              variant="ghost"
+              className={cx(s['wk-hq-help-btn'])}
+              data-hq-quick-guide-open=""
+              aria-label={t('hq.quickGuide.button')}
+              title={t('hq.quickGuide.button')}
+              onClick={onOpenQuickGuide}
+            >
+              ?
             </Button>
           )}
         </div>
-        <div className={cx(s['wk-hq-header-title'])}>
-          <h1 className={cx(s['wk-hq-title'])}>{title}</h1>
-          <div className={cx(s['wk-hq-header-meta'])}>
-            {scopeControl}
-            <p className={cx(s['wk-hq-subtitle'])}>{subtitle}</p>
-            {crossWsPending.pendingCount > 0 ? (
-              <span data-hq-cross-ws-notice="">
-                <Tag tone="warning">
-                  {t('hq.crossWsPending', {
-                    workspaces: crossWsPending.otherWorkspaces,
-                    count: crossWsPending.pendingCount,
-                  })}
-                </Tag>
-              </span>
+      </div>
+      {compactTitle ? (
+        <h1 className={cx(s['wk-hq-sr-only'])}>{title}</h1>
+      ) : (
+        <div className={cx(s['wk-hq-header-inner'], wide && s['wk-hq-header-inner-wide'])}>
+          <div className={cx(s['wk-hq-header-main'])}>
+            <div className={cx(s['wk-hq-header-title'])}>
+              <h1 className={cx(s['wk-hq-title'])}>{title}</h1>
+              {briefLine !== undefined ? (
+                <div className={cx(s['wk-hq-brief-line'])} data-hq-brief-line="">{briefLine}</div>
+              ) : (
+                <p className={cx(s['wk-hq-subtitle'])}>{subtitle}</p>
+              )}
+            </div>
+            {headerActions !== undefined ? (
+              <div className={cx(s['wk-hq-header-actions'])}>{headerActions}</div>
             ) : null}
           </div>
         </div>
-      </div>
+      )}
     </header>
   )
 }

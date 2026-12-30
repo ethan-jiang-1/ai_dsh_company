@@ -24,6 +24,7 @@ describe('charter-docs · 公司底牌、红线摘要与跨工作区未决计数
       productType: 'business-software',
       timeZone: 'Asia/Shanghai',
       isSample: true,
+      bodyMarkdown: '# Company identity',
     })
 
     const realDoc = [
@@ -167,13 +168,15 @@ describe('charter-docs · 公司底牌、红线摘要与跨工作区未决计数
       '```',
       '公司名: 正文重复行不应覆盖首见配置',
     ].join('\n')
-    expect(parseCompanyCharter(legacyDoc)).toEqual({
+    expect(parseCompanyCharter(legacyDoc)).toMatchObject({
       company: '星海样例公司',
       productName: '星海协同平台',
       productType: 'business-software',
       timeZone: 'Asia/Shanghai',
       isSample: true,
     })
+    expect(parseCompanyCharter(legacyDoc)?.bodyMarkdown).not.toContain('公司名: 星海样例公司')
+    expect(parseCompanyCharter(legacyDoc)?.bodyMarkdown).toContain('# 公司身份（部署配置——出厂样例）')
 
     // 非布尔样例散文行与纯代码块/注释文档必须返回 null（防误判）；占位符值清空
     expect(parseCompanyCharter('公司名: <placeholder>\n产品名: ""\n样例: 否\n')).toEqual({

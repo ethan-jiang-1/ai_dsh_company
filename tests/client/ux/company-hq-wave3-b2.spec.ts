@@ -996,7 +996,7 @@ describe('Wave S3 CompanyHqPage · B2（Day-0 / 工坊会话 / 规矩库 / V6.5 
     await act(async () => { cultivateBtn.click() })
     await renderBench('cmo')
     expect(host.querySelector('[data-hq-cultivation-detail]')).not.toBeNull()
-    expect(host.textContent).toContain(zh['hq.cultivateHeading'].replace('{role}', 'CMO · 首席营销官'))
+    expect(host.querySelector('[data-hq-exec-card="cmo"]')?.textContent).toContain('CMO · 首席营销官')
     expect(host.querySelector('[data-hq-cultivation-back]')).not.toBeNull()
     expect(host.querySelector('[data-hq-executives]')?.getAttribute('data-hq-exec-detail')).toBe('true')
     expect(host.querySelectorAll('[data-hq-exec-card]')).toHaveLength(1)

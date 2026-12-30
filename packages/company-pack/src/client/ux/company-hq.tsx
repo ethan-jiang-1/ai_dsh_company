@@ -26,13 +26,16 @@ export {
   CompanyRolesIcon,
   CompanyCharterIcon,
   FixedChatConversationView,
+  HqArchiveFooterAction,
   HqCultivationConversationSlot,
   HqSidebarCount,
+  type HqArchiveFooterActionProps,
+  type HqArchiveFooterInjected,
   type HqCultivationConversationSlotProps,
   type HqSidebarCountProps,
 } from './company-hq-slots.tsx'
 export { createHqSectionStore, type HqFocusIntent, type HqFocusTarget, type HqSection, type HqSectionStore } from './hq-section-store.ts'
-import { Button, SegmentedTabs, Tag } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { Button, Tag } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type {
   InjectFace,
   PropsLocale,
@@ -53,7 +56,7 @@ import { deriveFourBuckets } from '../../lib/company/collaboration-inbox.ts'
 import { reconcilePendingAttention } from '../contract/attention-reconcile.ts'
 import type { LivePending } from '../../lib/presence/attention.ts'
 import type { StartupField } from '../../lib/startup/startup-settings.ts'
-import { isRoleId, type RoleId } from '../../lib/shared/role-copy.ts'
+import { isRoleId, ROLE_IDS, type RoleId } from '../../lib/shared/role-copy.ts'
 import {
   activeBucketBusyKey,
   charterForScope,
@@ -97,6 +100,8 @@ import {
   expandArchivedSessionIds,
   filterLivePendingByWorkspace,
   pickSelfSeatSession,
+  readCompanyPulse,
+  readSessionProjectionValues,
   resolveRootSessionId,
   useArchivedSessionSet,
   type ProjectionBag,
@@ -107,7 +112,7 @@ import type { StartupStore } from '../contract/startup-store.ts'
 import type { ComposeIntentStore } from '../contract/compose-intent-store.ts'
 import type { DeliverablesFocusStore } from '../contract/deliverables-focus-store.ts'
 import type { HqDomainViews } from '../contract/hq-views.ts'
-import { SegmentedTabPanels } from '../contract/SegmentedTabPanels.tsx'
+import type { CompanyMotionDraftEntry } from '../contract/motion-resource-text.ts'
 import { formatAttentionWhat } from '../contract/attention-format.ts'
 import { readPresetFromSnapshot } from '../contract/RoleBadge.tsx'
 import { cx } from '../contract/cx.ts'
@@ -128,25 +133,30 @@ import {
   deriveMainViewCwd,
   derivePrimaryWorkspaceId,
   deriveRoleStatusMap,
+  deriveSessionRowDisplayLabel,
 } from './hq-selectors.ts'
 import {
   HQ_HISTORY_SCAN_CAP,
   HqDay0Banner,
   HqDay0TieredStarters,
   HqDay0WelcomeDeck,
+  HqDispatchBar,
   HqFourBucketsCard,
   HqHeader,
   HqCompanyScopeMenu,
   HqHistoryNotices,
   HqInitiativesCard,
+  HqQuickRolesCard,
   HqSinglePendingCard,
   HqStarterConflictModal,
   HqStarterGrid,
 } from './hq-overview-sections.tsx'
+import { HqArchiveReader } from './hq-archive-reader.tsx'
 import { HqQuickGuideModal, HqSamplePreviewModal } from './hq-sample-preview.tsx'
 import {
   HqCharterAndPolicyCards,
   HqExecutiveWallSection,
+  HqRoleInlineProfile,
   HqRulesLibraryCard,
 } from './hq-governance-sections.tsx'
 import { HqCultivationWorkshop } from './hq-workshop.tsx'
@@ -158,6 +168,7 @@ export interface CompanyHqInjected {
     readonly cultivationRole: ObservableSnapshot<RoleId | null>
     readonly hqFocus: ObservableSnapshot<HqFocusIntent | null>
     readonly companyScope: ObservableSnapshot<string | null>
+    readonly defaultRole?: ObservableSnapshot<string>
   }
   readonly selectSection: (next: HqSection) => void
   readonly panelSection?: HqSection | undefined
@@ -166,6 +177,7 @@ export interface CompanyHqInjected {
   readonly setPendingCount?: ((count: number) => void) | undefined
   readonly selectCultivationRole?: ((role: RoleId | null) => void) | undefined
   readonly selectCompanyScope?: ((cwd: string | null) => void) | undefined
+  readonly makeDefaultRole?: ((id: string) => Promise<void>) | undefined
   readonly clearHqFocus?: (() => void) | undefined
   readonly returnToChat: () => void
   readonly openSession: (target: AttentionOpenTarget) => void
@@ -185,6 +197,13 @@ export interface CompanyHqInjected {
   readonly readCatalog: (sessionId: SessionId, signal: AbortSignal) => Promise<WorkspaceTextRead>
   readonly readCompanyDoc?: ((sessionId: SessionId, signal: AbortSignal) => Promise<WorkspaceTextRead>) | undefined
   readonly readPolicyLines?: ((sessionId: SessionId, signal: AbortSignal) => Promise<WorkspaceTextRead>) | undefined
+  readonly listMotionDrafts?: ((
+    sessionId: SessionId,
+    dirPath: string,
+    signal: AbortSignal,
+  ) => Promise<readonly CompanyMotionDraftEntry[]>) | undefined
+  readonly readMotionPreview?: ((sessionId: SessionId, path: string, signal: AbortSignal) => Promise<string | null>) | undefined
+  readonly readMotionFinalFull?: ((sessionId: SessionId, path: string, signal: AbortSignal) => Promise<WorkspaceTextRead>) | undefined
   readonly readWorkspaceFile?: ((
     sessionId: SessionId,
     path: string,
@@ -257,25 +276,29 @@ function scrollSectionIntoView(el: { scrollIntoView?: (arg?: ScrollIntoViewOptio
 
 function noopRoleHook<S>(sel: (value: RoleId | null) => S): S { return sel(null) }
 function noopFocusHook<S>(sel: (value: HqFocusIntent | null) => S): S { return sel(null) }
+function noopDefaultRoleHook<S>(sel: (value: string) => S): S { return sel('') }
 
-/** 梦之队全局总部主面板（`main` keyed 槽；W3 960px 居中旗舰布局）。 */
+/** 梦之队全局总部主面板（`main` keyed 槽；分级宽幅 1120px 读/管页与 1320px 双栏工作台）。 */
 export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
   const {
     t, useHqSection, useCompanyScope, useWorkspaces, useAttentionItems, selectSection,
-    setPendingCount, selectCultivationRole, selectCompanyScope, clearHqFocus,
+    setPendingCount, selectCultivationRole, selectCompanyScope, makeDefaultRole, clearHqFocus,
     returnToChat, openSession, startRoleSession, openRoleProfile, startStarterMotion, openMotion,
     useSessions, sessions, cultivationFiles, cultivationActions, followEvents,
     readLedger, readCatalog, readCompanyDoc, readPolicyLines, readWorkspaceFile, workspaceFileExists,
+    listMotionDrafts, readMotionPreview, readMotionFinalFull,
     contextSources, openContext, openFinal, openWorkspaceFile, openInlineCoaching, toastSource,
     pageHistory, sharedHistory, startupStore, loadStartup, saveStartup, resetStartup,
     composeIntentStore, deliverablesFocusStore, viewerSeatsStore, renderSlot, SessionProvider,
-    views: { CultivationBoard, DeliverablesTab, LedgerTab, StrategyPanel },
+    views: { CultivationBoard, StrategyPanel },
   } = props
 
   const useCultivationRole = resolveOptionalHook(props.useCultivationRole, noopRoleHook)
   const useHqFocus = resolveOptionalHook(props.useHqFocus, noopFocusHook)
+  const useDefaultRole = resolveOptionalHook(props.useDefaultRole, noopDefaultRoleHook)
   const storedSection = useHqSection(value => value)
   const companyScope = useCompanyScope(value => value)
+  const defaultRoleId = useDefaultRole(value => value)
   const layoutPanelSection = typeof props.usePanelInfo === 'function'
     ? props.usePanelInfo(state => HQ_SECTION_BY_PANEL[String(state.activePanelId ?? '')])
     : undefined
@@ -367,6 +390,9 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
     }
   }, [primarySession, knownCultivationIds])
   const primaryId = primarySession?.id
+  const primaryPulseRevision = primaryId === undefined
+    ? undefined
+    : readCompanyPulse(readSessionProjectionValues({ byId, projectionsBySession }, primaryId))?.revision
   const primaryCwd = primarySession?.cwd
   const mainViewCwd = useMemo(() => deriveMainViewCwd(byId, byIdValues), [byId, byIdValues])
   const effectiveCompanyCwd = companyScope ?? primaryCwd ?? mainViewCwd
@@ -543,15 +569,6 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
   }, [primaryId, selectCultivationRole])
 
   const projectionsOpt = projectionsBySession as Readonly<Record<string, { readonly values?: ProjectionBag } | undefined>> | undefined
-  const primaryLiveProjection = primaryId === undefined ? undefined : projectionsOpt?.[primaryId]?.values
-  const primarySummaryProjection = primarySession?.projectionValues
-  const usePrimaryProjection = useCallback(
-    <V = unknown, S = V>(key: string, selector?: (value: V) => S): V | S => {
-      const raw = (primaryLiveProjection?.[key] ?? primarySummaryProjection?.[key]) as V
-      return selector === undefined ? raw : selector(raw)
-    },
-    [primaryLiveProjection, primarySummaryProjection],
-  )
   const excludedSessionIds = useMemo(() => {
     const ids = new Set<string>([...expandedArchivedSet, ...knownCultivationIds])
     for (const id of collectNonCompanySessionIds(byId, projectionsBySession)) ids.add(id)
@@ -622,12 +639,25 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
     [livePendingItems, byId, effectiveCompanyCwd, excludedSessionIds],
   )
   const hqPendingBounded = deriveHqPendingBounded(effectiveHistoryBoundary, effectiveHistoryLoading, historyWorkspaceUnknown)
-  const triggerCeoStarter = useCallback((prompt: string, source: 'day0' | 'starter' = 'starter'): void => {
+  const triggerRoleStarter = useCallback((
+    roleId: RoleId,
+    prompt: string,
+    source: 'day0' | 'starter' = 'starter',
+  ): 'started' | 'draft-blocked' | 'no-workspace' | undefined => {
     const scopeOpts = scopeWorkspaceId === undefined ? undefined : { workspaceId: scopeWorkspaceId }
-    if (startStarterMotion?.(viewerSeats.primarySeat, prompt, scopeOpts) === 'draft-blocked') {
-      dispatchUi({ type: 'set-starter-conflict', conflict: { roleId: viewerSeats.primarySeat, prompt, source, ...scopeOpts } })
+    const result = startStarterMotion?.(roleId, prompt, scopeOpts)
+    if (result === 'draft-blocked') {
+      dispatchUi({ type: 'set-starter-conflict', conflict: { roleId, prompt, source, ...scopeOpts } })
     }
-  }, [scopeWorkspaceId, startStarterMotion, viewerSeats.primarySeat])
+    return result
+  }, [scopeWorkspaceId, startStarterMotion])
+  const triggerCeoStarter = useCallback((prompt: string, source: 'day0' | 'starter' = 'starter'): void => {
+    triggerRoleStarter(viewerSeats.primarySeat, prompt, source)
+  }, [triggerRoleStarter, viewerSeats.primarySeat])
+  const handleInlineRuleAdopt = useCallback(async (recordId: string, targetRole?: string): Promise<void> => {
+    await handleSuggestionAdopt(recordId, targetRole)
+    hqRulesData.refresh()
+  }, [handleSuggestionAdopt, hqRulesData])
   const onCultivationSessionCreated = useCallback((createdId: SessionId) => {
     createdCultivationIdsRef.current.add(String(createdId))
     dispatchUi({ type: 'bump-created-count' })
@@ -678,6 +708,108 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
           : 'hq.subtitle.roles',
   )
 
+  const backSessionTitle = primarySession === undefined
+    ? undefined
+    : deriveSessionRowDisplayLabel(primarySession, projectionsOpt, t).displayLabel
+  const effectiveDefaultRole: RoleId = isRoleId(defaultRoleId) ? defaultRoleId : viewerSeats.primarySeat
+  const isArchiveActive = section === 'ledger' && primarySession !== undefined
+  const isRoleDetail = section === 'cultivation' && requestedCultivationRole !== null
+  const isWideCanvas = isArchiveActive || isRoleDetail
+  const runningRoleNames = ROLE_IDS
+    .filter(roleId => roleStatusMap.get(roleId) === 'running')
+    .map(roleId => roleText(roleId, 'short', t))
+
+  const overviewBriefLine: ReactNode = section === 'overview' ? (
+    <>
+      {charterView.charter !== null && charterView.charter.company !== '' ? (
+        <>
+          <span>{charterView.charter.company}</span>
+          <span className={cx(s['wk-hq-brief-sep'])} aria-hidden="true">·</span>
+        </>
+      ) : null}
+      <span className={cx(pendingBadgeCount > 0 && s['wk-hq-brief-warn'])}>
+        {pendingBadgeCount > 0
+          ? t('hq.brief.pending', { count: pendingBadgeCount })
+          : t('hq.brief.pendingZero')}
+      </span>
+      <span className={cx(s['wk-hq-brief-sep'])} aria-hidden="true">·</span>
+      <span>{t('hq.brief.active', { count: formalSessionEntries.entries.length })}</span>
+      <span className={cx(s['wk-hq-brief-sep'])} aria-hidden="true">·</span>
+      <span>
+        {runningRoleNames.length > 0
+          ? t('hq.brief.runningRoles', { roles: runningRoleNames.join(' · ') })
+          : t('hq.brief.allReady')}
+      </span>
+      {charterView.charter?.isSample === true ? (
+        <>
+          <span className={cx(s['wk-hq-brief-sep'])} aria-hidden="true">·</span>
+          <Tag tone="info">{t('hq.brief.sampleCharter')}</Tag>
+        </>
+      ) : null}
+    </>
+  ) : section === 'cultivation' && requestedCultivationRole === null ? (
+    <span>{t('hq.roles.summaryLine', { rules: rulesSummary.allActiveRules.length })}</span>
+  ) : undefined
+
+  const headerTopLeftExtra: ReactNode = isRoleDetail ? (
+    <div className={cx(s['wk-hq-role-crumb'])} data-hq-cultivation-detail="">
+      <Button
+        size="sm"
+        variant="ghost"
+        data-hq-cultivation-back=""
+        onClick={() => { selectCultivationRole?.(null) }}
+      >
+        {t('hq.cultivationBack')}
+      </Button>
+      <span className={cx(s['wk-hq-brief-sep'])} aria-hidden="true">/</span>
+      <div className={cx(s['wk-hq-role-rail-pills'])} role="group" aria-label={t('hq.panel.roles')}>
+        {ROLE_IDS.map((roleId) => {
+          const pendingForRole = rulesSummary.pendingByRole.get(roleId) ?? 0
+          const isCurrent = requestedCultivationRole === roleId
+          const status = roleStatusMap.get(roleId) ?? 'ready'
+          return (
+            <button
+              key={roleId}
+              type="button"
+              className={cx(s['wk-hq-role-rail-pill'], isCurrent && s['wk-hq-role-rail-pill-active'])}
+              aria-pressed={isCurrent}
+              data-hq-role-switch={roleId}
+              onClick={() => { selectCultivationRole?.(roleId) }}
+            >
+              <span className={cx(s['wk-hq-status-dot'])} data-status={status} aria-hidden="true" />
+              <span>{roleText(roleId, 'short', t)}</span>
+              {pendingForRole > 0 ? <Tag tone="warning">{String(pendingForRole)}</Tag> : null}
+            </button>
+          )
+        })}
+      </div>
+    </div>
+  ) : undefined
+
+  const headerActions: ReactNode = section === 'cultivation' && requestedCultivationRole === null ? (
+    <>
+      <div data-hq-role-default="">
+        {renderSlot('company.hq.roles.default', {})}
+      </div>
+      {primaryId !== undefined ? (
+        <Button size="sm" variant="primary" data-hq-roles-header-enact="" onClick={() => { triggerInlineEnact(effectiveDefaultRole) }}>
+          {t('hq.rules.newRule')}
+        </Button>
+      ) : null}
+    </>
+  ) : section === 'strategy' && primarySession !== undefined ? (
+    <>
+      {openWorkspaceFile !== undefined ? (
+        <Button size="sm" variant="outline" onClick={() => { openWorkspaceFile(primarySession.id, '.dsh-company/kb/company.md') }}>
+          {t('hq.charter.openFile')}
+        </Button>
+      ) : null}
+      <Button size="sm" variant="primary" onClick={() => { triggerCeoStarter(t('hq.day0.askCeoPrompt'), 'day0') }}>
+        {t('hq.charter.askCeoUpdate')}
+      </Button>
+    </>
+  ) : undefined
+
   const companyScopeControl = companyDiskOptions.length > 0 ? (
     <HqCompanyScopeMenu
       t={t}
@@ -691,6 +823,8 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
   const renderExecutiveWall = (onlyRole: RoleId | undefined): ReactNode => (
     <HqExecutiveWallSection
       onlyRole={onlyRole}
+      defaultRoleId={defaultRoleId}
+      onMakeDefaultRole={makeDefaultRole === undefined ? undefined : (roleId) => { void makeDefaultRole(roleId) }}
       t={t}
       bucketFeedback={bucketFeedbackScope === 'cultivation' ? bucketFeedback : null}
       bucketFeedbackTone={bucketFeedbackTone}
@@ -729,11 +863,20 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
         title={pageTitle}
         subtitle={pageSubtitle}
         scopeControl={companyScopeControl}
+        briefLine={overviewBriefLine}
+        headerActions={headerActions}
+        topLeftExtra={headerTopLeftExtra}
+        backSessionTitle={backSessionTitle}
+        wide={isWideCanvas}
+        compactTitle={isRoleDetail}
         returnToChat={returnToChat}
         onOpenQuickGuide={() => { setQuickGuideOpen(true) }}
       />
-      <div className={cx(s['wk-hq-body'])}>
-        <div className={cx(s['wk-hq-container'])} data-hq-container="960">
+      <div className={cx(s['wk-hq-body'], isArchiveActive && s['wk-hq-body-bleed'])}>
+        <div
+          className={cx(s['wk-hq-container'], isWideCanvas && s['wk-hq-container-wide'], isArchiveActive && s['wk-hq-container-bleed'])}
+          data-hq-container={isWideCanvas ? '1320' : '1120'}
+        >
           {(() => {
             const panels: ReadonlyArray<{
               readonly id: HqSection
@@ -747,25 +890,55 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                     && pendingBadgeCount === 0
                     && !hqPendingBounded
                   const isSampleCharter = charterView.charter?.isSample === true
+                  const quickRolesRail = (
+                    <HqQuickRolesCard
+                      t={t}
+                      roleStatusMap={roleStatusMap}
+                      activeRulesByRole={rulesSummary.activeRulesByRole}
+                      defaultRoleId={defaultRoleId}
+                      scopeWorkspaceId={scopeWorkspaceId}
+                      onStartRoleSession={startRoleSession}
+                      onOpenRole={(roleId) => {
+                        selectCultivationRole?.(roleId)
+                        selectSection('cultivation')
+                      }}
+                      onOpenAllRoles={() => {
+                        selectCultivationRole?.(null)
+                        selectSection('cultivation')
+                      }}
+                    />
+                  )
                   if (isDay0EmptyOverview) {
                     return (
                       <div className={cx(uxSharedCss['wk-hq-overview-stack'])} data-hq-space="briefing">
                         {historyNotices}
-                        <HqDay0WelcomeDeck
+                        <HqDispatchBar
                           t={t}
-                          isSample={isSampleCharter}
-                          onStartFirst={() => {
-                            if (startRoleSession !== undefined) startRoleSession(viewerSeats.primarySeat, scopeWorkspaceId)
-                            else returnToChat()
-                          }}
-                          onPreviewSample={() => { setSamplePreviewOpen(true) }}
-                          onViewCharter={() => { selectSection('strategy') }}
+                          defaultRole={effectiveDefaultRole}
+                          onDispatch={(roleId, prompt) => triggerRoleStarter(roleId, prompt, 'starter')}
                         />
-                        <HqDay0TieredStarters
-                          t={t}
-                          isSample={isSampleCharter}
-                          onLaunch={triggerCeoStarter}
-                        />
+                        <div className={cx(s['wk-hq-split'])}>
+                          <div className={cx(s['wk-hq-stack'])}>
+                            <HqDay0WelcomeDeck
+                              t={t}
+                              isSample={isSampleCharter}
+                              onStartFirst={() => {
+                                if (startRoleSession !== undefined) startRoleSession(viewerSeats.primarySeat, scopeWorkspaceId)
+                                else returnToChat()
+                              }}
+                              onPreviewSample={() => { setSamplePreviewOpen(true) }}
+                              onViewCharter={() => { selectSection('strategy') }}
+                            />
+                            <HqDay0TieredStarters
+                              t={t}
+                              isSample={isSampleCharter}
+                              onLaunch={triggerCeoStarter}
+                            />
+                          </div>
+                          <div className={cx(s['wk-hq-stack'])}>
+                            {quickRolesRail}
+                          </div>
+                        </div>
                       </div>
                     )
                   }
@@ -776,94 +949,127 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                       {isSampleCharter ? (
                         <HqDay0Banner t={t} onAskCeo={() => { triggerCeoStarter(t('hq.day0.askCeoPrompt'), 'day0') }} onViewCharter={() => { selectSection('strategy') }} />
                       ) : null}
-                      <div className={cx(s['wk-hq-grid'])}>
-                        {viewerSeats.mode === 'multi-node' ? (
-                          <HqFourBucketsCard
+                      <HqDispatchBar
+                        t={t}
+                        defaultRole={effectiveDefaultRole}
+                        onDispatch={(roleId, prompt) => triggerRoleStarter(roleId, prompt, 'starter')}
+                      />
+                      <div className={cx(s['wk-hq-split'])}>
+                        <div className={cx(s['wk-hq-stack'])}>
+                          {viewerSeats.mode === 'multi-node' ? (
+                            <>
+                              <HqFourBucketsCard
+                                t={t}
+                                bucketFeedback={bucketFeedbackScope === 'overview' ? bucketFeedback : null}
+                                bucketFeedbackTone={bucketFeedbackTone}
+                                inboxProblem={inboxProblem}
+                                collaborationLoading={collaborationLoading}
+                                historyNotices={historyNotices}
+                                fourBuckets={fourBuckets}
+                                collaborationPulse={collaborationPulse}
+                                pulseTruncated={pulseTruncated}
+                                primaryId={primaryId}
+                                bucketBusyKey={bucketBusyKey}
+                                isBucketBusyRef={() => bucketBusyRef.current}
+                                correctingConsultId={bucketAction.kind === 'correcting' ? bucketAction.consultId : null}
+                                correctionDraft={bucketAction.kind === 'correcting' ? bucketAction.draft : ''}
+                                rejectingSuggestionId={bucketAction.kind === 'rejecting' ? bucketAction.suggestionId : null}
+                                rejectDraft={bucketAction.kind === 'rejecting' ? bucketAction.draft : ''}
+                                setBucketAction={setBucketAction}
+                                byId={byId}
+                                projectionsBySession={projectionsBySession}
+                                openSession={openSession}
+                                onDutyCorrect={handleDutyCorrect}
+                                onSuggestionAdopt={handleSuggestionAdopt}
+                                onSuggestionReject={handleSuggestionReject}
+                                onTogglePulse={handleTogglePulse}
+                                onTriggerStarter={triggerCeoStarter}
+                              />
+                              {openRuleProposals.length > 0 ? (
+                                <section className={cx(s['wk-hq-block'])} data-hq-rule-proposals="">
+                                  <div className={cx(s['wk-hq-block-head'])}>
+                                    <div className={cx(s['wk-hq-block-title'])}>{t('hq.ruleProposals.title', { count: openRuleProposals.length })}</div>
+                                  </div>
+                                  <div className={cx(s['wk-hq-surface-list'])}>
+                                    {openRuleProposals.slice(0, 5).map(record => (
+                                      <div key={record.id} className={cx(s['wk-hq-hairline-row'], s['wk-hq-accent-brand'])} data-hq-rule-proposal={record.id}>
+                                        <Tag tone="info">{isRoleId(record.targetRole) ? roleText(record.targetRole, 'short', t) : record.targetRole}</Tag>
+                                        <span className={cx(s['wk-hq-row-label'])} title={record.expectation || record.title}>{record.expectation || record.title}</span>
+                                        <Button
+                                          size="sm"
+                                          variant="primary"
+                                          disabled={bucketBusyKey !== null}
+                                          data-hq-rule-proposal-adopt={record.id}
+                                          onClick={() => { void handleInlineRuleAdopt(record.id, record.targetRole) }}
+                                        >
+                                          {t('hq.ruleProposals.adoptInline')}
+                                        </Button>
+                                        <Button
+                                          size="sm"
+                                          variant="ghost"
+                                          onClick={() => {
+                                            if (isRoleId(record.targetRole)) selectCultivationRole?.(record.targetRole)
+                                            selectSection('cultivation')
+                                          }}
+                                        >
+                                          {t('hq.ruleProposals.detail')}
+                                        </Button>
+                                      </div>
+                                    ))}
+                                  </div>
+                                </section>
+                              ) : null}
+                            </>
+                          ) : (
+                            <HqSinglePendingCard
+                              t={t}
+                              historyNotices={historyNotices}
+                              pendingItems={pendingItems}
+                              openRuleProposals={openRuleProposals}
+                              effectiveHistoryLoading={effectiveHistoryLoading}
+                              hqPendingBounded={hqPendingBounded}
+                              byId={byId}
+                              projectionsBySession={projectionsBySession}
+                              primaryId={primaryId}
+                              openSession={openSession}
+                              bucketFeedback={bucketFeedbackScope === 'overview' ? bucketFeedback : null}
+                              bucketFeedbackTone={bucketFeedbackTone}
+                              bucketBusyKey={bucketBusyKey}
+                              onAdoptRuleProposal={handleInlineRuleAdopt}
+                              onOpenRuleProposal={(targetRole) => {
+                                if (isRoleId(targetRole)) selectCultivationRole?.(targetRole)
+                                selectSection('cultivation')
+                              }}
+                            />
+                          )}
+                          <HqInitiativesCard
                             t={t}
-                            bucketFeedback={bucketFeedbackScope === 'overview' ? bucketFeedback : null}
-                            bucketFeedbackTone={bucketFeedbackTone}
-                            inboxProblem={inboxProblem}
-                            collaborationLoading={collaborationLoading}
-                            historyNotices={historyNotices}
-                            fourBuckets={fourBuckets}
-                            collaborationPulse={collaborationPulse}
-                            pulseTruncated={pulseTruncated}
-                            primaryId={primaryId}
-                            bucketBusyKey={bucketBusyKey}
-                            isBucketBusyRef={() => bucketBusyRef.current}
-                            correctingConsultId={bucketAction.kind === 'correcting' ? bucketAction.consultId : null}
-                            correctionDraft={bucketAction.kind === 'correcting' ? bucketAction.draft : ''}
-                            rejectingSuggestionId={bucketAction.kind === 'rejecting' ? bucketAction.suggestionId : null}
-                            rejectDraft={bucketAction.kind === 'rejecting' ? bucketAction.draft : ''}
-                            setBucketAction={setBucketAction}
-                            byId={byId}
-                            projectionsBySession={projectionsBySession}
+                            formalSessionEntries={formalSessionEntries}
+                            projectionsBySession={projectionsOpt}
                             openSession={openSession}
-                            onDutyCorrect={handleDutyCorrect}
-                            onSuggestionAdopt={handleSuggestionAdopt}
-                            onSuggestionReject={handleSuggestionReject}
-                            onTogglePulse={handleTogglePulse}
-                            onTriggerStarter={triggerCeoStarter}
+                            onOpenArchive={() => { selectSection('ledger') }}
                           />
-                        ) : (
-                          <HqSinglePendingCard
-                            t={t}
-                            historyNotices={historyNotices}
-                            pendingItems={pendingItems}
-                            effectiveHistoryLoading={effectiveHistoryLoading}
-                            hqPendingBounded={hqPendingBounded}
-                            byId={byId}
-                            projectionsBySession={projectionsBySession}
-                            primaryId={primaryId}
-                            openSession={openSession}
-                          />
-                        )}
-                        {openRuleProposals.length > 0 ? (
-                          <section className={cx(s['wk-hq-card'])} data-hq-rule-proposals="">
-                            <div className={cx(s['wk-hq-card-title'])}>{t('hq.ruleProposals.title', { count: openRuleProposals.length })}</div>
-                            <div className={cx(s['wk-hq-list'])}>
-                              {openRuleProposals.slice(0, 3).map(record => (
-                                <div key={record.id} className={cx(s['wk-hq-row'])} data-hq-rule-proposal={record.id}>
-                                  <Tag tone="outline">{isRoleId(record.targetRole) ? roleText(record.targetRole, 'short', t) : record.targetRole}</Tag>
-                                  <span className={cx(s['wk-hq-row-label'])} title={record.expectation || record.title}>{record.expectation || record.title}</span>
-                                  <Button
-                                    size="sm"
-                                    variant="ghost"
-                                    onClick={() => {
-                                      if (isRoleId(record.targetRole)) selectCultivationRole?.(record.targetRole)
-                                      selectSection('cultivation')
-                                    }}
-                                  >
-                                    {t('hq.ruleProposals.open')}
-                                  </Button>
+                        </div>
+                        <div className={cx(s['wk-hq-stack'])}>
+                          {quickRolesRail}
+                          <section className={cx(s['wk-hq-section'])} data-hq-starter-motions="">
+                            {collapseStarters ? (
+                              <details className={cx(s['wk-hq-starters-details'])}>
+                                <summary className={cx(s['wk-hq-starters-summary'])}>{t('hq.startersCollapseSummary', { count: STARTER_MOTIONS.length })}</summary>
+                                {starterGrid}
+                              </details>
+                            ) : (
+                              <>
+                                <div className={cx(s['wk-hq-section-head'])}>
+                                  <h2 className={cx(s['wk-hq-section-title'])}>{t('hq.startersHeading')}</h2>
+                                  <p className={cx(s['wk-hq-subtitle'])}>{t('hq.startersSubtitle')}</p>
                                 </div>
-                              ))}
-                            </div>
+                                {starterGrid}
+                              </>
+                            )}
                           </section>
-                        ) : null}
-                        <HqInitiativesCard
-                          t={t}
-                          formalSessionEntries={formalSessionEntries}
-                          projectionsBySession={projectionsOpt}
-                          openSession={openSession}
-                        />
+                        </div>
                       </div>
-                      <section className={cx(s['wk-hq-section'])} data-hq-starter-motions="">
-                        {collapseStarters ? (
-                          <details className={cx(s['wk-hq-starters-details'])}>
-                            <summary className={cx(s['wk-hq-starters-summary'])}>{t('hq.startersCollapseSummary', { count: STARTER_MOTIONS.length })}</summary>
-                            {starterGrid}
-                          </details>
-                        ) : (
-                          <>
-                            <div className={cx(s['wk-hq-section-head'])}>
-                              <h2 className={cx(s['wk-hq-section-title'])}>{t('hq.startersHeading')}</h2>
-                              <p className={cx(s['wk-hq-subtitle'])}>{t('hq.startersSubtitle')}</p>
-                            </div>
-                            {starterGrid}
-                          </>
-                        )}
-                      </section>
                     </div>
                   )
                 },
@@ -880,76 +1086,28 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                       </Button>
                     </div>
                   ) : (
-                    <div className={cx(uxSharedCss['wk-hq-archive-stack'])} data-hq-space="outcomes">
-                      <div className={cx(s['wk-hq-section-head'])}>
-                        <h2 className={cx(s['wk-hq-section-title'])}>{t('hq.outcomes.title')}</h2>
-                        <p className={cx(s['wk-hq-subtitle'])}>{t('hq.outcomes.subtitle')}</p>
-                        <p className={cx(s['wk-hq-subtitle'])} data-hq-archive-same-source="">{t('hq.archive.sameSource')}</p>
-                      </div>
-                      <SegmentedTabs<'deliverables' | 'ledger'>
-                        size="sm"
-                        className={cx(s['wk-hq-tabs'])}
-                        label={t('hq.outcomes.title')}
-                        value={outcomesSubTab}
-                        onChange={setOutcomesSubTab}
-                        items={[
-                          {
-                            value: 'deliverables',
-                            label: t('deliverables.title'),
-                            id: 'company-hq-outcomes-segments-deliverables',
-                            panelId: 'company-hq-outcomes-segments-deliverables-panel',
-                          },
-                          {
-                            value: 'ledger',
-                            label: t('ledger.title'),
-                            id: 'company-hq-outcomes-segments-ledger',
-                            panelId: 'company-hq-outcomes-segments-ledger-panel',
-                          },
-                        ]}
-                      />
-                      <SegmentedTabPanels<'deliverables' | 'ledger'>
-                        controlId="company-hq-outcomes-segments"
-                        active={outcomesSubTab}
-                        panels={[
-                          {
-                            id: 'deliverables',
-                            render: () => (
-                              <section className={cx(s['wk-hq-card'])}>
-                                <DeliverablesTab
-                                  sessionId={primarySession.id}
-                                  useSessions={useSessions}
-                                  useProjection={usePrimaryProjection}
-                                  useTabInfo={hqTabInfo}
-                                  readCatalog={readCatalog}
-                                  openFinal={openFinal}
-                                  openMotion={openMotion}
-                                  deliverablesFocusStore={deliverablesFocusStore}
-                                  compact
-                                  t={t}
-                                />
-                              </section>
-                            ),
-                          },
-                          {
-                            id: 'ledger',
-                            render: () => (
-                              <section className={cx(s['wk-hq-card'])}>
-                                <LedgerTab
-                                  sessionId={primarySession.id}
-                                  useSessions={useSessions}
-                                  useProjection={usePrimaryProjection}
-                                  useTabInfo={hqTabInfo}
-                                  readLedger={readLedger}
-                                  openMotion={openMotion}
-                                  compact
-                                  t={t}
-                                />
-                              </section>
-                            ),
-                          },
-                        ]}
-                      />
-                    </div>
+                    <HqArchiveReader
+                      t={t}
+                      sessionId={primarySession.id}
+                      mode={outcomesSubTab}
+                      onModeChange={setOutcomesSubTab}
+                      pulseRevision={primaryPulseRevision}
+                      readCatalog={readCatalog}
+                      readLedger={readLedger}
+                      listMotionDrafts={listMotionDrafts}
+                      readMotionPreview={readMotionPreview}
+                      readMotionFinalFull={readMotionFinalFull}
+                      deliverablesFocusStore={deliverablesFocusStore}
+                      openFinal={openFinal}
+                      openMotion={openMotion}
+                      onOpenCultivation={(filePath) => {
+                        if (filePath !== undefined && filePath.trim() !== '') {
+                          composeIntentStore?.publish({ filePath, target: 'hq' })
+                        }
+                        selectCultivationRole?.(viewerRole ?? effectiveDefaultRole)
+                        selectSection('cultivation')
+                      }}
+                    />
                   )
                 ),
               },
@@ -999,21 +1157,8 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
               {
                 id: 'cultivation',
                 render: () => (
-                  <div data-hq-space="bench">
-                    {requestedCultivationRole === null ? (
-                      <div data-hq-role-default="">
-                        {renderSlot('company.hq.roles.default', {})}
-                      </div>
-                    ) : null}
-                    {requestedCultivationRole !== null ? (
-                      <div className={cx(s['wk-hq-section-head'])} data-hq-cultivation-detail="">
-                        <Button size="sm" variant="ghost" data-hq-cultivation-back="" onClick={() => { selectCultivationRole?.(null) }}>{t('hq.cultivationBack')}</Button>
-                        <h2 className={cx(s['wk-hq-section-title'])}>{isRoleId(requestedCultivationRole) ? t('hq.cultivateHeading', { role: roleText(requestedCultivationRole, 'label', t) }) : ''}</h2>
-                      </div>
-                    ) : (
-                      renderExecutiveWall(undefined)
-                    )}
-                    {requestedCultivationRole !== null ? renderExecutiveWall(requestedCultivationRole) : null}
+                  <div className={cx(s['wk-hq-roles-stack'])} data-hq-space="bench">
+                    {requestedCultivationRole === null ? renderExecutiveWall(undefined) : renderExecutiveWall(requestedCultivationRole)}
                     {requestedCultivationRole !== null ? (
                       <div data-hq-cultivation-anchor="">
                         <HqCultivationWorkshop
@@ -1037,6 +1182,18 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                           isKnownCultivationSession={isKnownCultivationSession}
                           onCultivationSessionCreated={onCultivationSessionCreated}
                           composeIntentStore={composeIntentStore}
+                          renderInlineProfile={() => (
+                            <HqRoleInlineProfile
+                              t={t}
+                              roleId={requestedCultivationRole}
+                              sessionId={primarySession?.id}
+                              readLedger={readLedger}
+                              onReadMotionInArchive={(slug) => {
+                                deliverablesFocusStore?.publish(slug)
+                                selectSection('ledger')
+                              }}
+                            />
+                          )}
                           t={t}
                         />
                       </div>
@@ -1078,7 +1235,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
               },
             ]
             const active = panels.find(panel => panel.id === section)
-            return active === undefined ? null : <div data-hq-section={section} id={`company-hq-segments-${section}-panel`}>{active.render()}</div>
+            return active === undefined ? null : <div className={cx(isArchiveActive && s['wk-hq-section-bleed'])} data-hq-section={section} id={`company-hq-segments-${section}-panel`}>{active.render()}</div>
           })()}
         </div>
       </div>

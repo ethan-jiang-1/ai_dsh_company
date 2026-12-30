@@ -1,5 +1,5 @@
 /** 浏览器半：部署品牌（侧栏）+ 团队任务板（会话头部）+ 公司驾驶舱页签（右栏，R5b）。 */
-import type { ObservableSnapshot } from '@deepseek-ai/dsh-client-store'
+import { createSnapshotStore, type ObservableSnapshot } from '@deepseek-ai/dsh-client-store'
 import { CATALOG_READ_LIMIT, LEDGER_READ_LIMIT } from './contract/read-limits.ts'
 import type { Context as ClientContext } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-client-locale/client'
@@ -246,7 +246,13 @@ export function apply(ctx: ClientContext): Promise<void> {
   const isErrorRing = (value: unknown): value is Pick<ErrorRing, 'push'> => (
     value !== null && typeof value === 'object' && 'push' in value && typeof value.push === 'function'
   )
+  const defaultRoleStore = createSnapshotStore<string>('')
+  let makeDefaultRoleImpl: ((id: string) => Promise<void>) | undefined
   registerCuratedPresetPicker(ctx, COMPANY_PRESET_PICKER_CONFIG, {
+    defaultRoleBridge: {
+      publish: (defaultId: string) => { defaultRoleStore.set(defaultId) },
+      bindMakeDefault: (fn) => { makeDefaultRoleImpl = fn },
+    },
     onComposedError: (error, sessionId) => {
       const entry: ClientErrorEntry = {
         kind: 'error',
@@ -297,6 +303,8 @@ export function apply(ctx: ClientContext): Promise<void> {
     toastSource: s1ToastSource,
     sharePageHistory,
     sharedHistory: switchableHistory,
+    defaultRoleStore,
+    makeDefaultRole: async (id: string) => { await makeDefaultRoleImpl?.(id) },
   })
 
   registerCompanyTabsWiring(ctx, attention, hubStore, startupStore, deliverablesFocusStore, () => {

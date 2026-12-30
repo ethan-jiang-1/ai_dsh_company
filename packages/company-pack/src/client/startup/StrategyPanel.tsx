@@ -431,21 +431,23 @@ export function StrategyPanel(props: StrategyPanelProps): ReactNode {
           </Button>
         ) : null}
         {nothingToPick ? <p className={cx(s['wk-strategy-empty'])}>{t('strategy.noOptions')}</p> : null}
-        {rows.map(row => (
-          <StrategyRow
-            key={`${String(sessionId)}:${row.field}`}
-            row={row}
-            t={t}
-            busy={busy}
-            wikiCheck={face.options.wikiCheck}
-            checkCurrent={checkCurrent}
-            templatePath={face.options.wikiTemplate}
-            skipBlurRef={skipBlurRef}
-            resetNonce={resetNonce}
-            onPick={(field, value) => { commit(() => save(sessionId, field, value)) }}
-            onWiki={(value) => { commit(() => save(sessionId, 'wiki', value)) }}
-          />
-        ))}
+        <div className={cx(s['wk-strategy-rows'])} data-strategy-rows="">
+          {rows.map(row => (
+            <StrategyRow
+              key={`${String(sessionId)}:${row.field}`}
+              row={row}
+              t={t}
+              busy={busy}
+              wikiCheck={face.options.wikiCheck}
+              checkCurrent={checkCurrent}
+              templatePath={face.options.wikiTemplate}
+              skipBlurRef={skipBlurRef}
+              resetNonce={resetNonce}
+              onPick={(field, value) => { commit(() => save(sessionId, field, value)) }}
+              onWiki={(value) => { commit(() => save(sessionId, 'wiki', value)) }}
+            />
+          ))}
+        </div>
         <p className={cx(s['wk-strategy-hint'])}>{t('strategy.hint.noSave')}</p>
         {props.compact === true ? null : <p className={cx(s['wk-strategy-hint'])}>{t('strategy.hint.close')}</p>}
         <Button

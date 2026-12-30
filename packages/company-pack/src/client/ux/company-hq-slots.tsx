@@ -1,9 +1,11 @@
-/** 总部面板 id / 图标 / 培养会话槽（W5 从 company-hq.tsx 抽出）。 */
+/** 总部面板 id / 图标 / 左下档案室入口 / 培养会话槽（W5 从 company-hq.tsx 抽出）。 */
 import type { ReactNode } from 'react'
+import { Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { InjectFace, PropsLocale, PropsRenderFactories, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { ConversationViewsProps } from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type { MainPanelId } from '@deepseek-ai/dsh-client-ui-layout/client'
 import type { ObservableSnapshot } from '@deepseek-ai/dsh-client-store'
+import type {} from '@deepseek-ai/dsh-client-ui-sidebar/client'
 import type { COMPANY_NS } from '../locales.ts'
 import { cx } from '../contract/cx.ts'
 import s from './company-hq.module.css'
@@ -13,6 +15,56 @@ export const COMPANY_HQ_ARCHIVE_PANEL_ID = 'dsh-company-pack/archive' as MainPan
 export const COMPANY_HQ_ROLES_PANEL_ID = 'dsh-company-pack/roles' as MainPanelId
 export const COMPANY_HQ_CHARTER_PANEL_ID = 'dsh-company-pack/charter' as MainPanelId
 export const COMPANY_HQ_CULTIVATION_SLOT = 'company.hq.cultivation.conversation' as const
+
+/** Left-bottom Archive entry injected action (`sidebar.footer.action`). */
+export interface HqArchiveFooterInjected {
+  readonly selectArchive: () => void
+}
+
+export type HqArchiveFooterActionProps =
+  PropsRuntime<'sidebar.footer.action'>
+  & PropsLocale<typeof COMPANY_NS>
+  & InjectFace<HqArchiveFooterInjected>
+
+function noopPanelInfo<S>(sel: (info: { readonly activePanelId: MainPanelId | null }) => S): S {
+  return sel({ activePanelId: null })
+}
+
+/**
+ * Left-bottom Archive entry pinned directly above Settings (`sidebar.footer.action`).
+ * Archive holds historical deliverables & motion ledger, so it stays in the quiet
+ * footer zone instead of occupying the top active navigation rail.
+ */
+export function HqArchiveFooterAction({ wide, usePanelInfo, selectArchive, t }: HqArchiveFooterActionProps): ReactNode {
+  const resolvePanelInfo = typeof usePanelInfo === 'function' ? usePanelInfo : noopPanelInfo
+  const active = resolvePanelInfo(info => info.activePanelId === COMPANY_HQ_ARCHIVE_PANEL_ID)
+  const label = t('hq.panel.archive')
+  const button = (
+    <button
+      type="button"
+      className={cx(s['wk-hq-footer-btn'], !wide && s['wk-hq-footer-btn-rail'], active && s['wk-hq-footer-btn-active'])}
+      data-hq-footer-archive=""
+      aria-label={label}
+      aria-current={active ? 'page' : undefined}
+      title={wide ? t('hq.footer.archiveTooltip') : undefined}
+      onClick={selectArchive}
+    >
+      <span className={cx(s['wk-hq-footer-glyph'])} aria-hidden="true">
+        <CompanyArchiveIcon size={wide ? 16 : 18} active={active} />
+      </span>
+      {wide ? <span className={cx(s['wk-hq-footer-label'])}>{label}</span> : null}
+    </button>
+  )
+  return (
+    <div className={cx(s['wk-hq-footer-wrap'], !wide && s['wk-hq-footer-wrap-rail'])}>
+      {wide ? button : (
+        <Tooltip label={label} side="right" delayMs={500}>
+          {button}
+        </Tooltip>
+      )}
+    </div>
+  )
+}
 
 /** The HQ page writes this count; the sidebar row reads it through the trailing slot. */
 export interface HqSidebarCountInjected {
@@ -49,7 +101,7 @@ export function CompanyHqIcon({ size, active }: PropsRuntime<'sidebar.panellist'
 }
 
 /** 档案室入口图标。 */
-export function CompanyArchiveIcon({ size, active }: PropsRuntime<'sidebar.panellist'>): ReactNode {
+export function CompanyArchiveIcon({ size, active }: Pick<PropsRuntime<'sidebar.panellist'>, 'size' | 'active'>): ReactNode {
   return (
     <svg width={size} height={size} viewBox="0 0 18 18" fill="none" aria-hidden="true" data-company-hq-icon={active ? 'active' : 'idle'}>
       <path d="M2.5 6.2a1.4 1.4 0 0 1 1.4-1.4h3.2l1.6 1.7h5.4a1.4 1.4 0 0 1 1.4 1.4v6a1.4 1.4 0 0 1-1.4 1.4H3.9a1.4 1.4 0 0 1-1.4-1.4z" stroke="currentColor" strokeWidth="1.35" strokeLinejoin="round" />

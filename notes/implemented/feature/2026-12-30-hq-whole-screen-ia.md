@@ -7,6 +7,7 @@ Status: implemented
 > Supersedes: 部分 notes/implemented/feature/2026-12-09-hq-tab-vocabulary-and-native-page-tabs.md（四页签命名、页签控件与规矩库在底牌页的决定；12-09 的培养下钻专页决定继续有效）
 
 > 2026-12-30；现行合同 = [`docs/contracts/client-ui.md`](../../../docs/contracts/client-ui.md)。
+> **2026-12-31 部分取代**：左栏四入口同住 `sidebar.panellist` 与 960px 窄卡片画布已被 [`2026-12-31-hq-full-screen-ux.md`](./2026-12-31-hq-full-screen-ux.md) 取代（档案室迁至左下 `sidebar.footer.action` 并升级为 1320px 主从原位阅卷台，其余三页升级至 1120px 整屏布局）；四独立 main、无 HQ 四页签、规矩归角色、待批归总部、公司盘作用域与 0 会话单按钮空态继续有效。
 
 ## 问题
 

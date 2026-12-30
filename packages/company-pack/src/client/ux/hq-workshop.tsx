@@ -49,8 +49,39 @@ interface WorkshopBoundSession {
   }
 }
 
+interface WorkshopInputHandle {
+  readonly setDraft?: (text: string) => void
+}
+
+interface WorkshopBindingLike {
+  readonly session?: WorkshopBoundSession
+  readonly ctx?: {
+    readonly get?: (name: string) => {
+      readonly input?: { readonly for?: (ctx: unknown) => WorkshopInputHandle | undefined }
+    } | undefined
+  }
+}
+
+function readWorkshopBinding(ref: SessionReference | undefined): WorkshopBindingLike | undefined {
+  return (ref as { readonly binding?: WorkshopBindingLike } | undefined)?.binding
+}
+
 function readWorkshopBoundSession(ref: SessionReference | undefined): WorkshopBoundSession | undefined {
-  return (ref as { readonly binding?: { readonly session?: WorkshopBoundSession } } | undefined)?.binding?.session
+  return readWorkshopBinding(ref)?.session
+}
+
+function prefillWorkshopDraft(sessions: ISessions, sessionId: SessionId, ref: SessionReference | undefined, text: string): boolean {
+  const fromManager = typeof (sessions as { readonly binding?: (id: SessionId) => WorkshopBindingLike | undefined }).binding === 'function'
+    ? (sessions as { readonly binding: (id: SessionId) => WorkshopBindingLike | undefined }).binding(sessionId)
+    : undefined
+  const binding = fromManager ?? readWorkshopBinding(ref)
+  const ctx = binding?.ctx
+  const input = ctx?.get?.('conversation')?.input?.for?.(ctx)
+  if (typeof input?.setDraft === 'function') {
+    input.setDraft(text)
+    return true
+  }
+  return false
 }
 
 function WorkshopRefReleaser({
@@ -100,6 +131,8 @@ export interface HqCultivationWorkshopProps {
   readonly isKnownCultivationSession: (id: SessionId) => boolean
   readonly onCultivationSessionCreated: (id: SessionId) => void
   readonly composeIntentStore?: ComposeIntentStore | undefined
+  /** Optional inline profile tab rendered in the left workbench column without leaving Roles. */
+  readonly renderInlineProfile?: (() => ReactNode) | undefined
   readonly t: CompanyT
 }
 
@@ -125,8 +158,10 @@ export function HqCultivationWorkshop({
   isKnownCultivationSession,
   onCultivationSessionCreated,
   composeIntentStore,
+  renderInlineProfile,
   t,
 }: HqCultivationWorkshopProps): ReactNode {
+  const [leftTab, setLeftTab] = useState<'rules' | 'profile'>('rules')
   const lang = t('meta.language') === 'en' ? 'en' : 'zh'
   const hasMainSession = mainSessionId !== undefined
   const effectiveSessionId = (mainSessionId ?? 'hq-none') as SessionId
@@ -138,6 +173,7 @@ export function HqCultivationWorkshop({
   const [startedSession, setStartedSession] = useState<string | undefined>(undefined)
   const [retryNonce, setRetryNonce] = useState(0)
   const [workshop, setWorkshop] = useState<WorkshopState>({ status: 'waiting' })
+  const pendingStarterPromptRef = useRef<string | null>(null)
   const mountedRefsRef = useRef(new WeakSet<SessionReference>())
   const releasedRefsRef = useRef(new WeakSet<SessionReference>())
   const releaseWorkshopRefOnce = useCallback((targetRef: SessionReference | undefined): void => {
@@ -204,13 +240,30 @@ export function HqCultivationWorkshop({
 
   const prevMainSessionRef = useRef<SessionId | undefined>(mainSessionId)
   useEffect(() => {
+    if (prevMainSessionRef.current === mainSessionId) return
     setRetryNonce(0)
     setLocalRole(null)
-    if (prevMainSessionRef.current !== undefined && prevMainSessionRef.current !== mainSessionId) {
+    setLeftTab('rules')
+    pendingStarterPromptRef.current = null
+    if (prevMainSessionRef.current !== undefined) {
       onSelectRole?.(null)
     }
     prevMainSessionRef.current = mainSessionId
   }, [mainSessionId, onSelectRole])
+
+  // Prefill the clicked workshop starter prompt once the embedded session is ready.
+  useEffect(() => {
+    if (workshop.status !== 'ready' || workshop.scopeKey !== effectScopeKey) return
+    const prompt = pendingStarterPromptRef.current
+    if (prompt === null) return
+    pendingStarterPromptRef.current = null
+    if (prefillWorkshopDraft(sessions, workshop.sessionId, workshop.reference, prompt)) return
+    if (typeof window === 'undefined') return
+    const frame = window.requestAnimationFrame(() => {
+      prefillWorkshopDraft(sessions, workshop.sessionId, workshop.reference, prompt)
+    })
+    return () => { window.cancelAnimationFrame(frame) }
+  }, [workshop, effectScopeKey, sessions])
 
   useEffect(() => {
     const targetCwd = cwd
@@ -385,7 +438,31 @@ export function HqCultivationWorkshop({
   return (
     <div className={cx(s['wk-hq-cultivation-split'])}>
       <div className={cx(s['wk-hq-cultivation-board'])}>
-        {mainSessionId === undefined ? (
+        {renderInlineProfile !== undefined ? (
+          <div className={cx(s['wk-hq-underline-tabs'])} role="group" aria-label={t('hq.roles.tabRules')}>
+            <button
+              type="button"
+              aria-pressed={leftTab === 'rules'}
+              data-hq-role-detail-tab="rules"
+              className={cx(s['wk-hq-underline-tab'], leftTab === 'rules' && s['wk-hq-underline-tab-active'])}
+              onClick={() => { setLeftTab('rules') }}
+            >
+              {t('hq.roles.tabRules')}
+            </button>
+            <button
+              type="button"
+              aria-pressed={leftTab === 'profile'}
+              data-hq-role-detail-tab="profile"
+              className={cx(s['wk-hq-underline-tab'], leftTab === 'profile' && s['wk-hq-underline-tab-active'])}
+              onClick={() => { setLeftTab('profile') }}
+            >
+              {t('hq.roles.tabProfile')}
+            </button>
+          </div>
+        ) : null}
+        {leftTab === 'profile' && renderInlineProfile !== undefined ? (
+          renderInlineProfile()
+        ) : mainSessionId === undefined ? (
           <div className={cx(s['wk-hq-empty'])}>{t('hq.cultivationWaiting')}</div>
         ) : (
           <>
@@ -466,12 +543,22 @@ export function HqCultivationWorkshop({
             <div className={cx(s['wk-hq-card-title'])}>{roleText(workshopRoleId, 'label', t)}</div>
             <p className={cx(s['wk-hq-subtitle'])}>{t('hq.cultivationWorkshopHint')}</p>
             <div className={cx(s['wk-hq-cultivation-samples'])} data-hq-cultivation-samples="">
-              <span className={cx(primitivesCss['wk-meta'])}>{t('hq.cultivationWorkshopSamplesTitle')}</span>
-              <ul>
-                <li>{t('hq.cultivationWorkshopSample1')}</li>
-                <li>{t('hq.cultivationWorkshopSample2')}</li>
-                <li>{t('hq.cultivationWorkshopSample3')}</li>
-              </ul>
+              <span className={cx(primitivesCss['wk-meta'])}>{t('hq.roles.openWorkshopPrompt')}</span>
+              {(['hq.cultivationWorkshopSample1', 'hq.cultivationWorkshopSample2', 'hq.cultivationWorkshopSample3'] as const).map(key => (
+                <button
+                  key={key}
+                  type="button"
+                  className={cx(s['wk-hq-sample-starter-btn'])}
+                  data-hq-cultivation-sample-launch={key}
+                  onClick={() => {
+                    pendingStarterPromptRef.current = t(key)
+                    setStartedSession(startScopeKey)
+                  }}
+                >
+                  <span>{t(key)}</span>
+                  <span aria-hidden="true">→</span>
+                </button>
+              ))}
             </div>
             <Button size="sm" variant="primary" data-hq-cultivation-start="" onClick={() => { setStartedSession(startScopeKey) }}>
               {t('hq.cultivationStart')}
