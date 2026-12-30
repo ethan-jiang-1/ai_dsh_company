@@ -799,4 +799,26 @@ describe('V6.5 Slice 2 HuddleRibbon (conversation.input.dock)', () => {
       chatNode.remove()
     }
   })
+
+  it('first-time Live Desk hint switches from onboarding CTA to compact CTA after click', async () => {
+    globalThis.localStorage.clear()
+    const expanded = makeSnapshot(false)
+    const openLiveDesk = vi.fn()
+    const { harness } = await createRibbonHarness(expanded, openLiveDesk)
+    const rt = harness.runtime
+    const sActive = SessionId('s-ribbon-first-time')
+    const ref = await seedTestSession(rt, sActive, {
+      blank: false,
+      title: 'first motion',
+      preset: 'ceo',
+      pulse: { revision: 2, activeDelegations: 1, delegationCount: 1, presentedCount: 0, seats: [{ id: 'c1', roleId: 'cmo', status: 'running', mode: 'one-shot' }] },
+    })
+    const view = rt.renderSlot('conversation.input.dock', makeInputZone(rt, sActive), { session: ref })
+    const btn = view.container.querySelector('[data-huddle-open-desk]') as HTMLButtonElement
+    expect(btn.textContent).toBe('展开右侧「本案现场」看分工 →')
+    await act(async () => { btn.click() })
+    expect(openLiveDesk).toHaveBeenCalledOnce()
+    expect(view.container.querySelector('[data-huddle-open-desk]')?.textContent).toBe('展开本案现场 →')
+    globalThis.localStorage.clear()
+  })
 })

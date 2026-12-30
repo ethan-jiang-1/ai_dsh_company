@@ -127,4 +127,5 @@
 完成定义唯一家 = [preset-change-definition skill](../../.agents/skills/preset-change-definition/SKILL.md)；
 改动面 → 最窄检查 = [tests/README](../../tests/README.md)。本文件不复述层级/命令/证据。
 常驻 persona 只留稳定指针、字节棘轮留合理余量防死锁（真实总常驻由 `ROLE_RESIDENT_MAX_BYTES` 强守）= [resident-prefix Note](../../notes/implemented/process/2026-12-11-resident-prefix-is-a-stable-pointer.md)。
+**首次上手共享导览**：六高管共享 `presets/_shared/onboarding/skills/getting-started/`（零读盘、零内部路径、非阻塞、按 UI 语言给现行入口地图）；CEO persona 同步保留入门快路径 = [onboarding Note](../../notes/implemented/feature/2026-12-30-first-time-onboarding-ux.md)。
 **职责下沉（R3 I6）**：立项脚手架、schema/层级校验与 Layer-1 机械预检归宿主确定性代码（`compliance-guards.ts` 复用 `quality-loop-precheck.ts`），收口准许维护 `kb/motion-ledger.md`（编制/底牌仍只读 `Mb=0`），T0 与 Skill 禁预读内战 = [r3-w3 Note](../../notes/implemented/architecture/2026-12-29-r3-quality-loop-layer1-and-ceo-eval.md)。

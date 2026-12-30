@@ -292,7 +292,7 @@ describe('company roster（R1 回归：preset 必须可挂载）', () => {
     expect(teamSkill, '多产物/多职能的任务板与 send_message 纪律住 assembling-the-team').toMatch(/team_task_create[\s\S]*send_message/)
     expect(teamSkill, '命名纪律与 wait_agent 唤醒纪律住 assembling-the-team').toMatch(/permanently unique[\s\S]*send_message[\s\S]*wait_agent/)
     // 2026-12-04 管理者轻重自适应：轻沟通直答不读 CHARTER/journal/不拉高管，正式交办再走闭环。
-    expect(ceo, 'CEO persona 必须保留轻重自适应分流（避免轻问答硬走重流程）').toMatch(/Match weight to intent[\s\S]*without reading CHARTER\/journals[\s\S]*formal motion flow/i)
+    expect(ceo, 'CEO persona 必须保留轻重自适应分流（避免轻问答硬走重流程）').toMatch(/Match weight to intent[\s\S]*onboarding[\s\S]*zero file reads\/globs[\s\S]*formal motion flow/i)
   })
 
   it('命名 VP 委派任务书检查单：Role + Brief + CHARTER + Output + Boundary', () => {

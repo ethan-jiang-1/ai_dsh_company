@@ -73,13 +73,41 @@ describe('Wave S3 CompanyHqPage · B2（Day-0 / 工坊会话 / 规矩库 / V6.5 
       })
     }
 
-    // Day-0（0 正式事项 + 0 待拍板）：示例场景直接展开，不折叠在 <details> 里
+    // Day-0（0 正式事项 + 0 待拍板）：欢迎卡替换双空框，3 张阶梯起手卡直接展开，2 个重型示范收入独立折叠区
     await renderPage()
+    expect(host.querySelector('[data-hq-day0-welcome]')).not.toBeNull()
+    expect(host.querySelector('[data-hq-pending-empty]')).toBeNull()
     const starterSection = host.querySelector('[data-hq-starter-motions]')
     expect(starterSection).not.toBeNull()
     expect(starterSection?.querySelector('details')).toBeNull()
-    expect(starterSection?.textContent).toContain(zh['hq.startersHeading'])
+    expect(starterSection?.textContent).toContain(zh['hq.day0Welcome.startersHeading'])
     expect(starterSection?.querySelectorAll('[data-hq-starter-card]')).toHaveLength(3)
+    expect(host.querySelector('[data-hq-more-starters] details')).not.toBeNull()
+    expect(host.querySelectorAll('[data-hq-more-starter-card]')).toHaveLength(2)
+
+    // 5 秒成品样例预览 Modal：零写盘、展示分歧与签字留痕，点「亲自走一遍」关闭弹窗并填入示例
+    await act(async () => {
+      (host.querySelector('[data-hq-day0-preview-sample]') as HTMLButtonElement).click()
+    })
+    expect(document.body.querySelector('[data-hq-sample-preview]')).not.toBeNull()
+    await act(async () => {
+      (document.body.querySelector('[data-hq-sample-try]') as HTMLButtonElement).click()
+    })
+    expect(document.body.querySelector('[data-hq-sample-preview]')).toBeNull()
+
+    // 顶栏低调「使用速查」后手 Modal
+    await act(async () => {
+      (host.querySelector('[data-hq-quick-guide-open]') as HTMLButtonElement).click()
+    })
+    expect(document.body.querySelector('[data-hq-quick-guide]')).not.toBeNull()
+    await act(async () => {
+      (document.body.querySelector('[data-hq-quick-guide-sample]') as HTMLButtonElement).click()
+    })
+    expect(document.body.querySelector('[data-hq-quick-guide]')).toBeNull()
+    expect(document.body.querySelector('[data-hq-sample-preview]')).not.toBeNull()
+    await act(async () => {
+      (document.body.querySelector('[data-hq-sample-close]') as HTMLButtonElement).click()
+    })
 
     // partial liveValues（仅有 agentPreset）不得遮蔽 summaryValues.companySessionPulse.delegationCount
     sessionState = {

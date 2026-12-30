@@ -25,6 +25,7 @@ import { elementInDocument, UPSTREAM_DOM_ANCHORS } from '../contract/dom-anchors
 import { syncConversationPaneRole } from '../contract/pane-role.ts'
 import { useIsEmbeddedWorkshop } from '../contract/workshop-sessions.ts'
 import { cx } from '../contract/cx.ts'
+import { isLiveDeskSeen, markLiveDeskSeen, subscribeOnboardingState } from './onboarding-state.ts'
 import s from './huddle-ribbon.module.css'
 
 export { formatElapsedTimer, reconcilePulseDelegations }
@@ -217,6 +218,9 @@ export function HuddleRibbon({
     && (activeCount > 0 || (stage !== 'normal' && (pendingCount > 0 || failedCount > 0)))
 
   const [nowMs, setNowMs] = useState(() => Date.now())
+  const [, setDeskSeenTick] = useState(0)
+  useEffect(() => subscribeOnboardingState(() => { setDeskSeenTick(v => v + 1) }), [])
+  const deskSeen = isLiveDeskSeen()
   const prevVisibleRef = useRef(visible)
   if (visible && !prevVisibleRef.current) {
     prevVisibleRef.current = true
@@ -257,8 +261,16 @@ export function HuddleRibbon({
           <span className={cx(s['wk-huddle-elapsed'])} data-huddle-elapsed="" aria-hidden="true">{elapsed}</span>
         ) : null}
       </span>
-      <Button size="sm" variant="ghost" data-huddle-open-desk="" onClick={openLiveDesk}>
-        {t('huddle.openDesk')}
+      <Button
+        size="sm"
+        variant="ghost"
+        data-huddle-open-desk=""
+        onClick={() => {
+          markLiveDeskSeen()
+          openLiveDesk()
+        }}
+      >
+        {activeCount > 0 && !deskSeen ? t('huddle.openDeskFirstTime') : t('huddle.openDesk')}
       </Button>
     </div>
   )

@@ -1,6 +1,6 @@
 ---
 name: quality-loop
-description: 'Quality loop (quality-loop-producer → quality-loop-verifier → disposition → re-verify): give a complex artifact to two independent activations — one produces against an external method pack, one independently reviews against the same pack; the verdict text is written to disk and auditable. The brief must name the method pack `<pack>@<version>`; if not, fail-closed and stop.'
+description: 'Quality loop (quality-loop-producer → quality-loop-verifier → disposition → re-verify): independent produce/verify with auditable verdict on disk; brief must name <pack>@<version> or fail-closed.'
 ---
 # Quality loop: one produces, one verifies; method and verdict are on paper
 

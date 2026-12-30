@@ -110,6 +110,8 @@ import {
 import {
   HQ_HISTORY_SCAN_CAP,
   HqDay0Banner,
+  HqDay0TieredStarters,
+  HqDay0WelcomeDeck,
   HqFourBucketsCard,
   HqHeader,
   HqHistoryNotices,
@@ -118,6 +120,7 @@ import {
   HqStarterConflictModal,
   HqStarterGrid,
 } from './hq-overview-sections.tsx'
+import { HqQuickGuideModal, HqSamplePreviewModal } from './hq-sample-preview.tsx'
 import {
   HqCharterAndPolicyCards,
   HqExecutiveWallSection,
@@ -256,6 +259,8 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
     intentTick,
   } = uiState
   const [outcomesSubTab, setOutcomesSubTab] = useState<'deliverables' | 'ledger'>('deliverables')
+  const [samplePreviewOpen, setSamplePreviewOpen] = useState(false)
+  const [quickGuideOpen, setQuickGuideOpen] = useState(false)
   useEffect(() => {
     if (deliverablesFocusStore === undefined) return
     const syncFocusTab = (): void => {
@@ -589,6 +594,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
         overviewTabLabel={overviewTabLabel}
         selectSection={selectSection}
         returnToChat={returnToChat}
+        onOpenQuickGuide={() => { setQuickGuideOpen(true) }}
       />
       <div className={cx(s['wk-hq-body'])}>
         <div className={cx(s['wk-hq-container'])} data-hq-container="960">
@@ -599,11 +605,38 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
               {
                 id: 'overview',
                 render: () => {
+                  const isDay0EmptyOverview = viewerSeats.mode !== 'multi-node'
+                    && formalSessionEntries.entries.length === 0
+                    && pendingBadgeCount === 0
+                    && !hqPendingBounded
+                  const isSampleCharter = charterView.charter?.isSample === true
+                  if (isDay0EmptyOverview) {
+                    return (
+                      <div className={cx(uxSharedCss['wk-hq-overview-stack'])} data-hq-space="briefing">
+                        {historyNotices}
+                        <HqDay0WelcomeDeck
+                          t={t}
+                          isSample={isSampleCharter}
+                          onStartFirst={() => {
+                            if (startRoleSession !== undefined) startRoleSession(viewerSeats.primarySeat, primaryWorkspaceId)
+                            else returnToChat()
+                          }}
+                          onPreviewSample={() => { setSamplePreviewOpen(true) }}
+                          onViewCharter={() => { selectSection('strategy') }}
+                        />
+                        <HqDay0TieredStarters
+                          t={t}
+                          isSample={isSampleCharter}
+                          onLaunch={triggerCeoStarter}
+                        />
+                      </div>
+                    )
+                  }
                   const collapseStarters = formalSessionEntries.entries.length > 0 || pendingBadgeCount > 0
                   const starterGrid = <HqStarterGrid t={t} onLaunch={triggerCeoStarter} />
                   return (
                     <div className={cx(uxSharedCss['wk-hq-overview-stack'])} data-hq-space="briefing">
-                      {charterView.charter?.isSample === true ? (
+                      {isSampleCharter ? (
                         <HqDay0Banner t={t} onAskCeo={() => { triggerCeoStarter(t('hq.day0.askCeoPrompt'), 'day0') }} onViewCharter={() => { selectSection('strategy') }} />
                       ) : null}
                       <div className={cx(s['wk-hq-grid'])}>
@@ -891,6 +924,29 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
           />
         </div>
       </div>
+      <HqSamplePreviewModal
+        t={t}
+        open={samplePreviewOpen}
+        onClose={() => { setSamplePreviewOpen(false) }}
+        onTryCase={() => {
+          setSamplePreviewOpen(false)
+          triggerCeoStarter(t('hq.starter.signoff.prompt'), 'starter')
+        }}
+      />
+      <HqQuickGuideModal
+        t={t}
+        open={quickGuideOpen}
+        onClose={() => { setQuickGuideOpen(false) }}
+        onPreviewSample={() => {
+          setQuickGuideOpen(false)
+          setSamplePreviewOpen(true)
+        }}
+        onStartFirst={() => {
+          setQuickGuideOpen(false)
+          if (startRoleSession !== undefined) startRoleSession(viewerSeats.primarySeat, primaryWorkspaceId)
+          else returnToChat()
+        }}
+      />
       <HqStarterConflictModal
         t={t}
         open={starterConflict !== null}

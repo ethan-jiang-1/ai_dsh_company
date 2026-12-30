@@ -30,6 +30,8 @@ import uxSharedCss from './ux-shared.module.css'
 import {
   beginCorrectConsult,
   beginRejectSuggestion,
+  buildDay0TieredStarters,
+  MORE_SHOWCASE_STARTERS,
   resetActionState,
   STARTER_MOTIONS,
   updateBucketDraft,
@@ -686,6 +688,128 @@ export function HqInitiativesCard({
 }
 
 
+export function HqDay0WelcomeDeck({
+  t,
+  isSample,
+  onStartFirst,
+  onPreviewSample,
+  onViewCharter,
+}: {
+  readonly t: CompanyT
+  readonly isSample: boolean
+  readonly onStartFirst: () => void
+  readonly onPreviewSample: () => void
+  readonly onViewCharter: () => void
+}): ReactNode {
+  return (
+    <section className={cx(s['wk-hq-welcome'])} data-hq-day0-welcome="">
+      <div className={cx(s['wk-hq-welcome-head'])}>
+        <h2 className={cx(s['wk-hq-welcome-title'])}>{t('hq.day0Welcome.title')}</h2>
+        <p className={cx(s['wk-hq-welcome-subtitle'])}>{t('hq.day0Welcome.subtitle')}</p>
+      </div>
+      <div className={cx(s['wk-hq-welcome-steps'])}>
+        <div className={cx(s['wk-hq-welcome-step'])}>
+          <div className={cx(s['wk-hq-welcome-step-title'])}>{t('hq.day0Welcome.step1Title')}</div>
+          <p className={cx(s['wk-hq-welcome-step-desc'])}>{t('hq.day0Welcome.step1Body')}</p>
+        </div>
+        <div className={cx(s['wk-hq-welcome-step'])}>
+          <div className={cx(s['wk-hq-welcome-step-title'])}>{t('hq.day0Welcome.step2Title')}</div>
+          <p className={cx(s['wk-hq-welcome-step-desc'])}>{t('hq.day0Welcome.step2Body')}</p>
+        </div>
+        <div className={cx(s['wk-hq-welcome-step'])}>
+          <div className={cx(s['wk-hq-welcome-step-title'])}>{t('hq.day0Welcome.step3Title')}</div>
+          <p className={cx(s['wk-hq-welcome-step-desc'])}>{t('hq.day0Welcome.step3Body')}</p>
+        </div>
+      </div>
+      <div className={cx(s['wk-hq-welcome-actions'])}>
+        <Button size="sm" variant="primary" data-hq-day0-start-first="" onClick={onStartFirst}>
+          {t('hq.day0Welcome.startFirst')}
+        </Button>
+        <Button size="sm" variant="outline" data-hq-day0-preview-sample="" onClick={onPreviewSample}>
+          {t('hq.day0Welcome.previewSample')}
+        </Button>
+      </div>
+      {isSample ? (
+        <div className={cx(s['wk-hq-day0-inline-note'])} data-hq-day0-banner="">
+          <Tag tone="info">{t('hq.day0.badge')}</Tag>
+          <span className={cx(s['wk-hq-day0-inline-text'])}>{t('hq.day0Welcome.sampleNote')}</span>
+          <Button size="sm" variant="ghost" data-hq-day0-view-charter="" onClick={onViewCharter}>
+            {t('hq.day0.viewCharter')}
+          </Button>
+        </div>
+      ) : null}
+    </section>
+  )
+}
+
+export function HqDay0TieredStarters({
+  t,
+  isSample,
+  onLaunch,
+}: {
+  readonly t: CompanyT
+  readonly isSample: boolean
+  readonly onLaunch: (prompt: string, source: 'day0' | 'starter') => void
+}): ReactNode {
+  const items = buildDay0TieredStarters(isSample)
+  return (
+    <>
+      <section className={cx(s['wk-hq-section'])} data-hq-starter-motions="">
+        <div className={cx(s['wk-hq-section-head'])}>
+          <h2 className={cx(s['wk-hq-section-title'])}>{t('hq.day0Welcome.startersHeading')}</h2>
+          <p className={cx(s['wk-hq-subtitle'])}>{t('hq.day0Welcome.startersSubtitle')}</p>
+        </div>
+        <div className={cx(s['wk-hq-starter-grid'])}>
+          {items.map(item => (
+            <article key={item.id} className={cx(s['wk-hq-starter-card'])} data-hq-starter-card={item.id}>
+              <div className={cx(s['wk-hq-starter-badge-row'])}>
+                <Tag tone={item.badgeTone}>{t(item.badgeKey)}</Tag>
+              </div>
+              <div className={cx(s['wk-hq-starter-title'])}>{t(item.titleKey)}</div>
+              <p className={cx(s['wk-hq-starter-desc'])}>{t(item.descKey)}</p>
+              <div className={cx(s['wk-hq-starter-foot'])}>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  data-hq-starter-launch={item.id}
+                  onClick={() => { onLaunch(t(item.promptKey), item.source) }}
+                >
+                  {t('hq.startersFill')}
+                </Button>
+              </div>
+            </article>
+          ))}
+        </div>
+      </section>
+      <section className={cx(s['wk-hq-section'])} data-hq-more-starters="">
+        <details className={cx(s['wk-hq-starters-details'])}>
+          <summary className={cx(s['wk-hq-starters-summary'])}>
+            {t('hq.day0Welcome.moreStarters', { count: MORE_SHOWCASE_STARTERS.length })}
+          </summary>
+          <div className={cx(s['wk-hq-starter-grid'])}>
+            {MORE_SHOWCASE_STARTERS.map(item => (
+              <article key={item.id} className={cx(s['wk-hq-starter-card'])} data-hq-more-starter-card={item.id}>
+                <div className={cx(s['wk-hq-starter-title'])}>{t(item.titleKey)}</div>
+                <p className={cx(s['wk-hq-starter-desc'])}>{t(item.descKey)}</p>
+                <div className={cx(s['wk-hq-starter-foot'])}>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    data-hq-starter-launch={item.id}
+                    onClick={() => { onLaunch(t(item.promptKey), 'starter') }}
+                  >
+                    {t('hq.startersFill')}
+                  </Button>
+                </div>
+              </article>
+            ))}
+          </div>
+        </details>
+      </section>
+    </>
+  )
+}
+
 export function HqDay0Banner({
   t,
   onAskCeo,
@@ -724,6 +848,7 @@ export function HqHeader({
   overviewTabLabel,
   selectSection,
   returnToChat,
+  onOpenQuickGuide,
 }: {
   readonly t: CompanyT
   readonly workspaceLabel: string | null
@@ -732,6 +857,7 @@ export function HqHeader({
   readonly overviewTabLabel: ReactNode
   readonly selectSection: (next: HqSectionName) => void
   readonly returnToChat: () => void
+  readonly onOpenQuickGuide?: (() => void) | undefined
 }): ReactNode {
   return (
     <header className={cx(s['wk-hq-header'])} data-window-drag="">
@@ -740,6 +866,11 @@ export function HqHeader({
           <Button size="sm" variant="ghost" className={cx(s['wk-hq-back'])} data-hq-back="" onClick={returnToChat}>
             {t('hq.returnToChat')}
           </Button>
+          {onOpenQuickGuide === undefined ? null : (
+            <Button size="sm" variant="ghost" className={cx(s['wk-hq-back'])} data-hq-quick-guide-open="" onClick={onOpenQuickGuide}>
+              {t('hq.quickGuide.button')}
+            </Button>
+          )}
         </div>
         <div className={cx(s['wk-hq-header-title'])}>
           <h1 className={cx(s['wk-hq-title'])}>{t('hq.title')}</h1>

@@ -12,7 +12,7 @@ import type {} from '@deepseek-ai/dsh-client-ui-input-trigger/client'
 import type {} from '@deepseek-ai/dsh-client-shortcuts/client'
 import type {} from '@deepseek-ai/dsh-client-ui-sidebar-right/client'
 import type { AttentionItem } from '../../lib/presence/attention.ts'
-import { isRoleId } from '../../lib/shared/role-copy.ts'
+import { isRoleId, type RoleId } from '../../lib/shared/role-copy.ts'
 import { sessionFileAddress } from '../../lib/deliverables/deliverables-address.ts'
 import type { WorkspaceTextRead } from '../contract/cultivation-data.ts'
 import { FALLBACK_IDENTITY, type CompanyIdentity, type CompanyIdentityStore } from '../contract/company-identity.ts'
@@ -25,6 +25,12 @@ import { openOnSessionSurface, trackReturnToMain } from '../contract/sidebar-rig
 import { registerCompanySlot, type CompanySlotRegistryLike } from '../contract/company-slot-register.ts'
 import type { HqSection } from './company-hq.tsx'
 import { CompanyGuideHub } from './company-guide.tsx'
+import {
+  COMPANY_DAY0_DOCK_ID,
+  COMPANY_INPUT_PLACEHOLDER_ID,
+  CompanyDay0ComposerDock,
+  CompanyInputPlaceholder,
+} from './onboarding-ux.tsx'
 import {
   createCompanyRoleTriggerSource,
   openSplitPreset,
@@ -89,9 +95,43 @@ export function registerWaveS2Ux(ctx: ClientContext, deps: WaveS2Deps): void {
   ctx.inject(['inputTriggers', 'sessions'], (scoped) => {
     // BUG-549：公司角色补全只属于公司角色会话；standard 会话与内嵌培养工坊不泄漏公司语义。
     const canSuggestRoles = (sessionId: SessionId): boolean => isCompanyControlSession(scoped.sessions.list, sessionId)
+    const currentRoleOf = (sessionId: SessionId): RoleId | null => {
+      const preset = controlPresetOf(scoped.sessions.list, sessionId)
+      return preset !== null && isRoleId(preset) ? preset : null
+    }
     scoped.effect(
-      () => scoped.inputTriggers.registerSource(createCompanyRoleTriggerSource(t, canSuggestRoles)),
+      () => scoped.inputTriggers.registerSource(createCompanyRoleTriggerSource(t, canSuggestRoles, currentRoleOf)),
       'company-pack: @ role trigger',
+    )
+  })
+
+  ctx.inject(['slots', 'sessions'], (scoped) => {
+    const slotRegistry = scoped.slots as CompanySlotRegistryLike
+    registerCompanySlot(
+      slotRegistry,
+      {
+        name: 'conversation.input.placeholder',
+        id: COMPANY_INPUT_PLACEHOLDER_ID,
+        priority: 0,
+        select: (owner: { readonly sessionId: SessionId }) =>
+          isCompanyControlSession(scoped.sessions.list, owner.sessionId) ? true : null,
+      },
+      CompanyInputPlaceholder,
+    )
+    registerCompanySlot(
+      slotRegistry,
+      {
+        name: 'conversation.input.dock',
+        id: COMPANY_DAY0_DOCK_ID,
+        order: 25,
+        inject: (sessionId: SessionId) => ({
+          focusComposer: () => {
+            const binding = scoped.sessions.binding(sessionId)
+            binding?.ctx.get('conversation')?.input.for(binding.ctx).focus()
+          },
+        }),
+      },
+      CompanyDay0ComposerDock,
     )
   })
 

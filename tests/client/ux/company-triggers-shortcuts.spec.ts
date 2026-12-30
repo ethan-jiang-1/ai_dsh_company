@@ -461,4 +461,28 @@ describe('Wave S2 triggers, deep links, split presets, and shortcuts', () => {
     expect(openHq).toHaveBeenCalledWith('overview')
     dispose()
   })
+
+  it('non-CEO seat appends mention-only disambiguation suffix for other roles in @ trigger', async () => {
+    const controller = new AbortController()
+    const source = createCompanyRoleTriggerSource(t, () => true, () => 'cfo')
+    const items = await source.candidates({ sessionId: 's-cfo' as SessionId }, {
+      query: '',
+      position: 'inline',
+      drilled: false,
+      signal: controller.signal,
+    })
+    const cmo = items.find(i => i.name === 'cmo')
+    const cfo = items.find(i => i.name === 'cfo')
+    expect(cmo?.description).toContain(zh['trigger.mentionOnlySuffix'])
+    expect(cfo?.description).not.toContain(zh['trigger.mentionOnlySuffix'])
+
+    const ceoSource = createCompanyRoleTriggerSource(t, () => true, () => 'ceo')
+    const ceoItems = await ceoSource.candidates({ sessionId: 's-ceo' as SessionId }, {
+      query: '',
+      position: 'inline',
+      drilled: false,
+      signal: controller.signal,
+    })
+    expect(ceoItems.find(i => i.name === 'cmo')?.description).not.toContain(zh['trigger.mentionOnlySuffix'])
+  })
 })

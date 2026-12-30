@@ -140,6 +140,7 @@ const roleSkills = (role: string): string[] => {
     ['presets/_shared/delegation/skills/', join(ROOT, 'packages/company-pack/presets/_shared/delegation/skills')],
     ['presets/_shared/wiki/skills/', join(ROOT, 'packages/company-pack/presets/_shared/wiki/skills')],
     ['presets/_shared/cultivation/skills/', join(ROOT, 'packages/company-pack/presets/_shared/cultivation/skills')],
+    ['presets/_shared/onboarding/skills/', join(ROOT, 'packages/company-pack/presets/_shared/onboarding/skills')],
   ]
   const shared = sharedRoots.flatMap(([token, dir]) => (yml.includes(token)
     ? readdirSync(dir, { withFileTypes: true })

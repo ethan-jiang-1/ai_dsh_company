@@ -101,6 +101,7 @@ html[data-input-modality='keyboard'] [data-company-kbd-tree] [role='treeitem']:f
   [data-company-signoff-composer],
   [data-company-board-decision],
   [data-company-toast],
+  [data-hq-sample-preview],
   [data-delegation-capsule],
   [data-team-tier='focus']
 ) span[data-tone='warning'] {
@@ -121,6 +122,7 @@ html[data-input-modality='keyboard'] [data-company-kbd-tree] [role='treeitem']:f
   [data-company-signoff-composer],
   [data-company-board-decision],
   [data-company-toast],
+  [data-hq-sample-preview],
   [data-delegation-capsule],
   [data-team-tier='focus']
 ) span[data-tone='success'] {
@@ -141,6 +143,7 @@ html[data-input-modality='keyboard'] [data-company-kbd-tree] [role='treeitem']:f
   [data-company-signoff-composer],
   [data-company-board-decision],
   [data-company-toast],
+  [data-hq-sample-preview],
   [data-delegation-capsule],
   [data-team-tier='focus']
 ) span[data-tone='info'] {
@@ -161,6 +164,7 @@ html[data-input-modality='keyboard'] [data-company-kbd-tree] [role='treeitem']:f
   [data-company-signoff-composer],
   [data-company-board-decision],
   [data-company-toast],
+  [data-hq-sample-preview],
   [data-delegation-capsule],
   [data-team-tier='focus']
 ) span[data-tone='danger'] {
@@ -181,6 +185,7 @@ html[data-input-modality='keyboard'] [data-company-kbd-tree] [role='treeitem']:f
   [data-company-signoff-composer],
   [data-company-board-decision],
   [data-company-toast],
+  [data-hq-sample-preview],
   [data-delegation-capsule],
   [data-team-tier='focus']
 ) span:is([data-tone='outline'], [data-tone='quiet']) {

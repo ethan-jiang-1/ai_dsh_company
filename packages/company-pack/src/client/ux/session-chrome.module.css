@@ -40,3 +40,9 @@
   gap: 4px;
   flex: 0 1 auto;
 }
+.wk-session-pulse-hint {
+  flex: 1 0 100%;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--dsw-static-neutral-bluish-300);
+}

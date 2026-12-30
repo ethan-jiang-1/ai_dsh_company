@@ -607,6 +607,7 @@ it('UX-09：已交付且零进行中任务时隐藏冗余任务胶囊，未交�
       }))
     })
     expect(host.textContent).toContain(zh['sessionStage.delivered'])
+    expect(host.querySelector('[data-session-pulse-hint="delivered"]')?.textContent).toBe(zh['sessionPulse.hintDelivered'])
     expect(host.textContent).not.toContain('0/7')
     expect(host.textContent).not.toContain('7/7')
 
@@ -620,6 +621,7 @@ it('UX-09：已交付且零进行中任务时隐藏冗余任务胶囊，未交�
       }))
     })
     expect(host.textContent).toContain('已完成 3/5')
+    expect(host.querySelector('[data-session-pulse-hint="initiative"]')?.textContent).toBe(zh['sessionPulse.hintInitiative'])
   } finally {
     act(() => { root.unmount() })
     host.remove()

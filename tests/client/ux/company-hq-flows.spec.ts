@@ -1283,8 +1283,9 @@ describe('BUG-1197：HQ 的 workspace-unknown 边界不得压成绝对 0', () =>
       await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)) })
       expect(host.textContent).toContain(zh['attention.historyWorkspaceUnknown'])
       expect(host.textContent).not.toContain(zh['hq.pendingEmpty'])
+      expect(host.textContent).not.toContain(zh['hq.day0Welcome.title'])
 
-      // 负控：cwd 已解析、扫描为空 → 正常空态且无 workspace-unknown 边界
+      // 负控：cwd 已解析、扫描为空 → 正常 Day-0 空盘欢迎态且无 workspace-unknown 边界
       sessionsState = knownState
       await act(async () => {
         root.render(render())
@@ -1292,7 +1293,7 @@ describe('BUG-1197：HQ 的 workspace-unknown 边界不得压成绝对 0', () =>
         await Promise.resolve()
       })
       await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)) })
-      expect(host.textContent).toContain(zh['hq.pendingEmpty'])
+      expect(host.textContent).toContain(zh['hq.day0Welcome.title'])
       expect(host.textContent).not.toContain(zh['attention.historyWorkspaceUnknown'])
     } finally {
       await act(async () => { root.unmount() })

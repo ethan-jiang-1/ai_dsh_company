@@ -127,10 +127,12 @@ export function openSplitPreset(
  * 创建 `@` 触发器（公司角色提及，不改动 `@file` 源码）。
  * @param t - company 字典翻译器。
  * @param canSuggestRoles - 会话面门控；缺省放行（纯单测/静态消费），生产由 S2 按真实预设注入。
+ * @param currentRoleOf - 可选读取当前会话席位，用于在非 CEO 专项单聊中对其他角色补齐「仅提及」消歧提示。
  */
 export function createCompanyRoleTriggerSource(
   t: CompanyT,
   canSuggestRoles: (sessionId: SessionId) => boolean = () => true,
+  currentRoleOf: (sessionId: SessionId) => (typeof ROLE_IDS)[number] | null = () => null,
 ): InputTriggerSource {
   return {
     trigger: '@',
@@ -140,6 +142,7 @@ export function createCompanyRoleTriggerSource(
     candidates(session, req): Promise<readonly InputTriggerCandidate[]> {
       // BUG-549：上游按会话解析补全源；非公司会话直接空集，不弹「公司角色」分组。
       if (!canSuggestRoles(session.sessionId)) return Promise.resolve([])
+      const currentRole = currentRoleOf(session.sessionId)
       const needle = req.query.trim().toLowerCase()
       const matches = ROLE_IDS.filter((roleId) => {
         if (needle === '') return true
@@ -149,14 +152,19 @@ export function createCompanyRoleTriggerSource(
           || canonical.includes(needle)
           || label.includes(needle)
       })
-      return Promise.resolve(matches.map(roleId => ({
-        name: roleId,
-        label: roleText(roleId, 'label', t),
-        description: roleText(roleId, 'full', t),
-        section: t('trigger.companyRoles'),
-        value: roleId,
-        icon: 'session',
-      })))
+      return Promise.resolve(matches.map((roleId) => {
+        const mentionHint = currentRole !== null && currentRole !== 'ceo' && roleId !== currentRole
+          ? t('trigger.mentionOnlySuffix')
+          : ''
+        return {
+          name: roleId,
+          label: roleText(roleId, 'label', t),
+          description: `${roleText(roleId, 'full', t)}${mentionHint}`,
+          section: t('trigger.companyRoles'),
+          value: roleId,
+          icon: 'session',
+        }
+      }))
     },
     onPick(pick: InputTriggerPick): PickOutcome {
       const roleId = pick.candidate.value ?? pick.candidate.name

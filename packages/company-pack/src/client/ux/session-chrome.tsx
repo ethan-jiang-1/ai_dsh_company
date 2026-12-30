@@ -138,6 +138,15 @@ export function SessionRowPulseHover({
           </Tag>
         ) : null}
       </span>
+      {stage === 'delivered' ? (
+        <span className={cx(s['wk-session-pulse-hint'])} data-session-pulse-hint="delivered">
+          {t('sessionPulse.hintDelivered')}
+        </span>
+      ) : stage === 'initiative' ? (
+        <span className={cx(s['wk-session-pulse-hint'])} data-session-pulse-hint="initiative">
+          {t('sessionPulse.hintInitiative')}
+        </span>
+      ) : null}
     </div>
   )
 }

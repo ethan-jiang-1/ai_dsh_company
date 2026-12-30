@@ -756,7 +756,9 @@ try {
       })()`)
       visible = await waitForCondition('document.querySelector(\'[data-hq-container="960"]\') !== null', 5000, 80)
     }
-    const hasOverview = await evaluate('/需要你拍板|Needs your decision/i.test(document.body.innerText)') === true
+    const hasOverview = await evaluate(
+      'document.querySelector(\'[data-hq-space="briefing"]\') !== null && /需要你拍板|Needs your decision|Decisions needed/i.test(document.body.innerText)',
+    ) === true
     return visible && hasOverview
   }
 

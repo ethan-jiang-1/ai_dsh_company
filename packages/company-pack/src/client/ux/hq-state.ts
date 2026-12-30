@@ -428,6 +428,61 @@ export const STARTER_MOTIONS: ReadonlyArray<{
   { id: 'signoff', titleKey: 'hq.starter.signoff.title', descKey: 'hq.starter.signoff.desc', promptKey: 'hq.starter.signoff.prompt' },
 ]
 
+export interface Day0TieredStarterSpec {
+  readonly id: 'warmup' | 'charter' | 'priorities' | 'signoff'
+  readonly source: 'day0' | 'starter'
+  readonly badgeKey: CompanyKey
+  readonly badgeTone: 'info' | 'outline' | 'warning'
+  readonly titleKey: CompanyKey
+  readonly descKey: CompanyKey
+  readonly promptKey: CompanyKey
+}
+
+/** Build the 3-tier Day-0 starter deck (15s warm-up / 1m customize or priorities / 2-3m signoff). */
+export function buildDay0TieredStarters(isSample: boolean): readonly Day0TieredStarterSpec[] {
+  return [
+    {
+      id: 'warmup',
+      source: 'starter',
+      badgeKey: 'hq.starter.warmup.badge',
+      badgeTone: 'outline',
+      titleKey: 'hq.starter.warmup.title',
+      descKey: 'hq.starter.warmup.desc',
+      promptKey: 'hq.starter.warmup.prompt',
+    },
+    isSample
+      ? {
+        id: 'charter',
+        source: 'day0',
+        badgeKey: 'hq.starter.charter.badge',
+        badgeTone: 'info',
+        titleKey: 'hq.starter.charter.title',
+        descKey: 'hq.starter.charter.desc',
+        promptKey: 'hq.starter.charter.prompt',
+      }
+      : {
+        id: 'priorities',
+        source: 'starter',
+        badgeKey: 'hq.starter.priorities.badge',
+        badgeTone: 'outline',
+        titleKey: 'hq.starter.priorities.title',
+        descKey: 'hq.starter.priorities.desc',
+        promptKey: 'hq.starter.priorities.prompt',
+      },
+    {
+      id: 'signoff',
+      source: 'starter',
+      badgeKey: 'hq.starter.signoff.badge',
+      badgeTone: 'warning',
+      titleKey: 'hq.starter.signoff.title',
+      descKey: 'hq.starter.signoff.desc',
+      promptKey: 'hq.starter.signoff.prompt',
+    },
+  ]
+}
+
+export const MORE_SHOWCASE_STARTERS = STARTER_MOTIONS.filter(item => item.id !== 'signoff')
+
 /** 作用域代际（W4 ABA）：只比字符串相等时，A→B→A 回切会让旧请求被当成当前作用域。 */
 export interface ScopeEpoch {
   readonly key: string

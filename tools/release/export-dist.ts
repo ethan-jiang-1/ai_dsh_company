@@ -106,6 +106,7 @@ try {
     'package/content/wiki-template/AGENTS.md',
     'package/presets/_shared/wiki/skills/consulting-the-knowledge-map/SKILL.md',
     'package/presets/_shared/cultivation/skills/tuning-a-role/SKILL.md',
+    'package/presets/_shared/onboarding/skills/getting-started/SKILL.md',
     'package/content/templates/meta.md',
     'package/content/charters/ceo.md',
     'package/content/state/org.md',

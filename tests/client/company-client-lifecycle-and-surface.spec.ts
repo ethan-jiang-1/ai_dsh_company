@@ -435,6 +435,7 @@ describe('company client runtime surface, HMR unload/reload, and scoped dependen
         'sidebar.right.tab.menu.item': { kind: 'multi', scope: 'global' },
         'conversation.input.left': { kind: 'multi', scope: 'global' },
         'conversation.input.dock': { kind: 'multi', scope: 'global' },
+        'conversation.input.placeholder': { kind: 'chain', scope: 'session', inline: true },
         'sidebar.right.tab.guide': { kind: 'chain', scope: 'global' },
         'tool.call.toolview': { kind: 'keyed', scope: 'global' },
         'sidebar.brand.mark': { kind: 'single', scope: 'global' },
