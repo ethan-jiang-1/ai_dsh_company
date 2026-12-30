@@ -922,7 +922,7 @@ describe('OpsHubTab coverage edges', () => {
   it('consumes ops focus, opens details and supports redraw', async () => {
     const rt = baseRuntime()
     rt.store.select('ops', 'board')
-    const consumeOpsFocus = vi.fn(() => rt.store.consumeOpsFocus())
+    const consumeOpsFocus = vi.fn(() => { rt.store.consumeOpsFocus() })
     const host = document.createElement('div')
     document.body.append(host)
     const root = createRoot(host)

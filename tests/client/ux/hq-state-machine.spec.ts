@@ -203,8 +203,8 @@ describe('hq-state bucket drafts, busy transitions, storage guards and page redu
     vi.stubGlobal('localStorage', undefined)
     try {
       expect(hq.safeStorageGet('k')).toBeNull()
-      expect(() => hq.safeStorageSet('k', 'v')).not.toThrow()
-      expect(() => hq.safeStorageRemove('k')).not.toThrow()
+      expect(() => { hq.safeStorageSet('k', 'v') }).not.toThrow()
+      expect(() => { hq.safeStorageRemove('k') }).not.toThrow()
       expect(hq.readKnownCultivationIds(new Set(['m1'])).has('m1')).toBe(true)
     } finally {
       vi.unstubAllGlobals()

@@ -303,9 +303,15 @@ describe('V6.5 Slice 2 HuddleRibbon (conversation.input.dock)', () => {
     const session = document.createElement('div')
     session.setAttribute('data-sidebar-right-session', 's-mutation-fake')
     document.body.append(session)
+    const emptyNodes = document.createElement('div').childNodes
+    const nodeListOf = (...nodes: Node[]): NodeList => {
+      const box = document.createElement('div')
+      for (const node of nodes) box.append(node)
+      return box.childNodes
+    }
     const record = (partial: Partial<MutationRecord>): MutationRecord => ({
-      addedNodes: [] as unknown as NodeList,
-      removedNodes: [] as unknown as NodeList,
+      addedNodes: emptyNodes,
+      removedNodes: emptyNodes,
       ...partial,
     } as MutationRecord)
     expect(touchesRightbarMutations([record({ type: 'attributes', attributeName: 'hidden', target: session })])).toBe(true)
@@ -313,8 +319,9 @@ describe('V6.5 Slice 2 HuddleRibbon (conversation.input.dock)', () => {
     expect(touchesRightbarMutations([record({ type: 'childList', target: session })])).toBe(true)
     const added = document.createElement('div')
     added.setAttribute('data-sidebar-right-open', '')
-    expect(touchesRightbarMutations([record({ type: 'childList', target: document.body, addedNodes: [added] as unknown as NodeList })])).toBe(true)
-    expect(touchesRightbarMutations([record({ type: 'childList', target: document.body, removedNodes: [added] as unknown as NodeList })])).toBe(true)
+    const addedNodes = nodeListOf(added)
+    expect(touchesRightbarMutations([record({ type: 'childList', target: document.body, addedNodes })])).toBe(true)
+    expect(touchesRightbarMutations([record({ type: 'childList', target: document.body, removedNodes: addedNodes })])).toBe(true)
     document.body.innerHTML = ''
   })
 

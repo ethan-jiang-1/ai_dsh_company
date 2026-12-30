@@ -141,23 +141,22 @@ describe('installDockTabStripInView（BUG-569）', () => {
       observe(): void {}
       disconnect(): void {}
     }
-    const win = {
-      ResizeObserver: FakeResizeObserver,
-      MutationObserver: FakeMutationObserver,
-      setTimeout: (fn: () => void): number => { fn(); return 1 },
-      clearTimeout: (): void => {},
-      addEventListener: (): void => {},
-      removeEventListener: (): void => {},
-    } as unknown as Window & typeof globalThis
-    const dispose = installDockTabStripInView(document, win)
+    vi.stubGlobal('ResizeObserver', FakeResizeObserver)
+    vi.stubGlobal('MutationObserver', FakeMutationObserver)
+    vi.useFakeTimers()
+    let dispose: (() => void) | undefined
     try {
+      dispose = installDockTabStripInView(document, window)
       expect(resizeCallback).toBeTypeOf('function')
       expect(mutationCallback).toBeTypeOf('function')
       resizeCallback?.([{ target: strip }])
       mutationCallback?.()
+      vi.runAllTimers()
       expect(strip.getAttribute('data-company-tab-strip-bound')).toBe('true')
     } finally {
-      dispose()
+      dispose?.()
+      vi.useRealTimers()
+      vi.unstubAllGlobals()
     }
   })
 })
