@@ -72,7 +72,7 @@ export function withCompanySessionGuard<P extends CompanyGuardedSlotProps>(
 /** Child slot declaration metadata on a registered slot entry. */
 export interface CompanySlotChildSpec {
   readonly kind: 'single' | 'list'
-  readonly scope?: 'global' | 'session'
+  readonly scope?: 'global' | 'root' | 'session'
 }
 
 /** Typed slot registration descriptor passed to `slots.register`. */

@@ -86,6 +86,7 @@ interface StoredSlotEntry {
   readonly options: { readonly key?: string; readonly id?: string }
   readonly inject?: ((...args: unknown[]) => Record<string, unknown>) | undefined
   readonly locale?: string | undefined
+  readonly children?: Readonly<Record<string, unknown>> | undefined
 }
 
 interface SlotsRegistry {
@@ -310,6 +311,7 @@ async function createRealRendererHarness(locale: LocaleController): Promise<Pane
           key: panel.key,
           ...(panel.entry.locale === undefined ? {} : { locale: panel.entry.locale }),
           ...(panel.entry.inject === undefined ? {} : { inject: panel.entry.inject }),
+          ...(panel.entry.children === undefined ? {} : { children: panel.entry.children }),
         }, ObservedComp])
       }
     },
@@ -950,29 +952,29 @@ describe('company panel contract generator (all registered panels × real SlotRe
     const panels = discoverCompanyPanels(slots)
     const activeId = 'sess-ro-active' as SessionId
 
-    // 1) HQ cultivation read-only cross-role inspection
+    // 1) Company Roles page: role wall is a one-click drill-down (no tab row).
     const hqPanel = panels.find(p => p.key === 'dsh-company-pack/hq')
     expect(hqPanel).toBeDefined()
+    const rolesPanel = panels.find(p => p.key === 'dsh-company-pack/roles')
+    expect(rolesPanel).toBeDefined()
     await act(async () => { locale.setLocale('zh') })
     const hqHarness = await createRealRendererHarness(locale)
-    hqHarness.registerPanels([hqPanel!])
+    hqHarness.registerPanels([rolesPanel!])
     await hqHarness.seedSession({ id: activeId, title: 'RO Active', cwd: '/tmp/ws-ro', preset: 'ceo', retainedMain: true })
     const hqView = renderTestSlot(
       hqHarness.rt,
       'main',
-      buildOwnerProps({ panel: hqPanel!, sessionId: activeId }),
-      { entryKey: hqPanel!.key },
+      buildOwnerProps({ panel: rolesPanel!, sessionId: activeId }),
+      { entryKey: rolesPanel!.key },
     )
     await flushMicrotasks()
-    const hqTabs = [...hqView.container.querySelectorAll<HTMLElement>('[role="tab"]')]
-    expect(hqTabs.length).toBeGreaterThanOrEqual(4)
-    await act(async () => { hqTabs[3]!.click() })
+    expect(hqView.container.querySelectorAll('[role="tab"]')).toHaveLength(0)
+    const openRoleBtn = hqView.container.querySelector<HTMLElement>('[data-hq-open-role="cfo"]')
+    expect(openRoleBtn, 'Company Roles wall must open the role detail by clicking the role name').not.toBeNull()
+    await act(async () => { openRoleBtn!.click() })
     await flushMicrotasks()
-    // 培养卡 S2：药丸退场，跨角色走卡墙「培养」按钮下钻（同一只读与 loading 卫生判据改在专页上验）
-    const cultivateBtn = hqView.container.querySelector<HTMLElement>('[data-hq-cultivate="cfo"]')
-    expect(cultivateBtn, 'HQ bench wall must expose cross-role cultivate button (CFO)').not.toBeNull()
-    await act(async () => { cultivateBtn!.click() })
-    await flushMicrotasks()
+    expect(hqView.container.querySelector('[data-hq-cultivation-detail]'), 'clicking a role must land on its detail page').not.toBeNull()
+    expect(hqView.container.querySelector('[data-hq-cultivate="cfo"]'), 'role detail must expose the cultivation entry').not.toBeNull()
     const loadingStrings = [...new Set(
       [...Object.entries(companyZh), ...Object.entries(companyEn)]
         .filter(([k, v]) => k.toLowerCase().includes('loading') && /读取中|正在读取|加载中|Loading|Reading/i.test(v))

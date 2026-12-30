@@ -1,0 +1,642 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>梦之队总部 · 信息架构 Review · UI 0.15.0</title>
+<style>
+  :root {
+    --bg: #e9e7e0;
+    --paper: #fcfcf9;
+    --side: #f4f3ee;
+    --line: #e6e3da;
+    --line-strong: #d8d5ca;
+    --ink: #1e1e1a;
+    --muted: #71716a;
+    --faint: #93928a;
+    --soft: #f3f1eb;
+    --dark: #27261f;
+    --red: #d35644;
+    --focus: #2d5bd1;
+    --blue: #3158d6;
+    --gold: #bd7c17;
+  }
+  * { box-sizing: border-box; }
+  html { color-scheme: light; }
+  body {
+    margin: 0;
+    background:
+      radial-gradient(1100px 480px at 15% -8%, rgba(255,255,255,.78), transparent 60%),
+      var(--bg);
+    color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    font-size: 14px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+  button, input { font: inherit; }
+  button { color: inherit; }
+  button:focus-visible, a:focus-visible, summary:focus-visible, input:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+  a { color: inherit; }
+  .review-shell { max-width: 1500px; margin: 0 auto; padding: 28px 32px 64px; }
+  .kicker, .eyebrow {
+    color: var(--muted);
+    font-size: 10.5px;
+    font-weight: 650;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+  }
+  .review-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 28px;
+    margin-bottom: 18px;
+  }
+  .review-head h1 {
+    margin: 7px 0 8px;
+    font-size: clamp(27px, 3vw, 37px);
+    font-weight: 640;
+    letter-spacing: -.025em;
+    line-height: 1.15;
+  }
+  .review-intro { margin: 0; max-width: 670px; color: #5e5e57; font-size: 14px; line-height: 1.65; }
+  .review-intro strong { color: var(--ink); }
+  .review-controls { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 10px; }
+  .state-toggle { display: flex; align-items: center; gap: 8px; }
+  .state-label { color: var(--faint); font-size: 11px; white-space: nowrap; }
+  .segmented { display: inline-flex; gap: 2px; padding: 3px; border: 1px solid var(--line-strong); border-radius: 10px; background: #f8f7f2; }
+  .segmented button { border: 0; background: transparent; border-radius: 7px; padding: 5px 11px; color: var(--muted); font-size: 12px; cursor: pointer; }
+  .segmented button[aria-pressed="true"] { background: #fff; color: var(--ink); font-weight: 600; box-shadow: 0 1px 2px rgba(30,30,20,.10); }
+  .text-button { border: 0; background: transparent; color: var(--muted); font-size: 12px; cursor: pointer; text-decoration: underline; text-decoration-color: #c3c0b5; text-underline-offset: 3px; padding: 4px 2px; }
+  .text-button:hover { color: var(--ink); }
+
+  .review-grid { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 22px; align-items: start; }
+
+  .app-frame { border: 1px solid rgba(32,31,23,.13); border-radius: 16px; overflow: hidden; background: var(--paper); box-shadow: 0 24px 60px rgba(50,46,33,.12), 0 1px 0 rgba(255,255,255,.8); }
+  .app { display: grid; grid-template-columns: 244px minmax(0, 1fr); height: 800px; }
+  .app-side { display: flex; flex-direction: column; min-height: 0; padding: 16px 12px 10px; background: var(--side); border-right: 1px solid var(--line); overflow: auto; }
+  .brand-row { display: flex; align-items: center; gap: 9px; padding: 0 6px 13px; }
+  .brand-mark { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 7px; background: #171712; color: #fff; flex: none; }
+  .brand-mark svg { width: 16px; height: 16px; }
+  .brand-name { font-size: 16px; font-weight: 640; letter-spacing: -.01em; }
+  .side-toggle { margin-left: auto; color: #76756d; font-size: 15px; }
+  .new-session { border: 1px solid var(--line-strong); background: #fbfbf8; border-radius: 12px; padding: 9px 12px; font-size: 13.5px; cursor: pointer; }
+  .new-session:hover { background: #fff; }
+  .nav-wrap { position: relative; margin-top: 25px; padding: 2px 0; }
+  .nav-wrap::after { content: ""; position: absolute; inset: -5px -3px; border: 1.5px solid rgba(211,86,68,.86); border-radius: 13px; pointer-events: none; box-shadow: 0 0 0 3px rgba(211,86,68,.06); }
+  .redline { position: absolute; top: -21px; left: 5px; z-index: 1; color: #ba4634; font-size: 10px; letter-spacing: .02em; white-space: nowrap; }
+  body[data-annot="off"] .nav-wrap::after, body[data-annot="off"] .redline { display: none; }
+  [data-annot="off"] .review-panel { display: none; }
+  [data-annot="off"] .review-grid { grid-template-columns: minmax(0, 1fr); }
+  .primary-nav { display: flex; flex-direction: column; gap: 2px; }
+  .nav-item { display: flex; align-items: center; gap: 10px; width: 100%; border: 0; border-radius: 10px; padding: 9px 10px; background: transparent; color: #33322c; text-align: left; font-size: 13.5px; cursor: pointer; }
+  .nav-item:hover { background: #eae8e0; }
+  .nav-item[aria-current="page"] { background: #e4e2d9; font-weight: 650; color: #161611; }
+  .nav-icon { display: grid; place-items: center; width: 20px; height: 20px; flex: none; color: #52514a; }
+  .nav-icon svg { width: 19px; height: 19px; }
+  .nav-label { letter-spacing: .005em; }
+  .workspace-block { margin-top: 19px; padding-top: 12px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; }
+  .workspace-head { display: flex; align-items: center; justify-content: space-between; padding: 0 7px 6px; }
+  .ws-tools { letter-spacing: 6px; font-size: 11px; color: #9c9a91; }
+  .workspace-row { display: flex; align-items: center; gap: 5px; color: #41403a; padding: 4px 7px; font-size: 12.5px; }
+  .ws-caret { font-size: 10px; color: #8e8c84; }
+  .session { display: flex; justify-content: space-between; gap: 8px; padding: 6px 12px 6px 25px; border-radius: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 12.5px; color: #5b5a53; }
+  .session.selected { background: #fff; border: 1px solid var(--line); color: #27261f; }
+  .session time { color: #9b9990; font-size: 10.5px; flex: none; }
+  .side-foot { display: flex; gap: 5px; margin-top: auto; padding: 14px 6px 0; font-size: 12px; color: #77766e; }
+
+  .stage { min-width: 0; overflow: auto; background: var(--paper); }
+  .stage-inner { max-width: 920px; min-height: 100%; margin: 0 auto; padding: 18px 32px 48px; }
+  .topline { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 18px; color: var(--muted); font-size: 12px; }
+  .topline .quiet-tools { display: flex; gap: 16px; }
+  .title-row { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+  .page-title { margin: 0; font-size: 25px; font-weight: 640; letter-spacing: -.015em; line-height: 1.25; }
+  .workspace-pill { border: 1px solid var(--line); border-radius: 999px; padding: 3px 9px; color: var(--muted); font-size: 11px; background: #faf9f5; }
+  .lede { margin: 6px 0 0; max-width: 640px; color: var(--muted); font-size: 13px; line-height: 1.65; }
+  .page-head { margin-bottom: 21px; }
+  .section-block { margin-top: 23px; }
+  .section-heading { display: flex; justify-content: space-between; align-items: baseline; gap: 15px; margin-bottom: 10px; }
+  .section-heading h2 { margin: 0; font-size: 15px; font-weight: 640; letter-spacing: -.005em; }
+  .section-heading p { margin: 3px 0 0; font-size: 12px; color: var(--muted); }
+  .section-heading .meta { color: var(--muted); font-size: 11.5px; white-space: nowrap; }
+  .btn { border: 1px solid var(--line-strong); background: #fff; border-radius: 9px; padding: 7px 14px; font-size: 12.5px; cursor: pointer; }
+  .btn:hover { background: #f8f7f3; }
+  .btn.dark { border-color: var(--dark); background: var(--dark); color: #fff; }
+  .btn.dark:hover { background: #3a382e; }
+  .btn.small { padding: 5px 10px; font-size: 11.5px; }
+  .btn.tiny { padding: 4px 8px; border-radius: 7px; font-size: 10.5px; }
+  .link-button { border: 0; background: transparent; padding: 3px 0; font-size: 11.5px; color: #626159; cursor: pointer; text-decoration: underline; text-decoration-color: #c9c5b9; text-underline-offset: 2px; }
+  .link-button:hover { color: var(--ink); }
+  .tag { display: inline-block; width: fit-content; border: 1px solid #dedbd1; border-radius: 999px; padding: 2px 8px; color: #77756c; background: #faf9f4; font-size: 10.5px; white-space: nowrap; }
+  .tag.hot { border-color: #e7b5a7; background: #fbede8; color: #a13b2b; }
+  .tag.done { border-color: #b8cfbd; background: #eef6ef; color: #2d6c43; }
+  .welcome-card { border: 1px solid var(--line); border-radius: 14px; padding: 22px 22px 20px; background: #fff; box-shadow: 0 2px 7px rgba(50,46,33,.035); }
+  .welcome-card h2 { margin: 7px 0 5px; font-size: 20px; font-weight: 640; letter-spacing: -.012em; }
+  .welcome-card .welcome-copy p { margin: 0; color: var(--muted); font-size: 12.5px; line-height: 1.65; }
+  .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 18px 0 18px; padding: 0; list-style: none; }
+  .steps li { border: 1px solid var(--line); border-radius: 10px; padding: 9px 11px; background: #fcfbf7; display: flex; flex-direction: column; gap: 2px; }
+  .steps .step-n { color: var(--muted); font-size: 10px; }
+  .steps strong { font-size: 12px; font-weight: 630; }
+  .steps span:last-child { color: var(--muted); font-size: 10.5px; line-height: 1.45; }
+  .cta-row { display: flex; flex-wrap: wrap; gap: 8px; }
+  .starter-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 11px; }
+  .starter-card { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; border: 1px solid var(--line); border-radius: 12px; padding: 13px 13px 12px; background: #fff; }
+  .starter-card h3 { margin: 0; font-size: 13px; font-weight: 630; }
+  .starter-card p { margin: 0; color: var(--muted); font-size: 11.5px; line-height: 1.6; }
+  .starter-card .btn { margin-top: auto; }
+  .more-details { margin-top: 13px; color: var(--muted); font-size: 12px; }
+  .more-details summary { cursor: pointer; width: fit-content; }
+  .more-details p { margin: 8px 0 0; }
+
+  .default-role { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 14px; border: 1px solid #ded8c9; border-radius: 14px; padding: 16px 18px; background: #f7f3e9; }
+  .default-role .default-name { margin-top: 4px; font-size: 17px; font-weight: 640; }
+  .default-role p { margin: 5px 0 0; max-width: 560px; color: #6e6b60; font-size: 12px; line-height: 1.6; }
+  .role-picker { flex-basis: 100%; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; border-top: 1px solid #e1dbcd; padding-top: 12px; }
+  .role-picker button { border: 1px solid #ddd6c7; border-radius: 8px; background: #fffdf8; padding: 7px 9px; text-align: left; font-size: 11.5px; cursor: pointer; }
+  .role-picker button[aria-pressed="true"] { border-color: #8d8a7d; font-weight: 650; }
+  .role-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 11px; }
+  .role-card { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 13px; background: #fff; padding: 14px 14px 12px; }
+  .role-head { display: flex; align-items: center; gap: 7px; }
+  .role-mark { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 8px; color: #fff; font-size: 9px; font-weight: 700; letter-spacing: .01em; flex: none; }
+  .role-head h3 { margin: 0; font-size: 12.5px; font-weight: 640; line-height: 1.35; }
+  .role-desc { flex: 1; margin: 9px 0 12px; color: var(--muted); font-size: 11px; line-height: 1.6; }
+  .role-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; border-top: 1px solid var(--line); padding-top: 9px; }
+  .role-actions .btn { flex: none; }
+  .rule-grid { display: grid; grid-template-columns: minmax(0,1.15fr) minmax(0,.85fr); gap: 12px; }
+  .rule-card { border: 1px solid var(--line); border-radius: 13px; background: #fff; padding: 16px 17px; }
+  .rule-card.span-two { grid-column: 1 / -1; }
+  .rule-card h2 { margin: 0; font-size: 14px; font-weight: 640; }
+  .kv-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px 15px; margin: 13px 0 14px; }
+  .kv-grid div { min-width: 0; }
+  .kv-grid dt { color: var(--faint); font-size: 10px; }
+  .kv-grid dd { margin: 2px 0 0; font-size: 12px; }
+  .bullet-list { margin: 11px 0 0; padding-left: 17px; color: #56554d; font-size: 12px; line-height: 1.7; }
+  .bullet-list li + li { margin-top: 4px; }
+  .rule-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; border-top: 1px solid var(--line); padding: 9px 0; font-size: 12px; }
+  .rule-row:first-of-type { border-top: 0; }
+  .rule-row p { margin: 3px 0 0; color: var(--muted); font-size: 11px; }
+  .rule-footer { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 6px; }
+  .outcome-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 11px; }
+  .list-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; border: 1px solid var(--line); border-radius: 11px; background: #fff; padding: 12px 14px; }
+  .list-row + .list-row { margin-top: 8px; }
+  .list-row h3 { margin: 0 0 3px; font-size: 13px; font-weight: 630; }
+  .list-row p { margin: 0; color: var(--muted); font-size: 11.5px; line-height: 1.55; }
+  .list-row .row-main { min-width: 0; }
+  .list-row .row-aside { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; flex: none; }
+  .list-row .row-aside span { color: var(--muted); font-size: 10.5px; white-space: nowrap; }
+  .count { display: inline-grid; place-items: center; min-width: 18px; height: 18px; border-radius: 99px; background: #e8e4d8; font-size: 10px; font-weight: 650; vertical-align: 1px; margin-left: 3px; }
+  .decision-card { display: flex; align-items: center; justify-content: space-between; gap: 20px; border: 1px solid #e5c8bd; border-radius: 12px; padding: 14px 16px; background: #fdf7f3; }
+  .decision-card h3 { margin: 5px 0 3px; font-size: 14px; font-weight: 630; }
+  .decision-card p { margin: 0; max-width: 520px; color: #6e655d; font-size: 11.5px; line-height: 1.6; }
+  .decision-card .btn { flex: none; }
+  .progress-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; border-top: 1px solid var(--line); padding: 11px 2px; }
+  .progress-row:first-of-type { border-top: 0; }
+  .progress-row h3 { margin: 0 0 3px; font-size: 12.5px; font-weight: 620; }
+  .progress-row p { margin: 0; color: var(--muted); font-size: 11px; }
+  .progress-row .row-aside { color: var(--muted); font-size: 10.5px; text-align: right; white-space: nowrap; }
+
+  .review-panel { position: sticky; top: 18px; display: flex; flex-direction: column; gap: 12px; }
+  .note-card { border: 1px solid rgba(46,42,30,.14); border-radius: 14px; background: #faf8f0; padding: 18px 19px 17px; box-shadow: 0 8px 25px rgba(50,46,33,.05); }
+  .note-number { margin: 10px 0 2px; color: var(--faint); font-size: 10.5px; letter-spacing: .08em; }
+  .note-q { margin: 0 0 7px; font-size: 21px; font-weight: 640; letter-spacing: -.015em; line-height: 1.3; }
+  .note-lead { margin: 0 0 11px; color: #535249; font-size: 12px; line-height: 1.65; }
+  .note-list { margin: 0; padding-left: 16px; color: #4a4941; font-size: 11.5px; line-height: 1.7; }
+  .note-list li + li { margin-top: 5px; }
+  .note-before { border-top: 1px solid #e1ddcf; margin-top: 13px; padding-top: 10px; color: var(--faint); font-size: 10.5px; line-height: 1.55; }
+  .note-check { margin-top: 12px; border-left: 2px solid #d3ad7d; padding-left: 10px; color: #6b5e4e; font-size: 11px; line-height: 1.6; }
+  .note-mini { border: 1px solid rgba(46,42,30,.13); border-radius: 14px; background: transparent; padding: 16px 18px; }
+  .note-mini h2 { margin: 5px 0 8px; font-size: 13px; font-weight: 640; }
+  .home-list { margin: 0; padding-left: 16px; color: #515047; font-size: 11.5px; line-height: 1.65; }
+  .home-list li + li { margin-top: 4px; }
+  .legend { color: var(--faint); font-size: 10.5px; line-height: 1.6; padding: 0 3px; }
+
+  .after { margin-top: 27px; }
+  .after-head h2 { margin: 6px 0 3px; font-size: 22px; font-weight: 640; letter-spacing: -.015em; }
+  .after-head p { margin: 0; color: var(--muted); font-size: 12px; }
+  .crit-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 11px; margin-top: 13px; }
+  .crit { border: 1px solid var(--line-strong); border-radius: 13px; background: rgba(252,251,247,.65); padding: 15px 16px 14px; }
+  .crit-num { color: #b34a38; font-size: 10.5px; letter-spacing: .08em; }
+  .crit h3 { margin: 6px 0 8px; font-size: 12.5px; font-weight: 640; line-height: 1.5; }
+  .crit p { margin: 0; color: #55544c; font-size: 11.5px; line-height: 1.62; }
+  .crit p + p { margin-top: 7px; }
+  .crit .crit-left { color: #8a5a28; border-top: 1px solid #e4dfd0; padding-top: 7px; }
+  .checklist { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px 26px; margin-top: 14px; border: 1px solid var(--line); border-radius: 13px; padding: 15px 17px; background: rgba(252,251,247,.45); }
+  .checklist label { display: flex; align-items: flex-start; gap: 8px; color: #4e4d45; font-size: 12px; line-height: 1.55; cursor: pointer; }
+  .checklist input { margin: 3px 0 0; accent-color: #4d4a3d; flex: none; }
+  .fineprint { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-top: 21px; color: var(--faint); font-size: 10.5px; }
+  .fineprint a { color: #78766d; }
+
+  @media (max-width: 1180px) {
+    .review-grid { grid-template-columns: 1fr; }
+    .review-panel { position: static; display: grid; grid-template-columns: 1fr 1fr; align-items: start; }
+    .review-panel .legend { grid-column: 1 / -1; }
+    .crit-grid { grid-template-columns: repeat(2, 1fr); }
+  }
+  @media (max-width: 850px) {
+    .review-shell { padding: 18px 14px 42px; }
+    .review-head { align-items: flex-start; flex-direction: column; }
+    .review-controls { justify-content: flex-start; }
+    .app { grid-template-columns: 1fr; height: auto; }
+    .app-side { border-right: 0; border-bottom: 1px solid var(--line); overflow: visible; }
+    .primary-nav { display: grid; grid-template-columns: repeat(2, 1fr); }
+    .workspace-block { display: none; }
+    .side-foot { display: none; }
+    .stage { overflow: visible; }
+    .stage-inner { padding: 17px 16px 28px; }
+    .steps, .starter-grid, .role-grid { grid-template-columns: 1fr; }
+    .rule-grid { grid-template-columns: 1fr; }
+    .review-panel { display: block; }
+    .review-panel > * + * { margin-top: 12px; }
+    .crit-grid, .checklist { grid-template-columns: 1fr; }
+    .decision-card { align-items: flex-start; flex-direction: column; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+</style>
+</head>
+<body data-annot="on" data-state="empty">
+<div class="review-shell">
+  <div style="margin:0 0 14px;padding:10px 14px;border:1px solid #e0c58f;border-radius:10px;background:#fff7e6;color:#5f4513;font-size:12.5px">
+    <b>Review 01 已被修订。</b> Review 02 回到源码逐条复核后，撤回了「左=工作区全量 / 右=当前会话」和「0 会话也能直接读底牌」两条判断，并把右栏纳入整屏规则。
+    <a href="review-02.html" style="font-weight:600">看 Review 02（敲打版）→</a>
+  </div>
+  <header class="review-head">
+    <div>
+      <div class="kicker">DREAM TEAM · INFORMATION ARCHITECTURE · UI 0.15.0</div>
+      <h1>梦之队总部 · 信息架构重排</h1>
+      <p class="review-intro">把平台设置、公司设定、日常要务三套分类轴拆开。<strong>四个入口，各答一问。</strong>按「公司角色」那一格看看它是不是不用再摸进系统设置。批注默认打开，右上可关掉看干净版。</p>
+    </div>
+    <div class="review-controls">
+      <div class="state-toggle">
+        <span class="state-label">总部状态</span>
+        <div class="segmented" role="group" aria-label="总部演示状态">
+          <button type="button" data-state-set="empty" aria-pressed="true">空公司</button>
+          <button type="button" data-state-set="active" aria-pressed="false">运行中</button>
+        </div>
+      </div>
+      <button class="text-button" type="button" id="annot-toggle" aria-pressed="true">隐藏批注</button>
+      <a class="text-button" href="../2026-12-30-hq-information-architecture.md" target="_blank" rel="noreferrer">研究报告 ↗</a>
+    </div>
+  </header>
+
+  <main class="review-grid">
+    <section class="app-frame" aria-label="建议的梦之队界面原型">
+      <div class="app">
+        <aside class="app-side" aria-label="侧栏">
+          <div class="brand-row">
+            <span class="brand-mark" aria-hidden="true">
+              <svg viewBox="0 0 20 20"><path d="M3.5 10.3 7.2 14l9-9.2M5.2 10.2l3.2 3.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </span>
+            <span class="brand-name">DSH 梦之队</span>
+            <span class="side-toggle" aria-hidden="true">▯</span>
+          </div>
+          <button class="new-session" type="button">＋ 新会话</button>
+          <div class="nav-wrap">
+            <span class="redline">红框：用户指的腾挪区</span>
+            <nav class="primary-nav" aria-label="公司一级入口">
+              <button class="nav-item" type="button" data-view="home" aria-current="page">
+                <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M3 9.5 10 3l7 6.5M5.5 8.5V16h9V8.5M8.2 16v-4.2h3.6V16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+                <span class="nav-label">梦之队总部</span>
+              </button>
+              <button class="nav-item" type="button" data-view="roles">
+                <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 20 20"><circle cx="8" cy="7" r="2.6" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M3.5 16c.3-2.7 2-4.2 4.5-4.2s4.2 1.5 4.5 4.2M14.3 7.7a2 2 0 1 0 0-4 2 2 0 0 0 0 4ZM13.6 11.6c2 .2 3.4 1.5 3.8 3.6" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></span>
+                <span class="nav-label">公司角色</span>
+              </button>
+              <button class="nav-item" type="button" data-view="rules">
+                <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M4 4.2h5a2 2 0 0 1 2 2v10a2 2 0 0 0-2-1.6H4zM16 4.2h-5a2 2 0 0 0-2 2v10a2 2 0 0 1 2-1.6h5z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg></span>
+                <span class="nav-label">底牌与规矩</span>
+              </button>
+              <button class="nav-item" type="button" data-view="outcomes">
+                <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5H8l2 2h5.5A1.5 1.5 0 0 1 17 8.5v6a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 3 14.5z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg></span>
+                <span class="nav-label">决策与成品</span>
+              </button>
+            </nav>
+          </div>
+          <div class="workspace-block">
+            <div class="workspace-head"><span>工作区</span><span class="ws-tools" aria-hidden="true">⌕　⇅　＋</span></div>
+            <div class="workspace-row"><span class="ws-caret">▾</span> company-workspace</div>
+            <div class="session selected">新会话</div>
+            <div class="session"><span>组织结构图与职责介绍</span><time>12天</time></div>
+            <div class="session"><span>彭州市人才管理系统</span><time>20天</time></div>
+            <div class="session"><span>委派 CMO 起草 MRD 并评审</span><time>25天</time></div>
+          </div>
+          <div class="side-foot"><span>⋯</span> 更多</div>
+        </aside>
+        <main class="stage" id="stage" tabindex="-1"></main>
+      </div>
+    </section>
+
+    <aside class="review-panel" aria-label="设计批注">
+      <section class="note-card" id="note" aria-live="polite"></section>
+      <section class="note-mini">
+        <div class="kicker">ONE FACT · ONE HOME</div>
+        <h2>这次顺手拆掉的重复</h2>
+        <ul class="home-list">
+          <li><b>公司角色</b>只在「公司角色」页：Settings 不再留同功能入口。</li>
+          <li><b>高管班子</b>这个同义词停用：那张 6 人卡墙一起并入「公司角色」。</li>
+          <li><b>HQ 页签</b>撤掉：剩下四个入口就是原先四格的全部内容。</li>
+          <li><b>平台设置</b>只留通用设置、模型、远程连接。</li>
+        </ul>
+      </section>
+      <p class="legend">这是评审原型，不连真实数据；数字、会话名都是演示样例。红框内的四个入口都可以点，右上「总部状态」切空公司与运行中。</p>
+    </aside>
+  </main>
+
+  <section class="after" aria-labelledby="after-title">
+    <div class="after-head">
+      <div class="kicker">SELF-CRITIQUE · 先敲四下</div>
+      <h2 id="after-title">这个方案最容易被反驳的地方</h2>
+      <p>不把这几刀想清楚，「腾挪」就只是把页签竖过来。</p>
+    </div>
+    <div class="crit-grid">
+      <article class="crit">
+        <span class="crit-num">敲打 01</span>
+        <h3>四个 tab 竖着排，不就是换层皮吗？</h3>
+        <p>回应：这四件东西不是同一个对象的四种看法。页签是「同页换视角」，一级入口是「换目的地」。入口名按用户的问题起，用户不用先记住「它还在总部第 3 格」。</p>
+        <p class="crit-left">还没证：真用户是否一眼按问题找到。评审时请只看左栏四个名字，看能不能猜中。</p>
+      </article>
+      <article class="crit">
+        <span class="crit-num">敲打 02</span>
+        <h3>「公司角色」真配一级入口？它是低频配置。</h3>
+        <p>回应：它不只是一条 Settings 开关。6 位高管、开会入口、培养都在这里；用户这轮的原话就是「不习惯用系统设置」。这块应该被看见，不该再藏。</p>
+        <p class="crit-left">如果实盘证明它极少被点，备选是收进梦之队总部页头当次级入口。这个反对值得保留。</p>
+      </article>
+      <article class="crit">
+        <span class="crit-num">敲打 03</span>
+        <h3>「决策与成品」和右栏「档案室」不是更重复？</h3>
+        <p>回应：先约定作用域：左边一级入口 = 当前工作区的全部结果；右栏 = 当前会话的现场证据。同一对组件，但两个问句。</p>
+        <p class="crit-left">它们的数据源现在其实同源；若观察后仍分不出，就应合并，别拿作用域当遮羞布。</p>
+      </article>
+      <article class="crit">
+        <span class="crit-num">敲打 04</span>
+        <h3>四个入口会把「工作区」挤下去；空公司点进去看什么？</h3>
+        <p>回应：多出三行约 96px，左栏「工作区」的滚动区还在。底牌、红线本来就是工作区级，去掉「先打开公司会话」的挡板，空盘也能读。</p>
+        <p class="crit-left">待实测：1440×900 与 390×844 的布局、英文长标签、空态文案；这张原型只证明结构，不证明它过得了真布局。</p>
+      </article>
+    </div>
+
+    <div class="checklist" aria-label="Review checklist">
+      <label><input type="checkbox"> 只看左栏四个名字，我不解释，你能猜出各自放什么。</label>
+      <label><input type="checkbox"> 「公司角色」我一眼知道去哪找，不必进设置弹窗。</label>
+      <label><input type="checkbox"> 「梦之队总部」不再带四个页签后，第一屏下一步更清楚。</label>
+      <label><input type="checkbox"> 四个一级入口没有把「工作区」挤得难受。</label>
+      <label><input type="checkbox"> 我同意先做「公司角色」那一刀，再动其他三个。</label>
+      <label><input type="checkbox"> 哪一格你建议砍掉或降级？在批注里写。</label>
+    </div>
+
+    <div class="fineprint">
+      <span>UI 0.15.0 · 2026-12-30 · 观察窗实拍 1600×857 + 当前客户端源码 · 不是已落地界面</span>
+      <a href="../2026-12-30-hq-information-architecture.md">读完整研究：迁移接缝 · 验收 · 待拍板 →</a>
+    </div>
+  </section>
+</div>
+
+<script>
+(() => {
+  const roleData = [
+    { id: 'ceo', short: 'CEO', name: 'CEO · 首席执行官', color: '#25241e', desc: '统筹战略方向、跨职能决策拍板与最终交付件正式发布，对产品立项、优先级取舍与公司级目标负责。' },
+    { id: 'vp-eng', short: 'VP-Eng', name: 'VP-Eng · 工程副总裁', color: '#c58b17', desc: '负责技术架构、研发排期、工程可行性评估与技术风险把关，将业务需求转化为可落地的研发方案。' },
+    { id: 'vp-sales', short: 'VP-Sales', name: 'VP-Sales · 销售副总裁', color: '#d45344', desc: '负责客户声音、报价策略、商业化机会与销售打单推进，确保产品方案具备真实商业竞争力。' },
+    { id: 'coo', short: 'COO', name: 'COO · 首席运营官', color: '#1c9a59', desc: '负责跨团队运营节奏、交付承接能力、排期协调与落地闭环，保障承诺按期兑现。' },
+    { id: 'cfo', short: 'CFO', name: 'CFO · 首席财务官', color: '#3059d7', desc: '负责财务测算、毛利底线、预算约束与合规风控，为定价与资源投入提供量化依据。' },
+    { id: 'cmo', short: 'CMO', name: 'CMO · 首席营销官', color: '#ae4b93', desc: '负责市场洞察、品牌定位、增长叙事与 MRD 市场需求定义，确保产品切中真实市场痛点。' },
+  ];
+
+  const viewOrder = ['home', 'roles', 'rules', 'outcomes'];
+  const viewNumber = { home: '01', roles: '02', rules: '03', outcomes: '04' };
+
+  const noteData = {
+    home: {
+      q: '现在要我做什么？',
+      lead: '原「要务」页单独成为一个入口。HQ 页内四个页签撤掉后，这一页只剩今天的事。',
+      bullets: [
+        '页头不再有四个 page tab；空公司时也只留一个主 CTA。',
+        '「需要你拍板」与「正在推进」按行动顺序从上往下；起手卡仅在还没事时出现。',
+        '空公司的 3 步欢迎卡保留，但不再和页签抢「先点哪」。',
+        '「使用速查」以后缩到页头帮助位（本原型暂留为小字）。',
+      ],
+      before: '改前：第 1 个页签「要务」，与「决策与成品 / 底牌与规矩 / 高管班子」同级。',
+      check: '看这一屏：是否只剩一个问句——现在要我做什么？',
+    },
+    roles: {
+      q: '谁来做？',
+      lead: '从两处合成一处：Settings→公司角色 + 原「高管班子」。现在系统设置里不再有公司角色。',
+      bullets: [
+        '用户说的是「公司角色」，这一页就是答案；原「高管班子」那张 6 人卡墙一并搬进来，不再叫两个名字。',
+        '新会话默认放页面最上：把 Settings 里原句「新开会话默认进入哪位高管」放回它自然的位置。',
+        '6 张卡上的「以此角色开会 / 查看档案 / 立规矩 / 培养」原样保留，培养仍能下钻工坊。',
+      ],
+      before: '改前：设置弹窗→公司角色（6 条描述 + 设为默认）＋ 总部→高管班子（6 张卡 + 培养）。',
+      check: '如果不看说明，你能在左栏找到「公司角色」并改掉新会话默认吗？',
+    },
+    rules: {
+      q: '按什么标准做？',
+      lead: '底牌、红线、策略、规矩：公司级的「法」，从 HQ 页签升为可直达的一级入口。',
+      bullets: [
+        '去掉「先打开一个公司会话」的门槛：没有会话时，也按当前工作区读出这张底牌。',
+        '这页原本就自洽，不改内容，只是还它一个独立入口。',
+        '页头先说清它只管「这个工作区」：所有高管照此执行。',
+      ],
+      before: '改前：HQ 第 3 个页签「底牌与规矩」；空盘时被一句「先打开一个公司会话」挡住。',
+      check: '现在不用先开公司会话，也能进入这页看到字了吗？',
+    },
+    outcomes: {
+      q: '已经做成了什么？',
+      lead: '成品目录 + 动议台账从 HQ 页签升为一级入口，变成「公司结果」的落点。',
+      bullets: [
+        '这里的小页签「成品目录 / 动议台账」留下：同一个对象的两种看法，才叫 tab。',
+        '口径先写清：这里是当前工作区全量；右栏「档案室」只看当前会话。',
+        '与右栏的内容有重叠——本轮先不删，先约定作用域、观察使用。',
+      ],
+      before: '改前：HQ 第 2 个页签「决策与成品」；与右栏「档案室」同用一对组件。',
+      check: '能否一眼判断，这里看的是工作区全量而不是当前会话？',
+    },
+  };
+
+  const appState = { view: 'home', hq: 'empty', annot: 'on', subtab: 'deliverables', defaultRole: 'ceo', pickerOpen: false };
+
+  const basePath = '../2026-12-30-hq-information-architecture.md';
+  const stage = document.getElementById('stage');
+  const note = document.getElementById('note');
+
+  function topLine() {
+    return '<div class="topline"><button class="link-button" type="button">← 返回对话</button><span class="quiet-tools"><span>使用速查</span></span></div>';
+  }
+
+  function head(title, lede, withWorkspace = true) {
+    return '<header class="page-head">' + topLine()
+      + '<div class="title-row"><h1 class="page-title">' + title + '</h1>'
+      + (withWorkspace ? '<span class="workspace-pill">当前工作区 · company-workspace</span>' : '')
+      + '</div><p class="lede">' + lede + '</p></header>';
+  }
+
+  function homeEmpty() {
+    return '<div class="stage-inner">'
+      + head('梦之队总部', '需要你拍板的事项、正在推进的重点工作。')
+      + '<section class="welcome-card" aria-labelledby="welcome-title">'
+      + '<div class="welcome-copy"><div class="eyebrow">首次上手 · 3 步看懂</div>'
+      + '<h2 id="welcome-title">把重要业务问题，交给 6 位各持立场的 AI 高管</h2>'
+      + '<p>你只需定目标与拍板——分歧原样保留，红线必须你签字，成品自动归档。</p></div>'
+      + '<ol class="steps">'
+      + '<li><span class="step-n">①</span><strong>说出目标</strong><span>随口问与正式立项自动分档</span></li>'
+      + '<li><span class="step-n">②</span><strong>高管分工与交锋</strong><span>市场 / 研发 / 销售 / 运营 / 财务保留分歧</span></li>'
+      + '<li><span class="step-n">③</span><strong>拍板与沉淀终稿</strong><span>红线弹窗签字，成品归档可查</span></li>'
+      + '</ol>'
+      + '<div class="cta-row"><button class="btn dark" type="button">开始第一件事</button><button class="btn" type="button">5 秒看成品样例</button></div>'
+      + '</section>'
+      + '<section class="section-block" aria-labelledby="starter-title">'
+      + '<div class="section-heading"><div><h2 id="starter-title">还没想好问什么？选一个先试</h2><p>点击会填入输入框，你可以改完再发送（不会擅自扣费运行）。</p></div></div>'
+      + '<div class="starter-grid">'
+      + '<article class="starter-card"><span class="tag">15 秒 · 热身</span><h3>认识六位高管分工</h3><p>让 CEO 用三句话讲清 6 位高管各自管什么、什么时候找谁。</p><button class="btn small" type="button">填入输入框试一句</button></article>'
+      + '<article class="starter-card"><span class="tag">15 秒 · 热身</span><h3>梳理本周 3 个优先项</h3><p>让 CEO 围绕你的真实公司背景，快速梳理这周最该投入精力的三件事。</p><button class="btn small" type="button">填入输入框试一句</button></article>'
+      + '<article class="starter-card"><span class="tag">2–3 分钟 · 完整协作</span><h3>8.8 折红线拍板测验</h3><p>大客户要求 8.8 折年度签约，触发 CFO 毛利底线核算与高管红线拍板审批流。</p><button class="btn small" type="button">填入输入框试一句</button></article>'
+      + '</div>'
+      + '<details class="more-details"><summary>更多示范场景（2）</summary><p>放在折叠里，不在首屏和主行动抢注意力。</p></details>'
+      + '</section></div>';
+  }
+
+  function homeActive() {
+    return '<div class="stage-inner">'
+      + head('梦之队总部', '需要你拍板的事项、正在推进的重点工作。')
+      + '<section class="section-block">'
+      + '<div class="section-heading"><h2>需要你拍板 <span class="count">2</span></h2><span class="meta">最旧 1 天</span></div>'
+      + '<article class="decision-card"><div><span class="tag hot">待你拍板</span><h3>企业版年框 8.8 折，接不接？</h3><p>CFO 把成本、毛利与红线摆在一页上了；两条分歧意见原样保留，等你签字后发布终稿。</p></div><button class="btn dark" type="button">查看并拍板</button></article>'
+      + '</section>'
+      + '<section class="section-block">'
+      + '<div class="section-heading"><h2>正在推进</h2><span class="meta">2 项</span></div>'
+      + '<article class="progress-row"><div><h3>Q1 定价与渠道策略</h3><p>3 位高管在会审 · 下一步等你确认</p></div><span class="row-aside">12 分钟前</span></article>'
+      + '<article class="progress-row"><div><h3>新客 onboarding 改版</h3><p>CMO 与 VP-Eng 已交初稿，等待 COO 排期</p></div><span class="row-aside">1 小时前</span></article>'
+      + '</section>'
+      + '<details class="more-details"><summary>想试一件事？看 3 个示范起手</summary><p>非空盘时示范场景全部收在这里，不再占着首屏。</p></details>'
+      + '</div>';
+  }
+
+  function renderRoles() {
+    const current = roleData.find(role => role.id === appState.defaultRole) || roleData[0];
+    return '<div class="stage-inner">'
+      + head('公司角色', '六位高管分别负责什么，以及新会话默认由谁开场。')
+      + '<section class="default-role" aria-labelledby="default-title">'
+      + '<div><span class="eyebrow">新会话默认角色</span>'
+      + '<div class="default-name" id="default-title">' + current.name + '</div>'
+      + '<p>新开会话时默认由这位高管统筹调度；也可以在输入框旁的席位里当场换成另一位。</p></div>'
+      + '<button class="btn" type="button" data-action="toggle-picker" aria-expanded="' + String(appState.pickerOpen) + '">更换默认 ▾</button>'
+      + (appState.pickerOpen ? '<div class="role-picker">' + roleData.map(role => '<button type="button" data-action="set-default" data-role="' + role.id + '" aria-pressed="' + String(role.id === appState.defaultRole) + '">' + role.name + '</button>').join('') + '</div>' : '')
+      + '</section>'
+      + '<section class="section-block" aria-labelledby="roles-title">'
+      + '<div class="section-heading"><div><h2 id="roles-title">核心高管团队</h2><p>按职能与签字权分工协同；单独聊，或交给 CEO 拉通班子。</p></div></div>'
+      + '<div class="role-grid">' + roleData.map(role => '<article class="role-card"><div class="role-head"><span class="role-mark" style="background:' + role.color + '">' + role.short + '</span><h3>' + role.name + '</h3></div><p class="role-desc">' + role.desc + '</p><div class="role-actions"><button class="btn tiny dark" type="button">以此角色开会</button><button class="link-button" type="button">查看档案</button><button class="link-button" type="button">立规矩</button><button class="link-button" type="button">培养</button></div></article>').join('') + '</div>'
+      + '</section></div>';
+  }
+
+  function renderRules() {
+    return '<div class="stage-inner">'
+      + head('底牌与规矩', '这家公司按什么标准做事：底牌、签字红线、协作策略与已立规矩。')
+      + '<div class="rule-grid">'
+      + '<article class="rule-card"><div class="section-heading"><h2>公司底牌</h2><span class="tag">出厂示例</span></div>'
+      + '<dl class="kv-grid"><div><dt>公司名称</dt><dd>北辰科技（样例）</dd></div><div><dt>品牌展示名</dt><dd>北辰</dd></div><div><dt>默认业务形态</dt><dd>B2B SaaS</dd></div><div><dt>时区</dt><dd>Asia/Shanghai</dd></div></dl>'
+      + '<div class="rule-footer"><button class="link-button" type="button">打开原文件</button><button class="link-button" type="button">让 CEO 协助更新</button></div></article>'
+      + '<article class="rule-card"><h2>签字与预算红线</h2><ul class="bullet-list"><li>最终报价低于 8.8 折：CEO 与 CFO 双签后再对外。</li><li>单项预算支出超过 ¥50,000：董事长拍板。</li><li>新增外部供应商：先过 CFO 的年度预算校验。</li></ul></article>'
+      + '<article class="rule-card span-two"><div class="section-heading"><h2>已立规矩与待确认建议</h2><span class="meta">3 条生效</span></div>'
+      + '<div class="rule-row"><div><span class="tag">对 CEO</span><p style="margin-top:5px">给客户方案前，先摆三档报价，并标明推荐的一档。</p></div><button class="link-button" type="button">撤回</button></div>'
+      + '<div class="rule-row"><div><span class="tag">对 CFO</span><p style="margin-top:5px">每次谈折扣，先写清毛利下限与红线。</p></div><button class="link-button" type="button">撤回</button></div>'
+      + '<div class="rule-row"><div><span class="tag">对 CMO</span><p style="margin-top:5px">市场判断先给结论，再给两条证据。</p></div><button class="link-button" type="button">撤回</button></div>'
+      + '<div class="rule-footer"><button class="link-button" type="button">一句话立规矩</button><button class="link-button" type="button">去培养工坊</button></div></article>'
+      + '</div></div>';
+  }
+
+  function renderOutcomes() {
+    const deliverables = [
+      ['企业版年框 8.8 折评估', '最终结论', 'CFO 保留两条成本假设；CFO 与 CEO 已双签。', '2026-12-29', 'REQ-041'],
+      ['Q1 定价与渠道复盘', '最终结论', '建议先打透两家标杆客户，再放广渠道。', '2026-12-26', 'REQ-038'],
+      ['新客 onboarding 改版', '初稿', 'CMO 与 VP-Eng 已交初稿，等 COO 排期。', '2026-12-24', 'REQ-036'],
+    ];
+    const ledger = [
+      ['REQ-041', '企业版年框 8.8 折评估', '已归档 · 3 位高管 · 2 条分歧保留'],
+      ['REQ-038', 'Q1 定价与渠道复盘', '已归档 · 2 位高管 · 结论：先打标杆'],
+      ['REQ-036', '新客 onboarding 改版', '进行中 · 等待排期'],
+    ];
+    const list = appState.subtab === 'deliverables'
+      ? deliverables.map(row => '<article class="list-row"><div class="row-main"><h3>' + row[0] + ' <span class="tag ' + (row[1] === '最终结论' ? 'done' : '') + '">' + row[1] + '</span></h3><p>' + row[2] + '</p></div><div class="row-aside"><span>' + row[4] + ' · ' + row[3] + '</span><button class="link-button" type="button">打开 ↩</button></div></article>').join('')
+      : ledger.map(row => '<article class="list-row"><div class="row-main"><h3>' + row[1] + '</h3><p>' + row[2] + '</p></div><div class="row-aside"><span>' + row[0] + '</span><button class="link-button" type="button">查看台账</button></div></article>').join('');
+    return '<div class="stage-inner">'
+      + head('决策与成品', '已沉淀的业务动议、最终结论与可直达阅卷的交付文档。')
+      + '<p class="lede" style="margin-top:-8px;margin-bottom:15px"><span class="tag">当前工作区全量</span>　右栏「档案室」仍是当前会话的现场证据。</p>'
+      + '<div class="outcome-toolbar"><div class="segmented" role="group" aria-label="成果视图">'
+      + '<button type="button" data-action="subtab" data-subtab="deliverables" aria-pressed="' + String(appState.subtab === 'deliverables') + '">成品目录</button>'
+      + '<button type="button" data-action="subtab" data-subtab="ledger" aria-pressed="' + String(appState.subtab === 'ledger') + '">动议台账</button>'
+      + '</div><span class="tag">示例数据</span></div>'
+      + list + '</div>';
+  }
+
+  function renderNotes() {
+    const n = noteData[appState.view];
+    const order = viewOrder.indexOf(appState.view) + 1;
+    note.innerHTML = '<div class="kicker">REVIEW NOTE · ' + viewNumber[appState.view] + ' / 04</div>'
+      + '<div class="note-number">' + (appState.view === 'home' ? '原「要务」页' : appState.view === 'roles' ? '合并：Settings→公司角色 + HQ→高管班子' : appState.view === 'rules' ? '原「底牌与规矩」页签' : '原「决策与成品」页签') + '</div>'
+      + '<h2 class="note-q">' + n.q + '</h2>'
+      + '<p class="note-lead">' + n.lead + '</p>'
+      + '<ul class="note-list">' + n.bullets.map(item => '<li>' + item + '</li>').join('') + '</ul>'
+      + '<p class="note-before">' + n.before + '</p>'
+      + '<div class="note-check">' + n.check + '</div>';
+  }
+
+  function render() {
+    if (appState.view === 'home') stage.innerHTML = appState.hq === 'empty' ? homeEmpty() : homeActive();
+    else if (appState.view === 'roles') stage.innerHTML = renderRoles();
+    else if (appState.view === 'rules') stage.innerHTML = renderRules();
+    else stage.innerHTML = renderOutcomes();
+    document.querySelectorAll('.nav-item').forEach(button => {
+      if (button.dataset.view === appState.view) button.setAttribute('aria-current', 'page');
+      else button.removeAttribute('aria-current');
+    });
+    document.querySelectorAll('[data-state-set]').forEach(button => {
+      button.setAttribute('aria-pressed', String(button.dataset.stateSet === appState.hq));
+    });
+    renderNotes();
+  }
+
+  function setView(view) {
+    if (!viewOrder.includes(view)) return;
+    appState.view = view;
+    appState.pickerOpen = false;
+    try { history.replaceState(null, '', '#' + view); } catch (error) { /* file:// may deny this; the prototype is still usable */ }
+    render();
+    stage.scrollTop = 0;
+  }
+
+  document.querySelectorAll('.nav-item').forEach(button => button.addEventListener('click', () => setView(button.dataset.view)));
+  document.querySelectorAll('[data-state-set]').forEach(button => button.addEventListener('click', () => {
+    appState.hq = button.dataset.stateSet;
+    render();
+  }));
+  document.getElementById('annot-toggle').addEventListener('click', event => {
+    appState.annot = appState.annot === 'on' ? 'off' : 'on';
+    document.body.dataset.annot = appState.annot;
+    event.currentTarget.setAttribute('aria-pressed', String(appState.annot === 'on'));
+    event.currentTarget.textContent = appState.annot === 'on' ? '隐藏批注' : '显示批注';
+  });
+  stage.addEventListener('click', event => {
+    const target = event.target.closest('[data-action]');
+    if (target === null) return;
+    if (target.dataset.action === 'toggle-picker') {
+      appState.pickerOpen = !appState.pickerOpen;
+      render();
+    } else if (target.dataset.action === 'set-default') {
+      appState.defaultRole = target.dataset.role;
+      appState.pickerOpen = false;
+      render();
+    } else if (target.dataset.action === 'subtab') {
+      appState.subtab = target.dataset.subtab;
+      render();
+    }
+  });
+  const initial = window.location.hash.slice(1);
+  if (viewOrder.includes(initial)) appState.view = initial;
+  render();
+})();
+</script>
+</body>
+</html>

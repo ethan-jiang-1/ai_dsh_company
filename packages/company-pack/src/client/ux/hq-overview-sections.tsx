@@ -6,7 +6,7 @@
  */
 import { useState, type Dispatch, type ReactNode, type SetStateAction } from 'react'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import { Button, Input, Modal, SegmentedTabs, Tag } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { Button, Input, Menu, Modal, Tag, type MenuEntry } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { deriveFourBuckets } from '../../lib/company/collaboration-inbox.ts'
 import type { CollaborationPulseSnapshot } from '../../lib/company/collaboration-pulse.ts'
 import { ASKS_CAP, attentionItemKey, type AttentionItem } from '../../lib/presence/attention.ts'
@@ -840,27 +840,91 @@ export function HqDay0Banner({
   )
 }
 
+export interface HqCompanyScopeOption {
+  readonly cwd: string
+  readonly label: string
+  readonly initialized: boolean
+  readonly workspaceId?: string | undefined
+}
+
+/** Compact company-disk menu in the HQ page header. */
+export function HqCompanyScopeMenu({
+  t,
+  options,
+  current,
+  onSelect,
+}: {
+  readonly t: CompanyT
+  readonly options: readonly HqCompanyScopeOption[]
+  readonly current: string | undefined
+  readonly onSelect: (cwd: string) => void
+}): ReactNode {
+  const [open, setOpen] = useState(false)
+  const currentOption = options.find(option => option.cwd === current)
+  const label = currentOption?.label ?? current ?? ''
+  const labelText = label === '' ? t('hq.companyDisk.uninitialized') : t('hq.companyDisk.label', { name: label })
+  const initializedCount = options.filter(option => option.initialized).length
+  if (initializedCount < 2) {
+    return (
+      <span className={cx(primitivesCss['wk-meta'], s['wk-hq-workspace-pill'])} data-hq-company-scope="">
+        {labelText}
+      </span>
+    )
+  }
+  const items: MenuEntry[] = options.map(option => ({
+    id: option.cwd,
+    label: option.initialized ? option.label : `${option.label} · ${t('hq.companyDisk.uninitialized')}`,
+    disabled: !option.initialized,
+  }))
+  return (
+    <Menu
+      open={open}
+      onClose={() => { setOpen(false) }}
+      items={items}
+      selectedId={current ?? ''}
+      onSelect={(id) => { setOpen(false); onSelect(id) }}
+      align="start"
+      side="bottom"
+      dense
+      portal
+      anchor={(
+        <button
+          type="button"
+          className={cx(primitivesCss['wk-meta'], s['wk-hq-workspace-pill'], s['wk-hq-scope-button'])}
+          data-hq-company-scope=""
+          aria-haspopup="menu"
+          aria-expanded={open}
+          aria-label={t('hq.companyDisk.aria')}
+          onClick={() => { setOpen(value => !value) }}
+        >
+          {labelText}
+        </button>
+      )}
+    />
+  )
+}
+
 export function HqHeader({
   t,
-  workspaceLabel,
+  scopeControl,
   crossWsPending,
   section,
-  overviewTabLabel,
-  selectSection,
+  title,
+  subtitle,
   returnToChat,
   onOpenQuickGuide,
 }: {
   readonly t: CompanyT
-  readonly workspaceLabel: string | null
+  readonly scopeControl?: ReactNode
   readonly crossWsPending: { readonly pendingCount: number; readonly otherWorkspaces: number }
   readonly section: HqSectionName
-  readonly overviewTabLabel: ReactNode
-  readonly selectSection: (next: HqSectionName) => void
+  readonly title: string
+  readonly subtitle: string
   readonly returnToChat: () => void
   readonly onOpenQuickGuide?: (() => void) | undefined
 }): ReactNode {
   return (
-    <header className={cx(s['wk-hq-header'])} data-window-drag="">
+    <header className={cx(s['wk-hq-header'])} data-window-drag="" data-hq-section={section}>
       <div className={cx(s['wk-hq-header-inner'])}>
         <div className={cx(s['wk-hq-header-nav'])}>
           <Button size="sm" variant="ghost" className={cx(s['wk-hq-back'])} data-hq-back="" onClick={returnToChat}>
@@ -873,14 +937,10 @@ export function HqHeader({
           )}
         </div>
         <div className={cx(s['wk-hq-header-title'])}>
-          <h1 className={cx(s['wk-hq-title'])}>{t('hq.title')}</h1>
+          <h1 className={cx(s['wk-hq-title'])}>{title}</h1>
           <div className={cx(s['wk-hq-header-meta'])}>
-            <p className={cx(s['wk-hq-subtitle'])}>{t('hq.subtitle')}</p>
-            {workspaceLabel !== null ? (
-              <span className={cx(primitivesCss['wk-meta'], s['wk-hq-workspace-pill'])} data-hq-workspace-focus="">
-                {t('hq.workspaceFocus', { workspace: workspaceLabel })}
-              </span>
-            ) : null}
+            {scopeControl}
+            <p className={cx(s['wk-hq-subtitle'])}>{subtitle}</p>
             {crossWsPending.pendingCount > 0 ? (
               <span data-hq-cross-ws-notice="">
                 <Tag tone="warning">
@@ -892,21 +952,6 @@ export function HqHeader({
               </span>
             ) : null}
           </div>
-        </div>
-        <div className={cx(primitivesCss['wk-tablist-scroll'], s['wk-hq-tablist-scroll'])}>
-          <SegmentedTabs<HqSectionName>
-            size="sm"
-            className={cx(s['wk-hq-tabs'])}
-            label={t('hq.title')}
-            value={section}
-            onChange={selectSection}
-            items={[
-              { value: 'overview', label: overviewTabLabel, id: 'company-hq-segments-overview', panelId: 'company-hq-segments-overview-panel' },
-              { value: 'ledger', label: t('hq.tab.ledger'), id: 'company-hq-segments-ledger', panelId: 'company-hq-segments-ledger-panel' },
-              { value: 'strategy', label: t('hq.tab.strategy'), id: 'company-hq-segments-strategy', panelId: 'company-hq-segments-strategy-panel' },
-              { value: 'cultivation', label: t('hq.tab.cultivation'), id: 'company-hq-segments-cultivation', panelId: 'company-hq-segments-cultivation-panel' },
-            ]}
-          />
         </div>
       </div>
     </header>

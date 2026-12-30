@@ -422,6 +422,7 @@ export function HqExecutiveWallSection({
   selectCultivationRole,
   onTriggerEnact,
   onRequestSignoff,
+  onlyRole,
 }: {
   readonly t: CompanyT
   readonly bucketFeedback: string | null
@@ -449,9 +450,12 @@ export function HqExecutiveWallSection({
   readonly selectCultivationRole?: ((role: RoleId | null) => void) | undefined
   readonly onTriggerEnact: (defaultRole?: RoleId) => void
   readonly onRequestSignoff: (roleId: RoleId) => Promise<void>
+  /** Render one role in detail mode (full actions); omitted = the role wall. */
+  readonly onlyRole?: RoleId | undefined
 }): ReactNode {
+  const visibleRoles: readonly RoleId[] = onlyRole === undefined ? ROLE_IDS : [onlyRole]
   return (
-    <section className={cx(s['wk-hq-section'])} data-hq-executives="">
+    <section className={cx(s['wk-hq-section'])} data-hq-executives="" data-hq-exec-detail={onlyRole === undefined ? 'false' : 'true'}>
       <div className={cx(s['wk-hq-section-head'])}>
         <h2 className={cx(s['wk-hq-section-title'])}>{t('hq.execWallHeading')}</h2>
         <p className={cx(s['wk-hq-subtitle'])}>{t('hq.execWallSubtitle')}</p>
@@ -462,7 +466,7 @@ export function HqExecutiveWallSection({
         </p>
       ) : null}
       <div className={cx(s['wk-hq-exec-grid'])}>
-        {ROLE_IDS.map((roleId) => {
+        {visibleRoles.map((roleId) => {
           const status = roleStatusMap.get(roleId) ?? 'ready'
           const statusTone = status === 'running' ? 'info' : status === 'active' ? 'success' : 'outline'
           const statusKey: CompanyKey = status === 'running'
@@ -489,7 +493,14 @@ export function HqExecutiveWallSection({
               <div className={cx(s['wk-hq-exec-head'])}>
                 <span className={cx(uxSharedCss['wk-role-avatar'])} data-role={roleId}>{roleText(roleId, 'short', t)}</span>
                 <div className={cx(s['wk-hq-exec-id'])}>
-                  <div className={cx(s['wk-hq-exec-name'])}>{roleText(roleId, 'label', t)}</div>
+                  <button
+                    type="button"
+                    className={cx(s['wk-hq-exec-name'], s['wk-hq-exec-name-button'])}
+                    data-hq-open-role={roleId}
+                    onClick={() => { selectCultivationRole?.(roleId) }}
+                  >
+                    {roleText(roleId, 'label', t)}
+                  </button>
                   <div className={cx(s['wk-hq-exec-tags'])}>
                     {viewerSeats.mode === 'multi-node' ? (
                       <span data-hq-seat-position={roleId} data-position={seatPosition}>

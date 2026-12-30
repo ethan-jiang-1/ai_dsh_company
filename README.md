@@ -40,15 +40,15 @@
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/preview-hq-dark.png">
     <source media="(prefers-color-scheme: light)" srcset="docs/assets/preview-hq-light.png">
-    <img src="docs/assets/preview-hq-light.png" alt="梦之队总部 · 高管班子（随 GitHub 明暗主题自动切换）" width="100%">
+    <img src="docs/assets/preview-hq-light.png" alt="梦之队总部 · 公司角色（随 GitHub 明暗主题自动切换）" width="100%">
   </picture>
 </p>
 
 | 核心工作面 | 实拍截图 |
 |---|---|
 | **作战室（本案现场）**<br>主对话流自动渲染 `@VP-Eng` / `@CFO` 与 `REQ-001` 语义芯片、协作收单卡和「培养 CEO」入口；右栏 **作战室** 实时呈现本案状态、待拍板卡点、参会高管席位与过程草稿（`mrd.md` / `prd.md` / `cfo-economics.md`）。 | ![活跃动议对话与右栏作战室](docs/assets/preview-warroom.png) |
-| **决策与成品（档案室与台账）**<br>按日期聚合正式终稿与动议台账，支持搜索、筛选与状态核验；点击即可直达定稿，分歧与追溯编号完整保留在项目本地 `.dsh-company/deliverables/`。 | ![梦之队总部决策与成品和动议台账](docs/assets/preview-archive.png) |
-| **底牌与规矩（零代码换公司）**<br>直接读取当前项目 `.dsh-company/kb/company.md` 与 `policy-lines.md` 签字/预算红线，并配合「项目策略」按项目选择业务形态与交付模式；换项目无需重装插件。 | ![梦之队总部底牌、红线与项目策略](docs/assets/preview-governance.png) |
+| **档案室（成品与台账）**<br>按日期聚合正式终稿与动议台账，支持搜索、筛选与状态核验；点击即可直达定稿，分歧与追溯编号完整保留在项目本地 `.dsh-company/deliverables/`。 | ![档案室：成品与动议台账](docs/assets/preview-archive.png) |
+| **底牌与红线（零代码换公司）**<br>直接读取当前项目 `.dsh-company/kb/company.md` 与 `policy-lines.md` 签字/预算红线，并配合「项目策略」按项目选择业务形态与交付模式；换项目无需重装插件。 | ![梦之队总部底牌、红线与项目策略](docs/assets/preview-governance.png) |
 
 ---
 
@@ -91,10 +91,10 @@ flowchart LR
 
 ## 核心亮点
 
-- **梦之队总部 HQ 四空间**：「要务 / 决策与成品 / 底牌与规矩 / 高管班子」一站收纳待拍板事项、近期成品、公司底牌与高管名片墙，可随时以指定角色开会、查看档案或进入培养工坊。
+- **四个一级入口**：梦之队总部（待你处理、待批规矩建议、推进中）/ 档案室（成品与台账）/ 公司角色（默认角色、高管团队与规矩库）/ 底牌与红线，可随时以指定角色开会、查看档案或进入培养工坊。
 - **可追溯产品定义链**：内置默认链 `MRD（MR-###）→ StRS（REQ-###）→ PRD（REQ-### / AC-###-#）`，配操作员命令 `/prd check`、`/req check` 与 `/delivery check` 做结构与编号校验，避免需求链脱节。
 - **质量环与分歧保留**：关键方案走跨角色互审与只读验证档（`quality-loop-verifier` 无写盘/命令权限，由产出者提供原始证据）；高管之间的实质分歧与红线约束会原样保留在定稿里。
-- **底牌可配与可撤回培养**：业务背景、签字与预算红线保存在项目 `.dsh-company/kb/`；支持在对话中划选或通过总部「高管班子」立规矩与采纳方法，并保留证据与撤回通道。
+- **底牌可配与可撤回培养**：业务背景、签字与预算红线保存在项目 `.dsh-company/kb/`；支持在对话中划选或通过「公司角色」立规矩与采纳方法，并保留证据与撤回通道。
 
 ---
 
@@ -138,7 +138,7 @@ dsh --profile company
 1. 在 DSH 中点 **Choose workspace / Add workspace** 选定你的项目目录（本包只在 `.dsh-company/` 内写入）。
 2. 新建会话（默认 CEO），直接发出一条业务动议，例如：
    > 下季度我们想把 <一件事> 做成付费功能。先问清目标和约束，再判断值不值得做、怎么定价、团队接不接得住。
-3. 回答澄清后，在右栏 **作战室** 查看高管席位、过程草稿与待拍板事项；定稿会写入 `<项目>/.dsh-company/deliverables/<日期>-<slug>/final.md`，也可在总部 **决策与成品** 中检索。
+3. 回答澄清后，在右栏 **作战室** 查看高管席位、过程草稿与待拍板事项；定稿会写入 `<项目>/.dsh-company/deliverables/<日期>-<slug>/final.md`，也可在左侧 **档案室** 中检索。
 4. 若遇异常，先在公司会话输入 `/company-diagnostics` 获取只读运行态摘要，再查阅 [_dist/安装手册.md](_dist/安装手册.md) §九。
 
 ---
@@ -159,7 +159,7 @@ sample: false
 ---
 ```
 
-签字与预算红线编辑 `<项目>/.dsh-company/kb/policy-lines.md` 后即在总部「底牌与规矩」生效，所有高管以此为准绳。
+签字与预算红线编辑 `<项目>/.dsh-company/kb/policy-lines.md` 后即在左侧「底牌与红线」生效，所有高管以此为准绳。
 
 ### 多角色 Docker（本机七容器）
 

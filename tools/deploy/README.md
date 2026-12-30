@@ -49,7 +49,7 @@ docker compose --env-file runtime/deploy/s4-local.env -f tools/deploy/compose.ya
 docker compose --env-file runtime/deploy/s4-local.env -f tools/deploy/compose.yaml logs ceo | grep 'dsh web:'
 ```
 
-`ceo` 可换成 `cfo` / `cmo` / `vp-eng` / `vp-sales` / `coo`。打开后先看「梦之队总部」→「高管班子」：
+`ceo` 可换成 `cfo` / `cmo` / `vp-eng` / `vp-sales` / `coo`。打开后先看左侧「公司角色」：
 本角色是「我的席位 · 本节点」，其余五席是「其他席位 · 独立节点」；不在席位表的角色显示
 「不在名册」，不是「本节点」。
 

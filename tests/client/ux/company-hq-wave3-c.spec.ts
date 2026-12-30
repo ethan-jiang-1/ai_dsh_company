@@ -547,7 +547,7 @@ describe('Wave S3 CompanyHqPage · C（角色状态/收件箱/签字/页签）',
       expect(host.querySelectorAll('[data-hq-exec-card]')).toHaveLength(0)
       expect(host.querySelector('[data-hq-executives]')).toBeNull()
 
-      // 2) 班子卡归「高管班子」页，且仍在培养板之前（卡墙 = 该页的名片头）
+      // 2) 班子卡归「公司角色」页，且仍在培养板之前（卡墙 = 该页的名片头）
       hqStore.select('cultivation')
       await render()
       const cards = [...host.querySelectorAll('[data-hq-exec-card]')]
@@ -568,7 +568,8 @@ describe('Wave S3 CompanyHqPage · C（角色状态/收件箱/签字/页签）',
       hqStore.select('cultivation')
       await render(zh, 'cfo')
       expect(host.querySelector('[data-hq-cultivation-detail]')).not.toBeNull()
-      expect(host.querySelector('[data-hq-executives]')).toBeNull()
+      expect(host.querySelector('[data-hq-executives]')?.getAttribute('data-hq-exec-detail')).toBe('true')
+      expect(host.querySelectorAll('[data-hq-exec-card]')).toHaveLength(1)
       expect(scrollIntoView).toHaveBeenCalledTimes(0)
       await render(zh, 'cfo')
       expect(scrollIntoView).toHaveBeenCalledTimes(0)
@@ -582,20 +583,30 @@ describe('Wave S3 CompanyHqPage · C（角色状态/收件箱/签字/页签）',
       expect(host.querySelector('[data-hq-cultivation-detail]')).not.toBeNull()
       expect(scrollIntoView).toHaveBeenCalledTimes(0)
 
-      // 5) 页签名：zh / en 各自成对，且 en 零 CJK
-      // 字面量钉住（拿词典自比等于没钉）：改名 / 回退旧文案都必须红。
-      const tabTexts = () => [...host.querySelectorAll('[role="tab"]')].map(tab => (tab.textContent ?? '').trim())
-      expect(tabTexts()).toEqual(['要务', '决策与成品', '底牌与规矩', '高管班子'])
-      await render(en)
-      expect(tabTexts()).toEqual(['Priorities', 'Decisions & Outcomes', 'Charter & Rules', 'Executive Bench'])
-      expect(host.textContent).not.toMatch(/[\u3400-\u9fff]/u)
-      await render(zh)
+      // 5) 四个入口的页面标题；四页签与 tablist 已撤（Review 02）
+      expect(host.querySelectorAll('[role="tab"]')).toHaveLength(0)
+      expect(host.querySelector('[role="tablist"]')).toBeNull()
+      const pageTitle = () => host.querySelector('header h1')?.textContent?.trim()
+      for (const [sec, zhTitle, enTitle] of [
+        ['overview', zh['hq.panel'], en['hq.panel']],
+        ['ledger', zh['hq.panel.archive'], en['hq.panel.archive']],
+        ['strategy', zh['hq.panel.charter'], en['hq.panel.charter']],
+        ['cultivation', zh['hq.panel.roles'], en['hq.panel.roles']],
+      ] as const) {
+        hqStore.select(sec)
+        await render()
+        expect(pageTitle()).toBe(zhTitle)
+        await render(en)
+        expect(pageTitle()).toBe(enTitle)
+        expect(host.textContent).not.toMatch(/[\u3400-\u9fff]/u)
+        await render(zh)
+      }
 
-      // 6) 名 = 页内标题：决策与成品页的 H2 与页签名逐字一致
+      // 6) 名 = 页内标题：档案室页的 H2 与入口名逐字一致
       hqStore.select('ledger')
       await render()
       const ledgerHeading = host.querySelector('[data-hq-space="outcomes"] h2')
-      expect(ledgerHeading?.textContent).toBe('决策与成品')
+      expect(ledgerHeading?.textContent).toBe('档案室')
     } finally {
       await act(async () => { root.unmount() })
       host.remove()
@@ -660,7 +671,8 @@ describe('Wave S3 CompanyHqPage · C（角色状态/收件箱/签字/页签）',
         })))
       })
       expect(host.querySelector('[data-hq-cultivation-detail]')).not.toBeNull()
-      expect(host.querySelector('[data-hq-executives]')).toBeNull()
+      expect(host.querySelector('[data-hq-executives]')?.getAttribute('data-hq-exec-detail')).toBe('true')
+      expect(host.querySelectorAll('[data-hq-exec-card]')).toHaveLength(1)
       expect(mountScroll).toHaveBeenCalledTimes(0)
     } finally {
       if (hadOwnScroll) Object.defineProperty(Element.prototype, 'scrollIntoView', { value: originalScroll, configurable: true, writable: true })
@@ -672,7 +684,7 @@ describe('Wave S3 CompanyHqPage · C（角色状态/收件箱/签字/页签）',
 
   // 负例留证 2026-12-09：页签不像页签。换回 SegmentedControl（无 data-size、标签只能纯文本）⇒ S2 用例红；
   // 把「返回对话」放回页签行（tablist 同容器）⇒ 位置断言红；角标写死或忽略有界 ⇒ 角标断言红。接回后绿。
-  it('HQ 页签用上游页面级 SegmentedTabs：独占一行、返回链接前置、要务带待拍板角标', async () => {
+  it('HQ 页头：无页签、返回链接前置、待拍板计数写入共享 store', async () => {
     const hqStore = createHqSectionStore()
     const startupStore = createStartupStore()
     const sessionsState = {
@@ -702,6 +714,7 @@ describe('Wave S3 CompanyHqPage · C（角色状态/收件箱/签字/页签）',
           t: makeT(zh),
           useHqSection: (sel: (v: HqSection) => unknown) => sel(hqStore.store.getSnapshot()),
           useAttentionItems: (sel: (v: readonly unknown[]) => unknown) => sel(overrides.pendingItems ?? pendingItems),
+          setPendingCount: (count: number) => { hqStore.setPendingCount(count) },
           selectSection: (next: HqSection) => { hqStore.select(next) },
           returnToChat: vi.fn(),
           openSession: vi.fn(),
@@ -728,47 +741,28 @@ describe('Wave S3 CompanyHqPage · C（角色状态/收件箱/签字/页签）',
 
     try {
       await render()
-      const tablist = host.querySelector('[role="tablist"]') as HTMLElement
-      // 1) 上游 SegmentedTabs：页面级页签（带 data-size），不是卡片内的模式开关
-      expect(tablist.getAttribute('data-size')).toBe('sm')
-      expect(tablist.parentElement?.querySelector('[data-hq-back]')).toBeNull()
+      // 1) 四页签与 tablist 已撤（Review 02）：导航在左侧四个一级入口，不在页内。
+      expect(host.querySelector('[role="tablist"]')).toBeNull()
+      expect(host.querySelectorAll('[role="tab"]')).toHaveLength(0)
 
-      // 2) 「返回对话」是头部左上返回链接，且排在标题与页签之前
+      // 2) 「返回对话」仍是头部左上返回链接，排在标题之前。
       const back = host.querySelector('[data-hq-back]') as HTMLButtonElement
       expect(back.textContent?.trim()).toBe(zh['hq.returnToChat'])
       const title = host.querySelector('header h1')!
       expect(back.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-      expect(title.compareDocumentPosition(tablist) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
 
-      // 3) 每个页签的 id / aria-controls 与既有 tabpanel 命名保持一致
-      const tabs = [...host.querySelectorAll<HTMLElement>('[role="tab"]')]
-      expect(tabs.map(tab => tab.id)).toEqual([
-        'company-hq-segments-overview',
-        'company-hq-segments-ledger',
-        'company-hq-segments-strategy',
-        'company-hq-segments-cultivation',
-      ])
-      for (const tab of tabs) {
-        expect(host.querySelector(`#${tab.getAttribute('aria-controls')!}`)?.getAttribute('role')).toBe('tabpanel')
-      }
-
-      // 4) 要务角标 = 待拍板数；其它页签无角标
-      const overviewTab = tabs[0]!
-      const badge = overviewTab.querySelector('[data-hq-pending-badge]')
-      expect(badge?.textContent).toBe('2')
-      expect(badge?.parentElement?.getAttribute('title')).toBe('2 项待你拍板')
-      expect(tabs.slice(1).every(tab => tab.querySelector('[data-hq-pending-badge]') === null)).toBe(true)
-
-      // 5) 待拍板清零时角标消失
-      await render({ pendingItems: [] })
+      // 3) 待拍板数写入共享 store；页面里不再有第二枚角标（唯一角标是 trailing）。
       expect(host.querySelector('[data-hq-pending-badge]')).toBeNull()
+      expect(hqStore.pendingCount.getSnapshot()).toBe(2)
 
-      // 6) 历史窗口被截断（有界）时角标只报下限，不假装精确
+      // 5) 待拍板清零时共享计数同步归零
+      await render({ pendingItems: [] })
+      expect(hqStore.pendingCount.getSnapshot()).toBe(0)
+
+      // 6) 历史窗口截断时待拍板计数仍由同一 store 承载
       await render({ pageHistory: async () => { throw new Error('history unavailable') } })
       await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)) })
-      const boundedBadge = host.querySelector('[data-hq-pending-badge]')
-      expect(boundedBadge?.textContent).toBe('2+')
-      expect(boundedBadge?.parentElement?.getAttribute('title')).toBe('至少 2 项待你拍板')
+      expect(hqStore.pendingCount.getSnapshot()).toBe(2)
     } finally {
       await act(async () => { root.unmount() })
       host.remove()
@@ -927,6 +921,7 @@ describe('Wave S3 CompanyHqPage · C（角色状态/收件箱/签字/页签）',
           t: makeT(zh),
           useHqSection: <S>(sel: (v: HqSection) => S) => sel(hqStore.store.getSnapshot()),
           useAttentionItems: <S>(sel: (v: readonly unknown[]) => S) => sel([]),
+          setPendingCount: (count: number) => { hqStore.setPendingCount(count) },
           selectSection: (s: HqSection) => { hqStore.select(s) },
           returnToChat: vi.fn(),
           openSession,
@@ -958,7 +953,7 @@ describe('Wave S3 CompanyHqPage · C（角色状态/收件箱/签字/页签）',
       await render()
       expect(host.querySelector('[data-hq-four-buckets]')).not.toBeNull()
       // Bucket 1 durable fallback (1) + Bucket 3 open suggestion (1) = 2; Bucket 2 is non-blocking.
-      expect(host.querySelector('[data-hq-pending-badge]')?.textContent).toBe('2')
+      expect(hqStore.pendingCount.getSnapshot()).toBe(2)
       expect(host.querySelector('[data-hq-bucket="pending-questions"]')?.textContent).toContain('Need owner pricing approval')
       expect(host.querySelector('[data-hq-bucket="duty-answered"]')?.textContent).toContain('Overnight cash question')
       expect(host.querySelector('[data-hq-chairman-pinned]')).not.toBeNull()

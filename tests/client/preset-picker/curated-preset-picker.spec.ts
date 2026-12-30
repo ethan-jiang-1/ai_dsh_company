@@ -29,7 +29,7 @@ import {
   COMPANY_PRESET_PICKER_CONFIG,
   registerCuratedPresetPicker,
 } from '../../../packages/company-pack/src/client/preset-picker/register-curated-preset-picker.ts'
-import { CuratedPresetSettingsSection } from '../../../packages/company-pack/src/client/preset-picker/CuratedPresetSettingsSection.tsx'
+import { CuratedDefaultRoleSelect } from '../../../packages/company-pack/src/client/preset-picker/CuratedDefaultRoleSelect.tsx'
 import { CuratedPresetHeaderLabel } from '../../../packages/company-pack/src/client/preset-picker/CuratedPresetHeaderLabel.tsx'
 import { zh } from '../../../packages/company-pack/src/client/locales.ts'
 import { translateWithLocaleRuntime as translator } from '../../support/company-slot-runtime.ts'
@@ -120,7 +120,7 @@ describe('curated preset picker — pure allowlist & store invariants', () => {
     }
 
     const controller = new CuratedPresetSeatController(remote, COMPANY_PRESET_PICKER_CONFIG, () => activeSession)
-    expect(COMPANY_PRESET_PICKER_CONFIG.settingsMode).toBe('shadow-default-only')
+    expect(COMPANY_PRESET_PICKER_CONFIG.settingsMode).toBe('company-role-page')
     expect(COMPANY_PRESET_PICKER_CONFIG.primaryIds).toEqual(['ceo'])
     expect(COMPANY_PRESET_PICKER_CONFIG.secondaryIds).toEqual(['vp-eng', 'cmo', 'vp-sales', 'coo', 'cfo'])
 
@@ -287,6 +287,7 @@ describe('curated preset picker — DSH SlotTestRuntime priority -1 shadowing, z
       'conversation.hero.agentPreset': { kind: 'single', scope: 'session-maybe' },
       'conversation.session.header.actions': { kind: 'list', scope: 'session' },
       'settings.section': { kind: 'list', scope: 'root' },
+      'company.hq.roles.default': { kind: 'single', scope: 'root' },
     })
 
     // Mount baseline priority-0 neighbor plugin (simulating upstream `ui-agent-preset`).
@@ -420,21 +421,20 @@ describe('curated preset picker — DSH SlotTestRuntime priority -1 shadowing, z
     headerView.update({}, { session: workerRef })
     subVpEngRef.release()
 
-    // 3. Settings section: renders 6 curated executive rows grouped into lead vs specialists, updates default via remote.settings.update
-    const settingsView = harness.runtime.renderSlot('settings.section', { close: () => {} })
+    // 3. Company Roles default selector: renders the current default and updates via remote.settings.update
+    const defaultView = harness.runtime.renderSlot('company.hq.roles.default', {})
     await vi.waitFor(() => {
-      expect(settingsView.container.querySelectorAll('[data-curated-preset-id]').length).toBe(6)
+      expect(defaultView.container.querySelector('[data-company-default-role-button]')).not.toBeNull()
     })
-    expect(settingsView.container.querySelector('[data-curated-preset-group="primary"]')?.textContent).toContain('统筹调度')
-    expect(settingsView.container.querySelector('[data-curated-preset-group="secondary"]')?.textContent).toContain('专项直聊')
-    expect(settingsView.container.querySelector('[data-upstream-settings]')).toBeNull()
-    const vpEngRow = settingsView.container.querySelector('[data-curated-preset-id="vp-eng"]')!
-    const setDefaultBtn = [...vpEngRow.querySelectorAll('button')].find(btn => btn.textContent?.trim() === '设为默认')!
-    await act(async () => {
-      setDefaultBtn.click()
-    })
+    const defaultButton = defaultView.container.querySelector('[data-company-default-role-button]') as HTMLButtonElement
+    expect(defaultButton.textContent).toContain('CEO')
+    await act(async () => { defaultButton.click() })
+    await vi.waitFor(() => { expect(document.body.querySelectorAll('[role="menuitem"]').length).toBe(6) })
+    const vpEngDefaultItem = [...document.body.querySelectorAll('[role="menuitem"]')].find(el => (el.textContent ?? '').includes('VP-Eng')) as HTMLElement
+    await act(async () => { vpEngDefaultItem.click() })
     await flushMicrotasks()
     expect(defaultUpdates).toEqual(['vp-eng'])
+    expect(defaultView.container.textContent).toContain('VP-Eng')
 
     // 4. Live zh -> en switching: zero CJK and zero raw i18n keys
     await act(async () => {
@@ -448,11 +448,11 @@ describe('curated preset picker — DSH SlotTestRuntime priority -1 shadowing, z
     const enHeaderStdText = headerView.container.textContent ?? ''
     expect(enHeaderStdText).toContain('Standard mode')
     assertEnglishUiClean(enHeaderStdText, 'header standard en')
-    const enSettingsText = settingsView.container.textContent ?? ''
-    assertEnglishUiClean(enSettingsText, 'settings section en')
-    expect(enSettingsText).toContain('Orchestration')
-    expect(enSettingsText).toContain('Direct specialists')
-    expect(enSettingsText).not.toMatch(/\b(?:presetPicker|roles)\.\w+/)
+    const enDefaultText = defaultView.container.textContent ?? ''
+    assertEnglishUiClean(enDefaultText, 'company roles default selector en')
+    expect(enDefaultText).toContain('New session default')
+    expect(enDefaultText).toContain('VP-Eng')
+    expect(enDefaultText).not.toMatch(/\b(?:presetPicker|roles)\.\w+/)
 
     // Reopen hero menu in English to verify bilingual group labels have 0 CJK
     await act(async () => {
@@ -472,7 +472,8 @@ describe('curated preset picker — DSH SlotTestRuntime priority -1 shadowing, z
     // 5. Two-half HMR safety: dispose curated plugin ONLY -> 0 curated registrations remain AND priority-0 neighbor immediately resurfaces!
     expect(harness.slotEntries('conversation.hero.agentPreset')).toHaveLength(2)
     expect(harness.slotEntries('conversation.session.header.actions')).toHaveLength(2)
-    expect(harness.slotEntries('settings.section')).toHaveLength(2)
+    expect(harness.slotEntries('settings.section')).toHaveLength(1)
+    expect(harness.slotEntries('company.hq.roles.default')).toHaveLength(1)
     headerView.update({}, { session: blankRef })
     await act(async () => {
       await curatedHandle.dispose()
@@ -481,10 +482,10 @@ describe('curated preset picker — DSH SlotTestRuntime priority -1 shadowing, z
     expect(harness.slotEntries('conversation.hero.agentPreset')).toHaveLength(1)
     expect(harness.slotEntries('conversation.session.header.actions')).toHaveLength(1)
     expect(harness.slotEntries('settings.section')).toHaveLength(1)
+    expect(harness.slotEntries('company.hq.roles.default')).toHaveLength(0)
     expect(heroView.container.querySelector('[data-company-preset-seat]')).toBeNull()
     expect(heroView.container.querySelector('[data-upstream-seat]')).not.toBeNull()
     expect(headerView.container.querySelector('[data-upstream-header]')).not.toBeNull()
-    expect(settingsView.container.querySelector('[data-upstream-settings]')).not.toBeNull()
 
     await baselineHandle.dispose()
     await harness.dispose()
@@ -525,6 +526,7 @@ describe('curated preset picker — DSH SlotTestRuntime priority -1 shadowing, z
       'conversation.hero.agentPreset': { kind: 'single', scope: 'session-maybe' },
       'conversation.session.header.actions': { kind: 'list', scope: 'session' },
       'settings.section': { kind: 'list', scope: 'root' },
+      'company.hq.roles.default': { kind: 'single', scope: 'root' },
     })
     const curatedHandle = await harness.mountPlugin({
       inject: ['slots', 'sessions', 'remote', 'remote.agentPresets'],
@@ -533,14 +535,16 @@ describe('curated preset picker — DSH SlotTestRuntime priority -1 shadowing, z
       },
     })
     await flushMicrotasks()
-    const settingsView = harness.runtime.renderSlot('settings.section', { close: () => {} })
+    const defaultView = harness.runtime.renderSlot('company.hq.roles.default', {})
     await vi.waitFor(() => {
-      expect(settingsView.container.querySelectorAll('[data-curated-preset-id]').length).toBe(6)
+      expect(defaultView.container.querySelector('[data-company-default-role-button]')).not.toBeNull()
     })
-    const cfoRow = settingsView.container.querySelector('[data-curated-preset-id="cfo"]')!
-    const cfoDefaultBtn = [...cfoRow.querySelectorAll('button')].find(btn => btn.textContent?.trim() === '设为默认')!
+    const defaultButton = defaultView.container.querySelector('[data-company-default-role-button]') as HTMLButtonElement
+    await act(async () => { defaultButton.click() })
+    await vi.waitFor(() => { expect(document.body.querySelectorAll('[role="menuitem"]').length).toBe(6) })
+    const cfoDefaultItem = [...document.body.querySelectorAll('[role="menuitem"]')].find(el => (el.textContent ?? '').includes('CFO')) as HTMLElement
     await act(async () => {
-      cfoDefaultBtn.click()
+      cfoDefaultItem.click()
       await flushMicrotasks()
     })
     expect(updates).toEqual(['cfo'])
@@ -650,25 +654,25 @@ describe('B4 · preset picker selectable / composed / 空 roster（BUG-1208 / BU
     await ctrl.load()
     const snap = ctrl.store.getSnapshot()
     expect(snap.status).toBe('unavailable')
-    const html = renderToStaticMarkup(createElement(CuratedPresetSettingsSection, {
+    const html = renderToStaticMarkup(createElement(CuratedDefaultRoleSelect, {
       useCuratedPresetSettings: (sel: (s: unknown) => unknown) => sel(snap),
       load: () => Promise.resolve(),
       makeDefault: () => Promise.resolve(),
       resolveDisplay: (id: string) => ({ name: id }),
       t: translator(zh),
-    } as ComponentProps<typeof CuratedPresetSettingsSection>))
+    } as ComponentProps<typeof CuratedDefaultRoleSelect>))
     expect(html).toContain('当前部署未加载可用的公司角色')
     expect(html).not.toContain('<ul')
   })
 
   it('BUG-1209 盲审：idle/loading 显示加载文案，error 只显示错误（不误报 settingsEmpty）', () => {
-    const render = (snap: unknown): string => renderToStaticMarkup(createElement(CuratedPresetSettingsSection, {
+    const render = (snap: unknown): string => renderToStaticMarkup(createElement(CuratedDefaultRoleSelect, {
       useCuratedPresetSettings: (sel: (s: unknown) => unknown) => sel(snap),
       load: () => Promise.resolve(),
       makeDefault: () => Promise.resolve(),
       resolveDisplay: (id: string) => ({ name: id }),
       t: translator(zh),
-    } as ComponentProps<typeof CuratedPresetSettingsSection>))
+    } as ComponentProps<typeof CuratedDefaultRoleSelect>))
     const idle = render({ status: 'idle', error: null, saving: false, options: [], defaultId: '' })
     expect(idle).not.toContain('当前部署未加载可用的公司角色')
     expect(idle).toContain('正在加载公司角色')

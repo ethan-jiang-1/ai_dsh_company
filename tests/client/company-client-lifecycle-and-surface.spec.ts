@@ -34,7 +34,13 @@ import { trackReturnToMain } from '../../packages/company-pack/src/client/contra
 import { DELEGATION_TOOL_KEYS } from '../../packages/company-pack/src/client/wiring/delegation-keys.ts'
 import { TEAM_TOOL_KEYS } from '../../packages/company-pack/src/client/ui/TeamToolCard.tsx'
 import { S1_CLIENT_SURFACE_IDS, S1_TOOL_KEYS } from '../../packages/company-pack/src/client/ux/register-s1-ux.ts'
-import { COMPANY_HQ_CULTIVATION_SLOT, COMPANY_HQ_PANEL_ID } from '../../packages/company-pack/src/client/ux/company-hq.tsx'
+import {
+  COMPANY_HQ_ARCHIVE_PANEL_ID,
+  COMPANY_HQ_CHARTER_PANEL_ID,
+  COMPANY_HQ_CULTIVATION_SLOT,
+  COMPANY_HQ_PANEL_ID,
+  COMPANY_HQ_ROLES_PANEL_ID,
+} from '../../packages/company-pack/src/client/ux/company-hq.tsx'
 
 const UPSTREAM_SUBAGENT_CHAT_ID = '@deepseek-ai/dsh-client-ui-subagent'
 import { COMPANY_TURN_TAIL_ID } from '../../packages/company-pack/src/client/ux/company-turn-tail.tsx'
@@ -171,8 +177,9 @@ function companySlotCounts(slots: SlotsLike): Record<string, number> {
     userTextNode: countByKeys('conversation.user.text.node', [COMPANY_ROLE_RULE_ID, COMPANY_REQ_RULE_ID]),
     sessionHover: countByIds('sidebar.session.row.hover', [SESSION_PULSE_HOVER_ID]),
     sessionMenu: countByIds('sidebar.workspaces.session.menu.item', [SESSION_HQ_MENU_ID, SESSION_CULTIVATE_MENU_ID]),
-    hqNav: countByIds('sidebar.panellist', [COMPANY_HQ_PANEL_ID]),
-    hqMain: countByKeys('main', [COMPANY_HQ_PANEL_ID]),
+    hqNav: countByIds('sidebar.panellist', [COMPANY_HQ_PANEL_ID, COMPANY_HQ_ARCHIVE_PANEL_ID, COMPANY_HQ_ROLES_PANEL_ID, COMPANY_HQ_CHARTER_PANEL_ID]),
+    hqMain: countByKeys('main', [COMPANY_HQ_PANEL_ID, COMPANY_HQ_ARCHIVE_PANEL_ID, COMPANY_HQ_ROLES_PANEL_ID, COMPANY_HQ_CHARTER_PANEL_ID]),
+    hqTrailing: countByIds('sidebar.panellist.trailing', [COMPANY_HQ_PANEL_ID]),
     turnTail: countByIds('conversation.chat.turnTail', [COMPANY_TURN_TAIL_ID]),
     heroBrandMark: slots.entries('conversation.hero.brand.mark').filter(e => e.locale === COMPANY_NS).length,
     toastOverlay: countByIds('shell.overlay', [S1_CLIENT_SURFACE_IDS.toastOverlay]),
@@ -190,7 +197,7 @@ function companySlotCounts(slots: SlotsLike): Record<string, number> {
     commandViews: countByKeys('conversation.chat.commandview', [...S1_TOOL_KEYS.commands]),
     heroPresetSeat: slots.entries('conversation.hero.agentPreset').filter(e => e.locale === COMPANY_NS).length,
     headerPresetLabel: slots.entries('conversation.session.header.actions').filter(e => e.locale === COMPANY_NS && e.options.id === 'agent-preset').length,
-    settingsPresetSection: slots.entries('settings.section').filter(e => e.locale === COMPANY_NS && e.options.id === 'agent-presets').length,
+    hqRoleDefault: slots.entries('company.hq.roles.default').filter(e => e.locale === COMPANY_NS).length,
     layer0Shadows:
       slots.entries('settings.action').filter(e => e.locale === COMPANY_NS && e.options.id === 'open-document').length
       + slots.entries('settings.general.group.display.item').filter(e => e.locale === COMPANY_NS && e.options.id === 'developer-tools').length,
@@ -286,8 +293,9 @@ describe('company client runtime surface, HMR unload/reload, and scoped dependen
     expect(beforeTabs).toEqual(['dsh-company-pack/ops', 'dsh-company-pack/archive', MOTION_TAB_ID, ROLE_TAB_ID])
     expect(beforeCounts.userTextNode).toBe(2)
     expect(beforeCounts.sessionMenu).toBe(1)
-    expect(beforeCounts.hqNav).toBe(1)
-    expect(beforeCounts.hqMain).toBe(1)
+    expect(beforeCounts.hqNav).toBe(4)
+    expect(beforeCounts.hqMain).toBe(4)
+    expect(beforeCounts.hqTrailing).toBe(1)
     expect(beforeCounts.heroBrandMark).toBe(1)
     expect(beforeCounts.heroPresetSeat).toBe(1)
     expect(beforeCounts.headerPresetLabel).toBe(1)
@@ -635,7 +643,7 @@ describe('company client runtime surface, HMR unload/reload, and scoped dependen
     await root.fiber.dispose()
   })
 
-  coexistClientTest('owns sole agent-presets settings section (ui-agent-preset disabled) and shadows 2 live upstream controls via priority -1 with clean HMR restore', async ({ mock, start }) => {
+  coexistClientTest('owns company-role default slot after settings exit and shadows 2 live upstream controls via priority -1 with clean HMR restore', async ({ mock, start }) => {
     await withOpenInAppFetchStub(async () => {
       mock.load({
         unary: {
@@ -656,11 +664,9 @@ describe('company client runtime surface, HMR unload/reload, and scoped dependen
       expect(slots.entries('conversation.hero.agentPreset')[0]?.locale).toBe(COMPANY_NS)
       expect(slots.entries('conversation.session.header.actions').filter(e => e.options.id === 'agent-preset')[0]?.locale).toBe(COMPANY_NS)
 
-      // Disabling ui-agent-preset frees settings.section id='agent-presets' so our curated section is the SOLE entry (zero duplicate
-      // React keys).
-      const settingsAgentEntries = slots.entries('settings.section').filter(e => e.options.id === 'agent-presets')
-      expect(settingsAgentEntries).toHaveLength(1)
-      expect(settingsAgentEntries[0]?.locale).toBe(COMPANY_NS)
+      // The old settings.section company-role entry is gone; the compact default-role selector lives in HQ.
+      expect(slots.entries('settings.section').filter(e => e.options.id === 'agent-presets')).toHaveLength(0)
+      expect(slots.entries('company.hq.roles.default').filter(e => e.locale === COMPANY_NS)).toHaveLength(1)
 
       // Layer 0 priority -1 shadows lead upstream priority 0 entries across settings while leaving right-bar document open-in-app
       // untouched; retired dead shadows (#3 open-in-app header & #4 session-id menu, moved to ctx.contextMenus in 0.2.2) are omitted.
@@ -678,15 +684,15 @@ describe('company client runtime surface, HMR unload/reload, and scoped dependen
       const countsAfterUnload = companySlotCounts(slots)
       expect(countsAfterUnload.heroPresetSeat).toBe(0)
       expect(countsAfterUnload.headerPresetLabel).toBe(0)
-      expect(countsAfterUnload.settingsPresetSection).toBe(0)
+      expect(countsAfterUnload.hqRoleDefault).toBe(0)
       expect(countsAfterUnload.layer0Shadows).toBe(0)
       expect(slots.entries('settings.action').filter(e => e.options.id === 'open-document' && e.locale === COMPANY_NS)).toHaveLength(0)
       expect(slots.entries('settings.general.group.display.item').filter(e => e.options.id === 'developer-tools')).toHaveLength(1)
 
       // Reload company pack -> curated picker and both Layer 0 shadows restore cleanly at index 0.
       await client.ctx.plugin(companyClient)
-      expect(slots.entries('settings.section').filter(e => e.options.id === 'agent-presets')).toHaveLength(1)
-      expect(slots.entries('settings.section').filter(e => e.options.id === 'agent-presets')[0]?.locale).toBe(COMPANY_NS)
+      expect(slots.entries('settings.section').filter(e => e.options.id === 'agent-presets')).toHaveLength(0)
+      expect(slots.entries('company.hq.roles.default').filter(e => e.locale === COMPANY_NS)).toHaveLength(1)
       expect(slots.entries('settings.action').filter(e => e.options.id === 'open-document')[0]?.locale).toBe(COMPANY_NS)
       expect(slots.entries('settings.general.group.display.item').filter(e => e.options.id === 'developer-tools')[0]?.locale).toBe(COMPANY_NS)
     })

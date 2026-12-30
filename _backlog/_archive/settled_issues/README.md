@@ -1,11 +1,12 @@
 # settled_issues/ · 已有结论的问题（L0 热池）
 
-从 [`../../issues/`](../../issues/README.md) 迁入；结论与下游去向写在卡片顶部的 `> **结论/去向**` 块。本页独占本目录 L0 活卡索引（共 75 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- <stem>`。归档总枢见 [`../README.md`](../README.md)。
+从 [`../../issues/`](../../issues/README.md) 迁入；结论与下游去向写在卡片顶部的 `> **结论/去向**` 块。本页独占本目录 L0 活卡索引（共 76 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- <stem>`。归档总枢见 [`../README.md`](../README.md)。
 
 ## L0 热池清单（按日期倒序）
 
 | 日期 | 结论卡 | 状态 | 标题 |
 |---|---|---|---|
+| 2026-12-30 | [2026-12-30-hq-whole-screen-ia](2026-12-30-hq-whole-screen-ia.md) | 已结 | 推敲：梦之队整屏信息架构：四个一级入口、规矩归角色、待批归总部 |
 | 2026-12-30 | [2026-12-30-full-ui-ux-surface-remediation](2026-12-30-full-ui-ux-surface-remediation.md) | 已结 | 推敲：全界面 UI/UX 缺陷清零、配合逻辑闭环与防回归门禁加固（Wave 1 → Wave 4） |
 | 2026-12-29 | [2026-12-29-r4-wave3-close-motion-prompt-coherence-and-3layer-eval](2026-12-29-r4-wave3-close-motion-prompt-coherence-and-3layer-eval.md) | 已结 | R4-W3：宿主 `close_motion`、去内战提示词与三层 Eval 闭环 |
 | 2026-12-29 | [2026-12-29-r4-wave2-deep-module-boundaries-cultivation-codec-zod-and-seams](2026-12-29-r4-wave2-deep-module-boundaries-cultivation-codec-zod-and-seams.md) | 已结 | R4-W2：深模块机械边界、`/cultivation` Codec、Zod、HQ 活隐患与替换测试 |

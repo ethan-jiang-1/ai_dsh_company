@@ -187,6 +187,8 @@ describe('Wave W1 cohesive 2-hub tabs & tab menu actions', () => {
     }
     await renderArchive()
     expect(host.querySelector('[data-company-hub="archive"]')?.getAttribute('data-company-tab-title')).toBe(zh['tabs.archive.label'])
+    expect(host.textContent).toContain(zh['hq.archive.sameSource'])
+    expect(host.querySelector('[data-hq-archive-same-source]')).not.toBeNull()
 
     const ledgerTab = Array.from(host.querySelectorAll('[role="tab"]'))
       .find(el => el.textContent?.trim() === zh['tabs.ledger.label']) as HTMLButtonElement | undefined

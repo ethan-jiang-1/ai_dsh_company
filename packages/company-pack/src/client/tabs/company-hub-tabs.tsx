@@ -116,6 +116,7 @@ export function ArchiveHubTab(props: ArchiveHubTabProps): ReactNode {
           closeLabel={t('layout.closeRightbar')}
         />
       </div>
+      <p className={cx(s['wk-hub-same-source'])} data-hq-archive-same-source="">{t('hq.archive.sameSource')}</p>
       <div className={cx(s['wk-hub-body'])}>
         <SegmentedTabPanels<ArchiveSection>
           controlId={controlId}

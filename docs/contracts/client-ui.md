@@ -21,7 +21,7 @@
 - **0s · Hero/选角/上手**：`brand.*` 3 槽（禁 `ui-brand-official`），`hero.options` 留白；`cordis.patch.yml` 关 30 项工程面；`surface-purification.ts` 遮 2 入口；`preset-picker/` 选角；`register-s2-ux` 挂 `input.placeholder`+`input.dock` Day-0 胶囊（非 `composer.dock`）。
 - **10s · 主对话流**：`company-user-text` 染 `@role`/`REQ-###`；委派卡收 1 行；`huddle-ribbon` 32px 丝带；`board-decision-card`（`-1`）/`signoff-card`（`0`）可折叠；`turn-tail` 含收单行。
 - **30s · 右/左栏**：`live-matter-desk`「本案现场」+`ArchiveHubTab`；`company-guide`「今日案头」；`company-resources` 阅卷/修订；`RoleBadge` 静默。
-- **60s · HQ 与立规矩**：`company-hq.tsx` 挂 `sidebar.panellist`+`main` 四空间；「高管班子」↔ 培养专页（惰性工坊；动作 `--role=<target>` 走主会话，受 `remoteSeatGateError` 守卫）。
+- **60s · HQ 一级入口**：侧栏四条各配独立 `main`；页内页签已撤；规矩库/默认角色归公司角色；待批建议、badge、公司盘、0 会话空态见 [hq-ia](../../notes/implemented/feature/2026-12-30-hq-whole-screen-ia.md)。
   划选/消息按钮经 `inline-coaching-overlay.tsx` 调 `/cultivation enact`（Toast 撤销）；与引用共存（[drilldown](../../notes/implemented/feature/2026-12-09-cultivation-drilldown-and-scene-bubble.md) · [共存](../../notes/implemented/feature/2026-12-13-text-interaction-quote-cultivate-coexistence.md)）。
 
 ## 3. 安全红线、平台红区外挂登记与设计语言守卫

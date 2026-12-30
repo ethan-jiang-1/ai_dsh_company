@@ -256,7 +256,7 @@ describe('2B-2 四桶分支补全', () => {
       hqStore.select('overview')
       await render()
       expect(host.querySelector('#company-hq-segments-overview-panel')?.textContent).not.toContain('ERR-SIGNOFF')
-      expect(host.querySelector('#company-hq-segments-cultivation-panel')?.hasAttribute('hidden')).toBe(true)
+      expect(host.querySelector('#company-hq-segments-cultivation-panel')).toBeNull()
     } finally {
       await act(async () => { root.unmount() })
       host.remove()
@@ -382,8 +382,6 @@ describe('2B round1 UI — BUG-776/794/795/781', () => {
       const send = host.querySelector('[data-hq-request-signoff-send="ceo"]') as HTMLButtonElement
       await act(async () => { send.click(); await Promise.resolve() })
       expect(run).not.toHaveBeenCalled()
-      hqStore.select('overview')
-      await render()
       expect(host.textContent).toContain('不能包含空格')
     } finally {
       await act(async () => { root.unmount() })
@@ -1070,7 +1068,6 @@ describe('2026-12-25 coverage：focus 清理与 charter 缺失分支', () => {
       expect(host.textContent).toContain(zh['attention.asksCapped'].replace('{count}', '2').replace('{limit}', String(ASKS_CAP)))
       expect(host.textContent).toContain(zh['attention.historyFailedOne'])
       expect(host.textContent).toContain(zh['attention.historyWindow'].replace('{count}', String(HISTORY_PAGE_MESSAGES)))
-      expect(host.querySelector('[data-hq-pending-badge]')?.textContent).toBe('1+')
 
       // cwd 不匹配时应回退到本地 pageHistory 扫描
       await act(async () => {

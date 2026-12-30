@@ -1,10 +1,10 @@
 /**
  * Slot wiring for the curated preset picker via `ui-slots` `priority: -1` shadowing.
  *
- * Replaces `ui-agent-preset`'s hero chip, session-header label, and settings
- * page at their exact slot coordinates without modifying `vendor/dsh/`
- * (paired with `cordis.patch.yml` disabling upstream `ui-agent-preset` so
- * `settings.section` `id: 'agent-presets'` has a single nav entry).
+ * Replaces `ui-agent-preset`'s hero chip and session-header label at their exact
+ * slot coordinates without modifying `vendor/dsh/`. The default-role control now
+ * lives on the Company Roles page (`company.hq.roles.default`); Settings has no
+ * `agent-presets` section after Review 02 (2026-12-30).
  */
 import type { Context as ClientContext } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-api-remotes/client'
@@ -18,7 +18,7 @@ import { ROLE_MARK } from '../contract/RoleBadge.tsx'
 import { registerCompanySlot, type CompanySlotRegistryLike } from '../contract/company-slot-register.ts'
 import { CuratedPresetHeaderLabel, type CuratedPresetHeaderLabelProps } from './CuratedPresetHeaderLabel.tsx'
 import { CuratedPresetSeat, type CuratedPresetSeatProps } from './CuratedPresetSeat.tsx'
-import { CuratedPresetSettingsSection, type CuratedPresetSettingsSectionProps } from './CuratedPresetSettingsSection.tsx'
+import { CuratedDefaultRoleSelect, type CuratedDefaultRoleSelectProps } from './CuratedDefaultRoleSelect.tsx'
 import {
   AGENT_PRESET_SETTINGS_NS,
   CuratedPresetSeatController,
@@ -44,9 +44,10 @@ export const COMPANY_PRESET_PICKER_CONFIG: CuratedPresetPickerConfig = {
   primaryIds: ['ceo'],
   secondaryIds: ['vp-eng', 'cmo', 'vp-sales', 'coo', 'cfo'],
   showHeaderLabel: true,
-  // `cordis.patch.yml` disables upstream `ui-agent-preset`, freeing `settings.section` `id: 'agent-presets'`
-  // so `CuratedPresetSettingsSection` owns the sole nav entry without duplicate React keys in `ui-settings-general`.
-  settingsMode: 'shadow-default-only',
+  // `cordis.patch.yml` disables upstream `ui-agent-preset`. The new default-role
+  // control renders in the Company Roles page slot (`company.hq.roles.default`);
+  // no `settings.section` company entry exists after Review 02.
+  settingsMode: 'company-role-page',
 }
 
 const BUILTIN_NAME_KEYS: Readonly<Record<string, CompanyKey>> = {
@@ -297,8 +298,8 @@ export function registerCuratedPresetPicker(
       )
     }
 
-    // 3. Curated Settings section (`list` slot id `'agent-presets'` shadowed at priority -1).
-    if ((config.settingsMode ?? 'shadow-default-only') === 'shadow-default-only') {
+    // 3. Compact default-role control on the Company Roles page (no Settings entry).
+    if ((config.settingsMode ?? 'company-role-page') === 'company-role-page') {
       const captureBlankSessionSync = (): ((id: string) => Promise<string | undefined>) => {
         const snapshot = scoped.sessions.list.getSnapshot()
         const sessions: readonly (SessionSummary | undefined)[] = Object.values(snapshot.byId)
@@ -315,14 +316,10 @@ export function registerCuratedPresetPicker(
         }
       }
 
-      registerCompanySlot<CuratedPresetSettingsSectionProps, CuratedPresetSettingsSectionInjected>(
+      registerCompanySlot<CuratedDefaultRoleSelectProps, CuratedPresetSettingsSectionInjected>(
         slotRegistry,
         {
-          name: 'settings.section',
-          id: 'agent-presets',
-          order: 20,
-          priority: -1,
-          label: () => t('presetPicker.settingsNav'),
+          name: 'company.hq.roles.default',
           inject: () => ({
             hooks: { curatedPresetSettings: settingsController.store },
             load: () => settingsController.load(),
@@ -330,7 +327,7 @@ export function registerCuratedPresetPicker(
             resolveDisplay,
           }),
         },
-        CuratedPresetSettingsSection,
+        CuratedDefaultRoleSelect,
       )
     }
   })

@@ -283,11 +283,11 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
     const strategyFloatBtns = [...host.querySelectorAll('button')].filter(b => b.textContent?.trim() === zh['panel.float'])
     expect(strategyFloatBtns).toHaveLength(0)
     await renderPage({ byId: {} })
-    expect(host.textContent).toContain(zh['hq.strategyEmpty'])
+    expect(host.textContent).toContain(zh['hq.empty.charter.title'])
     expect(host.textContent).not.toContain(zh['hq.sessionsEmpty'])
     hqStore.select('ledger')
     await renderPage({ byId: {} })
-    expect(host.textContent).toContain(zh['hq.ledgerEmpty'])
+    expect(host.textContent).toContain(zh['hq.empty.archive.title'])
 
     // Switch to Cultivation Workshop & start embedded session
     hqStore.select('cultivation')
@@ -468,6 +468,7 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
           })
           await declareTestSlots(harness.runtime, {
             'sidebar.panellist': { kind: 'list', scope: 'root' },
+            'sidebar.panellist.trailing': { kind: 'list', scope: 'root' },
             main: { kind: 'keyed', scope: 'root' },
           })
 
@@ -618,6 +619,7 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
       })
       await declareTestSlots(harness.runtime, {
         'sidebar.panellist': { kind: 'list', scope: 'root' },
+        'sidebar.panellist.trailing': { kind: 'list', scope: 'root' },
         main: { kind: 'keyed', scope: 'root' },
       })
       const toastSource = createCompanyToastSource()
@@ -1236,7 +1238,7 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
     }
   })
 
-  it('BUG-403：CompanyHqPage 的全部 SegmentedControl 标签均有匹配 tabpanel', () => {
+  it('Review 02：CompanyHqPage 不再有四页签，一次只渲染当前 section', () => {
     const hqStore = createHqSectionStore()
     const host = document.createElement('div')
     document.body.append(host)
@@ -1269,13 +1271,9 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
       })))
     })
 
-    const tabs = [...host.querySelectorAll('[role="tab"]')]
-    expect(tabs).toHaveLength(4)
-    for (const tab of tabs) {
-      const targetId = tab.getAttribute('aria-controls')!
-      const panel = host.querySelector(`#${targetId}`)
-      expect(panel?.getAttribute('role')).toBe('tabpanel')
-    }
+    expect(host.querySelectorAll('[role="tab"]')).toHaveLength(0)
+    expect(host.querySelector('[role="tablist"]')).toBeNull()
+    expect(host.querySelector('[data-hq-section="overview"]')).not.toBeNull()
     act(() => { root.unmount() })
     host.remove()
   })
@@ -1357,6 +1355,7 @@ describe('registerWaveS3Ux 边界补测', () => {
       })
       await harness.runtime.declare({
         'sidebar.panellist': { kind: 'list', scope: 'root' },
+        'sidebar.panellist.trailing': { kind: 'list', scope: 'root' },
         main: { kind: 'keyed', scope: 'root' },
       })
 

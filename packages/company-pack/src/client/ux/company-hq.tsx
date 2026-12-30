@@ -8,10 +8,31 @@ import '../contract/session-source.ts'
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react'
 import type { ObservableSnapshot } from '@deepseek-ai/dsh-client-store'
 import type { HqFocusIntent, HqSection } from './hq-section-store.ts'
-import { COMPANY_HQ_PANEL_ID, COMPANY_HQ_CULTIVATION_SLOT } from './company-hq-slots.tsx'
-export { COMPANY_HQ_PANEL_ID, COMPANY_HQ_CULTIVATION_SLOT, CompanyHqIcon, FixedChatConversationView, HqCultivationConversationSlot, type HqCultivationConversationSlotProps } from './company-hq-slots.tsx'
+import {
+  COMPANY_HQ_PANEL_ID,
+  COMPANY_HQ_ARCHIVE_PANEL_ID,
+  COMPANY_HQ_ROLES_PANEL_ID,
+  COMPANY_HQ_CHARTER_PANEL_ID,
+  COMPANY_HQ_CULTIVATION_SLOT,
+} from './company-hq-slots.tsx'
+export {
+  COMPANY_HQ_PANEL_ID,
+  COMPANY_HQ_ARCHIVE_PANEL_ID,
+  COMPANY_HQ_ROLES_PANEL_ID,
+  COMPANY_HQ_CHARTER_PANEL_ID,
+  COMPANY_HQ_CULTIVATION_SLOT,
+  CompanyHqIcon,
+  CompanyArchiveIcon,
+  CompanyRolesIcon,
+  CompanyCharterIcon,
+  FixedChatConversationView,
+  HqCultivationConversationSlot,
+  HqSidebarCount,
+  type HqCultivationConversationSlotProps,
+  type HqSidebarCountProps,
+} from './company-hq-slots.tsx'
 export { createHqSectionStore, type HqFocusIntent, type HqFocusTarget, type HqSection, type HqSectionStore } from './hq-section-store.ts'
-import { Button, SegmentedTabs } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { Button, SegmentedTabs, Tag } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type {
   InjectFace,
   PropsLocale,
@@ -24,6 +45,7 @@ import type { ISessions } from '@deepseek-ai/dsh-api-session-controller/client'
 import type { UseSidebarRightTabInfo } from '@deepseek-ai/dsh-client-ui-sidebar-right/client'
 import type {} from '@deepseek-ai/dsh-client-ui-sidebar/client'
 import type {} from '@deepseek-ai/dsh-client-ui-workspace/client'
+import type {} from '@deepseek-ai/dsh-client-ui-layout/client'
 import type { CultivationContext } from '../../lib/cultivation/cultivation-context.ts'
 import { summarizeCrossWorkspacePending } from '../../lib/company/charter-docs.ts'
 import { isDutySessionId } from '../../lib/company/duty-session.ts'
@@ -114,6 +136,7 @@ import {
   HqDay0WelcomeDeck,
   HqFourBucketsCard,
   HqHeader,
+  HqCompanyScopeMenu,
   HqHistoryNotices,
   HqInitiativesCard,
   HqSinglePendingCard,
@@ -134,9 +157,15 @@ export interface CompanyHqInjected {
     readonly attentionItems: ObservableSnapshot<readonly LivePending[]>
     readonly cultivationRole: ObservableSnapshot<RoleId | null>
     readonly hqFocus: ObservableSnapshot<HqFocusIntent | null>
+    readonly companyScope: ObservableSnapshot<string | null>
   }
   readonly selectSection: (next: HqSection) => void
+  readonly panelSection?: HqSection | undefined
+  /** Mount the page only to keep the shared pending-count store live; no UI is rendered. */
+  readonly headless?: boolean | undefined
+  readonly setPendingCount?: ((count: number) => void) | undefined
   readonly selectCultivationRole?: ((role: RoleId | null) => void) | undefined
+  readonly selectCompanyScope?: ((cwd: string | null) => void) | undefined
   readonly clearHqFocus?: (() => void) | undefined
   readonly returnToChat: () => void
   readonly openSession: (target: AttentionOpenTarget) => void
@@ -186,16 +215,30 @@ export interface CompanyHqInjected {
 
 export type CompanyHqPageProps =
   PropsRuntime<'main'>
-  & PropsRenderSlots<'company.hq.cultivation.conversation'>
+  & PropsRenderSlots<'company.hq.cultivation.conversation' | 'company.hq.roles.default'>
   & { readonly SessionProvider: SessionProviderComponent }
   & PropsLocale<'company'>
   & InjectFace<CompanyHqInjected>
+
+const HQ_SECTION_BY_PANEL: Readonly<Record<string, HqSection>> = {
+  [COMPANY_HQ_PANEL_ID]: 'overview',
+  [COMPANY_HQ_ARCHIVE_PANEL_ID]: 'ledger',
+  [COMPANY_HQ_ROLES_PANEL_ID]: 'cultivation',
+  [COMPANY_HQ_CHARTER_PANEL_ID]: 'strategy',
+}
 
 const hqTabInfo: UseSidebarRightTabInfo = () => ({
   tab: { id: 'company-hq-tab', contentId: COMPANY_HQ_PANEL_ID },
 }) as unknown as ReturnType<UseSidebarRightTabInfo>
 
-const EMPTY_WORKSPACE_ITEMS: readonly { readonly workspaceId?: unknown; readonly sessionIds?: readonly unknown[] | undefined }[] = []
+type HqWorkspaceItem = {
+  readonly workspaceId?: unknown
+  readonly path?: unknown
+  readonly title?: unknown
+  readonly sessionIds?: readonly unknown[] | undefined
+}
+
+const EMPTY_WORKSPACE_ITEMS: readonly HqWorkspaceItem[] = []
 
 function useWorkspaceItems(hook: unknown) {
   if (typeof hook !== 'function') return EMPTY_WORKSPACE_ITEMS
@@ -218,7 +261,8 @@ function noopFocusHook<S>(sel: (value: HqFocusIntent | null) => S): S { return s
 /** 梦之队全局总部主面板（`main` keyed 槽；W3 960px 居中旗舰布局）。 */
 export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
   const {
-    t, useHqSection, useWorkspaces, useAttentionItems, selectSection, selectCultivationRole, clearHqFocus,
+    t, useHqSection, useCompanyScope, useWorkspaces, useAttentionItems, selectSection,
+    setPendingCount, selectCultivationRole, selectCompanyScope, clearHqFocus,
     returnToChat, openSession, startRoleSession, openRoleProfile, startStarterMotion, openMotion,
     useSessions, sessions, cultivationFiles, cultivationActions, followEvents,
     readLedger, readCatalog, readCompanyDoc, readPolicyLines, readWorkspaceFile, workspaceFileExists,
@@ -230,7 +274,13 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
 
   const useCultivationRole = resolveOptionalHook(props.useCultivationRole, noopRoleHook)
   const useHqFocus = resolveOptionalHook(props.useHqFocus, noopFocusHook)
-  const section = useHqSection(value => value)
+  const storedSection = useHqSection(value => value)
+  const companyScope = useCompanyScope(value => value)
+  const layoutPanelSection = typeof props.usePanelInfo === 'function'
+    ? props.usePanelInfo(state => HQ_SECTION_BY_PANEL[String(state.activePanelId ?? '')])
+    : undefined
+  const section = props.panelSection ?? layoutPanelSection ?? storedSection
+  const headless = props.headless === true
   const requestedCultivationRole = useCultivationRole(value => value)
   const hqFocus = useHqFocus(value => value)
   const strategySectionRef = useRef<HTMLElement | null>(null)
@@ -306,7 +356,11 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
     () => deriveActiveMainRootId(byId, byIdValues, projectionsBySession, knownCultivationIds),
     [byId, byIdValues, projectionsBySession, knownCultivationIds],
   )
-  const primarySession = pickPrimarySession(rawSummaryList, knownCultivationIds, pinnedSessionIdRef.current, activeMainRootId)
+  const scopedSummaryList = useMemo(
+    () => (companyScope === null ? rawSummaryList : rawSummaryList.filter(item => item.cwd === companyScope)),
+    [companyScope, rawSummaryList],
+  )
+  const primarySession = pickPrimarySession(scopedSummaryList, knownCultivationIds, pinnedSessionIdRef.current, activeMainRootId)
   useEffect(() => {
     if (primarySession !== undefined && !knownCultivationIds.has(primarySession.id) && !isDutySessionId(String(primarySession.id))) {
       pinnedSessionIdRef.current = primarySession.id
@@ -314,15 +368,20 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
   }, [primarySession, knownCultivationIds])
   const primaryId = primarySession?.id
   const primaryCwd = primarySession?.cwd
+  const mainViewCwd = useMemo(() => deriveMainViewCwd(byId, byIdValues), [byId, byIdValues])
+  const effectiveCompanyCwd = companyScope ?? primaryCwd ?? mainViewCwd
 
   useEffect(() => {
+    // The always-mounted headless observer is not the active page: it must not consume
+    // a strategy focus intent that the active (strategy) page still needs to scroll to.
+    if (headless) return
     if (hqFocus?.target !== 'strategy-panel') return
     if (section !== 'strategy') { clearHqFocus?.(); return }
     const target = strategySectionRef.current
     if (target === null) return
     scrollSectionIntoView(target)
     clearHqFocus?.()
-  }, [section, hqFocus?.nonce, hqFocus?.target, primarySession?.id, clearHqFocus])
+  }, [headless, section, hqFocus?.nonce, hqFocus?.target, primarySession?.id, clearHqFocus])
 
   const setInterfaceRefreshTick = useCallback(
     (next: number | ((v: number) => number)) => { dispatchUi({ type: 'bump-interface-refresh', next }) },
@@ -330,36 +389,56 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
   )
   const {
     primaryWorkspaceId,
-    mainViewCwd,
     scopedLivePendingItems,
     sessionList,
     roleStatusMap,
-  } = useMemo(() => {
-    const resolvedMainViewCwd = deriveMainViewCwd(byId, byIdValues)
-    return {
-      primaryWorkspaceId: derivePrimaryWorkspaceId(primarySession, workspaceItems),
-      mainViewCwd: resolvedMainViewCwd,
-      scopedLivePendingItems: filterLivePendingByWorkspace(livePendingItems, byId, primaryCwd ?? resolvedMainViewCwd),
-      sessionList: rawSummaryList.filter(item => (
-        !knownCultivationIds.has(item.id)
-        && (primaryCwd === undefined || item.cwd === undefined || item.cwd === primaryCwd)
-      )),
-      roleStatusMap: deriveRoleStatusMap(byId, byIdValues, projectionsBySession, expandedArchivedSet, knownCultivationIds, primaryCwd),
-    }
-  }, [
+  } = useMemo(() => ({
+    primaryWorkspaceId: derivePrimaryWorkspaceId(primarySession, workspaceItems),
+    scopedLivePendingItems: filterLivePendingByWorkspace(livePendingItems, byId, effectiveCompanyCwd),
+    sessionList: scopedSummaryList.filter(item => (
+      !knownCultivationIds.has(item.id)
+      && (effectiveCompanyCwd === undefined || item.cwd === undefined || item.cwd === effectiveCompanyCwd)
+    )),
+    roleStatusMap: deriveRoleStatusMap(
+      byId, byIdValues, projectionsBySession, expandedArchivedSet, knownCultivationIds, effectiveCompanyCwd,
+    ),
+  }), [
     byId,
     byIdValues,
+    effectiveCompanyCwd,
     expandedArchivedSet,
     knownCultivationIds,
     livePendingItems,
-    primaryCwd,
     primarySession,
     projectionsBySession,
-    rawSummaryList,
+    scopedSummaryList,
     workspaceItems,
   ])
 
-  const charterScopeKey = `${String(primaryId ?? '')}::${primaryCwd ?? ''}`
+  const companyDiskOptions = useMemo(() => {
+    const withCompany = new Set(rawSummaryList.map(item => item.cwd).filter((cwd): cwd is string => typeof cwd === 'string' && cwd !== ''))
+    const options: Array<{
+      readonly cwd: string
+      readonly label: string
+      readonly initialized: boolean
+      readonly workspaceId?: string | undefined
+    }> = []
+    const seen = new Set<string>()
+    for (const item of workspaceItems) {
+      if (typeof item.path !== 'string' || item.path === '' || seen.has(item.path)) continue
+      seen.add(item.path)
+      const title = typeof item.title === 'string' && item.title.trim() !== '' ? item.title : undefined
+      options.push({ cwd: item.path, label: title ?? workspaceLabelOf(item.path) ?? item.path, initialized: withCompany.has(item.path), ...(typeof item.workspaceId === 'string' ? { workspaceId: item.workspaceId } : {}) })
+    }
+    if (effectiveCompanyCwd !== undefined && !seen.has(effectiveCompanyCwd)) {
+      options.push({ cwd: effectiveCompanyCwd, label: workspaceLabelOf(effectiveCompanyCwd) ?? effectiveCompanyCwd, initialized: true })
+    }
+    return options
+  }, [effectiveCompanyCwd, rawSummaryList, workspaceItems])
+
+  const scopeWorkspaceId = primaryWorkspaceId ?? companyDiskOptions.find(option => option.cwd === effectiveCompanyCwd)?.workspaceId
+
+  const charterScopeKey = `${String(primaryId ?? '')}::${effectiveCompanyCwd ?? ''}`
   const focusTick = useHqFocusRefresh()
   const {
     interfaceCards,
@@ -412,9 +491,14 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
   }, [byId, primaryCwd, projectionsBySession, rawSummaryList, viewerSeats.self])
 
   const hqRulesData = useCultivationRecordSummaries(cultivationFiles, (primaryId ?? 'hq-none') as SessionId, {
-    enabled: primaryId !== undefined && (section === 'strategy' || section === 'cultivation'),
+    enabled: primaryId !== undefined,
   })
   const rulesSummary = useMemo(() => deriveActiveRulesSummary(hqRulesData.records ?? undefined), [hqRulesData.records])
+  const filteredRules = rulesFilterRole === 'all' ? rulesSummary.allActiveRules : rulesSummary.allActiveRules.filter(rec => rec.targetRole === rulesFilterRole)
+  const openRuleProposals = useMemo(
+    () => (hqRulesData.records ?? []).filter(record => record.status === 'open'),
+    [hqRulesData.records],
+  )
 
   const bucketBusyKey = activeBucketBusyKey(bucketAction)
   const {
@@ -534,16 +618,16 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
   }), [collaborationInbox, pendingItems, t, viewerSeats.mode, viewerSeats.self])
 
   const crossWsPending = useMemo(
-    () => summarizeCrossWorkspacePending(livePendingItems, byId, primaryCwd ?? mainViewCwd, excludedSessionIds),
-    [livePendingItems, byId, primaryCwd, mainViewCwd, excludedSessionIds],
+    () => summarizeCrossWorkspacePending(livePendingItems, byId, effectiveCompanyCwd, excludedSessionIds),
+    [livePendingItems, byId, effectiveCompanyCwd, excludedSessionIds],
   )
   const hqPendingBounded = deriveHqPendingBounded(effectiveHistoryBoundary, effectiveHistoryLoading, historyWorkspaceUnknown)
   const triggerCeoStarter = useCallback((prompt: string, source: 'day0' | 'starter' = 'starter'): void => {
-    const scopeOpts = primaryWorkspaceId === undefined ? undefined : { workspaceId: primaryWorkspaceId }
+    const scopeOpts = scopeWorkspaceId === undefined ? undefined : { workspaceId: scopeWorkspaceId }
     if (startStarterMotion?.(viewerSeats.primarySeat, prompt, scopeOpts) === 'draft-blocked') {
       dispatchUi({ type: 'set-starter-conflict', conflict: { roleId: viewerSeats.primarySeat, prompt, source, ...scopeOpts } })
     }
-  }, [primaryWorkspaceId, startStarterMotion, viewerSeats.primarySeat])
+  }, [scopeWorkspaceId, startStarterMotion, viewerSeats.primarySeat])
   const onCultivationSessionCreated = useCallback((createdId: SessionId) => {
     createdCultivationIdsRef.current.add(String(createdId))
     dispatchUi({ type: 'bump-created-count' })
@@ -569,39 +653,92 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
   }, [intentTick, requestedCultivationRole, viewerRole, composeIntentStore, selectCultivationRole])
 
   const formalSessionEntries = useMemo(() => deriveFormalSessionEntries(sessionList, projectionsOpt), [sessionList, projectionsOpt])
-  const pendingBadgeCount = viewerSeats.mode === 'multi-node' ? fourBuckets.actionableCount : pendingItems.length
-  const pendingBadgeText = hqPendingBounded ? t('hq.tab.pendingBadgeBounded', { count: pendingBadgeCount }) : t('hq.tab.pendingBadge', { count: pendingBadgeCount })
-  const overviewTabLabel = pendingBadgeCount === 0
-    ? t('hq.tab.overview')
-    : (
-      <span className={cx(s['wk-hq-tab-label'])} title={pendingBadgeText}>
-        {t('hq.tab.overview')}
-        <span className={cx(s['wk-hq-tab-badge'])} data-hq-pending-badge="" aria-hidden="true">
-          {hqPendingBounded ? `${pendingBadgeCount}+` : String(pendingBadgeCount)}
-        </span>
-        <span className={cx(s['wk-hq-sr-only'])}>{pendingBadgeText}</span>
-      </span>
-    )
+  const pendingBadgeCount = (viewerSeats.mode === 'multi-node' ? fourBuckets.actionableCount : pendingItems.length)
+    + rulesSummary.openRuleProposalsCount
+  useEffect(() => {
+    setPendingCount?.(pendingBadgeCount)
+  }, [pendingBadgeCount, setPendingCount])
+  if (headless) return null
+  const pageTitle = t(
+    section === 'overview'
+      ? 'hq.panel'
+      : section === 'ledger'
+        ? 'hq.panel.archive'
+        : section === 'strategy'
+          ? 'hq.panel.charter'
+          : 'hq.panel.roles',
+  )
+  const pageSubtitle = t(
+    section === 'overview'
+      ? 'hq.subtitle'
+      : section === 'ledger'
+        ? 'hq.subtitle.archive'
+        : section === 'strategy'
+          ? 'hq.subtitle.charter'
+          : 'hq.subtitle.roles',
+  )
+
+  const companyScopeControl = companyDiskOptions.length > 0 ? (
+    <HqCompanyScopeMenu
+      t={t}
+      options={companyDiskOptions}
+      current={effectiveCompanyCwd}
+      onSelect={(cwd) => { selectCompanyScope?.(cwd) }}
+    />
+  ) : null
   const historyNotices = <HqHistoryNotices t={t} historyWorkspaceUnknown={historyWorkspaceUnknown} boundary={effectiveHistoryBoundary} />
+
+  const renderExecutiveWall = (onlyRole: RoleId | undefined): ReactNode => (
+    <HqExecutiveWallSection
+      onlyRole={onlyRole}
+      t={t}
+      bucketFeedback={bucketFeedbackScope === 'cultivation' ? bucketFeedback : null}
+      bucketFeedbackTone={bucketFeedbackTone}
+      roleStatusMap={roleStatusMap}
+      activeRulesByRole={rulesSummary.activeRulesByRole}
+      pendingByRole={rulesSummary.pendingByRole}
+      viewerSeats={viewerSeats}
+      fourBuckets={fourBuckets}
+      interfaceCards={interfaceCards}
+      truncatedInterfaces={truncatedInterfaces}
+      cappedInterfaceTitles={cappedInterfaceTitles}
+      primaryId={primaryId}
+      primarySessionId={primarySession?.id}
+      primaryWorkspaceId={scopeWorkspaceId}
+      bucketBusyKey={bucketBusyKey}
+      isBucketBusyRef={() => bucketBusyRef.current}
+      requestingSignoffRole={bucketAction.kind === 'requesting-signoff' ? bucketAction.role : null}
+      signoffSlugDraft={bucketAction.kind === 'requesting-signoff' ? bucketAction.slug : ''}
+      signoffLineDraft={bucketAction.kind === 'requesting-signoff' ? bucketAction.line : ''}
+      signoffSummaryDraft={bucketAction.kind === 'requesting-signoff' ? bucketAction.summary : ''}
+      setBucketAction={setBucketAction}
+      startRoleSession={startRoleSession}
+      openRoleProfile={openRoleProfile}
+      selectCultivationRole={selectCultivationRole}
+      onTriggerEnact={triggerInlineEnact}
+      onRequestSignoff={handleRequestSignoff}
+    />
+  )
 
   return (
     <div className={cx(s['wk-hq-page'])} data-company-hq="">
       <HqHeader
         t={t}
-        workspaceLabel={workspaceLabelOf(primaryCwd ?? mainViewCwd)}
         crossWsPending={crossWsPending}
         section={section}
-        overviewTabLabel={overviewTabLabel}
-        selectSection={selectSection}
+        title={pageTitle}
+        subtitle={pageSubtitle}
+        scopeControl={companyScopeControl}
         returnToChat={returnToChat}
         onOpenQuickGuide={() => { setQuickGuideOpen(true) }}
       />
       <div className={cx(s['wk-hq-body'])}>
         <div className={cx(s['wk-hq-container'])} data-hq-container="960">
-          <SegmentedTabPanels<HqSection>
-            controlId="company-hq-segments"
-            active={section}
-            panels={[
+          {(() => {
+            const panels: ReadonlyArray<{
+              readonly id: HqSection
+              readonly render: () => ReactNode
+            }> = [
               {
                 id: 'overview',
                 render: () => {
@@ -618,7 +755,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                           t={t}
                           isSample={isSampleCharter}
                           onStartFirst={() => {
-                            if (startRoleSession !== undefined) startRoleSession(viewerSeats.primarySeat, primaryWorkspaceId)
+                            if (startRoleSession !== undefined) startRoleSession(viewerSeats.primarySeat, scopeWorkspaceId)
                             else returnToChat()
                           }}
                           onPreviewSample={() => { setSamplePreviewOpen(true) }}
@@ -681,6 +818,29 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                             openSession={openSession}
                           />
                         )}
+                        {openRuleProposals.length > 0 ? (
+                          <section className={cx(s['wk-hq-card'])} data-hq-rule-proposals="">
+                            <div className={cx(s['wk-hq-card-title'])}>{t('hq.ruleProposals.title', { count: openRuleProposals.length })}</div>
+                            <div className={cx(s['wk-hq-list'])}>
+                              {openRuleProposals.slice(0, 3).map(record => (
+                                <div key={record.id} className={cx(s['wk-hq-row'])} data-hq-rule-proposal={record.id}>
+                                  <Tag tone="outline">{isRoleId(record.targetRole) ? roleText(record.targetRole, 'short', t) : record.targetRole}</Tag>
+                                  <span className={cx(s['wk-hq-row-label'])} title={record.expectation || record.title}>{record.expectation || record.title}</span>
+                                  <Button
+                                    size="sm"
+                                    variant="ghost"
+                                    onClick={() => {
+                                      if (isRoleId(record.targetRole)) selectCultivationRole?.(record.targetRole)
+                                      selectSection('cultivation')
+                                    }}
+                                  >
+                                    {t('hq.ruleProposals.open')}
+                                  </Button>
+                                </div>
+                              ))}
+                            </div>
+                          </section>
+                        ) : null}
                         <HqInitiativesCard
                           t={t}
                           formalSessionEntries={formalSessionEntries}
@@ -712,12 +872,19 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                 id: 'ledger',
                 render: () => (
                   primarySession === undefined ? (
-                    <div className={cx(s['wk-hq-empty'])} data-hq-space="outcomes">{t('hq.ledgerEmpty')}</div>
+                    <div className={cx(s['wk-hq-empty'])} data-hq-space="outcomes" data-hq-zero-session="archive">
+                      <h2 className={cx(s['wk-hq-section-title'])}>{t('hq.empty.archive.title')}</h2>
+                      <p className={cx(uxSharedCss['wk-resource-summary'])}>{t('hq.empty.archive.body')}</p>
+                      <Button size="sm" variant="primary" onClick={() => { selectSection('overview') }}>
+                        {t('hq.empty.archive.cta')}
+                      </Button>
+                    </div>
                   ) : (
                     <div className={cx(uxSharedCss['wk-hq-archive-stack'])} data-hq-space="outcomes">
                       <div className={cx(s['wk-hq-section-head'])}>
                         <h2 className={cx(s['wk-hq-section-title'])}>{t('hq.outcomes.title')}</h2>
                         <p className={cx(s['wk-hq-subtitle'])}>{t('hq.outcomes.subtitle')}</p>
+                        <p className={cx(s['wk-hq-subtitle'])} data-hq-archive-same-source="">{t('hq.archive.sameSource')}</p>
                       </div>
                       <SegmentedTabs<'deliverables' | 'ledger'>
                         size="sm"
@@ -789,8 +956,15 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
               {
                 id: 'strategy',
                 render: () => {
-                  if (primarySession === undefined) return <div className={cx(s['wk-hq-empty'])} data-hq-space="charter">{t('hq.strategyEmpty')}</div>
-                  const filteredRules = rulesFilterRole === 'all' ? rulesSummary.allActiveRules : rulesSummary.allActiveRules.filter(rec => rec.targetRole === rulesFilterRole)
+                  if (primarySession === undefined) return (
+                    <div className={cx(s['wk-hq-empty'])} data-hq-space="charter" data-hq-zero-session="charter">
+                      <h2 className={cx(s['wk-hq-section-title'])}>{t('hq.empty.charter.title')}</h2>
+                      <p className={cx(uxSharedCss['wk-resource-summary'])}>{t('hq.empty.charter.body')}</p>
+                      <Button size="sm" variant="primary" onClick={() => { triggerCeoStarter(t('hq.day0.askCeoPrompt'), 'day0') }}>
+                        {t('hq.empty.charter.cta')}
+                      </Button>
+                    </div>
+                  )
                   return (
                     <div className={cx(s['wk-hq-charter-stack'])} data-hq-space="charter">
                       <HqCharterAndPolicyCards
@@ -818,78 +992,28 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                           t={t}
                         />
                       </section>
-                      <HqRulesLibraryCard
-                        t={t}
-                        primarySeat={viewerSeats.primarySeat}
-                        rulesFilterRole={rulesFilterRole}
-                        setRulesFilterRole={setRulesFilterRole}
-                        rulesFeedback={rulesFeedback}
-                        setRulesFeedback={setRulesFeedback}
-                        openRuleProposalsCount={rulesSummary.openRuleProposalsCount}
-                        filteredRules={filteredRules}
-                        rulesLoading={hqRulesData.loading}
-                        rulesUnreadable={hqRulesData.unreadable}
-                        rulesBusy={rulesBusy}
-                        isRulesBusyRef={() => rulesBusyRef.current}
-                        revokingSlug={rulesAction.kind === 'revoking' ? rulesAction.slug : null}
-                        verifyingId={rulesAction.kind === 'verifying' ? rulesAction.recordId : null}
-                        verifyEvidence={rulesAction.kind === 'verifying' ? rulesAction.evidence : ''}
-                        verifyingBusy={rulesAction.kind === 'verifying' && rulesAction.busy}
-                        setRulesAction={setRulesAction}
-                        onTriggerEnact={triggerInlineEnact}
-                        onOpenPendingProposals={() => {
-                          const rolesWithPending = [...rulesSummary.pendingByRole.entries()].filter(([, count]) => count > 0)
-                          const singleRole = rolesWithPending.length === 1 ? rolesWithPending[0]?.[0] : undefined
-                          selectCultivationRole?.(singleRole ?? null)
-                          selectSection('cultivation')
-                        }}
-                        onRevokeRule={handleRevokeRule}
-                        onVerifyRule={handleVerifyRule}
-                      />
                     </div>
                   )
                 },
               },
               {
                 id: 'cultivation',
-                keepAliveVisited: true,
                 render: () => (
                   <div data-hq-space="bench">
+                    {requestedCultivationRole === null ? (
+                      <div data-hq-role-default="">
+                        {renderSlot('company.hq.roles.default', {})}
+                      </div>
+                    ) : null}
                     {requestedCultivationRole !== null ? (
                       <div className={cx(s['wk-hq-section-head'])} data-hq-cultivation-detail="">
                         <Button size="sm" variant="ghost" data-hq-cultivation-back="" onClick={() => { selectCultivationRole?.(null) }}>{t('hq.cultivationBack')}</Button>
                         <h2 className={cx(s['wk-hq-section-title'])}>{isRoleId(requestedCultivationRole) ? t('hq.cultivateHeading', { role: roleText(requestedCultivationRole, 'label', t) }) : ''}</h2>
                       </div>
                     ) : (
-                      <HqExecutiveWallSection
-                        t={t}
-                        bucketFeedback={bucketFeedbackScope === 'cultivation' ? bucketFeedback : null}
-                        bucketFeedbackTone={bucketFeedbackTone}
-                        roleStatusMap={roleStatusMap}
-                        activeRulesByRole={rulesSummary.activeRulesByRole}
-                        pendingByRole={rulesSummary.pendingByRole}
-                        viewerSeats={viewerSeats}
-                        fourBuckets={fourBuckets}
-                        interfaceCards={interfaceCards}
-                        truncatedInterfaces={truncatedInterfaces}
-                        cappedInterfaceTitles={cappedInterfaceTitles}
-                        primaryId={primaryId}
-                        primarySessionId={primarySession?.id}
-                        primaryWorkspaceId={primaryWorkspaceId}
-                        bucketBusyKey={bucketBusyKey}
-                        isBucketBusyRef={() => bucketBusyRef.current}
-                        requestingSignoffRole={bucketAction.kind === 'requesting-signoff' ? bucketAction.role : null}
-                        signoffSlugDraft={bucketAction.kind === 'requesting-signoff' ? bucketAction.slug : ''}
-                        signoffLineDraft={bucketAction.kind === 'requesting-signoff' ? bucketAction.line : ''}
-                        signoffSummaryDraft={bucketAction.kind === 'requesting-signoff' ? bucketAction.summary : ''}
-                        setBucketAction={setBucketAction}
-                        startRoleSession={startRoleSession}
-                        openRoleProfile={openRoleProfile}
-                        selectCultivationRole={selectCultivationRole}
-                        onTriggerEnact={triggerInlineEnact}
-                        onRequestSignoff={handleRequestSignoff}
-                      />
+                      renderExecutiveWall(undefined)
                     )}
+                    {requestedCultivationRole !== null ? renderExecutiveWall(requestedCultivationRole) : null}
                     {requestedCultivationRole !== null ? (
                       <div data-hq-cultivation-anchor="">
                         <HqCultivationWorkshop
@@ -917,11 +1041,45 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                         />
                       </div>
                     ) : null}
+                    {requestedCultivationRole === null ? (
+                      <div data-hq-rules-home="">
+                        <HqRulesLibraryCard
+                          t={t}
+                          primarySeat={viewerSeats.primarySeat}
+                          rulesFilterRole={rulesFilterRole}
+                          setRulesFilterRole={setRulesFilterRole}
+                          rulesFeedback={rulesFeedback}
+                          setRulesFeedback={setRulesFeedback}
+                          openRuleProposalsCount={rulesSummary.openRuleProposalsCount}
+                          filteredRules={filteredRules}
+                          rulesLoading={hqRulesData.loading}
+                          rulesUnreadable={hqRulesData.unreadable}
+                          rulesBusy={rulesBusy}
+                          isRulesBusyRef={() => rulesBusyRef.current}
+                          revokingSlug={rulesAction.kind === 'revoking' ? rulesAction.slug : null}
+                          verifyingId={rulesAction.kind === 'verifying' ? rulesAction.recordId : null}
+                          verifyEvidence={rulesAction.kind === 'verifying' ? rulesAction.evidence : ''}
+                          verifyingBusy={rulesAction.kind === 'verifying' && rulesAction.busy}
+                          setRulesAction={setRulesAction}
+                          onTriggerEnact={triggerInlineEnact}
+                          onOpenPendingProposals={() => {
+                            const rolesWithPending = [...rulesSummary.pendingByRole.entries()].filter(([, count]) => count > 0)
+                            const singleRole = rolesWithPending.length === 1 ? rolesWithPending[0]?.[0] : undefined
+                            selectCultivationRole?.(singleRole ?? null)
+                            selectSection('cultivation')
+                          }}
+                          onRevokeRule={handleRevokeRule}
+                          onVerifyRule={handleVerifyRule}
+                        />
+                      </div>
+                    ) : null}
                   </div>
                 ),
               },
-            ]}
-          />
+            ]
+            const active = panels.find(panel => panel.id === section)
+            return active === undefined ? null : <div data-hq-section={section} id={`company-hq-segments-${section}-panel`}>{active.render()}</div>
+          })()}
         </div>
       </div>
       <HqSamplePreviewModal
@@ -943,7 +1101,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
         }}
         onStartFirst={() => {
           setQuickGuideOpen(false)
-          if (startRoleSession !== undefined) startRoleSession(viewerSeats.primarySeat, primaryWorkspaceId)
+          if (startRoleSession !== undefined) startRoleSession(viewerSeats.primarySeat, scopeWorkspaceId)
           else returnToChat()
         }}
       />

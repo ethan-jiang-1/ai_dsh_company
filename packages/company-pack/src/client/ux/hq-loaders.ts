@@ -174,7 +174,7 @@ export function useHqCollaborationData({
 
   useEffect(() => {
     if (mode !== 'multi-node' || primaryId === undefined) return
-    if (section !== 'overview' && section !== 'strategy') return
+    if (section !== 'overview' && section !== 'cultivation') return
     setRefreshTick(v => v + 1)
     const timer = setInterval(() => {
       if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return

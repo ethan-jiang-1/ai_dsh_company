@@ -40,7 +40,13 @@ export type HqLooseKeys =
 export type HqPageTestInput = { [K in keyof HqPageProps]?: K extends HqLooseKeys ? unknown : HqPageProps[K] }
 export const HQ_VIEWS = { CultivationBoard, StrategyPanel, DeliverablesTab, LedgerTab }
 export const hqIconProps = (p: Partial<HqIconProps>): HqIconProps => p as HqIconProps
-export const hqPageProps = (p: HqPageTestInput): HqPageProps => ({ views: HQ_VIEWS, ...p }) as HqPageProps
+export const hqPageProps = (p: HqPageTestInput): HqPageProps => ({
+  usePanelInfo: (selector: (state: { readonly activePanelId: null }) => unknown) => selector({ activePanelId: null }),
+  useCompanyScope: (selector: (value: null) => unknown) => selector(null),
+  selectCompanyScope: () => {},
+  views: HQ_VIEWS,
+  ...p,
+}) as HqPageProps
 export const hqSlotProps = (p: {
   readonly sessionId?: string
   readonly useSession?: unknown
@@ -75,4 +81,3 @@ export const emptyContextSources = () => ({
   listDeliverables: async () => ({ ok: true as const, value: [] }),
   readPreview: async () => ({ ok: true as const }),
 })
-

@@ -150,6 +150,25 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+.wk-hq-exec-name-button {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+[data-hq-exec-detail='false'] [data-hq-role-profile],
+[data-hq-exec-detail='false'] [data-hq-suggest-role],
+[data-hq-exec-detail='false'] [data-hq-request-signoff],
+[data-hq-exec-detail='false'] [data-hq-enact-role],
+[data-hq-exec-detail='false'] [data-hq-cultivate],
+[data-hq-exec-detail='false'] [data-hq-request-signoff-form] {
+  display: none;
+}
+
 .wk-hq-empty {
   display: flex;
   flex-direction: column;
@@ -399,6 +418,11 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 8px;
+}
+.wk-hq-scope-button {
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
 }
 .wk-hq-workspace-pill {
   padding: 2px 8px;

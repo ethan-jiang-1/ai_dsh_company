@@ -232,16 +232,6 @@ interface HqTabPreClick {
   readonly clicked?: boolean
 }
 
-interface HqTabAfterState {
-  readonly docOverflow?: boolean
-  readonly cultVisible?: boolean
-  readonly hasCharterCard?: boolean
-  readonly hasPolicyCard?: boolean
-  readonly hasRulesLibrary?: boolean
-  readonly execCount?: number
-  readonly panelText?: string
-}
-
 interface SlashGeomMetrics {
   readonly present?: boolean
   readonly docOverflow?: boolean
@@ -277,14 +267,6 @@ interface SettingsGeomMetrics {
   readonly docOverflow?: boolean
   readonly navButtons?: readonly string[]
   readonly leakedSettings?: readonly string[]
-}
-
-interface CuratedSettingsAuditMetrics {
-  readonly opened?: boolean
-  readonly rowCount?: number
-  readonly leaked?: readonly string[]
-  readonly hasGroups?: boolean
-  readonly cjkLeaked?: boolean
 }
 
 interface HeaderPurificationMetrics {
@@ -1561,92 +1543,153 @@ try {
         if (hq?.execCount !== 0) layoutFailures.push(`hq ${vp.label} ${theme}: execCount=${String(hq?.execCount)} !== 0 (bench cards must live in the cultivation tab)`)
         if (hq?.starterCount !== 3) layoutFailures.push(`hq ${vp.label} ${theme}: starterCount=${String(hq?.starterCount)} !== 3`)
         const segments = await measureHqSegments()
-        layoutChecks.push({ surface: 'hq-segments', viewport: vp.label, theme, ...segments })
-        if (segments?.present !== true) layoutFailures.push(`hq-segments ${vp.label} ${theme}: missing [role="tablist"]`)
-        if (segments?.hasScrollWrap !== true) layoutFailures.push(`hq-segments ${vp.label} ${theme}: missing .wk-tablist-scroll`)
-        if (segments?.tabsOverflowX === 'auto') layoutFailures.push(`hq-segments ${vp.label} ${theme}: tablist owns horizontal scrolling`)
-        if (segments?.deltaLeft !== null && segments?.deltaLeft !== undefined && segments.deltaLeft > 8) {
-          layoutFailures.push(`hq-segments ${vp.label} ${theme}: indicator deltaLeft=${String(segments.deltaLeft)} > 8`)
-        }
+        layoutChecks.push({ surface: 'hq-tabs-removed', viewport: vp.label, theme, ...segments })
+        if (segments?.present === true) layoutFailures.push(`hq-tabs-removed ${vp.label} ${theme}: [role="tablist"] is back`)
+        if (segments?.hasScrollWrap === true) layoutFailures.push(`hq-tabs-removed ${vp.label} ${theme}: .wk-tablist-scroll is back`)
 
         if (vp.label === '1440x900') {
           const hqTabCount = await evaluate('document.querySelectorAll(\'[data-company-hq] [role="tab"]\').length')
-          const hqTabs: {
+          const hqTablistCount = await evaluate('document.querySelectorAll(\'[data-company-hq] [role="tablist"]\').length')
+          layoutChecks.push({ surface: 'hq-tabs-removed-audit', viewport: vp.label, theme, count: hqTabCount, tablists: hqTablistCount })
+          if (hqTabCount !== 0 || hqTablistCount !== 0) {
+            layoutFailures.push(`hq-tabs-removed ${theme}: tab count=${String(hqTabCount)}, tablist=${String(hqTablistCount)} (expected both 0)`)
+          }
+
+          const entryDefs = PROBE_LANG === 'en'
+            ? [
+              { key: 'overview', label: 'Dream Team HQ' },
+              { key: 'archive', label: 'Archive' },
+              { key: 'roles', label: 'Company Roles' },
+              { key: 'charter', label: 'Charter & Redlines' },
+            ]
+            : [
+              { key: 'overview', label: '梦之队总部' },
+              { key: 'archive', label: '档案室' },
+              { key: 'roles', label: '公司角色' },
+              { key: 'charter', label: '底牌与红线' },
+            ]
+          type HqEntryAudit = {
+            readonly key: string
             readonly label: string
             readonly hitOk: boolean
-            readonly hitTag: string | null
-            readonly hitClass: string | null
-            readonly hitText: string
-            readonly rectTop: number
             readonly committed: boolean
             readonly docOverflow: boolean
+            readonly activeNav: string
+            readonly execCount: number
+            readonly starterCount: number
             readonly hasCharterCard: boolean
             readonly hasPolicyCard: boolean
             readonly hasRulesLibrary: boolean
-            readonly execCount: number
-          }[] = []
-          let cultivationPanelSeen = false
+            readonly defaultRoleButtonCount: number
+            readonly defaultRoleMenuCount: number
+          }
+          const entryAudit: HqEntryAudit[] = []
           let cultivationComposerVisible = false
-          let benchWallExecCount: number | null = null
-          for (let idx = 0; idx < (typeof hqTabCount === 'number' ? hqTabCount : 0); idx += 1) {
-            const pre = await evalAs<HqTabPreClick | undefined>(`(() => {
-              const btn = document.querySelectorAll('[data-company-hq] [role="tab"]')[${String(idx)}];
-              if (!(btn instanceof HTMLElement)) return { label: '', hitOk: false, clicked: false };
-              const rect = btn.getBoundingClientRect();
-              const cx = Math.round(rect.left + rect.width / 2);
-              const cy = Math.round(rect.top + rect.height / 2);
-              const hit = document.elementFromPoint(cx, cy);
-              const hitOk = rect.width > 0 && rect.height > 0 && hit !== null && (hit === btn || btn.contains(hit) || hit.contains(btn));
+          const restoreLabel = entryDefs[0]?.label ?? ''
+
+          for (const entry of entryDefs) {
+            const pre = await evalAs<{ readonly hitOk?: boolean; readonly clicked?: boolean } | undefined>(`(() => {
+              const btn = [...document.querySelectorAll('button')].find(b => b.getAttribute('aria-label') === ${JSON.stringify(entry.label)});
+              if (!(btn instanceof HTMLElement)) return { hitOk: false, clicked: false };
+              const r = btn.getBoundingClientRect();
+              const hit = document.elementFromPoint(Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2));
+              const hitOk = r.width > 0 && r.height > 0 && hit !== null && (hit === btn || btn.contains(hit) || hit.contains(btn));
               btn.click();
-              return {
-                label: (btn.textContent ?? '').trim(),
-                hitOk,
-                hitTag: hit?.tagName ?? null,
-                hitClass: typeof hit?.className === 'string' ? hit.className : null,
-                hitText: (hit?.textContent ?? '').trim().slice(0, 24),
-                rectTop: Math.round(rect.top),
-                clicked: true,
-              };
+              return { hitOk, clicked: true };
             })()`)
             const committed = pre?.clicked === true && await waitForCondition(`(() => {
-              const btn = document.querySelectorAll('[data-company-hq] [role="tab"]')[${String(idx)}];
-              if (btn?.getAttribute('aria-selected') !== 'true') return false;
-              const panel = document.querySelectorAll('[data-company-hq] [role="tabpanel"]')[${String(idx)}];
-              return panel !== undefined && panel !== null && !panel.hidden && (panel.textContent ?? '').trim().length > 0;
+              const root = document.querySelector('[data-company-hq]');
+              return root !== null && (root.querySelector('h1')?.textContent ?? '').trim() === ${JSON.stringify(entry.label)};
             })()`, 2000, 50)
-            if (committed) {
-              // 2026-12-10（培养卡走查修正）：未选角色 = 只有卡墙（工坊不挂）。
-              // bench 页判据：有活动会话 ⇒ 点「培养」下钻进专页，再验工坊分栏与 composer。
-              // 卡墙挂载可能晚于 tab commit 一帧；keepAlive 会残留上一轮的专页态（深浅两轮共用面板）。
-              // 状态机：残留专页 → 先返回卡墙；卡墙 → 读卡数并点「培养」下钻（composer 判据在专页上做）。
-              for (let poll = 0; poll < 20 && benchWallExecCount === null; poll += 1) {
-                const cultState = await evalAs<'back' | 'drilled' | 'wall' | 'absent'>(`(() => {
-                  const detail = document.querySelector('[data-hq-cultivation-detail]');
-                  if (detail !== null) {
+            if (!committed) {
+              layoutFailures.push(`hq-entries ${theme} "${entry.label}": did not commit after click`)
+              entryAudit.push({
+                key: entry.key,
+                label: entry.label,
+                hitOk: Boolean(pre?.hitOk),
+                committed: false,
+                docOverflow: false,
+                activeNav: '',
+                execCount: -1,
+                starterCount: -1,
+                hasCharterCard: false,
+                hasPolicyCard: false,
+                hasRulesLibrary: false,
+                defaultRoleButtonCount: 0,
+                defaultRoleMenuCount: 0,
+              })
+              continue
+            }
+            await evaluate('new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))')
+
+            if (entry.key === 'roles') {
+              // Roles can retain a previously drilled role in the in-memory store: go back to the 6-card wall first.
+              for (let poll = 0; poll < 20; poll += 1) {
+                const state = await evaluate(`(() => {
+                  if (document.querySelector('[data-hq-cultivation-detail]') !== null) {
                     const back = document.querySelector('[data-hq-cultivation-back]');
                     if (back instanceof HTMLElement) back.click();
                     return 'back';
                   }
-                  const cards = document.querySelectorAll('[data-company-hq] [data-hq-exec-card]').length;
-                  const btn = document.querySelector('[data-hq-cultivate="cmo"]');
-                  if (cards > 0 && btn instanceof HTMLElement) { btn.click(); return 'drilled:' + String(cards); }
-                  if (cards > 0) return 'wall:' + String(cards);
-                  return 'absent';
+                  return document.querySelectorAll('[data-company-hq] [data-hq-exec-card]').length === 6 ? 'wall' : 'wait';
                 })()`)
-                if (cultState.startsWith('drilled')) {
-                  benchWallExecCount = Number(cultState.slice('drilled:'.length)) || 0
-                  cultivationPanelSeen = true
-                  break
-                }
-                if (cultState.startsWith('wall:')) {
-                  benchWallExecCount = Number(cultState.slice('wall:'.length)) || 0
-                  break
-                }
+                if (state === 'wall') break
                 await sleep(80)
               }
-              if (cultivationPanelSeen) {
-                // 2026-12-09（D1）：专页里工坊分栏在页顶，composer 判据 = 可滚动抵达。
-                // 判据改为「可滚动抵达」——先滚到 composer，再断言落在视口内且页面无横向溢出。
+              await waitForCondition('document.querySelectorAll(\'[data-company-hq] [data-hq-exec-card]\').length === 6', 2000, 50)
+            }
+
+            const base = await evalAs<{
+              readonly docOverflow?: boolean
+              readonly execCount?: number
+              readonly starterCount?: number
+              readonly hasCharterCard?: boolean
+              readonly hasPolicyCard?: boolean
+              readonly hasRulesLibrary?: boolean
+              readonly defaultRoleButtonCount?: number
+              readonly activeNav?: string
+              readonly text?: string
+            } | undefined>(`(() => {
+              const root = document.querySelector('[data-company-hq]');
+              return {
+                docOverflow: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
+                execCount: document.querySelectorAll('[data-company-hq] [data-hq-exec-card]').length,
+                starterCount: document.querySelectorAll('[data-company-hq] [data-hq-starter-card]').length,
+                hasCharterCard: document.querySelector('[data-hq-charter-card]') !== null,
+                hasPolicyCard: document.querySelector('[data-hq-policy-lines-card]') !== null,
+                hasRulesLibrary: document.querySelector('[data-hq-rules-library]') !== null,
+                defaultRoleButtonCount: document.querySelectorAll('[data-company-default-role-button]').length,
+                activeNav: document.querySelector('button[aria-current="page"]')?.getAttribute('aria-label') ?? '',
+                text: (root?.textContent ?? '').slice(0, 8000),
+              };
+            })()`)
+            let defaultRoleMenuCount = 0
+            if (entry.key === 'roles') {
+              const defaultRoleButtonCount = base?.defaultRoleButtonCount ?? 0
+              if (defaultRoleButtonCount === 1) {
+                await evaluate('document.querySelector(\'[data-company-default-role-button]\')?.click()')
+                const menuOpen = await waitForCondition('document.body.querySelectorAll(\'[role="menuitem"]\').length === 6', 2000, 50)
+                defaultRoleMenuCount = Number(await evaluate('document.body.querySelectorAll(\'[role="menuitem"]\').length')) || 0
+                if (!menuOpen) layoutFailures.push(`hq-entries ${theme} roles: default-role menu did not show 6 executive rows (got ${String(defaultRoleMenuCount)})`)
+                await handle.pressKey('Escape')
+                await waitForCondition('document.body.querySelectorAll(\'[role="menuitem"]\').length === 0', 1000, 50)
+              } else {
+                layoutFailures.push(`hq-entries ${theme} roles: expected 1 default-role control, got ${String(defaultRoleButtonCount)}`)
+              }
+
+              const openedRole = await evaluate(`(() => {
+                const btn = document.querySelector('[data-hq-open-role="cmo"]');
+                if (!(btn instanceof HTMLElement)) return false;
+                btn.click();
+                return true;
+              })()`)
+              if (openedRole !== true) {
+                layoutFailures.push(`hq-entries ${theme} roles: role-name drilldown button [data-hq-open-role="cmo"] missing`)
+              } else {
+                const detailOpened = await waitForCondition('document.querySelector(\'[data-hq-cultivation-detail]\') !== null && document.querySelector(\'[data-hq-exec-detail]\')?.getAttribute(\'data-hq-exec-detail\') === \'true\'', 2000, 60)
+                if (!detailOpened) layoutFailures.push(`hq-entries ${theme} roles: role name did not open the single-role detail`)
+                const singleCard = await evaluate('document.querySelectorAll(\'[data-company-hq] [data-hq-exec-card]\').length')
+                if (singleCard !== 1) layoutFailures.push(`hq-entries ${theme} roles detail: expected 1 exec card, got ${String(singleCard)}`)
                 await waitForCondition('document.querySelector(\'[class*="wk-hq-cultivation-split"]\') !== null', 2500, 60)
                 await evaluate(`(() => {
                   const chat = document.querySelector('[class*="wk-hq-cultivation-chat"]');
@@ -1660,97 +1703,76 @@ try {
                   const target = chat.querySelector('[data-composer-input], [class*="wk-cultivation-compose"], [class*="wk-hq-cultivation-empty"]');
                   return target !== null && !/Creating|创建中/i.test(chat.textContent ?? '');
                 })()`, 2500, 60)
+                const composerVisible = await evaluate(`(() => {
+                  const chat = document.querySelector('[class*="wk-hq-cultivation-chat"]');
+                  const target = chat?.querySelector('[data-composer-input], [class*="wk-cultivation-compose"], [class*="wk-hq-cultivation-empty"]') ?? null;
+                  const rect = target ? target.getBoundingClientRect() : null;
+                  return rect !== null && rect.width > 0 && rect.top >= -2 && rect.bottom <= window.innerHeight + 2;
+                })()`)
+                if (composerVisible === true) cultivationComposerVisible = true
               }
             }
-            await evaluate('new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))')
-            const after = await evalAs<HqTabAfterState | undefined>(`(() => {
-              const cultChat = document.querySelector('[class*="wk-hq-cultivation-chat"]');
-              const cultEl = cultChat?.querySelector('[data-composer-input], [class*="wk-cultivation-compose"], [class*="wk-hq-cultivation-empty"]') ?? null;
-              const cultRect = cultEl ? cultEl.getBoundingClientRect() : null;
-              const panel = document.querySelectorAll('[data-company-hq] [role="tabpanel"]')[${String(idx)}];
-              return {
-                docOverflow: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
-                // 滚到 composer 之后要求它完整落在视口内（不是「露一点头就算到」）。
-                cultVisible: cultRect !== null && cultRect.width > 0 && cultRect.top >= -2 && cultRect.bottom <= window.innerHeight + 2,
-                execCount: document.querySelectorAll('[data-company-hq] [data-hq-exec-card]').length,
-                hasCharterCard: document.querySelector('[data-hq-charter-card]') !== null,
-                hasPolicyCard: document.querySelector('[data-hq-policy-lines-card]') !== null,
-                hasRulesLibrary: document.querySelector('[data-hq-rules-library]') !== null,
-                panelText: (panel?.textContent ?? '').slice(0, 4000),
-              };
-            })()`)
-            if (cultivationPanelSeen && after?.cultVisible === true) cultivationComposerVisible = true
+
+            entryAudit.push({
+              key: entry.key,
+              label: entry.label,
+              hitOk: Boolean(pre.hitOk),
+              committed,
+              docOverflow: base?.docOverflow === true,
+              activeNav: base?.activeNav ?? '',
+              execCount: base?.execCount ?? -1,
+              starterCount: base?.starterCount ?? -1,
+              hasCharterCard: base?.hasCharterCard === true,
+              hasPolicyCard: base?.hasPolicyCard === true,
+              hasRulesLibrary: base?.hasRulesLibrary === true,
+              defaultRoleButtonCount: base?.defaultRoleButtonCount ?? 0,
+              defaultRoleMenuCount,
+            })
             if (theme === 'light') {
               verdict.hqTabTexts = verdict.hqTabTexts ?? {}
-              const tabKey = pre?.label !== undefined && pre.label !== '' ? pre.label : `hq-tab-${String(idx)}`
-              verdict.hqTabTexts[tabKey] = after?.panelText ?? ''
+              verdict.hqTabTexts[entry.label] = base?.text ?? ''
             }
-            if (idx === 0 || idx === 2) {
-              const tabContrast = await measureContrast(theme)
-              layoutChecks.push({
-                surface: `hq-wcag-contrast-tab${String(idx)}`,
-                theme,
-                ...(tabContrast ?? { checkedCount: 0, issues: [], upstreamTagTelemetry: [], unparsed: [] }),
-              })
-              if (Array.isArray(tabContrast?.unparsed) && tabContrast.unparsed.length > 0) {
-                layoutFailures.push(`hq-wcag-contrast-tab${String(idx)} ${theme}: unparsed computed colors ${JSON.stringify(tabContrast.unparsed)}`)
+          }
+
+          layoutChecks.push({ surface: 'hq-entries', viewport: vp.label, theme, entries: entryAudit, cultivationComposerVisible })
+          for (const entry of entryAudit) {
+            if (!entry.hitOk) layoutFailures.push(`hq-entries ${theme} "${entry.label}": elementFromPoint hit-test failed`)
+            if (!entry.committed) continue
+            if (entry.docOverflow) layoutFailures.push(`hq-entries ${theme} "${entry.label}": docOverflow`)
+            if (entry.activeNav !== entry.label) {
+              layoutFailures.push(`hq-entries ${theme} "${entry.label}": aria-current says "${entry.activeNav}"`)
+            }
+            if (entry.key === 'overview') {
+              if (entry.execCount !== 0) layoutFailures.push(`hq-entries ${theme} overview: execCount=${String(entry.execCount)} !== 0`)
+              if (entry.starterCount !== 3) layoutFailures.push(`hq-entries ${theme} overview: starterCount=${String(entry.starterCount)} !== 3`)
+            } else if (entry.key === 'archive') {
+              if (entry.execCount !== 0) layoutFailures.push(`hq-entries ${theme} archive: execCount=${String(entry.execCount)} !== 0`)
+              if (entry.hasRulesLibrary) layoutFailures.push(`hq-entries ${theme} archive: rules library leaked back into Archive`)
+            } else if (entry.key === 'charter') {
+              if (!entry.hasCharterCard || !entry.hasPolicyCard) {
+                layoutFailures.push(`hq-entries ${theme} charter: missing charter/policy cards (${String(entry.hasCharterCard)}/${String(entry.hasPolicyCard)})`)
               }
-              if ((tabContrast?.checkedCount ?? 0) < 6) {
-                layoutFailures.push(`hq-wcag-contrast-tab${String(idx)} ${theme}: checkedCount=${String(tabContrast?.checkedCount ?? 0)} < 6`)
-              }
-              if (Array.isArray(tabContrast?.issues) && tabContrast.issues.length > 0) {
-                layoutFailures.push(`hq-wcag-contrast-tab${String(idx)} ${theme}: below WCAG AA 4.5:1 ${JSON.stringify(tabContrast.issues)}`)
-              }
-            }
-            hqTabs.push({
-              label: pre?.label ?? '',
-              hitOk: Boolean(pre?.hitOk),
-              hitTag: pre?.hitTag ?? null,
-              hitClass: pre?.hitClass ?? null,
-              hitText: pre?.hitText ?? '',
-              rectTop: pre?.rectTop ?? 0,
-              committed,
-              docOverflow: Boolean(after?.docOverflow),
-              hasCharterCard: Boolean(after?.hasCharterCard),
-              hasPolicyCard: Boolean(after?.hasPolicyCard),
-              hasRulesLibrary: Boolean(after?.hasRulesLibrary),
-              execCount: benchWallExecCount ?? (typeof after?.execCount === 'number' ? after.execCount : -1),
-            })
-          }
-          const charterTab = hqTabs[2]
-          if (charterTab !== undefined && (!charterTab.hasCharterCard || !charterTab.hasPolicyCard || !charterTab.hasRulesLibrary)) {
-            layoutFailures.push(
-              `hq-tabs ${theme}: strategy/charter tab missing V6.5 cards `
-              + `(charter=${String(charterTab.hasCharterCard)}, policy=${String(charterTab.hasPolicyCard)}, rules=${String(charterTab.hasRulesLibrary)})`,
-            )
-          }
-          const hqTabAudit = {
-            count: typeof hqTabCount === 'number' ? hqTabCount : 0,
-            tabs: hqTabs,
-            cultivationPanelSeen,
-            cultivationComposerVisible: cultivationPanelSeen && cultivationComposerVisible,
-          }
-          layoutChecks.push({ surface: 'hq-tabs', viewport: vp.label, theme, ...hqTabAudit })
-          if (hqTabAudit.count !== 4) {
-            layoutFailures.push(`hq-tabs ${theme}: expected 4 segment buttons, got ${String(hqTabAudit.count)}`)
-          }
-          for (const t of hqTabAudit.tabs) {
-            if (!t.hitOk) {
-              layoutFailures.push(
-                `hq-tabs ${theme} "${t.label}": elementFromPoint hit-test failed `
-                + `(hit=${String(t.hitTag)}.${String(t.hitClass)}@${String(t.rectTop)})`,
-              )
-            }
-            if (!t.committed) layoutFailures.push(`hq-tabs ${theme} "${t.label}": tabpanel did not commit after click`)
-            if (t.docOverflow) layoutFailures.push(`hq-tabs ${theme} "${t.label}": docOverflow`)
-            // 2026-12-09：高管班子页必须真有 6 张班子卡（名字兑现页内内容）
-            if (t.label.includes('高管班子') || t.label.includes('Executive Bench')) {
-              if (t.execCount !== 6) layoutFailures.push(`hq-tabs ${theme} "${t.label}": execCount=${String(t.execCount)} !== 6`)
+              if (entry.hasRulesLibrary) layoutFailures.push(`hq-entries ${theme} charter: rules library leaked back into Charter & Redlines`)
+            } else if (entry.key === 'roles') {
+              if (entry.execCount !== 6) layoutFailures.push(`hq-entries ${theme} roles: execCount=${String(entry.execCount)} !== 6`)
+              if (!entry.hasRulesLibrary) layoutFailures.push(`hq-entries ${theme} roles: rules library missing`)
+              if (entry.defaultRoleButtonCount !== 1) layoutFailures.push(`hq-entries ${theme} roles: default-role control count=${String(entry.defaultRoleButtonCount)} !== 1`)
+              if (entry.defaultRoleMenuCount !== 6) layoutFailures.push(`hq-entries ${theme} roles: default-role menu rows=${String(entry.defaultRoleMenuCount)} !== 6`)
             }
           }
-          if (!hqTabAudit.cultivationComposerVisible) {
-            layoutFailures.push(`hq-tabs ${theme}: cultivation panel/composer missing or overflows viewport`)
+          if (!cultivationComposerVisible) {
+            layoutFailures.push(`hq-entries ${theme}: cultivation panel/composer missing or overflows viewport`)
           }
+
+          // Restore the overview entry so the next viewport/theme iteration starts from the default main panel.
+          await evaluate(`(() => {
+            const btn = [...document.querySelectorAll('button')].find(b => b.getAttribute('aria-label') === ${JSON.stringify(restoreLabel)});
+            if (btn instanceof HTMLElement) btn.click();
+          })()`)
+          await waitForCondition(`(() => {
+            const root = document.querySelector('[data-company-hq]');
+            return root !== null && (root.querySelector('h1')?.textContent ?? '').trim() === ${JSON.stringify(restoreLabel)};
+          })()`, 2000, 50)
           await sleep(220)
           const hqContrast = await measureContrast(theme)
           layoutChecks.push({
@@ -1767,8 +1789,6 @@ try {
           if (Array.isArray(hqContrast?.issues) && hqContrast.issues.length > 0) {
             layoutFailures.push(`hq-wcag-contrast ${theme}: below WCAG AA 4.5:1 ${JSON.stringify(hqContrast.issues)}`)
           }
-          await evaluate('(() => { document.querySelector(\'[data-company-hq] [role="tab"]\')?.click() })()')
-          await waitForCondition('document.querySelector(\'[data-company-hq] [role="tab"]\')?.getAttribute(\'aria-selected\') === \'true\'', 1000, 40)
         }
 
         if (shotDir !== undefined && vp.label === '1440x900' && theme === 'light') {
@@ -1835,12 +1855,8 @@ try {
       if (mobileHq?.docOverflow === true) layoutFailures.push(`hq-mobile 390x844 ${theme}: docOverflow`)
       if ((mobileHq?.containerWidth ?? 0) > 392) layoutFailures.push(`hq-mobile 390x844 ${theme}: containerWidth=${String(mobileHq?.containerWidth)} > 392`)
       const mobileSegments = await measureHqSegments()
-      layoutChecks.push({ surface: 'hq-segments-mobile', viewport: '390x844', theme, ...mobileSegments })
-      if (mobileSegments?.hasScrollWrap !== true) layoutFailures.push(`hq-segments-mobile 390x844 ${theme}: missing .wk-tablist-scroll`)
-      if (mobileSegments?.tabsOverflowX === 'auto') layoutFailures.push(`hq-segments-mobile 390x844 ${theme}: tablist owns horizontal scrolling`)
-      if (mobileSegments?.deltaLeft !== null && mobileSegments?.deltaLeft !== undefined && mobileSegments.deltaLeft > 8) {
-        layoutFailures.push(`hq-segments-mobile 390x844 ${theme}: indicator deltaLeft=${String(mobileSegments.deltaLeft)} > 8`)
-      }
+      layoutChecks.push({ surface: 'hq-tabs-removed-mobile', viewport: '390x844', theme, ...mobileSegments })
+      if (mobileSegments?.present === true) layoutFailures.push(`hq-tabs-removed-mobile 390x844 ${theme}: [role="tablist"] is back`)
       if (theme === 'light') {
         const cards = await measureNarrowCards()
         layoutChecks.push({ surface: 'chat-cards-390', viewport: '390x844', theme, ...cards })
@@ -2036,65 +2052,44 @@ try {
             leakedSettings,
           };
         })()`)
-        // Open the curated Company Roles settings section and verify 6 executive rows with 0 leaked internal/built-in presets.
-        let curatedSettingsAudit: CuratedSettingsAuditMetrics = { opened: false, rowCount: 0, leaked: [], hasGroups: false }
-        const clickedRolesNav = await evaluate(`(() => {
+        // 2026-12-30 Review 02: Company roles left Settings entirely. The default-role control now lives in HQ.
+        const settingsRoleAudit = await evalAs<{
+          readonly hasRolesNav?: boolean
+          readonly roleSettingRows?: number
+          readonly roleSettingSection?: boolean
+        } | undefined>(`(() => {
           const modal = document.querySelector('[data-shortcut-modal="settings"]');
-          if (!(modal instanceof HTMLElement)) return false;
-          const btn = [...modal.querySelectorAll('nav button')].find(el => /^(公司角色|Company roles)$/i.test((el.textContent ?? '').trim()));
-          if (!(btn instanceof HTMLElement)) return false;
-          btn.click();
-          return true;
+          if (!(modal instanceof HTMLElement)) return { hasRolesNav: false, roleSettingRows: 0, roleSettingSection: false };
+          const navTexts = [...modal.querySelectorAll('nav button')].map(el => (el.textContent ?? '').trim());
+          return {
+            hasRolesNav: navTexts.some(text => /^(公司角色|Company roles)$/i.test(text)),
+            roleSettingRows: modal.querySelectorAll('[data-curated-preset-id]').length,
+            roleSettingSection: modal.querySelector('[data-company-preset-settings]') !== null,
+          };
         })()`)
-        if (clickedRolesNav === true) {
-          await waitForCondition('document.querySelectorAll(\'[data-shortcut-modal="settings"] [data-curated-preset-id]\').length >= 6', 3000, 80)
-          curatedSettingsAudit = (await evalAs<CuratedSettingsAuditMetrics | undefined>(`(() => {
-            const modal = document.querySelector('[data-shortcut-modal="settings"]');
-            if (!(modal instanceof HTMLElement)) return { opened: false, rowCount: 0, leaked: [], hasGroups: false };
-            const rows = [...modal.querySelectorAll('[data-curated-preset-id]')];
-            const sectionText = modal.querySelector('[data-company-preset-settings]')?.textContent ?? '';
-            const forbidden = /(?:Worker|质量环|标准模式|Standard mode|PTC|极简|Minimal mode|创造模式|Creator mode)/i;
-            const leaked = rows.map(r => (r.textContent ?? '').trim()).filter(t => forbidden.test(t));
-            return {
-              opened: modal.querySelector('[data-company-preset-settings]') !== null,
-              rowCount: rows.length,
-              leaked,
-              hasGroups: /统筹调度|Orchestration/i.test(sectionText) && /专项直聊|Direct specialists/i.test(sectionText),
-              cjkLeaked: /[\\u4e00-\\u9fff]/.test(sectionText),
-            };
-          })()`)) ?? { opened: false, rowCount: 0, leaked: [], hasGroups: false }
-        }
-        layoutChecks.push({ surface: 'settings-modal-390', ...settingsClicked, ...(settingsGeom ?? {}), curatedSettingsAudit })
+        layoutChecks.push({ surface: 'settings-modal-390', ...settingsClicked, ...(settingsGeom ?? {}), settingsRoleAudit })
         if (settingsGeom?.present === true) vendorHooks.settingsModal = true
         if (settingsGeom?.present !== true) layoutFailures.push('settings-modal-390: [data-shortcut-modal="settings"] did not open')
         if ((settingsGeom?.width ?? 0) < 280) layoutFailures.push(`settings-modal-390: width=${String(settingsGeom?.width ?? 0)} < 280`)
         if (settingsGeom?.docOverflow === true) layoutFailures.push('settings-modal-390: docOverflow')
+        if (settingsRoleAudit?.hasRolesNav === true) layoutFailures.push('settings-modal-purification: Company roles tab returned to Settings')
+        if ((settingsRoleAudit?.roleSettingRows ?? 0) > 0 || settingsRoleAudit?.roleSettingSection === true) {
+          layoutFailures.push(`settings-modal-purification: company-role rows leaked into Settings ${JSON.stringify(settingsRoleAudit)}`)
+        }
         const navButtons: readonly string[] = Array.isArray(settingsGeom?.navButtons) ? settingsGeom.navButtons : []
         const hasGeneralTab = navButtons.some(label => /^(通用设置|常规|General)$/i.test(label))
         const hasModelsTab = navButtons.some(label => /^(模型|Models)$/i.test(label))
-        const hasRolesTab = navButtons.some(label => /^(公司角色|Company roles)$/i.test(label))
         const unexpectedNavTabs = navButtons.filter(label =>
-          !/^(通用设置|常规|General|模型|Models|公司角色|Company roles|账号与余额|账号|Account|远程连接|Remote connection)$/i.test(label),
+          !/^(通用设置|常规|General|模型|Models|账号与余额|账号|Account|远程连接|Remote connection)$/i.test(label),
         )
-        if (!hasGeneralTab || !hasModelsTab || !hasRolesTab || unexpectedNavTabs.length > 0) {
+        if (!hasGeneralTab || !hasModelsTab || unexpectedNavTabs.length > 0) {
           layoutFailures.push(
-            'settings-modal-purification: expected consumer tabs {General, Models, Company roles[, Account/Remote connection]}, '
+            'settings-modal-purification: expected consumer tabs {General, Models[, Account/Remote connection]}, '
             + `got ${JSON.stringify(navButtons)}`,
           )
         }
         if (Array.isArray(settingsGeom?.leakedSettings) && settingsGeom.leakedSettings.length > 0) {
           layoutFailures.push(`settings-modal-purification: leaked developer items ${JSON.stringify(settingsGeom.leakedSettings)}`)
-        }
-        if (
-          curatedSettingsAudit.opened !== true
-          || curatedSettingsAudit.rowCount !== 6
-          || (curatedSettingsAudit.leaked?.length ?? 0) > 0
-          || curatedSettingsAudit.hasGroups !== true
-        ) {
-          layoutFailures.push(`settings-modal-curated-roles: expected 6 grouped executive rows, got ${JSON.stringify(curatedSettingsAudit)}`)
-        }
-        if (PROBE_LANG === 'en' && curatedSettingsAudit.cjkLeaked === true) {
-          layoutFailures.push('settings-modal-curated-roles: CJK leaked in --lang en curated preset settings section')
         }
         await handle.pressKey('Escape')
         await waitForCondition('document.querySelector(\'[data-shortcut-modal="settings"]\') === null', 2000, 60)

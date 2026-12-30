@@ -6,7 +6,9 @@ Status: implemented
 > Pin: `tests/client/ux/company-hq.spec.ts`
 > Supersedes: 部分 notes/implemented/feature/2026-12-06-v65-slice4-chairman-hq-charter-and-inline-coaching.md（HQ 四空间的页签命名与内容归属；该 Note 的 `/cultivation enact`、底牌活读与规矩库决定不受影响）
 >
-> **2026-12-09 部分被取代**：「高管班子」页顶的卡墙升为卡墙 ↔ 下钻专页两态、页内角色药丸与「只读视角」退场、深链直落专页（原「滚到培养板」锚点删除）见 [培养下钻专页与事故现场入口](2026-12-09-cultivation-drilldown-and-scene-bubble.md)；本 Note 的页签命名、内容归属与页签控件决定继续有效。
+> **2026-12-30 部分被取代**：HQ 四页签及其命名/控件、规矩库留底牌页、底牌与红线备选否决，见 [HQ 整屏信息架构](2026-12-30-hq-whole-screen-ia.md)；培养下钻专页决定继续有效。
+>
+> **2026-12-09 部分被取代**：「高管班子」页顶的卡墙升为卡墙 ↔ 下钻专页两态、页内角色药丸与「只读视角」退场、深链直落专页（原「滚到培养板」锚点删除）见 [培养下钻专页与事故现场入口](2026-12-09-cultivation-drilldown-and-scene-bubble.md)；该条当时确认的页签命名、内容归属与页签控件，已于 2026-12-30 被上方整屏 IA Note 取代；培养下钻专页决定继续有效。
 
 > （2026-12-09）；现行合同 = [`docs/contracts/client-ui.md`](../../../docs/contracts/client-ui.md)。
 

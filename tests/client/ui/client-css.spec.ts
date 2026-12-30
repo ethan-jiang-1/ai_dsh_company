@@ -496,7 +496,7 @@ describe('客户端 CSS 与原语标尺反回归守卫（W1/W2）', () => {
 
   // 负例留证 2026-12-07：BUG-615 —— Signoff 动作行缺 flex-wrap、HQ 校验表单用 > input 漏掉 DSH <Input> <span> 包装、立规矩弹窗缺 max-height:100%/内滚、
   // 设置角色行仅 480px 视口堆叠 ⇒ 窄/矮视口裁切挤碎；全部适配后绿。BUG-615
-  it('BUG-615：Signoff 动作换行、HQ 校验首子代弹性、立规矩 Modal 限高内滚与设置高管行容器自适应堆叠', () => {
+  it('BUG-615：Signoff 动作换行、HQ 校验首子代弹性、立规矩 Modal 限高内滚与默认角色控件换行', () => {
     const css = STYLES.replace(/\/\*[\s\S]*?\*\//g, '')
     const parsed = rules(STYLES)
 
@@ -514,9 +514,11 @@ describe('客户端 CSS 与原语标尺反回归守卫（W1/W2）', () => {
     const coachingContent = parsed.find(r => r.selector === "[role='dialog'].wk-coaching-modal .wk-coaching-modal-content")
     expect(coachingContent?.body, '.wk-coaching-modal-content 缺少 overflow-y: auto').toContain('overflow-y: auto')
 
-    const presetSettings = parsed.find(r => r.selector === '.wk-preset-settings')
-    expect(presetSettings?.body, '.wk-preset-settings 缺少 container-type: inline-size').toContain('container-type: inline-size')
-    expect(css).toMatch(/@container\s*\(max-width:\s*420px\)\s*\{[\s\S]*?\.wk-preset-settings-row[\s\S]*?flex-direction:\s*column/)
+    const defaultRole = parsed.find(r => r.selector === '.wk-default-role')
+    expect(defaultRole?.body, '.wk-default-role 缺少 flex-wrap: wrap').toContain('flex-wrap: wrap')
+    expect(defaultRole?.body, '.wk-default-role 缺少 max-width: 100%').toContain('max-width: 100%')
+    const defaultRoleError = parsed.find(r => r.selector === '.wk-default-role-error')
+    expect(defaultRoleError?.body, '.wk-default-role-error 缺少 flex-basis: 100%').toContain('flex-basis: 100%')
   })
 
   // 负例留证 2026-12-05：BUG-551 —— 实例横幅把 `position:fixed; top:0` 与低对比旧令牌写在 DOM 内联样式里 ⇒ 遮挡顶栏且对比度 2.75:1；本用例红；迁入 styles.ts 底部浮层后绿。

@@ -349,7 +349,7 @@ describe('B3 HQ cross-scope invariants, error boundaries, and seat routing', () 
       await act(async () => { root.render(render()); await Promise.resolve() })
       expect(host.querySelector('[data-hq-interface-titles-capped="cfo"]')?.textContent).toContain('5')
 
-      hqStore.select('strategy')
+      hqStore.select('cultivation')
       await act(async () => { root.render(render()); await Promise.resolve() })
       expect(host.querySelector('[data-hq-rules-loading]')).not.toBeNull()
       await act(async () => { resolveRules({ ok: false, reason: 'unreadable' }); await Promise.resolve(); await Promise.resolve() })
@@ -362,7 +362,7 @@ describe('B3 HQ cross-scope invariants, error boundaries, and seat routing', () 
 
   it('routes rule revoke/verify/inline-enact through mounted CompanyHqPage with fail-closed multi-node self routing', async () => {
     const hqStore = createHqSectionStore()
-    hqStore.select('strategy')
+    hqStore.select('cultivation')
     const ruleId = '20261229-000001-ab12'
     const ruleSlug = 'margin-check'
     const recordText = [

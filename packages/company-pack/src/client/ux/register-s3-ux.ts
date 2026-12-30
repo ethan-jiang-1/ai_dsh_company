@@ -36,15 +36,29 @@ import type { InlineCoachingRequest, InlineCoachingStore } from './inline-coachi
 import { companyMotionAddress, companyRoleAddress } from '../contract/resource-addresses.ts'
 import { asAttentionObservable } from './register-s1-ux.ts'
 import {
+  COMPANY_HQ_ARCHIVE_PANEL_ID,
+  COMPANY_HQ_CHARTER_PANEL_ID,
   COMPANY_HQ_CULTIVATION_SLOT,
   COMPANY_HQ_PANEL_ID,
+  COMPANY_HQ_ROLES_PANEL_ID,
+  CompanyArchiveIcon,
+  CompanyCharterIcon,
   CompanyHqIcon,
   CompanyHqPage,
+  CompanyRolesIcon,
+  HqSidebarCount,
   createHqSectionStore,
   HqCultivationConversationSlot,
   type HqFocusTarget,
   type HqSection,
 } from './company-hq.tsx'
+
+const PANEL_ID_BY_SECTION: Readonly<Record<HqSection, typeof COMPANY_HQ_PANEL_ID>> = {
+  overview: COMPANY_HQ_PANEL_ID,
+  ledger: COMPANY_HQ_ARCHIVE_PANEL_ID,
+  strategy: COMPANY_HQ_CHARTER_PANEL_ID,
+  cultivation: COMPANY_HQ_ROLES_PANEL_ID,
+}
 
 export interface WaveS3Deps {
   readonly attention: AttentionRegistry
@@ -176,7 +190,7 @@ export function registerWaveS3Ux(ctx: ClientContext, deps: WaveS3Deps): WaveS3Ha
           hqSectionStore.clearFocus()
         }
         if (section !== undefined) hqSectionStore.select(section)
-        scoped.layout.selectPanel(COMPANY_HQ_PANEL_ID)
+        scoped.layout.selectPanel(PANEL_ID_BY_SECTION[section ?? 'overview'])
       }
 
       const slotRegistry = scoped.slots as CompanySlotRegistryLike
@@ -190,141 +204,203 @@ export function registerWaveS3Ux(ctx: ClientContext, deps: WaveS3Deps): WaveS3Ha
         },
         CompanyHqIcon,
       )
+      registerCompanySlot(
+        slotRegistry,
+        {
+          name: 'sidebar.panellist',
+          id: COMPANY_HQ_ARCHIVE_PANEL_ID,
+          order: 21,
+          label: () => t('hq.panel.archive'),
+        },
+        CompanyArchiveIcon,
+      )
+      registerCompanySlot(
+        slotRegistry,
+        {
+          name: 'sidebar.panellist',
+          id: COMPANY_HQ_ROLES_PANEL_ID,
+          order: 22,
+          label: () => t('hq.panel.roles'),
+        },
+        CompanyRolesIcon,
+      )
+      registerCompanySlot(
+        slotRegistry,
+        {
+          name: 'sidebar.panellist',
+          id: COMPANY_HQ_CHARTER_PANEL_ID,
+          order: 23,
+          label: () => t('hq.panel.charter'),
+        },
+        CompanyCharterIcon,
+      )
 
       registerCompanySlot(
         slotRegistry,
         {
-          name: 'main',
-          key: COMPANY_HQ_PANEL_ID,
-          children: {
-            [COMPANY_HQ_CULTIVATION_SLOT]: { kind: 'single', scope: 'session' },
-          },
-          inject: () => ({
-            hooks: {
-              hqSection: hqSectionStore.store,
-              cultivationRole: hqSectionStore.cultivationRole,
-              hqFocus: hqSectionStore.focusTarget,
-              attentionItems: attentionObservable,
-            },
-            selectSection: (next: HqSection) => { hqSectionStore.select(next) },
-            selectCultivationRole: (role: RoleId | null) => { hqSectionStore.selectCultivationRole(role) },
-            clearHqFocus: () => { hqSectionStore.clearFocus() },
-            returnToChat,
-            openSession: (target: AttentionOpenTarget) => {
-              scoped.uiWorkspace.openSession(target)
-              scoped.layout.selectPanel(null)
-            },
-            startRoleSession: (roleId: RoleId, workspaceId?: string) => {
-              // BUG-565：零工作区时 startSession(undefined) 会静默清空主视图——先给出可读引导，留在 HQ。
-              const items = workspaceItemsOf(scoped)
-              const safeWorkspaceId = safeCompanyWorkspaceId(items, workspaceId)
-              if (safeWorkspaceId === undefined) {
-                toastSource.notify(t('toast.roleSessionNeedWorkspace'))
-                return
-              }
-              scoped.layout.selectPanel(null)
-              scoped.uiWorkspace.startSession(
-                safeWorkspaceId as Parameters<typeof scoped.uiWorkspace.startSession>[0],
-                { agentPreset: roleId },
-              )
-            },
-            openRoleProfile: (roleId: RoleId, sessionId?: SessionId) => {
-              // BUG-547/565：优先 HQ 解析出的主会话，零会话时不得先关 HQ 再静默超时。
-              const archived = archivedSessionIdsFromContext(ctx)
-              const snapshot = scoped.sessions.list.getSnapshot()
-              const targetSessionId = sessionId ?? pickCompanySessionTarget(
-                snapshot,
-                { archivedSessionIds: [...archived] },
-              )?.id
-              if (targetSessionId === undefined) {
-                toastSource.notify(t('toast.roleProfileNeedSession'))
-                return
-              }
-              void openOnSessionSurface(scoped.sidebarRight, returnToChat, () => {
-                scoped.sidebarRight.openResource(companyRoleAddress(roleId, targetSessionId))
-              }, notifySurfaceError)
-            },
-            startStarterMotion: (
-              roleId: RoleId,
-              prompt: string,
-              options?: { readonly force?: boolean; readonly workspaceId?: string },
-            ) => {
-              // BUG-567：`whenDraftExists:'replace'` 会静默覆盖未发送草稿；先读草稿，非空则交回 HQ 确认。
-              if (options?.force !== true) {
-                const target = (
-                  Object.values(scoped.sessions.list.getSnapshot().byId) as ReadonlyArray<{
-                    readonly id: SessionId
-                    readonly retainedBy?: { readonly mainView?: number }
-                  } | undefined>
-                ).find(s => s !== undefined && (s.retainedBy?.mainView ?? 0) > 0)
-                const binding = target === undefined ? undefined : scoped.sessions.binding(target.id)
-                const draft = binding?.ctx.get('conversation')?.input.for(binding.ctx).state.getSnapshot().draft
-                if (typeof draft === 'string' && draft.trim() !== '') return 'draft-blocked' as const
-              }
-              // BUG-566：与 startRoleSession 同口径——零工作区时先引导，不先关 HQ 再静默失败；
-              // 同时透传 options.workspaceId，避免异盘停留时在错误工作区启动 Day 0 / 底牌更新。
-              const items = workspaceItemsOf(scoped)
-              const safeWorkspaceId = safeCompanyWorkspaceId(items, options?.workspaceId)
-              if (safeWorkspaceId === undefined) {
-                toastSource.notify(t('toast.roleSessionNeedWorkspace'))
-                return 'no-workspace' as const
-              }
-              scoped.layout.selectPanel(null)
-              scoped.uiWorkspace.startSession(
-                safeWorkspaceId as Parameters<typeof scoped.uiWorkspace.startSession>[0],
-                { agentPreset: roleId, prompt, whenDraftExists: 'replace' },
-              )
-              return 'started' as const
-            },
-            openMotion: (sessionId: SessionId, slug: string) => {
-              void openOnSessionSurface(scoped.sidebarRight, returnToChat, () => {
-                scoped.sidebarRight.openResource(companyMotionAddress(sessionId, slug))
-              }, notifySurfaceError)
-            },
-            sessions: scoped.sessions,
-            cultivationFiles,
-            cultivationActions,
-            followEvents: follow,
-            readLedger,
-            readCatalog,
-            readCompanyDoc,
-            readPolicyLines,
-            readWorkspaceFile: (sessionId: SessionId, path: string, limit: number, signal: AbortSignal) =>
-              readWorkspaceText(path, limit)(sessionId, signal),
-            workspaceFileExists: (sessionId: SessionId, path: string, signal: AbortSignal) =>
-              workspaceFileExists(scoped.remote, leadOf, sessionId, path, signal),
-            contextSources: contextWiring.contextSources,
-            openContext: contextWiring.openContext,
-            openFinal: (sessionId: SessionId, path: string) => {
-              void openOnSessionSurface(scoped.sidebarRight, returnToChat, () => {
-                scoped.sidebarRight.openResource(sessionFileAddress(sessionId, path))
-              }, notifySurfaceError)
-            },
-            openWorkspaceFile: (sessionId: SessionId, path: string) => {
-              void openOnSessionSurface(scoped.sidebarRight, returnToChat, () => {
-                scoped.sidebarRight.openResource(sessionFileAddress(sessionId, path))
-              }, notifySurfaceError)
-            },
-            ...(deps.inlineCoachingStore === undefined ? {} : {
-              openInlineCoaching: (req: InlineCoachingRequest) => {
-                deps.inlineCoachingStore?.open(req)
-              },
-            }),
-            toastSource,
-            viewerSeatsStore: deps.viewerSeatsStore,
-            pageHistory,
-            ...(deps.sharedHistory === undefined ? {} : { sharedHistory: deps.sharedHistory }),
-            startupStore: deps.startupStore,
-            loadStartup,
-            saveStartup,
-            resetStartup,
-            views: deps.hqViews,
-            ...(deps.composeIntentStore === undefined ? {} : { composeIntentStore: deps.composeIntentStore }),
-            ...(deps.deliverablesFocusStore === undefined ? {} : { deliverablesFocusStore: deps.deliverablesFocusStore }),
-          }),
+          name: 'sidebar.panellist.trailing',
+          id: COMPANY_HQ_PANEL_ID,
+          inject: () => ({ hooks: { hqPendingCount: hqSectionStore.pendingCount } }),
         },
-        CompanyHqPage,
+        HqSidebarCount,
       )
+
+      const mainPanelInjectFields = () => ({
+        hooks: {
+          hqSection: hqSectionStore.store,
+          cultivationRole: hqSectionStore.cultivationRole,
+          hqFocus: hqSectionStore.focusTarget,
+          attentionItems: attentionObservable,
+          companyScope: hqSectionStore.companyScope,
+        },
+        selectSection: (next: HqSection) => {
+          hqSectionStore.select(next)
+          scoped.layout.selectPanel(PANEL_ID_BY_SECTION[next])
+        },
+        selectCultivationRole: (role: RoleId | null) => { hqSectionStore.selectCultivationRole(role) },
+        selectCompanyScope: (cwd: string | null) => { hqSectionStore.selectCompanyScope(cwd) },
+        clearHqFocus: () => { hqSectionStore.clearFocus() },
+        setPendingCount: (count: number) => { hqSectionStore.setPendingCount(count) },
+        returnToChat,
+        openSession: (target: AttentionOpenTarget) => {
+          scoped.uiWorkspace.openSession(target)
+          scoped.layout.selectPanel(null)
+        },
+        startRoleSession: (roleId: RoleId, workspaceId?: string) => {
+          // BUG-565：零工作区时 startSession(undefined) 会静默清空主视图——先给出可读引导，留在 HQ。
+          const items = workspaceItemsOf(scoped)
+          const safeWorkspaceId = safeCompanyWorkspaceId(items, workspaceId)
+          if (safeWorkspaceId === undefined) {
+            toastSource.notify(t('toast.roleSessionNeedWorkspace'))
+            return
+          }
+          scoped.layout.selectPanel(null)
+          scoped.uiWorkspace.startSession(
+            safeWorkspaceId as Parameters<typeof scoped.uiWorkspace.startSession>[0],
+            { agentPreset: roleId },
+          )
+        },
+        openRoleProfile: (roleId: RoleId, sessionId?: SessionId) => {
+          // BUG-547/565：优先 HQ 解析出的主会话，零会话时不得先关 HQ 再静默超时。
+          const archived = archivedSessionIdsFromContext(ctx)
+          const snapshot = scoped.sessions.list.getSnapshot()
+          const targetSessionId = sessionId ?? pickCompanySessionTarget(
+            snapshot,
+            { archivedSessionIds: [...archived] },
+          )?.id
+          if (targetSessionId === undefined) {
+            toastSource.notify(t('toast.roleProfileNeedSession'))
+            return
+          }
+          void openOnSessionSurface(scoped.sidebarRight, returnToChat, () => {
+            scoped.sidebarRight.openResource(companyRoleAddress(roleId, targetSessionId))
+          }, notifySurfaceError)
+        },
+        startStarterMotion: (
+          roleId: RoleId,
+          prompt: string,
+          options?: { readonly force?: boolean; readonly workspaceId?: string },
+        ) => {
+          // BUG-567：`whenDraftExists:'replace'` 会静默覆盖未发送草稿；先读草稿，非空则交回 HQ 确认。
+          if (options?.force !== true) {
+            const target = (
+              Object.values(scoped.sessions.list.getSnapshot().byId) as ReadonlyArray<{
+                readonly id: SessionId
+                readonly retainedBy?: { readonly mainView?: number }
+              } | undefined>
+            ).find(s => s !== undefined && (s.retainedBy?.mainView ?? 0) > 0)
+            const binding = target === undefined ? undefined : scoped.sessions.binding(target.id)
+            const draft = binding?.ctx.get('conversation')?.input.for(binding.ctx).state.getSnapshot().draft
+            if (typeof draft === 'string' && draft.trim() !== '') return 'draft-blocked' as const
+          }
+          // BUG-566：与 startRoleSession 同口径——零工作区时先引导，不先关 HQ 再静默失败；
+          // 同时透传 options.workspaceId，避免异盘停留时在错误工作区启动 Day 0 / 底牌更新。
+          const items = workspaceItemsOf(scoped)
+          const safeWorkspaceId = safeCompanyWorkspaceId(items, options?.workspaceId)
+          if (safeWorkspaceId === undefined) {
+            toastSource.notify(t('toast.roleSessionNeedWorkspace'))
+            return 'no-workspace' as const
+          }
+          scoped.layout.selectPanel(null)
+          scoped.uiWorkspace.startSession(
+            safeWorkspaceId as Parameters<typeof scoped.uiWorkspace.startSession>[0],
+            { agentPreset: roleId, prompt, whenDraftExists: 'replace' },
+          )
+          return 'started' as const
+        },
+        openMotion: (sessionId: SessionId, slug: string) => {
+          void openOnSessionSurface(scoped.sidebarRight, returnToChat, () => {
+            scoped.sidebarRight.openResource(companyMotionAddress(sessionId, slug))
+          }, notifySurfaceError)
+        },
+        sessions: scoped.sessions,
+        cultivationFiles,
+        cultivationActions,
+        followEvents: follow,
+        readLedger,
+        readCatalog,
+        readCompanyDoc,
+        readPolicyLines,
+        readWorkspaceFile: (sessionId: SessionId, path: string, limit: number, signal: AbortSignal) =>
+          readWorkspaceText(path, limit)(sessionId, signal),
+        workspaceFileExists: (sessionId: SessionId, path: string, signal: AbortSignal) =>
+          workspaceFileExists(scoped.remote, leadOf, sessionId, path, signal),
+        contextSources: contextWiring.contextSources,
+        openContext: contextWiring.openContext,
+        openFinal: (sessionId: SessionId, path: string) => {
+          void openOnSessionSurface(scoped.sidebarRight, returnToChat, () => {
+            scoped.sidebarRight.openResource(sessionFileAddress(sessionId, path))
+          }, notifySurfaceError)
+        },
+        openWorkspaceFile: (sessionId: SessionId, path: string) => {
+          void openOnSessionSurface(scoped.sidebarRight, returnToChat, () => {
+            scoped.sidebarRight.openResource(sessionFileAddress(sessionId, path))
+          }, notifySurfaceError)
+        },
+        ...(deps.inlineCoachingStore === undefined ? {} : {
+          openInlineCoaching: (req: InlineCoachingRequest) => {
+            deps.inlineCoachingStore?.open(req)
+          },
+        }),
+        toastSource,
+        viewerSeatsStore: deps.viewerSeatsStore,
+        pageHistory,
+        ...(deps.sharedHistory === undefined ? {} : { sharedHistory: deps.sharedHistory }),
+        startupStore: deps.startupStore,
+        loadStartup,
+        saveStartup,
+        resetStartup,
+        views: deps.hqViews,
+        ...(deps.composeIntentStore === undefined ? {} : { composeIntentStore: deps.composeIntentStore }),
+        ...(deps.deliverablesFocusStore === undefined ? {} : { deliverablesFocusStore: deps.deliverablesFocusStore })      })
+
+      const mainPanelInjectFor = (panelSection: HqSection) => () => ({
+        ...mainPanelInjectFields(),
+        panelSection,
+      })
+
+      for (const [key, panelSection] of [
+        [COMPANY_HQ_PANEL_ID, 'overview'],
+        [COMPANY_HQ_ARCHIVE_PANEL_ID, 'ledger'],
+        [COMPANY_HQ_ROLES_PANEL_ID, 'cultivation'],
+        [COMPANY_HQ_CHARTER_PANEL_ID, 'strategy'],
+      ] as const) {
+        registerCompanySlot(
+          slotRegistry,
+          {
+            name: 'main',
+            key,
+            ...(key === COMPANY_HQ_ROLES_PANEL_ID ? {
+              children: {
+                [COMPANY_HQ_CULTIVATION_SLOT]: { kind: 'single', scope: 'session' },
+                'company.hq.roles.default': { kind: 'single', scope: 'root' },
+              },
+            } : {}),
+            inject: mainPanelInjectFor(panelSection),
+          },
+          CompanyHqPage,
+        )
+      }
 
       registerCompanySlot(
         slotRegistry,
@@ -332,6 +408,20 @@ export function registerWaveS3Ux(ctx: ClientContext, deps: WaveS3Deps): WaveS3Ha
           name: COMPANY_HQ_CULTIVATION_SLOT,
         },
         HqCultivationConversationSlot,
+      )
+
+      // Review 02 C: the sidebar trailing total must stay live while the user is in a
+      // conversation (only the active main panel is mounted by the layout). This headless
+      // instance keeps the exact same pending computation in the `shell.overlay` slot, but
+      // returns null after its hooks — no duplicate UI.
+      registerCompanySlot(
+        slotRegistry,
+        {
+          name: 'shell.overlay',
+          id: 'dsh-company-pack/hq-pending-observer',
+          inject: () => ({ ...mainPanelInjectFields(), panelSection: 'overview', headless: true }),
+        },
+        CompanyHqPage,
       )
 
       // 管理者首屏 = 梦之队总部（Wave S3）；冷启动落在会话+档案室会让维护者/用户以为「起错了」。

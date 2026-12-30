@@ -13,7 +13,7 @@
 # - 2026-12-06 V6.5 Slice 1（16 行）：
 #   · 主路径与权限/技能噪声（5 行）：ui-permission + permission（关闭无 Shell 下的权限预设条与 `/permission` 斜杠命令；
 #     底层 sandbox-policy 与 approval 继续独立守住 workspace-write + ask）、ui-agent-preset（释放
-#     settings.section `id: 'agent-presets'`，让本包精选 6 高管设置页接管；Host agent-preset-registry 与
+#     旧 settings.section `id: 'agent-presets'`；2026-12-30 起默认角色槽在「公司角色」页，Settings 无公司区；Host agent-preset-registry 与
 #     api-remotes 的 remote.agentPresets 不受影响）、ui-skill（隐 `/` 英文 skill slug；
 #     宿主 `<available_skills>` 无损，对话中 skill 工具调用行回落至 ui-tool 通用行）、
 #     ui-goal（去掉开发向 GoalBar）；

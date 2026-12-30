@@ -436,13 +436,13 @@ describe('Wave S3 CompanyHqPage · B2（Day-0 / 工坊会话 / 规矩库 / V6.5 
     })
     expect(create).toHaveBeenCalledTimes(1)
 
-    // 1. 切到 HQ 总览子页签时，因为 keepAliveVisited，cultivation 面板中的工坊宿主仍在（未被卸载取消）
+    // 1. 切到 HQ 总览（另一个一级入口）会卸载公司角色面板；未归的 create 在卸载路径里必须安全收尾。
     await act(async () => {
       hqStore.select('overview')
       root.render(createElement(CompanyHqPage, renderProps()))
       await Promise.resolve()
     })
-    expect(host.querySelector(`#company-hq-segments-cultivation-panel .${companyHqCss['wk-hq-cultivation-split']}`)).not.toBeNull()
+    expect(host.querySelector(`#company-hq-segments-cultivation-panel .${companyHqCss['wk-hq-cultivation-split']}`)).toBeNull()
 
     // 2. 在 create 尚未返回时彻底卸载 HQ，再 resolveCreate：不写 localStorage，但仍通过 retain.binding.session.rename 命名并释放
     await act(async () => {
@@ -766,7 +766,6 @@ describe('Wave S3 CompanyHqPage · B2（Day-0 / 工坊会话 / 规矩库 / V6.5 
     // 1) Briefing: workspace focus, cross-workspace subtle counter (BUG-563: beta item NOT mixed into pending list!), Day 0 sample
     // banner, LIVE active rule count (with ZERO journal RPCs!), and 1-click Enact Rule
     await renderWith(zh, 'overview')
-    expect(host.querySelector('[data-hq-workspace-focus]')?.textContent).toContain('alpha')
     expect(host.querySelector('[data-hq-cross-ws-notice]')?.textContent).toContain('1')
     expect(host.querySelector('[data-hq-pending]')?.textContent).toContain('Local signoff')
     expect(host.querySelector('[data-hq-pending]')?.textContent).not.toContain('Other workspace signoff')
@@ -793,11 +792,12 @@ describe('Wave S3 CompanyHqPage · B2（Day-0 / 工坊会话 / 规矩库 / V6.5 
     expect(host.querySelector('[data-hq-policy-lines-card]')?.textContent).toContain('Margin guardrail')
     expect(host.querySelector('[data-hq-policy-lines-card]')?.textContent).toContain('34%')
     expect(host.querySelector('[data-hq-policy-truncated]')).not.toBeNull()
-    expect(host.querySelector('[data-hq-rules-library]')?.textContent).toContain('报价前先核对现金流')
-
     const openFileBtn = host.querySelector('[data-hq-open-policy-file]') as HTMLButtonElement
     await act(async () => { openFileBtn.click() })
     expect(openWorkspaceFile).toHaveBeenCalledWith('lead-a', '.dsh-company/kb/policy-lines.md')
+
+    await renderWith(zh, 'cultivation')
+    expect(host.querySelector('[data-hq-rules-library]')?.textContent).toContain('报价前先核对现金流')
 
     // Inline verification flow: clicking verify opens 1-line evidence input and submits /cultivation verify --role=cfo <id> pass ::
     // <evidence>
@@ -998,7 +998,8 @@ describe('Wave S3 CompanyHqPage · B2（Day-0 / 工坊会话 / 规矩库 / V6.5 
     expect(host.querySelector('[data-hq-cultivation-detail]')).not.toBeNull()
     expect(host.textContent).toContain(zh['hq.cultivateHeading'].replace('{role}', 'CMO · 首席营销官'))
     expect(host.querySelector('[data-hq-cultivation-back]')).not.toBeNull()
-    expect(host.querySelector('[data-hq-executives]')).toBeNull()
+    expect(host.querySelector('[data-hq-executives]')?.getAttribute('data-hq-exec-detail')).toBe('true')
+    expect(host.querySelectorAll('[data-hq-exec-card]')).toHaveLength(1)
     expect(host.querySelectorAll('[data-hq-cultivation-role]')).toHaveLength(0)
     await act(async () => {
       (host.querySelector('[data-hq-cultivation-back]') as HTMLButtonElement).click()
@@ -1077,7 +1078,7 @@ describe('Wave S3 CompanyHqPage · B2（Day-0 / 工坊会话 / 规矩库 / V6.5 
     expect(host.querySelector('[data-hq-exec-card="cmo"]')?.textContent).toContain(zh['hq.execActiveRules'].replace('{count}', '1'))
 
     // 底牌页规矩库撤回（真入口）⇒ 命令 + 事件广播
-    await renderAt('strategy')
+    await renderAt('cultivation')
     const revokeBtn = host.querySelector('[data-hq-rule-revoke="cite-sources"]') as HTMLButtonElement
     expect(revokeBtn).not.toBeNull()
     await act(async () => { revokeBtn.click(); await Promise.resolve(); await Promise.resolve() })
@@ -1147,7 +1148,7 @@ describe('Wave S3 CompanyHqPage · B2（Day-0 / 工坊会话 / 规矩库 / V6.5 
     }
 
     // 底牌页「一句话立规矩」：无浮层仓 ⇒ 回退落专页（selectCultivationRole('ceo') + select('cultivation')）
-    await renderAt('strategy')
+    await renderAt('cultivation')
     const enactBtn = host.querySelector('[data-hq-rules-new]') as HTMLButtonElement
     expect(enactBtn).not.toBeNull()
     await act(async () => { enactBtn.click() })
@@ -1155,7 +1156,8 @@ describe('Wave S3 CompanyHqPage · B2（Day-0 / 工坊会话 / 规矩库 / V6.5 
     expect(hqStore.store.getSnapshot()).toBe('cultivation')
 
     // 验证输入键盘分支：Escape 取消、Enter 提交
-    await renderAt('strategy')
+    hqStore.selectCultivationRole(null)
+    await renderAt('cultivation')
     const verifyBtn = host.querySelector('[data-hq-rule-verify="cmo-rule"]') as HTMLButtonElement
     expect(verifyBtn).not.toBeNull()
     await act(async () => { verifyBtn.click() })

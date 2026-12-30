@@ -40,9 +40,9 @@
 | tests/host/company-node/hub-duty.spec.ts | 14 | 763、777、791、793、820、821、858、883、894、908、932、970、977、1015 |
 | tests/lib/docs/requirements-check.spec.ts | 14 | 160、169、338、370、382、420、491、492、504、505、543、900、939、942 |
 | tests/checks/round7-gate-hardening.test.ts | 13 | 1071、1111、1112、1113、1114、1115、1116、1117、1118、1119、1120、1121、1122 |
-| tests/client/ux/company-hq.spec.ts | 13 | 308、348、384、385、390、393、398、399、403、547、565、566、567 |
 | tests/client/ux/company-hub-tabs.spec.ts | 13 | 387、403、583、585、596、603、622、863、1185、1242、1244、1245、1248 |
 | tests/client/contract/attention-history.spec.ts | 12 | 292、304、323、332、450、458、473、540、621、624、1146、1249 |
+| tests/client/ux/company-hq.spec.ts | 12 | 308、348、384、385、390、393、398、399、547、565、566、567 |
 | tests/client/wiring/attention-source.spec.ts | 12 | 404、438、450、455、535、563、621、812、938、1046、1147、1196 |
 | tests/host/ledger/presented-domain.spec.ts | 12 | 346、457、466、477、478、479、576、652、1032、1065、1093、1159 |
 | tests/checks/gates-negative.test.ts | 11 | 816、831、849、867、910、923、1053、1056、1133、1135、1136 |
@@ -702,7 +702,7 @@
 | 400 | 2026-11-15 | tests/client/cultivation/cultivation-board-actions.spec.ts；tests/client/cultivation/cultivation-context-picker.spec.ts；tests/client/cultivation/cultivation-data.spec.ts；tests/client/startup/command-scope-hint.spec.ts；tests/client/ux/ambient-chrome.spec.ts |
 | 401 | 2026-11-15 | tests/client/ux/signoff-card.spec.ts；tests/client/wiring/attention.spec.ts；tests/client/wiring/error-relay.spec.ts；tests/client/wiring/error-ring.spec.ts |
 | 402 | 2026-11-15 | tests/client/ui/client-css.spec.ts |
-| 403 | 2026-11-15 | tests/client/tabs/panel-frame.spec.ts；tests/client/ui/client-css.spec.ts；tests/client/ux/company-hq.spec.ts；tests/client/ux/company-hub-tabs.spec.ts；tests/client/wiring/instance-guard.spec.ts |
+| 403 | 2026-11-15 | tests/client/tabs/panel-frame.spec.ts；tests/client/ui/client-css.spec.ts；tests/client/ux/company-hub-tabs.spec.ts；tests/client/wiring/instance-guard.spec.ts |
 | 404 | 2026-11-15 | tests/client/cultivation/cultivation-board-actions.spec.ts；tests/client/ux/ambient-chrome.spec.ts；tests/client/wiring/attention-source.spec.ts |
 | 405 | 2026-11-15 | tests/client/cultivation/cultivation-context.spec.ts；tests/client/cultivation/cultivation-copy.spec.ts；tests/host/cultivation/cultivation-command.spec.ts；tests/host/cultivation/cultivation-context.spec.ts；tests/host/run-bundle/write-gate.spec.ts |
 | 406 | 2026-11-15 | tests/checks/pre-push-surfaces.test.ts |

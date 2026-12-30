@@ -94,10 +94,10 @@ export interface CuratedPresetPickerConfig {
   /**
    * Settings surface behavior:
    * - `'keep-upstream'`: register hero/header only and leave upstream `settings.section` (`id: 'agent-presets'`) untouched;
-   * - `'shadow-default-only'`: shadow `settings.section` (`id: 'agent-presets'`) with a slim default-role selector;
-   * - `'hidden'`: omit `settings.section` completely (paired with bundle-level disable if desired).
+   * - `'company-role-page'`: register the compact default-role selector into the Company Roles page;
+   * - `'hidden'`: omit the selector completely (paired with bundle-level disable if desired).
    */
-  readonly settingsMode?: 'keep-upstream' | 'shadow-default-only' | 'hidden'
+  readonly settingsMode?: 'keep-upstream' | 'company-role-page' | 'hidden'
   /** Optional static display overrides merged over Host roster metadata. */
   readonly displayOverrides?: Readonly<Record<string, CuratedPresetDisplayMeta>>
 }
