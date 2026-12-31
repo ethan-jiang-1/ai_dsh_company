@@ -96,7 +96,8 @@ type CharterRpcErrorKey =
   | 'hq.charter.err.writeFailed'
   | 'hq.charter.err.generic'
 
-function formatCharterRpcError(
+/** Localize a `/company-charter` RPC failure by its typed error code (generic message fallback). */
+export function formatCharterRpcError(
   t: (key: CharterRpcErrorKey, params?: Record<string, string>) => string,
   error: { readonly code?: unknown; readonly message?: unknown },
 ): string {
@@ -124,7 +125,8 @@ function formatCharterRpcError(
   }
 }
 
-function readClientConnection(carrier: unknown): ClientConnectionRpcLike | undefined {
+/** Resolve a live client RPC call surface from a Cordis context without taking a hard dependency. */
+export function readClientConnection(carrier: unknown): ClientConnectionRpcLike | undefined {
   if (typeof carrier !== 'object' || carrier === null) return undefined
   const getter: unknown = Reflect.get(carrier, 'get')
   if (typeof getter !== 'function') return undefined
@@ -142,7 +144,8 @@ function readClientConnection(carrier: unknown): ClientConnectionRpcLike | undef
   }
 }
 
-function parseCharterBundleResult(raw: unknown): CharterWorkspaceReadResult | null {
+/** Narrow an untyped RPC read result into the four-field charter bundle shape. */
+export function parseCharterBundleResult(raw: unknown): CharterWorkspaceReadResult | null {
   if (typeof raw !== 'object' || raw === null) return null
   const companyRawText: unknown = Reflect.get(raw, 'companyRawText')
   const policyRawText: unknown = Reflect.get(raw, 'policyRawText')

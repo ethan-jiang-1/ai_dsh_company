@@ -12,6 +12,59 @@ import {
 } from '../../../packages/company-pack/src/lib/company/charter-edit.ts'
 
 describe('charter-edit · 极窄标量替换与单行 CAS 红线写回', () => {
+  it('标量补丁拒绝空文档、空 patch 和控制字符，保留 frontmatter 中的缩进/注释行', () => {
+    expect(patchCompanyIdentityScalars('', { company: 'Acme' })).toEqual({ ok: false, code: 'unanchored' })
+    expect(patchCompanyIdentityScalars('---\ncompany: Acme\n---\n', {})).toEqual({ ok: false, code: 'invalid-input' })
+    expect(patchCompanyIdentityScalars('---\ncompany: Acme\n---\n', { company: 'Bad\nName' }))
+      .toEqual({ ok: false, code: 'invalid-input' })
+    const front = [
+      '---',
+      '# deployment default',
+      'company: Acme',
+      '  nested: untouched',
+      'productType: business-software',
+      'timeZone: Asia/Shanghai',
+      '---',
+      'Body stays.',
+    ].join('\n')
+    const patched = patchCompanyIdentityScalars(front, { company: 'Nova', timeZone: '' })
+    expect(patched.ok).toBe(true)
+    if (!patched.ok) return
+    expect(patched.text).toContain('  nested: untouched')
+    expect(patched.text).toContain('timeZone: \'\'')
+    expect(patched.text).toContain('# deployment default')
+    expect(patchCompanyIdentityScalars('---\ncompany: Acme\n', { company: 'Nova' }))
+      .toEqual({ ok: false, code: 'unanchored' })
+    expect(patchCompanyIdentityScalars('# heading\njust prose, no identity key\n', { company: 'Nova' }))
+      .toEqual({ ok: false, code: 'unanchored' })
+  })
+
+  it('policy 提取跳过代码围栏中的伪条目；CAS 对空文档、重复行和非规则行 fail-closed', () => {
+    const fenced = [
+      '# Policy',
+      '```md',
+      '- **Fake**: 99 units.',
+      '```',
+      '- **Real**: 3 units.',
+    ].join('\n')
+    expect(extractPolicyRawLines(fenced)).toEqual({ Real: '- **Real**: 3 units.' })
+    expect(extractPolicyRawLines('- **No colon** no label delimiter')).toEqual({})
+    expect(patchPolicyLineCas('', { label: 'X', expectedRawLine: 'x', nextDetail: 'y' }))
+      .toEqual({ ok: false, code: 'stale-cas' })
+    expect(patchPolicyLineCas(fenced, { label: '', expectedRawLine: '- **Real**: 3 units.', nextDetail: '9 units.' }))
+      .toEqual({ ok: false, code: 'invalid-input' })
+    expect(patchPolicyLineCas(fenced, {
+      label: 'Fake', expectedRawLine: '- **Fake**: 99 units.', nextDetail: '9 units.',
+    })).toEqual({ ok: false, code: 'stale-cas' })
+    expect(patchPolicyLineCas('- **No colon** no label delimiter', {
+      label: 'No colon', expectedRawLine: '- **No colon** no label delimiter', nextDetail: '9 units.',
+    })).toEqual({ ok: false, code: 'invalid-input' })
+    const duplicate = '- **Cap**: 3 units.\n- **Cap**: 3 units.'
+    expect(patchPolicyLineCas(duplicate, {
+      label: 'Cap', expectedRawLine: '- **Cap**: 3 units.', nextDetail: '9 units.',
+    })).toEqual({ ok: false, code: 'ambiguous' })
+  })
+
   it('patchCompanyIdentityScalars 原位更新 YAML frontmatter 标量并逐字节保留正文与注释', () => {
     const raw = [
       '---',

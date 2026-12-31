@@ -55,6 +55,24 @@ function seedWorkspace(ws: string): void {
   writeFileSync(join(ws, '.dsh-company/kb/policy-lines.md'), SAMPLE_POLICY)
 }
 
+function rpcHandlerFor(ws: string, entries: readonly { path?: unknown }[] = [{ path: ws }]): RpcHandler {
+  let handler: RpcHandler | null = null
+  const ctx: CharterHostContextLike = {
+    inject: (_deps: readonly string[], cb: (scoped: unknown) => void) => {
+      cb({
+        get: (name: string) => name === 'connection'
+          ? { rpc: { handle: (_channel: string, fn: RpcHandler) => { handler = fn; return async () => { handler = null } } } }
+          : undefined,
+        effect: () => {},
+      })
+    },
+    get: (name: string) => name === 'workspaceRegistry' ? { list: () => entries } : undefined,
+  }
+  registerCharterRpc(ctx, { workspace: ws, dataBlocked: false })
+  if (handler === null) throw new Error('charter rpc handler was not mounted')
+  return handler
+}
+
 afterEach(() => {
   while (tempDirs.length > 0) {
     const dir = tempDirs.pop()
@@ -63,6 +81,64 @@ afterEach(() => {
 })
 
 describe('host charter-rpc · 零会话按盘直读与极窄 CAS 写回安全矩阵', () => {
+  it('typed RPC errors: bad requests, unknown endpoints, missing files and ambiguous CAS', async () => {
+    const ws = makeTempDir('charter-rpc-edge-ws-')
+    seedWorkspace(ws)
+    const handler = rpcHandlerFor(ws)
+    const signal = new AbortController().signal
+    const owner = { principal: { kind: 'owner' } }
+    const call = (endpoint: string, payload: unknown) => handler(endpoint, payload, signal, owner)
+
+    expect(await call('read', {})).toMatchObject({ ok: false, error: { code: 'company/bad-request' } })
+    expect(await call('patch-identity', { workspacePath: ws, company: '   ' }))
+      .toMatchObject({ ok: false, error: { code: 'company/invalid-input' } })
+    expect(await call('does-not-exist', { workspacePath: ws }))
+      .toMatchObject({ ok: false, error: { code: 'company/not-found' } })
+    expect(await call('patch-policy', {
+      workspacePath: ws,
+      label: 'Parallel delivery limit',
+      expectedRawLine: '- **Parallel delivery limit**: 8 concurrent projects.',
+      nextDetail: '',
+    })).toMatchObject({ ok: false, error: { code: 'company/bad-request' } })
+
+    rmSync(join(ws, '.dsh-company/kb/company.md'))
+    expect(readCharterBundle(ws).companyRawText).toBeNull()
+    expect(writeCharterIdentity(ws, { company: 'No File' })).toMatchObject({ ok: false, code: 'unreadable' })
+
+    writeFileSync(join(ws, '.dsh-company/kb/policy-lines.md'), [
+      '- **Duplicate cap**: 8 projects.',
+      '- **Duplicate cap**: 8 projects.',
+    ].join('\n'))
+    expect(writePolicyLineCas(ws, {
+      label: 'Duplicate cap',
+      expectedRawLine: '- **Duplicate cap**: 8 projects.',
+      nextDetail: '3 projects.',
+    })).toMatchObject({ ok: false, code: 'ambiguous' })
+    rmSync(join(ws, '.dsh-company/kb/policy-lines.md'))
+    expect(writePolicyLineCas(ws, {
+      label: 'Missing', expectedRawLine: '- **Missing**: 1.', nextDetail: '2.',
+    })).toMatchObject({ ok: false, code: 'unreadable' })
+  })
+
+  it('registration is optional without connection/inject; malformed registry entries are ignored', async () => {
+    expect(() => registerCharterRpc({ get: () => undefined }, { workspace: '/tmp/no-ws', dataBlocked: false }))
+      .not.toThrow()
+    const ws = makeTempDir('charter-rpc-reg-')
+    seedWorkspace(ws)
+    let injectedWithoutConnection = false
+    registerCharterRpc({
+      inject: (_deps: readonly string[], cb: (scoped: unknown) => void) => {
+        injectedWithoutConnection = true
+        cb({ get: () => undefined, effect: () => {} })
+      },
+      get: () => ({ list: () => [{ path: 42 }, { path: ws }] }),
+    }, { workspace: '/not-the-primary', dataBlocked: false })
+    expect(injectedWithoutConnection).toBe(true)
+    const handler = rpcHandlerFor(ws, [{ path: 42 }, { path: ws }])
+    const result = await handler('read', { workspacePath: ws }, new AbortController().signal, { principal: { kind: 'owner' } })
+    expect(result.ok).toBe(true)
+  })
+
   it('writeCharterIdentity / writePolicyLineCas 拒绝 symlink 越界，保护外部字节不变', () => {
     const ws = makeTempDir('charter-sym-ws-')
     const outside = makeTempDir('charter-sym-out-')
