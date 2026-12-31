@@ -139,6 +139,28 @@ describe('host charter-rpc · 零会话按盘直读与极窄 CAS 写回安全矩
     expect(result.ok).toBe(true)
   })
 
+  it('covers truncation, unanchored/invalid writes and malformed patch requests', async () => {
+    const ws = makeTempDir('charter-rpc-branch-')
+    seedWorkspace(ws)
+    writeFileSync(join(ws, '.dsh-company/kb/company.md'), Array.from({ length: 201 }, (_, i) => `line ${String(i + 1)}`).join('\n'))
+    expect(readCharterBundle(ws).companyTruncated).toBe(true)
+    writeFileSync(join(ws, '.dsh-company/kb/company.md'), 'prose only')
+    expect(writeCharterIdentity(ws, { company: 'Workspace Co' })).toMatchObject({ ok: false, code: 'unanchored' })
+    writeFileSync(join(ws, '.dsh-company/kb/policy-lines.md'), '- **Cap**: 2 units.')
+    expect(writePolicyLineCas(ws, { label: 'Cap', expectedRawLine: '- **Cap**: 2 units.', nextDetail: ' ' }))
+      .toMatchObject({ ok: false, code: 'invalid-input' })
+
+    const handler = rpcHandlerFor(ws)
+    const signal = new AbortController().signal
+    const owner = { principal: { kind: 'owner' } }
+    expect(await handler('patch-identity', { company: 'No Path' }, signal, owner))
+      .toMatchObject({ ok: false, error: { code: 'company/bad-request' } })
+    expect(await handler('patch-policy', { workspacePath: ws, label: '' }, signal, owner))
+      .toMatchObject({ ok: false, error: { code: 'company/bad-request' } })
+    expect(await handler('patch-identity', { workspacePath: makeTempDir('charter-rpc-unregistered-'), company: 'X' }, signal, owner))
+      .toMatchObject({ ok: false, error: { code: 'company/workspace-not-allowed' } })
+  })
+
   it('writeCharterIdentity / writePolicyLineCas 拒绝 symlink 越界，保护外部字节不变', () => {
     const ws = makeTempDir('charter-sym-ws-')
     const outside = makeTempDir('charter-sym-out-')
