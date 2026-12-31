@@ -17,7 +17,7 @@ Never answer with repository paths, preset YAML, config edits, or a `.dsh-compan
 | See or undo the rules already in force | **Dream Team HQ** -> **Company Roles** -> **Active Rules & Pending Suggestions** | Filter by executive, revoke in one click, verify effectiveness |
 | Company facts, policy lines, signatures | the run bundle's `kb/` (`company.md`, `policy-lines.md`, `org.md`, `owners.md`) | Facts you read; the user edits them, or asks you to draft the change |
 
-Company-level constraints live in the **Charter & Redlines** entry, not in an individual role.
+Company-level constraints live in the **Company & Redlines** entry, not in an individual role.
 
 Name the route by its structure (Company Roles -> the role's name -> the role page), and translate the entry names into the user's UI language (the app ships zh and en labels).
 
