@@ -1,8 +1,10 @@
 import { parseFrontmatterScalars, scanDocumentDetailed } from '../docs/markdown-shape.ts'
+export { parseFrontmatterScalars, scanDocumentDetailed }
 import { yamlScalar, yamlScalarOrProblem } from '../docs/yaml-scalar.ts'
 import { isDutySessionId } from './duty-session.ts'
 import { parentSessionIdOf } from '../shared/session-lineage.ts'
 import { boundedFromCount, emptyBounded, type Bounded } from '../shared/bounded.ts'
+import type { RoleId } from '../shared/role-copy.ts'
 
 /**
  * V6.5 Slice 4：公司底牌（`.dsh-company/kb/company.md`）、签字红线（`.dsh-company/kb/policy-lines.md`）
@@ -28,6 +30,16 @@ export interface PolicyLineSummary {
   readonly detail: string
 }
 
+export type PolicyGateKind = 'signoff' | 'cosign' | 'guardrail'
+
+export interface PolicyLineClassification {
+  readonly gate: PolicyGateKind
+  /** Co-guarding roles derived from visible text (empty = general company scope). */
+  readonly roles: readonly RoleId[]
+  /** Preferred lead specialist role to discuss adjustments with (defaults to 'ceo'). */
+  readonly primaryRole: RoleId
+}
+
 export type PolicyLinesParseResult = Bounded<PolicyLineSummary>
 
 export interface CrossWorkspacePendingSummary {
@@ -41,10 +53,14 @@ const POLICY_BULLET_RE = new RegExp(`^[-*]\\s+\\*\\*([^*]+)\\*\\*\\s*(?:[:${FULL
 const TRAILING_COLON_RE = new RegExp(`[:${FULLWIDTH_COLON}]\\s*$`)
 const MAX_POLICY_LINES = 24
 
+/** Shared line-read limits for `company.md` and `policy-lines.md` across Host RPC and Client workspace reads. */
+export const CHARTER_READ_LIMIT = 200
+export const POLICY_LINES_READ_LIMIT = 500
+
 const u = (...codes: readonly number[]): string => String.fromCharCode(...codes)
 
 // Legacy Chinese/English company.md top-level keys (non-UI parser tokens; encoded via char codes to keep src/lib CJK-literal-free).
-const LEGACY_CHARTER_KEY_MAP: ReadonlyMap<string, 'company' | 'productName' | 'productType' | 'timeZone' | 'sample'> = new Map([
+export const LEGACY_CHARTER_KEY_MAP: ReadonlyMap<string, 'company' | 'productName' | 'productType' | 'timeZone' | 'sample'> = new Map([
   ['company', 'company'],
   [u(0x516c, 0x53f8, 0x540d), 'company'],
   [u(0x516c, 0x53f8), 'company'],
@@ -234,6 +250,145 @@ export function parsePolicyLinesWithMeta(markdown: string | null | undefined): P
     }
   }
   return boundedFromCount(items, total)
+}
+
+// Non-UI keyword tokens for CJK policy-line classification (encoded via char codes to keep src/lib CJK-literal-free).
+const KW_DUAL_SIGN = u(0x53cc, 0x7b7e) // 双签
+const KW_NO_SIGN = u(0x4e0d, 0x7b7e, 0x5b57) // 不签字
+const KW_NOT_TRIGGER = u(0x4e0d, 0x53d1, 0x8d77) // 不发起
+const KW_COSIGN = u(0x4f1a, 0x7b7e) // 会签
+const KW_MARGIN = u(0x6bdb, 0x5229) // 毛利
+const KW_FINANCE = u(0x8d22, 0x52a1) // 财务
+const KW_FIXED_COST = u(0x56fa, 0x5b9a, 0x652f, 0x51fa) // 固定支出
+const KW_PARALLEL = u(0x5e76, 0x884c) // 并行
+const KW_DELIVERY_CAP = u(0x4ea4, 0x4ed8, 0x4e0a, 0x9650) // 交付上限
+const KW_INFRA = u(0x57fa, 0x7840, 0x8bbe, 0x65bd) // 基础设施
+const KW_PILOT = u(0x8bd5, 0x70b9) // 试点
+const KW_CLOUD = u(0x4e91) // 云
+const KW_DISCOUNT = u(0x6298, 0x6263) // 折扣
+const KW_CUSTOMER_CONCESSION = u(0x5bf9, 0x5ba2) // 对客
+const KW_QUOTE = u(0x62a5, 0x4ef7) // 报价
+const KW_MAINT_FEE = u(0x7ef4, 0x62a4, 0x5e74, 0x8d39) // 维护年费
+const KW_BRAND = u(0x54c1, 0x724c) // 品牌
+const KW_MARKET = u(0x5e02, 0x573a) // 市场
+
+function hasAnyKeyword(lower: string, patterns: readonly (string | RegExp)[]): boolean {
+  for (const pat of patterns) {
+    if (typeof pat === 'string') {
+      if (lower.includes(pat)) return true
+    } else if (pat.test(lower)) {
+      return true
+    }
+  }
+  return false
+}
+
+/**
+ * Derive execution gate kind and co-guarding roles strictly from visible policy text
+ * (zero hidden HTML comments; preserves policy-lines.md as clean human Markdown).
+ */
+export function classifyPolicyLine(line: PolicyLineSummary): PolicyLineClassification {
+  const combined = `${line.label} ${line.detail}`.toLowerCase()
+  // Strip negated request_signoff disclaimers (e.g. "no request_signoff" / "不发起 request_signoff")
+  // so written co-sign lines are not misclassified as dual-signoff approval gates.
+  const positiveGateText = combined
+    .replace(new RegExp(`${KW_NOT_TRIGGER}\\s*\`?request_signoff\`?`, 'g'), '')
+    .replace(/\bno\s+`?request_signoff`?/g, '')
+  const isSignoff = hasAnyKeyword(positiveGateText, [
+    'request_signoff',
+    'dual sign',
+    'double sign',
+    'dual approval',
+    'dual-sign',
+    KW_DUAL_SIGN,
+    KW_NO_SIGN,
+  ])
+  const isCosign = !isSignoff && hasAnyKeyword(positiveGateText, ['co-sign', 'cosign', KW_COSIGN])
+  const gate: PolicyGateKind = isSignoff ? 'signoff' : isCosign ? 'cosign' : 'guardrail'
+
+  const roles: RoleId[] = []
+  const addRole = (role: RoleId): void => {
+    if (!roles.includes(role)) roles.push(role)
+  }
+  if (hasAnyKeyword(combined, [/\bcfo\b/, 'finance', 'margin', 'fixed cost', 'fixed expense', 'cash', KW_MARGIN, KW_FINANCE, KW_FIXED_COST])) {
+    addRole('cfo')
+  }
+  if (hasAnyKeyword(combined, [/\bceo\b/, 'dual sign', 'double sign', 'dual approval', KW_DUAL_SIGN])) {
+    addRole('ceo')
+  }
+  if (hasAnyKeyword(combined, [/\bcoo\b/, /\bpmo\b/, 'parallel', 'delivery cap', 'capacity', 'throughput', KW_PARALLEL, KW_DELIVERY_CAP])) {
+    addRole('coo')
+  }
+  if (hasAnyKeyword(combined, ['vp-eng', 'vp_eng', /\bsre\b/, 'infra', 'cloud', /\bapi\b/, 'pilot', 'engineering', 'schema', KW_INFRA, KW_PILOT, KW_CLOUD])) {
+    addRole('vp-eng')
+  }
+  if (hasAnyKeyword(combined, ['vp-sales', 'vp_sales', 'discount', 'pricing', 'quote', 'maintenance fee', 'maintenance', KW_DISCOUNT, KW_CUSTOMER_CONCESSION, KW_QUOTE, KW_MAINT_FEE])) {
+    addRole('vp-sales')
+  }
+  if (hasAnyKeyword(combined, [/\bcmo\b/, 'brand', 'marketing', KW_BRAND, KW_MARKET])) {
+    addRole('cmo')
+  }
+
+  const specialist = roles.find(role => role !== 'ceo')
+  const primaryRole: RoleId = specialist ?? 'ceo'
+  return { gate, roles, primaryRole }
+}
+
+/**
+ * Identify top-level policy labels that have indented multi-line sub-clauses
+ * (e.g. SoD checklists), so UI & CAS writers treat them as complex clauses and degrade safely.
+ */
+export function detectComplexPolicyLabels(markdown: string | null | undefined): ReadonlySet<string> {
+  const complex = new Set<string>()
+  if (typeof markdown !== 'string' || markdown.trim() === '') return complex
+  const scan = scanDocumentDetailed(markdown)
+  let currentLabel: string | null = null
+  for (const entry of scan.lines) {
+    if (!entry.structural) continue
+    const rawLine = entry.text
+    const trimmed = rawLine.trim()
+    if (trimmed === '') continue
+    if (trimmed.startsWith('#') || trimmed.startsWith('>')) {
+      currentLabel = null
+      continue
+    }
+    if (rawLine.startsWith('  ') || rawLine.startsWith('\t')) {
+      if (currentLabel !== null) complex.add(currentLabel)
+      continue
+    }
+    const match = POLICY_BULLET_RE.exec(trimmed)
+    if (match === null) {
+      currentLabel = null
+      continue
+    }
+    const rawLabel = (match[1] ?? '').trim()
+    const hasInnerColon = TRAILING_COLON_RE.test(rawLabel)
+    const betweenRaw = trimmed.slice(trimmed.indexOf('**', trimmed.indexOf('**') + 2) + 2)
+    const hasOuterColon = new RegExp(`^\\s*[:${FULLWIDTH_COLON}]`).test(betweenRaw)
+    currentLabel = (hasInnerColon || hasOuterColon) ? rawLabel.replace(TRAILING_COLON_RE, '').trim() : null
+  }
+  return complex
+}
+
+/**
+ * Clean company.md body for end-user display: strips deployment/hash blockquote notes (`> ...`),
+ * and in factory sample mode hides bare template headings when no business prose exists.
+ */
+export function formatCharterBodyForDisplay(bodyMarkdown: string | undefined, isSample: boolean): string {
+  if (typeof bodyMarkdown !== 'string' || bodyMarkdown.trim() === '') return ''
+  const scan = scanDocumentDetailed(bodyMarkdown)
+  const kept: string[] = []
+  let hasNonHeadingProse = false
+  for (const entry of scan.lines) {
+    const trimmed = entry.text.trim()
+    if (entry.structural && trimmed.startsWith('>')) continue
+    if (trimmed !== '' && (!entry.structural || !trimmed.startsWith('#'))) {
+      hasNonHeadingProse = true
+    }
+    kept.push(entry.text)
+  }
+  if (isSample && !hasNonHeadingProse) return ''
+  return kept.join('\n').replace(/\n{3,}/g, '\n\n').trim()
 }
 
 export interface PendingSessionSummaryLike {

@@ -30,6 +30,14 @@ import type { SharedHistorySnapshot } from '../contract/attention-source.ts'
 import { makeContextWiring } from '../contract/context-wiring.ts'
 import { archivedSessionIdsFromContext, pickCompanySessionTarget, resolveRootSessionId, safeCompanyWorkspaceId } from '../contract/workspace-text.ts'
 import { registerCompanySlot, type CompanySlotRegistryLike } from '../contract/company-slot-register.ts'
+import {
+  COMPANY_CHARTER_RPC_CHANNEL,
+  type CompanyIdentityPatch,
+  type PolicyLineCasPatch,
+} from '../../lib/company/charter-edit.ts'
+import { warnUnlessAbort } from '../../lib/shared/error-message.ts'
+import type { CharterWorkspaceReadResult } from './hq-loaders.ts'
+import type { SaveResult } from '../contract/startup-types.ts'
 import { openOnSessionSurface } from '../contract/sidebar-right-guard.ts'
 import { createCompanyToastSource, type CompanyToastSource } from './company-toast.tsx'
 import type { InlineCoachingRequest, InlineCoachingStore } from './inline-coaching-overlay.tsx'
@@ -59,6 +67,93 @@ const PANEL_ID_BY_SECTION: Readonly<Record<HqSection, typeof COMPANY_HQ_PANEL_ID
   ledger: COMPANY_HQ_ARCHIVE_PANEL_ID,
   strategy: COMPANY_HQ_CHARTER_PANEL_ID,
   cultivation: COMPANY_HQ_ROLES_PANEL_ID,
+}
+
+interface ClientConnectionRpcLike {
+  readonly rpc?: {
+    call(
+      channel: string,
+      endpoint: string,
+      payload: unknown,
+      signal?: AbortSignal,
+    ): Promise<
+      | { readonly ok: true; readonly value: unknown }
+      | { readonly ok: false; readonly error: { readonly code?: unknown; readonly message?: unknown } }
+    >
+  }
+}
+
+type CharterRpcErrorKey =
+  | 'hq.charter.err.forbidden'
+  | 'hq.charter.err.workspaceNotAllowed'
+  | 'hq.charter.err.writeBlocked'
+  | 'hq.charter.err.staleCas'
+  | 'hq.charter.err.complexClause'
+  | 'hq.charter.err.unanchored'
+  | 'hq.charter.err.ambiguous'
+  | 'hq.charter.err.invalidInput'
+  | 'hq.charter.err.unreadable'
+  | 'hq.charter.err.writeFailed'
+  | 'hq.charter.err.generic'
+
+function formatCharterRpcError(
+  t: (key: CharterRpcErrorKey, params?: Record<string, string>) => string,
+  error: { readonly code?: unknown; readonly message?: unknown },
+): string {
+  const code = typeof error.code === 'string' ? error.code : ''
+  switch (code) {
+    case 'company/forbidden': return t('hq.charter.err.forbidden')
+    case 'company/workspace-not-allowed': return t('hq.charter.err.workspaceNotAllowed')
+    case 'company/write-blocked': return t('hq.charter.err.writeBlocked')
+    case 'company/stale-cas': return t('hq.charter.err.staleCas')
+    case 'company/complex-clause': return t('hq.charter.err.complexClause')
+    case 'company/unanchored': return t('hq.charter.err.unanchored')
+    case 'company/ambiguous': return t('hq.charter.err.ambiguous')
+    case 'company/unreadable': return t('hq.charter.err.unreadable')
+    case 'company/write-failed': return t('hq.charter.err.writeFailed')
+    case 'company/invalid-input':
+    case 'company/bad-request':
+    case 'company/roundtrip-failed':
+      return t('hq.charter.err.invalidInput')
+    default: {
+      const msg = typeof error.message === 'string' && error.message.trim() !== ''
+        ? error.message
+        : code || 'unknown'
+      return t('hq.charter.err.generic', { message: msg })
+    }
+  }
+}
+
+function readClientConnection(carrier: unknown): ClientConnectionRpcLike | undefined {
+  if (typeof carrier !== 'object' || carrier === null) return undefined
+  const getter: unknown = Reflect.get(carrier, 'get')
+  if (typeof getter !== 'function') return undefined
+  const conn: unknown = Reflect.apply(getter, carrier, ['connection'])
+  if (typeof conn !== 'object' || conn === null) return undefined
+  const rpc: unknown = Reflect.get(conn, 'rpc')
+  if (typeof rpc !== 'object' || rpc === null) return undefined
+  const callFn: unknown = Reflect.get(rpc, 'call')
+  if (typeof callFn !== 'function') return undefined
+  return {
+    rpc: {
+      call: (channel, endpoint, payload, signal) =>
+        Reflect.apply(callFn, rpc, [channel, endpoint, payload, signal]) as ReturnType<NonNullable<ClientConnectionRpcLike['rpc']>['call']>,
+    },
+  }
+}
+
+function parseCharterBundleResult(raw: unknown): CharterWorkspaceReadResult | null {
+  if (typeof raw !== 'object' || raw === null) return null
+  const companyRawText: unknown = Reflect.get(raw, 'companyRawText')
+  const policyRawText: unknown = Reflect.get(raw, 'policyRawText')
+  const companyTruncated: unknown = Reflect.get(raw, 'companyTruncated')
+  const policyTruncated: unknown = Reflect.get(raw, 'policyTruncated')
+  return {
+    companyRawText: typeof companyRawText === 'string' ? companyRawText : null,
+    companyTruncated: companyTruncated === true,
+    policyRawText: typeof policyRawText === 'string' ? policyRawText : null,
+    policyTruncated: policyTruncated === true,
+  }
 }
 
 export interface WaveS3Deps {
@@ -149,6 +244,52 @@ export function registerWaveS3Ux(ctx: ClientContext, deps: WaveS3Deps): WaveS3Ha
       const readCatalog = readWorkspaceText(WORKSPACE_TEXT_PATHS.catalog, CATALOG_READ_LIMIT)
       const readCompanyDoc = readWorkspaceText(WORKSPACE_TEXT_PATHS.company, CHARTER_READ_LIMIT)
       const readPolicyLines = readWorkspaceText(WORKSPACE_TEXT_PATHS.policyLines, POLICY_LINES_READ_LIMIT)
+      const liveCharterRpc = (): ClientConnectionRpcLike['rpc'] =>
+        readClientConnection(ctx)?.rpc ?? readClientConnection(scoped)?.rpc
+      const readCharterByWorkspace = async (workspacePath: string, signal: AbortSignal): Promise<CharterWorkspaceReadResult | null> => {
+        const rpc = liveCharterRpc()
+        if (rpc === undefined) return null
+        try {
+          const res = await rpc.call(COMPANY_CHARTER_RPC_CHANNEL, 'read', { workspacePath }, signal)
+          if (!res.ok) return null
+          return parseCharterBundleResult(res.value)
+        } catch (error) {
+          warnUnlessAbort('company:hq charter-rpc read', error)
+          return null
+        }
+      }
+      const saveCompanyIdentity = async (workspacePath: string, patch: CompanyIdentityPatch): Promise<SaveResult> => {
+        const rpc = liveCharterRpc()
+        if (rpc === undefined) return { ok: false, message: t('hq.charter.err.unavailable') }
+        try {
+          const res = await rpc.call(
+            COMPANY_CHARTER_RPC_CHANNEL,
+            'patch-identity',
+            { workspacePath, ...patch },
+          )
+          if (!res.ok) return { ok: false, message: formatCharterRpcError(t, res.error) }
+          return { ok: true }
+        } catch (error) {
+          warnUnlessAbort('company:hq charter-rpc patch-identity', error)
+          return { ok: false, message: t('hq.charter.err.unavailable') }
+        }
+      }
+      const savePolicyLine = async (workspacePath: string, input: PolicyLineCasPatch): Promise<SaveResult> => {
+        const rpc = liveCharterRpc()
+        if (rpc === undefined) return { ok: false, message: t('hq.charter.err.unavailable') }
+        try {
+          const res = await rpc.call(
+            COMPANY_CHARTER_RPC_CHANNEL,
+            'patch-policy',
+            { workspacePath, ...input },
+          )
+          if (!res.ok) return { ok: false, message: formatCharterRpcError(t, res.error) }
+          return { ok: true }
+        } catch (error) {
+          warnUnlessAbort('company:hq charter-rpc patch-policy', error)
+          return { ok: false, message: t('hq.charter.err.unavailable') }
+        }
+      }
       const returnToChat = (): void => { scoped.layout.selectPanel(null) }
       const rawPage = scoped.remote.session.page
       const pageHistory = typeof rawPage === 'function'
@@ -361,6 +502,11 @@ export function registerWaveS3Ux(ctx: ClientContext, deps: WaveS3Deps): WaveS3Ha
         readCatalog,
         readCompanyDoc,
         readPolicyLines,
+        ...(liveCharterRpc() === undefined ? {} : {
+          readCharterByWorkspace,
+          saveCompanyIdentity,
+          savePolicyLine,
+        }),
         listMotionDrafts: motionReaders.listDrafts,
         readMotionPreview: motionReaders.readFilePreview,
         readMotionFinalFull: motionReaders.readFinalFull,

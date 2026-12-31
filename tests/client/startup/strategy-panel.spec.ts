@@ -657,7 +657,7 @@ describe('StrategyButton', () => {
     }, true, zh)
     expect(tip).toContain(`做什么: ${zh['strategy.option.businessSoftware']}`)
     expect(tip).toContain(`怎么交付: ${zh['strategy.option.projectServices']}`)
-    expect(tip).toContain('参考资料（wiki）: /very/long/path/to/a/wiki/directory')
+    expect(tip).toContain(`${zh['strategy.field.wiki']}: /very/long/path/to/a/wiki/directory`)
     // 未知新增品类 id 自动原样回退，不破坏扩展性
     expect(renderBtn({ ...EMPTY_STARTUP_SETTINGS, productType: 'biotech-platform' }, true, zh)).toContain('策略：biotech-platform')
 

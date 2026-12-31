@@ -7,6 +7,7 @@ Status: implemented
 > Supersedes: 部分 notes/implemented/feature/2026-12-30-hq-whole-screen-ia.md（左栏四入口同住 sidebar.panellist 的排布决定与 960px 窄卡片整屏画布；12-30 的四独立 main、无 HQ 四页签、规矩归角色、待批归总部、公司盘作用域与 0 会话单按钮空态继续有效）
 
 > 2026-12-31；现行合同 = [`docs/contracts/client-ui.md`](../../../docs/contracts/client-ui.md)。
+> **2026-12-31 部分取代**：底牌与红线页命名、重复原文件动作、悬停隐身调整按钮与底部常展策略面板已被 [`2026-12-31-company-guardrails-collaboration-ux.md`](./2026-12-31-company-guardrails-collaboration-ux.md) 取代（正名「公司与红线」、收敛为页头页内预览抽屉、两级协作分组与角色页只读联动、策略降级折叠并新增 `/company-charter` 零会话直读与极窄 CAS 原位直改）；左栏热冷分层、档案室原位阅卷、总部直派与角色工位框架继续有效。
 
 ## 问题
 

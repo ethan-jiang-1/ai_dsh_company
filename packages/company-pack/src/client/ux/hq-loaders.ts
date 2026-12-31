@@ -8,10 +8,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import {
+  detectComplexPolicyLabels,
   parseCompanyCharter,
   parsePolicyLinesWithMeta,
   type PolicyLineSummary,
 } from '../../lib/company/charter-docs.ts'
+import { extractPolicyRawLines } from '../../lib/company/charter-edit.ts'
 import { emptyBounded } from '../../lib/shared/bounded.ts'
 import { type RoleInterfaceCard } from '../../lib/company/role-interface-card.ts'
 import {
@@ -105,13 +107,27 @@ const EMPTY_COLLABORATION_DATA: HqCollaborationData = {
   inboxProblem: null,
 }
 
+export interface CharterWorkspaceReadResult {
+  readonly companyRawText: string | null
+  readonly companyTruncated: boolean
+  readonly policyRawText: string | null
+  readonly policyTruncated: boolean
+}
+
 interface HqCharterData {
   readonly charter: ReturnType<typeof parseCompanyCharter>
   readonly policyLines: readonly PolicyLineSummary[]
   readonly policyFileTruncated: boolean
   readonly policyItemsTruncated: boolean
   readonly charterTruncated: boolean
+  readonly companyRawText: string | null
+  readonly policyRawText: string | null
+  readonly complexPolicyLabels: readonly string[]
+  readonly policyRawLines: Readonly<Record<string, string>>
 }
+
+const EMPTY_COMPLEX_LABELS: readonly string[] = []
+const EMPTY_POLICY_RAW_LINES: Readonly<Record<string, string>> = {}
 
 const EMPTY_CHARTER_DATA: HqCharterData = {
   charter: null,
@@ -119,6 +135,10 @@ const EMPTY_CHARTER_DATA: HqCharterData = {
   policyFileTruncated: false,
   policyItemsTruncated: false,
   charterTruncated: false,
+  companyRawText: null,
+  policyRawText: null,
+  complexPolicyLabels: EMPTY_COMPLEX_LABELS,
+  policyRawLines: EMPTY_POLICY_RAW_LINES,
 }
 
 function isSignalAborted(sig: { readonly aborted: boolean }): boolean {
@@ -270,23 +290,29 @@ export function useHqCollaborationData({
 
 export function useHqCharterData({
   primaryId,
+  workspacePath,
   charterScopeKey,
   section,
   focusTick = 0,
+  refreshNonce = 0,
   readCompanyDoc,
   readPolicyLines,
+  readCharterByWorkspace,
 }: {
   readonly primaryId: SessionId | undefined
+  readonly workspacePath?: string | undefined
   readonly charterScopeKey: string
   readonly section: string
   readonly focusTick?: number
+  readonly refreshNonce?: number
   readonly readCompanyDoc?: ((sessionId: SessionId, signal: AbortSignal) => Promise<WorkspaceTextRead>) | undefined
   readonly readPolicyLines?: ((sessionId: SessionId, signal: AbortSignal) => Promise<WorkspaceTextRead>) | undefined
+  readonly readCharterByWorkspace?: ((workspacePath: string, signal: AbortSignal) => Promise<CharterWorkspaceReadResult | null>) | undefined
 }): CharterLoadState {
   const [charterRefreshTick, setCharterRefreshTick] = useState(0)
 
   useEffect(() => {
-    if (section === 'overview' || section === 'strategy') {
+    if (section === 'overview' || section === 'strategy' || section === 'cultivation') {
       setCharterRefreshTick(v => v + 1)
     }
   }, [section])
@@ -295,8 +321,35 @@ export function useHqCharterData({
     if (focusTick > 0) setCharterRefreshTick(v => v + 1)
   }, [focusTick])
 
+  useEffect(() => {
+    if (refreshNonce > 0) setCharterRefreshTick(v => v + 1)
+  }, [refreshNonce])
+
   const loadCharter = useCallback(async (signal: AbortSignal): Promise<HqCharterData> => {
-    if (primaryId === undefined) return EMPTY_CHARTER_DATA
+    if (primaryId === undefined) {
+      if (workspacePath === undefined || workspacePath === '' || readCharterByWorkspace === undefined) {
+        return EMPTY_CHARTER_DATA
+      }
+      const direct = await readCharterByWorkspace(workspacePath, signal).catch((error: unknown) => {
+        warnUnlessAbort('company:hq charter-by-workspace', error)
+        return null
+      })
+      if (direct === null) return EMPTY_CHARTER_DATA
+      const parsedPolicy = direct.policyRawText !== null
+        ? parsePolicyLinesWithMeta(direct.policyRawText)
+        : emptyBounded<PolicyLineSummary>()
+      return {
+        charter: direct.companyRawText !== null ? parseCompanyCharter(direct.companyRawText) : null,
+        policyLines: parsedPolicy.items,
+        policyFileTruncated: direct.policyTruncated,
+        policyItemsTruncated: direct.policyRawText !== null && parsedPolicy.truncated,
+        charterTruncated: direct.companyTruncated,
+        companyRawText: direct.companyRawText,
+        policyRawText: direct.policyRawText,
+        complexPolicyLabels: direct.policyRawText !== null ? [...detectComplexPolicyLabels(direct.policyRawText)] : EMPTY_COMPLEX_LABELS,
+        policyRawLines: direct.policyRawText !== null ? extractPolicyRawLines(direct.policyRawText) : EMPTY_POLICY_RAW_LINES,
+      }
+    }
     const [companyRes, policyRes] = await Promise.all([
       readCompanyDoc !== undefined
         ? readCompanyDoc(primaryId, signal).catch((error: unknown) => {
@@ -318,12 +371,17 @@ export function useHqCharterData({
       policyFileTruncated: policyRes.ok && !policyRes.eof,
       policyItemsTruncated: policyRes.ok && parsedPolicy.truncated,
       charterTruncated: companyRes.ok && !companyRes.eof,
+      companyRawText: companyRes.ok ? companyRes.text : null,
+      policyRawText: policyRes.ok ? policyRes.text : null,
+      complexPolicyLabels: policyRes.ok ? [...detectComplexPolicyLabels(policyRes.text)] : EMPTY_COMPLEX_LABELS,
+      policyRawLines: policyRes.ok ? extractPolicyRawLines(policyRes.text) : EMPTY_POLICY_RAW_LINES,
     }
-  }, [primaryId, readCompanyDoc, readPolicyLines])
+  }, [primaryId, workspacePath, readCompanyDoc, readPolicyLines, readCharterByWorkspace])
 
   const loadState = useScopedAsyncLoad<HqCharterData>({
     scopeKey: charterScopeKey,
-    enabled: primaryId !== undefined && (readCompanyDoc !== undefined || readPolicyLines !== undefined),
+    enabled: (primaryId !== undefined && (readCompanyDoc !== undefined || readPolicyLines !== undefined))
+      || (primaryId === undefined && workspacePath !== undefined && workspacePath !== '' && readCharterByWorkspace !== undefined),
     fallbackData: EMPTY_CHARTER_DATA,
     refreshKey: charterRefreshTick,
     keepDataOnRefresh: true,

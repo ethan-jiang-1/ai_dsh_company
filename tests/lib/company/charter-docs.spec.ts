@@ -1,6 +1,9 @@
 /** V6.5 Slice 4：公司底牌、签字红线动态解析与跨盘未决计数纯函数单测（零硬编码政策数字）。 */
 import { describe, expect, it } from 'vitest'
 import {
+  classifyPolicyLine,
+  detectComplexPolicyLabels,
+  formatCharterBodyForDisplay,
   parseCompanyCharter,
   parsePolicyLinesWithMeta,
   summarizeCrossWorkspacePending,
@@ -205,5 +208,71 @@ describe('charter-docs · 公司底牌、红线摘要与跨工作区未决计数
       { 'cyc-a': { parentId: 'cyc-b' }, 'cyc-b': { parentId: 'cyc-a' } },
       '/ws/alpha',
     )).toEqual({ otherWorkspaces: 0, pendingCount: 0 })
+  })
+
+  it('classifyPolicyLine / detectComplexPolicyLabels / formatCharterBodyForDisplay：零注释协作分类、复杂多行条款识别与运维注释剥离', () => {
+    expect(classifyPolicyLine({
+      label: '毛利底线',
+      detail: '项目毛利 < 34% → CFO 不签字；需 CFO + CEO 双签（走 request_signoff）。',
+    })).toEqual({
+      gate: 'signoff',
+      roles: ['cfo', 'ceo'],
+      primaryRole: 'cfo',
+    })
+    expect(classifyPolicyLine({
+      label: '固定支出会签线',
+      detail: '新增固定支出 ≥ $650/月 → CFO 会签 + CEO 签（文件层会签，不发起 request_signoff）。',
+    })).toEqual({
+      gate: 'cosign',
+      roles: ['cfo', 'ceo'],
+      primaryRole: 'cfo',
+    })
+    expect(classifyPolicyLine({
+      label: 'Fixed-spend co-sign line',
+      detail: 'new fixed spend >= $650/month -> CFO co-sign + CEO sign (file-layer co-sign, no request_signoff).',
+    })).toEqual({
+      gate: 'cosign',
+      roles: ['cfo', 'ceo'],
+      primaryRole: 'cfo',
+    })
+    expect(classifyPolicyLine({
+      label: '基础设施预算',
+      detail: '云 $3,200/月（SRE 管控）。',
+    })).toEqual({
+      gate: 'guardrail',
+      roles: ['vp-eng'],
+      primaryRole: 'vp-eng',
+    })
+    expect(classifyPolicyLine({
+      label: '并行交付上限',
+      detail: '6 个并行项目（PMO 3 人）；超出即 COO 接不住。',
+    })).toEqual({
+      gate: 'guardrail',
+      roles: ['coo'],
+      primaryRole: 'coo',
+    })
+    expect(classifyPolicyLine({
+      label: '通用承诺线',
+      detail: '所有对外书面承诺均须留档。',
+    })).toEqual({
+      gate: 'guardrail',
+      roles: [],
+      primaryRole: 'ceo',
+    })
+
+    const multiLineDoc = [
+      '- **Parallel cap**: 6 active projects.',
+      '- **Service bonus**: quarterly review with SoD.',
+      '  - Operations submits delivery sheet.',
+      '  - Finance verifies margin.',
+    ].join('\n')
+    const complex = detectComplexPolicyLabels(multiLineDoc)
+    expect(complex.has('Service bonus')).toBe(true)
+    expect(complex.has('Parallel cap')).toBe(false)
+
+    const sampleOnlyNotes = '# 公司身份（部署配置——出厂样例）\n\n> 这是部署配置，不是产品源码（哈希判定）。'
+    expect(formatCharterBodyForDisplay(sampleOnlyNotes, true)).toBe('')
+    const customBody = '> 部署说明应隐藏\n\n我们是面向制造业的工业软件团队。'
+    expect(formatCharterBodyForDisplay(customBody, false)).toBe('我们是面向制造业的工业软件团队。')
   })
 })

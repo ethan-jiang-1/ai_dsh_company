@@ -1,11 +1,14 @@
 # settled_issues/ · 已有结论的问题（L0 热池）
 
-从 [`../../issues/`](../../issues/README.md) 迁入；结论与下游去向写在卡片顶部的 `> **结论/去向**` 块。本页独占本目录 L0 活卡索引（共 77 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- <stem>`。归档总枢见 [`../README.md`](../README.md)。
+从 [`../../issues/`](../../issues/README.md) 迁入；结论与下游去向写在卡片顶部的 `> **结论/去向**` 块。本页独占本目录 L0 活卡索引（共 80 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- <stem>`。归档总枢见 [`../README.md`](../README.md)。
 
 ## L0 热池清单（按日期倒序）
 
 | 日期 | 结论卡 | 状态 | 标题 |
 |---|---|---|---|
+| 2026-12-31 | [2026-12-31-company-guardrails-cas-edit-p1](2026-12-31-company-guardrails-cas-edit-p1.md) | 已结 | 推敲：公司与红线页极窄 CAS 就地直改与零会话直读（P1 · Host 写面切片） |
+| 2026-12-31 | [2026-12-31-company-guardrails-ux-p0](2026-12-31-company-guardrails-ux-p0.md) | 已结 | 推敲：公司与红线页协作分层重构、角色联动与交互去噪（P0 · 纯前端切片） |
+| 2026-12-31 | [2026-12-31-window-clickable-link-default](2026-12-31-window-clickable-link-default.md) | 已结 | 推敲：观察窗 READY URL 在浏览器对话中默认输出可点击链接 |
 | 2026-12-31 | [2026-12-31-hq-full-screen-ux](2026-12-31-hq-full-screen-ux.md) | 已结 | 总部整屏空间与左栏热冷重构：档案室归左下，四屏按整屏空间重排 |
 | 2026-12-30 | [2026-12-30-hq-whole-screen-ia](2026-12-30-hq-whole-screen-ia.md) | 已结 | 推敲：梦之队整屏信息架构：四个一级入口、规矩归角色、待批归总部 |
 | 2026-12-30 | [2026-12-30-full-ui-ux-surface-remediation](2026-12-30-full-ui-ux-surface-remediation.md) | 已结 | 推敲：全界面 UI/UX 缺陷清零、配合逻辑闭环与防回归门禁加固（Wave 1 → Wave 4） |

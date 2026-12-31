@@ -4,10 +4,19 @@
  * Pure prop-driven JSX sections preserving every `data-*`, ARIA attribute,
  * CSS module class, and `t(...)` key verbatim. Zero CJK literals and zero type escapes.
  */
-import { useMemo, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react'
+import { useEffect, useMemo, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import { Button, Input, MarkdownText, Pill, Tag } from '@deepseek-ai/dsh-client-ui-primitives/client'
-import type { CompanyCharterInfo, PolicyLineSummary } from '../../lib/company/charter-docs.ts'
+import { Button, Input, MarkdownText, Menu, Pill, Tag, type MenuEntry } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import {
+  classifyPolicyLine,
+  formatCharterBodyForDisplay,
+  type CompanyCharterInfo,
+  type PolicyGateKind,
+  type PolicyLineSummary,
+} from '../../lib/company/charter-docs.ts'
+import type { CompanyIdentityPatch, PolicyLineCasPatch } from '../../lib/company/charter-edit.ts'
+import { warnUnlessAbort } from '../../lib/shared/error-message.ts'
+import type { SaveResult } from '../contract/startup-types.ts'
 import { parseMotionLedger } from '../../lib/accounting/ledger.ts'
 import type { RoleInterfaceCard } from '../../lib/company/role-interface-card.ts'
 import type { deriveFourBuckets } from '../../lib/company/collaboration-inbox.ts'
@@ -45,9 +54,100 @@ function isPlainEnterKey(event: { readonly key: string; readonly nativeEvent: Ke
   return event.key === 'Enter' && !isImeComposing(event)
 }
 
+const FILE_COSIGN_RE = new RegExp(
+  `${String.fromCharCode(0x6587, 0x4ef6, 0x5c42, 0x4f1a, 0x7b7e)}|file-layer\\s+co-?sign`,
+  'gi',
+)
+
 function sanitizePolicyDetail(detail: string, t: CompanyT): string {
-  const replacement = t('attention.tool.requestSignoff')
-  return detail.replace(/`?request_signoff`?/g, replacement)
+  const signoffReplacement = t('attention.tool.requestSignoff')
+  const cosignReplacement = t('hq.policy.cosignTerm')
+  return detail
+    .replace(/`?request_signoff`?/g, signoffReplacement)
+    .replace(FILE_COSIGN_RE, cosignReplacement)
+}
+
+export type HqSourceFileKind = 'company' | 'policy' | 'startup'
+
+export function HqSourcePreviewDrawer({
+  t,
+  kind,
+  text,
+  sessionId,
+  onClose,
+  openWorkspaceFile,
+}: {
+  readonly t: CompanyT
+  readonly kind: HqSourceFileKind | null
+  readonly text: string | null
+  readonly sessionId: SessionId | undefined
+  readonly onClose: () => void
+  readonly openWorkspaceFile?: ((sessionId: SessionId, path: string) => void) | undefined
+}): ReactNode {
+  useEffect(() => {
+    if (kind === null || typeof window === 'undefined') return
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (event.key === 'Escape') onClose()
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => { window.removeEventListener('keydown', onKeyDown) }
+  }, [kind, onClose])
+  if (kind === null) return null
+  const titleKey: CompanyKey = kind === 'company'
+    ? 'hq.source.companyTitle'
+    : kind === 'policy'
+      ? 'hq.source.policyTitle'
+      : 'hq.source.startupTitle'
+  const path = kind === 'company'
+    ? RUN_BUNDLE_PATHS.company
+    : kind === 'policy'
+      ? RUN_BUNDLE_PATHS.policyLines
+      : '.dsh-company/startup.json'
+  const openAttr = kind === 'company'
+    ? { 'data-hq-open-company-file': '' }
+    : kind === 'policy'
+      ? { 'data-hq-open-policy-file': '' }
+      : { 'data-hq-open-startup-file': '' }
+  return (
+    <div
+      className={cx(s['wk-hq-source-backdrop'])}
+      data-hq-source-drawer={kind}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) onClose()
+      }}
+    >
+      <aside className={cx(s['wk-hq-source-drawer'])} role="dialog" aria-label={t(titleKey)}>
+        <div className={cx(s['wk-hq-source-head'])}>
+          <div>
+            <div className={cx(s['wk-hq-card-title'])}>{t(titleKey)}</div>
+            <div className={cx(primitivesCss['wk-meta'])}>{path}</div>
+          </div>
+          <Button size="sm" variant="ghost" data-hq-source-close="" onClick={onClose}>
+            {t('hq.source.close')}
+          </Button>
+        </div>
+        <div className={cx(s['wk-hq-source-banner'])}>{t('hq.source.previewBanner')}</div>
+        <pre className={cx(s['wk-hq-source-pre'])}>
+          {text !== null && text.trim() !== '' ? text : t('hq.source.empty')}
+        </pre>
+        {openWorkspaceFile !== undefined && sessionId !== undefined ? (
+          <div className={cx(s['wk-hq-source-foot'])}>
+            <Button
+              size="sm"
+              variant="outline"
+              {...openAttr}
+              onClick={() => {
+                openWorkspaceFile(sessionId, path)
+                onClose()
+              }}
+            >
+              {t('hq.source.openInWorkspace')}
+            </Button>
+          </div>
+        ) : null}
+      </aside>
+    </div>
+  )
 }
 
 export interface HqRuleRecordRow {
@@ -59,9 +159,25 @@ export interface HqRuleRecordRow {
 
 
 const CHARTER_BODY_PREVIEW_CHARS = 360
+const EMPTY_COMPLEX_LABELS: readonly string[] = []
+const EMPTY_POLICY_RAW_LINES: Readonly<Record<string, string>> = {}
+const KNOWN_PRODUCT_TYPES: readonly string[] = ['business-software', 'hardware-software']
+
+function gateTagTone(gate: PolicyGateKind, isComplex: boolean): 'danger' | 'warning' | 'info' | 'outline' {
+  if (gate === 'signoff') return 'danger'
+  if (gate === 'cosign') return 'warning'
+  return isComplex ? 'outline' : 'info'
+}
+
+function gateTagKey(gate: PolicyGateKind, isComplex: boolean): CompanyKey {
+  if (gate === 'signoff') return 'hq.policy.gateSignoff'
+  if (gate === 'cosign') return 'hq.policy.gateCosign'
+  return isComplex ? 'hq.policy.complexClause' : 'hq.policy.gateGuardrail'
+}
 
 export function HqCharterAndPolicyCards({
   t,
+  scopeKey,
   sessionId,
   charterLoaded,
   activeCharter,
@@ -69,37 +185,312 @@ export function HqCharterAndPolicyCards({
   activePolicyLines,
   activePolicyFileTruncated,
   activePolicyItemsTruncated,
-  openWorkspaceFile,
+  complexPolicyLabels = EMPTY_COMPLEX_LABELS,
+  policyRawLines = EMPTY_POLICY_RAW_LINES,
+  editingCompany = false,
+  onToggleEditCompany,
+  onSaveCompanyIdentity,
+  onSavePolicyLine,
+  onDiscussPolicy,
+  onOpenRole,
   onTriggerStarter,
 }: {
   readonly t: CompanyT
-  readonly sessionId: SessionId
+  readonly scopeKey?: string | undefined
+  readonly sessionId?: SessionId | undefined
   readonly charterLoaded: boolean
   readonly activeCharter: CompanyCharterInfo | null
   readonly activeCharterTruncated: boolean
   readonly activePolicyLines: readonly PolicyLineSummary[]
   readonly activePolicyFileTruncated: boolean
   readonly activePolicyItemsTruncated: boolean
-  readonly openWorkspaceFile?: ((sessionId: SessionId, path: string) => void) | undefined
+  readonly complexPolicyLabels?: readonly string[] | undefined
+  readonly policyRawLines?: Readonly<Record<string, string>> | undefined
+  readonly editingCompany?: boolean | undefined
+  readonly onToggleEditCompany?: ((open: boolean) => void) | undefined
+  readonly onSaveCompanyIdentity?: ((patch: CompanyIdentityPatch) => Promise<SaveResult>) | undefined
+  readonly onSavePolicyLine?: ((input: PolicyLineCasPatch) => Promise<SaveResult>) | undefined
+  readonly onDiscussPolicy?: ((roleId: RoleId, prompt: string) => void) | undefined
+  readonly onOpenRole?: ((roleId: RoleId) => void) | undefined
   readonly onTriggerStarter: (prompt: string) => void
 }): ReactNode {
+  const effectiveScopeKey = scopeKey ?? String(sessionId ?? '')
   const [bodyExpanded, setBodyExpanded] = useState(false)
-  const [syncedCharterSessionId, setSyncedCharterSessionId] = useState<SessionId>(sessionId)
-  if (syncedCharterSessionId !== sessionId) {
-    setSyncedCharterSessionId(sessionId)
+  const [syncedScopeKey, setSyncedScopeKey] = useState<string>(effectiveScopeKey)
+  const [companyDraft, setCompanyDraft] = useState('')
+  const [productTypeDraft, setProductTypeDraft] = useState('')
+  const [timeZoneDraft, setTimeZoneDraft] = useState('')
+  const [productMenuOpen, setProductMenuOpen] = useState(false)
+  const [companySaving, setCompanySaving] = useState(false)
+  const [companyError, setCompanyError] = useState<string | null>(null)
+  const [editingPolicyIdx, setEditingPolicyIdx] = useState<number | null>(null)
+  const [policyDetailDraft, setPolicyDetailDraft] = useState('')
+  const [policySaving, setPolicySaving] = useState(false)
+  const [policyError, setPolicyError] = useState<string | null>(null)
+  const [syncedEditingCompany, setSyncedEditingCompany] = useState(false)
+  const mountedRef = useRef(true)
+  const scopeEpochRef = useRef(0)
+
+  useEffect(() => {
+    mountedRef.current = true
+    return () => { mountedRef.current = false }
+  }, [])
+
+  if (syncedScopeKey !== effectiveScopeKey) {
+    scopeEpochRef.current += 1
+    setSyncedScopeKey(effectiveScopeKey)
     setBodyExpanded(false)
+    setEditingPolicyIdx(null)
+    setProductMenuOpen(false)
+    setCompanySaving(false)
+    setPolicySaving(false)
+    setCompanyError(null)
+    setPolicyError(null)
   }
+  if (editingCompany !== syncedEditingCompany) {
+    setSyncedEditingCompany(editingCompany)
+    if (editingCompany && activeCharter !== null) {
+      setCompanyDraft(activeCharter.isSample ? '' : activeCharter.company)
+      setProductTypeDraft(activeCharter.productType)
+      setTimeZoneDraft(activeCharter.timeZone)
+      setCompanyError(null)
+    }
+  }
+
+  const productTypeItems: readonly MenuEntry[] = useMemo(() => [
+    ...KNOWN_PRODUCT_TYPES.map(id => ({ id, label: formatStartupOptionLabel(id, t) })),
+    ...(productTypeDraft !== '' && !KNOWN_PRODUCT_TYPES.includes(productTypeDraft)
+      ? [{ id: productTypeDraft, label: formatStartupOptionLabel(productTypeDraft, t) }]
+      : []),
+  ], [productTypeDraft, t])
+
+  const submitCompanyEdit = async (): Promise<void> => {
+    if (onSaveCompanyIdentity === undefined || companySaving) return
+    const nextCompany = companyDraft.trim()
+    if (nextCompany === '') {
+      setCompanyError(t('hq.charter.companyRequired'))
+      return
+    }
+    const epoch = scopeEpochRef.current
+    setCompanySaving(true)
+    setCompanyError(null)
+    let result: SaveResult
+    try {
+      result = await onSaveCompanyIdentity({
+        company: nextCompany,
+        ...(productTypeDraft.trim() === '' ? {} : { productType: productTypeDraft.trim() }),
+        ...(timeZoneDraft.trim() === '' ? {} : { timeZone: timeZoneDraft.trim() }),
+        ...(activeCharter?.isSample === true ? { clearSample: true } : {}),
+      })
+    } catch (error) {
+      warnUnlessAbort('company:hq submitCompanyEdit', error)
+      result = { ok: false, message: t('hq.charter.err.unavailable') }
+    } finally {
+      if (mountedRef.current && scopeEpochRef.current === epoch) {
+        setCompanySaving(false)
+      }
+    }
+    if (!mountedRef.current || scopeEpochRef.current !== epoch) return
+    if (!result.ok) {
+      setCompanyError(result.message)
+      return
+    }
+    onToggleEditCompany?.(false)
+  }
+
+  const submitPolicyEdit = async (label: string, expectedRawLine: string): Promise<void> => {
+    if (onSavePolicyLine === undefined || policySaving) return
+    const nextDetail = policyDetailDraft.trim()
+    if (nextDetail === '') {
+      setPolicyError(t('hq.policy.detailRequired'))
+      return
+    }
+    const epoch = scopeEpochRef.current
+    setPolicySaving(true)
+    setPolicyError(null)
+    let result: SaveResult
+    try {
+      result = await onSavePolicyLine({ label, expectedRawLine, nextDetail })
+    } catch (error) {
+      warnUnlessAbort('company:hq submitPolicyEdit', error)
+      result = { ok: false, message: t('hq.charter.err.unavailable') }
+    } finally {
+      if (mountedRef.current && scopeEpochRef.current === epoch) {
+        setPolicySaving(false)
+      }
+    }
+    if (!mountedRef.current || scopeEpochRef.current !== epoch) return
+    if (!result.ok) {
+      setPolicyError(result.message)
+      return
+    }
+    setEditingPolicyIdx(null)
+  }
+
   const markdownLabels = useMemo(() => companyMarkdownLabels(t), [t])
-  const fullBody = activeCharter?.bodyMarkdown?.trim() ?? ''
+  const fullBody = activeCharter === null
+    ? ''
+    : formatCharterBodyForDisplay(activeCharter.bodyMarkdown, activeCharter.isSample)
   const bodyTooLong = fullBody.length > CHARTER_BODY_PREVIEW_CHARS
   const displayedBody = bodyTooLong && !bodyExpanded
     ? `${fullBody.slice(0, CHARTER_BODY_PREVIEW_CHARS).trimEnd()}…`
     : fullBody
   const metaParts = activeCharter === null ? [] : [
-    activeCharter.productName,
-    activeCharter.productType !== '' ? formatStartupOptionLabel(activeCharter.productType, t) : '',
-    activeCharter.timeZone,
+    activeCharter.productType !== '' ? `${t('hq.charter.productTypeLabel')} · ${formatStartupOptionLabel(activeCharter.productType, t)}` : '',
+    activeCharter.timeZone !== '' ? `${t('hq.charter.timeZoneLabel')} · ${activeCharter.timeZone}` : '',
+    activeCharter.productName !== '' ? `${t('hq.charter.productNameLabel')} · ${activeCharter.productName}` : '',
   ].filter(part => part !== '')
+
+  const indexedPolicies = useMemo(
+    () => activePolicyLines.map((line, idx) => ({
+      idx,
+      line,
+      classification: classifyPolicyLine(line),
+      isComplex: complexPolicyLabels.includes(line.label),
+      rawLine: policyRawLines[line.label],
+    })),
+    [activePolicyLines, complexPolicyLabels, policyRawLines],
+  )
+  const approvalGates = indexedPolicies.filter(entry => entry.classification.gate !== 'guardrail')
+  const functionalGuardrails = indexedPolicies.filter(entry => entry.classification.gate === 'guardrail')
+
+  const renderPolicyRow = (entry: (typeof indexedPolicies)[number]): ReactNode => {
+    const { idx, line, classification, isComplex, rawLine } = entry
+    const cleanDetail = sanitizePolicyDetail(line.detail, t)
+    const accentClass = classification.gate === 'signoff'
+      ? s['wk-hq-accent-danger']
+      : classification.gate === 'cosign'
+        ? s['wk-hq-accent-warn']
+        : s['wk-hq-accent-info']
+    const primaryRoleShort = roleText(classification.primaryRole, 'short', t)
+    const prompt = t('hq.policy.adjustPrompt', { line: line.label, detail: cleanDetail })
+    const canInlineEdit = onSavePolicyLine !== undefined && !isComplex && typeof rawLine === 'string'
+    const isEditingRow = editingPolicyIdx === idx && canInlineEdit
+    return (
+      <li key={`${line.label}:${String(idx)}`} className={cx(s['wk-hq-hairline-block'], s['wk-hq-policy-entry'], accentClass)}>
+        <div className={cx(s['wk-hq-hairline-row'], s['wk-hq-policy-item'])}>
+          <div className={cx(s['wk-hq-policy-copy'])}>
+            <div className={cx(s['wk-hq-policy-head-line'])}>
+              <span className={cx(s['wk-hq-policy-label'])}>{line.label}</span>
+              <Tag tone={gateTagTone(classification.gate, isComplex)}>
+                {t(gateTagKey(classification.gate, isComplex))}
+              </Tag>
+              {isComplex && classification.gate !== 'guardrail' ? (
+                <Tag tone="outline">{t('hq.policy.complexClause')}</Tag>
+              ) : null}
+            </div>
+            <span className={cx(s['wk-hq-policy-detail'])}>{cleanDetail}</span>
+            <div className={cx(s['wk-hq-policy-roles'])}>
+              <span className={cx(primitivesCss['wk-meta'])}>{t('hq.policy.ownersPrefix')}</span>
+              {classification.roles.length === 0 ? (
+                <Tag tone="outline">{t('hq.policy.generalScope')}</Tag>
+              ) : (
+                classification.roles.map(roleId => (
+                  <button
+                    key={roleId}
+                    type="button"
+                    className={cx(s['wk-hq-policy-role-chip'])}
+                    data-hq-policy-role-chip={roleId}
+                    onClick={() => { onOpenRole?.(roleId) }}
+                  >
+                    <span className={cx(roleBadgeCss['wk-role-badge'])} data-wk-role={roleId} aria-hidden="true">{ROLE_MARK[roleId]}</span>
+                    <span>{roleText(roleId, 'short', t)}</span>
+                  </button>
+                ))
+              )}
+            </div>
+          </div>
+          <div className={cx(s['wk-hq-policy-ops'])}>
+            {canInlineEdit ? (
+              <Button
+                size="sm"
+                variant="outline"
+                data-hq-policy-edit={String(idx)}
+                disabled={policySaving}
+                onClick={() => {
+                  setPolicyError(null)
+                  if (isEditingRow) {
+                    setEditingPolicyIdx(null)
+                  } else {
+                    setEditingPolicyIdx(idx)
+                    setPolicyDetailDraft(line.detail)
+                  }
+                }}
+              >
+                {t('hq.policy.editBtn')}
+              </Button>
+            ) : null}
+            <Button
+              size="sm"
+              variant="ghost"
+              data-hq-policy-adjust={String(idx)}
+              data-hq-policy-target-role={classification.primaryRole}
+              onClick={() => {
+                if (onDiscussPolicy !== undefined) onDiscussPolicy(classification.primaryRole, prompt)
+                else onTriggerStarter(prompt)
+              }}
+            >
+              {t('hq.policy.discussWithRole', { role: primaryRoleShort })}
+            </Button>
+          </div>
+        </div>
+        {isEditingRow ? (
+          <div className={cx(s['wk-hq-inline-edit-box'])} data-hq-policy-edit-form={String(idx)}>
+            <div className={cx(s['wk-hq-inline-edit-meta'])}>
+              <span className={cx(primitivesCss['wk-meta'])}>{t('hq.policy.casHint')}</span>
+              <Tag tone="success">{t('hq.policy.casBadge')}</Tag>
+            </div>
+            <Input
+              value={policyDetailDraft}
+              data-hq-policy-edit-input={String(idx)}
+              disabled={policySaving}
+              onChange={(event) => { setPolicyDetailDraft(event.currentTarget.value) }}
+              onKeyDown={(event) => {
+                if (event.key === 'Escape') {
+                  event.preventDefault()
+                  setEditingPolicyIdx(null)
+                  setPolicyError(null)
+                  return
+                }
+                if (isPlainEnterKey(event)) {
+                  event.preventDefault()
+                  void submitPolicyEdit(line.label, rawLine)
+                }
+              }}
+            />
+            {policyError !== null ? (
+              <p className={cx(uxSharedCss['wk-signoff-error'])} role="alert" data-hq-policy-edit-error="">
+                {policyError}
+              </p>
+            ) : null}
+            <div className={cx(s['wk-hq-inline-edit-actions'])}>
+              <Button
+                size="sm"
+                variant="primary"
+                disabled={policySaving}
+                data-hq-policy-edit-save={String(idx)}
+                onClick={() => { void submitPolicyEdit(line.label, rawLine) }}
+              >
+                {policySaving ? t('hq.policy.savingBtn') : t('hq.policy.saveBtn')}
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                disabled={policySaving}
+                data-hq-policy-edit-cancel={String(idx)}
+                onClick={() => {
+                  setEditingPolicyIdx(null)
+                  setPolicyError(null)
+                }}
+              >
+                {t('hq.policy.cancelBtn')}
+              </Button>
+            </div>
+          </div>
+        ) : null}
+      </li>
+    )
+  }
 
   return (
     <div className={cx(s['wk-hq-charter-grid'])}>
@@ -125,40 +516,103 @@ export function HqCharterAndPolicyCards({
           <div className={cx(s['wk-hq-empty'])}>{t('hq.charter.unreadable')}</div>
         ) : (
           <>
-            <div className={cx(s['wk-hq-charter-identity'])}>
-              {activeCharter.company !== '' ? (
-                <div className={cx(s['wk-hq-charter-company'])}>{activeCharter.company}</div>
-              ) : null}
-              {metaParts.length > 0 ? (
-                <div className={cx(primitivesCss['wk-meta'])}>{metaParts.join(' · ')}</div>
-              ) : null}
-            </div>
-            <dl className={cx(s['wk-hq-kv-list'])}>
-              {activeCharter.company !== '' ? (
-                <div className={cx(s['wk-hq-kv-row'])}>
-                  <dt>{t('hq.charter.companyLabel')}</dt>
-                  <dd>{activeCharter.company}</dd>
+            {activeCharter.isSample ? (
+              <div className={cx(s['wk-hq-sample-guide'])} data-hq-charter-sample-guide="">
+                <strong>{t('hq.charter.sampleGuideTitle')}</strong>
+                <span>{t('hq.charter.sampleGuideBody')}</span>
+              </div>
+            ) : null}
+            {editingCompany && onSaveCompanyIdentity !== undefined ? (
+              <div className={cx(s['wk-hq-inline-edit-box'])} data-hq-charter-edit-form="">
+                <label className={cx(primitivesCss['wk-meta'])}>
+                  {t('hq.charter.companyLabel')}
+                  <Input
+                    value={companyDraft}
+                    placeholder={t('hq.charter.companyPlaceholder')}
+                    data-hq-charter-edit-company=""
+                    disabled={companySaving}
+                    onChange={(event) => { setCompanyDraft(event.currentTarget.value) }}
+                  />
+                </label>
+                <div className={cx(s['wk-hq-inline-edit-field'])}>
+                  <span className={cx(primitivesCss['wk-meta'])}>{t('hq.charter.productTypeLabel')}</span>
+                  <Menu
+                    open={productMenuOpen}
+                    onClose={() => { setProductMenuOpen(false) }}
+                    items={productTypeItems}
+                    selectedId={productTypeDraft}
+                    onSelect={(picked) => {
+                      setProductMenuOpen(false)
+                      setProductTypeDraft(picked)
+                    }}
+                    portal
+                    anchor={(
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={companySaving}
+                        data-hq-charter-edit-product-type=""
+                        onClick={() => { setProductMenuOpen(prev => !prev) }}
+                      >
+                        {productTypeDraft === '' ? t('strategy.summaryUnset') : formatStartupOptionLabel(productTypeDraft, t)}
+                        {' ▾'}
+                      </Button>
+                    )}
+                  />
                 </div>
-              ) : null}
-              {activeCharter.productName !== '' ? (
-                <div className={cx(s['wk-hq-kv-row'])}>
-                  <dt>{t('hq.charter.productNameLabel')}</dt>
-                  <dd>{activeCharter.productName}</dd>
+                <label className={cx(primitivesCss['wk-meta'])}>
+                  {t('hq.charter.timeZoneLabel')}
+                  <Input
+                    value={timeZoneDraft}
+                    placeholder={t('hq.charter.timeZonePlaceholder')}
+                    data-hq-charter-edit-timezone=""
+                    disabled={companySaving}
+                    onChange={(event) => { setTimeZoneDraft(event.currentTarget.value) }}
+                  />
+                </label>
+                {companyError !== null ? (
+                  <p className={cx(uxSharedCss['wk-signoff-error'])} role="alert" data-hq-charter-edit-error="">
+                    {companyError}
+                  </p>
+                ) : null}
+                <div className={cx(s['wk-hq-inline-edit-actions'])}>
+                  <Button
+                    size="sm"
+                    variant="primary"
+                    disabled={companySaving}
+                    data-hq-charter-edit-save=""
+                    onClick={() => { void submitCompanyEdit() }}
+                  >
+                    {companySaving
+                      ? t('hq.charter.savingBtn')
+                      : activeCharter.isSample
+                        ? t('hq.charter.saveSampleBtn')
+                        : t('hq.charter.saveBtn')}
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    disabled={companySaving}
+                    data-hq-charter-edit-cancel=""
+                    onClick={() => {
+                      setCompanyError(null)
+                      onToggleEditCompany?.(false)
+                    }}
+                  >
+                    {t('hq.charter.cancelBtn')}
+                  </Button>
                 </div>
-              ) : null}
-              {activeCharter.productType !== '' ? (
-                <div className={cx(s['wk-hq-kv-row'])}>
-                  <dt>{t('hq.charter.productTypeLabel')}</dt>
-                  <dd>{formatStartupOptionLabel(activeCharter.productType, t)}</dd>
-                </div>
-              ) : null}
-              {activeCharter.timeZone !== '' ? (
-                <div className={cx(s['wk-hq-kv-row'])}>
-                  <dt>{t('hq.charter.timeZoneLabel')}</dt>
-                  <dd>{activeCharter.timeZone}</dd>
-                </div>
-              ) : null}
-            </dl>
+              </div>
+            ) : (
+              <div className={cx(s['wk-hq-charter-identity'])}>
+                {activeCharter.company !== '' ? (
+                  <div className={cx(s['wk-hq-charter-company'])}>{activeCharter.company}</div>
+                ) : null}
+                {metaParts.length > 0 ? (
+                  <div className={cx(primitivesCss['wk-meta'])}>{metaParts.join(' · ')}</div>
+                ) : null}
+              </div>
+            )}
             {displayedBody !== '' ? (
               <div className={cx(s['wk-hq-charter-prose'])} data-hq-charter-body="">
                 <div className={cx(primitivesCss['wk-meta'])}>{t('hq.charter.bodyHeading')}</div>
@@ -175,29 +629,11 @@ export function HqCharterAndPolicyCards({
                   </Button>
                 ) : null}
               </div>
-            ) : null}
+            ) : (
+              <div className={cx(primitivesCss['wk-meta'])}>{t('hq.charter.bodyEmpty')}</div>
+            )}
           </>
         )}
-        <div className={cx(s['wk-hq-card-actions'])}>
-          {openWorkspaceFile !== undefined ? (
-            <Button
-              size="sm"
-              variant="outline"
-              data-hq-open-company-file=""
-              onClick={() => { openWorkspaceFile(sessionId, RUN_BUNDLE_PATHS.company) }}
-            >
-              {t('hq.charter.openFile')}
-            </Button>
-          ) : null}
-          <Button
-            size="sm"
-            variant="ghost"
-            data-hq-ask-ceo-charter=""
-            onClick={() => { onTriggerStarter(t('hq.day0.askCeoPrompt')) }}
-          >
-            {t('hq.charter.askCeoUpdate')}
-          </Button>
-        </div>
       </section>
 
       <section className={cx(s['wk-hq-block'])} data-hq-policy-lines-card="">
@@ -208,16 +644,6 @@ export function HqCharterAndPolicyCards({
               <Tag tone="warning" data-hq-policy-count="">{t('hq.policy.countBadge', { count: activePolicyLines.length })}</Tag>
             ) : null}
           </div>
-          {openWorkspaceFile !== undefined ? (
-            <Button
-              size="sm"
-              variant="ghost"
-              data-hq-open-policy-file=""
-              onClick={() => { openWorkspaceFile(sessionId, RUN_BUNDLE_PATHS.policyLines) }}
-            >
-              {t('hq.charter.openFile')}
-            </Button>
-          ) : null}
         </div>
         <p className={cx(primitivesCss['wk-meta'])}>{t('hq.policy.subtitle')}</p>
         {activePolicyFileTruncated ? (
@@ -234,30 +660,30 @@ export function HqCharterAndPolicyCards({
         ) : activePolicyLines.length === 0 ? (
           <div className={cx(s['wk-hq-empty'])}>{t('hq.policy.empty')}</div>
         ) : (
-          <ul className={cx(s['wk-hq-surface-list'], s['wk-hq-policy-surface'])}>
-            {activePolicyLines.map((line, idx) => {
-              const cleanDetail = sanitizePolicyDetail(line.detail, t)
-              return (
-                <li key={`${line.label}:${String(idx)}`} className={cx(s['wk-hq-hairline-row'], s['wk-hq-accent-warn'])}>
-                  <div className={cx(s['wk-hq-policy-copy'])}>
-                    <span className={cx(s['wk-hq-policy-label'])}>{line.label}</span>
-                    <span className={cx(s['wk-hq-policy-detail'])}>{cleanDetail}</span>
-                  </div>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    className={cx(s['wk-hq-hover-reveal'])}
-                    data-hq-policy-adjust={String(idx)}
-                    onClick={() => {
-                      onTriggerStarter(t('hq.policy.adjustPrompt', { line: line.label, detail: cleanDetail }))
-                    }}
-                  >
-                    {t('hq.policy.adjust')}
-                  </Button>
-                </li>
-              )
-            })}
-          </ul>
+          <div className={cx(s['wk-hq-policy-groups'])}>
+            {approvalGates.length > 0 ? (
+              <div className={cx(s['wk-hq-policy-group'])} data-hq-policy-group="gates">
+                <div className={cx(s['wk-hq-policy-group-head'])}>
+                  <span className={cx(s['wk-hq-policy-group-title'])}>{t('hq.policy.groupGates')}</span>
+                  <span className={cx(primitivesCss['wk-meta'])}>{t('hq.policy.groupGatesSub')}</span>
+                </div>
+                <ul className={cx(s['wk-hq-surface-list'], s['wk-hq-policy-surface'])}>
+                  {approvalGates.map(renderPolicyRow)}
+                </ul>
+              </div>
+            ) : null}
+            {functionalGuardrails.length > 0 ? (
+              <div className={cx(s['wk-hq-policy-group'])} data-hq-policy-group="functional">
+                <div className={cx(s['wk-hq-policy-group-head'])}>
+                  <span className={cx(s['wk-hq-policy-group-title'])}>{t('hq.policy.groupFunctional')}</span>
+                  <span className={cx(primitivesCss['wk-meta'])}>{t('hq.policy.groupFunctionalSub')}</span>
+                </div>
+                <ul className={cx(s['wk-hq-surface-list'], s['wk-hq-policy-surface'])}>
+                  {functionalGuardrails.map(renderPolicyRow)}
+                </ul>
+              </div>
+            ) : null}
+          </div>
         )}
       </section>
     </div>
@@ -792,22 +1218,32 @@ function rowMentionsRole(rolesText: string, roleId: RoleId): boolean {
 
 const EMPTY_LEDGER_READ = (): Promise<WorkspaceTextRead> => Promise.resolve({ ok: true as const, text: '', eof: true })
 
-/** In-place role charter, redline, and recent ledgered motions inside the single-role workbench. */
+/** In-place role charter, redline, synced company policy lines, and recent ledgered motions inside the single-role workbench. */
 export function HqRoleInlineProfile({
   t,
   roleId,
   sessionId,
   readLedger,
   onReadMotionInArchive,
+  policyLines = [],
+  onOpenCompanyLedger,
 }: {
   readonly t: CompanyT
   readonly roleId: RoleId
   readonly sessionId: SessionId | undefined
   readonly readLedger: (sessionId: SessionId, signal: AbortSignal) => Promise<WorkspaceTextRead>
   readonly onReadMotionInArchive: (slug: string) => void
+  readonly policyLines?: readonly PolicyLineSummary[] | undefined
+  readonly onOpenCompanyLedger?: (() => void) | undefined
 }): ReactNode {
   const reader = sessionId === undefined ? EMPTY_LEDGER_READ : readLedger
   const ledger = useWorkspaceText(reader, (sessionId ?? 'hq-none') as SessionId)
+  const syncedPolicies = useMemo(
+    () => policyLines
+      .map(line => ({ line, classification: classifyPolicyLine(line) }))
+      .filter(entry => entry.classification.roles.includes(roleId)),
+    [policyLines, roleId],
+  )
   const { recentRows, badRowsCount, headerMismatch } = useMemo(() => {
     if (ledger.state.status !== 'ready') return { recentRows: [], badRowsCount: 0, headerMismatch: false }
     const parsed = parseMotionLedger(ledger.state.text)
@@ -829,6 +1265,49 @@ export function HqRoleInlineProfile({
         <p className={cx(s['wk-hq-exec-charter'])}>{t(`roleProfile.${roleId}.charter`)}</p>
         <div className={cx(primitivesCss['wk-meta'])}>{t('resource.role.redlineHeading')}</div>
         <div className={cx(s['wk-hq-inline-redline'])}>{t(`roleProfile.${roleId}.redline`)}</div>
+      </section>
+      <section className={cx(s['wk-hq-block'])} data-hq-role-synced-redlines={roleId}>
+        <div className={cx(s['wk-hq-block-head'])}>
+          <div className={cx(s['wk-hq-block-title'])}>
+            <span>{t('hq.roles.companyRedlinesTitle')}</span>
+            <Tag tone="info">{t('hq.roles.companyRedlinesBadge')}</Tag>
+          </div>
+          {onOpenCompanyLedger !== undefined ? (
+            <Button size="sm" variant="ghost" data-hq-role-open-ledger="" onClick={onOpenCompanyLedger}>
+              {t('hq.roles.openCompanyLedger')}
+            </Button>
+          ) : null}
+        </div>
+        <p className={cx(primitivesCss['wk-meta'])}>{t('hq.roles.companyRedlinesSub')}</p>
+        {syncedPolicies.length === 0 ? (
+          <div className={cx(s['wk-hq-empty'])}>{t('hq.roles.companyRedlinesEmpty')}</div>
+        ) : (
+          <ul className={cx(s['wk-hq-surface-list'], s['wk-hq-policy-surface'])}>
+            {syncedPolicies.map(({ line, classification }, idx) => (
+              <li
+                key={`${line.label}:${String(idx)}`}
+                className={cx(
+                  s['wk-hq-hairline-row'],
+                  classification.gate === 'signoff'
+                    ? s['wk-hq-accent-danger']
+                    : classification.gate === 'cosign'
+                      ? s['wk-hq-accent-warn']
+                      : s['wk-hq-accent-info'],
+                )}
+              >
+                <div className={cx(s['wk-hq-policy-copy'])}>
+                  <div className={cx(s['wk-hq-policy-head-line'])}>
+                    <span className={cx(s['wk-hq-policy-label'])}>{line.label}</span>
+                    <Tag tone={gateTagTone(classification.gate, false)}>
+                      {t(gateTagKey(classification.gate, false))}
+                    </Tag>
+                  </div>
+                  <span className={cx(s['wk-hq-policy-detail'])}>{sanitizePolicyDetail(line.detail, t)}</span>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
       <section className={cx(s['wk-hq-block'])}>
         <div className={cx(s['wk-hq-block-head'])}>

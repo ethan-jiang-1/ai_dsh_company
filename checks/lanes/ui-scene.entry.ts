@@ -1247,7 +1247,7 @@ async function runSeededPlaywrightSubcheck(
         return text.includes('出厂示例') || text.includes('Factory sample')
       }, 10_000, 150)
       if (!day0BannerOk) failures.push('seeded-day0-banner(BUG-592): HQ 未亮起 Day 0 出厂示例横幅')
-      const charterTab = seededPage.getByRole('button', { name: /^(底牌与红线|Charter & Redlines)$/i }).first()
+      const charterTab = seededPage.getByRole('button', { name: /^(公司与红线|Company & Redlines)$/i }).first()
       await waitUntil(async () => (await charterTab.count()) > 0, 8_000, 150)
       if (await charterTab.count() > 0) {
         await charterTab.click({ timeout: 5_000 })
@@ -1270,7 +1270,7 @@ async function runSeededPlaywrightSubcheck(
       if (LANG === 'en') {
         // 2026-12-09：HQ 页签名随「要务 / 决策与成品」改名（见 CHANGELOG-of-UI: hq-tab-vocabulary Note），
         // 且找不到页签不再静默 continue——否则改名后 EN 清洁度会悄悄少抓两个 HQ 视图而全绿（BUG-641 回退）。
-        for (const space of ['Dream Team HQ', 'Archive', 'Company Roles', 'Charter & Redlines']) {
+        for (const space of ['Dream Team HQ', 'Archive', 'Company Roles', 'Company & Redlines']) {
           const inSpace = seededPage.getByRole('button', { name: new RegExp('^' + space.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$', 'i') }).first()
           if (await inSpace.count() === 0) {
             failures.push(`seeded-en-hq-entries(BUG-641): 找不到英文入口「${space}」`)

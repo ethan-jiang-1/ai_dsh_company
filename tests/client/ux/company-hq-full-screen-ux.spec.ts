@@ -14,6 +14,7 @@ import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { RoleId } from '../../../packages/company-pack/src/lib/shared/role-copy.ts'
 import { en, zh } from '../../../packages/company-pack/src/client/locales.ts'
 import { parseCompanyCharter } from '../../../packages/company-pack/src/lib/company/charter-docs.ts'
+import { EMPTY_STARTUP_OPTIONS, EMPTY_STARTUP_SETTINGS } from '../../../packages/company-pack/src/lib/startup/startup-settings.ts'
 import { createStartupStore } from '../../../packages/company-pack/src/client/contract/startup-store.ts'
 import { createDeliverablesFocusStore } from '../../../packages/company-pack/src/client/contract/deliverables-focus-store.ts'
 import { createAttentionRegistry } from '../../../packages/company-pack/src/client/contract/attention-registry.ts'
@@ -594,7 +595,42 @@ describe('Review 02 · Full-screen HQ UX & bottom-left Archive', () => {
       expect(startStarterMotion.mock.calls[0]?.[0]).toBe('ceo')
       expect(startStarterMotion.mock.calls[0]?.[1]).toContain('Escalate any external commitment above monthly cap')
 
+      // Engineering policy routes to vp-eng rather than CEO.
+      const engAdjustBtn = host.querySelector('[data-hq-policy-adjust="1"]') as HTMLButtonElement
+      expect(engAdjustBtn?.getAttribute('data-hq-policy-target-role')).toBe('vp-eng')
+      await act(async () => { engAdjustBtn.click() })
+      expect(startStarterMotion.mock.calls[1]?.[0]).toBe('vp-eng')
+
+      // Role chip on policy line jumps to Company Roles workbench and projects synced redlines read-only.
+      const vpEngChip = host.querySelector('[data-hq-policy-role-chip="vp-eng"]') as HTMLButtonElement
+      expect(vpEngChip).not.toBeNull()
+
+      // Bottom workspace override drawer defaults collapsed, preloads startup.json, and expands StrategyPanel on click.
+      const strategyToggle = host.querySelector('[data-hq-strategy-toggle]') as HTMLButtonElement
+      expect(strategyToggle).not.toBeNull()
+      expect(host.querySelector('[data-strategy-rows]')).toBeNull()
+      await act(async () => { strategyToggle.click() })
       expect(host.querySelector('[data-strategy-rows]')).not.toBeNull()
+
+      // Clicking role chip navigates to Company Roles detail and renders read-only synced company redlines.
+      await act(async () => { vpEngChip.click() })
+      await render({
+        t: makeT(zh),
+        startStarterMotion,
+        readCompanyDoc: vi.fn(async () => ({ ok: true as const, text: fullCharterText, eof: true })),
+        readPolicyLines: vi.fn(async () => ({ ok: true as const, text: policiesText, eof: true })),
+      })
+      expect(hqStore.store.getSnapshot()).toBe('cultivation')
+      expect(hqStore.cultivationRole.getSnapshot()).toBe('vp-eng')
+      const profileTab = host.querySelector('[data-hq-role-detail-tab="profile"]') as HTMLButtonElement
+      expect(profileTab).not.toBeNull()
+      await act(async () => { profileTab.click() })
+      const syncedRedlines = host.querySelector('[data-hq-role-synced-redlines]')
+      expect(syncedRedlines).not.toBeNull()
+      expect(syncedRedlines?.textContent).toContain('Schema Review')
+
+      // Verify single-source cleanliness: roleProfile.vp-sales.redline has no hardcoded discount figure.
+      expect(zh['roleProfile.vp-sales.redline']).not.toMatch(/9\s*折/)
 
       // Verify English locale cleanliness on all four surfaces with zero CJK leakage.
       for (const sec of ['overview', 'ledger', 'cultivation', 'strategy'] as const) {
@@ -607,6 +643,160 @@ describe('Review 02 · Full-screen HQ UX & bottom-left Archive', () => {
         })
         expect(host.textContent, `CJK leaked in EN view ${sec}`).not.toMatch(/[\u3400-\u9fff]/u)
       }
+    } finally {
+      await act(async () => { root.unmount() })
+      host.remove()
+    }
+  })
+
+  it('P1：行内编辑公司标量、单行 CAS 红线改数与复杂多行条款安全退化', async () => {
+    const hqStore = createHqSectionStore()
+    hqStore.select('strategy')
+    const saveCompanyIdentity = vi.fn(async () => ({ ok: true as const }))
+    const savePolicyLine = vi.fn(async () => ({ ok: true as const }))
+    const sampleCharter = '---\ncompany: Sample Co\nproductName: Dream Team\nproductType: business-software\nsample: true\n---\n> Deployment note.'
+    const policyText = [
+      '- **Parallel cap**: 8 active projects.',
+      '- **Service bonus**: quarterly review.',
+      '  - Nested SoD step.',
+    ].join('\n')
+    const { host, root } = await mountPage(hqStore, {
+      saveCompanyIdentity,
+      savePolicyLine,
+      readCompanyDoc: vi.fn(async () => ({ ok: true as const, text: sampleCharter, eof: true })),
+      readPolicyLines: vi.fn(async () => ({ ok: true as const, text: policyText, eof: true })),
+    })
+    try {
+      // Inline company identity edit
+      const editToggle = host.querySelector('[data-hq-charter-edit-toggle]') as HTMLButtonElement
+      expect(editToggle).not.toBeNull()
+      await act(async () => { editToggle.click() })
+      const companyInput = host.querySelector('[data-hq-charter-edit-company]') as HTMLInputElement
+      expect(companyInput).not.toBeNull()
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(companyInput, 'Nova Co')
+        companyInput.dispatchEvent(new Event('input', { bubbles: true }))
+      })
+      const saveCompanyBtn = host.querySelector('[data-hq-charter-edit-save]') as HTMLButtonElement
+      await act(async () => { saveCompanyBtn.click(); await Promise.resolve() })
+      expect(saveCompanyIdentity).toHaveBeenCalledWith('/ws/studio', expect.objectContaining({
+        company: 'Nova Co',
+        clearSample: true,
+      }))
+
+      // Single-line policy supports inline CAS edit; complex multi-line policy hides edit button.
+      const policyEditBtn = host.querySelector('[data-hq-policy-edit="0"]') as HTMLButtonElement
+      expect(policyEditBtn).not.toBeNull()
+      expect(host.querySelector('[data-hq-policy-edit="1"]')).toBeNull()
+      await act(async () => { policyEditBtn.click() })
+      const policyInput = host.querySelector('[data-hq-policy-edit-input="0"]') as HTMLInputElement
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(policyInput, '5 active projects.')
+        policyInput.dispatchEvent(new Event('input', { bubbles: true }))
+      })
+      const policySaveBtn = host.querySelector('[data-hq-policy-edit-save="0"]') as HTMLButtonElement
+      await act(async () => { policySaveBtn.click(); await Promise.resolve() })
+      expect(savePolicyLine).toHaveBeenCalledWith('/ws/studio', {
+        label: 'Parallel cap',
+        expectedRawLine: '- **Parallel cap**: 8 active projects.',
+        nextDetail: '5 active projects.',
+      })
+    } finally {
+      await act(async () => { root.unmount() })
+      host.remove()
+    }
+  })
+
+  it('P1：零会话时经 workspace RPC 直读并展示公司与红线，不吃零会话闭门羹', async () => {
+    const hqStore = createHqSectionStore()
+    hqStore.select('strategy')
+    const emptySessions = { byId: {}, projectionsBySession: {} }
+    const readCharterByWorkspace = vi.fn(async () => ({
+      companyRawText: '---\ncompany: Orion Tech\nproductName: Dream Team\nproductType: business-software\n---\nEnterprise platform.',
+      companyTruncated: false,
+      policyRawText: '- **Margin floor**: margin < 32% requires CFO + CEO request_signoff.',
+      policyTruncated: false,
+    }))
+    const saveCompanyIdentity = vi.fn(async () => ({ ok: true as const }))
+    const workspacesSnap = { items: [{ workspaceId: 'ws-orion', path: '/ws/orion', title: 'orion' }] }
+    const { host, root } = await mountPage(hqStore, {
+      useSessions: <S>(sel: (v: typeof emptySessions) => S) => sel(emptySessions),
+      useWorkspaces: <S>(sel: (v: typeof workspacesSnap) => S) => sel(workspacesSnap),
+      readCharterByWorkspace,
+      saveCompanyIdentity,
+    })
+    try {
+      expect(readCharterByWorkspace).toHaveBeenCalledWith('/ws/orion', expect.any(AbortSignal))
+      expect(host.textContent).toContain('Orion Tech')
+      expect(host.textContent).toContain('Margin floor')
+      expect(host.textContent).toContain(zh['hq.charter.zeroSessionNote'])
+      expect(host.querySelector('[data-hq-charter-edit-toggle]')).not.toBeNull()
+    } finally {
+      await act(async () => { root.unmount() })
+      host.remove()
+    }
+  })
+
+  it('P1 健壮性：传输异常自动解锁编辑态、折叠态主动预读 startup.json、预览抽屉响应 Escape', async () => {
+    const hqStore = createHqSectionStore()
+    hqStore.select('strategy')
+    const startupStore = createStartupStore()
+    const loadStartup = vi.fn(async (sid: SessionId) => {
+      startupStore.set({
+        loaded: true,
+        settings: { ...EMPTY_STARTUP_SETTINGS, productType: 'hardware-software', deliveryMode: null, wiki: 'docs/wiki' },
+        options: {
+          ...EMPTY_STARTUP_OPTIONS,
+          productTypes: ['business-software', 'hardware-software'],
+          deliveryModes: [],
+        },
+        optionsProblem: null,
+      }, sid)
+    })
+    const saveCompanyIdentity = vi.fn(async () => { throw new Error('network dropped') })
+    const savePolicyLine = vi.fn(async () => { throw new Error('network dropped') })
+    const sampleCharter = '---\ncompany: Orion Tech\nproductName: Dream Team\nproductType: business-software\n---\nBody.'
+    const policyText = '- **Parallel cap**: 6 active projects.'
+    const { host, root } = await mountPage(hqStore, {
+      startupStore,
+      loadStartup,
+      saveCompanyIdentity,
+      savePolicyLine,
+      readCompanyDoc: vi.fn(async () => ({ ok: true as const, text: sampleCharter, eof: true })),
+      readPolicyLines: vi.fn(async () => ({ ok: true as const, text: policyText, eof: true })),
+    })
+    try {
+      // Cold visit to strategy triggers loadStartup even while drawer stays collapsed.
+      expect(loadStartup).toHaveBeenCalledWith('lead-1', expect.any(AbortSignal))
+      expect(host.textContent).toContain('docs/wiki')
+
+      // Rejected saveCompanyIdentity unlocks inputs/buttons and renders error alert.
+      const editToggle = host.querySelector('[data-hq-charter-edit-toggle]') as HTMLButtonElement
+      await act(async () => { editToggle.click() })
+      const saveBtn = host.querySelector('[data-hq-charter-edit-save]') as HTMLButtonElement
+      await act(async () => { saveBtn.click(); await Promise.resolve() })
+      expect(saveBtn.disabled).toBe(false)
+      expect(host.querySelector('[data-hq-charter-edit-error]')?.textContent).toBe(zh['hq.charter.err.unavailable'])
+
+      // Rejected savePolicyLine unlocks policy editor and renders error alert.
+      const policyEditBtn = host.querySelector('[data-hq-policy-edit="0"]') as HTMLButtonElement
+      await act(async () => { policyEditBtn.click() })
+      const policySaveBtn = host.querySelector('[data-hq-policy-edit-save="0"]') as HTMLButtonElement
+      await act(async () => { policySaveBtn.click(); await Promise.resolve() })
+      expect(policySaveBtn.disabled).toBe(false)
+      expect(host.querySelector('[data-hq-policy-edit-error]')?.textContent).toBe(zh['hq.charter.err.unavailable'])
+
+      // Source preview drawer opens from header menu and closes on Escape.
+      const sourceMenuBtn = host.querySelector('[data-hq-source-menu]') as HTMLButtonElement
+      await act(async () => { sourceMenuBtn.click() })
+      const companySourceItem = [...document.querySelectorAll('[role="menuitem"]')].find(
+        el => el.textContent?.includes(zh['hq.source.companyTitle']),
+      ) as HTMLElement | undefined
+      expect(companySourceItem).toBeDefined()
+      await act(async () => { companySourceItem?.click() })
+      expect(host.querySelector('[data-hq-source-drawer="company"]')).not.toBeNull()
+      await act(async () => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })) })
+      expect(host.querySelector('[data-hq-source-drawer="company"]')).toBeNull()
     } finally {
       await act(async () => { root.unmount() })
       host.remove()

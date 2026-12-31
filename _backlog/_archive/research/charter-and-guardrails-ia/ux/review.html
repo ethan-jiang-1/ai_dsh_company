@@ -1,0 +1,2171 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>公司与红线 · 协作分层与可操作重塑 · 视觉 Review 原型</title>
+<style>
+  /* ── DSH 0.3.0 原生冷灰设计令牌（0.5px 极细线 / <= 500 字重 / WCAG AA >= 4.5:1） ── */
+  :root {
+    --outer: #e9eaee;
+    --base: #ffffff;
+    --surface: #f9f9fb;
+    --side: #f4f5f7;
+    --hover: rgba(15, 17, 24, 0.048);
+    --active: rgba(15, 17, 24, 0.082);
+    --hair: rgba(15, 17, 24, 0.08);
+    --b2: rgba(15, 17, 24, 0.14);
+    --b3: rgba(15, 17, 24, 0.22);
+    --ink: #14151a;
+    --sec: #4e515c;
+    --cap: #6c707e;
+    --brand: #2563eb;
+    --brand-soft: rgba(37, 99, 235, 0.095);
+    --brand-ink: #1d4ed8;
+    --warn: #b45309;
+    --warn-soft: rgba(217, 119, 6, 0.11);
+    --danger: #b91c1c;
+    --danger-soft: rgba(220, 38, 38, 0.10);
+    --ok: #15803d;
+    --ok-soft: rgba(22, 163, 74, 0.11);
+    --pri-bg: #17181c;
+    --pri-fg: #ffffff;
+    --pri-hover: #2d2f36;
+    --shadow: 0 22px 60px rgba(15, 18, 30, 0.11), 0 2px 8px rgba(15, 18, 30, 0.04);
+    --pop-shadow: 0 14px 36px rgba(15, 18, 30, 0.16);
+    --annot-bg: #fffcf0;
+    --annot-b: rgba(180, 83, 9, 0.28);
+    --annot-ink: #734806;
+    /* 六高管色标 */
+    --r-ceo: #1e2028;
+    --r-cfo: #2563eb;
+    --r-coo: #15803d;
+    --r-vp-eng: #c2410c;
+    --r-vp-sales: #dc2626;
+    --r-cmo: #6d28d9;
+  }
+  [data-theme="dark"] {
+    --outer: #0b0c0f;
+    --base: #131418;
+    --surface: #181a20;
+    --side: #101115;
+    --hover: rgba(255, 255, 255, 0.055);
+    --active: rgba(255, 255, 255, 0.105);
+    --hair: rgba(255, 255, 255, 0.08);
+    --b2: rgba(255, 255, 255, 0.14);
+    --b3: rgba(255, 255, 255, 0.24);
+    --ink: #edeff3;
+    --sec: #a3a8b5;
+    --cap: #808696;
+    --brand: #60a5fa;
+    --brand-soft: rgba(96, 165, 250, 0.15);
+    --brand-ink: #93c5fd;
+    --warn: #fbbf24;
+    --warn-soft: rgba(251, 191, 36, 0.14);
+    --danger: #f87171;
+    --danger-soft: rgba(248, 113, 113, 0.15);
+    --ok: #4ade80;
+    --ok-soft: rgba(74, 222, 128, 0.13);
+    --pri-bg: #edeff3;
+    --pri-fg: #111216;
+    --pri-hover: #d7dbe3;
+    --shadow: 0 26px 64px rgba(0, 0, 0, 0.55);
+    --pop-shadow: 0 18px 42px rgba(0, 0, 0, 0.62);
+    --annot-bg: rgba(251, 191, 36, 0.09);
+    --annot-b: rgba(251, 191, 36, 0.30);
+    --annot-ink: #fcd34d;
+    --r-ceo: #3d4150;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--outer);
+    color: var(--ink);
+    font: 400 13.5px/1.5 -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+    outline: 2px solid var(--brand);
+    outline-offset: 2px;
+  }
+  code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 12px;
+    background: var(--hover);
+    padding: 1px 5px;
+    border-radius: 4px;
+  }
+
+  /* ── 顶部评审控制条 ── */
+  .review-bar {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    background: var(--base);
+    border-bottom: 0.5px solid var(--b2);
+    padding: 10px 20px;
+  }
+  .review-bar-in {
+    max-width: 1420px;
+    margin: 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .review-brand {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .review-brand strong { font-weight: 500; font-size: 14px; }
+  .review-brand .sub { font-size: 12px; color: var(--cap); }
+  .seg-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    padding: 2px;
+    background: var(--side);
+    border: 0.5px solid var(--hair);
+    border-radius: 8px;
+  }
+  .seg-btn {
+    border: 0;
+    background: transparent;
+    color: var(--sec);
+    padding: 5px 11px;
+    border-radius: 6px;
+    font-size: 12.5px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background 120ms ease, color 120ms ease;
+  }
+  .seg-btn:hover { color: var(--ink); }
+  .seg-btn[aria-pressed="true"] {
+    background: var(--base);
+    color: var(--ink);
+    font-weight: 500;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+  }
+  .review-controls {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  /* ── 主画布容器 ── */
+  .stage {
+    max-width: 1420px;
+    margin: 18px auto 48px;
+    padding: 0 20px;
+  }
+  .annot-banner {
+    background: var(--annot-bg);
+    border: 0.5px solid var(--annot-b);
+    color: var(--annot-ink);
+    border-radius: 10px;
+    padding: 10px 14px;
+    margin-bottom: 14px;
+    font-size: 12.5px;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  body.hide-annot .annot-banner,
+  body.hide-annot .annot-pill { display: none !important; }
+  .annot-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 11px;
+    color: var(--annot-ink);
+    background: var(--annot-bg);
+    border: 0.5px dashed var(--annot-b);
+    border-radius: 999px;
+    padding: 1px 8px;
+    white-space: nowrap;
+  }
+
+  /* ── 拟真 DSH 浏览器窗口 ── */
+  .app-shell {
+    display: grid;
+    grid-template-columns: 236px minmax(0, 1fr);
+    min-height: 760px;
+    background: var(--base);
+    border-radius: 14px;
+    box-shadow: var(--shadow);
+    border: 0.5px solid var(--b2);
+    overflow: hidden;
+    position: relative;
+  }
+  @media (max-width: 920px) {
+    .app-shell { grid-template-columns: 1fr; }
+    .sidebar { display: none; }
+  }
+
+  /* ── 左栏（DSH 热冷分层） ── */
+  .sidebar {
+    background: var(--side);
+    border-right: 0.5px solid var(--hair);
+    display: flex;
+    flex-direction: column;
+    padding: 14px 10px 12px;
+    gap: 4px;
+  }
+  .sb-brand {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 10px 10px;
+    font-size: 14px;
+    font-weight: 500;
+  }
+  .sb-logo {
+    width: 20px; height: 20px; border-radius: 50%;
+    border: 1.2px solid var(--ink);
+    display: grid; place-items: center; font-size: 10px;
+  }
+  .sb-new {
+    margin: 2px 2px 10px;
+    height: 34px;
+    border: 0.5px solid var(--b2);
+    background: var(--base);
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center; gap: 6px;
+    font-size: 13px; color: var(--ink); cursor: pointer;
+  }
+  .sb-new:hover { background: var(--hover); }
+  .sb-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    border: 0;
+    background: transparent;
+    color: var(--sec);
+    font-size: 13px;
+    cursor: pointer;
+    text-align: left;
+    width: 100%;
+  }
+  .sb-item:hover { background: var(--hover); color: var(--ink); }
+  .sb-item.active {
+    background: var(--active);
+    color: var(--ink);
+    font-weight: 500;
+  }
+  .sb-item-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .sb-badge {
+    min-width: 18px; height: 18px; padding: 0 6px; border-radius: 9px;
+    font-size: 11px; line-height: 18px; text-align: center;
+    background: var(--warn-soft); color: var(--warn); font-weight: 500;
+  }
+  .sb-sec-label {
+    margin: 14px 10px 4px;
+    font-size: 11.5px;
+    color: var(--cap);
+  }
+  .sb-ws {
+    padding: 6px 10px;
+    border-radius: 7px;
+    font-size: 12.5px;
+    color: var(--sec);
+    display: flex; align-items: center; gap: 7px;
+  }
+  .sb-ws.cur { color: var(--ink); font-weight: 500; background: var(--hover); }
+  .sb-spacer { flex: 1; }
+  .sb-footer {
+    border-top: 0.5px solid var(--hair);
+    padding-top: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  /* ── 主工作区 ── */
+  .main {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    background: var(--base);
+    position: relative;
+  }
+  .topbar {
+    height: 44px;
+    padding: 0 24px;
+    border-bottom: 0.5px solid var(--hair);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: 12.5px;
+    color: var(--sec);
+    flex: none;
+  }
+  .topbar-right {
+    display: flex; align-items: center; gap: 10px;
+  }
+  .scope-pill {
+    padding: 4px 10px;
+    border-radius: 7px;
+    border: 0.5px solid var(--b2);
+    background: var(--surface);
+    color: var(--ink);
+    font-size: 12px;
+  }
+
+  .page-scroll {
+    flex: 1;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding: 22px 28px 36px;
+  }
+  .canvas-1120 {
+    max-width: 1120px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+
+  /* ── 页头 ── */
+  .page-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+  .page-head h1 {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 500;
+    letter-spacing: -0.01em;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .page-head p {
+    margin: 4px 0 0;
+    font-size: 13px;
+    color: var(--sec);
+  }
+  .head-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    position: relative;
+  }
+
+  /* ── 按钮与标签原语 ── */
+  .btn {
+    height: 30px;
+    padding: 0 12px;
+    border-radius: 7px;
+    border: 0.5px solid var(--b2);
+    background: var(--base);
+    color: var(--ink);
+    font-size: 12.5px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    white-space: nowrap;
+    transition: background 120ms ease, border-color 120ms ease;
+  }
+  .btn:hover { background: var(--hover); border-color: var(--b3); }
+  .btn.pri {
+    background: var(--pri-bg);
+    color: var(--pri-fg);
+    border-color: var(--pri-bg);
+  }
+  .btn.pri:hover { background: var(--pri-hover); }
+  .btn.ghost {
+    border-color: transparent;
+    background: transparent;
+    color: var(--sec);
+  }
+  .btn.ghost:hover { background: var(--hover); color: var(--ink); }
+  .btn.sm { height: 26px; padding: 0 9px; font-size: 12px; }
+  .btn.subtle {
+    background: var(--surface);
+    border-color: var(--hair);
+    color: var(--sec);
+  }
+  .btn.subtle:hover { color: var(--ink); border-color: var(--b2); }
+
+  .tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 11px;
+    line-height: 18px;
+    padding: 1px 8px;
+    border-radius: 999px;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+  .tag.info { background: var(--brand-soft); color: var(--brand-ink); }
+  .tag.warn { background: var(--warn-soft); color: var(--warn); }
+  .tag.danger { background: var(--danger-soft); color: var(--danger); }
+  .tag.ok { background: var(--ok-soft); color: var(--ok); }
+  .tag.outline { border: 0.5px solid var(--b2); color: var(--sec); background: transparent; }
+
+  /* ── 角色徽标芯片（可点击跳角色页） ── */
+  .role-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 1px 7px 1px 3px;
+    border-radius: 999px;
+    border: 0.5px solid var(--b2);
+    background: var(--base);
+    color: var(--ink);
+    font-size: 11.5px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .role-chip:hover { border-color: var(--brand); background: var(--brand-soft); color: var(--brand-ink); }
+  .role-dot {
+    width: 15px; height: 15px; border-radius: 50%;
+    color: #fff; font-size: 9px; font-weight: 600;
+    display: grid; place-items: center;
+  }
+  .role-dot.ceo { background: var(--r-ceo); }
+  .role-dot.cfo { background: var(--r-cfo); }
+  .role-dot.coo { background: var(--r-coo); }
+  .role-dot.vp-eng { background: var(--r-vp-eng); }
+  .role-dot.vp-sales { background: var(--r-vp-sales); }
+  .role-dot.cmo { background: var(--r-cmo); }
+
+  /* ── 下拉菜单（唯一源文件入口） ── */
+  .menu-pop {
+    position: absolute;
+    top: 36px;
+    right: 0;
+    min-width: 248px;
+    background: var(--base);
+    border: 0.5px solid var(--b2);
+    border-radius: 10px;
+    box-shadow: var(--pop-shadow);
+    padding: 6px;
+    z-index: 30;
+    display: none;
+  }
+  .menu-pop.open { display: block; }
+  .menu-item {
+    width: 100%;
+    border: 0;
+    background: transparent;
+    padding: 8px 10px;
+    border-radius: 7px;
+    text-align: left;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+  }
+  .menu-item:hover { background: var(--hover); }
+  .menu-item b { font-weight: 500; font-size: 12.5px; color: var(--ink); }
+  .menu-item span { font-size: 11px; color: var(--cap); }
+
+  /* ── 40/60 双栏主体 ── */
+  .charter-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 0.82fr) minmax(0, 1.18fr);
+    gap: 20px;
+    align-items: start;
+  }
+  @media (max-width: 880px) {
+    .charter-grid { grid-template-columns: 1fr; }
+  }
+  .panel-card {
+    background: var(--surface);
+    border: 0.5px solid var(--b2);
+    border-radius: 12px;
+    padding: 18px 20px;
+    min-width: 0;
+  }
+  .panel-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+  .panel-title {
+    font-size: 14.5px;
+    font-weight: 500;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  /* ── 左卡：公司事实档案 ── */
+  .sample-guide {
+    background: var(--brand-soft);
+    border: 0.5px solid rgba(37, 99, 235, 0.24);
+    border-radius: 9px;
+    padding: 10px 12px;
+    margin-bottom: 14px;
+    font-size: 12.5px;
+    color: var(--ink);
+  }
+  .sample-guide strong { display: block; font-weight: 500; color: var(--brand-ink); margin-bottom: 2px; }
+  .company-name-lg {
+    font-size: 18px;
+    font-weight: 500;
+    margin: 0 0 4px;
+  }
+  .company-meta-line {
+    font-size: 12.5px;
+    color: var(--sec);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 10px;
+    align-items: center;
+    margin-bottom: 14px;
+  }
+  .company-prose {
+    border-top: 0.5px solid var(--hair);
+    padding-top: 12px;
+    font-size: 13px;
+    color: var(--sec);
+    line-height: 1.65;
+  }
+  .company-prose .prose-label {
+    font-size: 11.5px;
+    color: var(--cap);
+    margin-bottom: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .field-stack { display: flex; flex-direction: column; gap: 11px; }
+  .field label {
+    display: block;
+    font-size: 12px;
+    color: var(--sec);
+    margin-bottom: 4px;
+  }
+  .input, .select, .textarea {
+    width: 100%;
+    border: 0.5px solid var(--b2);
+    border-radius: 7px;
+    background: var(--base);
+    color: var(--ink);
+    padding: 7px 10px;
+    font-size: 13px;
+  }
+  .textarea { min-height: 76px; resize: vertical; line-height: 1.5; }
+  .form-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 4px;
+    flex-wrap: wrap;
+  }
+
+  /* ── 右卡：两级红线总览 ── */
+  .group-block { margin-bottom: 18px; }
+  .group-block:last-child { margin-bottom: 0; }
+  .group-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 8px;
+    flex-wrap: wrap;
+  }
+  .group-title {
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--ink);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .group-sub { font-size: 11.5px; color: var(--cap); }
+  .policy-list {
+    background: var(--base);
+    border: 0.5px solid var(--hair);
+    border-radius: 10px;
+    overflow: hidden;
+  }
+  .policy-row {
+    padding: 12px 14px;
+    border-bottom: 0.5px solid var(--hair);
+    border-left: 2.5px solid transparent;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    transition: background 120ms ease;
+  }
+  .policy-row:last-child { border-bottom: 0; }
+  .policy-row:hover { background: var(--hover); }
+  .policy-row.gate-signoff { border-left-color: var(--danger); }
+  .policy-row.gate-cosign { border-left-color: var(--warn); }
+  .policy-row.gate-guardrail { border-left-color: var(--brand); }
+  .policy-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .policy-main { flex: 1; min-width: 0; }
+  .policy-label-line {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    flex-wrap: wrap;
+    margin-bottom: 3px;
+  }
+  .policy-label { font-weight: 500; font-size: 13.5px; color: var(--ink); }
+  .policy-detail { font-size: 12.5px; color: var(--sec); line-height: 1.55; }
+  .policy-roles {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex-wrap: wrap;
+    margin-top: 6px;
+  }
+  .policy-ops {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex: none;
+  }
+  .inline-edit-box {
+    background: var(--surface);
+    border: 0.5px solid var(--b2);
+    border-radius: 8px;
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .inline-edit-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 11px;
+    color: var(--cap);
+    flex-wrap: wrap;
+  }
+
+  /* ── 底部可折叠：本工作区运行覆盖（降级版 StrategyPanel） ── */
+  .strategy-collapse {
+    background: var(--surface);
+    border: 0.5px solid var(--b2);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+  .strategy-bar {
+    width: 100%;
+    border: 0;
+    background: transparent;
+    padding: 13px 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    cursor: pointer;
+    text-align: left;
+  }
+  .strategy-bar:hover { background: var(--hover); }
+  .strategy-bar-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    min-width: 0;
+  }
+  .strategy-bar-title { font-weight: 500; font-size: 13.5px; color: var(--ink); }
+  .strategy-summary { font-size: 12.5px; color: var(--sec); }
+  .strategy-body {
+    border-top: 0.5px solid var(--hair);
+    padding: 16px 18px 18px;
+    display: none;
+  }
+  .strategy-body.open { display: block; }
+  .strategy-3col {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    border: 0.5px solid var(--hair);
+    border-radius: 10px;
+    background: var(--base);
+    overflow: hidden;
+  }
+  @media (max-width: 780px) {
+    .strategy-3col { grid-template-columns: 1fr; }
+  }
+  .s-col {
+    padding: 13px 15px;
+    border-left: 0.5px solid var(--hair);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+  }
+  .s-col:first-child { border-left: 0; }
+  .s-col label { font-size: 12px; font-weight: 500; color: var(--ink); }
+  .s-col .desc { font-size: 11.5px; color: var(--cap); line-height: 1.45; }
+  .strategy-foot {
+    margin-top: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    font-size: 11.5px;
+    color: var(--cap);
+    flex-wrap: wrap;
+  }
+
+  /* ── 页内只读源文件预览抽屉 ── */
+  .drawer-backdrop {
+    position: absolute;
+    inset: 0;
+    background: rgba(15, 17, 24, 0.24);
+    z-index: 35;
+    display: none;
+    justify-content: flex-end;
+  }
+  .drawer-backdrop.open { display: flex; }
+  .drawer {
+    width: min(520px, 92%);
+    height: 100%;
+    background: var(--base);
+    border-left: 0.5px solid var(--b2);
+    box-shadow: var(--pop-shadow);
+    display: flex;
+    flex-direction: column;
+  }
+  .drawer-hd {
+    padding: 14px 18px;
+    border-bottom: 0.5px solid var(--hair);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .drawer-hd h3 { margin: 0; font-size: 14px; font-weight: 500; }
+  .drawer-sub { font-size: 11.5px; color: var(--cap); margin-top: 2px; }
+  .drawer-pre {
+    flex: 1;
+    overflow: auto;
+    margin: 0;
+    padding: 16px 18px;
+    font: 12px/1.65 ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    color: var(--sec);
+    background: var(--surface);
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .drawer-ft {
+    padding: 12px 18px;
+    border-top: 0.5px solid var(--hair);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    font-size: 12px;
+    color: var(--cap);
+  }
+
+  /* ── 视图 ②：角色页只读联动实景 ── */
+  .role-pills {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .role-pill-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 11px 5px 7px;
+    border-radius: 999px;
+    border: 0.5px solid var(--b2);
+    background: var(--base);
+    color: var(--sec);
+    font-size: 12.5px;
+    cursor: pointer;
+  }
+  .role-pill-btn.active {
+    background: var(--pri-bg);
+    color: var(--pri-fg);
+    border-color: var(--pri-bg);
+  }
+  .role-split {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 18px;
+    align-items: start;
+  }
+  @media (max-width: 860px) { .role-split { grid-template-columns: 1fr; } }
+
+  /* ── 差值高亮模式（绿=原样不动 / 黄=仅整理去噪 / 蓝=实质改动） ── */
+  body.show-diff-overlay .scope-unchanged {
+    outline: 1.5px dashed var(--ok);
+    outline-offset: 2px;
+    position: relative;
+  }
+  body.show-diff-overlay .scope-polish {
+    outline: 1.5px dashed var(--warn);
+    outline-offset: 2px;
+    position: relative;
+  }
+  body.show-diff-overlay .scope-changed {
+    outline: 2px solid var(--brand);
+    outline-offset: 2px;
+    position: relative;
+  }
+  .diff-badge {
+    display: none;
+    position: absolute;
+    top: -10px;
+    right: 10px;
+    font-size: 10.5px;
+    line-height: 18px;
+    padding: 0 7px;
+    border-radius: 999px;
+    font-weight: 500;
+    z-index: 12;
+    white-space: nowrap;
+    pointer-events: none;
+  }
+  body.show-diff-overlay .diff-badge { display: inline-block; }
+  .diff-badge.unchanged { background: var(--ok); color: #fff; }
+  .diff-badge.polish { background: var(--warn); color: #fff; }
+  .diff-badge.changed { background: var(--brand); color: #fff; }
+  .diff-legend {
+    display: none;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    padding: 8px 14px;
+    border-radius: 9px;
+    background: var(--base);
+    border: 0.5px solid var(--b2);
+    margin-bottom: 12px;
+    font-size: 12px;
+    color: var(--sec);
+  }
+  body.show-diff-overlay .diff-legend { display: flex; }
+  .legend-dot {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border-radius: 3px;
+    margin-right: 5px;
+    vertical-align: -1px;
+  }
+
+  /* ── 视觉并排 Before / After 对照 ── */
+  .visual-compare {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 16px;
+    margin-bottom: 18px;
+  }
+  @media (max-width: 960px) { .visual-compare { grid-template-columns: 1fr; } }
+  .vc-pane {
+    background: var(--base);
+    border: 0.5px solid var(--b2);
+    border-radius: 12px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+  .vc-hd {
+    padding: 11px 16px;
+    border-bottom: 0.5px solid var(--hair);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 13px;
+    font-weight: 500;
+  }
+  .vc-hd.old { background: var(--danger-soft); color: var(--danger); }
+  .vc-hd.new { background: var(--ok-soft); color: var(--ok); }
+  .vc-body {
+    padding: 14px 16px;
+    background: var(--surface);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    font-size: 12px;
+  }
+  .old-mock-grid {
+    display: grid;
+    grid-template-columns: 0.85fr 1.15fr;
+    gap: 10px;
+  }
+  .old-card {
+    background: var(--base);
+    border: 0.5px solid var(--b2);
+    border-radius: 9px;
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .callout-num {
+    display: inline-grid;
+    place-items: center;
+    width: 17px;
+    height: 17px;
+    border-radius: 50%;
+    font-size: 10.5px;
+    font-weight: 600;
+    color: #fff;
+    margin-right: 4px;
+    vertical-align: 1px;
+  }
+  .callout-num.old { background: var(--danger); }
+  .callout-num.new { background: var(--ok); }
+  .old-scrollbar {
+    height: 7px;
+    background: var(--hair);
+    border-radius: 999px;
+    position: relative;
+    margin-top: 4px;
+  }
+  .old-scrollbar::after {
+    content: "";
+    position: absolute;
+    left: 2px;
+    top: 1px;
+    bottom: 1px;
+    width: 82%;
+    background: var(--cap);
+    opacity: .55;
+    border-radius: 999px;
+  }
+
+  /* ── 视图 ③ & ④：对照表与对抗裁决 ── */
+  .diff-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+    gap: 14px;
+  }
+  .diff-card {
+    background: var(--base);
+    border: 0.5px solid var(--b2);
+    border-radius: 12px;
+    padding: 16px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .diff-card h3 { margin: 0; font-size: 14px; font-weight: 500; }
+  .ba-row {
+    display: grid;
+    grid-template-columns: 52px 1fr;
+    gap: 8px;
+    font-size: 12.5px;
+    line-height: 1.55;
+    padding: 8px 10px;
+    border-radius: 8px;
+  }
+  .ba-row.before { background: var(--danger-soft); color: var(--ink); }
+  .ba-row.after { background: var(--ok-soft); color: var(--ink); }
+  .ba-tag { font-size: 11px; font-weight: 600; }
+  .ba-row.before .ba-tag { color: var(--danger); }
+  .ba-row.after .ba-tag { color: var(--ok); }
+
+  table.clean {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12.5px;
+    background: var(--base);
+    border: 0.5px solid var(--b2);
+    border-radius: 10px;
+    overflow: hidden;
+  }
+  table.clean th, table.clean td {
+    padding: 10px 12px;
+    border-bottom: 0.5px solid var(--hair);
+    text-align: left;
+    vertical-align: top;
+  }
+  table.clean th {
+    background: var(--surface);
+    color: var(--sec);
+    font-weight: 500;
+  }
+  table.clean tr:last-child td { border-bottom: 0; }
+
+  /* ── Toast 反馈条 ── */
+  .toast {
+    position: fixed;
+    bottom: 22px;
+    left: 50%;
+    transform: translateX(-50%) translateY(12px);
+    background: var(--pri-bg);
+    color: var(--pri-fg);
+    padding: 9px 16px;
+    border-radius: 999px;
+    font-size: 12.5px;
+    box-shadow: var(--pop-shadow);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 160ms ease, transform 160ms ease;
+    z-index: 60;
+    max-width: 90vw;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  /* ── 定向商议模拟气泡 ── */
+  .handoff-sim {
+    background: var(--brand-soft);
+    border: 0.5px solid rgba(37, 99, 235, 0.25);
+    border-radius: 10px;
+    padding: 12px 14px;
+    font-size: 12.5px;
+    display: none;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .handoff-sim.open { display: flex; }
+  .handoff-sim strong { color: var(--brand-ink); font-weight: 500; }
+</style>
+</head>
+<body>
+
+<header class="review-bar">
+  <div class="review-bar-in">
+    <div class="review-brand">
+      <strong>「公司与红线」重塑方案 · 交互式视觉 Review</strong>
+      <span class="sub">_backlog/research/charter-and-guardrails-ia</span>
+    </div>
+
+    <div class="seg-group" role="tablist" aria-label="评审视图">
+      <button class="seg-btn" data-view="diff" aria-pressed="true">① 视觉差值对照（旧 vs 新）</button>
+      <button class="seg-btn" data-view="company" aria-pressed="false">② 新版「公司与红线」</button>
+      <button class="seg-btn" data-view="roles" aria-pressed="false">③ 联动「公司角色」</button>
+      <button class="seg-btn" data-view="debate" aria-pressed="false">④ 红蓝裁决与 P0/P1</button>
+    </div>
+
+    <div class="review-controls">
+      <div class="seg-group" id="state-controls" aria-label="页面状态切换">
+        <button class="seg-btn" data-sample="true" aria-pressed="false">Day-0 示例态</button>
+        <button class="seg-btn" data-sample="false" aria-pressed="true">已定制态</button>
+      </div>
+      <div class="seg-group" id="phase-controls" aria-label="切片模式切换">
+        <button class="seg-btn" data-phase="p0" aria-pressed="false">P0 纯前端</button>
+        <button class="seg-btn" data-phase="p1" aria-pressed="true">P1 含 CAS 直改</button>
+      </div>
+      <button class="btn sm" id="toggle-diff-overlay" aria-pressed="true">差值框：开</button>
+      <button class="btn sm" id="toggle-annot" aria-pressed="true">批注：开</button>
+      <button class="btn sm" id="toggle-theme">深色模式</button>
+    </div>
+  </div>
+</header>
+
+<main class="stage">
+  <div class="annot-banner">
+    <div>
+      <strong>怎么一眼看出“动了哪 / 没动哪”：</strong>
+      ① 当前默认打开<b>「① 视觉差值对照（旧 vs 新）」</b>，上方先列全仓波及表，下方左图 1:1 还原你今天截的旧屏、右图对应新版；② 切到「② 新版公司与红线」或「③ 联动公司角色」时，顶部<b>「差值框：开」</b>已直接按 <b>绿=原样不动 / 黄=原地去噪 / 蓝=本次实质改动</b> 框出范围（目前 0 行代码被改）。
+    </div>
+    <span class="tag ok">名称已拍板：公司与红线</span>
+  </div>
+
+  <div class="diff-legend">
+    <strong>差值范围图例：</strong>
+    <span><i class="legend-dot" style="background:var(--ok)"></i><b>绿框 = 原样不动</b>（总部 / 档案室 / 工作区 / 顶栏 / 角色页已立规矩，一像素不碰）</span>
+    <span><i class="legend-dot" style="background:var(--warn)"></i><b>黄框 = 原地整理</b>（仅改文案、去冗余、折收与修 4px 溢出，数据结构不动）</span>
+    <span><i class="legend-dot" style="background:var(--brand)"></i><b>蓝框 = 本次实质变更</b>（页头单入口预览、两级红线分组+定向商议、角色页只读联动红线）</span>
+  </div>
+
+  <!-- ================= 视图 ① & ② 共用拟真 DSH 整屏壳 ================= -->
+  <section id="shell-view">
+    <div class="app-shell">
+      <aside class="sidebar">
+        <div class="sb-brand">
+          <span class="sb-logo">梦</span>
+          <span>DSH 梦之队</span>
+        </div>
+        <button class="sb-new" type="button" onclick="showToast('演示原型：新会话按钮（默认进入 CEO）')">＋ 新会话</button>
+
+        <button class="sb-item scope-unchanged" type="button" onclick="showToast('原样不动：梦之队总部一像素不改')">
+          <span class="diff-badge unchanged">原样不动</span>
+          <span class="sb-item-left"><span>▦</span><span>梦之队总部</span></span>
+          <span class="sb-badge">1</span>
+        </button>
+        <button class="sb-item scope-changed" id="nav-roles" type="button" onclick="switchView('roles')">
+          <span class="diff-badge changed">只读联动红线</span>
+          <span class="sb-item-left"><span>◎</span><span>公司角色</span></span>
+        </button>
+        <button class="sb-item active scope-polish" id="nav-company" type="button" onclick="switchView('company')">
+          <span class="diff-badge polish">改名:公司与红线</span>
+          <span class="sb-item-left"><span>◈</span><span>公司与红线</span></span>
+        </button>
+
+        <div class="sb-sec-label">工作区（原样不动）</div>
+        <div class="sb-ws">□ rehearsal-workspace</div>
+        <div class="sb-ws">□ real-ws</div>
+        <div class="sb-ws cur">▣ company-workspace</div>
+        <div class="sb-ws">□ 未分组</div>
+
+        <div class="sb-spacer"></div>
+        <div class="sb-footer scope-unchanged">
+          <span class="diff-badge unchanged">原样不动</span>
+          <button class="sb-item" type="button" onclick="showToast('原样不动：左下档案室一像素不改')">
+            <span class="sb-item-left"><span>▤</span><span>档案室</span></span>
+          </button>
+        </div>
+      </aside>
+
+      <div class="main">
+        <div class="topbar scope-unchanged">
+          <span class="diff-badge unchanged">顶栏原样不动</span>
+          <span>← 回到：CEO 未命名会话</span>
+          <div class="topbar-right">
+            <span class="scope-pill">公司盘：company-workspace ▾</span>
+          </div>
+        </div>
+
+        <div class="page-scroll">
+          <!-- 视图 ①：公司与红线 -->
+          <div class="canvas-1120" id="view-company">
+            <div class="page-head">
+              <div>
+                <h1>
+                  <span>公司与红线</span>
+                  <span class="annot-pill">入口去黑话：底牌 → 公司</span>
+                </h1>
+                <p>全公司背景与量化硬门槛；数字唯一真相，改一处全员与角色页同步生效。</p>
+              </div>
+              <div class="head-actions scope-changed">
+                <span class="diff-badge changed">3个打开合并为1个页内预览</span>
+                <button class="btn" id="src-menu-btn" type="button" aria-expanded="false">查看源文件 ▾</button>
+                <div class="menu-pop" id="src-menu-pop">
+                  <button class="menu-item" type="button" onclick="openDrawer('company')">
+                    <b>公司身份档案 · company.md</b>
+                    <span>页内只读预览 · 不切离当前页</span>
+                  </button>
+                  <button class="menu-item" type="button" onclick="openDrawer('policy')">
+                    <b>政策与红线总账本 · policy-lines.md</b>
+                    <span>全公司唯一数字真相源（实时同步）</span>
+                  </button>
+                  <button class="menu-item" type="button" onclick="openDrawer('startup')">
+                    <b>本工作区覆盖配置 · startup.json</b>
+                    <span>当前盘产品形态 / 交付模式 / Wiki 指针</span>
+                  </button>
+                </div>
+                <button class="btn pri" id="head-primary-btn" type="button"></button>
+              </div>
+            </div>
+
+            <div class="handoff-sim" id="handoff-sim">
+              <div>
+                <strong id="handoff-title">定向商议预览</strong>
+                <div id="handoff-body" style="margin-top:3px;color:var(--ink)"></div>
+              </div>
+              <button class="btn sm ghost" type="button" onclick="closeHandoff()">关闭</button>
+            </div>
+
+            <div class="charter-grid">
+              <!-- 左 40%：公司事实档案 -->
+              <section class="panel-card scope-polish" id="company-card"></section>
+
+              <!-- 右 60%：两级红线总览 -->
+              <section class="panel-card scope-changed">
+                <span class="diff-badge changed">两级分组 + 角色芯片 + 常驻操作</span>
+                <div class="panel-head">
+                  <div class="panel-title">
+                    <span>全公司红线总览</span>
+                    <span class="tag warn" id="policy-count-tag">8 条生效</span>
+                    <span class="annot-pill">单源不分文件 · 按协作层级分 2 组</span>
+                  </div>
+                </div>
+                <div id="policy-groups"></div>
+              </section>
+            </div>
+
+            <!-- 底部单行可折叠抽屉：本工作区运行覆盖 -->
+            <section class="strategy-collapse scope-polish" id="strategy-collapse">
+              <span class="diff-badge polish">原地折叠 + 修4px溢出 + 消撞车</span>
+              <button class="strategy-bar" id="strategy-toggle" type="button" aria-expanded="false">
+                <div class="strategy-bar-left">
+                  <span class="strategy-bar-title">本工作区运行覆盖</span>
+                  <span class="strategy-summary" id="strategy-summary"></span>
+                  <span class="annot-pill">原「项目策略」降级折叠 · 零 4px 溢出</span>
+                </div>
+                <span class="btn sm subtle" id="strategy-toggle-label">展开配置 ▾</span>
+              </button>
+              <div class="strategy-body" id="strategy-body">
+                <div class="strategy-3col">
+                  <div class="s-col">
+                    <label for="ov-product">业务形态（本工作区覆盖）</label>
+                    <select class="select" id="ov-product"></select>
+                    <span class="desc">只覆盖当前工作区；选第一项即沿用上方「公司默认业务形态」，消除字段撞车。</span>
+                  </div>
+                  <div class="s-col">
+                    <label for="ov-delivery">交付模式（本工作区覆盖）</label>
+                    <select class="select" id="ov-delivery">
+                      <option value="">沿用公司默认（不额外约束）</option>
+                      <option value="productized">标准产品化</option>
+                      <option value="project-services">项目定制交付</option>
+                      <option value="managed-service">托管与持续运维</option>
+                    </select>
+                    <span class="desc">约束各高管方案中的里程碑节奏、报价拆分与交付物模板。</span>
+                  </div>
+                  <div class="s-col">
+                    <label for="ov-wiki">参考资料目录（本地知识库）</label>
+                    <input class="input" id="ov-wiki" placeholder="输入文件夹路径后按回车（目录需含 index.md）" />
+                    <span class="desc" id="wiki-status">未挂参考目录 · 挂入后所有高管可只读检索（工作区内可写）。</span>
+                  </div>
+                </div>
+                <div class="strategy-foot">
+                  <span>改动即时自动保存，最快下一轮会话生效。</span>
+                  <button class="btn sm ghost" type="button" onclick="resetStrategy()">恢复全部沿用默认</button>
+                </div>
+              </div>
+            </section>
+          </div>
+
+          <!-- 视图 ②：公司角色联动视角 -->
+          <div class="canvas-1120" id="view-roles" style="display:none">
+            <div class="page-head">
+              <div>
+                <h1>
+                  <span>公司角色 · 职责与规矩联动</span>
+                  <span class="annot-pill">终结「三套规矩打架」</span>
+                </h1>
+                <p>一位高管页内清晰分清「守护的公司红线（只读联动总账本）」与「日常培养的已立规矩（可增删）」。</p>
+              </div>
+              <div class="head-actions">
+                <button class="btn" type="button" onclick="switchView('company')">← 返回公司与红线</button>
+              </div>
+            </div>
+
+            <div class="role-pills" id="role-pills"></div>
+            <div id="role-detail-mount"></div>
+          </div>
+        </div>
+
+        <!-- 页内只读源文件预览抽屉 -->
+        <div class="drawer-backdrop" id="src-drawer" onclick="if(event.target===this)closeDrawer()">
+          <div class="drawer" role="dialog" aria-label="源文件只读预览">
+            <div class="drawer-hd">
+              <div>
+                <h3 id="drawer-title">policy-lines.md</h3>
+                <div class="drawer-sub" id="drawer-path">.dsh-company/kb/policy-lines.md · 页内只读预览</div>
+              </div>
+              <button class="btn sm ghost" type="button" onclick="closeDrawer()">✕</button>
+            </div>
+            <pre class="drawer-pre" id="drawer-content"></pre>
+            <div class="drawer-ft">
+              <span>看文件不踢回聊天页；确需编辑原文件时再显式打开。</span>
+              <button class="btn sm" type="button" onclick="showToast('显式 opt-in：将在右侧工作区打开该 Markdown 原文件'); closeDrawer()">在右侧工作区打开 ↗</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= 视图 ③：视觉并排 Before / After 对照 + 全仓波及范围 ================= -->
+  <section id="view-diff" style="display:none">
+    <div class="panel-card" style="margin-bottom:16px">
+      <div class="panel-head">
+        <div class="panel-title">全仓波及范围审计：到底会动哪些地方？哪些地方绝不动？</div>
+        <span class="tag ok">目前 0 行代码被改动 · 先审边界再开工</span>
+      </div>
+      <table class="clean">
+        <thead>
+          <tr><th style="width:20%">页面 / 区域</th><th style="width:14%">是否改动</th><th style="width:42%">具体动什么（精确到控件/字段）</th><th style="width:24%">如果不放心，可否先不做？</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><b>1. 左栏导航项</b></td>
+            <td><span class="tag warn">仅改名称</span></td>
+            <td>「底牌与红线」→「<b>公司与红线</b>」（已拍板）；底层路由/ID 不动。</td>
+            <td>必改（已拍板）</td>
+          </tr>
+          <tr>
+            <td><b>2.「公司与红线」页本身</b></td>
+            <td><span class="tag info">主改区</span></td>
+            <td>① 3个「打开原文件」收为1个页内预览；② 删重复「让CEO协助更新」；③ 左卡去重复KV与运维哈希注释；④ 右卡7条拆「审批门禁/职能护栏」+角色标签+常驻定向商议；⑤ 底部策略降级折叠+修4px溢出+消字段撞车。</td>
+            <td>核心目标（P0 必做）</td>
+          </tr>
+          <tr>
+            <td><b>3.「公司角色」单角色页</b></td>
+            <td><span class="tag info">顺带联动 1 处</span></td>
+            <td>仅在单角色左栏上方增加只读块「其守护的公司红线（来自总账本）」+ 清零 <code>locales.zh.ts:688</code> 硬编码的「9 折」违规漏洞；<b>已立规矩/开会/培养工坊原样不动</b>。</td>
+            <td><b>可拆开</b>：你若只想先改单页，我可以只清「9折」硬编码，角色页暂不加新块</td>
+          </tr>
+          <tr>
+            <td><b>4. 梦之队总部 / 档案室 / 聊天主区 / 右栏</b></td>
+            <td><span class="tag ok">0 改动</span></td>
+            <td>一像素不碰、一行逻辑不改。</td>
+            <td>—</td>
+          </tr>
+          <tr>
+            <td><b>5. 观察窗启动链接（独立小卡）</b></td>
+            <td><span class="tag outline">非 UI · 独立</span></td>
+            <td>只改 <code>SKILL.md</code> / <code>window-contract.ts</code> / <code>AGENTS.md</code> 第 9 行，让对话直接出可点链接，与产品 UI 零交集。</td>
+            <td>可单独先落或后落</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="visual-compare">
+      <!-- 左侧：1:1 视觉还原现行旧屏 -->
+      <div class="vc-pane">
+        <div class="vc-hd old">
+          <span>BEFORE · 你今天 09:14 截的现行旧屏（痛点标号 ①–⑥）</span>
+          <span class="tag danger">现行线上状态</span>
+        </div>
+        <div class="vc-body">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+            <div><b style="font-size:14px">底牌与红线</b> <span style="color:var(--cap)">这家公司的硬约束…</span></div>
+            <div style="display:flex;gap:5px">
+              <span class="tag danger"><span class="callout-num old">1</span>打开原文件 (#1)</span>
+              <span class="tag danger">让 CEO 协助更新 (#1)</span>
+            </div>
+          </div>
+          <div class="old-mock-grid">
+            <div class="old-card">
+              <div style="display:flex;justify-content:space-between"><b>公司底牌</b><span class="tag info">出厂示例</span></div>
+              <div><b>梦之队 (样例)</b> / DSH 梦之队</div>
+              <div style="color:var(--danger);font-size:11px"><span class="callout-num old">2</span>KV 又重复念一遍「公司名称 / 品牌展示名」</div>
+              <div style="border-left:2px solid var(--b2);padding-left:8px;color:var(--cap);font-size:11px">
+                <span class="callout-num old">3</span>「这是部署配置，不是产品源码……哈希判定……」
+              </div>
+              <div style="display:flex;gap:5px;flex-wrap:wrap">
+                <span class="tag danger">打开原文件 (#2)</span>
+                <span class="tag danger">让 CEO 协助更新 (#2)</span>
+              </div>
+            </div>
+            <div class="old-card">
+              <div style="display:flex;justify-content:space-between;align-items:center">
+                <span><b>签字与预算红线</b> <span class="tag warn">7条</span></span>
+                <span class="tag danger">打开原文件 (#3)</span>
+              </div>
+              <div style="border-left:2px solid var(--warn);padding-left:7px;display:flex;flex-direction:column;gap:4px">
+                <div><span class="callout-num old">4</span>毛利 &lt;30%、折扣 &lt;9折、维护年费、固定支出、云预算(SRE)、试点、COO并行 <b>7条一锅烩</b></div>
+                <div style="color:var(--cap);font-size:11px"><span class="callout-num old">5</span>「调整」默认隐藏，点下去全部扔给 CEO 对话框</div>
+              </div>
+            </div>
+          </div>
+          <div class="old-card">
+            <b>项目策略</b> <span style="color:var(--cap)">这个项目里所有角色都按这里来。</span>
+            <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-top:2px">
+              <div style="border:0.5px solid var(--b2);padding:5px;border-radius:5px"><span class="callout-num old">6</span>做什么：自动 · 不设限</div>
+              <div style="border:0.5px solid var(--b2);padding:5px;border-radius:5px">怎么交付：自动 · 不设限</div>
+              <div style="border:0.5px solid var(--b2);padding:5px;border-radius:5px;color:var(--cap)">参考资料：未设置</div>
+            </div>
+            <div style="font-size:11px;color:var(--danger)">底部撑出 4px 横向滚动条 ↓</div>
+            <div class="old-scrollbar"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 右侧：新版视觉对应解 -->
+      <div class="vc-pane">
+        <div class="vc-hd new">
+          <span>AFTER · 新版「公司与红线」（逐项对应 ①–⑥）</span>
+          <span class="tag ok">零冗余 · 单源双面</span>
+        </div>
+        <div class="vc-body">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+            <div><b style="font-size:14px">公司与红线</b> <span style="color:var(--cap)">全公司背景与量化硬门槛…</span></div>
+            <div style="display:flex;gap:5px">
+              <span class="tag ok"><span class="callout-num new">1</span>唯一「查看源文件 ▾」(页内预览)</span>
+              <span class="tag ok">唯一主按钮</span>
+            </div>
+          </div>
+          <div class="old-mock-grid">
+            <div class="old-card">
+              <div style="display:flex;justify-content:space-between"><b>公司事实档案</b><span class="tag ok">已定制 / 引导态</span></div>
+              <div><span class="callout-num new">2</span>单一身份头，不再重复 KV</div>
+              <div style="border-left:2px solid var(--ok);padding-left:8px;color:var(--sec);font-size:11px">
+                <span class="callout-num new">3</span>剥离运维/哈希注释，只看纯业务简介（P1 可就地直改）
+              </div>
+              <div style="font-size:11px;color:var(--cap)">卡底不再堆重复按钮</div>
+            </div>
+            <div class="old-card">
+              <div><b>全公司红线总览</b>（按协作层级分 2 组）</div>
+              <div style="border-left:2px solid var(--danger);padding-left:7px;font-size:11.5px">
+                <span class="callout-num new">4</span><b>审批门禁</b>：毛利/折扣/固定支出 · 标全 <code>[CFO][CEO]</code> + <code>双签/书面会签</code>
+              </div>
+              <div style="border-left:2px solid var(--brand);padding-left:7px;font-size:11.5px">
+                <b>职能护栏</b>：COO产能 / VP-Eng云预算(归口SRE) · 点角色跳专页
+              </div>
+              <div style="color:var(--ok);font-size:11px"><span class="callout-num new">5</span>按钮常驻 · 按归属找 COO/CFO/VP-Eng 商议（P1 加 CAS 原位改数）</div>
+            </div>
+          </div>
+          <div class="old-card" style="background:var(--base)">
+            <div style="display:flex;justify-content:space-between;align-items:center">
+              <span><span class="callout-num new">6</span><b>本工作区运行覆盖</b> · 业务形态：沿用公司默认 · 未挂参考资料</span>
+              <span class="tag outline">默认收起 ▾</span>
+            </div>
+            <div style="font-size:11px;color:var(--ok)">零 4px 横向滚动条 · 术语统一消除撞车 · Wiki 补回车与 index.md 引导</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="diff-grid">
+      <div class="diff-card">
+        <h3>1. 职责归属混淆 → 单源双面分层</h3>
+        <div class="ba-row before"><span class="ba-tag">旧版</span><span>7 条跨角色联签与单部门预算全混一条黄线；角色页另有一套静态 <code>roleProfile.*.redline</code>（且 <code>locales.zh.ts:688</code> 硬编码了「9 折」双源漏洞）；点任意调整全扔给 CEO。</span></div>
+        <div class="ba-row after"><span class="ba-tag">新版</span><span><code>policy-lines.md</code> 保持唯一真相源不拆文件；本页拆成「全公司审批门禁」与「各职能护栏」并标全联签/守线角色；同步只读投影至「公司角色」各高管页并清零 <code>9 折</code> 硬编码；商议直达主责高管。</span></div>
+      </div>
+
+      <div class="diff-card">
+        <h3>2. 重复按钮 & 黑盒踢回聊天 → 一动作一入口 + 页内闭环</h3>
+        <div class="ba-row before"><span class="ba-tag">旧版</span><span>一屏 3 个同名「打开原文件」+ 2 个「让 CEO 协助更新」；点开原文件或点调整直接踢回聊天页并塞 <code>.dsh-company/kb/...</code> 路径咒语；红线按钮还藏在 <code>hover-reveal</code> 里。</span></div>
+        <div class="ba-row after"><span class="ba-tag">新版</span><span>页头收为唯一「查看源文件 ▾」（页内只读预览抽屉，不踢走）；红线动作常驻可见；P0 提供去黑话的「找 COO/CFO 商议 →」，P1 叠加极窄 CAS 原位直改（3 秒页内改完）。</span></div>
+      </div>
+
+      <div class="diff-card">
+        <h3>3. 左卡重复 & 运维黑话裸奔 → 干净公司档案 + Day-0 引导</h3>
+        <div class="ba-row before"><span class="ba-tag">旧版</span><span>标题区和 <code>&lt;dl&gt;</code> 把「梦之队（样例）/ DSH 梦之队」念两遍；正文裸奔「这是部署配置，不是产品源码…哈希判定」；菜单名「底牌」像打牌黑话。</span></div>
+        <div class="ba-row after"><span class="ba-tag">新版</span><span>左栏正名「公司与红线」；过滤 <code>&gt;</code> 部署运维注释、去自重复；Day-0 示例态直接给出 3 字段初始化引导，填完即退出示例态。</span></div>
+      </div>
+
+      <div class="diff-card">
+        <h3>4. 底部「项目策略」撞车 + 4px 溢出 → 安静折叠抽屉</h3>
+        <div class="ba-row before"><span class="ba-tag">旧版</span><span>「默认业务形态」与「做什么（自动 / 不设限）」字段撞车；「参考资料 (wiki)」灰框无操作提示；<code>StrategyPanel.module.css</code> 漏 <code>box-sizing: border-box</code> 撑出底部横向滚动条。</span></div>
+        <div class="ba-row after"><span class="ba-tag">新版</span><span>保留唯一宿主保活 <code>StrategyButton</code> 回跳链，收为底部单行可折叠「本工作区运行覆盖」；首项直显「沿用公司默认（&lt;值&gt;）」；修 4px 溢出并补 Wiki 回车与 <code>index.md</code> 引导。</span></div>
+      </div>
+
+      <div class="diff-card">
+        <h3>5. 三套规矩打架 → 一句话钉死心智边界</h3>
+        <div class="ba-row before"><span class="ba-tag">旧版</span><span>总部有「规矩建议」、角色有「静态红线 + 已立规矩」、底牌页有「签字与预算红线」，老板不知改 COO 上限该去哪边。</span></div>
+        <div class="ba-row after"><span class="ba-tag">新版</span><span>角色页明拆两栏：<b>守护的公司红线</b>（量化硬门槛，来自总账本只读联动）vs <b>本角色已立规矩</b>（日常培养工作习惯，随时增删）。</span></div>
+      </div>
+
+      <div class="diff-card">
+        <h3>6. 零会话闭门羹（P1）→ 未开会也能先配公司</h3>
+        <div class="ba-row before"><span class="ba-tag">旧版</span><span>0 会话点进页面被拦「开第一场会后，这里会读出你的底牌」。</span></div>
+        <div class="ba-row after"><span class="ba-tag">新版</span><span>P1 补 Host 按 <code>workspacePath</code> 只读能力，零会话也可直接看与配自家公司档案。</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= 视图 ④：红蓝裁决与 P0/P1 边界 ================= -->
+  <section id="view-debate" style="display:none">
+    <div style="display:flex;flex-direction:column;gap:16px">
+      <div class="panel-card">
+        <div class="panel-head"><div class="panel-title">红蓝黑三方对抗：提前枪毙的 4 个脆弱设计</div></div>
+        <table class="clean">
+          <thead>
+            <tr><th style="width:24%">被淘汰想法</th><th style="width:46%">红/黑方打穿理由（真源码依据）</th><th style="width:30%">最终收敛解</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>在 <code>policy-lines.md</code> 塞 <code>&lt;!-- @owners=... --&gt;</code></td>
+              <td>人类/模型手改 Markdown 随时会删掉隐藏注释；且跨角条款多对多（<code>owners.md</code> 支持一人背三职）。</td>
+              <td>零注释可见词双维度解析（执行力度 + <code>RoleId[]</code>），无匹配诚实标「全公司通用」。</td>
+            </tr>
+            <tr>
+              <td>造通用 Markdown AST 表单回写器</td>
+              <td>包内模板含 7 行缩进细则（<code>Service bonus</code>）；<code>company.md</code> 涉 <code>bootstrap.ts</code> 哈希判定与严格标量；本仓否决分布式锁。</td>
+              <td>P1 只做<b>极窄 CAS 原位行替换</b>（<code>expectedRawLine</code> 严格比对），复杂多行条款显式标「复杂条款」退化。</td>
+            </tr>
+            <tr>
+              <td>所有修改永远踢回聊天框</td>
+              <td>改公司名或 8→5 都被踹出设置页弹草稿警告、塞文件路径咒语，老板直接判为简陋半成品。</td>
+              <td>P0 先做页内预览 + 去黑话定向商议；P1 紧接补上 3 秒页内 CAS 直改。</td>
+            </tr>
+            <tr>
+              <td>直接从本页删掉 <code>StrategyPanel</code></td>
+              <td><code>company-hq.tsx:1141</code> 是它唯一挂载点，<code>StrategyButton</code> 默认隐身且覆盖态靠它回跳。</td>
+              <td>原地降级为底部单行可折叠「本工作区运行覆盖」抽屉，保活回跳链。</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="panel-card">
+        <div class="panel-head"><div class="panel-title">Repo Owner 拍板的 3 项执行顺序</div></div>
+        <table class="clean">
+          <thead>
+            <tr><th style="width:16%">顺序</th><th style="width:28%">工作卡</th><th style="width:56%">交付内容与验收边界</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><span class="tag ok">Step 1 · 5分钟</span></td>
+              <td><b>观察窗可点击链接</b><br><span style="color:var(--cap)">2026-12-31-window-clickable-link-default</span></td>
+              <td>默认交付同行双链可点击 Markdown（<code>127.0.0.1</code> 主链 + 同行 <code>localhost</code> 备链，禁代码块），同步改 <code>AGENTS.md</code> 第 9 行堵死首面诱导；403 保留复制兜底。</td>
+            </tr>
+            <tr>
+              <td><span class="tag info">Step 2 · P0</span></td>
+              <td><b>公司与红线 · 纯前端重构</b><br><span style="color:var(--cap)">2026-12-31-company-guardrails-ux-p0</span></td>
+              <td>正名「公司与红线」（仅 2 处探针选择器同步）+ 唯一源文件页内预览抽屉 + 剥离运维注释 + 零注释双维度分组 + 按角色定向商议 + 角色页只读联动清零 <code>9 折</code> 硬编码 + 策略降级折叠修 4px 溢出。</td>
+            </tr>
+            <tr>
+              <td><span class="tag warn">Step 3 · P1</span></td>
+              <td><b>极窄 CAS 直改 + 零会话直读</b><br><span style="color:var(--cap)">2026-12-31-company-guardrails-cas-edit-p1</span></td>
+              <td>Host 按 <code>workspacePath</code> 只读 <code>company.md</code>/<code>policy-lines.md</code>；<code>company.md</code> 标量原位替换（自动清 <code>sample</code>）+ <code>policy-lines.md</code> 单行 <code>expectedRawLine</code> CAS 替换，进 <code>writeCompanyAtomic</code> 与 <code>carrier-registry</code>。</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+const ROLE_META = {
+  ceo:        { name: 'CEO',      short: 'C',  title: '首席执行官', charter: '统筹战略方向、跨职能决策拍板与最终交付件正式发布。', principle: '重大路线变更、对外正式承诺与破例授权须经董事长确认或高管双签。' },
+  cfo:        { name: 'CFO',      short: 'F',  title: '首席财务官', charter: '负责财务测算、毛利底线、预算约束与合规风控。',       principle: '涉及现金流安全、核心毛利与法务合规底线的方案须经 CFO 审定双签。' },
+  coo:        { name: 'COO',      short: 'O',  title: '首席运营官', charter: '负责跨团队运营节奏、交付承接能力与排期落地闭环。',     principle: '超出团队吞吐上限的硬期限承诺须明确取舍清单并经统筹确认。' },
+  'vp-eng':   { name: 'VP-Eng',   short: 'E',  title: '研发副总裁', charter: '负责技术架构、研发排期、工程可行性与基础设施管控。',   principle: '核心架构不可逆变更、安全与隐私红线拥有一票否决权，需显式升级拍板。' },
+  'vp-sales': { name: 'VP-Sales', short: 'S',  title: '销售副总裁', charter: '负责客户声音、报价策略、商业化机会与销售打单推进。',   principle: '超标商务让步与特殊报价条款须按公司红线触发联合审批（已清零硬编码数字）。' },
+  cmo:        { name: 'CMO',      short: 'M',  title: '市场副总裁', charter: '负责市场洞察、品牌定位、增长叙事与 MRD 定义。',        principle: '对外品牌口径与核心市场定位变更须保持跨渠道一致性并经主审确认。' },
+};
+
+const PRODUCT_LABELS = {
+  'business-software': '商业软件与定制开发',
+  'hardware-software': '软硬一体产品',
+};
+
+const STATE = {
+  view: 'company',
+  phase: 'p1',
+  isSample: false,
+  editingCompany: false,
+  editingPolicyId: null,
+  selectedRole: 'coo',
+  company: {
+    name: '星河智造科技',
+    productName: 'DSH 梦之队',
+    productType: 'business-software',
+    timeZone: 'Asia/Shanghai',
+    bio: '面向中型制造企业的供应链协同与业财一体软件团队（研发 18 人、交付 12 人），核心客单价 40–120 万/年。优先保证项目毛利与交付口碑，不做低毛利纯外包。',
+  },
+  sampleCompany: {
+    name: '梦之队（样例）',
+    productName: 'DSH 梦之队',
+    productType: 'business-software',
+    timeZone: 'Asia/Shanghai',
+    bio: '',
+  },
+  strategy: {
+    productType: '',
+    deliveryMode: '',
+    wiki: '',
+  },
+  policies: [
+    {
+      id: 'margin',
+      group: 'gate',
+      gate: 'signoff',
+      gateLabel: '双签审批卡',
+      label: '毛利底线',
+      detail: '项目毛利 < 30% → CFO 不签字；需 CFO + CEO 双签（触发高管双签审批卡）。',
+      roles: ['cfo', 'ceo'],
+      primaryRole: 'cfo',
+      complex: false,
+    },
+    {
+      id: 'discount',
+      group: 'gate',
+      gate: 'signoff',
+      gateLabel: '双签审批卡',
+      label: '折扣底线',
+      detail: '对客折扣 < 9 折 → CFO + CEO 双签；对客让利一律按等价折扣率判，信用/减免/免费期不另立线。',
+      roles: ['cfo', 'ceo', 'vp-sales'],
+      primaryRole: 'cfo',
+      complex: false,
+    },
+    {
+      id: 'fixed-cost',
+      group: 'gate',
+      gate: 'cosign',
+      gateLabel: '书面会签',
+      label: '固定支出会签线',
+      detail: '新增固定支出 ≥ $500/月 → CFO 会签 + CEO 签（书面会签，不弹审批卡）。',
+      roles: ['cfo', 'ceo'],
+      primaryRole: 'cfo',
+      complex: false,
+    },
+    {
+      id: 'maint',
+      group: 'func',
+      gate: 'guardrail',
+      gateLabel: '报价口径',
+      label: '维护年费',
+      detail: '≈ 项目额的 15–20%（与项目款分开列，不冲减毛利）。',
+      roles: ['vp-sales', 'cfo'],
+      primaryRole: 'vp-sales',
+      complex: false,
+    },
+    {
+      id: 'infra',
+      group: 'func',
+      gate: 'guardrail',
+      gateLabel: '资源预算',
+      label: '基础设施预算',
+      detail: '云 $2,000/月（技术侧 / SRE 管控）。',
+      roles: ['vp-eng'],
+      primaryRole: 'vp-eng',
+      complex: false,
+    },
+    {
+      id: 'pilot',
+      group: 'func',
+      gate: 'guardrail',
+      gateLabel: '成本上限',
+      label: '试点预算',
+      detail: 'AI / agent 试点 API 每案 $200/月硬顶，达线即停、不追加。',
+      roles: ['vp-eng', 'cfo'],
+      primaryRole: 'vp-eng',
+      complex: false,
+    },
+    {
+      id: 'capacity',
+      group: 'func',
+      gate: 'guardrail',
+      gateLabel: '产能上限',
+      label: '并行交付上限',
+      detail: '8 个并行项目（PMO 3 人按 1 PM : 2–3 个项目）；超出即 COO「接不住」。',
+      roles: ['coo'],
+      primaryRole: 'coo',
+      complex: false,
+    },
+    {
+      id: 'bonus',
+      group: 'func',
+      gate: 'guardrail',
+      gateLabel: '复杂条款',
+      label: '服务奖金复核（多行细则示例）',
+      detail: '运营提交交付验收单 → 财务独立复核毛利与回款条件（含 7 行缩进 SoD 子细则，P1 自动保护不破坏原缩进）。',
+      roles: ['coo', 'cfo'],
+      primaryRole: 'cfo',
+      complex: true,
+    },
+  ],
+  enactedRules: {
+    ceo: ['跨部门分歧无法收敛时，终稿必须保留反对意见段落，不抹平分歧。'],
+    cfo: ['毛利测算必须同时列出现金流回款节奏与最坏情景敏感度。'],
+    coo: ['每次承诺交付排期前，先核对并行池水位并列出必须挪出的低优项目。'],
+    'vp-eng': ['技术方案涉及不可逆架构变更时，先给出一页纸回滚与降级预案。'],
+    'vp-sales': ['报价方案必须把首年实施费与后续维护年费分表列示。'],
+    cmo: ['新产品定位稿先列出目标客群反例（明确不服务谁）。'],
+  },
+};
+
+function currentCompany() {
+  return STATE.isSample ? STATE.sampleCompany : STATE.company;
+}
+
+function esc(str) {
+  return String(str).replace(/[&<>"']/g, m => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[m]));
+}
+
+let toastTimer = null;
+function showToast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2800);
+}
+
+function closeHandoff() {
+  document.getElementById('handoff-sim').classList.remove('open');
+}
+
+function triggerRoleDiscuss(roleId, topicText) {
+  const meta = ROLE_META[roleId] || ROLE_META.ceo;
+  const box = document.getElementById('handoff-sim');
+  document.getElementById('handoff-title').textContent = `已定向路由至 ${meta.name}（${meta.title}）对话（演示预填 · 零文件路径咒语）`;
+  document.getElementById('handoff-body').textContent = `“${topicText}”`;
+  box.classList.add('open');
+  showToast(`已按归属路由给 ${meta.name}，不再全部扔给 CEO`);
+}
+
+function jumpToRole(roleId) {
+  STATE.selectedRole = roleId;
+  switchView('roles');
+}
+
+function renderCompanyCard() {
+  const card = document.getElementById('company-card');
+  const headBtn = document.getElementById('head-primary-btn');
+  const c = currentCompany();
+  const isEdit = STATE.editingCompany || (STATE.isSample && STATE.phase === 'p1');
+
+  if (STATE.isSample) {
+    headBtn.textContent = STATE.phase === 'p1' ? '让 CEO 帮我梳理 →' : '告诉 CEO 真实业务 →';
+    headBtn.onclick = () => triggerRoleDiscuss('ceo', '我想把出厂示例公司改成我们自己的真实公司，请先向我确认核心业务、目标客户和关键红线。');
+  } else {
+    headBtn.textContent = STATE.phase === 'p1' ? (STATE.editingCompany ? '取消编辑' : '编辑公司档案') : '让 CEO 协助更新 →';
+    headBtn.onclick = () => {
+      if (STATE.phase === 'p1') {
+        STATE.editingCompany = !STATE.editingCompany;
+        renderAll();
+      } else {
+        triggerRoleDiscuss('ceo', `请帮我更新「${c.name}」的公司背景介绍与默认业务形态，先和我确认要改动的部分。`);
+      }
+    };
+  }
+
+  if (isEdit && STATE.phase === 'p1') {
+    card.innerHTML = `
+      <div class="panel-head">
+        <div class="panel-title">
+          <span>公司事实档案</span>
+          ${STATE.isSample ? '<span class="tag info">出厂示例</span>' : '<span class="tag ok">已定制</span>'}
+        </div>
+        <span class="annot-pill">P1 标量原位直改</span>
+      </div>
+      ${STATE.isSample ? `
+        <div class="sample-guide">
+          <strong>把出厂示例改成你的真实公司（30 秒完成）</strong>
+          已过滤原文件里给开发看的部署/哈希注释。填好下方信息保存后，所有高管下一轮就会按你的真实公司口径工作。
+        </div>
+      ` : ''}
+      <div class="field-stack">
+        <div class="field">
+          <label for="f-cname">公司名称</label>
+          <input class="input" id="f-cname" value="${esc(STATE.isSample ? '' : c.name)}" placeholder="例如：星河智造科技" />
+        </div>
+        <div class="field">
+          <label for="f-ctype">全公司默认业务形态</label>
+          <select class="select" id="f-ctype">
+            <option value="business-software" ${c.productType==='business-software'?'selected':''}>商业软件与定制开发</option>
+            <option value="hardware-software" ${c.productType==='hardware-software'?'selected':''}>软硬一体产品</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="f-cbio">业务简介（全员共享背景）</label>
+          <textarea class="textarea" id="f-cbio" placeholder="用 2–3 句话说明做什么产品、服务哪类客户、团队规模与核心取舍…">${esc(c.bio)}</textarea>
+        </div>
+        <div class="form-actions">
+          <button class="btn pri" type="button" onclick="saveCompanyInline()">${STATE.isSample ? '保存并启用真实公司' : '保存修改'}</button>
+          ${!STATE.isSample ? '<button class="btn ghost" type="button" onclick="STATE.editingCompany=false;renderAll()">取消</button>' : ''}
+          <button class="btn ghost" type="button" onclick="triggerRoleDiscuss('ceo','我想梳理公司背景与业务定位，请先问我 3 个关键问题帮我起草公司简介。')">拿不准？找 CEO 起草 →</button>
+        </div>
+      </div>
+    `;
+    return;
+  }
+
+  card.innerHTML = `
+    <div class="panel-head">
+      <div class="panel-title">
+        <span>公司事实档案</span>
+        ${STATE.isSample ? '<span class="tag info">出厂示例</span>' : '<span class="tag ok">已定制</span>'}
+      </div>
+      <span class="annot-pill">去重复 KV · 过滤运维注释</span>
+    </div>
+    ${STATE.isSample ? `
+      <div class="sample-guide">
+        <strong>当前仍是出厂示例</strong>
+        已隐藏原文件里的部署运维与哈希判定注释。点击右上角「告诉 CEO 真实业务 →」或切到 P1 模式即可直接填写。
+      </div>
+    ` : ''}
+    <div class="company-name-lg">${esc(c.name)}</div>
+    <div class="company-meta-line">
+      <span>默认业务形态：<b>${esc(PRODUCT_LABELS[c.productType] || c.productType)}</b></span>
+      <span>·</span>
+      <span>时区：${esc(c.timeZone)}</span>
+      <span>·</span>
+      <span>侧栏品牌：${esc(c.productName)}</span>
+    </div>
+    <div class="company-prose">
+      <div class="prose-label">
+        <span>业务简介</span>
+        ${STATE.phase === 'p1' ? '<button class="btn sm ghost" type="button" onclick="STATE.editingCompany=true;renderAll()">就地编辑</button>' : ''}
+      </div>
+      <div>${c.bio ? esc(c.bio) : '<span style="color:var(--cap)">暂未填写业务简介（已自动隐藏原文件中的部署/哈希维护注释）。</span>'}</div>
+    </div>
+  `;
+}
+
+function saveCompanyInline() {
+  const name = document.getElementById('f-cname').value.trim();
+  const type = document.getElementById('f-ctype').value;
+  const bio = document.getElementById('f-cbio').value.trim();
+  if (!name) { showToast('请先填写公司名称'); return; }
+  STATE.company.name = name;
+  STATE.company.productType = type;
+  STATE.company.bio = bio || STATE.company.bio;
+  STATE.isSample = false;
+  STATE.editingCompany = false;
+  syncControlPills();
+  renderAll();
+  showToast('已原位写回 company.md（自动清除 sample 标记，保留原文件注释）');
+}
+
+function renderPolicyGroups() {
+  document.getElementById('policy-count-tag').textContent = `${STATE.policies.length} 条生效`;
+  const mount = document.getElementById('policy-groups');
+  const gates = STATE.policies.filter(p => p.group === 'gate');
+  const funcs = STATE.policies.filter(p => p.group === 'func');
+
+  const renderItem = (p) => {
+    const isEditing = STATE.phase === 'p1' && STATE.editingPolicyId === p.id;
+    const tagTone = p.gate === 'signoff' ? 'danger' : p.gate === 'cosign' ? 'warn' : (p.complex ? 'outline' : 'info');
+    const primaryMeta = ROLE_META[p.primaryRole] || ROLE_META.ceo;
+    const roleChips = p.roles.map(r => {
+      const m = ROLE_META[r];
+      return `<button class="role-chip" type="button" onclick="jumpToRole('${r}')" title="查看 ${m.name} 角色页联动"><span class="role-dot ${r}">${m.short}</span><span>${m.name} ↗</span></button>`;
+    }).join('');
+
+    let opsHtml = '';
+    if (STATE.phase === 'p1') {
+      if (p.complex) {
+        opsHtml = `
+          <button class="btn sm subtle" type="button" onclick="openDrawer('policy')">预览原条款</button>
+          <button class="btn sm ghost" type="button" onclick="triggerRoleDiscuss('${p.primaryRole}','我想调整「${p.label}」的多行复核细则，请先帮我核对当前分工与风控口径。')">找 ${primaryMeta.name} 商议 →</button>
+        `;
+      } else {
+        opsHtml = `
+          <button class="btn sm" type="button" onclick="STATE.editingPolicyId='${isEditing ? '' : p.id}';renderAll()">${isEditing ? '收起' : '编辑'}</button>
+          <button class="btn sm ghost" type="button" onclick="triggerRoleDiscuss('${p.primaryRole}','我想评估是否调整「${p.label}」（当前：${p.detail}），请先给出影响分析再确认新阈值。')">找 ${primaryMeta.name} 商议 →</button>
+        `;
+      }
+    } else {
+      opsHtml = `
+        <button class="btn sm" type="button" onclick="triggerRoleDiscuss('${p.primaryRole}','我想调整「${p.label}」（当前：${p.detail}），请先和我确认新的阈值和执行口径。')">找 ${primaryMeta.name} 商议 →</button>
+      `;
+    }
+
+    return `
+      <div class="policy-row gate-${p.gate}">
+        <div class="policy-top">
+          <div class="policy-main">
+            <div class="policy-label-line">
+              <span class="policy-label">${esc(p.label)}</span>
+              <span class="tag ${tagTone}">${esc(p.gateLabel)}</span>
+            </div>
+            <div class="policy-detail">${esc(p.detail)}</div>
+            <div class="policy-roles">
+              <span style="font-size:11px;color:var(--cap)">守线角色：</span>
+              ${roleChips}
+            </div>
+          </div>
+          <div class="policy-ops">${opsHtml}</div>
+        </div>
+        ${isEditing ? `
+          <div class="inline-edit-box">
+            <div class="inline-edit-meta">
+              <span>原位单行编辑 · 写回唯一真相源 <code>policy-lines.md</code></span>
+              <span class="tag ok">CAS 原行校验保护</span>
+            </div>
+            <input class="input" id="edit-policy-${p.id}" value="${esc(p.detail)}" />
+            <div class="form-actions">
+              <button class="btn sm pri" type="button" onclick="savePolicyInline('${p.id}')">保存并同步角色页</button>
+              <button class="btn sm ghost" type="button" onclick="STATE.editingPolicyId=null;renderAll()">取消</button>
+            </div>
+          </div>
+        ` : ''}
+      </div>
+    `;
+  };
+
+  mount.innerHTML = `
+    <div class="group-block">
+      <div class="group-head">
+        <div class="group-title">■ 全公司审批门禁（硬红线 · 跨角色联签）</div>
+        <div class="group-sub">触线即触发审批卡或书面会签 · 标全全部联签角色</div>
+      </div>
+      <div class="policy-list">${gates.map(renderItem).join('')}</div>
+    </div>
+    <div class="group-block">
+      <div class="group-head">
+        <div class="group-title">■ 各职能护栏与上限（只读同步至对应角色页）</div>
+        <div class="group-sub">点角色芯片直达该高管专页 · 复杂多行条款自动退化保护</div>
+      </div>
+      <div class="policy-list">${funcs.map(renderItem).join('')}</div>
+    </div>
+  `;
+}
+
+function savePolicyInline(id) {
+  const input = document.getElementById(`edit-policy-${id}`);
+  const val = input.value.trim();
+  if (!val) { showToast('条款内容不能为空'); return; }
+  const item = STATE.policies.find(p => p.id === id);
+  if (item) item.detail = val;
+  STATE.editingPolicyId = null;
+  renderAll();
+  showToast(`已通过 CAS 校验写回 policy-lines.md，「${item.label}」已实时同步至对应角色页`);
+}
+
+function renderStrategy() {
+  const c = currentCompany();
+  const defProduct = PRODUCT_LABELS[c.productType] || c.productType;
+  const sel = document.getElementById('ov-product');
+  sel.innerHTML = `
+    <option value="">沿用公司默认（${esc(defProduct)}）</option>
+    <option value="business-software" ${STATE.strategy.productType==='business-software'?'selected':''}>覆盖为：商业软件与定制开发</option>
+    <option value="hardware-software" ${STATE.strategy.productType==='hardware-software'?'selected':''}>覆盖为：软硬一体产品</option>
+  `;
+  sel.value = STATE.strategy.productType;
+  document.getElementById('ov-delivery').value = STATE.strategy.deliveryMode;
+  document.getElementById('ov-wiki').value = STATE.strategy.wiki;
+
+  const pText = STATE.strategy.productType
+    ? `覆盖为 ${PRODUCT_LABELS[STATE.strategy.productType]}`
+    : `沿用公司默认（${defProduct}）`;
+  const dMap = { productized: '标准产品化', 'project-services': '项目定制交付', 'managed-service': '托管运维' };
+  const dText = STATE.strategy.deliveryMode ? dMap[STATE.strategy.deliveryMode] : '沿用默认';
+  const wText = STATE.strategy.wiki ? `已挂 ${STATE.strategy.wiki}` : '未挂参考资料';
+  document.getElementById('strategy-summary').textContent = `· 业务形态：${pText} · 交付：${dText} · ${wText}`;
+
+  const wStatus = document.getElementById('wiki-status');
+  if (STATE.strategy.wiki) {
+    wStatus.innerHTML = `<span style="color:var(--ok)">✓ 已接入路径（目录内含 index.md）· 角色可检索</span>`;
+  } else {
+    wStatus.textContent = '未挂参考目录 · 挂入后所有高管可只读检索（工作区内可写）。';
+  }
+}
+
+function resetStrategy() {
+  STATE.strategy = { productType: '', deliveryMode: '', wiki: '' };
+  renderStrategy();
+  showToast('本工作区运行覆盖已全部恢复为沿用公司默认');
+}
+
+function renderRolesView() {
+  const pills = document.getElementById('role-pills');
+  pills.innerHTML = Object.keys(ROLE_META).map(r => {
+    const m = ROLE_META[r];
+    const active = STATE.selectedRole === r;
+    const count = STATE.policies.filter(p => p.roles.includes(r)).length;
+    return `
+      <button class="role-pill-btn ${active ? 'active' : ''}" type="button" onclick="STATE.selectedRole='${r}';renderRolesView()">
+        <span class="role-dot ${r}">${m.short}</span>
+        <span>${m.name}</span>
+        <span style="opacity:.75;font-size:11px">${count}条红线</span>
+      </button>
+    `;
+  }).join('');
+
+  const r = STATE.selectedRole;
+  const m = ROLE_META[r];
+  const matched = STATE.policies.filter(p => p.roles.includes(r));
+  const rules = STATE.enactedRules[r] || [];
+
+  document.getElementById('role-detail-mount').innerHTML = `
+    <div class="panel-card" style="margin-bottom:16px;display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap">
+      <div style="display:flex;align-items:center;gap:12px">
+        <span class="role-dot ${r}" style="width:36px;height:36px;font-size:14px">${m.short}</span>
+        <div>
+          <div style="font-size:16px;font-weight:500">${m.name} · ${m.title}</div>
+          <div style="font-size:12.5px;color:var(--sec);margin-top:2px">${esc(m.charter)}</div>
+          <div style="font-size:12px;color:var(--cap);margin-top:2px">职责底线原则：${esc(m.principle)}</div>
+        </div>
+      </div>
+      <div style="display:flex;gap:8px">
+        <button class="btn pri" type="button" onclick="showToast('已开启 ${m.name} 根会话')">和 ${m.name} 开会</button>
+        <button class="btn" type="button" onclick="showToast('打开一句话立规矩弹窗（适用：${m.name}）')">+ 一句话立规矩</button>
+      </div>
+    </div>
+
+    <div class="role-split">
+      <section class="panel-card scope-changed">
+        <span class="diff-badge changed">角色页唯一新增块（只读联动）</span>
+        <div class="panel-head">
+          <div class="panel-title">
+            <span>其守护的公司红线</span>
+            <span class="tag info">来自「公司与红线」只读联动</span>
+          </div>
+          <button class="btn sm ghost" type="button" onclick="switchView('company')">去总账本修改 ↗</button>
+        </div>
+        <p style="margin:0 0 10px;font-size:12px;color:var(--cap)">这里展示 <code>policy-lines.md</code> 中涉及 ${m.name} 的全部量化硬门槛（零复制、一改全变）。</p>
+        ${matched.length === 0
+          ? `<div style="padding:14px;border:0.5px dashed var(--b2);border-radius:9px;color:var(--cap);font-size:12.5px">${m.name} 当前无专属数字红线（仍遵守全公司背景与下方已立规矩）。</div>`
+          : `<div class="policy-list">${matched.map(p => `
+              <div class="policy-row gate-${p.gate}">
+                <div class="policy-label-line">
+                  <span class="policy-label">${esc(p.label)}</span>
+                  <span class="tag ${p.gate==='signoff'?'danger':p.gate==='cosign'?'warn':'info'}">${esc(p.gateLabel)}</span>
+                </div>
+                <div class="policy-detail">${esc(p.detail)}</div>
+              </div>
+            `).join('')}</div>`
+        }
+      </section>
+
+      <section class="panel-card scope-unchanged">
+        <span class="diff-badge unchanged">已立规矩区原样不动</span>
+        <div class="panel-head">
+          <div class="panel-title">
+            <span>本角色已立规矩</span>
+            <span class="tag ok">日常培养 · 可增删</span>
+          </div>
+        </div>
+        <p style="margin:0 0 10px;font-size:12px;color:var(--cap)">面向 ${m.name} 个人工作习惯与输出纪律的长期培养规则，与左侧全公司数字红线职责分明。</p>
+        <div class="policy-list">
+          ${rules.map((txt, i) => `
+            <div class="policy-row" style="border-left-color:var(--ok)">
+              <div class="policy-top">
+                <div class="policy-detail" style="color:var(--ink)">${esc(txt)}</div>
+                <button class="btn sm ghost" type="button" onclick="showToast('演示：标记第 ${i+1} 条规矩已验证有效')">有效 ✓</button>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      </section>
+    </div>
+  `;
+}
+
+function generateSourceText(kind) {
+  const c = currentCompany();
+  if (kind === 'company') {
+    return `# 公司身份\n\n公司名: ${c.name}\n产品名: ${c.productName}\n产品类型: ${c.productType}\n时区: ${c.timeZone}\n样例: ${STATE.isSample ? 'true' : 'false'}\n\n${c.bio || '> （界面已自动隐藏部署/哈希维护注释，但原文件仍完整保留）'}`;
+  }
+  if (kind === 'policy') {
+    return `# 公司政策线（唯一事实家）\n\n` + STATE.policies.map(p => `- **${p.label}**：${p.detail}`).join('\n');
+  }
+  return JSON.stringify({
+    v: 1,
+    productType: STATE.strategy.productType || null,
+    deliveryMode: STATE.strategy.deliveryMode || null,
+    wiki: STATE.strategy.wiki || null,
+  }, null, 2);
+}
+
+function openDrawer(kind) {
+  document.getElementById('src-menu-pop').classList.remove('open');
+  document.getElementById('src-menu-btn').setAttribute('aria-expanded', 'false');
+  const map = {
+    company: ['company.md', '.dsh-company/kb/company.md · 页内只读预览'],
+    policy: ['policy-lines.md', '.dsh-company/kb/policy-lines.md · 唯一数字真相源'],
+    startup: ['startup.json', '.dsh-company/startup.json · 本工作区覆盖'],
+  };
+  document.getElementById('drawer-title').textContent = map[kind][0];
+  document.getElementById('drawer-path').textContent = map[kind][1];
+  document.getElementById('drawer-content').textContent = generateSourceText(kind);
+  document.getElementById('src-drawer').classList.add('open');
+}
+
+function closeDrawer() {
+  document.getElementById('src-drawer').classList.remove('open');
+}
+
+function switchView(view) {
+  STATE.view = view;
+  document.querySelectorAll('[data-view]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.view === view)));
+  const isShell = view === 'company' || view === 'roles';
+  document.getElementById('shell-view').style.display = isShell ? '' : 'none';
+  document.getElementById('view-company').style.display = view === 'company' ? '' : 'none';
+  document.getElementById('view-roles').style.display = view === 'roles' ? '' : 'none';
+  document.getElementById('view-diff').style.display = view === 'diff' ? '' : 'none';
+  document.getElementById('view-debate').style.display = view === 'debate' ? '' : 'none';
+  document.getElementById('nav-company').classList.toggle('active', view === 'company');
+  document.getElementById('nav-roles').classList.toggle('active', view === 'roles');
+  document.getElementById('state-controls').style.display = view === 'company' ? '' : 'none';
+  document.getElementById('phase-controls').style.display = view === 'company' ? '' : 'none';
+  renderAll();
+}
+
+function syncControlPills() {
+  document.querySelectorAll('[data-sample]').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.sample === 'true') === STATE.isSample)));
+  document.querySelectorAll('[data-phase]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.phase === STATE.phase)));
+}
+
+function renderAll() {
+  renderCompanyCard();
+  renderPolicyGroups();
+  renderStrategy();
+  renderRolesView();
+}
+
+// ── 事件绑定 ──
+document.querySelectorAll('[data-view]').forEach(btn => {
+  btn.addEventListener('click', () => switchView(btn.dataset.view));
+});
+document.querySelectorAll('[data-sample]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    STATE.isSample = btn.dataset.sample === 'true';
+    STATE.editingCompany = false;
+    syncControlPills();
+    renderAll();
+  });
+});
+document.querySelectorAll('[data-phase]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    STATE.phase = btn.dataset.phase;
+    STATE.editingCompany = false;
+    STATE.editingPolicyId = null;
+    syncControlPills();
+    renderAll();
+    showToast(STATE.phase === 'p1' ? '已切换至 P1 完整态（支持极窄 CAS 页内直改）' : '已切换至 P0 纯前端态（页内预览 + 按高管定向商议）');
+  });
+});
+document.getElementById('toggle-diff-overlay').addEventListener('click', (e) => {
+  const on = document.body.classList.toggle('show-diff-overlay');
+  e.currentTarget.setAttribute('aria-pressed', String(on));
+  e.currentTarget.textContent = on ? '差值框：开' : '差值框：关';
+  showToast(on ? '已开启差值高亮：绿=原样不动 · 黄=原地整理 · 蓝=本次实质改动' : '已关闭差值高亮，恢复纯净视觉预览');
+});
+document.getElementById('toggle-annot').addEventListener('click', (e) => {
+  const hidden = document.body.classList.toggle('hide-annot');
+  e.currentTarget.setAttribute('aria-pressed', String(!hidden));
+  e.currentTarget.textContent = hidden ? '批注：关' : '批注：开';
+});
+document.getElementById('toggle-theme').addEventListener('click', (e) => {
+  const cur = document.documentElement.getAttribute('data-theme');
+  const next = cur === 'dark' ? 'light' : 'dark';
+  document.documentElement.setAttribute('data-theme', next);
+  e.currentTarget.textContent = next === 'dark' ? '浅色模式' : '深色模式';
+});
+document.getElementById('src-menu-btn').addEventListener('click', (e) => {
+  e.stopPropagation();
+  const pop = document.getElementById('src-menu-pop');
+  const open = pop.classList.toggle('open');
+  e.currentTarget.setAttribute('aria-expanded', String(open));
+});
+document.addEventListener('click', () => {
+  document.getElementById('src-menu-pop').classList.remove('open');
+  document.getElementById('src-menu-btn').setAttribute('aria-expanded', 'false');
+});
+document.getElementById('strategy-toggle').addEventListener('click', (e) => {
+  const body = document.getElementById('strategy-body');
+  const open = body.classList.toggle('open');
+  e.currentTarget.setAttribute('aria-expanded', String(open));
+  document.getElementById('strategy-toggle-label').textContent = open ? '收起配置 ▴' : '展开配置 ▾';
+});
+document.getElementById('ov-product').addEventListener('change', (e) => {
+  STATE.strategy.productType = e.target.value;
+  renderStrategy();
+  showToast('已保存本工作区业务形态覆盖（最快下一轮生效）');
+});
+document.getElementById('ov-delivery').addEventListener('change', (e) => {
+  STATE.strategy.deliveryMode = e.target.value;
+  renderStrategy();
+  showToast('已保存本工作区交付模式覆盖（最快下一轮生效）');
+});
+document.getElementById('ov-wiki').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') {
+    STATE.strategy.wiki = e.target.value.trim();
+    renderStrategy();
+    showToast(STATE.strategy.wiki ? '已校验并挂入参考资料目录' : '已清除参考资料目录');
+  }
+});
+
+renderAll();
+document.body.classList.add('show-diff-overlay');
+switchView('diff');
+</script>
+</body>
+</html>

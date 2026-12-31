@@ -1563,13 +1563,13 @@ try {
               { key: 'overview', label: 'Dream Team HQ' },
               { key: 'archive', label: 'Archive' },
               { key: 'roles', label: 'Company Roles' },
-              { key: 'charter', label: 'Charter & Redlines' },
+              { key: 'charter', label: 'Company & Redlines' },
             ]
             : [
               { key: 'overview', label: '梦之队总部' },
               { key: 'archive', label: '档案室' },
               { key: 'roles', label: '公司角色' },
-              { key: 'charter', label: '底牌与红线' },
+              { key: 'charter', label: '公司与红线' },
             ]
           type HqEntryAudit = {
             readonly key: string
@@ -1768,7 +1768,7 @@ try {
               if (!entry.hasCharterCard || !entry.hasPolicyCard) {
                 layoutFailures.push(`hq-entries ${theme} charter: missing charter/policy cards (${String(entry.hasCharterCard)}/${String(entry.hasPolicyCard)})`)
               }
-              if (entry.hasRulesLibrary) layoutFailures.push(`hq-entries ${theme} charter: rules library leaked back into Charter & Redlines`)
+              if (entry.hasRulesLibrary) layoutFailures.push(`hq-entries ${theme} charter: rules library leaked back into Company & Redlines`)
             } else if (entry.key === 'roles') {
               if (entry.execCount !== 6) layoutFailures.push(`hq-entries ${theme} roles: execCount=${String(entry.execCount)} !== 6`)
               if (!entry.hasRulesLibrary) layoutFailures.push(`hq-entries ${theme} roles: rules library missing`)

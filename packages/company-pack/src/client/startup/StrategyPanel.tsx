@@ -82,7 +82,10 @@ export function formatCheckedAt(iso: string, lang: 'zh' | 'en' = 'zh'): string {
   )
 }
 
-function StrategyRow({ row, t, onPick, onWiki, busy, wikiCheck, checkCurrent, templatePath, skipBlurRef, resetNonce }: {
+function StrategyRow({
+  row, t, onPick, onWiki, busy, wikiCheck, checkCurrent, templatePath,
+  skipBlurRef, resetNonce, defaultProductType, compact,
+}: {
   readonly row: StartupRow
   readonly t: CompanyT
   readonly onPick: (field: StartupField, value: string | null) => void
@@ -97,8 +100,16 @@ function StrategyRow({ row, t, onPick, onWiki, busy, wikiCheck, checkCurrent, te
   readonly skipBlurRef: RefObject<boolean>
   /** 「恢复自动」成功后的非零计数：即使 `row.value` 未变（null → null）也强制把 draft 对齐。 */
   readonly resetNonce: number
+  /** Company-level default productType for clear inheritance labeling in HQ. */
+  readonly defaultProductType?: string | undefined
+  readonly compact?: boolean | undefined
 }): ReactNode {
-  const label = t(FIELD_LABEL[row.field])
+  const labelKey: CompanyKey = compact === true && row.field === 'productType'
+    ? 'strategy.field.productTypeOverride'
+    : compact === true && row.field === 'deliveryMode'
+      ? 'strategy.field.deliveryModeOverride'
+      : FIELD_LABEL[row.field]
+  const label = t(labelKey)
   const inputId = useId()
   const labelId = `${inputId}-label`
   const valueId = `${inputId}-value`
@@ -116,8 +127,14 @@ function StrategyRow({ row, t, onPick, onWiki, busy, wikiCheck, checkCurrent, te
     setSyncedResetNonce(resetNonce)
     setDraft(row.value ?? '')
   }
+  const hasDefaultProduct = row.field === 'productType' && typeof defaultProductType === 'string' && defaultProductType.trim() !== ''
+  const autoOptionLabel = hasDefaultProduct
+    ? t('strategy.followCompanyDefault', { value: formatStartupOptionLabel(defaultProductType, t) })
+    : compact === true
+      ? t('strategy.followDefaultPlain')
+      : t('strategy.auto')
   const menuItems: readonly MenuEntry[] = row.field === 'wiki' ? [] : [
-    { id: '__auto__', label: t('strategy.auto') },
+    { id: '__auto__', label: autoOptionLabel },
     ...options.map(option => ({ id: option, label: formatStartupOptionLabel(option, t) })),
     ...(row.invalid && row.value !== null && !options.includes(row.value)
       ? [{ id: row.value, label: formatStartupOptionLabel(row.value, t) }]
@@ -229,13 +246,13 @@ function StrategyRow({ row, t, onPick, onWiki, busy, wikiCheck, checkCurrent, te
                   onClick={() => { setMenuOpen(prev => !prev) }}
                 >
                   <span id={valueId} className={cx(s['wk-strategy-select-value'])}>
-                    {row.value === null ? t('strategy.auto') : formatStartupOptionLabel(row.value, t)}
+                    {row.value === null ? autoOptionLabel : formatStartupOptionLabel(row.value, t)}
                   </span>
                   <span className={cx(s['wk-strategy-select-caret'])} aria-hidden="true">▾</span>
                 </Button>
               )}
             />
-            {row.isAuto ? <span className={cx(s['wk-strategy-auto-tag'])}>{t('strategy.autoTag')}</span> : null}
+            {row.isAuto && compact !== true ? <span className={cx(s['wk-strategy-auto-tag'])}>{t('strategy.autoTag')}</span> : null}
           </div>
         )}
       {invalid === null ? null : <div className={cx(s['wk-strategy-row-warning'])}>{invalid}</div>}
@@ -443,6 +460,8 @@ export function StrategyPanel(props: StrategyPanelProps): ReactNode {
               templatePath={face.options.wikiTemplate}
               skipBlurRef={skipBlurRef}
               resetNonce={resetNonce}
+              defaultProductType={props.defaultProductType}
+              compact={props.compact}
               onPick={(field, value) => { commit(() => save(sessionId, field, value)) }}
               onWiki={(value) => { commit(() => save(sessionId, 'wiki', value)) }}
             />

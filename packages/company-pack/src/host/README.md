@@ -6,7 +6,7 @@
 
 | 组 | 管什么 | 文件 |
 |---|---|---|
-| `run-bundle/` | 首启播种（`bootstrap`）、bundle 身份（`bundle-manifest`）、布局（`run-bundle`）、租约（`lease`）、运行前提（`runtime-guard`）、per-agent 双 owner 注入生命周期（`for-each-agent`）、启动配置校验与路径/profile 体检 | bootstrap, bundle-manifest, run-bundle, lease, runtime-guard, for-each-agent, config, paths, profiles |
+| `run-bundle/` | 首启播种（`bootstrap`）、bundle 身份（`bundle-manifest`）、布局（`run-bundle`）、租约（`lease`）、运行前提（`runtime-guard`）、per-agent 双 owner 注入生命周期（`for-each-agent`）、公司档案与红线 CAS RPC（`charter-rpc`）、启动配置校验与路径/profile 体检 | bootstrap, bundle-manifest, run-bundle, lease, runtime-guard, for-each-agent, charter-rpc, config, paths, profiles |
 | `workspace/` | workspace 解析、登记体检、工作区门投影、独立盘启动门禁、companySeats 席位路由 | workspace-resolution, workspace-registry, workspace-doors, company-disk-independence, company-seats |
 | `company-node/` | 公司节点直连（S1）：provider、值班外壳/agent 适配、Bearer consult 路由、generation/归属、工具白名单、dev:team 启停门禁 | provider, duty-shell, duty-agent, duty-host, consult-http, duty-tools, duty-sessions, team-disks |
 | `cultivation/` | 培养提案/命令、记录与方法层存储、背景读取、撤销恢复日志、错误文本原语 | cultivation, cultivation-command-parse, cultivation-hub-dispatch, cultivation-storage, cultivation-context-read, revoke-journal, cultivation-errors |

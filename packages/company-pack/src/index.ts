@@ -51,6 +51,7 @@ import { registerNoProgressGate } from './host/delegation/no-progress-gate.ts'
 import { registerReqCommand } from './host/commands/req-command.ts'
 import { registerDeliveryCommand } from './host/commands/delivery-command.ts'
 import { registerSettingsCommand } from './host/commands/settings-command.ts'
+import { registerCharterRpc } from './host/run-bundle/charter-rpc.ts'
 import { registerStartupSettings } from './host/startup/startup-prompt.ts'
 import { createPresetHealth } from './host/startup/preset-health.ts'
 import { createClientReadiness } from './host/startup/client-readiness.ts'
@@ -330,6 +331,11 @@ export async function apply(ctx: Context, config: HostConfig = {}): Promise<void
         logHost(ctx, 'warn', `company-pack：启动策略选项刷新跳过（不影响写入）：${errorMessage(error)}`)
       }
     },
+  })
+  registerCharterRpc(ctx, {
+    workspace,
+    dataBlocked,
+    ...blockedFields,
   })
 
   const syncSecondaryCompanyWorkspace = async (targetPath: string): Promise<void> => {

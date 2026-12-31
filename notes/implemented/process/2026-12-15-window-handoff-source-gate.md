@@ -16,12 +16,12 @@ Status: implemented
 
 ## 决定
 
-观察窗的 READY URL 以“复制到地址栏打开”为默认交付口径，跨站点击不作为交付路径：
+2026-12-31 事实修订（收口 `d44d56c3` 后的“拿不到浏览器 host 永远退回代码块”问题）：观察窗的 READY URL 在本地浏览器对话中默认直接交付**同行双链可点击 Markdown 链接**，把“复制到地址栏”降级为跨站 `403 forbidden` 兜底：
 
-1. **交付形态**：agent 把 READY URL 原样放进代码块，并明确要求用户复制到地址栏打开（新标签页）；不把 URL 渲染成可点链接，不承诺“点一下就能进”。要直接点击，聊天页与窗口必须同 host（都 `127.0.0.1` 或都 `localhost`）；不确定时走复制口径。
-2. **工具提醒**：`pnpm window` 在 READY 前固定打印 `WINDOW_HANDOFF_NOTICE`，由 `deliveryOutput()` 统一拼装（[window-contract.ts](../../../tools/lib/core/window-contract.ts)）；最后一行仍然是唯一的 `READY <url>` 锚点。工具仍只证明直接导航可渲染，不把“探针绿”说成交付路径已验证。
-3. **文档对齐**：[web-window-ops skill](../../../.agents/skills/web-window-ops/SKILL.md)、[demo-scenes §前置](../../../docs/guides/demo-scenes.md)、[run-ops §4](../../../docs/guides/run-ops.md) 与 [multi-human-runbook](../../../docs/guides/multi-human-runbook.md) 写明同一交付口径与 `forbidden` 症状动作。
-4. **已点过的兜底**：用户已点开只见 `forbidden` 时，若 token 已换过 cookie，让用户在新标签页直接打开与 READY URL 同 host:port 的根地址（去掉 `?token=`）；仍不行就重新取新窗口 URL 再复制打开。
+1. **交付形态**：agent 默认直接输出可点击 Markdown 链接（`127.0.0.1` 主链 + 同行同端口 `localhost` 备链，禁放代码块、禁截断 token）；DSH 0.3.0 的 `isLoopbackHostname` 同时放行 `127.0.0.1` 与 `localhost` 同站导航（`Sec-Fetch-Site: same-site`），且 `launchToken` 进程内可复用。不再要求 agent 先猜浏览器地址栏 host，避免因上下文缺 `location.host` 永远退回代码块。
+2. **工具提醒**：`pnpm window` 在 READY 前固定打印 `WINDOW_HANDOFF_NOTICE`，由 `deliveryOutput()` 统一拼装（[window-contract.ts](../../../tools/lib/core/window-contract.ts)）；最后一行仍然是唯一的 `READY <url>` 锚点。工具仍只证明直接导航可渲染，不把“探针绿”说成跨站交付已验证。
+3. **文档与首面注入对齐**：[`AGENTS.md`](../../../AGENTS.md)、[web-window-ops skill](../../../.agents/skills/web-window-ops/SKILL.md)、[demo-scenes §前置](../../../docs/guides/demo-scenes.md)、[run-ops §4](../../../docs/guides/run-ops.md) 与 [multi-human-runbook](../../../docs/guides/multi-human-runbook.md) 写明同一交付口径与 `forbidden` 兜底动作。
+4. **跨站 403 兜底**：用户处于 `https://` 反代或异 host 客户端点击只见 `forbidden` 时，提示右键复制链接到新标签页地址栏打开；若 token 已换过 cookie，直接打开同 host:port 根地址（去掉 `?token=`）即可；仍不行就重新取新窗口 URL 再复制打开。
 5. **不碰上游**：来源策略是 DSH 的安全行为；不改 `vendor/dsh`，不新增绕开跨站检查的入口。这不是公司插件产品行为，不涉及公司角色/预设。
 
 ## 备选方案

@@ -102,6 +102,22 @@ export const CARRIERS: CarrierEntry[] = [
     coveredBy: 'company-root-safety',
   },
   {
+    id: 'charter.identity.write',
+    module: 'packages/company-pack/src/host/run-bundle/charter-rpc.ts',
+    symbol: 'writeCharterIdentity',
+    kind: 'writer',
+    companyRoot: true,
+    coveredBy: 'company-root-safety',
+  },
+  {
+    id: 'charter.policy.write',
+    module: 'packages/company-pack/src/host/run-bundle/charter-rpc.ts',
+    symbol: 'writePolicyLineCas',
+    kind: 'writer',
+    companyRoot: true,
+    coveredBy: 'company-root-safety',
+  },
+  {
     id: 'bootstrap.apply',
     module: 'packages/company-pack/src/host/run-bundle/bootstrap.ts',
     symbol: 'applyBootstrap',

@@ -96,6 +96,10 @@ export type CharterLoadState =
     readonly policyItemsTruncated: boolean
     /** BUG-1190：company.md 读至 CHARTER_READ_LIMIT 行上限（eof=false）——底牌被截断必须可见。 */
     readonly charterTruncated: boolean
+    readonly companyRawText?: string | null | undefined
+    readonly policyRawText?: string | null | undefined
+    readonly complexPolicyLabels?: readonly string[] | undefined
+    readonly policyRawLines?: Readonly<Record<string, string>> | undefined
   }
 
 /** Mutually exclusive action state for adopted rules (`idle` | `revoking` | `verifying`). */
@@ -132,6 +136,9 @@ export type CollaborationBucketActionState =
   }
   | { readonly kind: 'busy'; readonly key: string }
 
+const EMPTY_COMPLEX_LABELS: readonly string[] = []
+const EMPTY_POLICY_RAW_LINES: Readonly<Record<string, string>> = {}
+
 /** Project charter fields strictly for `scopeKey`; stale scopes return unloaded empty values. */
 export function charterForScope(state: CharterLoadState, scopeKey: string): {
   readonly loaded: boolean
@@ -140,6 +147,10 @@ export function charterForScope(state: CharterLoadState, scopeKey: string): {
   readonly policyFileTruncated: boolean
   readonly policyItemsTruncated: boolean
   readonly charterTruncated: boolean
+  readonly companyRawText: string | null
+  readonly policyRawText: string | null
+  readonly complexPolicyLabels: readonly string[]
+  readonly policyRawLines: Readonly<Record<string, string>>
 } {
   if (state.kind !== 'ready' || state.scopeKey !== scopeKey) {
     return {
@@ -149,6 +160,10 @@ export function charterForScope(state: CharterLoadState, scopeKey: string): {
       policyFileTruncated: false,
       policyItemsTruncated: false,
       charterTruncated: false,
+      companyRawText: null,
+      policyRawText: null,
+      complexPolicyLabels: EMPTY_COMPLEX_LABELS,
+      policyRawLines: EMPTY_POLICY_RAW_LINES,
     }
   }
   return {
@@ -158,6 +173,10 @@ export function charterForScope(state: CharterLoadState, scopeKey: string): {
     policyFileTruncated: state.policyFileTruncated,
     policyItemsTruncated: state.policyItemsTruncated,
     charterTruncated: state.charterTruncated,
+    companyRawText: state.companyRawText ?? null,
+    policyRawText: state.policyRawText ?? null,
+    complexPolicyLabels: state.complexPolicyLabels ?? EMPTY_COMPLEX_LABELS,
+    policyRawLines: state.policyRawLines ?? EMPTY_POLICY_RAW_LINES,
   }
 }
 

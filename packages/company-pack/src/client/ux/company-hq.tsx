@@ -35,7 +35,8 @@ export {
   type HqSidebarCountProps,
 } from './company-hq-slots.tsx'
 export { createHqSectionStore, type HqFocusIntent, type HqFocusTarget, type HqSection, type HqSectionStore } from './hq-section-store.ts'
-import { Button, Tag } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { Button, Menu, Tag, type MenuEntry } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { warnUnlessAbort } from '../../lib/shared/error-message.ts'
 import type {
   InjectFace,
   PropsLocale,
@@ -51,6 +52,7 @@ import type {} from '@deepseek-ai/dsh-client-ui-workspace/client'
 import type {} from '@deepseek-ai/dsh-client-ui-layout/client'
 import type { CultivationContext } from '../../lib/cultivation/cultivation-context.ts'
 import { summarizeCrossWorkspacePending } from '../../lib/company/charter-docs.ts'
+import type { CompanyIdentityPatch, PolicyLineCasPatch } from '../../lib/company/charter-edit.ts'
 import { isDutySessionId } from '../../lib/company/duty-session.ts'
 import { deriveFourBuckets } from '../../lib/company/collaboration-inbox.ts'
 import { reconcilePendingAttention } from '../contract/attention-reconcile.ts'
@@ -107,7 +109,7 @@ import {
   type ProjectionBag,
 } from '../contract/workspace-text.ts'
 import { roleText } from '../roles.ts'
-import { type SaveResult } from '../contract/startup-types.ts'
+import { formatStartupOptionLabel, type SaveResult } from '../contract/startup-types.ts'
 import type { StartupStore } from '../contract/startup-store.ts'
 import type { ComposeIntentStore } from '../contract/compose-intent-store.ts'
 import type { DeliverablesFocusStore } from '../contract/deliverables-focus-store.ts'
@@ -116,6 +118,7 @@ import type { CompanyMotionDraftEntry } from '../contract/motion-resource-text.t
 import { formatAttentionWhat } from '../contract/attention-format.ts'
 import { readPresetFromSnapshot } from '../contract/RoleBadge.tsx'
 import { cx } from '../contract/cx.ts'
+import primitivesCss from '../contract/primitives.module.css'
 import s from './company-hq.module.css'
 import uxSharedCss from './ux-shared.module.css'
 import {
@@ -124,6 +127,7 @@ import {
   useHqCollaborationData,
   useHqFocusRefresh,
   useHqHistoryScan,
+  type CharterWorkspaceReadResult,
 } from './hq-loaders.ts'
 import {
   deriveActiveMainRootId,
@@ -158,6 +162,8 @@ import {
   HqExecutiveWallSection,
   HqRoleInlineProfile,
   HqRulesLibraryCard,
+  HqSourcePreviewDrawer,
+  type HqSourceFileKind,
 } from './hq-governance-sections.tsx'
 import { HqCultivationWorkshop } from './hq-workshop.tsx'
 
@@ -197,6 +203,9 @@ export interface CompanyHqInjected {
   readonly readCatalog: (sessionId: SessionId, signal: AbortSignal) => Promise<WorkspaceTextRead>
   readonly readCompanyDoc?: ((sessionId: SessionId, signal: AbortSignal) => Promise<WorkspaceTextRead>) | undefined
   readonly readPolicyLines?: ((sessionId: SessionId, signal: AbortSignal) => Promise<WorkspaceTextRead>) | undefined
+  readonly readCharterByWorkspace?: ((workspacePath: string, signal: AbortSignal) => Promise<CharterWorkspaceReadResult | null>) | undefined
+  readonly saveCompanyIdentity?: ((workspacePath: string, patch: CompanyIdentityPatch) => Promise<SaveResult>) | undefined
+  readonly savePolicyLine?: ((workspacePath: string, input: PolicyLineCasPatch) => Promise<SaveResult>) | undefined
   readonly listMotionDrafts?: ((
     sessionId: SessionId,
     dirPath: string,
@@ -285,7 +294,8 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
     setPendingCount, selectCultivationRole, selectCompanyScope, makeDefaultRole, clearHqFocus,
     returnToChat, openSession, startRoleSession, openRoleProfile, startStarterMotion, openMotion,
     useSessions, sessions, cultivationFiles, cultivationActions, followEvents,
-    readLedger, readCatalog, readCompanyDoc, readPolicyLines, readWorkspaceFile, workspaceFileExists,
+    readLedger, readCatalog, readCompanyDoc, readPolicyLines, readCharterByWorkspace, saveCompanyIdentity, savePolicyLine,
+    readWorkspaceFile, workspaceFileExists,
     listMotionDrafts, readMotionPreview, readMotionFinalFull,
     contextSources, openContext, openFinal, openWorkspaceFile, openInlineCoaching, toastSource,
     pageHistory, sharedHistory, startupStore, loadStartup, saveStartup, resetStartup,
@@ -334,6 +344,16 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
   const [outcomesSubTab, setOutcomesSubTab] = useState<'deliverables' | 'ledger'>('deliverables')
   const [samplePreviewOpen, setSamplePreviewOpen] = useState(false)
   const [quickGuideOpen, setQuickGuideOpen] = useState(false)
+  const [sourceMenuOpen, setSourceMenuOpen] = useState(false)
+  const [sourcePreviewKind, setSourcePreviewKind] = useState<HqSourceFileKind | null>(null)
+  const [editingCompany, setEditingCompany] = useState(false)
+  const [charterManualRefresh, setCharterManualRefresh] = useState(0)
+  const [strategyExpanded, setStrategyExpanded] = useState(false)
+  const [startupFaceTick, setStartupFaceTick] = useState(0)
+  useEffect(
+    () => startupStore.subscribe(() => { setStartupFaceTick(v => v + 1) }),
+    [startupStore],
+  )
   useEffect(() => {
     if (deliverablesFocusStore === undefined) return
     const syncFocusTab = (): void => {
@@ -403,6 +423,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
     if (headless) return
     if (hqFocus?.target !== 'strategy-panel') return
     if (section !== 'strategy') { clearHqFocus?.(); return }
+    setStrategyExpanded(true)
     const target = strategySectionRef.current
     if (target === null) return
     scrollSectionIntoView(target)
@@ -463,8 +484,17 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
   }, [effectiveCompanyCwd, rawSummaryList, workspaceItems])
 
   const scopeWorkspaceId = primaryWorkspaceId ?? companyDiskOptions.find(option => option.cwd === effectiveCompanyCwd)?.workspaceId
+  const fallbackWorkspaceCwd = workspaceItems.find(
+    (item): item is { readonly path: string } => typeof item.path === 'string' && item.path !== '',
+  )?.path
+  const charterWorkspacePath = effectiveCompanyCwd ?? fallbackWorkspaceCwd
 
-  const charterScopeKey = `${String(primaryId ?? '')}::${effectiveCompanyCwd ?? ''}`
+  const charterScopeKey = `${String(primaryId ?? '')}::${charterWorkspacePath ?? ''}`
+  useEffect(() => {
+    setSourceMenuOpen(false)
+    setSourcePreviewKind(null)
+    setEditingCompany(false)
+  }, [charterScopeKey, section])
   const focusTick = useHqFocusRefresh()
   const {
     interfaceCards,
@@ -486,8 +516,56 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
     readWorkspaceFile,
     workspaceFileExists,
   })
-  const charterState = useHqCharterData({ primaryId, charterScopeKey, section, focusTick, readCompanyDoc, readPolicyLines })
+  const charterState = useHqCharterData({
+    primaryId,
+    workspacePath: charterWorkspacePath,
+    charterScopeKey,
+    section,
+    focusTick,
+    refreshNonce: charterManualRefresh,
+    readCompanyDoc,
+    readPolicyLines,
+    readCharterByWorkspace,
+  })
   const charterView = charterForScope(charterState, charterScopeKey)
+
+  const charterScopeRef = useRef(charterScopeKey)
+  charterScopeRef.current = charterScopeKey
+
+  useEffect(() => {
+    if (headless || section !== 'strategy' || primaryId === undefined) return
+    const controller = new AbortController()
+    void loadStartup(primaryId, controller.signal).catch((error: unknown) => {
+      warnUnlessAbort('company:hq strategy-preload', error)
+    })
+    return () => { controller.abort() }
+  }, [headless, loadStartup, primaryId, section])
+
+  const handleSaveCompanyIdentity = useCallback(async (patch: CompanyIdentityPatch): Promise<SaveResult> => {
+    if (saveCompanyIdentity === undefined || charterWorkspacePath === undefined || charterWorkspacePath === '') {
+      return { ok: false, message: t('hq.charter.unreadable') }
+    }
+    const scopeAtStart = charterScopeRef.current
+    const result = await saveCompanyIdentity(charterWorkspacePath, patch)
+    if (result.ok && charterScopeRef.current === scopeAtStart) {
+      setCharterManualRefresh(v => v + 1)
+      toastSource?.notify(t('hq.charter.saveOk'))
+    }
+    return result
+  }, [charterWorkspacePath, saveCompanyIdentity, t, toastSource])
+
+  const handleSavePolicyLine = useCallback(async (input: PolicyLineCasPatch): Promise<SaveResult> => {
+    if (savePolicyLine === undefined || charterWorkspacePath === undefined || charterWorkspacePath === '') {
+      return { ok: false, message: t('hq.policy.empty') }
+    }
+    const scopeAtStart = charterScopeRef.current
+    const result = await savePolicyLine(charterWorkspacePath, input)
+    if (result.ok && charterScopeRef.current === scopeAtStart) {
+      setCharterManualRefresh(v => v + 1)
+      toastSource?.notify(t('hq.policy.saveOk'))
+    }
+    return result
+  }, [charterWorkspacePath, savePolicyLine, t, toastSource])
 
   const sharedHistorySnap = useSharedHistorySnapshot(sharedHistory)
   const hasUncoveredWorkshopSession = (() => {
@@ -786,6 +864,40 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
     </div>
   ) : undefined
 
+  const sourceMenuItems: readonly MenuEntry[] = [
+    { id: 'company', label: t('hq.source.companyTitle') },
+    { id: 'policy', label: t('hq.source.policyTitle') },
+    ...(primarySession === undefined ? [] : [{ id: 'startup', label: t('hq.source.startupTitle') }]),
+  ]
+
+  void startupFaceTick
+  const startupFaceForSummary = primarySession === undefined ? null : startupStore.get(primarySession.id)
+  const startupSummaryText = (() => {
+    if (startupFaceForSummary !== null && !startupFaceForSummary.loaded) {
+      return t('strategy.summaryLoading')
+    }
+    const settings = startupFaceForSummary?.settings
+    const defaultProduct = charterView.charter?.productType ?? ''
+    const productLabel = settings?.productType != null
+      ? formatStartupOptionLabel(settings.productType, t)
+      : defaultProduct !== ''
+        ? t('strategy.followCompanyDefault', { value: formatStartupOptionLabel(defaultProduct, t) })
+        : t('strategy.summaryDefault')
+    const deliveryLabel = settings?.deliveryMode != null
+      ? formatStartupOptionLabel(settings.deliveryMode, t)
+      : t('strategy.summaryDefault')
+    const wikiLabel = settings?.wiki != null && settings.wiki !== ''
+      ? settings.wiki
+      : t('strategy.summaryUnset')
+    return t('strategy.summaryLine', { product: productLabel, delivery: deliveryLabel, wiki: wikiLabel })
+  })()
+
+  const hasCharterWorkspaceSurface = primarySession !== undefined
+    || (charterWorkspacePath !== undefined
+      && charterWorkspacePath !== ''
+      && readCharterByWorkspace !== undefined
+      && (!charterView.loaded || charterView.charter !== null || charterView.policyLines.length > 0))
+
   const headerActions: ReactNode = section === 'cultivation' && requestedCultivationRole === null ? (
     <>
       <div data-hq-role-default="">
@@ -797,16 +909,51 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
         </Button>
       ) : null}
     </>
-  ) : section === 'strategy' && primarySession !== undefined ? (
+  ) : section === 'strategy' && hasCharterWorkspaceSurface ? (
     <>
-      {openWorkspaceFile !== undefined ? (
-        <Button size="sm" variant="outline" onClick={() => { openWorkspaceFile(primarySession.id, '.dsh-company/kb/company.md') }}>
-          {t('hq.charter.openFile')}
+      <Menu
+        open={sourceMenuOpen}
+        onClose={() => { setSourceMenuOpen(false) }}
+        items={sourceMenuItems}
+        onSelect={(picked) => {
+          setSourceMenuOpen(false)
+          if (picked === 'company' || picked === 'policy' || picked === 'startup') {
+            setSourcePreviewKind(picked)
+          }
+        }}
+        portal
+        anchor={(
+          <Button
+            size="sm"
+            variant="outline"
+            data-hq-source-menu=""
+            aria-haspopup="menu"
+            aria-expanded={sourceMenuOpen}
+            onClick={() => { setSourceMenuOpen(prev => !prev) }}
+          >
+            {t('hq.source.menuButton')}
+          </Button>
+        )}
+      />
+      {saveCompanyIdentity !== undefined && charterWorkspacePath !== undefined && charterView.charter !== null ? (
+        <Button
+          size="sm"
+          variant="primary"
+          data-hq-charter-edit-toggle=""
+          onClick={() => { setEditingCompany(prev => !prev) }}
+        >
+          {editingCompany ? t('hq.charter.cancelBtn') : t('hq.charter.editBtn')}
         </Button>
-      ) : null}
-      <Button size="sm" variant="primary" onClick={() => { triggerCeoStarter(t('hq.day0.askCeoPrompt'), 'day0') }}>
-        {t('hq.charter.askCeoUpdate')}
-      </Button>
+      ) : (
+        <Button
+          size="sm"
+          variant="primary"
+          data-hq-ask-ceo-charter=""
+          onClick={() => { triggerCeoStarter(t('hq.day0.askCeoPrompt'), 'day0') }}
+        >
+          {charterView.charter?.isSample === true ? t('hq.day0.askCeo') : t('hq.charter.askCeoUpdate')}
+        </Button>
+      )}
     </>
   ) : undefined
 
@@ -1114,7 +1261,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
               {
                 id: 'strategy',
                 render: () => {
-                  if (primarySession === undefined) return (
+                  if (!hasCharterWorkspaceSurface) return (
                     <div className={cx(s['wk-hq-empty'])} data-hq-space="charter" data-hq-zero-session="charter">
                       <h2 className={cx(s['wk-hq-section-title'])}>{t('hq.empty.charter.title')}</h2>
                       <p className={cx(uxSharedCss['wk-resource-summary'])}>{t('hq.empty.charter.body')}</p>
@@ -1127,29 +1274,80 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                     <div className={cx(s['wk-hq-charter-stack'])} data-hq-space="charter">
                       <HqCharterAndPolicyCards
                         t={t}
-                        sessionId={primarySession.id}
+                        scopeKey={charterScopeKey}
                         charterLoaded={charterView.loaded}
                         activeCharter={charterView.charter}
                         activeCharterTruncated={charterView.charterTruncated}
                         activePolicyLines={charterView.policyLines}
                         activePolicyFileTruncated={charterView.policyFileTruncated}
                         activePolicyItemsTruncated={charterView.policyItemsTruncated}
-                        openWorkspaceFile={openWorkspaceFile}
+                        complexPolicyLabels={charterView.complexPolicyLabels}
+                        policyRawLines={charterView.policyRawLines}
+                        editingCompany={editingCompany}
+                        onToggleEditCompany={setEditingCompany}
+                        onSaveCompanyIdentity={
+                          saveCompanyIdentity !== undefined && charterWorkspacePath !== undefined
+                            ? handleSaveCompanyIdentity
+                            : undefined
+                        }
+                        onSavePolicyLine={
+                          savePolicyLine !== undefined && charterWorkspacePath !== undefined
+                            ? handleSavePolicyLine
+                            : undefined
+                        }
+                        onDiscussPolicy={(roleId, prompt) => { triggerRoleStarter(roleId, prompt, 'starter') }}
+                        onOpenRole={(roleId) => {
+                          selectCultivationRole?.(roleId)
+                          selectSection('cultivation')
+                        }}
                         onTriggerStarter={triggerCeoStarter}
                       />
-                      <section ref={strategySectionRef} className={cx(s['wk-hq-card'])} data-hq-strategy-section="">
-                        <StrategyPanel
-                          sessionId={primarySession.id}
-                          useSessions={useSessions}
-                          useTabInfo={hqTabInfo}
-                          store={startupStore}
-                          load={loadStartup}
-                          save={saveStartup}
-                          reset={resetStartup}
-                          compact
-                          t={t}
-                        />
-                      </section>
+                      {primarySession !== undefined ? (
+                        <section ref={strategySectionRef} className={cx(s['wk-hq-strategy-drawer'])} data-hq-strategy-section="">
+                          <button
+                            type="button"
+                            className={cx(s['wk-hq-strategy-bar'])}
+                            data-hq-strategy-toggle=""
+                            aria-expanded={strategyExpanded}
+                            onClick={() => { setStrategyExpanded(v => !v) }}
+                          >
+                            <span className={cx(s['wk-hq-strategy-bar-left'])}>
+                              <span className={cx(s['wk-hq-card-title'])}>{t('strategy.drawerTitle')}</span>
+                              <span className={cx(primitivesCss['wk-meta'], s['wk-hq-strategy-summary'])}>{startupSummaryText}</span>
+                            </span>
+                            <span className={cx(s['wk-hq-strategy-toggle-text'])}>
+                              {strategyExpanded ? t('strategy.drawerCollapse') : t('strategy.drawerExpand')}
+                            </span>
+                          </button>
+                          {strategyExpanded ? (
+                            <div className={cx(s['wk-hq-strategy-body'])}>
+                              <StrategyPanel
+                                sessionId={primarySession.id}
+                                useSessions={useSessions}
+                                useTabInfo={hqTabInfo}
+                                store={startupStore}
+                                load={loadStartup}
+                                save={saveStartup}
+                                reset={resetStartup}
+                                compact
+                                defaultProductType={charterView.charter?.productType}
+                                t={t}
+                              />
+                            </div>
+                          ) : null}
+                        </section>
+                      ) : (
+                        <div className={cx(s['wk-hq-zero-session-note'])} data-hq-charter-zero-session-note="">
+                          <span className={cx(primitivesCss['wk-meta'])}>{t('hq.charter.zeroSessionNote')}</span>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => { startRoleSession?.(viewerSeats.primarySeat, scopeWorkspaceId) }}
+                          >
+                            {t('hq.empty.charter.cta')}
+                          </Button>
+                        </div>
+                      )}
                     </div>
                   )
                 },
@@ -1188,6 +1386,8 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                               roleId={requestedCultivationRole}
                               sessionId={primarySession?.id}
                               readLedger={readLedger}
+                              policyLines={charterView.policyLines}
+                              onOpenCompanyLedger={() => { selectSection('strategy') }}
                               onReadMotionInArchive={(slug) => {
                                 deliverablesFocusStore?.publish(slug)
                                 selectSection('ledger')
@@ -1239,6 +1439,22 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
           })()}
         </div>
       </div>
+      <HqSourcePreviewDrawer
+        t={t}
+        kind={sourcePreviewKind}
+        text={sourcePreviewKind === 'company'
+          ? charterView.companyRawText
+          : sourcePreviewKind === 'policy'
+            ? charterView.policyRawText
+            : sourcePreviewKind === 'startup'
+              ? startupFaceForSummary?.loaded === true
+                ? JSON.stringify(startupFaceForSummary.settings, null, 2)
+                : t('strategy.summaryLoading')
+              : null}
+        sessionId={primarySession?.id}
+        onClose={() => { setSourcePreviewKind(null) }}
+        openWorkspaceFile={openWorkspaceFile}
+      />
       <HqSamplePreviewModal
         t={t}
         open={samplePreviewOpen}

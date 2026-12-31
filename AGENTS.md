@@ -6,7 +6,7 @@
 > **分流**：安装使用 → [README.md](README.md) / [安装手册](_dist/安装手册.md)；接手开发 → 读下方五步。
 >
 > **启动口令（零审批）**：用户说“启动/重新启动一下这个插件”“启动一下这个”“把这个跑起来” → **第一动作**直接 `source tools/dev/env.sh && pnpm window --detach`（重启用 `--restart --detach`）。
-> 不先调 `plugin_manager`/`cordis_inspect`/`orient`、不加载 `dsh-doc`、不传 `sandbox_permissions`。交付 = 整行 `READY <token URL>` + 首屏「梦之队总部」。
+> 不先调 `plugin_manager`/`cordis_inspect`/`orient`、不加载 `dsh-doc`、不传 `sandbox_permissions`。交付 = 可点击 Markdown 链接（禁代码块、禁截断 token，取 `READY` URL 并附同行 `localhost` 备链）+ 首屏「梦之队总部」。
 
 ## 开工最小路径（feature 先 Plan Mode，见 [policy §P1](docs/policy.md)）
 

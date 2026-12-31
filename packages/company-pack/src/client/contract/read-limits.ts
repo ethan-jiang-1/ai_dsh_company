@@ -18,11 +18,8 @@ export const CATALOG_READ_LIMIT = 2000
 /** 培养记录全文：长记录会被截断，面板按 `bodyTruncated` 提示「只加载了前 N 行」。 */
 export const RECORD_READ_LIMIT = 2000
 
-/** 公司底牌（`kb/company.md`）：不超过上游 `WorkspaceFiles.maxLines = 5000` 行数上限。 */
-export const CHARTER_READ_LIMIT = 200
-
-/** 签字与预算红线（`kb/policy-lines.md`）：行数上限，超出时由 `eof: false` 诚实提示截断。 */
-export const POLICY_LINES_READ_LIMIT = 500
+/** 公司底牌（`kb/company.md`）与签字红线（`kb/policy-lines.md`）上限：与 Host `/company-charter` RPC 共享单一事实源。 */
+export { CHARTER_READ_LIMIT, POLICY_LINES_READ_LIMIT } from '../../lib/company/charter-docs.ts'
 
 /** 公开角色名片（`kb/<role>/interface.md`）：行数上限。 */
 export const INTERFACE_CARD_READ_LIMIT = 120

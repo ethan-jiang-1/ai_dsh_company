@@ -792,7 +792,16 @@ describe('Wave S3 CompanyHqPage · B2（Day-0 / 工坊会话 / 规矩库 / V6.5 
     expect(host.querySelector('[data-hq-policy-lines-card]')?.textContent).toContain('Margin guardrail')
     expect(host.querySelector('[data-hq-policy-lines-card]')?.textContent).toContain('34%')
     expect(host.querySelector('[data-hq-policy-truncated]')).not.toBeNull()
+    // P0: single source-files menu opens in-page read-only preview drawer; explicit opt-in opens workspace file.
+    const sourceMenuBtn = host.querySelector('[data-hq-source-menu]') as HTMLButtonElement
+    expect(sourceMenuBtn).not.toBeNull()
+    await act(async () => { sourceMenuBtn.click() })
+    const policyMenuItem = [...document.querySelectorAll('[role="menuitem"]')].find(el => el.textContent?.includes('policy-lines.md')) as HTMLButtonElement | undefined
+    expect(policyMenuItem).toBeDefined()
+    await act(async () => { policyMenuItem?.click() })
+    expect(host.querySelector('[data-hq-source-drawer="policy"]')).not.toBeNull()
     const openFileBtn = host.querySelector('[data-hq-open-policy-file]') as HTMLButtonElement
+    expect(openFileBtn).not.toBeNull()
     await act(async () => { openFileBtn.click() })
     expect(openWorkspaceFile).toHaveBeenCalledWith('lead-a', '.dsh-company/kb/policy-lines.md')
 
