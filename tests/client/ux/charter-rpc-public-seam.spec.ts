@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from 'vitest'
-import { COMPANY_HQ_PANEL_ID } from '../../../packages/company-pack/src/client/ux/company-hq.tsx'
+import { COMPANY_HQ_ARCHIVE_PANEL_ID, COMPANY_HQ_PANEL_ID } from '../../../packages/company-pack/src/client/ux/company-hq.tsx'
 import { createAttentionRegistry } from '../../../packages/company-pack/src/client/contract/attention-registry.ts'
 import { createStartupStore } from '../../../packages/company-pack/src/client/contract/startup-store.ts'
 import { createStartupHandlers } from '../../../packages/company-pack/src/client/startup/startup-handlers.ts'
@@ -30,6 +30,7 @@ type MainRpcProps = {
     expectedRawLine: string
     nextDetail: string
   }) => Promise<{ ok: boolean; message?: string }>
+  readonly selectCompanyScope?: (cwd: string | null) => void
 }
 
 describe('company-charter RPC through the public HQ slot seam', () => {
@@ -39,7 +40,8 @@ describe('company-charter RPC through the public HQ slot seam', () => {
       const signal = new AbortController().signal
       let next: RpcResult = { ok: true, value: { companyRawText: 'company', companyTruncated: false, policyRawText: 'policy', policyTruncated: true } }
       const call = vi.fn(async () => next)
-      Reflect.apply(Reflect.get(harness.ctx, 'provide'), harness.ctx, ['connection', { rpc: { call } }])
+      const connection: { rpc?: { call?: typeof call } | undefined } = { rpc: { call } }
+      Reflect.apply(Reflect.get(harness.ctx, 'provide'), harness.ctx, ['connection', connection])
       harness.provideLayout(() => {})
       harness.provideSidebarRight()
       Reflect.apply(Reflect.get(harness.ctx, 'provide'), harness.ctx, ['uiWorkspace', { openSession: vi.fn(), startSession: vi.fn() }])
@@ -50,8 +52,10 @@ describe('company-charter RPC through the public HQ slot seam', () => {
       })
       await declareTestSlots(harness.runtime, {
         'sidebar.panellist': { kind: 'list', scope: 'root' },
+        'sidebar.panellist.trailing': { kind: 'list', scope: 'root' },
         'sidebar.footer.action': { kind: 'list', scope: 'root' },
         main: { kind: 'keyed', scope: 'root' },
+        'shell.overlay': { kind: 'list', scope: 'root' },
       })
       await harness.mountPlugin((ctx) => {
         registerWaveS3Ux(ctx, {
@@ -112,6 +116,36 @@ describe('company-charter RPC through the public HQ slot seam', () => {
       next = { ok: false, error: { code: 'company/other', message: 'retry later' } }
       await expect(props.saveCompanyIdentity?.('/ws', { company: 'Acme' }))
         .resolves.toMatchObject({ ok: false, message: harness.t()('hq.charter.err.generic', { message: 'retry later' }) })
+      next = { ok: false, error: { code: 'company/other' } }
+      await expect(props.saveCompanyIdentity?.('/ws', { company: 'Acme' }))
+        .resolves.toMatchObject({ ok: false, message: harness.t()('hq.charter.err.generic', { message: 'company/other' }) })
+      next = { ok: false, error: { message: '   ' } }
+      await expect(props.saveCompanyIdentity?.('/ws', { company: 'Acme' }))
+        .resolves.toMatchObject({ ok: false, message: harness.t()('hq.charter.err.generic', { message: 'unknown' }) })
+      next = { ok: false, error: { code: 42 } }
+      await expect(props.savePolicyLine?.('/ws', {
+        label: 'Cap', expectedRawLine: '- **Cap**: 2.', nextDetail: '3.',
+      })).resolves.toMatchObject({ ok: false, message: harness.t()('hq.charter.err.generic', { message: 'unknown' }) })
+
+      // Extra main/footer/trailing inject closures and the unavailable-RPC fallback.
+      props.selectCompanyScope?.('/ws/scope')
+      const footer = harness.slotEntries('sidebar.footer.action').find(entry => entry.options.id === COMPANY_HQ_ARCHIVE_PANEL_ID)
+      expect(footer?.options.label?.()).toBe(harness.t()('hq.panel.archive'))
+      const footerInjected = footer?.inject?.() as { readonly selectArchive?: () => void }
+      footerInjected.selectArchive?.()
+      const trailing = harness.slotEntries('sidebar.panellist.trailing')[0]
+      const trailingInjected = trailing?.inject?.() as {
+        readonly hooks?: { readonly hqPendingCount?: { readonly getSnapshot?: () => number; readonly subscribe?: () => () => void } }
+      }
+      expect(trailingInjected.hooks?.hqPendingCount?.getSnapshot?.()).toBe(0)
+      trailingInjected.hooks?.hqPendingCount?.subscribe?.()
+      connection.rpc = undefined
+      await expect(props.readCharterByWorkspace?.('/ws', signal)).resolves.toBeNull()
+      await expect(props.saveCompanyIdentity?.('/ws', { company: 'Acme' }))
+        .resolves.toEqual({ ok: false, message: harness.t()('hq.charter.err.unavailable') })
+      await expect(props.savePolicyLine?.('/ws', {
+        label: 'Cap', expectedRawLine: '- **Cap**: 2.', nextDetail: '3.',
+      })).resolves.toEqual({ ok: false, message: harness.t()('hq.charter.err.unavailable') })
 
       call.mockImplementation(async () => { throw new Error('transport down') })
       const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
