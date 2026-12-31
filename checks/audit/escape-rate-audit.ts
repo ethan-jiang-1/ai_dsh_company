@@ -6,7 +6,7 @@
 // 何时跑：发版前复盘、季度/月度演化治理评审，或核对 `tests/failure-classes.md` 防线投入优先级时。
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.ts'
 import {
   computeEscapeRateLedger,
@@ -14,6 +14,9 @@ import {
   formatEscapeRateLedger,
   loadBugRecords,
   loadTypeEscapeInventory,
+  recurrenceBaselineProblems,
+  validateRecurrenceBaseline,
+  type RecurrenceBaseline,
 } from '../../tools/lib/repo/escape-ledger.ts'
 import { bugGuards, validateGraduation } from '../../tools/lib/repo/bug-coverage.ts'
 import { parseFrontmatter } from '../../tools/lib/core/repo-markdown.ts'
@@ -22,7 +25,7 @@ const args = process.argv.slice(2)
 if (args.includes('--help') || args.includes('-h')) {
   console.log([
     '用法：',
-    '  tsx checks/audit/escape-rate-audit.ts [--window-days 30] [--max-circuit-breakers <N>（默认 227，只降不升）] [--json]',
+    '  tsx checks/audit/escape-rate-audit.ts [--window-days 30] [--as-of YYYY-MM-DD] [--max-circuit-breakers <N>（默认 226，只降不升）] [--recurrence-baseline <path>] [--json]',
     '  tsx checks/audit/escape-rate-audit.ts --self-test [--json]',
   ].join('\n'))
   process.exit(0)
@@ -32,15 +35,46 @@ let windowDays = 30
 // BUG-1176（2026-12-24）：默认熔断阈值取 30d 未截断实测基线；2026-12-27 S3 收紧到 216，2026-12-28 收紧到 213；
 // 2026-12-29 R4-W1：回填 574 张冷卡 priorBugRefsByBug 并修复 Class 12 误劫持与 .mjs→.ts 归一后，诚实基线显性为 234。
 // 2026-12-30：冷卡 stats 的旧 .mjs moduleCounts 也在加载时归一；随后把失活的旧路径按唯一 basename 收敛到现值，234→232→227。
-const DEFAULT_MAX_CIRCUIT_BREAKERS = 227
+// 2026-12-31：30 天实测 226，收紧到 226；同时加 per-module baseline（唯一模块数 cap 只能拦新模块，拦不住已有热点增长）。
+const DEFAULT_MAX_CIRCUIT_BREAKERS = 226
 let maxCircuitBreakers: number = DEFAULT_MAX_CIRCUIT_BREAKERS
 let jsonFlag = false
 let selfTest = false
+let asOfMs: number | undefined
+let recurrenceBaselinePath = join(ROOT, 'checks', 'lib', 'escape-recurrence-baselines.json')
+
+function parseAsOf(value: string | undefined): number {
+  if (value === undefined || value.trim() === '') {
+    console.error('escape-rate-audit: --as-of requires YYYY-MM-DD or an ISO timestamp')
+    process.exit(2)
+  }
+  const parsed = Date.parse(/^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T12:00:00Z` : value)
+  if (!Number.isFinite(parsed)) {
+    console.error(`escape-rate-audit: invalid --as-of value ${JSON.stringify(value)}`)
+    process.exit(2)
+  }
+  return parsed
+}
 
 for (let i = 0; i < args.length; i += 1) {
   const token = args[i]
   if (token === '--json') { jsonFlag = true; continue }
   if (token === '--self-test') { selfTest = true; continue }
+  if (token === '--as-of') {
+    asOfMs = parseAsOf(args[i + 1])
+    i += 1
+    continue
+  }
+  if (token === '--recurrence-baseline') {
+    const value = args[i + 1]
+    if (value === undefined || value.trim() === '') {
+      console.error('escape-rate-audit: --recurrence-baseline requires a path')
+      process.exit(2)
+    }
+    recurrenceBaselinePath = resolve(value)
+    i += 1
+    continue
+  }
   if (token === '--window-days') {
     const val = Number(args[i + 1])
     if (!Number.isInteger(val) || val <= 0) {
@@ -140,7 +174,7 @@ if (selfTest) {
   process.exit(0)
 }
 
-const sinceDate = computeInclusiveSinceDate(Date.now(), windowDays)
+const sinceDate = computeInclusiveSinceDate(asOfMs ?? Date.now(), windowDays)
 const commitLines = execFileSync(
   'git',
   ['log', '--no-merges', `--since=${sinceDate}T00:00:00Z`, '--format=%h %s'],
@@ -221,4 +255,34 @@ if (breakerTotal > maxCircuitBreakers) {
     + ` — stop adding local patches and land an L1 premise-attack refactor Note for: ${top}`,
   )
   process.exit(1)
+}
+
+if (windowDays === 30) {
+  let rawBaseline: unknown
+  try {
+    rawBaseline = JSON.parse(readFileSync(recurrenceBaselinePath, 'utf8'))
+  } catch (error: unknown) {
+    console.error(`escape-rate-audit: cannot read recurrence baseline ${recurrenceBaselinePath}: ${error instanceof Error ? error.message : String(error)}`)
+    process.exit(1)
+  }
+  const problems = validateRecurrenceBaseline(rawBaseline)
+  if (problems.length > 0) {
+    console.error(`escape-rate-audit: invalid recurrence baseline ${recurrenceBaselinePath}: ${problems.join('; ')}`)
+    process.exit(1)
+  }
+  const baseline = rawBaseline as RecurrenceBaseline
+  if (windowDays !== baseline.windowDays) {
+    console.error(`escape-rate-audit: recurrence baseline ${baseline.windowDays}d does not match --window-days ${String(windowDays)}`)
+    process.exit(1)
+  }
+  const ratchet = recurrenceBaselineProblems(ledger.recurrenceHotspots, baseline)
+  if (ratchet.length > 0) {
+    const shown = ratchet.slice(0, 12).join('; ')
+    console.error(
+      `escape-rate-audit: per-module recurrence ratchet violated (${String(ratchet.length)} module(s); baseline ${baseline.asOf}): ${shown}`
+      + `${ratchet.length > 12 ? `; … +${String(ratchet.length - 12)} more` : ''}`
+      + ' — land an L1 premise-attack refactor before adding another bug to an existing hotspot; never raise the baseline.',
+    )
+    process.exit(1)
+  }
 }

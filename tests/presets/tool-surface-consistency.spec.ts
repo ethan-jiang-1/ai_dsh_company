@@ -26,6 +26,8 @@ import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.t
 import { loadCordisYaml } from '../../tools/lib/core/repo-markdown.ts'
 import { restrictedToolsForPreset } from '../../packages/company-pack/src/host/delegation/tool-diet.ts'
 import { TEAM_SURFACE_TOOLS } from '../../packages/company-pack/src/host/delegation/seat.ts'
+import { isFenceClassifiedTool } from '../../packages/company-pack/src/host/fs/workspace-fence-rules.ts'
+import { HOST_TOOL_TIERS } from '../../packages/company-pack/src/host/shared/company-host-tool.ts'
 import { isSupportPreset } from '../../packages/company-pack/src/lib/delegation/delegation-surface.ts'
 
 const PRESETS_DIR = join(ROOT, 'packages/company-pack/presets')
@@ -382,6 +384,16 @@ export function findRemovedCapabilityPromises(
 describe('mounted tool surface ↔ presets/ + content/**/*.md consistency', () => {
   const bundleTools = bundleMountedTools()
   const presets = discoverPresets(bundleTools)
+
+  it('每条实际可挂载的工具都在 workspace fence 的分类表中（新工具默认 fail-closed）', () => {
+    const mounted = new Set<string>()
+    for (const preset of presets) for (const tool of preset.mountedTools) mounted.add(tool)
+    const unclassified = [...mounted].filter(tool => !isFenceClassifiedTool(tool))
+    expect(unclassified).toEqual([])
+    expect(Object.keys(HOST_TOOL_TIERS).filter(tool => !isFenceClassifiedTool(tool))).toEqual([])
+    expect(isFenceClassifiedTool('lsp')).toBe(false)
+    expect(isFenceClassifiedTool('terminal_send')).toBe(false)
+  })
 
   it('discovers all 11 company role + support presets with real tool-fs write/edit & support team isolation', () => {
     expect(presets.length).toBeGreaterThanOrEqual(11)

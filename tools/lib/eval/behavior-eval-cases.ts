@@ -42,7 +42,7 @@ const LOADED_CORPUS = loadBehaviorCorpus()
  */
 export const BEHAVIOR_EVAL_CASES = LOADED_CORPUS.cases
 
-/** 1998 metamorphic equivalence pairs bound to `BEHAVIOR_EVAL_CASES`. */
+/** Metamorphic equivalence pairs bound to `BEHAVIOR_EVAL_CASES`. */
 export const BEHAVIOR_METAMORPHIC_PAIRS = LOADED_CORPUS.metamorphicPairs
 
 /**

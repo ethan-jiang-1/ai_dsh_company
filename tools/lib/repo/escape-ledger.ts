@@ -472,6 +472,54 @@ export interface EscapeRateLedger {
   typeEscapeInventory: TypeEscapeInventorySnapshot | null
 }
 
+export interface RecurrenceBaseline {
+  version: 1
+  asOf: string
+  windowDays: number
+  recurrenceThreshold: number
+  modules: Readonly<Record<string, number>>
+}
+
+/** Validate the monotonic baseline file. An invalid baseline is fail-closed at the CLI boundary. */
+export function validateRecurrenceBaseline(value: unknown): string[] {
+  const problems: string[] = []
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return ['recurrence baseline must be a JSON object']
+  const record = value as Record<string, unknown>
+  if (record.version !== 1) problems.push(`version must be 1 (got ${JSON.stringify(record.version)})`)
+  if (typeof record.asOf !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(record.asOf)) problems.push('asOf must be YYYY-MM-DD')
+  if (!Number.isInteger(record.windowDays) || (record.windowDays as number) <= 0) problems.push('windowDays must be a positive integer')
+  if (record.recurrenceThreshold !== 3) problems.push('recurrenceThreshold must be 3')
+  const modules = record.modules
+  if (modules === null || typeof modules !== 'object' || Array.isArray(modules)) {
+    problems.push('modules must be an object')
+  } else {
+    for (const [key, count] of Object.entries(modules as Record<string, unknown>)) {
+      if (key.trim() === '') problems.push('module key must not be empty')
+      if (!Number.isInteger(count) || (count as number) < 3) problems.push(`${key}: count must be an integer >= 3`)
+    }
+  }
+  return problems
+}
+
+/** Per-module version of the recurrence ratchet: never add a hotspot and never let one grow. */
+export function recurrenceBaselineProblems(
+  hotspots: readonly RecurrenceHotspot[],
+  baseline: RecurrenceBaseline,
+): string[] {
+  const problems: string[] = []
+  for (const hotspot of hotspots) {
+    const baselineCount = baseline.modules[hotspot.key]
+    if (baselineCount === undefined) {
+      problems.push(`new hotspot ${hotspot.key} has ${String(hotspot.count)} cards; baseline has no entry (expected 0)`)
+      continue
+    }
+    if (hotspot.count > baselineCount) {
+      problems.push(`${hotspot.key} has ${String(hotspot.count)} cards; baseline is ${String(baselineCount)}`)
+    }
+  }
+  return problems
+}
+
 /**
  * Compute post-merge escape-rate metrics, per-failure-class attribution, multi-wave recurrence
  * hotspot chains (`>= recurrenceThreshold` bugs hitting the same module/theme in window; target = 0),

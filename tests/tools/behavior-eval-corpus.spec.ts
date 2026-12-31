@@ -24,7 +24,7 @@ import {
   scoreBehaviorTrial,
 } from '../../tools/lib/eval/behavior-eval-cases.ts'
 
-describe('Eval Wave 3 Slice 3B: behavioral corpus (15-30 cases, tier split, 1998 metamorphic pairs)', () => {
+describe('Eval Wave 3 Slice 3B: behavioral corpus (15-30 cases, tier split, metamorphic pairs)', () => {
   it('loads 25 sanitized non-spoon-fed cases split 19 Regression / 6 Capability with 4 metamorphic pairs', () => {
     const corpus = loadBehaviorCorpus(ROOT)
     const validation = validateBehaviorCorpus(corpus)

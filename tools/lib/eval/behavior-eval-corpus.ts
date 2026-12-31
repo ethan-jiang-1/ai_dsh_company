@@ -531,7 +531,7 @@ export interface BehaviorCorpusValidation {
  * - Total cases within 15..30, Regression within 10..22, Capability within 4..10
  * - Zero spoon-fed tool/board tokens and zero unsanitized home/secret leaks
  * - Non-empty on-disk `before/` snapshots and valid provenance per case
- * - At least 3 1998 metamorphic rewrite pairs whose structural specs strictly match
+ * - At least 3 metamorphic rewrite pairs whose structural specs strictly match
  */
 export function validateBehaviorCorpus(corpus: BehaviorCorpus | null | undefined): BehaviorCorpusValidation {
   const errors: string[] = []
@@ -597,7 +597,7 @@ export function validateBehaviorCorpus(corpus: BehaviorCorpus | null | undefined
 
   const pairs = corpus?.metamorphicPairs ?? []
   if (pairs.length < 3) {
-    errors.push(`At least 3 1998 metamorphic rewrite pairs required, got ${String(pairs.length)}`)
+    errors.push(`At least 3 metamorphic rewrite pairs required, got ${String(pairs.length)}`)
   }
   for (const pair of pairs) {
     const base = byId.get(pair.canonicalCaseId)

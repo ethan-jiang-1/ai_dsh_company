@@ -19,6 +19,7 @@ import {
   fencedPathsOf,
   hasCompanySegment,
   hostOwnedWorkspaceWrite,
+  isFenceClassifiedTool,
   isMutatingToolCall,
 } from '../../../packages/company-pack/src/host/fs/workspace-fence-rules.ts'
 import { pathComparisonKey } from '../../../packages/company-pack/src/host/fs/safe-file.ts'
@@ -161,11 +162,28 @@ describe('公司角色的工作区读围栏（判据）', () => {
     expect(fenceVerdict({ ...base, allowedRoots: [content, bogus], tool: 'read', args: { file_path: '.dsh-company/kb/company.md' } }).kind).toBe('allow')
   })
 
-  it('fail-open：非公司会话 / cwd 解析不到 / 未围栏的工具一律放行', () => {
+  it('fail-open：非公司会话 / cwd 解析不到 / 空路径参数放行；已登记非文件工具照常放行', () => {
     expect(fenceVerdict({ ...base, isCompanySession: false, tool: 'read', args: { file_path: join(other, 'motion-ledger.md') } })).toEqual({ kind: 'allow' })
     expect(fenceVerdict({ ...base, cwd: undefined, tool: 'read', args: { file_path: join(other, 'motion-ledger.md') } })).toEqual({ kind: 'allow' })
     expect(fenceVerdict({ ...base, tool: 'web_fetch', args: { url: 'https://example.com', path: other } })).toEqual({ kind: 'allow' })
     expect(fenceVerdict({ ...base, tool: 'read', args: { file_path: '   ' } })).toEqual({ kind: 'allow' })
+  })
+
+  it('未登记工具 fail-closed（不得以“围栏未分类”放行 path/shell 工具）', () => {
+    // 负例留证 2026-12-31：删掉 fenceVerdict 的 isFenceClassifiedTool 分支 ⇒ 本用例红；加回即绿。
+    for (const [tool, args] of [
+      ['lsp', { file_path: join(other, 'motion-ledger.md') }],
+      ['terminal_send', { sessionId: 's-1', text: 'cat /etc/passwd' }],
+      ['unlisted_future_path_tool', { path: join(other, 'motion-ledger.md') }],
+    ] as const) {
+      const verdict = fenceVerdict({ ...base, tool, args })
+      expect(verdict.kind, tool).toBe('deny')
+      if (verdict.kind === 'deny') expect(verdict.reason, tool).toContain(tool)
+    }
+    expect(isFenceClassifiedTool('lsp')).toBe(false)
+    expect(isFenceClassifiedTool('terminal_send')).toBe(false)
+    expect(isFenceClassifiedTool('read')).toBe(true)
+    expect(isFenceClassifiedTool('web_fetch')).toBe(true)
   })
 
   it('fencedPathsOf 收集工具的全部路径别名键（防多键短路遮蔽）', () => {

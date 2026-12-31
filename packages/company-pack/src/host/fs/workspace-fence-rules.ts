@@ -42,6 +42,27 @@ const FENCED_TOOL_KEYS: Readonly<Record<string, readonly ('file_path' | 'path' |
   working_directory: ['cd', 'path'],
 }
 
+/**
+ * Every other model-visible tool must be explicitly classified as having NO filesystem/shell
+ * authority. Unknown names fail closed in company sessions: adding a new vendor tool must make
+ * this registry change (and, for file/exec tools, enter FENCED_TOOL_KEYS or a dedicated fence).
+ */
+const KNOWN_NO_FILE_TOOL_NAMES: ReadonlySet<string> = new Set([
+  'web_search', 'web_fetch',
+  'schedule_create', 'schedule_list', 'schedule_view', 'schedule_edit',
+  'ask_user_question', 'skill', 'todo_write',
+  'job_output', 'job_list', 'job_kill',
+  'create_goal', 'get_goal', 'update_goal', 'cordis_inspect',
+  'session_search', 'session_event_read', 'session_event_search', 'session_event_trace', 'session_trace',
+  'send_message', 'interrupt_agent', 'list_agents', 'wait_agent',
+  'team_task_create', 'team_task_list', 'team_task_get', 'team_task_update',
+  'subagent', 'subagent_fork', 'subagent_research', 'vp_eng', 'vp_sales', 'vp_cmo', 'coo', 'cfo',
+  'quality_loop_produce', 'quality_loop_verify', 'subagent_retry',
+  'workflow', 'workflow_runs',
+  'init_motion', 'close_motion', 'validate_deliverable', 'quality_loop_verdict_hash', 'workspace_doors',
+  'cultivation_propose', 'request_signoff',
+])
+
 /** 写/变目录工具集：只许落在 `anchor` 工作区内，不得写入任何盘外只读白名单根。 */
 const MUTATING_TOOLS = new Set(['write', 'edit', 'working_directory', 'apply_patch'])
 
@@ -355,7 +376,7 @@ export function fencedPathsOf(tool: string, args: unknown): readonly string[] {
     }
     return paths
   }
-  const keys = FENCED_TOOL_KEYS[tool]
+  const keys = Object.hasOwn(FENCED_TOOL_KEYS, tool) ? FENCED_TOOL_KEYS[tool] : undefined
   if (keys === undefined) return []
   const paths: string[] = []
   for (const key of keys) {
@@ -365,6 +386,20 @@ export function fencedPathsOf(tool: string, args: unknown): readonly string[] {
     if (trimmed !== '' && !paths.includes(trimmed)) paths.push(trimmed)
   }
   return paths
+}
+
+/**
+ * Whether a model-visible tool name has an explicit company-session access classification.
+ * File tools are enumerated in FENCED_TOOL_KEYS (or the apply_patch / present / Playwright
+ * special cases); every other reachable tool must be in KNOWN_NO_FILE_TOOL_NAMES.
+ */
+export function isFenceClassifiedTool(tool: string): boolean {
+  if (tool === '') return false
+  return Object.hasOwn(FENCED_TOOL_KEYS, tool)
+    || tool === 'apply_patch'
+    || tool === 'present'
+    || tool.startsWith(PLAYWRIGHT_MCP_PREFIX)
+    || KNOWN_NO_FILE_TOOL_NAMES.has(tool)
 }
 
 /**
@@ -420,8 +455,10 @@ export function hostOwnedWorkspaceWrite(anchorRoot: string, target: string): str
 /**
  * 判决一次调用。
  *
- * fail-open 的情形（都不能把正常工作卡死）：① 非公司会话；② 工具不在围栏清单；
- * ③ args 不是对象；④ 路径参数不是非空字符串。后两类是静默放行——工具自己会按缺参报错。
+ * fail-open 的情形（都不能把正常工作卡死）：① 非公司会话；② 空 tool 名（畸形 payload，
+ * 交给 ToolRuntime 报 unknown tool）；③ args 不是对象；④ 路径参数不是非空字符串。
+ * 后两类是静默放行——工具自己会按缺参报错。**未登记 tool 名 fail-closed**（2026-12-31）：
+ * 公司角色只能调用明确分类过的工具；任何新增 vendor 工具都必须同时更新工具分类表。
  * 例外：`glob` / `grep` 的 `path` 可省略且语义为当前工作目录；缺省时按 cwd 判，缺 cwd
  * 不是 fail-open 而是拒绝（BUG-755）。
  *
@@ -437,6 +474,15 @@ export function fenceVerdict(input: FenceInput): FenceVerdict {
       reason:
         `Tool "${input.tool}" is blocked in company sessions because it executes arbitrary Node code in the MCP host process outside the workspace fence. `
         + 'Use standard browser tools or `mcp__playwright-mcp__browser_evaluate` (runs inside the page) instead.',
+    }
+  }
+  if (input.tool !== '' && !isFenceClassifiedTool(input.tool)) {
+    return {
+      kind: 'deny',
+      reason:
+        `Tool "${input.tool}" is not classified by the company workspace fence. `
+        + 'Add its file/exec access to FENCED_TOOL_KEYS (path or shell tools), or prove it has no filesystem authority '
+        + 'and add it to KNOWN_NO_FILE_TOOL_NAMES in workspace-fence-rules.ts before retrying.',
     }
   }
   const explicitPaths = fencedPathsOf(input.tool, input.args)

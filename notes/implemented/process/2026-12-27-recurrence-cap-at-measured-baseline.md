@@ -9,6 +9,8 @@ Status: implemented
 > **2026-12-30 部分取代**：冷卡 `moduleCounts` 的旧 `.mjs` 别名与失活旧路径在加载时归一后，30 天实测为 227，
 > `DEFAULT_MAX_CIRCUIT_BREAKERS` 与测试默认值已更新为 227；见
 > [冷卡 recurrence 模块别名统一归一](../bug-fix/2026-12-30-cold-module-alias-normalization.md)。
+> **2026-12-31 部分取代**：默认 cap 收紧到 226，并新增 per-module baseline 与 `--as-of` 固定时钟；
+> 见 [复发热点按模块非增棘轮，审计时钟可固定](./2026-12-31-per-module-recurrence-ratchet-and-frozen-clock.md)。
 
 ## 问题
 

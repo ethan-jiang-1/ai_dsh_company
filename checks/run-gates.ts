@@ -30,10 +30,10 @@ import type { run as MdUtf8Run } from './gates/md-utf8.ts'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 
-// ── 单门重跑参数面（2026-12-08；§9 内环：门红了不该被逼全量重跑 58 门）────────────────
-// 为什么：`pnpm verify` 是 58 门装配体，任一门红只能整跑；没有窄入口时实施者会退化到
+// ── 单门重跑参数面（2026-12-08；§9 内环：门红了不该被逼全量重跑 56 门）────────────────
+// 为什么：`pnpm verify` 是 56 门装配体，任一门红只能整跑；没有窄入口时实施者会退化到
 //   「全量重跑 + 二分」或干脆跳过 verify。所有参数都必须 fail-closed：拼错/未知参数直接拒，
-//   否则 `--only pack-files`（写成 check 名而非模块 id）会静默跑满 58 门，比不提供更误导。
+//   否则 `--only pack-files`（写成 check 名而非模块 id）会静默跑满 56 门，比不提供更误导。
 // 边界：`--only` 的 id = `checks/gates/<id>.ts` 文件名（`--list` 列全），**不是** PASS/FAIL 行里的
 //   check 名（一门可发多个 check：如 pack-shape → pack-bundle/pack-compat/pack-engines/pack-files）；
 //   失败汇总会直接打印「pnpm verify --only <id>」复制即用。

@@ -6,6 +6,9 @@ Status: implemented
 > Pin: `tests/tools/escape-ledger.spec.ts`
 > Supersedes: 部分 `notes/implemented/process/2026-12-27-recurrence-cap-at-measured-baseline.md`
 
+> **2026-12-31 部分取代**：默认 cap 收紧到 226、`--as-of` 固定时钟与 per-module baseline 由
+> [复发热点按模块非增棘轮，审计时钟可固定](../process/2026-12-31-per-module-recurrence-ratchet-and-frozen-clock.md) 接管；本 Note 的模块别名归一决定仍有效。
+
 ## 问题
 
 `escape-stats.json` 的冷记录只保留旧 `.mjs` moduleCounts；另外 client 拆 `contract/` 等搬家把同一模块的旧路径留成失活键。`loadBugRecords` 把这些键原样送入 recurrence 聚合，而现行路径已经改为 `.ts` 或新目录，同一模块因此被拆成两个 key。结果是 `escape-rate-audit` 的 circuit-breaker 计数虚高，不能作为严格棘轮。

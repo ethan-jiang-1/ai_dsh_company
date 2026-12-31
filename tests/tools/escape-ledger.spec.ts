@@ -13,7 +13,9 @@ import {
   formatEscapeRateLedger,
   loadBugRecords,
   loadTypeEscapeInventory,
+  recurrenceBaselineProblems,
   trackForClassId,
+  validateRecurrenceBaseline,
 } from '../../tools/lib/repo/escape-ledger.ts'
 
 describe('Eval Wave 4 Slice 4C: escape-rate ledger & failure-class attribution', () => {
@@ -343,5 +345,29 @@ describe('Eval Wave 4 Slice 4C: escape-rate ledger & failure-class attribution',
     const text = formatEscapeRateLedger(ledger)
     expect(text).toContain('track-split: deterministic=5 (83.3%) probabilistic=1 (16.7%)')
     expect(text).toContain('CIRCUIT_BREAKER')
+  })
+})
+
+describe('per-module recurrence baseline', () => {
+  const baseline = {
+    version: 1 as const,
+    asOf: '2026-12-31',
+    windowDays: 30,
+    recurrenceThreshold: 3,
+    modules: { 'hot.ts': 4 },
+  }
+
+  it('rejects new hotspots and per-module growth while accepting decay', () => {
+    expect(validateRecurrenceBaseline(baseline)).toEqual([])
+    expect(recurrenceBaselineProblems([{ key: 'hot.ts', count: 5, bugIds: [] }], baseline))
+      .toContainEqual(expect.stringContaining('baseline is 4'))
+    expect(recurrenceBaselineProblems([{ key: 'new.ts', count: 3, bugIds: [] }], baseline))
+      .toContainEqual(expect.stringContaining('new hotspot new.ts'))
+    expect(recurrenceBaselineProblems([{ key: 'hot.ts', count: 3, bugIds: [] }], baseline)).toEqual([])
+  })
+
+  it('fails closed on malformed baseline shapes', () => {
+    expect(validateRecurrenceBaseline(null).length).toBeGreaterThan(0)
+    expect(validateRecurrenceBaseline({ ...baseline, modules: { 'bad.ts': 2 } })).toContainEqual(expect.stringContaining('bad.ts'))
   })
 })

@@ -286,7 +286,7 @@ test('Eval Wave 4 CLI：tool-usage-audit --self-test & escape-rate-audit --self-
   assert.equal(esJson.synthetic?.structuralDebtTop?.length, 1)
   assert.ok((esJson.synthetic?.typeEscapeInventory?.totalTestEscapes ?? 0) > 0)
 
-  const liveWindowRes = runScript('checks/audit/escape-rate-audit.ts', ['--window-days', '30', '--json'])
+  const liveWindowRes = runScript('checks/audit/escape-rate-audit.ts', ['--window-days', '30', '--as-of', '2026-12-31', '--json'])
   assert.equal(liveWindowRes.code, 0, liveWindowRes.stdout + liveWindowRes.stderr)
   const liveWindow = JSON.parse(liveWindowRes.stdout) as LiveEscapeJson
   assert.ok(liveWindow.totalCommits > 0 && liveWindow.totalPoolBugs > 0)
@@ -296,17 +296,39 @@ test('Eval Wave 4 CLI：tool-usage-audit --self-test & escape-rate-audit --self-
   assert.ok((liveWindow.typeEscapeInventory?.totalTestEscapes ?? 0) > 0)
 
   // 负例留证 2026-12-24：--max-circuit-breakers 0 在存在跨波次复发热点时 fail-closed 退出 1 并点名模块；放宽上限时绿。
-  const cbFail = runScript('checks/audit/escape-rate-audit.ts', ['--window-days', '30', '--max-circuit-breakers', '0'])
+  // 2026-12-31：固定 --as-of 后契约不随日期滑动；实测 226，默认 cap 同步收紧到 226。
+  const cbFail = runScript('checks/audit/escape-rate-audit.ts', ['--window-days', '30', '--as-of', '2026-12-31', '--max-circuit-breakers', '0'])
   assert.equal(cbFail.code, 1)
   assert.match(cbFail.stderr, /CIRCUIT_BREAKER count .* exceeds --max-circuit-breakers 0/)
-  const cbPass = runScript('checks/audit/escape-rate-audit.ts', ['--window-days', '30', '--max-circuit-breakers', '999'])
+  const cbPass = runScript('checks/audit/escape-rate-audit.ts', ['--window-days', '30', '--as-of', '2026-12-31', '--max-circuit-breakers', '999'])
   assert.equal(cbPass.code, 0, cbPass.stdout + cbPass.stderr)
-  const cbAtCap = runScript('checks/audit/escape-rate-audit.ts', ['--window-days', '30', '--max-circuit-breakers', '227'])
+  const cbAtCap = runScript('checks/audit/escape-rate-audit.ts', ['--window-days', '30', '--as-of', '2026-12-31', '--max-circuit-breakers', '226'])
   assert.equal(cbAtCap.code, 0, cbAtCap.stdout + cbAtCap.stderr)
-  const cbBelow = runScript('checks/audit/escape-rate-audit.ts', ['--window-days', '30', '--max-circuit-breakers', '226'])
+  const cbBelow = runScript('checks/audit/escape-rate-audit.ts', ['--window-days', '30', '--as-of', '2026-12-31', '--max-circuit-breakers', '225'])
   assert.equal(cbBelow.code, 1, cbBelow.stdout + cbBelow.stderr)
   const auditSource = readFileSync(join(ROOT, 'checks/audit/escape-rate-audit.ts'), 'utf8')
-  assert.match(auditSource, /const DEFAULT_MAX_CIRCUIT_BREAKERS = 227\b/)
+  assert.match(auditSource, /const DEFAULT_MAX_CIRCUIT_BREAKERS = 226\b/)
+
+  // 2026-12-31：唯一模块数 cap 拦不住已有热点增长；per-module baseline 才是真正 non-increasing 棘轮。
+  const baselinePath = join(ROOT, 'checks/lib/escape-recurrence-baselines.json')
+  const baseline = JSON.parse(readFileSync(baselinePath, 'utf8')) as { modules: Record<string, number> }
+  const firstKey = Object.entries(baseline.modules).sort(([, a], [, b]) => b - a)[0]![0]
+  const ratchetDir = mkdtempSync(join(tmpdir(), 'escape-ratchet-'))
+  try {
+    const brokenBaseline = join(ratchetDir, 'baseline.json')
+    writeFileSync(brokenBaseline, JSON.stringify({
+      ...JSON.parse(readFileSync(baselinePath, 'utf8')),
+      modules: { ...baseline.modules, [firstKey]: baseline.modules[firstKey]! - 1 },
+    }))
+    const ratchetFail = runScript('checks/audit/escape-rate-audit.ts', [
+      '--window-days', '30', '--as-of', '2026-12-31', '--recurrence-baseline', brokenBaseline,
+    ])
+    assert.equal(ratchetFail.code, 1, ratchetFail.stdout + ratchetFail.stderr)
+    assert.match(ratchetFail.stderr, /per-module recurrence ratchet violated/)
+    assert.ok(ratchetFail.stderr.includes(firstKey), ratchetFail.stderr)
+  } finally {
+    rmSync(ratchetDir, { recursive: true, force: true })
+  }
 })
 
 // 负例留证 2026-12-24：喂基线等值假摘要或给非空基线加 --bootstrap 曾 exit 0 打 PASS →
@@ -363,9 +385,9 @@ test('BUG-1170：coverage-ratchet --bootstrap 在基线已存在且非空时拒�
 test('BUG-1176：escape-rate-audit 默认执行熔断上限且 8 个审计都有 package.json 执行通道与命令表登记', () => {
   // 365 天窗口跨波次复发模块数超过 30 天默认阈值：默认（不传 --max-circuit-breakers）也必须按默认阈值拦截 exit 1
   const wide = runScript('checks/audit/escape-rate-audit.ts', ['--window-days', '365'])
-  assert.equal(wide.code, 1, `缺省默认阈值必须拦截熔断超限（365 天窗口实测 > 默认 227）：
+  assert.equal(wide.code, 1, `缺省默认阈值必须拦截熔断超限（365 天窗口实测 > 默认 226）：
 ${wide.stdout.slice(-300)} ${wide.stderr.slice(-300)}`)
-  assert.match(wide.stderr, /CIRCUIT_BREAKER count \d+ exceeds --max-circuit-breakers 227/)
+  assert.match(wide.stderr, /CIRCUIT_BREAKER count \d+ exceeds --max-circuit-breakers 226/)
 
   const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')) as { scripts?: Record<string, string> }
   const commandsDoc = readFileSync(join(ROOT, 'docs/reference/commands.md'), 'utf8')
