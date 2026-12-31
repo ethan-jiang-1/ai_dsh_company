@@ -4,10 +4,22 @@ import { RUN_BUNDLE_DIR_RE } from '../../lib/shared/run-bundle-paths.ts'
 import type { RoleId } from '../../lib/shared/role-copy.ts'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { CompanyKey } from '../locales.ts'
+import type { WorkspaceTextRead } from './cultivation-data.ts'
 
 export interface CompanyMotionDraftEntry {
   readonly name: string
   readonly path: string
+}
+
+/** 动议卷宗的三件读回调（CompanyHqInjected 与 HqArchiveReaderProps 共用）。 */
+export interface MotionDraftReaderProps {
+  readonly listMotionDrafts?: ((
+    sessionId: SessionId,
+    dirPath: string,
+    signal: AbortSignal,
+  ) => Promise<readonly CompanyMotionDraftEntry[]>) | undefined
+  readonly readMotionPreview?: ((sessionId: SessionId, path: string, signal: AbortSignal) => Promise<string | null>) | undefined
+  readonly readMotionFinalFull?: ((sessionId: SessionId, path: string, signal: AbortSignal) => Promise<WorkspaceTextRead>) | undefined
 }
 
 /** 将目录字段规范化为单段目录名（剥离 `.dsh-company/deliverables(-archive)/` 前缀与尾部斜杠）。 */

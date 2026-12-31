@@ -89,6 +89,19 @@ export function artifactAlignmentProblems({
   return problems
 }
 
+/** `release --verify` 必跑的硬门禁（与 CI/pre-push 同一集合：READY 必须蕴含可推 + CI 绿）。 */
+export const REQUIRED_RELEASE_CHECKS = ['verify', 'typecheck', 'lint', 'dup', 'test:checks', 'test'] as const
+
+/** `release --verify` 必跑的真入口 smoke。 */
+export const REQUIRED_RELEASE_SMOKES = [
+  'release-smoke',
+  'preset-smoke',
+  'company-entry-smoke',
+  'client-load-smoke',
+  'replay-smoke',
+  'present-catalog-smoke',
+] as const
+
 /**
  * manifest 与当前仓库/产物的就绪判据（`--stamp` 与 `--check` 共用）。
  * **不含** gitSha 判定（那是两入口唯一允许的差别：stamp 就是要把 gitSha 挪到 HEAD）。
@@ -100,9 +113,9 @@ export function readinessProblems({ manifest, version, sourceFingerprint, pipeli
   const rec = manifest as ManifestShape
   if (rec.dirty !== false) problems.push('manifest 记录的是脏树（发布字节不对应一个干净 commit；重跑 --verify）')
   const checks = rec.checks ?? {}
-  if (checks.verify !== 'pass' || checks.test !== 'pass') problems.push('manifest 未记录 verify/test 通过（--prepare 后必须 --verify）')
-  const requiredSmokes = ['release-smoke', 'preset-smoke', 'company-entry-smoke', 'client-load-smoke', 'replay-smoke', 'present-catalog-smoke']
-  const missingSmokes = requiredSmokes.filter(key => checks[key] !== 'pass')
+  const missingChecks = REQUIRED_RELEASE_CHECKS.filter(key => checks[key] !== 'pass')
+  if (missingChecks.length > 0) problems.push(`manifest 缺发布前检查通过：${missingChecks.join(', ')}（--prepare 后必须 --verify）`)
+  const missingSmokes = REQUIRED_RELEASE_SMOKES.filter(key => checks[key] !== 'pass')
   if (missingSmokes.length > 0) problems.push(`manifest 缺发布 smoke 通过：${missingSmokes.join(', ')}`)
   const notPass = Object.entries(checks).filter(([, status]) => status !== 'pass')
   if (notPass.length > 0) {

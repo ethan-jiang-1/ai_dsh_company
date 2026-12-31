@@ -32,6 +32,8 @@ pnpm release --stamp
 pnpm release --check --allow-pre-publish-index   # pre-publish；publish 后删 staged 再用默认 --check
 ```
 
+`--verify` 先跑便宜硬门禁（verify → typecheck → lint → dup → test:checks）再跑 `coverage:ratchet` 与 6 条 smoke；集合与 pre-push / CI 相同，READY 即表示可推。同树 commit（squash / 改提交信息）不使 READY 失效——`--stamp` 可直接钉新 HEAD；改了内容才重跑 verify。依据 = [release gate Note](../../notes/implemented/process/2027-01-01-release-gates-aligned-and-tree-ready.md)。
+
 `--prepare` / `--verify` 会改 tracked 的 `_dist/安装手册.md`，所以它们允许发布产物造成的脏树；`--check` 默认要求干净树。`--verify` 装 `_dist` 同一份 tarball，并用 `sourceFingerprint` 拒绝“源变但产物没重打”；`--all` = prepare + verify，不 commit/push/publish。pre-publish 阶段（仓库根有 `market-index.staged.json`）默认 `--check` 会拒绝 READY；这是发布哨兵，不是失败。用 `--allow-pre-publish-index` 预检，发布成功后删 staged 再跑默认 `--check`。
 READY 是点态（只对 `--stamp` 的 commit 成立，之后提交再红是设计）；语义与证据要求 = [release.md §版本纪律](../contracts/release.md)。
 

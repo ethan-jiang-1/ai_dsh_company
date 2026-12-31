@@ -93,7 +93,7 @@ describe('就绪判据（BUG-282）', () => {
     artifact: { sha256: 'a' },
     dirty: false,
     checks: {
-      verify: 'pass', test: 'pass',
+      verify: 'pass', typecheck: 'pass', lint: 'pass', dup: 'pass', 'test:checks': 'pass', test: 'pass',
       'release-smoke': 'pass', 'preset-smoke': 'pass', 'company-entry-smoke': 'pass',
       'client-load-smoke': 'pass', 'replay-smoke': 'pass', 'present-catalog-smoke': 'pass',
     },
@@ -105,13 +105,14 @@ describe('就绪判据（BUG-282）', () => {
     expect(readinessProblems({ manifest: { ...manifest, dirty: true }, ...expected }).join()).toContain('脏树')
     expect(
       readinessProblems({ manifest: { ...manifest, checks: { verify: 'fail', test: 'pass' } }, ...expected }).join(),
-    ).toContain('verify/test')
+    ).toContain('缺发布前检查通过')
     expect(readinessProblems({ manifest: { ...manifest, sourceFingerprint: 'x' }, ...expected }).join()).toContain('源码面')
     expect(readinessProblems({ manifest: { ...manifest, pipelineFingerprint: 'x' }, ...expected }).join()).toContain('发布管线')
     expect(readinessProblems({ manifest: { ...manifest, artifact: { sha256: 'x' } }, ...expected }).join()).toContain('sha256')
     expect(readinessProblems({ manifest: null, ...expected }).join()).toContain('缺 release-manifest.json')
     expect(readinessProblems({ manifest: { ...manifest, checks: { verify: 'pass', test: 'pass' } }, ...expected }).join()).toContain('缺发布 smoke')
     expect(readinessProblems({ manifest: { ...manifest, checks: { ...manifest.checks, extra: 'fail' } }, ...expected }).join()).toContain('extra=fail')
+    expect(readinessProblems({ manifest: { ...manifest, checks: undefined }, ...expected }).join()).toContain('缺发布前检查通过')
     expect(manualProductProblem({ manual: 123, version: '0.0.0', expectedTag: 'dsh-v0.3.0-rc.4' })).toContain('表头缺版本')
     expect(manualProductProblem({ manual: '| 版本 | 9.9.9 |\n| 安装包 | `x.tgz` |\n', version: '0.0.0', expectedTag: 'dsh-v0.3.0-rc.4' })).toContain('9.9.9')
   })
@@ -131,7 +132,7 @@ describe('就绪判据（BUG-282）', () => {
         artifact: { sha256: 'a' },
         dirty: false,
         checks: {
-          verify: 'pass', test: 'pass',
+          verify: 'pass', typecheck: 'pass', lint: 'pass', dup: 'pass', 'test:checks': 'pass', test: 'pass',
           'release-smoke': 'pass', 'preset-smoke': 'pass', 'company-entry-smoke': 'pass',
           'client-load-smoke': 'pass', 'replay-smoke': 'pass', 'present-catalog-smoke': 'pass',
         },
@@ -147,6 +148,16 @@ describe('就绪判据（BUG-282）', () => {
     expect(code.match(/artifactAlignmentProblems\(/g)?.length).toBe(1) // verify 的入口前置
     expect(code).not.toContain('manifest.dirty !== false')
     expect(code).not.toContain('checks.verify !== ')
+    // 同树 commit（squash / amend message）不作废 READY：stamp/check/verify 都走同一 helper。
+    expect(code).toContain('sameTreeSince(')
+    expect(code).toContain('commitDeltaProblem(')
+  })
+
+  it('READY 还要求 pre-push/CI 的硬门禁在 checks 里（缺任一项即红）', () => {
+    for (const key of ['typecheck', 'lint', 'dup', 'test:checks']) {
+      const broken = { ...manifest, checks: { ...manifest.checks, [key]: 'missing' } }
+      expect(readinessProblems({ manifest: broken, ...expected }).join()).toContain(key)
+    }
   })
 })
 

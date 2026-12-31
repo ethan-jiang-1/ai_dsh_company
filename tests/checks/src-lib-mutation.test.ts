@@ -4,7 +4,7 @@
 // 跑法：`pnpm exec vitest run --config vitest.checks.config.ts tests/checks/src-lib-mutation.test.ts`
 // 证明什么：打破纯行覆盖率幻觉——对 src/lib 4 个核心纯逻辑模块在进程内动态 import 注入 7 组真实 BUG 级变异体
 //         （BUG-002/232/362/369/371、fail-closed 漏放、en roundtrip 破坏），基线全绿且 7/7 变异体均因真实 AssertionError 被杀死。
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import assert from 'node:assert/strict'
@@ -182,6 +182,13 @@ test('Eval Wave 4 Slice 4C：src/lib 核心纯逻辑模块基线全绿且 7 个�
   ]
 
   mkdirSync(MUTANT_CACHE, { recursive: true })
+  // mutant 写在 runtime/tmp 下：裸 `zod` 从那里向上找不到 pnpm 的包级 node_modules
+  // （CI 实测 ERR_MODULE_NOT_FOUND；本机只是 ~/node_modules 里恰好有 zod 才绿）。
+  // 挂一个指向 packages/company-pack/node_modules 的链接，让 mutant 走真实包依赖解析。
+  const mutantNodeModules = join(MUTANT_CACHE, 'node_modules')
+  if (!existsSync(mutantNodeModules)) {
+    symlinkSync(join(ROOT_DIR, 'packages/company-pack/node_modules'), mutantNodeModules, 'dir')
+  }
   const tempRoot = mkdtempSync(join(MUTANT_CACHE, 'run-'))
   let killed = 0
   try {

@@ -114,7 +114,7 @@ import type { StartupStore } from '../contract/startup-store.ts'
 import type { ComposeIntentStore } from '../contract/compose-intent-store.ts'
 import type { DeliverablesFocusStore } from '../contract/deliverables-focus-store.ts'
 import type { HqDomainViews } from '../contract/hq-views.ts'
-import type { CompanyMotionDraftEntry } from '../contract/motion-resource-text.ts'
+import type { MotionDraftReaderProps } from '../contract/motion-resource-text.ts'
 import { formatAttentionWhat } from '../contract/attention-format.ts'
 import { readPresetFromSnapshot } from '../contract/RoleBadge.tsx'
 import { cx } from '../contract/cx.ts'
@@ -167,7 +167,7 @@ import {
 } from './hq-governance-sections.tsx'
 import { HqCultivationWorkshop } from './hq-workshop.tsx'
 
-export interface CompanyHqInjected {
+export interface CompanyHqInjected extends MotionDraftReaderProps {
   readonly hooks: {
     readonly hqSection: ObservableSnapshot<HqSection>
     readonly attentionItems: ObservableSnapshot<readonly LivePending[]>
@@ -206,13 +206,6 @@ export interface CompanyHqInjected {
   readonly readCharterByWorkspace?: ((workspacePath: string, signal: AbortSignal) => Promise<CharterWorkspaceReadResult | null>) | undefined
   readonly saveCompanyIdentity?: ((workspacePath: string, patch: CompanyIdentityPatch) => Promise<SaveResult>) | undefined
   readonly savePolicyLine?: ((workspacePath: string, input: PolicyLineCasPatch) => Promise<SaveResult>) | undefined
-  readonly listMotionDrafts?: ((
-    sessionId: SessionId,
-    dirPath: string,
-    signal: AbortSignal,
-  ) => Promise<readonly CompanyMotionDraftEntry[]>) | undefined
-  readonly readMotionPreview?: ((sessionId: SessionId, path: string, signal: AbortSignal) => Promise<string | null>) | undefined
-  readonly readMotionFinalFull?: ((sessionId: SessionId, path: string, signal: AbortSignal) => Promise<WorkspaceTextRead>) | undefined
   readonly readWorkspaceFile?: ((
     sessionId: SessionId,
     path: string,

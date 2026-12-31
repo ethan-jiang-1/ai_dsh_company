@@ -593,6 +593,7 @@ test('回归守卫：无监听端口拒绝、跨 home 隔离、无 fd company-pa
       process.on('SIGTERM', () => { console.log('GOT_SIGTERM'); s.close(); process.exit(0) })
     `
     const leaseChild = spawn(process.execPath, ['-e', leaseHolderScript, '--', 'dsh', 'web'], {
+      cwd: homeA, // ps 被沙箱挡掉时走 lsof 回退：cwd 落在 home 内让 openNames 能认出它
       stdio: ['ignore', 'pipe', 'pipe'],
     })
     let leaseOut = ''

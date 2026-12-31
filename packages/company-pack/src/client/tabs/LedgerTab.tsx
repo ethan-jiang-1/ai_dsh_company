@@ -9,13 +9,13 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 // 静态渲染（react-dom/server）没有布局，useLayoutEffect 会打 SSR 警告；浏览器里仍用 layout 版。
 const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect
 import { Button, Input, Tag } from '@deepseek-ai/dsh-client-ui-primitives/client'
-import { LEDGER_KIND_CANONICAL, ledgerStats, parseMotionLedger } from '../../lib/accounting/ledger.ts'
+import { ledgerStats, parseMotionLedger } from '../../lib/accounting/ledger.ts'
 import { StateNote } from './company-panels.tsx'
 import { PanelFrame, type PanelFrameProps } from '../contract/PanelFrame.tsx'
 import { useLeadCompanySessionPulse, useWorkspaceText } from '../contract/workspace-text.ts'
-import { compareLedgerDateDesc, ledgerInline } from '../contract/ledger-helpers.tsx'
+import { compareLedgerDateDesc, ledgerInline, ledgerKindLabel } from '../contract/ledger-helpers.tsx'
 import type { LedgerTabInjected, LedgerTabProps } from '../contract/hq-views.ts'
-import { defaultCompanyT, type CompanyKey, type CompanyT } from '../locales.ts'
+import { defaultCompanyT, type CompanyT } from '../locales.ts'
 import { cx } from '../contract/cx.ts'
 import primitivesCss from '../contract/primitives.module.css'
 import s from './tabs.module.css'
@@ -23,18 +23,6 @@ import s from './tabs.module.css'
 export { ledgerInline, type LedgerTabInjected, type LedgerTabProps }
 
 const defaultT = defaultCompanyT
-
-const LEDGER_KIND_KEYS: Record<'decision' | 'production' | 'diagnostic' | 'qa', CompanyKey> = {
-  decision: 'catalog.type.decision',
-  production: 'catalog.type.production',
-  diagnostic: 'catalog.type.diagnostic',
-  qa: 'catalog.type.qa',
-}
-
-function ledgerKindLabel(kind: string, t: CompanyT): string {
-  const canonical = Object.hasOwn(LEDGER_KIND_CANONICAL, kind) ? LEDGER_KIND_CANONICAL[kind] : undefined
-  return canonical === undefined ? kind : t(LEDGER_KIND_KEYS[canonical])
-}
 
 /** 刷新间隔（台账随当轮收敛更新，低频）。 */
 const REFRESH_MS = 30_000
@@ -159,8 +147,8 @@ export function LedgerTab(props: LedgerTabProps) {
       {/* 表头不符必须可见（BUG-311）：否则「共 0 场」会被读成「台账是空的」。 */}
       {parsed !== null && !parsed.headerOk && <div className={cx(primitivesCss['wk-error'])}>{t('ledger.headerMismatch')}</div>}
       {/* 坏行必须可见（BUG-303）：4 行文件声称 2 场动议 = 台账少报。 */}
-      {(parsed?.badRows.length ?? 0) > 0 && (
-        <div className={cx(primitivesCss['wk-error'])}>{t('ledger.badRows', { count: parsed?.badRows.length ?? 0 })}</div>
+      {parsed !== null && parsed.badRows.length > 0 && (
+        <div className={cx(primitivesCss['wk-error'])}>{t('ledger.badRows', { count: parsed.badRows.length })}</div>
       )}
       {stats !== null && stats.total > 0 && (
         <>

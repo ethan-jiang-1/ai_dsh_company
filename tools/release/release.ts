@@ -95,6 +95,24 @@ exitOnUnknownFlags(args, {
   valueFlags: ['--bump'],
 })
 
+/**
+ * manifest 记录的 commit 与当前 HEAD 是否同树（squash / amend message 不改内容）。
+ * 只改提交信息不该让已通过的 --verify 白跑。
+ */
+function sameTreeSince(sha: string): boolean {
+  try {
+    return capture('git', ['rev-parse', `${sha}^{tree}`]).trim()
+      === capture('git', ['rev-parse', 'HEAD^{tree}']).trim()
+  } catch {
+    return false
+  }
+}
+
+/** manifest 的 commit 与 HEAD 的差异是否可接受：同树，或 docs-only（旧的放行判据）。 */
+function commitDeltaProblem(sha: string): string | undefined {
+  return sameTreeSince(sha) ? undefined : docsOnlyProblemSince(sha)
+}
+
 function fail(message: string): never {
   console.error(`release: ${message}`)
   process.exit(1)
@@ -387,11 +405,18 @@ function verify(): void {
     artifactSha256: artifact.sha256,
   })
   if (alignment.length > 0) fail(`${alignment.join('\n  ')}\n  提示：${repackHint()}`)
-  if (!allowStaleManifest && prepared.gitSha !== capture('git', ['rev-parse', 'HEAD']).trim()) {
-    fail('manifest 不是当前 HEAD 的 --prepare 产物；先重跑 --prepare（仅 test/docs 改动可显式 --allow-stale-manifest）')
+  if (!allowStaleManifest && prepared.gitSha !== capture('git', ['rev-parse', 'HEAD']).trim()
+    && !sameTreeSince(prepared.gitSha ?? '')) {
+    fail('manifest 不是当前 HEAD 的 --prepare 产物；先重跑 --prepare（同树 commit / test/docs 改动可显式 --allow-stale-manifest）')
   }
   const commands: readonly [string, readonly [string, readonly string[], boolean]][] = [
+    // 便宜的门先跑：READY 必须蕴含 pre-push / CI 的硬门禁（typecheck/lint/dup/test:checks 也在内），
+    // 不能等 6 分钟覆盖率全量跑完才发现 lint 红。
     ['verify', ['pnpm', ['verify'], false]],
+    ['typecheck', ['pnpm', ['typecheck'], false]],
+    ['lint', ['pnpm', ['lint'], false]],
+    ['dup', ['pnpm', ['dup'], false]],
+    ['test:checks', ['pnpm', ['test:checks'], false]],
     // BUG-406：覆盖率棘轮下沉至发布前验收与每周 CI，不再塞进 pre-push 热路径；
     // coverage:ratchet 本身执行全量 vitest + 覆盖率基线比对（同 HEAD 干净树自动复用缓存）。
     ['test', ['pnpm', ['coverage:ratchet'], false]],
@@ -433,8 +458,8 @@ function stamp(): void {
   if (problems.length > 0) fail(problems.join('\n  '))
   const head = capture('git', ['rev-parse', 'HEAD']).trim()
   if (manifest.gitSha !== head) {
-    const problem = docsOnlyProblemSince(manifest.gitSha ?? '')
-    if (problem !== undefined) fail(`manifest gitSha 与当前 HEAD 之间不是 docs-only（${problem}）；先 --prepare/--verify`)
+    const problem = commitDeltaProblem(manifest.gitSha ?? '')
+    if (problem !== undefined) fail(`manifest gitSha 与当前 HEAD 之间不是同树或 docs-only（${problem}）；先 --prepare/--verify`)
   }
   manifest.gitSha = head
   // BUG-1144：stamp 写真实工作树 dirty（不再无条件 false，否则 readiness 的脏树守卫被绕过）。
@@ -455,14 +480,14 @@ function check(allowDirtyTree = allowDirty): void {
   if (problems.length > 0) fail(`${problems.join('\n  ')}\n  提示：${repackHint()}`)
   const head = capture('git', ['rev-parse', 'HEAD']).trim()
   if (manifest.gitSha !== head) {
-    const problem = docsOnlyProblemSince(manifest.gitSha ?? '')
+    const problem = commitDeltaProblem(manifest.gitSha ?? '')
     if (problem !== undefined) {
       fail(
         `manifest gitSha 不是当前 HEAD（${problem}；发布后被改过？`
-        + '只提交 docs/receipt 时用 --stamp；重建产物才用 --prepare/--verify）',
+        + '只提交 docs/receipt 或同树 commit 时用 --stamp；重建产物才用 --prepare/--verify）',
       )
     }
-    console.log('release: docs-only commit since stamp；source/pipeline/artifact 未变，允许 --check（用 --stamp 钉 HEAD）')
+    console.log('release: 同树或 docs-only commit since stamp；source/pipeline/artifact 未变，允许 --check（用 --stamp 钉 HEAD）')
   }
   if (!allowPrePublishIndex
     && existsSync(join(ROOT, 'market-index.staged.json'))

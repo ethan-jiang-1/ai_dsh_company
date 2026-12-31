@@ -1,5 +1,20 @@
 /** 台账摘要内联加粗格式化（LedgerTab 与动议卷宗资源共用）。 */
 import type { ReactNode } from 'react'
+import { LEDGER_KIND_CANONICAL } from '../../lib/accounting/ledger.ts'
+import type { CompanyKey, CompanyT } from '../locales.ts'
+
+/** 台账 kind 的本地化键（LedgerTab 与 hq-archive-reader 共用；原两处重复）。 */
+export const LEDGER_KIND_KEYS: Readonly<Record<'decision' | 'production' | 'diagnostic' | 'qa', CompanyKey>> = {
+  decision: 'catalog.type.decision',
+  production: 'catalog.type.production',
+  diagnostic: 'catalog.type.diagnostic',
+  qa: 'catalog.type.qa',
+}
+
+export function ledgerKindLabel(kind: string, t: CompanyT): string {
+  const canonical = Object.hasOwn(LEDGER_KIND_CANONICAL, kind) ? LEDGER_KIND_CANONICAL[kind] : undefined
+  return canonical === undefined ? kind : t(LEDGER_KIND_KEYS[canonical])
+}
 
 /** 台账 `YYYY-MM-DD` 标准日期匹配（无日期/占位符一律垫底）。 */
 export const LEDGER_DATE_RE = /^\d{4}-\d{2}-\d{2}$/

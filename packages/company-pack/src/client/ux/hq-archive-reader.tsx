@@ -9,7 +9,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { Button, Input, MarkdownText, Pill, SegmentedTabs, Tag } from '@deepseek-ai/dsh-client-ui-primitives/client'
-import { LEDGER_KIND_CANONICAL, parseMotionLedger } from '../../lib/accounting/ledger.ts'
+import { parseMotionLedger } from '../../lib/accounting/ledger.ts'
 
 type LedgerRow = ReturnType<typeof parseMotionLedger>['rows'][number]
 import { RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
@@ -26,7 +26,7 @@ import {
   type CatalogFilter,
   type DeliverablesCatalogEntry,
 } from '../contract/deliverables-index.ts'
-import { compareLedgerDateDesc, ledgerInline } from '../contract/ledger-helpers.tsx'
+import { compareLedgerDateDesc, ledgerInline, ledgerKindLabel } from '../contract/ledger-helpers.tsx'
 import {
   extractDraftCitations,
   findCitedExcerpt,
@@ -37,6 +37,7 @@ import {
   normalizeMotionDir,
   type CompanyMotionDraftEntry,
   type MotionDraftCitation,
+  type MotionDraftReaderProps,
 } from '../contract/motion-resource-text.ts'
 import { CATALOG_READ_LIMIT, LEDGER_READ_LIMIT, MOTION_FINAL_CITATIONS_READ_LIMIT } from '../contract/read-limits.ts'
 import { emptyBounded } from '../../lib/shared/bounded.ts'
@@ -47,7 +48,7 @@ import { cx } from '../contract/cx.ts'
 import primitivesCss from '../contract/primitives.module.css'
 import s from './company-hq.module.css'
 
-export interface HqArchiveReaderProps {
+export interface HqArchiveReaderProps extends MotionDraftReaderProps {
   readonly t: CompanyT
   readonly sessionId: SessionId
   readonly mode: 'deliverables' | 'ledger'
@@ -55,13 +56,6 @@ export interface HqArchiveReaderProps {
   readonly pulseRevision?: number | undefined
   readonly readCatalog: (sessionId: SessionId, signal: AbortSignal) => Promise<WorkspaceTextRead>
   readonly readLedger: (sessionId: SessionId, signal: AbortSignal) => Promise<WorkspaceTextRead>
-  readonly listMotionDrafts?: ((
-    sessionId: SessionId,
-    dirPath: string,
-    signal: AbortSignal,
-  ) => Promise<readonly CompanyMotionDraftEntry[]>) | undefined
-  readonly readMotionPreview?: ((sessionId: SessionId, path: string, signal: AbortSignal) => Promise<string | null>) | undefined
-  readonly readMotionFinalFull?: ((sessionId: SessionId, path: string, signal: AbortSignal) => Promise<WorkspaceTextRead>) | undefined
   readonly deliverablesFocusStore?: DeliverablesFocusStore | undefined
   readonly openFinal: (sessionId: SessionId, path: string) => void
   readonly openMotion?: ((sessionId: SessionId, slug: string) => void) | undefined
@@ -108,18 +102,6 @@ const FILTER_KEYS: Readonly<Record<CatalogFilter, CompanyKey>> = {
   archive: 'deliverables.filter.archive',
   unledgered: 'deliverables.filter.unledgered',
   unpresented: 'deliverables.filter.unpresented',
-}
-
-const LEDGER_KIND_KEYS: Readonly<Record<'decision' | 'production' | 'diagnostic' | 'qa', CompanyKey>> = {
-  decision: 'catalog.type.decision',
-  production: 'catalog.type.production',
-  diagnostic: 'catalog.type.diagnostic',
-  qa: 'catalog.type.qa',
-}
-
-function ledgerKindLabel(kind: string, t: CompanyT): string {
-  const canonical = Object.hasOwn(LEDGER_KIND_CANONICAL, kind) ? LEDGER_KIND_CANONICAL[kind] : undefined
-  return canonical === undefined ? kind : t(LEDGER_KIND_KEYS[canonical])
 }
 
 function dirFromPath(path: string | null): string | null {
