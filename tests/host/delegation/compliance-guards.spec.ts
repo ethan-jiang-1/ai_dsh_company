@@ -9,7 +9,7 @@
  */
 // 负例留证 2026-12-04：BUG-476 —— compliance-guards 只读冻结 header.cwd 而不读 workingDirectory 实时工作目录 ⇒ cd 后写相对路径 final.md 与 drafts/prd.md
 // 绕过守卫红；消费 workingDirectory 后绿。
-import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest'
@@ -2276,6 +2276,22 @@ describe('compliance-guards quality_loop_verify Layer-1 mechanical precheck (R3 
       }, { cwd: ws })).toContain('L1-BASELINE-UNREADABLE')
     } finally {
       rmSync(ws, { recursive: true, force: true })
+    }
+  })
+})
+
+describe('BUG-536 余量：symlink 物理路径不匹配交付物时回退词法路径', () => {
+  it('物理路径不是 deliverable 时不误拦（physMatches 为空的分支）', () => {
+    const base = mkdtempSync(join(tmpdir(), 'compliance-phys-miss-'))
+    try {
+      writeFileSync(join(base, 'plain.txt'), 'x')
+      symlinkSync(join(base, 'plain.txt'), join(base, 'link.txt'))
+      expect(evaluateCompanyComplianceGuard('cmo', {
+        name: 'write',
+        arguments: { file_path: 'link.txt' },
+      }, { cwd: base })).toBeUndefined()
+    } finally {
+      rmSync(base, { recursive: true, force: true })
     }
   })
 })
