@@ -111,9 +111,13 @@ describe('HqArchiveReader edge interactions', () => {
     if (second === undefined) throw new Error('expected second archive item')
     await act(async () => { second.click() })
     await act(async () => { (host.querySelector('[data-hq-reader-copy]') as HTMLButtonElement).click() })
+    await flush()
     expect(writeText).toHaveBeenCalled()
     const citation = host.querySelector('[data-hq-reader-citation="cfo.md"]') as HTMLButtonElement
     await act(async () => { citation.click() })
+    await flush()
+    const draftDoc = host.querySelector('[data-hq-reader-doc="cfo.md"]') as HTMLButtonElement | null
+    if (draftDoc !== null) await act(async () => { draftDoc.click() })
     await act(async () => { (host.querySelector('[data-hq-reader-doc="final"]') as HTMLButtonElement).click() })
     await act(async () => { (host.querySelector('[data-hq-reader-cultivate]') as HTMLButtonElement).click() })
     await act(async () => { (host.querySelector('[data-hq-reader-open-chat]') as HTMLButtonElement).click() })
@@ -142,6 +146,28 @@ describe('HqArchiveReader edge interactions', () => {
     await flush()
     await act(async () => { (host.querySelector('[data-hq-reader-copy]') as HTMLButtonElement).click() })
     expect(host.querySelector('[data-hq-reader-error]')).not.toBeNull()
+    await act(async () => { root.unmount() })
+  })
+
+  it('falls back to root-level draft markdown files when the drafts directory is empty', async () => {
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    await act(async () => {
+      root.render(createElement(HqArchiveReader, {
+        t, sessionId: sid, mode: 'deliverables', onModeChange: vi.fn(),
+        readCatalog: vi.fn(async () => ({ ok: true as const, text: catalogText, eof: true })),
+        readLedger: vi.fn(async () => ({ ok: true as const, text: ledgerText, eof: true })),
+        listMotionDrafts: vi.fn(async (_sid: SessionId, path: string) => path.endsWith('/drafts')
+          ? []
+          : [{ name: 'cfo.md', path: '.dsh-company/deliverables/2026-12-30-launch-plan/cfo.md' }]),
+        readMotionPreview: vi.fn(async () => finalMd),
+        readMotionFinalFull: vi.fn(async () => ({ ok: true as const, text: finalMd, eof: true })),
+        openFinal: vi.fn(),
+      }))
+    })
+    await flush()
+    expect(host.querySelector('[data-hq-reader-citation="cfo.md"]')).not.toBeNull()
     await act(async () => { root.unmount() })
   })
 })
