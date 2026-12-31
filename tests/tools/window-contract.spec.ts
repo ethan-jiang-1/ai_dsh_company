@@ -2,7 +2,8 @@
  * 观察窗交付合同的 keyless 判据（2026-11-30）。
  *
  * 为什么测这里：`pnpm window` 承诺能从启动输出认出带 token 的环回 URL、交付行恰为
- * `READY <url>`，并且交付前必须带 0.3.0 的复制到地址栏提醒（页面级来源校验拒绝跨站点开）。
+ * `READY <url>`，并且交付前必须带 0.3.0 的交付提醒（同 host 直接可点，异 host 才复制；
+ * 页面级来源校验拒绝跨站点开）。
  * 横幅/输出漂移时这里先红，不用起进程。
  */
 import { readFileSync } from 'node:fs'
@@ -56,15 +57,22 @@ describe('window 交付合同', () => {
   it('交付输出：READY 前带固定交付提醒，最后一行仍是 READY', () => {
     const output = deliveryOutput('http://127.0.0.1:1/?token=t')
     expect(output.split('\n')).toEqual([WINDOW_HANDOFF_NOTICE, 'READY http://127.0.0.1:1/?token=t'])
+    expect(WINDOW_HANDOFF_NOTICE).toContain('同 host')
+    expect(WINDOW_HANDOFF_NOTICE).toContain('可点击')
     expect(WINDOW_HANDOFF_NOTICE).toContain('复制到地址栏')
     expect(WINDOW_HANDOFF_NOTICE).toContain('403')
   })
 
   it('skill 与 runbook 保留 0.3.0 交付口径（复制到地址栏 + forbidden）', () => {
     const skill = readFileSync(join(ROOT, '.agents/skills/web-window-ops/SKILL.md'), 'utf8')
+    expect(skill).toContain('同 host')
+    expect(skill).toContain('可点击的 Markdown 链接')
     expect(skill).toContain('复制到地址栏')
     expect(skill).toContain('forbidden')
-    expect(readFileSync(join(ROOT, 'docs/guides/demo-scenes.md'), 'utf8')).toContain('复制到地址栏')
+    const demo = readFileSync(join(ROOT, 'docs/guides/demo-scenes.md'), 'utf8')
+    expect(demo).toContain('同 host')
+    expect(demo).toContain('可点击链接')
+    expect(demo).toContain('复制到地址栏')
     const runOps = readFileSync(join(ROOT, 'docs/guides/run-ops.md'), 'utf8')
     expect(runOps).toContain('forbidden')
     expect(runOps).toContain('复制')

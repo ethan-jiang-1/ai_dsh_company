@@ -39,12 +39,14 @@ export function readyLine(url: string): string {
 }
 
 /**
- * 交付提醒（DSH 0.3.0 页面级来源准入）：READY URL 必须由用户复制到地址栏打开。
- * 从不同 host 的页面直接点链接会被 `Sec-Fetch-Site: cross-site` 拒为 403 `forbidden`；
- * 放在 READY 之前输出，最后一行仍是唯一的 READY 交付行。
+ * 交付提醒（DSH 0.3.0 页面级来源准入）：聊天页与 READY URL 同 host 时直接给可点击链接；
+ * host 不同才由用户复制到地址栏。从不同 host 的页面直接点链接会被
+ * `Sec-Fetch-Site: cross-site` 拒为 403 `forbidden`；放在 READY 之前输出，
+ * 最后一行仍是唯一的 READY 交付行。
  */
 export const WINDOW_HANDOFF_NOTICE =
-  'window: 交付提醒：把 READY URL 原样放进代码块，让用户复制到地址栏打开；'
+  'window: 交付提醒：聊天页与 READY URL 同 host（都 127.0.0.1 或都 localhost）时，'
+  + '直接给可点击的 Markdown 链接（新标签页打开），别放代码块；host 不同才退回复制到地址栏打开。'
   + '从不同 host 的页面（如 localhost 聊天页点 127.0.0.1 链接）直接点击会被页面级来源校验拒为 403 forbidden。'
   + '首屏应是左侧「梦之队总部」仪表盘（不是要用户自己点的空对话+档案室台账）；不是本聊天所在的日用 GUI（端口另算）。'
 

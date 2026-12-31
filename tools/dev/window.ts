@@ -91,8 +91,9 @@ if (args.includes('--help') || args.includes('-h')) {
 一条命令起观察窗并交付 URL：boot（company 同形安装）→ roster + 真浏览器自检 → 最后一行
 READY <http://127.0.0.1:<port>/?token=…>。
 已在跑的健康窗口会被复用（同一个 URL，不重复 boot）。
-READY 之前固定打印一行交付提醒：把 URL 原样放进代码块，让用户复制到地址栏打开；DSH 0.3.0
-起页面路由也受来源策略约束，从其它站点直接点击会被拒为 403 forbidden。
+READY 之前固定打印一行交付提醒：聊天页与 READY URL 同 host 时直接给可点击 Markdown 链接
+（新标签页打开），host 不同才让用户复制到地址栏打开；DSH 0.3.0 起页面路由也受来源策略约束，
+从其它站点直接点击会被拒为 403 forbidden。
 
 --detach             = 独立常驻启动：输出 READY 后父进程退出 0（Agent 推荐；不受后台任务回收影响，停窗 = --stop）。
 --debug              = 叠加 tools/dev/overlays/debug.overlay.yml（开启 Trajectory + Client UI Stats + Inspector，仅调试用）。

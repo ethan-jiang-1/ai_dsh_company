@@ -13,7 +13,7 @@
 **一条命令（默认交付路径）**：直接运行 `source tools/dev/env.sh && pnpm window --detach` → 自检全绿后输出 `READY <token URL>` 并退出 `0`，观察窗独立常驻（不受 agent 后台任务回收或 server 重启影响；人类在终端前查看输出可不加 `--detach` 走前台 Ctrl-C）。
 
 **零审批**：起/重启的**第一个**工具动作 = 上述 CLI；禁摸底与 `sandbox_permissions`；交付 = 整行 `READY` + 梦之队总部首屏（[web-window-ops](../../.agents/skills/web-window-ops/SKILL.md)）。
-同一实例上跑 roster + [cdp-probe](./cdp-probe.md)；交付时把 URL **复制到地址栏**打开（跨站 `forbidden` 见 [run-ops §4](./run-ops.md#4-现场排障-runbook症状--动作)）。**不要**再手工串 `client-load` / `preset` / 第二条 `cdp-probe`。
+同一实例上跑 roster + [cdp-probe](./cdp-probe.md)；交付时先比 host：聊天页与窗口同 host（都 `127.0.0.1` 或都 `localhost`）就直接给可点击链接（新标签页）；host 不同才让用户**复制到地址栏**打开（跨站 `forbidden` 见 [run-ops §4](./run-ops.md#4-现场排障-runbook症状--动作)）。**不要**再手工串 `client-load` / `preset` / 第二条 `cdp-probe`。
 停窗 = `pnpm window --stop`；重跑会复用已在跑的健康窗口（同一 URL；`--restart` 重起）。
 下面的手排序列用于 window 红或要逐步观察时——两条路径判据相同。
 取舍与时间账（为什么是一条命令）= [2026-11-30 Note](../../notes/implemented/process/2026-11-30-window-one-command-start.md) · [独立常驻 Note](../../notes/implemented/process/2026-12-06-window-detach-daemon.md) ·
