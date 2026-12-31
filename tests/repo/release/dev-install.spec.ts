@@ -4,7 +4,10 @@ import { join } from 'node:path'
 import { repositoryRoot as ROOT } from '../../../tools/lib/core/repository-layout.ts'
 import { COMPANY_ROLE_IDS } from '../../../tools/lib/company/company-roles.ts'
 import {
+  DEFAULT_DEV_PORT,
+  DEV_PORT_ENV,
   devInstallSpec,
+  devPortFromEnv,
   devTarballName,
   ensureDefaultPort,
   migrationNotice,
@@ -25,11 +28,21 @@ describe('dev 启动器安装规划（dev/产品路径 parity）', () => {
     expect(resolveDevMode(['--link'])).toBe('link')
   })
 
-  it('端口缺省补 0；显式 --port / --port= 不被覆盖', () => {
-    expect(ensureDefaultPort(['--no-open'])).toEqual(['--no-open', '--port', '0'])
-    expect(ensureDefaultPort(['--port', '3081'])).toEqual(['--port', '3081'])
-    expect(ensureDefaultPort(['--port=3082'])).toEqual(['--port=3082'])
-    expect(ensureDefaultPort([])).toEqual(['--port', '0'])
+  it('端口缺省 3089；DSH_WINDOW_PORT 可改；显式 --port / --port= 不被覆盖', () => {
+    expect(ensureDefaultPort(['--no-open'], {})).toEqual(['--no-open', '--port', '3089'])
+    expect(ensureDefaultPort(['--port', '3081'], { [DEV_PORT_ENV]: '4000' })).toEqual(['--port', '3081'])
+    expect(ensureDefaultPort(['--port=3082'], {})).toEqual(['--port=3082'])
+    expect(ensureDefaultPort([], {})).toEqual(['--port', '3089'])
+    expect(ensureDefaultPort([], { [DEV_PORT_ENV]: ' 4000 ' })).toEqual(['--port', '4000'])
+    expect(ensureDefaultPort([], { [DEV_PORT_ENV]: '0' })).toEqual(['--port', '0'])
+  })
+
+  it('DSH_WINDOW_PORT 坏值 fail-loud，不静默回退', () => {
+    expect(devPortFromEnv({})).toBe(DEFAULT_DEV_PORT)
+    expect(devPortFromEnv({ [DEV_PORT_ENV]: '' })).toBe(DEFAULT_DEV_PORT)
+    expect(devPortFromEnv({ [DEV_PORT_ENV]: '4000' })).toBe(4000)
+    expect(() => devPortFromEnv({ [DEV_PORT_ENV]: 'abc' })).toThrow(DEV_PORT_ENV)
+    expect(() => devPortFromEnv({ [DEV_PORT_ENV]: '70000' })).toThrow(DEV_PORT_ENV)
   })
 
   it('tarball spec 是 file:，link spec 是 link:', () => {

@@ -69,7 +69,7 @@
 | **浏览器找不到会话** | 会话列表按工作目录过滤且须带 token URL | 先选 `company-workspace`；用横幅 `/?token=` 打开 |
 | **观察窗链接点开只见 `forbidden`** | 0.3.0 页面来源策略拒跨站 | 复制 READY URL 到地址栏打开；已点则新标签直开根地址；见 web-window-ops skill |
 | **浏览器车道报 `Executable doesn't exist …chromium_headless_shell-<n>`** | 机器默认缓存 `~/Library/Caches/ms-playwright` 没有浏览器；本仓落点 = `runtime/pw-browsers` | `source tools/dev/env.sh`（已自动导出）；未 source 时显式 `PLAYWRIGHT_BROWSERS_PATH=$PWD/runtime/pw-browsers` |
-| **`pnpm company` 报 `EADDRINUSE` / `writer-held`** | 同 home `session.lock` 或 `company-pack.lock` 被占 | `pnpm diagnose --live`；复用或 `pnpm window --fresh`；**日用 GUI 永不动**（[multi-human-runbook](./multi-human-runbook.md)） |
+| **`pnpm company` 报 `EADDRINUSE` / `writer-held`** | 同 home 锁被占，或缺省端口 3089 被别的进程占 | 端口：`--port <n>` 或 `--port 0`（`DSH_WINDOW_PORT` 可改缺省）；锁：`pnpm diagnose --live`、`pnpm window --fresh`；**日用 GUI 永不动**（[multi-human-runbook](./multi-human-runbook.md)） |
 | **重启/换端口后 API 鉴权失败** | 启动 token 随进程生灭，cookie 名每次随机 | 重取横幅 `/?token=`；cookie 从响应头 `getSetCookie()` 显式带 |
 | **失控团队怎么停** | Lead `session/cancel` 有效，子代理归 subagent 托管 | 等本轮结束或停进程；日志已落盘照常归档 |
 | **找不到某 VP 空间** | 子会话不在顶层列表 | 右栏**作战室**点击席位旁路打开 |

@@ -34,15 +34,23 @@ import {
   buildInstanceRecord,
   devInstanceLedgerPath,
   instanceReusable,
+  parseExplicitPort,
   parseFlagValue,
   resolveWorkspaceArg,
   windowStatePath,
 } from '../lib/core/dev-instance.ts'
-import { resolveDevMode, splitLauncherPatchArgs } from '../lib/core/dev-install.ts'
+import { devPortFromEnv, resolveDevMode, splitLauncherPatchArgs } from '../lib/core/dev-install.ts'
 import { devHomeStatus } from '../lib/core/runtime-home.ts'
 import { companyCookie, companyRpc } from '../lib/probe/probe-web.ts'
 import { WINDOW_BUDGETS, deliveryOutput, inventoryProblems, parseBanner, rosterProblems, unknownText } from '../lib/core/window-contract.ts'
-import { findLiveHomeHolders, isPidAlive, stopHomeDshHolders, terminatePid, verifyPidIsDshInstance } from '../drivers/dev-process.ts'
+import {
+  findLiveHomeHolders,
+  isPidAlive,
+  isPortAvailable,
+  stopHomeDshHolders,
+  terminatePid,
+  verifyPidIsDshInstance,
+} from '../drivers/dev-process.ts'
 
 interface WindowStateShape extends Record<string, unknown> {
   readonly pid?: unknown
@@ -103,7 +111,7 @@ READY 之前固定打印一行交付提醒：默认直接给可点击 Markdown �
 --no-diag            = 不挂载 dev-only 黑匣子 overlay（默认开启，供 pnpm diagnose --live 回显前端弹窗/异常）。
 --no-probe           = 跳过浏览器探针（仅调试用；roster 仍跑）。
 --link               = company 的符号链接快速通道（改 presets/** 即刻生效）。
---port               = 指定端口（缺省 0，交系统分配）。
+--port               = 指定端口（缺省 3089；DSH_WINDOW_PORT 可改；--port 0 交系统分配）。
 --home               = 用哪个 DSH_HOME（并行探索各用各的；缺省 runtime/harness-home）。`)
   process.exit(0)
 }
@@ -138,6 +146,17 @@ const WINDOW_ONLY_FLAGS = new Set([
   '--stop-home-holders',
 ])
 const passthroughArgs = args.filter(arg => !WINDOW_ONLY_FLAGS.has(arg))
+const hasPortFlag = passthroughArgs.some(arg => arg === '--port' || arg.startsWith('--port='))
+// 缺省端口也进启动签名：DSH_WINDOW_PORT 变了或改跑 --port 0 要拒复，不能默默复用旧 origin。
+let defaultedPort: number | undefined
+let defaultedPortError: string | undefined
+if (!hasPortFlag) {
+  try {
+    defaultedPort = devPortFromEnv(process.env)
+  } catch (error) {
+    defaultedPortError = error instanceof Error ? error.message : String(error)
+  }
+}
 const hasHomeFlag = passthroughArgs.includes('--home') || passthroughArgs.some(arg => arg.startsWith('--home='))
 const debugOverlayArgs = debugMode && !passthroughArgs.some(arg => arg.endsWith('debug.overlay.yml'))
   ? ['--patch', join(ROOT, 'tools/dev/overlays/debug.overlay.yml')]
@@ -155,6 +174,9 @@ const expectedLaunchConfig = buildInstanceLaunchConfig({
   debug: debugMode,
   diag: !noDiag,
 })
+const launchConfig = defaultedPort !== undefined && defaultedPort > 0
+  ? { ...expectedLaunchConfig, explicitPort: defaultedPort }
+  : expectedLaunchConfig
 const companyArgs = [
   '--no-open',
   ...(noDiag ? [] : ['--diag']),
@@ -260,6 +282,12 @@ if (stopMode) {
   process.exit(0)
 }
 
+// 坏 DSH_WINDOW_PORT 必须在复用/停旧之前报错：不能静默复用旧窗，也不能先杀掉健康窗口再 exit 2。
+if (defaultedPortError !== undefined) {
+  console.error(`window: FAIL ${defaultedPortError}`)
+  process.exit(2)
+}
+
 // 幂等：健康窗口且启动配置一致时直接复用同一个 URL（复用纯判据 `instanceReusable`）；--restart/--fresh 或配置/状态失效才停旧重起。
 {
   const state = readState()
@@ -270,7 +298,7 @@ if (stopMode) {
       home: DSH_HOME,
       entry: state,
       pidAliveFn: () => stateInstanceAlive(state),
-      expectedLaunchConfig,
+      expectedLaunchConfig: launchConfig,
     })
   if (!restartMode && reuseCheck.reusable && state !== undefined && typeof state.url === 'string' && await reachable(state.url)) {
     console.log(`window: 复用已在跑的窗口（pid ${unknownText(state.dshPid, unknownText(state.pid))}；--restart 可重起）`)
@@ -305,6 +333,32 @@ if (stopHoldersMode) {
       console.error('window: 请先停掉该实例，或改跑 `pnpm window --fresh` 清理同 home 残留进程后重起（诊断：pnpm diagnose --live）。')
       process.exit(1)
     }
+  }
+}
+
+// 缺省端口 3089 的冲突预检：被别的进程占时早报错并提示换端口（不静默漂移 origin）。
+{
+  const portToCheck = hasPortFlag ? parseExplicitPort(passthroughArgs) : defaultedPort
+  if (portToCheck !== undefined && portToCheck > 65535) {
+    console.error(`window: FAIL 端口 ${String(portToCheck)} 超出 1..65535`)
+    process.exit(2)
+  }
+  const hostToCheck = parseFlagValue(passthroughArgs, '--host') ?? '127.0.0.1'
+  let portAvailable = true
+  if (portToCheck !== undefined && portToCheck > 0) {
+    try {
+      portAvailable = await isPortAvailable(portToCheck, hostToCheck)
+    } catch (error) {
+      console.error(`window: FAIL 端口 ${String(portToCheck)} 预检失败：${error instanceof Error ? error.message : String(error)}`)
+      process.exit(2)
+    }
+  }
+  if (!portAvailable) {
+    console.error(
+      `window: FAIL 端口 ${String(portToCheck)} 已被占用——换一个：--port 0（系统分配）或 --port <n>；`
+      + 'DSH_WINDOW_PORT 可改缺省端口。',
+    )
+    process.exit(1)
   }
 }
 
@@ -526,7 +580,7 @@ const windowRecord = {
     home: DSH_HOME,
     url: banner.url,
     pid: childPid,
-    launchConfig: expectedLaunchConfig,
+    launchConfig,
   }),
   ...(dshPid === undefined ? {} : { dshPid }),
 }

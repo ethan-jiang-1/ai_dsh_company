@@ -22,6 +22,7 @@
 - **DSH 兼容窗口与 peers 对齐**：`engines.dsh` 抬到 `>=0.3.0-rc.4 <0.4.0-0`（排除 0.4.0 prerelease）；`pack-engines` 机械核对 engines 与全部 DSH peer 的范围双向一致，避免安装器只按 engines 放行、却在运行期撞 peer 合同。
 - **外置 wiki 根收窄为 file-only**：wiki 只允许逐文件 read，目录级 `glob`/`grep` 拒绝，防止经另一工作区根枚举隐藏的 `.dsh-company` 路径名。
 - **复发熔断按模块棘轮**：30 天 circuit-breaker 默认上限收紧到 226；新增 per-module baseline，任何已有热点增长或新热点都使审计退出非零；`--as-of` 固定审计时钟，消除随日期滑动的测试假红。
+- **观察窗缺省端口 3089**：`pnpm window` / `pnpm company` 缺省端口从系统分配（`--port 0`）改为 3089，重启后浏览器 origin 稳定（工作区连接与面板布局留得住）；`DSH_WINDOW_PORT` 可改缺省、`--port <n>` 优先，被占会报错并提示换端口（`--port 0` 仍交系统分配）。
 
 ## 0.14.2 — 2026-12-18
 

@@ -21,7 +21,7 @@ import { test } from 'vitest'
 import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.ts'
 import { buildInstanceRecord, devInstanceLedgerPath, formatLiveProbeText, windowStatePath } from '../../tools/lib/core/dev-instance.ts'
 import { COMPANY_ROLE_IDS, COMPANY_SUPPORT_PRESET_IDS } from '../../tools/lib/company/company-roles.ts'
-import { fetchLiveBlackbox, findLiveHomeHolders, stopHomeDshHolders, verifyPidIsDshInstance } from '../../tools/drivers/dev-process.ts'
+import { fetchLiveBlackbox, findLiveHomeHolders, isPortAvailable, stopHomeDshHolders, verifyPidIsDshInstance } from '../../tools/drivers/dev-process.ts'
 import { apply as applyTabDiag } from '../../tools/dev/dev-tab-diag/index.js'
 
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => { setTimeout(resolve, ms) })
@@ -838,7 +838,7 @@ test('BUG-575：window --detach 启动后父进程退出仍独立常驻，抗 SI
     // 1. 首次 --detach：完成自检后输出 READY 并退出 0，服务继续常驻
     const startRes = spawnSync(
       process.execPath,
-      ['--import', 'tsx/esm', join(ROOT, 'tools/dev/window.ts'), '--detach', '--no-probe', '--home', home],
+      ['--import', 'tsx/esm', join(ROOT, 'tools/dev/window.ts'), '--detach', '--no-probe', '--port', '0', '--home', home],
       { cwd: ROOT, env: testEnv, encoding: 'utf8', timeout: 30_000 },
     )
     assert.equal(startRes.status, 0, `expected --detach exit 0:\nstdout=${startRes.stdout}\nstderr=${startRes.stderr}`)
@@ -871,7 +871,7 @@ test('BUG-575：window --detach 启动后父进程退出仍独立常驻，抗 SI
     // 3. 再次执行 --detach 应秒级幂等复用同一个 URL
     const reuseRes = spawnSync(
       process.execPath,
-      ['--import', 'tsx/esm', join(ROOT, 'tools/dev/window.ts'), '--detach', '--no-probe', '--home', home],
+      ['--import', 'tsx/esm', join(ROOT, 'tools/dev/window.ts'), '--detach', '--no-probe', '--port', '0', '--home', home],
       { cwd: ROOT, env: testEnv, encoding: 'utf8', timeout: 30_000 },
     )
     assert.equal(reuseRes.status, 0, reuseRes.stderr)
@@ -1111,7 +1111,7 @@ test('S1 互补集成：window --detach --debug 后再普通启动必须拒复�
     // 1. 起 --debug 窗口
     const debugStart = spawnSync(
       process.execPath,
-      ['--import', 'tsx/esm', join(ROOT, 'tools/dev/window.ts'), '--detach', '--debug', '--no-probe', '--home', home],
+      ['--import', 'tsx/esm', join(ROOT, 'tools/dev/window.ts'), '--detach', '--debug', '--no-probe', '--port', '0', '--home', home],
       { cwd: ROOT, env: testEnv, encoding: 'utf8', timeout: 30_000 },
     )
     assert.equal(debugStart.status, 0, debugStart.stderr)
@@ -1127,7 +1127,7 @@ test('S1 互补集成：window --detach --debug 后再普通启动必须拒复�
     // 2. 切普通启动：必须拒复、收掉 debug 进程、起新进程
     const normalStart = spawnSync(
       process.execPath,
-      ['--import', 'tsx/esm', join(ROOT, 'tools/dev/window.ts'), '--detach', '--no-probe', '--home', home],
+      ['--import', 'tsx/esm', join(ROOT, 'tools/dev/window.ts'), '--detach', '--no-probe', '--port', '0', '--home', home],
       { cwd: ROOT, env: testEnv, encoding: 'utf8', timeout: 30_000 },
     )
     assert.equal(normalStart.status, 0, normalStart.stderr)
@@ -1152,7 +1152,7 @@ test('S1 互补集成：window --detach --debug 后再普通启动必须拒复�
     // 3. 再次普通启动：秒级热复用
     const reuseRes = spawnSync(
       process.execPath,
-      ['--import', 'tsx/esm', join(ROOT, 'tools/dev/window.ts'), '--detach', '--no-probe', '--home', home],
+      ['--import', 'tsx/esm', join(ROOT, 'tools/dev/window.ts'), '--detach', '--no-probe', '--port', '0', '--home', home],
       { cwd: ROOT, env: testEnv, encoding: 'utf8', timeout: 30_000 },
     )
     assert.equal(reuseRes.status, 0, reuseRes.stderr)
@@ -1169,6 +1169,90 @@ test('S1 互补集成：window --detach --debug 后再普通启动必须拒复�
     for (const pid of pidsToClean) {
       try { process.kill(pid, 'SIGKILL') } catch { /* exited */ }
     }
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('isPortAvailable：占用 → false，释放 → true（window 缺省端口冲突预检的判据）', async () => {
+  const holder = createServer()
+  await new Promise<void>((resolve) => { holder.listen(0, '127.0.0.1', () => { resolve() }) })
+  const port = (holder.address() as AddressInfo).port
+  try {
+    assert.equal(await isPortAvailable(port), false)
+  } finally {
+    await new Promise<void>((resolve) => { holder.close(() => { resolve() }) })
+  }
+  assert.equal(await isPortAvailable(port), true)
+})
+
+test('window 端口预检：被占端口早 FAIL 并提示换端口（不静默换端口）', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'dsh-window-port-busy-'))
+  const home = join(dir, 'harness-home')
+  const holder = createServer((_req, res) => { res.end('busy') })
+  await new Promise<void>((resolve) => { holder.listen(0, '127.0.0.1', () => { resolve() }) })
+  const port = (holder.address() as AddressInfo).port
+  try {
+    const res = spawnSync(
+      process.execPath,
+      ['--import', 'tsx/esm', join(ROOT, 'tools/dev/window.ts'), '--detach', '--no-probe', '--port', String(port), '--home', home],
+      { cwd: ROOT, encoding: 'utf8', timeout: 30_000 },
+    )
+    assert.equal(res.status, 1, res.stderr)
+    assert.match(res.stderr, new RegExp(`端口 ${String(port)} 已被占用`))
+    assert.match(res.stderr, /--port 0/)
+  } finally {
+    await new Promise<void>((resolve) => { holder.close(() => { resolve() }) })
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('window 端口预检：DSH_WINDOW_PORT 被占早 FAIL；显式 --port 0 优先且不预检', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'dsh-window-default-port-'))
+  const home = join(dir, 'harness-home')
+  const argsFile = join(dir, 'argv.json')
+  const fakeCompany = join(dir, 'fake-company.mjs')
+  writeFileSync(fakeCompany, [
+    'import { writeFileSync } from \'node:fs\'',
+    'writeFileSync(process.env.FAKE_ARGS_FILE, JSON.stringify(process.argv.slice(2)))',
+    'process.exit(1)',
+  ].join('\n'), 'utf8')
+
+  const holder = createServer()
+  await new Promise<void>((resolve) => { holder.listen(0, '127.0.0.1', () => { resolve() }) })
+  const busyPort = (holder.address() as AddressInfo).port
+  const runWindow = (extraArgs: string[]): { status: number | null; stderr: string } => {
+    const res = spawnSync(
+      process.execPath,
+      ['--import', 'tsx/esm', join(ROOT, 'tools/dev/window.ts'), '--detach', '--no-probe', '--home', home, ...extraArgs],
+      {
+        cwd: ROOT,
+        env: {
+          ...process.env,
+          DSH_HOME: home,
+          DSH_WINDOW_COMPANY_SCRIPT: fakeCompany,
+          FAKE_ARGS_FILE: argsFile,
+          DSH_WINDOW_PORT: String(busyPort),
+        },
+        encoding: 'utf8',
+        timeout: 30_000,
+      },
+    )
+    return { status: res.status, stderr: res.stderr }
+  }
+
+  try {
+    const blocked = runWindow([])
+    assert.equal(blocked.status, 1, blocked.stderr)
+    assert.match(blocked.stderr, new RegExp(`端口 ${String(busyPort)} 已被占用`))
+    assert.equal(existsSync(argsFile), false, '被占时不应 spawn company')
+
+    const explicit = runWindow(['--port', '0'])
+    assert.equal(explicit.status, 1, explicit.stderr)
+    assert.doesNotMatch(explicit.stderr, /已被占用/)
+    const explicitArgs = JSON.parse(readFileSync(argsFile, 'utf8')) as string[]
+    assert.equal(explicitArgs[explicitArgs.indexOf('--port') + 1], '0')
+  } finally {
+    await new Promise<void>((resolve) => { holder.close(() => { resolve() }) })
     rmSync(dir, { recursive: true, force: true })
   }
 })

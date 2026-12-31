@@ -122,7 +122,7 @@ describe('host charter-rpc · 零会话按盘直读与极窄 CAS 写回安全矩
   })
 
   it('registration is optional without connection/inject; malformed registry entries are ignored', async () => {
-    expect(() => registerCharterRpc({ get: () => undefined }, { workspace: '/tmp/no-ws', dataBlocked: false }))
+    expect(() => { registerCharterRpc({ get: () => undefined }, { workspace: '/tmp/no-ws', dataBlocked: false }) })
       .not.toThrow()
     const ws = makeTempDir('charter-rpc-reg-')
     seedWorkspace(ws)

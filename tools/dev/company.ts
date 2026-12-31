@@ -3,7 +3,7 @@
 // 何时跑：维护者要在 dev workspace 起一个 `company` profile 看交付形态时。
 // 用法：pnpm company [--link] [--install-only] [--diag] [--stop-home-holders] [--patch <overlay.yml>] [--port <n>] [--no-open]
 //       [--home <DSH_HOME>] [--workspace <dir>]
-// 端口缺省 = 0（交系统分配；避免撞上日常 GUI 的 3080），显式 --port 优先。
+// 端口缺省 = 3089（固定 origin；`DSH_WINDOW_PORT` 或 `--port` 可改），显式 --port 优先。
 //
 // 这**不是**启动入口，也不进 tarball：启动入口是 `dsh --profile company`。
 // **默认走用户侧同形安装**：tsc + tsdown → npm pack + sanitizePackage → `dsh plugin --profile company add file:<tgz>`
@@ -32,6 +32,7 @@ import {
   buildInstanceLaunchConfig,
   buildInstanceRecord,
   devInstanceLedgerPath,
+  parseExplicitPort,
   parseFlagValue,
   resolveWorkspaceArg,
 } from '../lib/core/dev-instance.ts'
@@ -50,7 +51,7 @@ import { writeClientBuildFingerprint } from '../lib/core/client-bundle.ts'
 import { devHomeStatus } from '../lib/core/runtime-home.ts'
 import { parseBanner } from '../lib/core/window-contract.ts'
 import { redactTokenUrls } from '../lib/session/session-diagnose.ts'
-import { stopHomeDshHolders } from '../drivers/dev-process.ts'
+import { isPortAvailable, stopHomeDshHolders } from '../drivers/dev-process.ts'
 import { repackSanitizedTarball } from '../release/shipped-shape.ts'
 
 interface PackManifestShape {
@@ -77,7 +78,7 @@ dev-only：默认 tsc + tsdown + npm pack → \`dsh plugin --profile company add
 --diag              = 叠加 dev-diag.overlay.yml（dev-only 浏览器↔宿主黑匣子，不进产品包）。
 --stop-home-holders = 启动前清理当前隔离 DSH_HOME 下残留的 dsh 持锁进程（绝不碰 ~/.dsh）。
 --patch <overlay>   = 叠加 DSH launcher overlay（可重复，按当前目录转绝对路径后传给 dsh；如 --patch tools/dev/overlays/debug.overlay.yml）。
---port 缺省 = 0（交系统分配；URL 从启动横幅读），显式 --port 优先。
+--port 缺省 = 3089（DSH_WINDOW_PORT 可改；0 = 交系统分配；URL 从启动横幅读），显式 --port 优先。
 应用内安装/启动见 README 与 _dist 手册；本脚本不写 profile patch、不问 workspace。`)
   process.exit(0)
 }
@@ -139,8 +140,6 @@ const expectedLaunchConfig = buildInstanceLaunchConfig({
   passthroughArgs: passthrough,
   diag: diagMode,
 })
-// 端口是环境状态：没点名 --port 时交系统分配，避免撞上日常 GUI（通常 3080）。
-const childArgs = ensureDefaultPort(passthrough)
 const env: NodeJS.ProcessEnv = {
   ...process.env,
   ...pnpmIsolationEnv({
@@ -327,6 +326,42 @@ if (args.includes('--install-only')) {
   process.exit(0)
 }
 
+// 缺省端口 3089（固定 origin）：显式 --port 优先，其次 DSH_WINDOW_PORT；坏值早报错。
+// 放在 --install-only 退出与 --stop-home-holders 清理之后：不启动服务的路径不该被端口挡住。
+let childArgs: string[]
+try {
+  childArgs = ensureDefaultPort(passthrough)
+} catch (error) {
+  console.error(`company(dev): ${error instanceof Error ? error.message : String(error)}`)
+  process.exit(2)
+}
+// 端口被占时早报错并提示换端口；--port 0 交系统分配，不做占用检查。
+const requestedPort = parseExplicitPort(childArgs)
+if (requestedPort !== undefined && requestedPort > 65535) {
+  console.error(`company(dev): FAIL 端口 ${String(requestedPort)} 超出 1..65535`)
+  process.exit(2)
+}
+const hostToCheck = parseFlagValue(passthrough, '--host') ?? '127.0.0.1'
+let portAvailable = true
+if (requestedPort !== undefined) {
+  try {
+    portAvailable = await isPortAvailable(requestedPort, hostToCheck)
+  } catch (error) {
+    console.error(`company(dev): FAIL 端口 ${String(requestedPort)} 预检失败：${error instanceof Error ? error.message : String(error)}`)
+    process.exit(2)
+  }
+}
+if (!portAvailable) {
+  console.error(
+    `company(dev): FAIL 端口 ${String(requestedPort)} 已被占用——换一个：--port 0（系统分配）或 --port <n>；`
+    + 'DSH_WINDOW_PORT 可改缺省端口。',
+  )
+  process.exit(1)
+}
+const launchConfig = requestedPort === undefined
+  ? expectedLaunchConfig
+  : { ...expectedLaunchConfig, explicitPort: requestedPort }
+
 // 启动输出同时落盘：起窗崩溃时不再只剩终端（2026-11-03 R5-33）。
 // 日志写 redact 后的文本（token URL 会被替换）；终端仍显示原文。
 const logDir = join(root, 'runtime/web-logs')
@@ -386,7 +421,7 @@ const tee = (stream: Readable, target: NodeJS.WriteStream, streamName: 'stdout' 
           home,
           url: banner.url,
           pid: child.pid,
-          launchConfig: expectedLaunchConfig,
+          launchConfig,
         }), null, 2)}\n`, { mode: 0o600 })
       }
     }

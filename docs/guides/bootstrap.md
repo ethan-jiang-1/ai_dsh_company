@@ -92,8 +92,7 @@ tsx tools/dev/setup.ts --step pack           # company-pack tsc -b + tsdown + cl
   缺了报 `client bundles not found; run pnpm run build before launch`；② 前端 dist
   （`pnpm --filter @deepseek-ai/dsh-web-frontend run build`）——缺了首页 404 空页；
   ③ pack 装进 **company profile**（`pnpm company` 默认 pack + `plugin add file:`；`--link` 走符号
-  链接快速通道，自动注入 `pnpm_config_store_dir` / `pnpm_config_cache_dir` 钉在 repo 内，`~/Library` 不被碰）。观察窗默认端口由 wrapper 交系统分配（`--port 0`）；日用 GUI **永不动**（其端口是环境状态，判据见 [multi-human-runbook](./multi-human-runbook.md)），要固定端口用
-  `-- --port <n>`（端口是环境状态，从启动横幅读）。精选 6 高管选择器出现在 Hero 与设置页（统筹调度 / 专项直聊；全部 11 份 preset 清单 = `presets/`）。
+  链接快速通道，自动注入 `pnpm_config_store_dir` / `pnpm_config_cache_dir` 钉在 repo 内，`~/Library` 不被碰）。观察窗缺省端口 3089（`DSH_WINDOW_PORT` 可改，`--port <n>` 优先，`--port 0` 交系统分配）；日用 GUI **永不动**（其端口是环境状态，判据见 [multi-human-runbook](./multi-human-runbook.md)）；端口被占会报错并提示换端口（实际 URL 从启动横幅读）。精选 6 高管选择器出现在 Hero 与设置页（统筹调度 / 专项直聊；全部 11 份 preset 清单 = `presets/`）。
 - **bundle 叠加的重复行 id**：web-app 已 insert `agent-preset-registry`，pack 再 insert 同 id
   → `duplicate loader entry id` 硬拒。修法：对已存在的行用**替换**语法（`- id:`），只有真正
   新增的行才 insert（各预设独立住 `presets/<role>/agent.cordis.yml`，经 `dsh.bundle.patch` 数组并入）。

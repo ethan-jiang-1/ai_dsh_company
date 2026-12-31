@@ -1184,3 +1184,30 @@ describe('BUG-980 & BUG-981 & BUG-982：retry 失败终态、bgwf 隔离与 sign
     expect(parseCompanySessionPulse({ postDeliveryFailedCount: -1 })).toBeUndefined()
   })
 })
+
+describe('parseCompanySessionPulse seat snapshot validation', () => {
+  it('accepts a complete seat snapshot and rejects malformed seat fields', async () => {
+    const { parseCompanySessionPulse } = await import('../../../packages/company-pack/src/lib/company/session-pulse.ts')
+    const seat = { id: 'seat-1', status: 'running', mode: 'continuable', roleId: 'cfo', label: 'CFO', childSessionId: 'child-1' }
+    expect(parseCompanySessionPulse({ seats: [seat] })).toEqual({ seats: [seat] })
+    expect(parseCompanySessionPulse({ seats: [null] })).toBeUndefined()
+    expect(parseCompanySessionPulse({ seats: [{}] })).toBeUndefined()
+    expect(parseCompanySessionPulse({ seats: [{ ...seat, status: 'unknown' }] })).toBeUndefined()
+    expect(parseCompanySessionPulse({ seats: [{ ...seat, mode: 'unknown-mode' }] })).toBeUndefined()
+    expect(parseCompanySessionPulse({ seats: [{ ...seat, roleId: 1 }] })).toBeUndefined()
+    expect(parseCompanySessionPulse({ seats: [{ ...seat, label: 1 }] })).toBeUndefined()
+    expect(parseCompanySessionPulse({ seats: [{ ...seat, childSessionId: 1 }] })).toBeUndefined()
+    expect(parseCompanySessionPulse({ seats: 'not-an-array' })).toBeUndefined()
+  })
+
+  it('rejects invalid pulse number and string fields', async () => {
+    const { parseCompanySessionPulse } = await import('../../../packages/company-pack/src/lib/company/session-pulse.ts')
+    expect(parseCompanySessionPulse({ pendingSignoffs: -1 })).toBeUndefined()
+    expect(parseCompanySessionPulse({ activeDelegations: 1.5 })).toBeUndefined()
+    expect(parseCompanySessionPulse({ delegationCount: -1 })).toBeUndefined()
+    expect(parseCompanySessionPulse({ signoffCount: -1 })).toBeUndefined()
+    expect(parseCompanySessionPulse({ presentedCount: -1 })).toBeUndefined()
+    expect(parseCompanySessionPulse({ lastTurnEnd: 42 })).toBeUndefined()
+    expect(parseCompanySessionPulse({ activeSince: 0 })).toBeUndefined()
+  })
+})

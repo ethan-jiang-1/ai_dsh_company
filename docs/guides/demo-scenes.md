@@ -5,7 +5,7 @@
 
 ## 前置（本机）
 
-**启动口令约定**：在本仓库上下文中，“启动一下这个插件”“启动一下这个”或“把这个跑起来”，默认指启动当前 Dream Team company pack 的独立 DSH Web 环境。完成定义是：使用仓库隔离 home，启动一个独立新 DSH 端口（`--port 0` 系统分配，避开日用 GUI；端口是环境状态，判据见 [multi-human-runbook](./multi-human-runbook.md)），拿到带 token 的 URL，并通过插件挂载冒烟；这一步不包含创建会话或运行 demo，除非用户另行指定。
+**启动口令约定**：在本仓库上下文中，“启动一下这个插件”“启动一下这个”或“把这个跑起来”，默认指启动当前 Dream Team company pack 的独立 DSH Web 环境。完成定义是：使用仓库隔离 home，启动一个独立新 DSH 端口（缺省 3089，`DSH_WINDOW_PORT` / `--port <n>` 可改，`--port 0` 交系统分配；被占会报错，端口规则见 [multi-human-runbook](./multi-human-runbook.md)），拿到带 token 的 URL，并通过插件挂载冒烟；这一步不包含创建会话或运行 demo，除非用户另行指定。
 
 **呈现即验证**（2026-09-30 立，用户裁定；规则唯一见 [dev-loop §2](./dev-loop.md#2-执行链从授权到有证据交接)）：替人起观察窗 = 先自己跑通本节（boot 横幅 + roster + client 零挂载失败），红了当场修，全绿才交 URL——用户不当第一次验收员。
 **机器腿 = [cdp-probe](./cdp-probe.md)**：`tsx probes/browser-visual/cdp-probe.ts '<URL>'` 对运行中实例断言真实渲染（composer/品牌/全部公司页签/console 零 error；`--ask` 加一次真实调用全环）——红了当场修的判据就是它的 verdict。
@@ -17,7 +17,7 @@
 停窗 = `pnpm window --stop`；重跑会复用已在跑的健康窗口（同一 URL；`--restart` 重起）。
 下面的手排序列用于 window 红或要逐步观察时——两条路径判据相同。
 取舍与时间账（为什么是一条命令）= [2026-11-30 Note](../../notes/implemented/process/2026-11-30-window-one-command-start.md) · [独立常驻 Note](../../notes/implemented/process/2026-12-06-window-detach-daemon.md) ·
-[0.3.0 来源准入交付 Note](../../notes/implemented/process/2026-12-15-window-handoff-source-gate.md) · [启动口令首个可注入面 Note](../../notes/implemented/bug-fix/2026-12-19-startup-trigger-earliest-injectable.md)。
+[0.3.0 来源准入交付 Note](../../notes/implemented/process/2026-12-15-window-handoff-source-gate.md) · [启动口令首个可注入面 Note](../../notes/implemented/bug-fix/2026-12-19-startup-trigger-earliest-injectable.md) · [缺省端口 3089 Note](../../notes/implemented/process/2026-12-31-window-default-port-3089.md)。
 
 **快序列（交付提速）**：`pnpm window` 已合并 boot + roster + cdp-probe；慢点通常是冷构建或横幅等待。遗留 writer = 预检 `$DSH_HOME/company-pack.lock`（见 [run-ops](./run-ops.md)）。
 **提速不换路径**：交付启动走默认同形安装（`pack` + `plugin add file:`，模拟用户安装），
@@ -28,8 +28,8 @@ wrapper 复用上次 tarball（跳过构建打包，`--rebuild` 强制重打）�
 1. `source tools/dev/env.sh`（双 home；**新 shell 必须**）。**自证落对了 home（10 秒）**：
    `pnpm dsh --profile company --dump-config | grep -c company-pack` 必须 **≥1**；得 **0** 说明你起的是
    日用 `~/.dsh`（那里另有同名 `web` profile）或 pack 没装。`pnpm company` 首次会按需 pack + `plugin add`。
-2. `pnpm company --no-open`（**端口是环境状态**：`--port 0` 交系统分配，
-   端口/token 从启动横幅读；要固定端口先确认空闲）。dev wrapper 默认 pack + `plugin add file:` 后 exec；`--link` 走快速通道；应用内安装/首启按 README/手册，
+2. `pnpm company --no-open`（缺省 3089，`DSH_WINDOW_PORT` / `--port <n>` 可改；
+   `--port 0` 交系统分配；被占会报错并提示换端口，端口/token 从启动横幅读）。dev wrapper 默认 pack + `plugin add file:` 后 exec；`--link` 走快速通道；应用内安装/首启按 README/手册，
    把 workspace 登记进 DSH，并在浏览器首屏自动选中目标盘。
 3. 复制横幅 URL 到浏览器地址栏打开（**必须带 token**；不要直接点跨站链接，见 [run-ops §4](./run-ops.md) 的 `forbidden` 行）。**不再手点 Choose workspace**：目标 workspace 已在 boot 时登记；
    若侧栏没有，先看启动输出是否报“未指定/未登记/落点不安全”。

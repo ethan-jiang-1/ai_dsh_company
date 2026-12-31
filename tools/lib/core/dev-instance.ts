@@ -273,7 +273,7 @@ export function parseFlagValue(argv: readonly string[], flag: string): string | 
   return found
 }
 
-/** 解析显式正整数 `--port`（省略或 `--port 0` 返回 `undefined`，表示交系统分配）。 */
+/** 解析显式正整数 `--port`（省略或 `--port 0` 返回 `undefined`：调用方决定缺省；window/company 缺省 3089，`--port 0` = 交系统分配）。 */
 export function parseExplicitPort(argv: readonly string[]): number | undefined {
   const raw = parseFlagValue(argv, '--port')
   if (raw === undefined) return undefined

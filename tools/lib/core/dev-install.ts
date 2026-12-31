@@ -89,13 +89,35 @@ export function splitLauncherPatchArgs(
   return { launcherArgs, passthrough }
 }
 
+/** 观察窗 / 开发启动器的缺省端口：固定 3089，浏览器 origin 稳定（工作区连接与布局按 origin 留在 localStorage）。 */
+export const DEFAULT_DEV_PORT = 3089
+/** 改缺省端口的唯一环境变量；显式 `--port` 仍优先。 */
+export const DEV_PORT_ENV = 'DSH_WINDOW_PORT'
+
+/** 解析 `DSH_WINDOW_PORT`（0..65535；未设或空串 = 3089）。坏值抛错，不静默回退。 */
+export function devPortFromEnv(env: Record<string, string | undefined> = process.env): number {
+  const raw = env[DEV_PORT_ENV]?.trim()
+  if (raw === undefined || raw === '') return DEFAULT_DEV_PORT
+  if (!/^\d+$/u.test(raw)) {
+    throw new Error(`${DEV_PORT_ENV} 必须是 0..65535 的整数（当前：${JSON.stringify(raw)}）`)
+  }
+  const port = Number.parseInt(raw, 10)
+  if (!Number.isSafeInteger(port) || port > 65535) {
+    throw new Error(`${DEV_PORT_ENV} 必须是 0..65535 的整数（当前：${raw}）`)
+  }
+  return port
+}
+
 /**
- * 端口是环境状态：用户没点名 `--port` 时交系统分配（0），避免撞上日用 GUI（常见 3080）。
- * 显式 `--port <n>` 或 `--port=<n>` 一律尊重；只补默认，不改调用者参数。
+ * 端口缺省：显式 `--port <n>` / `--port=<n>`（含 0）一律尊重；缺省走 `DSH_WINDOW_PORT`，再回退 3089。
+ * 只补默认，不改调用者参数。`--port 0` = 交系统分配（脚本 / 隔离检查用）。
  */
-export function ensureDefaultPort(argv: readonly string[] = []): string[] {
+export function ensureDefaultPort(
+  argv: readonly string[] = [],
+  env: Record<string, string | undefined> = process.env,
+): string[] {
   const hasPort = argv.some(arg => arg === '--port' || arg.startsWith('--port='))
-  return hasPort ? [...argv] : [...argv, '--port', '0']
+  return hasPort ? [...argv] : [...argv, '--port', String(devPortFromEnv(env))]
 }
 
 /** 内容寻址的 tarball 文件名：内容一变 spec 就变，pnpm 才会真的换安装副本。 */

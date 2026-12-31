@@ -8,6 +8,7 @@
 import { execFileSync } from 'node:child_process'
 import { closeSync, existsSync, openSync, readFileSync, readSync, readdirSync, realpathSync, statSync } from 'node:fs'
 import { basename, join, relative, resolve } from 'node:path'
+import { createServer } from 'node:net'
 import {
   COMPANY_LEASE_STALE_MS,
   classifyHomeArgInCommand,
@@ -30,6 +31,23 @@ import { devHomeStatus } from '../lib/core/runtime-home.ts'
 import { unknownText } from '../lib/core/window-contract.ts'
 import { pickSessionLog } from '../lib/session/session-log-generation.ts'
 import { zstdText } from './zstd.ts'
+
+/**
+ * 缺省端口冲突预检：在目标 host（缺省 127.0.0.1，与 DSH Web 缺省一致）上短命试绑一次，
+ * 起窗之前把「被占」从 boot 里的 EADDRINUSE 栈提前成一句可操作的报错。
+ */
+export async function isPortAvailable(port: number, host = '127.0.0.1'): Promise<boolean> {
+  return await new Promise<boolean>((resolveAvailable, rejectAvailable) => {
+    const server = createServer()
+    server.once('error', (error: NodeJS.ErrnoException) => {
+      if (error.code === 'EADDRINUSE') resolveAvailable(false)
+      else rejectAvailable(error)
+    })
+    server.listen({ host, port, exclusive: true }, () => {
+      server.close(() => { resolveAvailable(true) })
+    })
+  })
+}
 
 interface CmdSafeResult {
   readonly ok: boolean

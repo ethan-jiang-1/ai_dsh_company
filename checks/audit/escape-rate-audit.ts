@@ -287,7 +287,7 @@ if (windowDays === 30) {
     const shown = ratchet.slice(0, 12).join('; ')
     console.error(
       `escape-rate-audit: per-module recurrence ratchet violated (${String(ratchet.length)} module(s); baseline ${baseline.asOf}): ${shown}`
-      + `${ratchet.length > 12 ? `; … +${String(ratchet.length - 12)} more` : ''}`
+      + (ratchet.length > 12 ? `; … +${String(ratchet.length - 12)} more` : '')
       + ' — land an L1 premise-attack refactor before adding another bug to an existing hotspot; never raise the baseline.',
     )
     process.exit(1)

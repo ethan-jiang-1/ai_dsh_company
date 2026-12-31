@@ -12,7 +12,7 @@ describe('onboarding state edge storage and event handling', () => {
   it('returns safe defaults for missing snapshots/storage and listener filtering', () => {
     expect(deriveUserOnboardingGraduated(undefined, new Set(), null)).toBe(false)
     expect(deriveUserOnboardingGraduated({ byId: { empty: undefined } }, new Set(), null)).toBe(false)
-    expect(markLiveDeskSeen(null)).toBeUndefined()
+    expect(() => { markLiveDeskSeen(null) }).not.toThrow()
 
     const listener = vi.fn()
     const unsubscribe = subscribeOnboardingState(listener)
@@ -33,9 +33,9 @@ describe('onboarding state edge storage and event handling', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     try {
       expect(deriveUserOnboardingGraduated(undefined, new Set(), broken)).toBe(false)
-      expect(markLiveDeskSeen(broken)).toBeUndefined()
+      expect(() => { markLiveDeskSeen(broken) }).not.toThrow()
       const seen = { getItem: (key: string) => key === ONBOARDING_DESK_SEEN_KEY ? '1' : null, setItem: vi.fn() }
-      expect(markLiveDeskSeen(seen)).toBeUndefined()
+      expect(() => { markLiveDeskSeen(seen) }).not.toThrow()
       expect(seen.setItem).not.toHaveBeenCalled()
     } finally {
       warn.mockRestore()
