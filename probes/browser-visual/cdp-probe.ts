@@ -1642,6 +1642,37 @@ try {
               await waitForCondition('document.querySelectorAll(\'[data-company-hq] [data-hq-exec-card]\').length === 6', 2000, 50)
             }
 
+
+            if (entry.key === 'archive') {
+              await waitForCondition('document.querySelector(\'[data-hq-archive-filter]\') !== null', 4000, 80)
+              const searchFit = await evalAs<{
+                readonly inputWidth?: number
+                readonly placeholderWidth?: number
+                readonly placeholder?: string
+                readonly docOverflow?: boolean
+              } | undefined>(`(() => {
+                const input = document.querySelector('[data-hq-archive-search]');
+                if (!(input instanceof HTMLInputElement)) return undefined;
+                const style = getComputedStyle(input);
+                const canvas = document.createElement('canvas').getContext('2d');
+                if (canvas === null) return undefined;
+                canvas.font = \`\${style.fontWeight} \${style.fontSize} \${style.fontFamily}\`;
+                return {
+                  inputWidth: Math.round(input.getBoundingClientRect().width),
+                  placeholderWidth: Math.round(canvas.measureText(input.placeholder).width),
+                  placeholder: input.placeholder,
+                  docOverflow: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
+                };
+              })()`)
+              layoutChecks.push({ surface: 'hq-archive-search-fit', viewport: vp.label, theme, ...searchFit })
+              if (searchFit?.inputWidth === undefined || searchFit.placeholderWidth === undefined) {
+                layoutFailures.push(`hq-archive-search-fit ${theme}: search input/placeholder missing`)
+              } else if ((searchFit.placeholderWidth ?? 0) > (searchFit.inputWidth ?? 0) + 1) {
+                layoutFailures.push(`hq-archive-search-fit ${theme}: placeholder=${String(searchFit.placeholderWidth)} > input=${String(searchFit.inputWidth)}`)
+              }
+              if (searchFit?.docOverflow === true) layoutFailures.push(`hq-archive-search-fit ${theme}: docOverflow`)
+            }
+
             const base = await evalAs<{
               readonly docOverflow?: boolean
               readonly execCount?: number
@@ -2456,6 +2487,93 @@ try {
     if (!vendorHooks.dockkitStripTabs) layoutFailures.push('vendor-dom-hook: missing [data-dockkit-strip-tabs]')
     if (!vendorHooks.rowKey) layoutFailures.push('vendor-dom-hook: missing [data-row-key]')
     if (!vendorHooks.settingsModal) layoutFailures.push('vendor-dom-hook: missing [data-shortcut-modal="settings"]')
+
+    // 2026-12-31 宽度预算：390 单角色专页的 top crumb 不得再被挤成 68px 竖列。
+    await handle.setViewport(390, 844)
+    await applyTheme('light')
+    await setRightSidebar(false)
+    // Fresh document: prior audit steps leave composer/edit crumbs that are unrelated to this geometry gate.
+    await evaluate('(() => { location.reload(); return true })()')
+    await waitForCondition('document.querySelector(\'[data-composer-input]\') !== null || document.querySelector(\'[data-hq-container]\') !== null', 8000, 120)
+    await sleep(800)
+    await openHq()
+    const openedNarrowSidebar = await evaluate(`(() => {
+      const labels = ['打开侧边栏', 'Open sidebar'];
+      const btn = [...document.querySelectorAll('button')].find(b => labels.includes(b.getAttribute('aria-label') ?? '') && b.getBoundingClientRect().width > 0);
+      if (!(btn instanceof HTMLElement)) return false;
+      btn.click();
+      return true;
+    })()`) === true
+    if (openedNarrowSidebar) await sleep(250)
+    const openedNarrowRoles = await evaluate(`(() => {
+      const labels = ['公司角色', 'Company Roles'];
+      const btn = [...document.querySelectorAll('button')].find(b => labels.includes(b.getAttribute('aria-label') ?? '') && b.getBoundingClientRect().width > 0);
+      if (!(btn instanceof HTMLElement)) return false;
+      btn.click();
+      return true;
+    })()`) === true
+    const narrowRoleList = openedNarrowRoles && await waitForCondition(
+      `document.querySelector('h1')?.textContent?.trim() === ${JSON.stringify(PROBE_LANG === 'en' ? 'Company Roles' : '公司角色')}`,
+      2500,
+      60,
+    )
+    if (narrowRoleList) {
+      // On 390 the nav lives in a drawer; close it so the content column gets the full viewport.
+      await handle.pressKey('Escape')
+      await sleep(600)
+    }
+    // The role section can retain a prior drill-down from the desktop loop; then the detail is already open.
+    let narrowRoleDetail = narrowRoleList && await waitForCondition('document.querySelector(\'[data-hq-cultivation-detail]\') !== null', 800, 50)
+    if (narrowRoleList && !narrowRoleDetail) {
+      narrowRoleDetail = await evaluate(`(() => {
+        const btn = document.querySelector('[data-hq-open-role="ceo"]');
+        if (!(btn instanceof HTMLElement)) return false;
+        btn.click();
+        return true;
+      })()`) === true && await waitForCondition('document.querySelector(\'[data-hq-cultivation-detail]\') !== null', 2500, 80)
+    }
+    if (!narrowRoleDetail) {
+      layoutFailures.push('hq-role-detail-mobile 390x844: could not open CEO role detail')
+    } else {
+      const narrowRoleGeom = await evalAs<{
+        readonly crumbWidth?: number
+        readonly crumbHeight?: number
+        readonly headerHeight?: number
+        readonly docOverflow?: boolean
+        readonly innerWidth?: number
+        readonly media620?: boolean
+        readonly topCrumbFlexWrap?: string
+        readonly topCrumbWidth?: number
+        readonly leftFlexBasis?: string
+      } | undefined>(`(() => {
+        const crumb = document.querySelector('[data-hq-cultivation-detail]');
+        const header = document.querySelector('[data-hq-section]');
+        if (!(crumb instanceof HTMLElement) || header === null) return undefined;
+        const top = document.querySelector('[class*="wk-hq-top-crumb"]');
+        const left = document.querySelector('[class*="wk-hq-top-crumb-left"]');
+        return {
+          crumbWidth: Math.round(crumb.getBoundingClientRect().width),
+          crumbHeight: Math.round(crumb.getBoundingClientRect().height),
+          headerHeight: Math.round(header.getBoundingClientRect().height),
+          docOverflow: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
+          innerWidth: window.innerWidth,
+          media620: window.matchMedia('(max-width: 620px)').matches,
+          topCrumbFlexWrap: top === null ? '' : getComputedStyle(top).flexWrap,
+          topCrumbWidth: top === null ? undefined : Math.round(top.getBoundingClientRect().width),
+          leftFlexBasis: left === null ? '' : getComputedStyle(left).flexBasis,
+        };
+      })()`)
+      layoutChecks.push({ surface: 'hq-role-detail-mobile', viewport: '390x844', theme: 'light', ...narrowRoleGeom })
+      if ((narrowRoleGeom?.crumbWidth ?? 0) < 280) {
+        layoutFailures.push(`hq-role-detail-mobile 390x844: crumbWidth=${String(narrowRoleGeom?.crumbWidth)} < 280 (still squeezed)`)
+      }
+      if ((narrowRoleGeom?.crumbHeight ?? 0) > 150) {
+        layoutFailures.push(`hq-role-detail-mobile 390x844: crumbHeight=${String(narrowRoleGeom?.crumbHeight)} > 150`)
+      }
+      if (narrowRoleGeom?.docOverflow === true) layoutFailures.push('hq-role-detail-mobile 390x844: docOverflow')
+    }
+    await openHq()
+    await closeHq()
 
     await applyTheme('light')
     await handle.setViewport(1600, 1000)

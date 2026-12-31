@@ -10,8 +10,24 @@ import {
   patchCompanyIdentityScalars,
   patchPolicyLineCas,
 } from '../../../packages/company-pack/src/lib/company/charter-edit.ts'
+import { extractPolicyDetailRaw, parseCompanyCharter } from '../../../packages/company-pack/src/lib/company/charter-docs.ts'
 
 describe('charter-edit · 极窄标量替换与单行 CAS 红线写回', () => {
+  it('编辑初值取原片段：不改保存逐字节一致且保留 Markdown 强调与反引号', () => {
+    const raw = '- **Margin floor**: margin < **tier-A** → CFO + CEO sign (`request_signoff`).'
+    const detail = extractPolicyDetailRaw(raw)
+    expect(detail).toBe('margin < **tier-A** → CFO + CEO sign (`request_signoff`).')
+    if (detail === null) return
+    const saved = patchPolicyLineCas(raw, { label: 'Margin floor', expectedRawLine: raw, nextDetail: detail })
+    expect(saved.ok).toBe(true)
+    if (saved.ok) expect(saved.text).toBe(raw)
+    const changed = patchPolicyLineCas(raw, {
+      label: 'Margin floor', expectedRawLine: raw, nextDetail: detail.replace('**tier-A**', '**tier-B**'),
+    })
+    expect(changed.ok).toBe(true)
+    if (changed.ok) expect(changed.text).toBe(raw.replace('**tier-A**', '**tier-B**'))
+  })
+
   it('标量补丁拒绝空文档、空 patch 和控制字符，保留 frontmatter 中的缩进/注释行', () => {
     expect(patchCompanyIdentityScalars('', { company: 'Acme' })).toEqual({ ok: false, code: 'unanchored' })
     expect(patchCompanyIdentityScalars('---\ncompany: Acme\n---\n', {})).toEqual({ ok: false, code: 'invalid-input' })
@@ -32,6 +48,7 @@ describe('charter-edit · 极窄标量替换与单行 CAS 红线写回', () => {
     if (!patched.ok) return
     expect(patched.text).toContain('  nested: untouched')
     expect(patched.text).toContain('timeZone: \'\'')
+    expect(parseCompanyCharter(patched.text)?.timeZone).toBe('')
     expect(patched.text).toContain('# deployment default')
     expect(patchCompanyIdentityScalars('---\ncompany: Acme\n', { company: 'Nova' }))
       .toEqual({ ok: false, code: 'unanchored' })

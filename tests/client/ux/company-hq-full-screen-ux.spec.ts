@@ -707,6 +707,131 @@ describe('Review 02 · Full-screen HQ UX & bottom-left Archive', () => {
     }
   })
 
+  it('P1：红线编辑初值取原片段，原样保存不丢 Markdown 粗体与反引号', async () => {
+    const hqStore = createHqSectionStore()
+    hqStore.select('strategy')
+    const policyText = '- **Margin floor**: margin < **tier-A** → CFO + CEO sign (`request_signoff`).'
+    const savePolicyLine = vi.fn(async () => ({ ok: true as const }))
+    const { host, root } = await mountPage(hqStore, {
+      savePolicyLine,
+      readCompanyDoc: vi.fn(async () => ({ ok: true as const, text: '---\ncompany: Nova\n---\nProse.', eof: true })),
+      readPolicyLines: vi.fn(async () => ({ ok: true as const, text: policyText, eof: true })),
+    })
+    try {
+      const policyEditBtn = host.querySelector('[data-hq-policy-edit="0"]') as HTMLButtonElement
+      await act(async () => { policyEditBtn.click() })
+      const policyInput = host.querySelector('[data-hq-policy-edit-input="0"]') as HTMLInputElement
+      expect(policyInput.value).toBe('margin < **tier-A** → CFO + CEO sign (`request_signoff`).')
+      expect(host.textContent).toContain(zh['hq.policy.casHint'])
+      const policySaveBtn = host.querySelector('[data-hq-policy-edit-save="0"]') as HTMLButtonElement
+      await act(async () => { policySaveBtn.click(); await Promise.resolve() })
+      expect(savePolicyLine).toHaveBeenCalledWith('/ws/studio', {
+        label: 'Margin floor',
+        expectedRawLine: policyText,
+        nextDetail: 'margin < **tier-A** → CFO + CEO sign (`request_signoff`).',
+      })
+    } finally {
+      await act(async () => { root.unmount() })
+      host.remove()
+    }
+  })
+
+  it('P1：清空时区与业务形态发送显式空字符串，不再被省略成旧值', async () => {
+    const hqStore = createHqSectionStore()
+    hqStore.select('strategy')
+    const charter = '---\ncompany: Nova\nproductName: Dream Team\nproductType: business-software\ntimeZone: Asia/Shanghai\nsample: false\n---\nProse.'
+    const saveCompanyIdentity = vi.fn(async () => ({ ok: true as const }))
+    const { host, root } = await mountPage(hqStore, {
+      saveCompanyIdentity,
+      readCompanyDoc: vi.fn(async () => ({ ok: true as const, text: charter, eof: true })),
+      readPolicyLines: vi.fn(async () => ({ ok: true as const, text: '- **Cap**: 1 project.\n', eof: true })),
+    })
+    try {
+      const editToggle = host.querySelector('[data-hq-charter-edit-toggle]') as HTMLButtonElement
+      await act(async () => { editToggle.click() })
+      const timeZoneInput = host.querySelector('[data-hq-charter-edit-timezone]') as HTMLInputElement
+      expect(timeZoneInput.value).toBe('Asia/Shanghai')
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(timeZoneInput, '')
+        timeZoneInput.dispatchEvent(new Event('input', { bubbles: true }))
+      })
+      const productBtn = host.querySelector('[data-hq-charter-edit-product-type]') as HTMLButtonElement
+      await act(async () => { productBtn.click() })
+      const unsetItem = [...document.querySelectorAll('[role="menuitem"]')].find(
+        el => el.textContent?.trim() === zh['strategy.summaryUnset'],
+      ) as HTMLElement | undefined
+      expect(unsetItem).toBeDefined()
+      await act(async () => { unsetItem?.click() })
+      const saveBtn = host.querySelector('[data-hq-charter-edit-save]') as HTMLButtonElement
+      await act(async () => { saveBtn.click(); await Promise.resolve() })
+      expect(saveCompanyIdentity).toHaveBeenCalledWith('/ws/studio', expect.objectContaining({
+        company: 'Nova',
+        productType: '',
+        timeZone: '',
+      }))
+    } finally {
+      await act(async () => { root.unmount() })
+      host.remove()
+    }
+  })
+
+  it('P1：workspace phase pending 时不先报未初始化公司盘，ready 后才出公司盘控件', async () => {
+    const hqStore = createHqSectionStore()
+    hqStore.select('overview')
+    const pendingWs = {
+      items: [{ workspaceId: 'ws-studio', path: '/ws/studio', title: 'studio', sessionIds: ['lead-1'] }],
+      archivedSessionIds: [],
+      pinnedSessionIds: [],
+      phase: 'pending',
+      state: 'loading',
+      error: null,
+    }
+    const readyWs = { ...pendingWs, phase: 'ready', state: 'idle' }
+    const { host, root, render } = await mountPage(hqStore, {
+      useWorkspaces: <S>(sel: (v: typeof pendingWs | typeof readyWs) => S) => sel(pendingWs),
+    })
+    try {
+      expect(host.querySelector('[data-hq-overview-loading]')).not.toBeNull()
+      expect(host.textContent).not.toContain(zh['hq.companyDisk.uninitialized'])
+      await render({
+        useWorkspaces: <S>(sel: (v: typeof pendingWs | typeof readyWs) => S) => sel(readyWs),
+      })
+      expect(host.querySelector('[data-hq-overview-loading]')).toBeNull()
+      expect(host.textContent).not.toContain(zh['hq.companyDisk.uninitialized'])
+      expect(host.querySelector('[data-hq-company-scope]')).not.toBeNull()
+    } finally {
+      await act(async () => { root.unmount() })
+      host.remove()
+    }
+  })
+
+  it('P1：session list pending 时 HQ 摘要显示读取态，不把空集合写成 0 待拍板 / 0 项推进中', async () => {
+    const hqStore = createHqSectionStore()
+    hqStore.select('overview')
+    const pendingSessions = { ...SAMPLE_SESSIONS, phase: 'pending' as const }
+    const readySessions = { ...SAMPLE_SESSIONS, phase: 'ready' as const }
+    const { host, root, render } = await mountPage(hqStore, {
+      useSessions: <S>(sel: (v: typeof pendingSessions | typeof readySessions) => S) => sel(pendingSessions),
+    })
+    try {
+      expect(host.querySelector('[data-hq-brief-loading]')?.textContent).toBe(zh['hq.brief.loading'])
+      expect(host.textContent).not.toContain(zh['hq.brief.pendingZero'])
+      expect(host.textContent).not.toContain(zh['hq.brief.active'].replace('{count}', '0'))
+      // 空盘欢迎区也不能在 pending 时被当作真事实先亮出来。
+      expect(host.querySelector('[data-hq-overview-loading]')?.textContent).toBe(zh['hq.brief.loading'])
+      expect(host.querySelector('[data-hq-day0-welcome]')).toBeNull()
+      await render({
+        useSessions: <S>(sel: (v: typeof pendingSessions | typeof readySessions) => S) => sel(readySessions),
+      })
+      expect(host.querySelector('[data-hq-brief-loading]')).toBeNull()
+      expect(host.textContent).toContain(zh['hq.brief.pendingZero'])
+      expect(host.querySelector('[data-hq-overview-loading]')).toBeNull()
+    } finally {
+      await act(async () => { root.unmount() })
+      host.remove()
+    }
+  })
+
   it('P1：零会话时经 workspace RPC 直读并展示公司与红线，不吃零会话闭门羹', async () => {
     const hqStore = createHqSectionStore()
     hqStore.select('strategy')
@@ -786,8 +911,9 @@ describe('Review 02 · Full-screen HQ UX & bottom-left Archive', () => {
       expect(policySaveBtn.disabled).toBe(false)
       expect(host.querySelector('[data-hq-policy-edit-error]')?.textContent).toBe(zh['hq.charter.err.unavailable'])
 
-      // Source preview drawer opens from header menu and closes on Escape.
+      // Source preview drawer opens from header menu and owns modal focus + Escape.
       const sourceMenuBtn = host.querySelector('[data-hq-source-menu]') as HTMLButtonElement
+      sourceMenuBtn.focus()
       await act(async () => { sourceMenuBtn.click() })
       const companySourceItem = [...document.querySelectorAll('[role="menuitem"]')].find(
         el => el.textContent?.includes(zh['hq.source.companyTitle']),
@@ -795,8 +921,16 @@ describe('Review 02 · Full-screen HQ UX & bottom-left Archive', () => {
       expect(companySourceItem).toBeDefined()
       await act(async () => { companySourceItem?.click() })
       expect(host.querySelector('[data-hq-source-drawer="company"]')).not.toBeNull()
-      await act(async () => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })) })
+      expect(document.activeElement?.hasAttribute('data-hq-source-close')).toBe(true)
+      expect(document.querySelector('[role="dialog"]')?.getAttribute('aria-modal')).toBe('true')
+      // A Tab event from outside the dialog is captured and pulled back inside.
+      const tab = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true })
+      await act(async () => { document.body.dispatchEvent(tab) })
+      expect(tab.defaultPrevented).toBe(true)
+      expect(document.activeElement?.hasAttribute('data-hq-source-close')).toBe(true)
+      await act(async () => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })) })
       expect(host.querySelector('[data-hq-source-drawer="company"]')).toBeNull()
+      expect(document.activeElement).toBe(sourceMenuBtn)
     } finally {
       await act(async () => { root.unmount() })
       host.remove()

@@ -1005,4 +1005,14 @@ describe('客户端 CSS 与原语标尺反回归守卫（W1/W2）', () => {
     expect(zMatch).not.toBeNull()
     expect(Number(zMatch![1])).toBeLessThan(1000)
   })
+
+  it('2026-12-31：宽度预算守卫——搜索框不缩到切掉 placeholder，390 页头让出整行', () => {
+    const hqCss = readFileSync(join(CLIENT_SRC, 'ux', 'company-hq.module.css'), 'utf8')
+    // 1440 / 1280 的 placeholder 同字体约 304px；最小宽 320 且 Input 子根占满。
+    expect(hqCss).toMatch(/\.wk-hq-archive-search\s*\{[^}]*min-width:\s*320px/)
+    expect(hqCss).toMatch(/\.wk-hq-archive-search\s*>\s*\*\s*\{[^}]*width:\s*100%/)
+    // 390 单角色专页的 top crumb：右列公司盘固定 234px 时不得把左列压成 68px 竖排。
+    expect(hqCss).toMatch(/@media\s*\(max-width:\s*620px\)\s*\{[\s\S]*?\.wk-hq-top-crumb\s*\{[^}]*flex-wrap:\s*wrap/)
+    expect(hqCss).toMatch(/\.wk-hq-top-crumb-left\s*\{[^}]*flex-basis:\s*100%/)
+  })
 })

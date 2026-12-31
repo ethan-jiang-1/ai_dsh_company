@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   classifyPolicyLine,
   detectComplexPolicyLabels,
+  extractPolicyDetailRaw,
   formatCharterBodyForDisplay,
   parseCompanyCharter,
   parsePolicyLinesWithMeta,
@@ -271,8 +272,17 @@ describe('charter-docs · 公司底牌、红线摘要与跨工作区未决计数
     expect(complex.has('Parallel cap')).toBe(false)
 
     const sampleOnlyNotes = '# 公司身份（部署配置——出厂样例）\n\n> 这是部署配置，不是产品源码（哈希判定）。'
-    expect(formatCharterBodyForDisplay(sampleOnlyNotes, true)).toBe('')
+    expect(formatCharterBodyForDisplay(sampleOnlyNotes)).toBe('')
     const customBody = '> 部署说明应隐藏\n\n我们是面向制造业的工业软件团队。'
-    expect(formatCharterBodyForDisplay(customBody, false)).toBe('我们是面向制造业的工业软件团队。')
+    expect(formatCharterBodyForDisplay(customBody)).toBe('我们是面向制造业的工业软件团队。')
+
+    // 样例退场后同一份只有骨架标题的正文也不能露出部署注释头（C8）。
+    expect(formatCharterBodyForDisplay('# 公司身份（部署配置——出厂样例）')).toBe('')
+    const rawDetail = '项目毛利 < **tier-A** → CFO + CEO 双签（走 `request_signoff`）。'
+    const rawPolicyLine = `- **毛利底线**：${rawDetail}`
+    expect(parsePolicyLinesWithMeta(rawPolicyLine).items[0]?.detail).toBe(
+      '项目毛利 < tier-A → CFO + CEO 双签（走 `request_signoff`）。',
+    )
+    expect(extractPolicyDetailRaw(rawPolicyLine)).toBe(rawDetail)
   })
 })

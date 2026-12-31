@@ -1,11 +1,15 @@
 # settled_issues/ · 已有结论的问题（L0 热池）
 
-从 [`../../issues/`](../../issues/README.md) 迁入；结论与下游去向写在卡片顶部的 `> **结论/去向**` 块。本页独占本目录 L0 活卡索引（共 80 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- <stem>`。归档总枢见 [`../README.md`](../README.md)。
+从 [`../../issues/`](../../issues/README.md) 迁入；结论与下游去向写在卡片顶部的 `> **结论/去向**` 块。本页独占本目录 L0 活卡索引（共 84 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- <stem>`。归档总枢见 [`../README.md`](../README.md)。
 
 ## L0 热池清单（按日期倒序）
 
 | 日期 | 结论卡 | 状态 | 标题 |
 |---|---|---|---|
+| 2026-12-31 | [2026-12-31-hq-document-roundtrip-contract](2026-12-31-hq-document-roundtrip-contract.md) | 已结 | 推敲：公司与红线的读—改—写往返契约：可逆编辑、显式清空与样例退场 |
+| 2026-12-31 | [2026-12-31-hq-loading-state-honesty](2026-12-31-hq-loading-state-honesty.md) | 已结 | 推敲：HQ 首批加载不得把「尚未读到」说成 0 待拍板 / 0 项推进中 |
+| 2026-12-31 | [2026-12-31-hq-source-drawer-focus-contract](2026-12-31-hq-source-drawer-focus-contract.md) | 已结 | 推敲：源文件预览抽屉必须继承对话框焦点合约 |
+| 2026-12-31 | [2026-12-31-hq-container-width-budgets](2026-12-31-hq-container-width-budgets.md) | 已结 | 推敲：档案室搜索提示与 390px 单角色专页的容器宽度预算 |
 | 2026-12-31 | [2026-12-31-company-guardrails-cas-edit-p1](2026-12-31-company-guardrails-cas-edit-p1.md) | 已结 | 推敲：公司与红线页极窄 CAS 就地直改与零会话直读（P1 · Host 写面切片） |
 | 2026-12-31 | [2026-12-31-company-guardrails-ux-p0](2026-12-31-company-guardrails-ux-p0.md) | 已结 | 推敲：公司与红线页协作分层重构、角色联动与交互去噪（P0 · 纯前端切片） |
 | 2026-12-31 | [2026-12-31-window-clickable-link-default](2026-12-31-window-clickable-link-default.md) | 已结 | 推敲：观察窗 READY URL 在浏览器对话中默认输出可点击链接 |

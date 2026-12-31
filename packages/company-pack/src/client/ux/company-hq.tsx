@@ -275,6 +275,11 @@ function useWorkspaceItems(hook: unknown) {
   return Array.isArray(items) ? items as typeof EMPTY_WORKSPACE_ITEMS : EMPTY_WORKSPACE_ITEMS
 }
 
+function useWorkspacePhase(hook: unknown): unknown {
+  if (typeof hook !== 'function') return undefined
+  return (hook as (sel: (state: { readonly phase?: unknown }) => unknown) => unknown)(state => state.phase)
+}
+
 function resolveOptionalHook<H>(hook: H | undefined, fallback: H): H {
   return hook ?? fallback
 }
@@ -321,8 +326,10 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
   const livePendingItems = useAttentionItems(value => value)
   const archivedSet = useArchivedSessionSet(useWorkspaces)
   const workspaceItems = useWorkspaceItems(useWorkspaces)
+  const workspacePhase = useWorkspacePhase(useWorkspaces)
   const byId = useSessions(state => state.byId)
   const projectionsBySession = useSessions(state => state.projectionsBySession)
+  const sessionListPhase = useSessions(state => state.phase)
   const expandedArchivedSet = useMemo(
     () => expandArchivedSessionIds(archivedSet, byId, projectionsBySession),
     [archivedSet, byId, projectionsBySession],
@@ -346,6 +353,8 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
   const [quickGuideOpen, setQuickGuideOpen] = useState(false)
   const [sourceMenuOpen, setSourceMenuOpen] = useState(false)
   const [sourcePreviewKind, setSourcePreviewKind] = useState<HqSourceFileKind | null>(null)
+  const sourceMenuButtonRef = useRef<HTMLButtonElement | null>(null)
+  const sourcePreviewWasOpenRef = useRef(false)
   const [editingCompany, setEditingCompany] = useState(false)
   const [charterManualRefresh, setCharterManualRefresh] = useState(0)
   const [strategyExpanded, setStrategyExpanded] = useState(false)
@@ -354,6 +363,15 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
     () => startupStore.subscribe(() => { setStartupFaceTick(v => v + 1) }),
     [startupStore],
   )
+  useEffect(() => {
+    if (sourcePreviewKind !== null) {
+      sourcePreviewWasOpenRef.current = true
+      return
+    }
+    if (!sourcePreviewWasOpenRef.current) return
+    sourcePreviewWasOpenRef.current = false
+    sourceMenuButtonRef.current?.focus()
+  }, [sourcePreviewKind])
   useEffect(() => {
     if (deliverablesFocusStore === undefined) return
     const syncFocusTab = (): void => {
@@ -796,6 +814,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
   const runningRoleNames = ROLE_IDS
     .filter(roleId => roleStatusMap.get(roleId) === 'running')
     .map(roleId => roleText(roleId, 'short', t))
+  const hqChromePending = sessionListPhase === 'pending' || workspacePhase === 'pending'
 
   const overviewBriefLine: ReactNode = section === 'overview' ? (
     <>
@@ -805,25 +824,31 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
           <span className={cx(s['wk-hq-brief-sep'])} aria-hidden="true">·</span>
         </>
       ) : null}
-      <span className={cx(pendingBadgeCount > 0 && s['wk-hq-brief-warn'])}>
-        {pendingBadgeCount > 0
-          ? t('hq.brief.pending', { count: pendingBadgeCount })
-          : t('hq.brief.pendingZero')}
-      </span>
-      <span className={cx(s['wk-hq-brief-sep'])} aria-hidden="true">·</span>
-      <span>{t('hq.brief.active', { count: formalSessionEntries.entries.length })}</span>
-      <span className={cx(s['wk-hq-brief-sep'])} aria-hidden="true">·</span>
-      <span>
-        {runningRoleNames.length > 0
-          ? t('hq.brief.runningRoles', { roles: runningRoleNames.join(' · ') })
-          : t('hq.brief.allReady')}
-      </span>
-      {charterView.charter?.isSample === true ? (
+      {hqChromePending || effectiveHistoryLoading ? (
+        <span data-hq-brief-loading="">{t('hq.brief.loading')}</span>
+      ) : (
         <>
+          <span className={cx(pendingBadgeCount > 0 && s['wk-hq-brief-warn'])}>
+            {pendingBadgeCount > 0
+              ? t('hq.brief.pending', { count: pendingBadgeCount })
+              : t('hq.brief.pendingZero')}
+          </span>
           <span className={cx(s['wk-hq-brief-sep'])} aria-hidden="true">·</span>
-          <Tag tone="info">{t('hq.brief.sampleCharter')}</Tag>
+          <span>{t('hq.brief.active', { count: formalSessionEntries.entries.length })}</span>
+          <span className={cx(s['wk-hq-brief-sep'])} aria-hidden="true">·</span>
+          <span>
+            {runningRoleNames.length > 0
+              ? t('hq.brief.runningRoles', { roles: runningRoleNames.join(' · ') })
+              : t('hq.brief.allReady')}
+          </span>
+          {charterView.charter?.isSample === true ? (
+            <>
+              <span className={cx(s['wk-hq-brief-sep'])} aria-hidden="true">·</span>
+              <Tag tone="info">{t('hq.brief.sampleCharter')}</Tag>
+            </>
+          ) : null}
         </>
-      ) : null}
+      )}
     </>
   ) : section === 'cultivation' && requestedCultivationRole === null ? (
     <span>{t('hq.roles.summaryLine', { rules: rulesSummary.allActiveRules.length })}</span>
@@ -924,6 +949,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
         portal
         anchor={(
           <Button
+            ref={sourceMenuButtonRef}
             size="sm"
             variant="outline"
             data-hq-source-menu=""
@@ -957,7 +983,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
     </>
   ) : undefined
 
-  const companyScopeControl = companyDiskOptions.length > 0 ? (
+  const companyScopeControl = companyDiskOptions.length > 0 && !hqChromePending ? (
     <HqCompanyScopeMenu
       t={t}
       options={companyDiskOptions}
@@ -1032,6 +1058,13 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
               {
                 id: 'overview',
                 render: () => {
+                  if (hqChromePending || effectiveHistoryLoading) {
+                    return (
+                      <div className={cx(s['wk-hq-empty'])} data-hq-overview-loading="">
+                        {t('hq.brief.loading')}
+                      </div>
+                    )
+                  }
                   const isDay0EmptyOverview = viewerSeats.mode !== 'multi-node'
                     && formalSessionEntries.entries.length === 0
                     && pendingBadgeCount === 0

@@ -1562,8 +1562,12 @@
   gap: 10px;
 }
 .wk-hq-archive-search {
-  flex: 1 1 220px;
-  min-width: 160px;
+  flex: 1 1 320px;
+  min-width: 320px;
+}
+.wk-hq-archive-search > * {
+  width: 100%;
+  box-sizing: border-box;
 }
 .wk-hq-archive-filters {
   display: flex;
@@ -1780,5 +1784,16 @@
   .wk-hq-header-inner,
   .wk-hq-archive-toolbar {
     padding-inline: 12px;
+  }
+}
+
+@media (max-width: 620px) {
+  .wk-hq-top-crumb {
+    flex-wrap: wrap;
+    align-items: flex-start;
+    row-gap: 6px;
+  }
+  .wk-hq-top-crumb-left {
+    flex-basis: 100%;
   }
 }

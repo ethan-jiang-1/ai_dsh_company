@@ -6,9 +6,10 @@
  */
 import { useEffect, useMemo, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import { Button, Input, MarkdownText, Menu, Pill, Tag, type MenuEntry } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { Button, Input, MarkdownText, Menu, Pill, Tag, useModalLayer, type MenuEntry } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import {
   classifyPolicyLine,
+  extractPolicyDetailRaw,
   formatCharterBodyForDisplay,
   type CompanyCharterInfo,
   type PolicyGateKind,
@@ -84,14 +85,8 @@ export function HqSourcePreviewDrawer({
   readonly onClose: () => void
   readonly openWorkspaceFile?: ((sessionId: SessionId, path: string) => void) | undefined
 }): ReactNode {
-  useEffect(() => {
-    if (kind === null || typeof window === 'undefined') return
-    const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape') onClose()
-    }
-    window.addEventListener('keydown', onKeyDown)
-    return () => { window.removeEventListener('keydown', onKeyDown) }
-  }, [kind, onClose])
+  const dialogRef = useRef<HTMLElement | null>(null)
+  useModalLayer(dialogRef, kind !== null, onClose)
   if (kind === null) return null
   const titleKey: CompanyKey = kind === 'company'
     ? 'hq.source.companyTitle'
@@ -116,13 +111,20 @@ export function HqSourcePreviewDrawer({
         if (event.target === event.currentTarget) onClose()
       }}
     >
-      <aside className={cx(s['wk-hq-source-drawer'])} role="dialog" aria-label={t(titleKey)}>
+      <aside
+        ref={dialogRef}
+        className={cx(s['wk-hq-source-drawer'])}
+        role="dialog"
+        aria-modal="true"
+        aria-label={t(titleKey)}
+        tabIndex={-1}
+      >
         <div className={cx(s['wk-hq-source-head'])}>
           <div>
             <div className={cx(s['wk-hq-card-title'])}>{t(titleKey)}</div>
             <div className={cx(primitivesCss['wk-meta'])}>{path}</div>
           </div>
-          <Button size="sm" variant="ghost" data-hq-source-close="" onClick={onClose}>
+          <Button size="sm" variant="ghost" data-hq-source-close="" data-modal-autofocus="" onClick={onClose}>
             {t('hq.source.close')}
           </Button>
         </div>
@@ -162,6 +164,7 @@ const CHARTER_BODY_PREVIEW_CHARS = 360
 const EMPTY_COMPLEX_LABELS: readonly string[] = []
 const EMPTY_POLICY_RAW_LINES: Readonly<Record<string, string>> = {}
 const KNOWN_PRODUCT_TYPES: readonly string[] = ['business-software', 'hardware-software']
+const UNSET_PRODUCT_TYPE_ID = '__company_product_type_unset__'
 
 function gateTagTone(gate: PolicyGateKind, isComplex: boolean): 'danger' | 'warning' | 'info' | 'outline' {
   if (gate === 'signoff') return 'danger'
@@ -258,6 +261,7 @@ export function HqCharterAndPolicyCards({
   }
 
   const productTypeItems: readonly MenuEntry[] = useMemo(() => [
+    { id: UNSET_PRODUCT_TYPE_ID, label: t('strategy.summaryUnset') },
     ...KNOWN_PRODUCT_TYPES.map(id => ({ id, label: formatStartupOptionLabel(id, t) })),
     ...(productTypeDraft !== '' && !KNOWN_PRODUCT_TYPES.includes(productTypeDraft)
       ? [{ id: productTypeDraft, label: formatStartupOptionLabel(productTypeDraft, t) }]
@@ -276,10 +280,12 @@ export function HqCharterAndPolicyCards({
     setCompanyError(null)
     let result: SaveResult
     try {
+      const originalProductType = activeCharter?.productType ?? ''
+      const originalTimeZone = activeCharter?.timeZone ?? ''
       result = await onSaveCompanyIdentity({
         company: nextCompany,
-        ...(productTypeDraft.trim() === '' ? {} : { productType: productTypeDraft.trim() }),
-        ...(timeZoneDraft.trim() === '' ? {} : { timeZone: timeZoneDraft.trim() }),
+        ...(productTypeDraft.trim() !== originalProductType ? { productType: productTypeDraft.trim() } : {}),
+        ...(timeZoneDraft.trim() !== originalTimeZone ? { timeZone: timeZoneDraft.trim() } : {}),
         ...(activeCharter?.isSample === true ? { clearSample: true } : {}),
       })
     } catch (error) {
@@ -330,7 +336,7 @@ export function HqCharterAndPolicyCards({
   const markdownLabels = useMemo(() => companyMarkdownLabels(t), [t])
   const fullBody = activeCharter === null
     ? ''
-    : formatCharterBodyForDisplay(activeCharter.bodyMarkdown, activeCharter.isSample)
+    : formatCharterBodyForDisplay(activeCharter.bodyMarkdown)
   const bodyTooLong = fullBody.length > CHARTER_BODY_PREVIEW_CHARS
   const displayedBody = bodyTooLong && !bodyExpanded
     ? `${fullBody.slice(0, CHARTER_BODY_PREVIEW_CHARS).trimEnd()}…`
@@ -413,7 +419,11 @@ export function HqCharterAndPolicyCards({
                     setEditingPolicyIdx(null)
                   } else {
                     setEditingPolicyIdx(idx)
-                    setPolicyDetailDraft(line.detail)
+                    setPolicyDetailDraft(
+                      typeof rawLine === 'string'
+                        ? extractPolicyDetailRaw(rawLine) ?? line.detail
+                        : line.detail,
+                    )
                   }
                 }}
               >
@@ -540,10 +550,10 @@ export function HqCharterAndPolicyCards({
                     open={productMenuOpen}
                     onClose={() => { setProductMenuOpen(false) }}
                     items={productTypeItems}
-                    selectedId={productTypeDraft}
+                    selectedId={productTypeDraft === '' ? UNSET_PRODUCT_TYPE_ID : productTypeDraft}
                     onSelect={(picked) => {
                       setProductMenuOpen(false)
-                      setProductTypeDraft(picked)
+                      setProductTypeDraft(picked === UNSET_PRODUCT_TYPE_ID ? '' : picked)
                     }}
                     portal
                     anchor={(
@@ -1358,4 +1368,3 @@ export function HqRoleInlineProfile({
     </div>
   )
 }
-

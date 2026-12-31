@@ -1,6 +1,6 @@
 # Client UI 与 DSH 原生扩展架构（`src/client/`）
 
-> 改浏览器扩展、槽位、布局或样式时读。上游 = [architecture.md](../architecture.md)；模块 = [src/README](../../packages/company-pack/src/README.md)；`pnpm notes:for packages/company-pack/src/client`。
+> 改浏览器扩展时读。上游 = [architecture.md](../architecture.md)；模块 = [src/README](../../packages/company-pack/src/README.md)。
 > [ts-align](../../notes/implemented/architecture/2026-12-08-ts-align-phase2-client-css-modules-and-domain-graph.md) ·
 > [guards](../../notes/implemented/testing/2026-11-23-client-static-guards-and-contract-sweep.md) ·
 > [hero](../../notes/implemented/feature/2026-12-03-hero-headline-brand-customization.md) ·
@@ -13,12 +13,12 @@
 
 ## 1. 装配、作用域与槽位
 
-- **三层零环**：`src/client/index.ts`（L2）装配 `contract/`（L0）与 7 互斥域（0 跨域边/环）；`contract/scoped-store.ts` 按 `(workspaceRoot, sessionId)` 分桶。
-- **槽位与零改 vendor**：经 `contract/company-slot-register.ts`（`locale: COMPANY_NS`、`withCompanySessionGuard`）；`lib/client.js` 守 `PLATFORM_MODULES` 与 `dsh.client.inject`（[run-ops §2](../guides/run-ops.md#2-调试阶梯组合层--会话层不跳层)），其余 `dsh-*` 仅 `import type`。
+- **三层零环**：`src/client/index.ts`（L2）装配 `contract/`（L0）与 7 互斥域；`contract/scoped-store.ts` 按 `(workspaceRoot, sessionId)` 分桶。
+- **槽位与零改 vendor**：经 `contract/company-slot-register.ts`；`lib/client.js` 守 `PLATFORM_MODULES` 与 `dsh.client.inject`（[run-ops §2](../guides/run-ops.md#2-调试阶梯组合层--会话层不跳层)）。
 
 ## 2. 4 幕原生扩展面
 
-- **0s · Hero/选角/上手**：`brand.*` 3 槽（禁 `ui-brand-official`），`hero.options` 留白；`cordis.patch.yml` 关 30 项工程面；`surface-purification.ts` 遮 2 入口；`preset-picker/` 选角；`register-s2-ux` 挂 `input.placeholder`+`input.dock` Day-0 胶囊（非 `composer.dock`）。
+- **0s · Hero/选角/上手**：`brand.*` 3 槽；`cordis.patch.yml` 关 30 项工程面；`surface-purification.ts` 遮 2 入口；`preset-picker/` 选角；`register-s2-ux` 挂 `input.placeholder`+`input.dock` Day-0 胶囊。
 - **10s · 主对话流**：`company-user-text` 染 `@role`/`REQ-###`；委派卡收 1 行；`huddle-ribbon` 32px 丝带；`board-decision-card`（`-1`）/`signoff-card`（`0`）可折叠；`turn-tail` 含收单行。
 - **30s · 右/左栏**：`live-matter-desk`「本案现场」+`ArchiveHubTab`；`company-guide`「今日案头」；`company-resources` 阅卷/修订；`RoleBadge` 静默。
 - **60s · HQ 整屏**：左上 `panellist` 3 条（总部/角色/公司与红线）+ 左下 `footer.action` 档案室，各独立 `main`；见 [hq-ia](../../notes/implemented/feature/2026-12-30-hq-whole-screen-ia.md) · [hq-ux](../../notes/implemented/feature/2026-12-31-hq-full-screen-ux.md) · [guardrails](../../notes/implemented/feature/2026-12-31-company-guardrails-collaboration-ux.md)。
@@ -36,5 +36,6 @@
 
 - **读写**：读走 `remote.workspaceFiles`（守 `eof`/`skipped`/`headerOk`/`badRows`），写走 `remote.commands.execute`；档案/红线零会话读与 CAS 写走 `/company-charter`。
 - **投影**：Host 只读 `companySessionPulse` / `agentTeam` / `subagentCatalog` v3 / `byId.agentPreset` / `visibilityState`；跨会话见 [approvals](../../notes/implemented/feature/2026-11-21-cross-session-pending-approvals.md)。
+- **2026-12-31 契约**：红线编辑取原片段 `extractPolicyDetailRaw`；空字段显式清空；去骨架不看 `isSample`；`phase === 'pending'` 或历史加载中 HQ 不报数字；源抽屉复用 `useModalLayer`。
 - **双语**：`zh`/`en` 住 `locales.{zh,en}.ts`（`locales.ts` 出口），角色走 `roles.ts`（[i18n](../../notes/implemented/feature/2026-11-12-bilingual-company.md) · [pilot](../../notes/implemented/feature/2026-11-12-i18n-expression-role-pilot.md)）。
 - **错误与几何**：异常进 `__DSH_COMPANY_ERRORS__` 落 `$DSH_HOME/logs/company-client-errors.log`（[diag](../../notes/implemented/feature/2026-12-15-production-diagnostics-default-on.md)）；对比度由 `cdp-probe` 守。

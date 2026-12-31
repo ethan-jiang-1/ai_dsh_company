@@ -252,6 +252,24 @@ export function parsePolicyLinesWithMeta(markdown: string | null | undefined): P
   return boundedFromCount(items, total)
 }
 
+/**
+ * Verbatim detail segment of a top-level single-line policy bullet, before
+ * `parsePolicyLinesWithMeta` strips Markdown emphasis. Inline editing uses this
+ * source segment so a save-without-edit roundtrips byte-for-byte.
+ */
+export function extractPolicyDetailRaw(rawLine: string): string | null {
+  if (rawLine.startsWith('  ') || rawLine.startsWith('\t')) return null
+  const trimmed = rawLine.trim()
+  const match = POLICY_BULLET_RE.exec(trimmed)
+  if (match === null) return null
+  const rawLabel = (match[1] ?? '').trim()
+  const hasInnerColon = TRAILING_COLON_RE.test(rawLabel)
+  const afterLabel = trimmed.slice(trimmed.indexOf('**', trimmed.indexOf('**') + 2) + 2)
+  const hasOuterColon = new RegExp(`^\\s*[:${FULLWIDTH_COLON}]`).test(afterLabel)
+  if (!hasInnerColon && !hasOuterColon) return null
+  return match[2] ?? null
+}
+
 // Non-UI keyword tokens for CJK policy-line classification (encoded via char codes to keep src/lib CJK-literal-free).
 const KW_DUAL_SIGN = u(0x53cc, 0x7b7e) // 双签
 const KW_NO_SIGN = u(0x4e0d, 0x7b7e, 0x5b57) // 不签字
@@ -372,9 +390,11 @@ export function detectComplexPolicyLabels(markdown: string | null | undefined): 
 
 /**
  * Clean company.md body for end-user display: strips deployment/hash blockquote notes (`> ...`),
- * and in factory sample mode hides bare template headings when no business prose exists.
+ * and hides bare template headings when no business prose exists. The latter depends on
+ * the body shape, never on the sample flag: activating a real company must not expose a
+ * template-only `公司身份（部署配置——出厂样例）` heading as the business intro.
  */
-export function formatCharterBodyForDisplay(bodyMarkdown: string | undefined, isSample: boolean): string {
+export function formatCharterBodyForDisplay(bodyMarkdown: string | undefined): string {
   if (typeof bodyMarkdown !== 'string' || bodyMarkdown.trim() === '') return ''
   const scan = scanDocumentDetailed(bodyMarkdown)
   const kept: string[] = []
@@ -387,7 +407,7 @@ export function formatCharterBodyForDisplay(bodyMarkdown: string | undefined, is
     }
     kept.push(entry.text)
   }
-  if (isSample && !hasNonHeadingProse) return ''
+  if (!hasNonHeadingProse) return ''
   return kept.join('\n').replace(/\n{3,}/g, '\n\n').trim()
 }
 
