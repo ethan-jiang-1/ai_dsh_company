@@ -10,7 +10,7 @@
 
   <p>
     <a href="packages/company-pack/package.json"><img src="https://img.shields.io/badge/DSH-%3E%3D0.3.0--rc.4%20%3C0.4.0--0-2563eb?style=flat-square" alt="DSH Compatibility"></a>
-    <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-0.15.0-059669?style=flat-square" alt="Version 0.15.0"></a>
+    <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-0.15.1-059669?style=flat-square" alt="Version 0.15.1"></a>
     <a href=".github/workflows/ci.yml"><img src="https://img.shields.io/badge/CI-GitHub%20Actions-334155?style=flat-square&logo=github" alt="CI Workflow"></a>
     <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-d97706?style=flat-square" alt="License: MIT"></a>
   </p>
@@ -109,12 +109,12 @@ flowchart LR
 | **pnpm** | Desktop 自带；npm CLI / `dsh web` 需 pnpm 在 PATH（或 `corepack enable pnpm`） |
 | **模型凭据** | DSH 的 **Settings → Models** 中配置 DeepSeek API Key |
 
-> **分发说明**：当前版本（`0.15.0`）**尚未发布至公共 npm registry**，手动分发采用 `dsh-company-pack-0.15.0.tgz` 与 [_dist/安装手册.md](_dist/安装手册.md) 两件套。本仓不随 git 分发 `.tgz`，维护者可在仓内通过 `pnpm release:prepare` 生成。
+> **分发说明**：当前版本（`0.15.1`）**尚未发布至公共 npm registry**，手动分发采用 `dsh-company-pack-0.15.1.tgz` 与 [_dist/安装手册.md](_dist/安装手册.md) 两件套。本仓不随 git 分发 `.tgz`，维护者可在仓内通过 `pnpm release:prepare` 生成。
 
 ### 方式 A：DSH 应用内 Plugins 页安装（推荐，Desktop 与 `dsh web` 通用）
 
 1. 打开 DSH 的 **Plugins** 页 → **Add plugin**。
-2. 未发布期粘贴 `dsh-company-pack-0.15.0.tgz` 的**绝对路径**（发布后可填包名 `dsh-company-pack`）。
+2. 未发布期粘贴 `dsh-company-pack-0.15.1.tgz` 的**绝对路径**（发布后可填包名 `dsh-company-pack`）。
 3. 安装完成页务必点击 **Enable now**（或到 **Plugins → Installed plugins** 打开本包开关）；DSH 0.3.0 的外部插件安装默认仍为关闭。
 4. 按提示重启**当前这个 profile**（装进哪个入口，就从哪个入口重启），并执行浏览器硬刷新（`Cmd/Ctrl + Shift + R`）。
 
@@ -127,7 +127,7 @@ flowchart LR
 ```sh
 dsh --version                                                            # 确认在兼容窗口内
 dsh --profile company --from-default-profile web --dump-default-config   # 仅首次建档时执行
-dsh plugin --profile company add /path/to/dsh-company-pack-0.15.0.tgz
+dsh plugin --profile company add /path/to/dsh-company-pack-0.15.1.tgz
 dsh --profile company
 ```
 

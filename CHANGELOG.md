@@ -2,6 +2,12 @@
 
 本文件只记用户/收件人可见的变化；维护者过程证据在 `notes/implemented/` 与 `_dist/release-manifest.json`。
 
+## 0.15.1 — 2027-01-01
+
+### Changed
+
+- **发布门禁对齐与可复现验证**：`release --verify` 补上 typecheck / lint / dup / test:checks 并前置（便宜先跑），readiness 必选项与 `release.ts` 命令表用同一清单对账；同树 commit（squash / amend message）不再作废 READY；补了 Linux CI 上两处 pinned 文件的 branch 覆盖测试。无行为变化。
+
 ## 0.15.0 — 2026-12-31
 
 ### Added
