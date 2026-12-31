@@ -2,7 +2,7 @@
   "version": 1,
   "files": {
     "company-cfo-signoff-surface/replay/cordis.snapshot.yml": "6f795662cc56bf023ec65db016cfa2f5bfaefc2f109575c31307916febc70d88",
-    "company-cfo-signoff-surface/replay/session.v4.jsonl": "cf2e9c9525fc7d8dd7c69343e1a905aa4940329160704b14b023c9ede3747c45",
+    "company-cfo-signoff-surface/replay/session.v4.jsonl": "5e0fca28449f0e3c55f6c5f0fad65a3b4604856377cd27fb851a702cb588aef0",
     "company-cfo-signoff-surface/replay/system-prompt.expected.md": "8866c33e51d94be1a18adae1c81767bd2d89741a5206c0ce75de8f715bb491e8",
     "company-cfo-signoff-surface/replay/tool-schemas.expected.json": "28febaacf03aeeefac661c76d7e5b47ac4db728756154cf6bcabd7bde28534a0",
     "company-handbook-smoke/replay/cordis.snapshot.yml": "69a697c104e3bb1078b145e28d7971c1ca454d6db8e51f5ddaaba974b3d637a1",
