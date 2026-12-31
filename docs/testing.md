@@ -62,6 +62,12 @@
 ## 5. 节奏与授权
 
 - 不默认全量：按 §2 选最小证据；CI = 门禁 + 干净环境；pre-push = 免浏览器/免 `DSH_HOME` 安全网（`verify` + `tools/lib/core/asset-lanes.ts`）。
+- **绿线纪律**：每次 push 都过 CI；CI 红 = 停线先修，不积压未推 commit（`handoff-green` 只打在 CI 绿的 SHA）。
+- **同一门禁集合**：pre-push / CI / `release --verify` 的硬门禁同一套（`REQUIRED_RELEASE_CHECKS`）；便宜先行
+  （verify/typecheck/lint/dup → test:checks → coverage:ratchet → 真入口 smoke），READY = 可推 = CI 绿。
+- **同树同身份**：READY 绑 tree；squash / amend message 不作废，改内容才重跑。门禁红必须点名门禁 + 下一步命令；
+  环境依赖（如沙箱禁 `ps`）要带可用回退。依据 = [release gate Note](../notes/implemented/process/2027-01-01-release-gates-aligned-and-tree-ready.md) ·
+  [绿线 Note](../notes/implemented/process/2027-01-01-green-line-gate-discipline.md)。
 - **真入口面**（`client-load`/`preset`/`ui-scene`/`replay`）：不拦 `push`，归 `pnpm smoke:surface`/CI/`release --verify`。
 - **容器**：`verify-docker.ts` 不进 `pre-push`（[分层](../notes/implemented/architecture/2026-12-21-docker-verification-tiering-and-build-caching.md)）。
 - **下限** = `vitest*.config.ts` + `pre-push` 增量覆盖 + `coverage-baseline.json`（v2 域加权 + 安全单钉，新 80/70）。
