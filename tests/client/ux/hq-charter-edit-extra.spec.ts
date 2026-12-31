@@ -124,6 +124,8 @@ describe('HQ charter inline-edit edge paths', () => {
       }))
     })
     expect(host.querySelector('[data-hq-source-drawer="company"]')).not.toBeNull()
+    await act(async () => { (host.querySelector('[data-hq-source-drawer="company"] aside') as HTMLElement).click() })
+    expect(onClose).not.toHaveBeenCalled()
     await act(async () => { (host.querySelector('[data-hq-source-drawer]') as HTMLElement).click() })
     expect(onClose).toHaveBeenCalledTimes(1)
     await act(async () => { root.unmount() })
