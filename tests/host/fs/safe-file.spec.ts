@@ -406,15 +406,6 @@ describe('BUG-1023/1024：别名/大小写写删对齐与 symlink 目录拒枚�
     symlinkSync(join(realBase, 'ws', 'sub'), join(realBase, 'ws', 'link_dir'))
     expect(writeTextInside(join(alias1, 'ws'), join(alias2, 'ws', 'link_dir', 'file.txt'), 'nope')).toBe(false)
     expect(existsSync(join(realBase, 'ws', 'sub', 'file.txt'))).toBe(false)
-
-    // 相对 target 走 cwd 归一（Linux 上 /tmp 无别名时也覆盖 dual-alias 的 resolve(target) 分支）
-    const previousCwd = process.cwd()
-    try {
-      process.chdir(join(alias2, 'ws'))
-      expect(writeTextInside(join(alias1, 'ws'), 'link_dir/file.txt', 'nope')).toBe(false)
-    } finally {
-      process.chdir(previousCwd)
-    }
   })
 })
 
@@ -540,6 +531,8 @@ describe('safe-file 其余原语与异常路径边界', () => {
     symlinkSync(realRoot2, aliasA)
     symlinkSync(realRoot2, aliasB)
     expect(sf.plainFileProblem(join(aliasA, 'ws'), `${aliasB}/ws/nested/.././x.txt`)).toBe('missing')
+    // 相对 target + 别名 root：dual-alias 分支走 resolve(target)（Linux 上 /tmp 无别名时也要覆盖）
+    expect(sf.plainFileProblem(join(aliasA, 'ws'), 'not-inside-relative.txt')).toBe('missing')
     expect(sf.plainFileProblem(join(aliasA, 'ws'), `${base}/nonexistent-prefix/../unrelated/file.txt`)).toBe('missing')
     expect(sf.plainFileProblem(join(aliasA, 'ws'), join(base, 'unrelated', 'file.txt'))).toBe('missing')
     expect(sf.plainFileProblem(root, `${root}/sub/missing-mid/./../leaf.txt`)).toBe('missing')
