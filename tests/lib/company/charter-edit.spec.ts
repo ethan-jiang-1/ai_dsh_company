@@ -65,6 +65,25 @@ describe('charter-edit · 极窄标量替换与单行 CAS 红线写回', () => {
     })).toEqual({ ok: false, code: 'ambiguous' })
   })
 
+  it('preserves CRLF line endings and inserts missing identity fields inside frontmatter', () => {
+    const crlf = ['---', 'company: Acme', 'productType: business-software', '---', 'Body'].join('\r\n')
+    const withZone = patchCompanyIdentityScalars(crlf, { timeZone: 'UTC' })
+    expect(withZone.ok).toBe(true)
+    if (withZone.ok) {
+      expect(withZone.text).toContain('timeZone: UTC')
+      expect(withZone.text.split('\r\n').length).toBe(6)
+    }
+    const missingType = patchCompanyIdentityScalars('---\ncompany: Acme\n---\nBody', { productType: 'hardware-software' })
+    expect(missingType.ok).toBe(true)
+    if (missingType.ok) expect(missingType.text).toContain('productType: hardware-software')
+    const policy = '- **Cap**: 2 units.\r\n- **Other**: 1 unit.'
+    const edited = patchPolicyLineCas(policy, {
+      label: 'Cap', expectedRawLine: '- **Cap**: 2 units.', nextDetail: '3 units.',
+    })
+    expect(edited.ok).toBe(true)
+    if (edited.ok) expect(edited.text).toContain('- **Cap**: 3 units.\r\n')
+  })
+
   it('patchCompanyIdentityScalars 原位更新 YAML frontmatter 标量并逐字节保留正文与注释', () => {
     const raw = [
       '---',
