@@ -15,7 +15,7 @@ import type {} from '@deepseek-ai/dsh-client-ui-workspace/client'
 import { createCompanyDataPlane, WORKSPACE_TEXT_PATHS } from '../contract/company-data-plane.ts'
 import { workspaceFileExists } from '../contract/cultivation-data.ts'
 import { CATALOG_READ_LIMIT, CHARTER_READ_LIMIT, LEDGER_READ_LIMIT, POLICY_LINES_READ_LIMIT } from '../contract/read-limits.ts'
-import { COMPANY_NS } from '../locales.ts'
+import { COMPANY_NS, type CompanyT } from '../locales.ts'
 import type { CreateStartupHandlersFn } from '../contract/startup-types.ts'
 import type { HqDomainViews } from '../contract/hq-views.ts'
 import type { StartupStore } from '../contract/startup-store.ts'
@@ -159,6 +159,58 @@ export function parseCharterBundleResult(raw: unknown): CharterWorkspaceReadResu
   }
 }
 
+type ClientRpcSurface = NonNullable<ClientConnectionRpcLike['rpc']>
+
+/** Read the zero-session charter bundle through the host RPC; every transport failure is unavailable. */
+export async function readCharterViaRpc(
+  rpc: ClientRpcSurface | undefined,
+  workspacePath: string,
+  signal: AbortSignal,
+): Promise<CharterWorkspaceReadResult | null> {
+  if (rpc === undefined) return null
+  try {
+    const res = await rpc.call(COMPANY_CHARTER_RPC_CHANNEL, 'read', { workspacePath }, signal)
+    return res.ok ? parseCharterBundleResult(res.value) : null
+  } catch (error) {
+    warnUnlessAbort('company:hq charter-rpc read', error)
+    return null
+  }
+}
+
+/** Save identity fields through the narrow host RPC and localize typed failures. */
+export async function saveCompanyIdentityViaRpc(
+  rpc: ClientRpcSurface | undefined,
+  workspacePath: string,
+  patch: CompanyIdentityPatch,
+  t: CompanyT,
+): Promise<SaveResult> {
+  if (rpc === undefined) return { ok: false, message: t('hq.charter.err.unavailable') }
+  try {
+    const res = await rpc.call(COMPANY_CHARTER_RPC_CHANNEL, 'patch-identity', { workspacePath, ...patch })
+    return res.ok ? { ok: true } : { ok: false, message: formatCharterRpcError(t, res.error) }
+  } catch (error) {
+    warnUnlessAbort('company:hq charter-rpc patch-identity', error)
+    return { ok: false, message: t('hq.charter.err.unavailable') }
+  }
+}
+
+/** Save one top-level policy line through the narrow host RPC and localize typed failures. */
+export async function savePolicyLineViaRpc(
+  rpc: ClientRpcSurface | undefined,
+  workspacePath: string,
+  input: PolicyLineCasPatch,
+  t: CompanyT,
+): Promise<SaveResult> {
+  if (rpc === undefined) return { ok: false, message: t('hq.charter.err.unavailable') }
+  try {
+    const res = await rpc.call(COMPANY_CHARTER_RPC_CHANNEL, 'patch-policy', { workspacePath, ...input })
+    return res.ok ? { ok: true } : { ok: false, message: formatCharterRpcError(t, res.error) }
+  } catch (error) {
+    warnUnlessAbort('company:hq charter-rpc patch-policy', error)
+    return { ok: false, message: t('hq.charter.err.unavailable') }
+  }
+}
+
 export interface WaveS3Deps {
   readonly attention: AttentionRegistry
   readonly startupStore: StartupStore
@@ -249,50 +301,12 @@ export function registerWaveS3Ux(ctx: ClientContext, deps: WaveS3Deps): WaveS3Ha
       const readPolicyLines = readWorkspaceText(WORKSPACE_TEXT_PATHS.policyLines, POLICY_LINES_READ_LIMIT)
       const liveCharterRpc = (): ClientConnectionRpcLike['rpc'] =>
         readClientConnection(ctx)?.rpc ?? readClientConnection(scoped)?.rpc
-      const readCharterByWorkspace = async (workspacePath: string, signal: AbortSignal): Promise<CharterWorkspaceReadResult | null> => {
-        const rpc = liveCharterRpc()
-        if (rpc === undefined) return null
-        try {
-          const res = await rpc.call(COMPANY_CHARTER_RPC_CHANNEL, 'read', { workspacePath }, signal)
-          if (!res.ok) return null
-          return parseCharterBundleResult(res.value)
-        } catch (error) {
-          warnUnlessAbort('company:hq charter-rpc read', error)
-          return null
-        }
-      }
-      const saveCompanyIdentity = async (workspacePath: string, patch: CompanyIdentityPatch): Promise<SaveResult> => {
-        const rpc = liveCharterRpc()
-        if (rpc === undefined) return { ok: false, message: t('hq.charter.err.unavailable') }
-        try {
-          const res = await rpc.call(
-            COMPANY_CHARTER_RPC_CHANNEL,
-            'patch-identity',
-            { workspacePath, ...patch },
-          )
-          if (!res.ok) return { ok: false, message: formatCharterRpcError(t, res.error) }
-          return { ok: true }
-        } catch (error) {
-          warnUnlessAbort('company:hq charter-rpc patch-identity', error)
-          return { ok: false, message: t('hq.charter.err.unavailable') }
-        }
-      }
-      const savePolicyLine = async (workspacePath: string, input: PolicyLineCasPatch): Promise<SaveResult> => {
-        const rpc = liveCharterRpc()
-        if (rpc === undefined) return { ok: false, message: t('hq.charter.err.unavailable') }
-        try {
-          const res = await rpc.call(
-            COMPANY_CHARTER_RPC_CHANNEL,
-            'patch-policy',
-            { workspacePath, ...input },
-          )
-          if (!res.ok) return { ok: false, message: formatCharterRpcError(t, res.error) }
-          return { ok: true }
-        } catch (error) {
-          warnUnlessAbort('company:hq charter-rpc patch-policy', error)
-          return { ok: false, message: t('hq.charter.err.unavailable') }
-        }
-      }
+      const readCharterByWorkspace = (workspacePath: string, signal: AbortSignal): Promise<CharterWorkspaceReadResult | null> =>
+        readCharterViaRpc(liveCharterRpc(), workspacePath, signal)
+      const saveCompanyIdentity = (workspacePath: string, patch: CompanyIdentityPatch): Promise<SaveResult> =>
+        saveCompanyIdentityViaRpc(liveCharterRpc(), workspacePath, patch, t)
+      const savePolicyLine = (workspacePath: string, input: PolicyLineCasPatch): Promise<SaveResult> =>
+        savePolicyLineViaRpc(liveCharterRpc(), workspacePath, input, t)
       const returnToChat = (): void => { scoped.layout.selectPanel(null) }
       const rawPage = scoped.remote.session.page
       const pageHistory = typeof rawPage === 'function'

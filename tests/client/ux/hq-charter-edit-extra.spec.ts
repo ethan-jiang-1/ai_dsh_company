@@ -21,6 +21,7 @@ function props(overrides: Record<string, unknown> = {}) {
     activePolicyLines: [
       { label: 'Cap', detail: '2 units.' },
       { label: 'Complex', detail: 'First line' },
+      { label: 'Legal', detail: 'requires co-sign by cfo and ceo' },
     ],
     activePolicyFileTruncated: false,
     activePolicyItemsTruncated: false,

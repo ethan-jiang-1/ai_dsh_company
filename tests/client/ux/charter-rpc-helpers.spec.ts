@@ -1,12 +1,18 @@
 import { describe, expect, it, vi } from 'vitest'
+import { zh } from '../../../packages/company-pack/src/client/locales.ts'
+import { makeT } from './company-hq-harness.ts'
 import {
   formatCharterRpcError,
   parseCharterBundleResult,
   readClientConnection,
+  readCharterViaRpc,
+  saveCompanyIdentityViaRpc,
+  savePolicyLineViaRpc,
 } from '../../../packages/company-pack/src/client/ux/register-s3-ux.ts'
 
 const t = (key: string, params?: Record<string, string>): string =>
   params?.message === undefined ? key : `${key}:${params.message}`
+const tCompany = makeT(zh)
 
 describe('company-charter RPC client helpers', () => {
   it('localizes every typed error code and keeps a meaningful generic fallback', () => {
@@ -67,5 +73,52 @@ describe('company-charter RPC client helpers', () => {
       companyTruncated: false,
       policyTruncated: false,
     })
+  })
+
+  it('covers unavailable, success, typed failure and transport failure for all three helpers', async () => {
+    const signal = new AbortController().signal
+    expect(await readCharterViaRpc(undefined, '/ws', signal)).toBeNull()
+    expect(await saveCompanyIdentityViaRpc(undefined, '/ws', { company: 'Acme' }, tCompany))
+      .toEqual({ ok: false, message: tCompany('hq.charter.err.unavailable') })
+    expect(await savePolicyLineViaRpc(undefined, '/ws', {
+      label: 'Cap', expectedRawLine: '- **Cap**: 2.', nextDetail: '3.',
+    }, tCompany)).toEqual({ ok: false, message: tCompany('hq.charter.err.unavailable') })
+
+    const okRpc = {
+      call: vi.fn(async (_channel: string, endpoint: string) => endpoint === 'read'
+        ? {
+          ok: true as const,
+          value: { companyRawText: 'company', companyTruncated: false, policyRawText: 'policy', policyTruncated: true },
+        }
+        : { ok: true as const, value: null }),
+    }
+    expect(await readCharterViaRpc(okRpc, '/ws', signal)).toEqual({
+      companyRawText: 'company', companyTruncated: false, policyRawText: 'policy', policyTruncated: true,
+    })
+    expect(await saveCompanyIdentityViaRpc(okRpc, '/ws', { company: 'Acme' }, tCompany)).toEqual({ ok: true })
+    expect(await savePolicyLineViaRpc(okRpc, '/ws', {
+      label: 'Cap', expectedRawLine: '- **Cap**: 2.', nextDetail: '3.',
+    }, tCompany)).toEqual({ ok: true })
+
+    const denied = { call: vi.fn(async () => ({ ok: false as const, error: { code: 'company/forbidden' } })) }
+    expect(await readCharterViaRpc(denied, '/ws', signal)).toBeNull()
+    expect(await saveCompanyIdentityViaRpc(denied, '/ws', { company: 'Acme' }, tCompany))
+      .toEqual({ ok: false, message: tCompany('hq.charter.err.forbidden') })
+    expect(await savePolicyLineViaRpc(denied, '/ws', {
+      label: 'Cap', expectedRawLine: '- **Cap**: 2.', nextDetail: '3.',
+    }, tCompany)).toEqual({ ok: false, message: tCompany('hq.charter.err.forbidden') })
+
+    const failing = { call: vi.fn(async () => { throw new Error('transport down') }) }
+    const spy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    try {
+      expect(await readCharterViaRpc(failing, '/ws', signal)).toBeNull()
+      expect(await saveCompanyIdentityViaRpc(failing, '/ws', { company: 'Acme' }, tCompany))
+        .toEqual({ ok: false, message: tCompany('hq.charter.err.unavailable') })
+      expect(await savePolicyLineViaRpc(failing, '/ws', {
+        label: 'Cap', expectedRawLine: '- **Cap**: 2.', nextDetail: '3.',
+      }, tCompany)).toEqual({ ok: false, message: tCompany('hq.charter.err.unavailable') })
+    } finally {
+      spy.mockRestore()
+    }
   })
 })
