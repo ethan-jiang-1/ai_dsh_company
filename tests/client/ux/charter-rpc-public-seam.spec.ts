@@ -129,6 +129,7 @@ describe('company-charter RPC through the public HQ slot seam', () => {
 
       // Extra main/footer/trailing inject closures and the unavailable-RPC fallback.
       props.selectCompanyScope?.('/ws/scope')
+      props.selectCompanyScope?.('/ws/scope')
       const footer = harness.slotEntries('sidebar.footer.action').find(entry => entry.options.id === COMPANY_HQ_ARCHIVE_PANEL_ID)
       expect(footer?.options.label?.()).toBe(harness.t()('hq.panel.archive'))
       const footerInjected = footer?.inject?.() as { readonly selectArchive?: () => void }

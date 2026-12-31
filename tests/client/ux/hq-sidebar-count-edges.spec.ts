@@ -24,6 +24,8 @@ describe('HqSidebarCount and navigation icons edge states', () => {
     for (const Icon of [CompanyRolesIcon, CompanyCharterIcon]) {
       const html = renderToStaticMarkup(createElement(Icon, { size: 18, active: true } as ComponentProps<typeof Icon>))
       expect(html).toContain('data-company-hq-icon="active"')
+      const idle = renderToStaticMarkup(createElement(Icon, { size: 18, active: false } as ComponentProps<typeof Icon>))
+      expect(idle).toContain('data-company-hq-icon="idle"')
     }
   })
 })
