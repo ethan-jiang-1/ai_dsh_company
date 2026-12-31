@@ -1,4 +1,4 @@
-# Agent Note: 绿线纪律：门禁早失败、同一集合、同树同身份
+# Agent Note: 绿线纪律：门禁早失败、便宜先行、同树同身份
 
 Status: implemented
 
@@ -16,10 +16,10 @@ CI 的 src-lib-mutation 在发布时一起爆。修一次要重跑 8–10 分钟
 
 把「快速迭代不被门禁堵死」写成四条常设纪律（`docs/testing.md` §5）：
 
-1. **绿线纪律**：每个 push 都过 CI；CI 红 = 停线先修，不积压未推 commit；`handoff-green` 只打在 CI 绿的 SHA。
-2. **同一集合 + 便宜先行**：`release --verify` 的硬门禁 = pre-push / CI 同一集合（`REQUIRED_RELEASE_CHECKS`：
-   verify / typecheck / lint / dup / test:checks / coverage:ratchet + 6 条 smoke）；便宜的在前，贵的在后；
-   READY = 可推 = CI 绿。
+1. **绿线纪律**：每个 push 都过 CI；CI 红 = 停线先修，不积压未推 commit。
+2. **硬门禁对齐 + 便宜先行**：`release --verify` 先跑 CI 的无条件硬门禁（verify / typecheck / lint / dup /
+   test:checks），再跑 `coverage:ratchet` 与 6 条 release smoke；pre-push 的 `smoke:fast`、CI 按面的
+   `ui-scene` 仍各自兜底。READY = 这些门全绿。
 3. **同树同身份**：READY 绑 tree；squash / amend message 不改内容 → 不作废；改了内容才重跑。
 4. **门禁红必须给下一步**：输出点名门禁 + 可复制命令；环境依赖（沙箱禁 `ps` 等）必须带可用的回退，否则算测试缺陷。
 

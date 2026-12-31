@@ -92,6 +92,11 @@ export function artifactAlignmentProblems({
 /** `release --verify` 必跑的硬门禁（与 CI/pre-push 同一集合：READY 必须蕴含可推 + CI 绿）。 */
 export const REQUIRED_RELEASE_CHECKS = ['verify', 'typecheck', 'lint', 'dup', 'test:checks', 'test'] as const
 
+/** 同树判据：manifest 的 commit tree 与 HEAD 的 tree 相同（squash / amend message 不改内容）。 */
+export function sameTreeShas(manifestTreeSha: string, headTreeSha: string): boolean {
+  return manifestTreeSha !== '' && manifestTreeSha === headTreeSha
+}
+
 /** `release --verify` 必跑的真入口 smoke。 */
 export const REQUIRED_RELEASE_SMOKES = [
   'release-smoke',

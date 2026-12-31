@@ -62,9 +62,10 @@
 ## 5. 节奏与授权
 
 - 不默认全量：按 §2 选最小证据；CI = 门禁 + 干净环境；pre-push = 免浏览器/免 `DSH_HOME` 安全网（`verify` + `tools/lib/core/asset-lanes.ts`）。
-- **绿线纪律**：每次 push 都过 CI；CI 红 = 停线先修，不积压未推 commit（`handoff-green` 只打在 CI 绿的 SHA）。
-- **同一门禁集合**：pre-push / CI / `release --verify` 的硬门禁同一套（`REQUIRED_RELEASE_CHECKS`）；便宜先行
-  （verify/typecheck/lint/dup → test:checks → coverage:ratchet → 真入口 smoke），READY = 可推 = CI 绿。
+- **绿线纪律**：每次 push 都过 CI；CI 红 = 停线先修，不积压未推 commit。
+- **硬门禁对齐 + 便宜先行**：`release --verify` 先跑 CI 的无条件硬门禁（verify / typecheck / lint / dup /
+  test:checks），再跑 `coverage:ratchet` 与 6 条 release smoke，按耗时升序。pre-push 的 `smoke:fast`、
+  CI 按面的 `ui-scene` 等仍各自兜底，不在 READY 内。**READY = 这些门全绿**（不等于一切门都过）。
 - **同树同身份**：READY 绑 tree；squash / amend message 不作废，改内容才重跑。门禁红必须点名门禁 + 下一步命令；
   环境依赖（如沙箱禁 `ps`）要带可用回退。依据 = [release gate Note](../notes/implemented/process/2027-01-01-release-gates-aligned-and-tree-ready.md) ·
   [绿线 Note](../notes/implemented/process/2027-01-01-green-line-gate-discipline.md)。

@@ -15,10 +15,11 @@ Status: implemented
 
 ## 决定
 
-`release --verify` 收齐 pre-push / CI 的硬门禁并前置：verify → typecheck → lint → dup → test:checks →
-coverage:ratchet → 6 条 smoke；`readinessProblems` 的必需项（`REQUIRED_RELEASE_CHECKS`）同步为这 6 项 + smoke。
+`release --verify` 先跑 CI 的无条件硬门禁（verify → typecheck → lint → dup → test:checks）再跑 coverage:ratchet 与
+6 条 smoke；`readinessProblems` 的必需项同步为 `REQUIRED_RELEASE_CHECKS`（6 项）+ `REQUIRED_RELEASE_SMOKES`（6 项），
+`release.ts` 的命令表用同一清单对账（缺命令即 fail）。pre-push 的 smoke:fast 与 CI 按面的 ui-scene 仍各自兜底，不在 READY 内。
 `--check` / `--stamp` / `--verify` 的 stale 判定新增「同树」：manifest.gitSha 与 HEAD 的 tree 相同（squash / amend message）
-即视为内容未变，`--stamp` 可把 READY 钉到新 HEAD；docs-only 判据保留。`--verify --allow-stale-manifest` 仍只放 docs/test 改动。
+即视为内容未变，`--stamp` 可把 READY 钉到新 HEAD；docs-only 判据保留。`--verify --allow-stale-manifest` 是显式逃生（跳过 gitSha 判定）。
 
 ## 备选方案
 
@@ -29,12 +30,12 @@ coverage:ratchet → 6 条 smoke；`readinessProblems` 的必需项（`REQUIRED_
 
 ## 后果
 
-READY 现在蕴含 pre-push / CI 的硬门禁（同一集合，便宜的先跑），不会 READY 了还被 lint/dup 拦；
+READY 现在蕴含 CI 的无条件硬门禁（便宜的先跑），不会 READY 了还被 lint/dup 拦；
 同树提交不再作废 READY。代价：`release --verify` 变长（+typecheck、lint、dup、test:checks），
 「同树」让 commit sha 不再是唯一身份。`vendor/dsh` 零改动。
 
 ## 验证
 
-- `tests/repo/release/docs-only.spec.ts`：缺 `typecheck` / `lint` / `dup` / `test:checks` 任一即 `readinessProblems` 报缺发布前检查。
+- `tests/repo/release/docs-only.spec.ts`：缺 `typecheck` / `lint` / `dup` / `test:checks` 任一即 `readinessProblems` 报缺发布前检查；`sameTreeShas` 相等放行、不等拒绝。
+- `pnpm release --verify`：命令表缺 `REQUIRED_RELEASE_*` 任一项即 fail（`release.ts` 的对账守卫）。
 - `pnpm release --check --allow-pre-publish-index`：同树 commit（`git commit --allow-empty`）后仍 READY，改内容的提交红。
-- `pnpm release --verify`：新门禁按序跑；`pnpm dup` 红→绿、`tests/checks/src-lib-mutation.test.ts` 的 mutant 依赖解析（node_modules 链接）在 CI 布局可解。

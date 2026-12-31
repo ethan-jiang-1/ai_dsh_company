@@ -46,7 +46,7 @@ pnpm release --stamp
 pnpm release --check --allow-pre-publish-index
 ```
 
-- `release --check` 是点态：只对 `--stamp` 的 commit 成立；之后提交变红是设计（[release.md](../contracts/release.md) §版本纪律）。
+- `release --check` 是点态：只对 `--stamp` 的 tree 成立；同树 commit / docs-only 仍放行，之后改内容的提交变红是设计（[release.md](../contracts/release.md) §版本纪律）。
 - 若包源码领先 `_dist`（比对 `_dist/release-manifest.json` 的 gitSha）：`release --check` 红是 release-gated；先 `--bump patch` + `--prepare/--verify` 再谈 READY。
 - `market-index.staged.json` 是未发布哨兵，不是失败；不要为了变绿删它。
 

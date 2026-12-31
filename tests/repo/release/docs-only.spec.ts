@@ -13,7 +13,7 @@ import {
 // 负例留证 2026-11-19：`--stamp` 不比 dirty/checks，`--check` 比——同一棵树两入口结论不同（BUG-282）。
 
 import { renderInstallManual } from '../../../tools/lib/release/install-manual.ts'
-import { artifactAlignmentProblems, manualProductProblem, readinessProblems } from '../../../tools/lib/release/readiness.ts'
+import { artifactAlignmentProblems, manualProductProblem, readinessProblems, sameTreeShas } from '../../../tools/lib/release/readiness.ts'
 
 /**
  * release docs-only 边界与就绪判据（2026-11-19，BUG-280/281/282）。
@@ -148,15 +148,27 @@ describe('就绪判据（BUG-282）', () => {
     expect(code.match(/artifactAlignmentProblems\(/g)?.length).toBe(1) // verify 的入口前置
     expect(code).not.toContain('manifest.dirty !== false')
     expect(code).not.toContain('checks.verify !== ')
-    // 同树 commit（squash / amend message）不作废 READY：stamp/check/verify 都走同一 helper。
-    expect(code).toContain('sameTreeSince(')
-    expect(code).toContain('commitDeltaProblem(')
+    // 同树 commit（squash / amend message）不作废 READY：定义 + 三入口接线（stamp/check/verify）都要在。
+    expect(code.match(/sameTreeSince\(/g)?.length ?? 0).toBeGreaterThan(1)
+    expect(code.match(/commitDeltaProblem\(/g)?.length ?? 0).toBeGreaterThan(1)
+    // 门禁清单唯一源：release.ts 必须消费 REQUIRED_RELEASE_* 做命令表对账（防 readiness/verify 漂移）。
+    expect(code).toContain('REQUIRED_RELEASE_CHECKS')
+    expect(code).toContain('REQUIRED_RELEASE_SMOKES')
   })
 
-  it('READY 还要求 pre-push/CI 的硬门禁在 checks 里（缺任一项即红）', () => {
+  it('同树判据：tree 相等才放行（squash / amend message 不改内容）', () => {
+    expect(sameTreeShas('abc', 'abc')).toBe(true)
+    expect(sameTreeShas('abc', 'def')).toBe(false)
+    expect(sameTreeShas('', '')).toBe(false)
+  })
+
+  it('READY 还要求 CI 无条件硬门禁在 checks 里（缺任一项即红）', () => {
     for (const key of ['typecheck', 'lint', 'dup', 'test:checks']) {
       const broken = { ...manifest, checks: { ...manifest.checks, [key]: 'missing' } }
-      expect(readinessProblems({ manifest: broken, ...expected }).join()).toContain(key)
+      expect(readinessProblems({ manifest: broken, ...expected }).join()).toContain(`缺发布前检查通过：${key}`)
+      const removed = Object.fromEntries(Object.entries(manifest.checks).filter(([k]) => k !== key))
+      expect(readinessProblems({ manifest: { ...manifest, checks: removed }, ...expected }).join())
+        .toContain(`缺发布前检查通过：${key}`)
     }
   })
 })

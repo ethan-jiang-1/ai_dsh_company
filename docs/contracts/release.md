@@ -122,10 +122,11 @@ cwd 会自动迁移。
 - 发布前必跑：`pnpm verify` + `pnpm test`（迭代环）+ `pnpm release --check`（dist 与源码指纹；
   **`verify` 绿 ≠ 可发布**）+ `release-smoke`（认证档）+ `channel-matrix-smoke --channel all`
   （真实 npm 通道）；preset/内容改动另跑 `preset-smoke`。
-- `release --verify` 的硬门禁 = pre-push / CI 的同一集合（verify / typecheck / lint / dup / test:checks /
-  coverage:ratchet + 6 条 smoke），按耗时升序前置；**READY 即表示可推、可过 CI**。
-- `release --check` 的 READY 为**点态**：只对 `--stamp` 的 tree 成立；同树 commit（squash / 改提交信息）仍成立，
-  改内容的后续提交会使其变红。READY 行与 commit SHA 记在发布 manifest/回执（Note 只留指针）。
+- `release --verify` 先跑 CI 的无条件硬门禁（verify / typecheck / lint / dup / test:checks），再跑
+  `coverage:ratchet` 与 6 条 release smoke，按耗时升序；**READY = 这些门全绿**（pre-push 的 `smoke:fast`、
+  CI 按面的 `ui-scene` 等另算，不在其内）。
+- `release --check` 的 READY 为**点态**：只对 `--stamp` 的 tree 成立；同树 commit（squash / 改提交信息）仍成立；
+  之后改内容的提交变红是设计（docs-only 仍放行）。READY 行与 commit SHA 记在发布 manifest/回执（Note 只留指针）。
 - **READY ≠ 索引可托管**：根 `market-index.json` 是发布前预览；`market-index.staged.json` 在场时
   默认 `release --check` 直接拒绝 READY。发布前要拿 READY，必须显式
   `--allow-pre-publish-index` 确认“不会托管”；发布后 `npm publish`、删 staged，再跑

@@ -26,7 +26,14 @@ import { expectedTag } from '../lib/core/pin.ts'
 import { unknownText } from '../lib/core/window-contract.ts'
 import { docsOnlyOutputProblem } from '../lib/release/docs-only.ts'
 import { updateStagedMarketIndex } from '../lib/release/market-index.ts'
-import { artifactAlignmentProblems, manualProductProblem, readinessProblems } from '../lib/release/readiness.ts'
+import {
+  REQUIRED_RELEASE_CHECKS,
+  REQUIRED_RELEASE_SMOKES,
+  artifactAlignmentProblems,
+  manualProductProblem,
+  readinessProblems,
+  sameTreeShas,
+} from '../lib/release/readiness.ts'
 
 interface PackPkgShape {
   version: string
@@ -101,8 +108,10 @@ exitOnUnknownFlags(args, {
  */
 function sameTreeSince(sha: string): boolean {
   try {
-    return capture('git', ['rev-parse', `${sha}^{tree}`]).trim()
-      === capture('git', ['rev-parse', 'HEAD^{tree}']).trim()
+    return sameTreeShas(
+      capture('git', ['rev-parse', `${sha}^{tree}`]).trim(),
+      capture('git', ['rev-parse', 'HEAD^{tree}']).trim(),
+    )
   } catch {
     return false
   }
@@ -432,6 +441,13 @@ function verify(): void {
     // 用仓库源码面 loader（tsx）跑，别让一条静默红冒充发布验收。
     ['present-catalog-smoke', [process.execPath, ['--import', 'tsx/esm', 'checks/lanes/present-catalog.e2e.ts'], false]],
   ]
+  // 门禁清单唯一源 = REQUIRED_RELEASE_*（readiness）；命令表必须逐项覆盖，防「加了要求没加命令」的静默漂移。
+  const requiredCommandNames: readonly string[] = [...REQUIRED_RELEASE_CHECKS, ...REQUIRED_RELEASE_SMOKES]
+  const commandNames = new Set(commands.map(([name]) => name))
+  const missingCommands = requiredCommandNames.filter(name => !commandNames.has(name))
+  if (missingCommands.length > 0) {
+    fail(`release --verify 命令表缺硬门禁：${missingCommands.join(', ')}（唯一清单 = REQUIRED_RELEASE_CHECKS / REQUIRED_RELEASE_SMOKES）`)
+  }
   const checks: Record<string, string> = {}
   for (const [name, [command, argv, needsEnv]] of commands) {
     console.log(`\n── ${name} ──`)

@@ -6,7 +6,7 @@
 
 ## 0 先决
 
-- 工作树干净；`pnpm release --check` 已 `READY`（manifest `gitSha=HEAD`、`dirty=false`、tgz/手册 sha 一致）。
+- 工作树干净；`pnpm release --check` 已 `READY`（manifest 与 HEAD 同树、`dirty=false`、tgz/手册 sha 一致）。
 - 发布人持有 npm 账号/令牌，且对包名 `dsh-company-pack` 有发布权（unscoped 名首次 publish 即占名；
   若已被他人占用，先改 scope/名再走首次发布，改名会破坏行 name）。
 - vendor 已按 [bootstrap](./bootstrap.md) 构建：市场 generator 与校验器住在 vendor 内。
