@@ -368,6 +368,17 @@ describe('per-module recurrence baseline', () => {
 
   it('fails closed on malformed baseline shapes', () => {
     expect(validateRecurrenceBaseline(null).length).toBeGreaterThan(0)
+    expect(validateRecurrenceBaseline([]).length).toBeGreaterThan(0)
     expect(validateRecurrenceBaseline({ ...baseline, modules: { 'bad.ts': 2 } })).toContainEqual(expect.stringContaining('bad.ts'))
+    expect(validateRecurrenceBaseline({ ...baseline, version: 2 })).toContainEqual(expect.stringContaining('version must be 1'))
+    expect(validateRecurrenceBaseline({ ...baseline, asOf: 20261231 })).toContainEqual(expect.stringContaining('asOf must be'))
+    expect(validateRecurrenceBaseline({ ...baseline, asOf: 'not-a-date' })).toContainEqual(expect.stringContaining('asOf must be'))
+    expect(validateRecurrenceBaseline({ ...baseline, windowDays: '30' })).toContainEqual(expect.stringContaining('windowDays must be'))
+    expect(validateRecurrenceBaseline({ ...baseline, windowDays: 0 })).toContainEqual(expect.stringContaining('windowDays must be'))
+    expect(validateRecurrenceBaseline({ ...baseline, recurrenceThreshold: 4 })).toContainEqual(expect.stringContaining('recurrenceThreshold must be 3'))
+    expect(validateRecurrenceBaseline({ ...baseline, modules: null })).toContainEqual(expect.stringContaining('modules must be an object'))
+    expect(validateRecurrenceBaseline({ ...baseline, modules: [] })).toContainEqual(expect.stringContaining('modules must be an object'))
+    expect(validateRecurrenceBaseline({ ...baseline, modules: { '': 4 } })).toContainEqual(expect.stringContaining('module key must not be empty'))
+    expect(validateRecurrenceBaseline({ ...baseline, modules: { 'bad.ts': '4' } })).toContainEqual(expect.stringContaining('bad.ts'))
   })
 })

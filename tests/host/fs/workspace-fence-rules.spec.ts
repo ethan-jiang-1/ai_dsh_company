@@ -182,7 +182,11 @@ describe('公司角色的工作区读围栏（判据）', () => {
     }
     expect(isFenceClassifiedTool('lsp')).toBe(false)
     expect(isFenceClassifiedTool('terminal_send')).toBe(false)
+    expect(isFenceClassifiedTool('')).toBe(false)
     expect(isFenceClassifiedTool('read')).toBe(true)
+    expect(isFenceClassifiedTool('apply_patch')).toBe(true)
+    expect(isFenceClassifiedTool('present')).toBe(true)
+    expect(isFenceClassifiedTool('mcp__playwright-mcp__browser_evaluate')).toBe(true)
     expect(isFenceClassifiedTool('web_fetch')).toBe(true)
   })
 
