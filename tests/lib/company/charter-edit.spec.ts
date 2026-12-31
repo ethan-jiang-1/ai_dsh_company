@@ -63,6 +63,13 @@ describe('charter-edit · 极窄标量替换与单行 CAS 红线写回', () => {
     expect(patchPolicyLineCas(duplicate, {
       label: 'Cap', expectedRawLine: '- **Cap**: 3 units.', nextDetail: '9 units.',
     })).toEqual({ ok: false, code: 'ambiguous' })
+    expect(patchPolicyLineCas('- plain bullet', {
+      label: 'Plain', expectedRawLine: '- plain bullet', nextDetail: '9 units.',
+    })).toEqual({ ok: false, code: 'invalid-input' })
+    expect(patchPolicyLineCas('- **：** detail', {
+      label: 'Empty', expectedRawLine: '- **：** detail', nextDetail: '9 units.',
+    })).toEqual({ ok: false, code: 'invalid-input' })
+    expect(extractPolicyRawLines('plain prose without a policy key')).toEqual({})
   })
 
   it('preserves CRLF line endings and inserts missing identity fields inside frontmatter', () => {

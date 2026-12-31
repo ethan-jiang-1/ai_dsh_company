@@ -115,6 +115,7 @@ describe('host charter-rpc · 零会话按盘直读与极窄 CAS 写回安全矩
       nextDetail: '3 projects.',
     })).toMatchObject({ ok: false, code: 'ambiguous' })
     rmSync(join(ws, '.dsh-company/kb/policy-lines.md'))
+    expect(readCharterBundle(ws)).toMatchObject({ policyRawText: null, policyTruncated: false })
     expect(writePolicyLineCas(ws, {
       label: 'Missing', expectedRawLine: '- **Missing**: 1.', nextDetail: '2.',
     })).toMatchObject({ ok: false, code: 'unreadable' })
