@@ -188,6 +188,11 @@ describe('公司角色的工作区读围栏（判据）', () => {
     expect(isFenceClassifiedTool('present')).toBe(true)
     expect(isFenceClassifiedTool('mcp__playwright-mcp__browser_evaluate')).toBe(true)
     expect(isFenceClassifiedTool('web_fetch')).toBe(true)
+    for (const tool of [
+      'exit_plan_mode', 'session_send_message', 'load_workspace_dependencies', 'plugin_manager',
+      'list_mcp_resources', 'list_mcp_resource_templates', 'read_mcp_resource',
+      'workflow', 'workflow_runs',
+    ]) expect(isFenceClassifiedTool(tool), tool).toBe(true)
   })
 
   it('fencedPathsOf 收集工具的全部路径别名键（防多键短路遮蔽）', () => {

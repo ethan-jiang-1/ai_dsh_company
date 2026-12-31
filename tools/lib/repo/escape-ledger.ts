@@ -531,6 +531,7 @@ export function computeEscapeRateLedger({
   totalCommits,
   windowDays = 30,
   sinceDate = null,
+  untilDate = null,
   recurrenceThreshold = 3,
   structuralDebtLimit = 10,
   typeEscapeInventory = null,
@@ -539,6 +540,7 @@ export function computeEscapeRateLedger({
   totalCommits: number
   windowDays?: number
   sinceDate?: string | null
+  untilDate?: string | null
   recurrenceThreshold?: number
   structuralDebtLimit?: number
   typeEscapeInventory?: TypeEscapeInventorySnapshot | null
@@ -557,7 +559,8 @@ export function computeEscapeRateLedger({
 
   for (const bug of bugs) {
     if (bug.date === null) undatedBugs += 1
-    const inWindow = sinceDate === null || bug.date === null || bug.date >= sinceDate
+    const inWindow = (sinceDate === null || bug.date === null || bug.date >= sinceDate)
+      && (untilDate === null || bug.date === null || bug.date <= untilDate)
     if (!inWindow) continue
     inWindowBugs += 1
     if (bug.pool === 'fixed') fixedInWindow += 1

@@ -49,6 +49,8 @@ const FENCED_TOOL_KEYS: Readonly<Record<string, readonly ('file_path' | 'path' |
  */
 const KNOWN_NO_FILE_TOOL_NAMES: ReadonlySet<string> = new Set([
   'web_search', 'web_fetch',
+  'exit_plan_mode', 'session_send_message', 'load_workspace_dependencies', 'plugin_manager',
+  'list_mcp_resources', 'list_mcp_resource_templates', 'read_mcp_resource',
   'schedule_create', 'schedule_list', 'schedule_view', 'schedule_edit',
   'ask_user_question', 'skill', 'todo_write',
   'job_output', 'job_list', 'job_kill',

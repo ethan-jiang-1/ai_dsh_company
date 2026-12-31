@@ -342,7 +342,7 @@ async function main(): Promise<void> {
   }
   const EXPECTED_SKIPS = new Set(['dist-freshness', 'pack-closure'])
   // ── 警告通道（warn，2026-12-09）────────────────────────────────────────────────────
-  // 为什么：判据写在各门禁 PASS 行里的 ⚠ 会被 58 行 PASS 淹掉——2026-12-09 L1 接手体检实测：
+  // 为什么：判据写在各门禁 PASS 行里的 ⚠ 会被 56 行 PASS 淹掉——2026-12-09 L1 接手体检实测：
   //   同一棵树上 `verify: ALL PASS` 与 `release --check` 红同时成立，读者只看见前者，
   //   于是「verify 全绿」被读成「可以发版」。
   // 语义：warn = 门禁自身自洽，但**交付/环境面还有待办**（如 `_dist` 落后源码）。它不是通过，

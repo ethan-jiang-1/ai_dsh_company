@@ -40,6 +40,12 @@ const WEB_APP_PATCH_FILE = join(ROOT, 'vendor/dsh/packages/bundle/web-app/cordis
 const PACKAGE_TOOLS: Readonly<Record<string, readonly string[]>> = {
   '@deepseek-ai/dsh-tool-fs-search': ['glob', 'grep'],
   '@deepseek-ai/dsh-tool-web': ['web_search', 'web_fetch'],
+  '@deepseek-ai/dsh-tool-workflow': ['workflow', 'workflow_runs'],
+  '@deepseek-ai/dsh-plan-mode': ['exit_plan_mode'],
+  '@deepseek-ai/dsh-tool-session-control': ['session_send_message'],
+  '@deepseek-ai/dsh-tool-workspace-dependencies': ['load_workspace_dependencies'],
+  '@deepseek-ai/dsh-mcp-resources': ['list_mcp_resources', 'list_mcp_resource_templates', 'read_mcp_resource'],
+  '@deepseek-ai/dsh-plugin-manager/tools': ['plugin_manager'],
   '@deepseek-ai/dsh-tool-bash': ['bash'],
   '@deepseek-ai/dsh-tool-session-query': [
     'session_search',

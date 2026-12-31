@@ -97,7 +97,7 @@ type CharterRpcErrorKey =
   | 'hq.charter.err.generic'
 
 /** Localize a `/company-charter` RPC failure by its typed error code (generic message fallback). */
-export function formatCharterRpcError(
+function formatCharterRpcError(
   t: (key: CharterRpcErrorKey, params?: Record<string, string>) => string,
   error: { readonly code?: unknown; readonly message?: unknown },
 ): string {
@@ -126,7 +126,7 @@ export function formatCharterRpcError(
 }
 
 /** Resolve a live client RPC call surface from a Cordis context without taking a hard dependency. */
-export function readClientConnection(carrier: unknown): ClientConnectionRpcLike | undefined {
+function readClientConnection(carrier: unknown): ClientConnectionRpcLike | undefined {
   if (typeof carrier !== 'object' || carrier === null) return undefined
   const getter: unknown = Reflect.get(carrier, 'get')
   if (typeof getter !== 'function') return undefined
@@ -145,7 +145,7 @@ export function readClientConnection(carrier: unknown): ClientConnectionRpcLike 
 }
 
 /** Narrow an untyped RPC read result into the four-field charter bundle shape. */
-export function parseCharterBundleResult(raw: unknown): CharterWorkspaceReadResult | null {
+function parseCharterBundleResult(raw: unknown): CharterWorkspaceReadResult | null {
   if (typeof raw !== 'object' || raw === null) return null
   const companyRawText: unknown = Reflect.get(raw, 'companyRawText')
   const policyRawText: unknown = Reflect.get(raw, 'policyRawText')
@@ -162,7 +162,7 @@ export function parseCharterBundleResult(raw: unknown): CharterWorkspaceReadResu
 type ClientRpcSurface = NonNullable<ClientConnectionRpcLike['rpc']>
 
 /** Read the zero-session charter bundle through the host RPC; every transport failure is unavailable. */
-export async function readCharterViaRpc(
+async function readCharterViaRpc(
   rpc: ClientRpcSurface | undefined,
   workspacePath: string,
   signal: AbortSignal,
@@ -178,7 +178,7 @@ export async function readCharterViaRpc(
 }
 
 /** Save identity fields through the narrow host RPC and localize typed failures. */
-export async function saveCompanyIdentityViaRpc(
+async function saveCompanyIdentityViaRpc(
   rpc: ClientRpcSurface | undefined,
   workspacePath: string,
   patch: CompanyIdentityPatch,
@@ -195,7 +195,7 @@ export async function saveCompanyIdentityViaRpc(
 }
 
 /** Save one top-level policy line through the narrow host RPC and localize typed failures. */
-export async function savePolicyLineViaRpc(
+async function savePolicyLineViaRpc(
   rpc: ClientRpcSurface | undefined,
   workspacePath: string,
   input: PolicyLineCasPatch,

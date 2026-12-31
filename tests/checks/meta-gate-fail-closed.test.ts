@@ -233,7 +233,7 @@ describe('meta-gate fail-closed probes', () => {
 })
 
 describe('BUG-1171/1172/1173/1174/1180 meta fail-closed matrix', () => {
-  it('BUG-1171：目录派生全部 58 道门禁在裸空根（git init 空提交）上严禁纯 PASS 假绿', async () => {
+  it('BUG-1171：目录派生全部 56 道门禁在裸空根（git init 空提交）上严禁纯 PASS 假绿', async () => {
     const gateFiles = readdirSync(join(ROOT, 'checks/gates'))
       .filter(name => name.endsWith('.ts') && !name.endsWith('.d.ts'))
       .sort()

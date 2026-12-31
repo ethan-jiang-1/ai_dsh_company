@@ -175,9 +175,14 @@ if (selfTest) {
 }
 
 const sinceDate = computeInclusiveSinceDate(asOfMs ?? Date.now(), windowDays)
+const asOfDate = asOfMs === undefined ? null : new Date(asOfMs).toISOString().slice(0, 10)
 const commitLines = execFileSync(
   'git',
-  ['log', '--no-merges', `--since=${sinceDate}T00:00:00Z`, '--format=%h %s'],
+  [
+    'log', '--no-merges', `--since=${sinceDate}T00:00:00Z`,
+    ...(asOfDate === null ? [] : [`--until=${asOfDate}T23:59:59Z`]),
+    '--format=%h %s',
+  ],
   { cwd: ROOT, encoding: 'utf8' },
 ).trim().split('\n').filter(Boolean)
 
@@ -201,6 +206,7 @@ const ledger = computeEscapeRateLedger({
   totalCommits,
   windowDays,
   sinceDate,
+  untilDate: asOfDate,
   typeEscapeInventory,
 })
 
@@ -221,7 +227,8 @@ const guardSites = (bugId: string): string[] => {
   return [...(guards.get(id) ?? []), ...(graduationByBug.get(id) ?? [])]
 }
 // 只算真已修卡（上面的 filter 已排除撤回卡）；窗口口径 = 开卡日期（`opened`）。
-const windowFixed = bugs.filter(bug => bug.pool === 'fixed' && typeof bug.date === 'string' && bug.date >= sinceDate)
+const windowFixed = bugs.filter(bug => bug.pool === 'fixed' && typeof bug.date === 'string' && bug.date >= sinceDate
+  && (asOfDate === null || bug.date <= asOfDate))
 const windowGuarded = windowFixed.filter(bug => guardSites(bug.bugId).length > 0)
 const guardAssets = new Set(windowFixed.flatMap(bug => guardSites(bug.bugId).map(site => site.replace(/:\d+$/, ''))))
 const guardCoverage = {
@@ -243,7 +250,7 @@ else {
   )
   console.log(
     'audit-semantics: numerator counts cards by opened date (discovery rate, mixing newly introduced defects and hunted latent backlog); '
-    + `denominator excludes merges (--no-merges) over inclusive window [${sinceDate}..today]; `
+    + `denominator excludes merges (--no-merges) over inclusive window [${sinceDate}..${asOfDate ?? 'today'}]; `
     + 'use structural-debt-top (multi-wave distinct dates) to prioritize architectural deepening',
   )
 }

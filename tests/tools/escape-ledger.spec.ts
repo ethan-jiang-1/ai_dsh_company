@@ -382,3 +382,16 @@ describe('per-module recurrence baseline', () => {
     expect(validateRecurrenceBaseline({ ...baseline, modules: { 'bad.ts': '4' } })).toContainEqual(expect.stringContaining('bad.ts'))
   })
 })
+
+describe('as-of upper bound', () => {
+  it('excludes bugs dated after the as-of day', () => {
+    const ledger = computeEscapeRateLedger({
+      bugs: [
+        { bugId: 'BUG-1', pool: 'fixed', date: '2026-12-01', classId: 1, classLabel: 'Logic' },
+        { bugId: 'BUG-2', pool: 'fixed', date: '2027-01-15', classId: 1, classLabel: 'Logic' },
+      ],
+      totalCommits: 2, sinceDate: '2026-12-01', untilDate: '2026-12-31',
+    })
+    expect(ledger.inWindowBugs).toBe(1)
+  })
+})
