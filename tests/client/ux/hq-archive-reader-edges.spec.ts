@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { HqArchiveReader } from '../../../packages/company-pack/src/client/ux/hq-archive-reader.tsx'
+import { createDeliverablesFocusStore } from '../../../packages/company-pack/src/client/contract/deliverables-focus-store.ts'
 import { zh } from '../../../packages/company-pack/src/client/locales.ts'
 import { makeT } from './company-hq-harness.ts'
 
@@ -168,6 +169,28 @@ describe('HqArchiveReader edge interactions', () => {
     })
     await flush()
     expect(host.querySelector('[data-hq-reader-citation="cfo.md"]')).not.toBeNull()
+    await act(async () => { root.unmount() })
+  })
+
+  it('honors a deliverables focus target once and consumes it', async () => {
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    const focus = createDeliverablesFocusStore()
+    focus.publish('.dsh-company/deliverables/2026-12-30-launch-plan/final.md')
+    await act(async () => {
+      root.render(createElement(HqArchiveReader, {
+        t, sessionId: sid, mode: 'deliverables', onModeChange: vi.fn(),
+        readCatalog: vi.fn(async () => ({ ok: true as const, text: catalogText, eof: true })),
+        readLedger: vi.fn(async () => ({ ok: true as const, text: ledgerText, eof: true })),
+        readMotionFinalFull: vi.fn(async () => ({ ok: true as const, text: finalMd, eof: true })),
+        deliverablesFocusStore: focus,
+        openFinal: vi.fn(),
+      }))
+    })
+    await flush()
+    expect(focus.get()).toBeNull()
+    expect(host.textContent).toContain('Launch Plan Dossier')
     await act(async () => { root.unmount() })
   })
 })

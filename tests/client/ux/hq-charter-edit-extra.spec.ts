@@ -2,7 +2,7 @@
 import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { HqCharterAndPolicyCards } from '../../../packages/company-pack/src/client/ux/hq-governance-sections.tsx'
+import { HqCharterAndPolicyCards, HqSourcePreviewDrawer } from '../../../packages/company-pack/src/client/ux/hq-governance-sections.tsx'
 import { zh } from '../../../packages/company-pack/src/client/locales.ts'
 import { makeT } from './company-hq-harness.ts'
 
@@ -110,6 +110,22 @@ describe('HQ charter inline-edit edge paths', () => {
       })))
     })
     expect(host.querySelector('[data-hq-charter-edit-company]')).not.toBeNull()
+    await act(async () => { root.unmount() })
+  })
+
+  it('closes the source preview drawer only on backdrop press and supports the empty state', async () => {
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    const onClose = vi.fn()
+    await act(async () => {
+      root.render(createElement(HqSourcePreviewDrawer, {
+        t, kind: 'company', text: null, sessionId: undefined, onClose,
+      }))
+    })
+    expect(host.querySelector('[data-hq-source-drawer="company"]')).not.toBeNull()
+    await act(async () => { (host.querySelector('[data-hq-source-drawer]') as HTMLElement).click() })
+    expect(onClose).toHaveBeenCalledTimes(1)
     await act(async () => { root.unmount() })
   })
 })
