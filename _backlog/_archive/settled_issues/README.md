@@ -1,11 +1,12 @@
 # settled_issues/ · 已有结论的问题（L0 热池）
 
-从 [`../../issues/`](../../issues/README.md) 迁入；结论与下游去向写在卡片顶部的 `> **结论/去向**` 块。本页独占本目录 L0 活卡索引（共 84 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- <stem>`。归档总枢见 [`../README.md`](../README.md)。
+从 [`../../issues/`](../../issues/README.md) 迁入；结论与下游去向写在卡片顶部的 `> **结论/去向**` 块。本页独占本目录 L0 活卡索引（共 85 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- <stem>`。归档总枢见 [`../README.md`](../README.md)。
 
 ## L0 热池清单（按日期倒序）
 
 | 日期 | 结论卡 | 状态 | 标题 |
 |---|---|---|---|
+| 2027-01-01 | [2027-01-01-release-gates-do-not-block-iteration](2027-01-01-release-gates-do-not-block-iteration.md) | 已结 | 推敲：发布门禁不要堵住迭代——硬门禁对齐、便宜先行、同树同身份、绿线纪律 |
 | 2026-12-31 | [2026-12-31-hq-document-roundtrip-contract](2026-12-31-hq-document-roundtrip-contract.md) | 已结 | 推敲：公司与红线的读—改—写往返契约：可逆编辑、显式清空与样例退场 |
 | 2026-12-31 | [2026-12-31-hq-loading-state-honesty](2026-12-31-hq-loading-state-honesty.md) | 已结 | 推敲：HQ 首批加载不得把「尚未读到」说成 0 待拍板 / 0 项推进中 |
 | 2026-12-31 | [2026-12-31-hq-source-drawer-focus-contract](2026-12-31-hq-source-drawer-focus-contract.md) | 已结 | 推敲：源文件预览抽屉必须继承对话框焦点合约 |

@@ -1,13 +1,13 @@
 ---
-status: 待落地
+status: 已结
 opened: 2027-01-01
 ---
 
 # 推敲：发布门禁不要堵住迭代——硬门禁对齐、便宜先行、同树同身份、绿线纪律
 
-> 立卡：2027-01-01 ｜ 状态：待落地 ｜ 类型：Task ｜ 毕业：做 ｜ 可关闭：否
+> 立卡：2027-01-01 ｜ 状态：已结 ｜ 类型：Task ｜ 毕业：做 ｜ 可关闭：是 ｜ 审查：agent (Standards+Spec)
 >
-> **结论/去向**：note — [2027-01-01-release-gates-aligned-and-tree-ready.md](../../notes/implemented/process/2027-01-01-release-gates-aligned-and-tree-ready.md)
+> **结论/去向**：note — [2027-01-01-release-gates-aligned-and-tree-ready.md](../../../notes/implemented/process/2027-01-01-release-gates-aligned-and-tree-ready.md)
 
 **问题与期望结果：** 0.15.0 的 release 花了约 45 分钟：`release --verify` 的硬门禁集合不含 pre-push / CI 的 typecheck、lint、dup、test:checks，READY 打出来之后 push 仍被拦；修完 READY 作废又要重跑 8–10 分钟的 verify；同树 squash/amend 也作废 READY；25 个未 push 的 commit 让门禁第一次在发布时跑。期望：发布是 checkpoint 不是补债，READY 覆盖 CI 的无条件硬门禁，不再出现 READY 后还被 lint/dup 拦；失败早发现、便宜先跑、同内容同身份。
 
@@ -19,7 +19,7 @@ opened: 2027-01-01
 
 ## 范围与排除项
 
-- **范围**：[`tools/release/release.ts`](../../tools/release/release.ts)、[`tools/lib/release/readiness.ts`](../../tools/lib/release/readiness.ts)、[`tests/repo/release/docs-only.spec.ts`](../../tests/repo/release/docs-only.spec.ts)、[`docs/testing.md`](../../docs/testing.md)、[`docs/contracts/release.md`](../../docs/contracts/release.md)、[`docs/guides/release-runbook.md`](../../docs/guides/release-runbook.md)、两篇 Note、`packages/company-pack/src/client/**` 的 dup 去重、`tests/checks/**` 的 CI 红修复。
+- **范围**：[`tools/release/release.ts`](../../../tools/release/release.ts)、[`tools/lib/release/readiness.ts`](../../../tools/lib/release/readiness.ts)、[`tests/repo/release/docs-only.spec.ts`](../../../tests/repo/release/docs-only.spec.ts)、[`docs/testing.md`](../../../docs/testing.md)、[`docs/contracts/release.md`](../../../docs/contracts/release.md)、[`docs/guides/release-runbook.md`](../../../docs/guides/release-runbook.md)、两篇 Note、`packages/company-pack/src/client/**` 的 dup 去重、`tests/checks/**` 的 CI 红修复。 `tests/host/fs/safe-file.spec.ts`、`tests/host/delegation/compliance-guards.spec.ts`（Linux 覆盖补测）。
 - **排除项**：不改 `vendor/dsh/`；不改 `coverage-baseline.json` 基线（补测后仍守旧基线）；不删门禁。
 
 ## 已知与未决
@@ -60,5 +60,6 @@ opened: 2027-01-01
 
 ## 落地证据
 
-- 改了哪些系统面：`tools/release/release.ts`、`tools/lib/release/readiness.ts`、`tests/repo/release/docs-only.spec.ts`、`docs/testing.md`、`docs/contracts/release.md`、`docs/guides/release-runbook.md`、`docs/guides/repo-handoff.md`、`docs/guides/publish-handoff.md`、`notes/implemented/process/2027-01-01-release-gates-aligned-and-tree-ready.md`、`notes/implemented/process/2027-01-01-green-line-gate-discipline.md`、`packages/company-pack/src/client/**`（dup 去重）、`tests/checks/dev-instance-and-probe.test.ts`、`tests/checks/src-lib-mutation.test.ts`。
-- 实跑命令与结果：`pnpm release --verify`（12 项 pass）、`pnpm release --check --allow-pre-publish-index`（READY 0.15.0）、`pnpm dup`（0 clone）、CI 全量绿（见收尾提交）。
+- 改了哪些系统面：`tools/release/release.ts`、`tools/lib/release/readiness.ts`、`tests/repo/release/docs-only.spec.ts`、`docs/testing.md`、`docs/contracts/release.md`、`docs/guides/release-runbook.md`、`docs/guides/repo-handoff.md`、`docs/guides/publish-handoff.md`、`notes/implemented/process/2027-01-01-release-gates-aligned-and-tree-ready.md`、`notes/implemented/process/2027-01-01-green-line-gate-discipline.md`、`packages/company-pack/src/client/**`（dup 去重）、`tests/checks/dev-instance-and-probe.test.ts`、`tests/checks/src-lib-mutation.test.ts`。 `tests/host/fs/safe-file.spec.ts`、`tests/host/delegation/compliance-guards.spec.ts`。
+- 实跑命令与结果：`pnpm release --verify`（12 项 pass）、`pnpm release --check --allow-pre-publish-index`（READY 0.15.0）、`pnpm dup`（0 clone）、CI 全量绿（789c6781，run 53025459807）。
+- 提交：74af504c（门禁对齐）· 4111c8bc（单一来源/措辞/测试）· a55292e6 / 789c6781（CI Linux 覆盖补测）。
